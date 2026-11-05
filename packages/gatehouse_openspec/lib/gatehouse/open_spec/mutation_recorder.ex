@@ -12,7 +12,6 @@ defmodule Gatehouse.OpenSpec.MutationRecorder do
 
   alias Gatehouse.Mutation.{Mutant, Report}
 
-  @task ~r/^\s*- \[[ xX]\]\s+(?<id>\d+(?:\.\d+)*)\.?\s/
   @section ~r/^## (?<n>\d+)\.\s+(?<title>.*)$/
   @survivors "Survivors"
 
@@ -140,7 +139,7 @@ defmodule Gatehouse.OpenSpec.MutationRecorder do
           [n] = section_number(Enum.at(lines, at))
           {before, [heading | rest]} = Enum.split(lines, at)
           {section, after_section} = Enum.split_while(rest, &(not String.starts_with?(&1, "## ")))
-          count = Enum.count(section, &Regex.match?(@task, &1))
+          count = Enum.count(section, &numbered_task?/1)
           id = "#{n}.#{count + 1}"
           section = section |> Enum.reverse() |> Enum.drop_while(&(&1 == "")) |> Enum.reverse()
           {before ++ [heading | section] ++ ["- [ ] #{id} #{text}", ""] ++ after_section, id}
@@ -192,11 +191,18 @@ defmodule Gatehouse.OpenSpec.MutationRecorder do
   end
 
   defp task?(line, task_id) do
-    case Regex.named_captures(@task, line) do
-      %{"id" => ^task_id} -> true
+    case Gatehouse.OpenSpec.Tasks.line(line) do
+      %{box: box, id: ^task_id} when box != :in_progress -> true
       _ -> false
     end
   end
 
-  defp boundary?(line), do: Regex.match?(@task, line) or String.starts_with?(line, "#")
+  defp numbered_task?(line) do
+    case Gatehouse.OpenSpec.Tasks.line(line) do
+      %{box: box, id: id} when box != :in_progress and is_binary(id) -> true
+      _ -> false
+    end
+  end
+
+  defp boundary?(line), do: numbered_task?(line) or String.starts_with?(line, "#")
 end

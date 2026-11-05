@@ -86,6 +86,8 @@ fun Gatehouse.OpenSpec.Status.tree_findings/2
 fun Gatehouse.OpenSpec.Status.verdict/2
 fun Gatehouse.OpenSpec.Status.verdict/3
 fun Gatehouse.OpenSpec.TaskLedger.step/0
+fun Gatehouse.OpenSpec.Tasks.line/1
+fun Gatehouse.OpenSpec.Tasks.parse/1
 fun Gatehouse.OpenSpec.Tree.changes_dir/1
 fun Gatehouse.OpenSpec.Tree.load/0
 fun Gatehouse.OpenSpec.Tree.load/1
@@ -120,5 +122,6 @@ module Gatehouse.OpenSpec.SpecBytes
 module Gatehouse.OpenSpec.SpecRefs
 module Gatehouse.OpenSpec.Status
 module Gatehouse.OpenSpec.TaskLedger
+module Gatehouse.OpenSpec.Tasks
 module Gatehouse.OpenSpec.Tree
 module Gatehouse.OpenSpec.Validity

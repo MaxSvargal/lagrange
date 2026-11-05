@@ -24,6 +24,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `lagrange_host` | library | Host provisioning and release tooling a product runs from its own data: Ansible roles, release scripts and mix host tasks. |
 | `lagrange_hosting` | framework | Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains. |
 | `lagrange_kernel` | platform | The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, mail, webhooks and the product DSL. |
+| `lagrange_loop` |  | Runs a product's OpenSpec change through a coding loop: a worktree per change, a run per task, the agent CLI as coder and the product's gate as grader. |
 | `lagrange_model_access` | framework | Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption. |
 | `lagrange_observability` | framework | Lagrange observability: telemetry from declarations, metrics, rollups, alert rules, the Ash tracer, health sweep and funnel events. |
 | `lagrange_payments` | library | Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment. |
