@@ -33,8 +33,12 @@ reasons too. The trigger is the change's status on the base.
   archived on the base, by `priority:` and then change id. Blast radius does not decide whether the watch starts a
   change, only how it is finished (`coding-loop/FR-019`, `FR-020`).
 - **Small changes in one package run as a line**: one worktree, one
-  `deps` and `_build`, each change on its own branch with its own
-  sessions, review and landing (`coding-loop/FR-038`).
+  `deps` and `_build`, each change on its own branch with its own review
+  and landing, and coder sessions batched across the line's changes by
+  `coding-loop/FR-051` (`coding-loop/FR-038`).
+- **The orchestrator sets the order** (`coding-loop/FR-055`): `priority`
+  writes `priority:` in a change's metadata on the base in one commit
+  naming who set it.
 - **Parallel work follows locks derived from the contracts**
   (`verification/FR-1025`): one loop at a time changes a resource's shape.
   `stream:` only
@@ -45,10 +49,13 @@ reasons too. The trigger is the change's status on the base.
 - **The loop plans what a person approved.** A person approves a
   change's proposal and specs by name with `mix gatehouse.openspec.approve`
   (`verification/FR-1008`), or through the loop's MCP tool calling it.
-  The watch then starts a plan run (`coding-loop/FR-017`): a coder run
-  that invokes the product's own planning skill (`openspec-propose`, or
+  The watch then starts a plan run (`coding-loop/FR-017`): one planner
+  session per change, on the `planner:` model, that invokes the
+  product's own planning skill (`openspec-propose`, or
   `openspec-update-change` for a revision) and whose check allows only
-  design, tasks and contract.
+  design, tasks and contract. Each task carries a token estimate the
+  check holds under a share of the session budget, so batches rotate at
+  task boundaries.
 - **The plan needs no second approval by default**
   (`coding-loop/FR-027`, `loop: [plan_approval: :auto]`). A reviewer that
   did not write the plan judges it; with no finding, no edit to specs and
@@ -61,12 +68,15 @@ reasons too. The trigger is the change's status on the base.
   (`coding-loop/FR-042`). Edits to the proposal or specs and notes queue
   in order, the planner revises the plan once with all of them, finished
   tasks stay finished unless their scenarios changed, and the runner
-  reports what changed. An update to a landed change becomes a new
-  draft.
-- **When nothing can start, the loop says so once.** It sends one digest
-  per base commit through `on_wait`, holding what `status`'s inbox holds:
-  open asks and change requests, drafts waiting for approval, and
-  approved changes that wait with the reason.
+  reports what changed. A task that overflowed its session comes back to
+  the planner the same way, to be split or kept with a stated reason. An
+  update to a landed change becomes a new draft.
+- **When nothing can start, the loop says so once.** It builds one
+  digest per base commit holding what `status`'s inbox holds: open asks
+  and change requests, drafts waiting for approval, and approved changes
+  that wait with the reason. The orchestrator gets all of it; the person
+  gets the escalation items and a count of the rest
+  (`coding-loop/FR-054`).
 - **The reviewer decides every risk a closing note names**
   (`coding-loop/FR-040`): fix it now, the default inside the change's
   contract, or defer it with a reason; the reviewer reads the diff
@@ -104,15 +114,16 @@ None.
 
 - `coding-loop`: adds `coding-loop/FR-015` to `coding-loop/FR-018`,
   `coding-loop/FR-025`, `coding-loop/FR-027`, `coding-loop/FR-038` to
-  `coding-loop/FR-042`.
+  `coding-loop/FR-042`, `coding-loop/FR-055`.
 
 ## Impact
 
 - `packages/lagrange_loop`: the watch and its lock table, lines, the
   plan run, the waiting digest, `plan`, `watch` and `roadmap` mix tasks,
-  MCP tools `plan`, `approve`, `roadmap` and `watch status`; `loop:` keys
-  `line_tasks`, `finish: [shape:]`, `followups_max`, `plan_approval`,
-  `migration_paths` and `skills: [plan:, replan:]`; the closing
+  MCP tools `plan`, `approve`, `priority`, `roadmap` and `watch status`;
+  `loop:` keys `line_tasks`, `finish: [shape:]`, `followups_max`,
+  `plan_approval`, `migration_paths`, `task_share` and `skills: [plan:,
+  replan:]`; the closing
   note's and the verdict's schemas gain items and decisions.
 - `packages/gatehouse_openspec`: none here; the locks come from
   `infer-dependencies-from-contracts`.
