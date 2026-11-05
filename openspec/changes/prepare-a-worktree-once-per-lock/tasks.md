@@ -9,7 +9,9 @@
 
 ## 2. Lane worktrees
 
-- [ ] 2.1 Write `ops/test/seed_builds_test.exs` cases for `testing/FR-1028/S2` and `S3` first, with fixture checkouts whose `deps/` differ from the lock and a stubbed `mix deps.get`. Red on `main`, where `prepare/2` touches no `deps/`. Then add the deps step to `Ops.Lanes.prepare/2`. Verify S2 and S3. Oracle: cloning every dependency from the main checkout, even present ones, passes S3 but overwrites a dependency the worktree fetched for a newer lock, so S2 gives the worktree a newer `deps/oban` than the main checkout's.
+- [x] 2.1 Write `ops/test/seed_builds_test.exs` cases for `testing/FR-1028/S2` and `S3` first, with fixture checkouts whose `deps/` differ from the lock and a stubbed `mix deps.get`. Red on `main`, where `prepare/2` touches no `deps/`. Then add the deps step to `Ops.Lanes.prepare/2`. Verify S2 and S3. Oracle: cloning every dependency from the main checkout, even present ones, passes S3 but overwrites a dependency the worktree fetched for a newer lock, so S2 gives the worktree a newer `deps/oban` than the main checkout's.
+  Fault-injection: ops/lib/lanes.ex -- clone_missing_deps/2 removed and re-cloned every dependency of the main checkout, present ones included
+  Caught-by: ops/test/seed_builds_test.exs -- "a worktree's deps reach its lock: the missing ones cloned, the stale ones fetched, its own kept"
 - [ ] 2.2 Write `testing/FR-1028/S1` as a test that runs a real `mix deps.get` offline against a fixture lock naming `elixir_make` and a cloned `deps/`; verify it. Then, in a fresh lane worktree, run the `lagrange_hosting` lane and record the result here. Oracle: a run that reuses the main checkout's `_build` hides a missing dependency, so the lane runs with its own `_build`.
 - [ ] 2.3 Run `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs` in the prepared worktree and fix what fails; it was edited without being run.
 - [ ] 2.4 Replace the hand-copy recipe for a lane worktree's `deps/` in `docs/agents/testing-runs.md` with the gates' preparation; keep the `_build` warning.

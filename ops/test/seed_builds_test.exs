@@ -1,5 +1,13 @@
 defmodule Ops.SeedBuildsTest do
+  @moduledoc """
+  The lane preparation seeds a package's test builds (`testing/FR-909`) and
+  brings a linked worktree's `deps/` to its `mix.lock` once per lock
+  (`testing/FR-1028`).
+  """
+  # Sync: seeding reads the node's cwd, Mix project and env, which the watcher below samples.
   use ExUnit.Case, async: false
+
+  # protects: testing/FR-909, testing/FR-1028
 
   @moduletag :tmp_dir
 
@@ -134,5 +142,116 @@ defmodule Ops.SeedBuildsTest do
     assert :ok = Ops.Lanes.seed_builds(worktree, ["packages/b"])
 
     assert seeded(worktree, "packages/b", "jason") == "packages/a"
+  end
+
+  @lock """
+  %{
+    "ash": {:hex, :ash, "3.5.0", "h", [:mix], [], "hexpm", "h"},
+    "jason": {:hex, :jason, "1.4.4", "h", [:mix], [], "hexpm", "h"},
+    "oban": {:hex, :oban, "2.20.1", "h", [:mix], [], "hexpm", "h"},
+  }
+  """
+
+  # Fetches each locked dependency whose `deps/<dep>/VERSION` differs from the
+  # lock, as `mix deps.get` does, and logs each command and fetch.
+  defp mix_stub(root) do
+    stub = Path.join(root, "mix")
+    log = Path.join(root, "mix.log")
+
+    File.write!(stub, """
+    #!/usr/bin/env bash
+    echo "$(basename "$PWD") ${MIX_ENV:-none} $*" >> "#{log}"
+    [ "$1" = deps.get ] || exit 0
+    [ -n "${STUB_FAIL:-}" ] && { echo "** (Mix) the dependency elixir_make is not available"; exit 1; }
+    sed -nE 's/^ *"([a-z_]+)": \\{:hex, :[a-z_]+, "([^"]+)".*/\\1 \\2/p' mix.lock |
+      while read -r dep version; do
+        if [ "$(cat "deps/$dep/VERSION" 2>/dev/null)" != "$version" ]; then
+          mkdir -p "deps/$dep" && echo "$version" > "deps/$dep/VERSION"
+          echo "fetched $dep" >> "#{log}"
+        fi
+      done
+    """)
+
+    File.chmod!(stub, 0o755)
+    {stub, log}
+  end
+
+  defp versions!(checkout, versions) do
+    for {dep, version} <- versions do
+      File.mkdir_p!(Path.join([checkout, "deps", dep]))
+      File.write!(Path.join([checkout, "deps", dep, "VERSION"]), version <> "\n")
+    end
+  end
+
+  defp version(checkout, dep) do
+    case File.read(Path.join([checkout, "deps", dep, "VERSION"])) do
+      {:ok, version} -> String.trim(version)
+      {:error, _} -> nil
+    end
+  end
+
+  defp linked_worktree(root, lock) do
+    main = Path.join(root, "main")
+    File.mkdir_p!(main)
+    File.write!(Path.join(main, "mix.lock"), lock)
+    File.write!(Path.join(main, ".gitignore"), "deps/\n_build/\n")
+    git = &System.cmd("git", &1, cd: main, stderr_to_stdout: true)
+    {_, 0} = git.(["init", "-q"])
+    {_, 0} = git.(["add", "."])
+    {_, 0} = git.(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"])
+    {_, 0} = git.(["worktree", "add", "-q", Path.join(root, "wt")])
+    {main, Path.join(root, "wt")}
+  end
+
+  defp stamp(checkout) do
+    hash = :crypto.hash(:sha256, File.read!(Path.join(checkout, "mix.lock")))
+    Base.encode16(hash, case: :lower) <> " test\n"
+  end
+
+  @tag scenario: "testing/FR-1028/S2"
+  test "a worktree's deps reach its lock: the missing ones cloned, the stale ones fetched, its own kept",
+       %{tmp_dir: root} do
+    {main, wt} = linked_worktree(root, @lock)
+    {mix, log} = mix_stub(root)
+    versions!(main, %{"ash" => "3.4.0", "jason" => "1.4.4", "oban" => "2.19.0"})
+    versions!(wt, %{"ash" => "3.5.0", "oban" => "2.19.0"})
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    assert {version(wt, "ash"), version(wt, "jason"), version(wt, "oban")} ==
+             {"3.5.0", "1.4.4", "2.20.1"}
+
+    assert File.read!(log) == "wt test deps.get\nfetched oban\n"
+    assert File.read!(Path.join(wt, "_build/gatehouse_prepared")) == stamp(wt)
+    assert version(main, "oban") == "2.19.0"
+  end
+
+  @tag scenario: "testing/FR-1028/S3"
+  test "a worktree whose stamp holds its lock's hash fetches nothing", %{tmp_dir: root} do
+    {_main, wt} = linked_worktree(root, @lock)
+    {mix, log} = mix_stub(root)
+    versions!(wt, %{"ash" => "3.5.0"})
+    File.mkdir_p!(Path.join(wt, "_build"))
+    File.write!(Path.join(wt, "_build/gatehouse_prepared"), stamp(wt))
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    refute File.exists?(log)
+  end
+
+  @tag subject: "testing/FR-1028/failed-fetch"
+  test "a failed deps.get fails the lane naming the worktree and the dependency, and leaves no stamp",
+       %{tmp_dir: root} do
+    {_main, wt} = linked_worktree(root, @lock)
+    {mix, _log} = mix_stub(root)
+
+    error =
+      assert_raise Mix.Error, fn ->
+        Ops.Lanes.prepare_deps(wt, mix, [{"STUB_FAIL", "1"}])
+      end
+
+    assert error.message =~ wt
+    assert error.message =~ "the dependency elixir_make is not available"
+    refute File.exists?(Path.join(wt, "_build/gatehouse_prepared"))
   end
 end
