@@ -17,7 +17,8 @@
 - [x] 2.1 Write the Breaking report test first: a fixture range that changes a package's `lib` with no Breaking line, and a failing fixture product. It is red on `main`, where no entry is named. Then name the packages without a Breaking line in the canary's report. Verify `testing/FR-1027/S1` and `S2`. Oracle: counting any added CHANGELOG line, not only one under `### Breaking`, passes S2 and misses S1 when the range adds a line under `### Changes`, so S1's fixture adds one there.
   Fault-injection: ops/lib/canary.ex -- matched `"+" <> line, _` instead of `"+" <> line, "Breaking"` in breaking_added?/3, so any added CHANGELOG line counts
   Caught-by: ops/test/canary_test.exs -- "a failing product names a changed package whose CHANGELOG gained no Breaking line"
-- [ ] 2.2 Move the dangling `depends_on` entry of `packages/gatehouse_openspec/CHANGELOG.md` from "Changes" to "Breaking", saying that a product whose change names a dangling `depends_on` now fails `Status` (`verification/FR-1012`). Verify by reading the diff: the entry appears once, under `### Breaking` of `## Unreleased`, and `ops/test/changelog_merge_test.exs` passes.
+- [x] 2.2 Move the dangling `depends_on` entry of `packages/gatehouse_openspec/CHANGELOG.md` from "Changes" to "Breaking", saying that a product whose change names a dangling `depends_on` now fails `Status` (`verification/FR-1012`). Verify by reading the diff: the entry appears once, under `### Breaking` of `## Unreleased`, and `ops/test/changelog_merge_test.exs` passes.
+  {no-behavior: one CHANGELOG entry moves between headings; no logic to inject a fault into}
 
 ## 3. Gates
 
