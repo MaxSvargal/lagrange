@@ -22,4 +22,5 @@ Each task: move or cut text by design D1, then `mix docs.rules --write`. Verify 
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix docs.rules`, `mix precommit` and `mix openspec.check`. Verify `docs.rules` prints no finding.
+- [x] 3.1 Run `mix docs.rules`, `mix precommit` and `mix openspec.check`. Verify `docs.rules` prints no finding.
+  Verified: after merging `main` (2214bbf8d), `gates.md` is 14,742 with `main`'s `prompt_names` row and its row fell from 14,767 to 14,742; `mix docs.rules` prints only "every rule names its check; 52 rules, 38 unenforced (ceiling 38)". `mix openspec.check` passes (its one warning, `openspec/specs/testing/spec.md` at 160,060 bytes, came with `main`); `mix precommit` passes. The moved Axonn records in `docs/measurements/` take an `old_names.tsv` row beside `docs/agents/**`'s, and the host text dropped `deployment/FR-085`, which no spec holds. {no-behavior: gate runs and bookkeeping rows; no logic to inject a fault into}

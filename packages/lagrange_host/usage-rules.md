@@ -19,8 +19,8 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   `<product>-rehearsal-export`, in the `backups` role once
   `lagrange_rehearsal_recipient` is set, leaves as
   `/var/lib/<product>/rehearsal/latest.dump.age` by running the release's
-  `rehearsal_export/1` on a scratch restore (`deployment/FR-085`; the role
-  names the product's release module).
+  `rehearsal_export/1` on a scratch restore (the role names the
+  product's release module).
 - Run `mix services.outdated` on a schedule: it fails naming each `LAGRANGE_*`
   pin in `services.env` behind a newer patch and prints the lines to paste.
 - A package role names no product: no product name, no path under `apps/`,
