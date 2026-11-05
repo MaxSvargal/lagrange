@@ -1,0 +1,87 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-154/S1
+    test: test/gatehouse/open_spec/land_queue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S2
+    test: test/gatehouse/open_spec/land_queue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S3
+    test: test/gatehouse/open_spec/land_queue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S4
+    test: test/gatehouse/open_spec/land_queue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S5
+    test: test/gatehouse/open_spec/land_queue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-154/S6
+    test: test/lagrange/loop/land_queue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-155/S1
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-155/S2
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-155/S3
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-155/S4
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-155/S5
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-155/S6
+    test: test/gatehouse/open_spec/land_upstream_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-156/S1
+    test: test/gatehouse/open_spec/land_archive_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-156/S2
+    test: test/gatehouse/open_spec/land_archive_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-156/S3
+    test: test/gatehouse/open_spec/land_archive_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-156/S4
+    test: test/gatehouse/open_spec/land_archive_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-156/S5
+    test: test/gatehouse/open_spec/land_archive_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-002/S1
+    test: test/gatehouse/prepush_verdict_test.exs
+    app: gatehouse
+  - id: gates/FR-002/S2
+    test: test/gatehouse/prepush_verdict_test.exs
+    app: gatehouse
+  - id: gates/FR-002/S3
+    test: test/gatehouse/prepush_verdict_test.exs
+    app: gatehouse
+  - id: gates/FR-002/S4
+    test: test/gatehouse/prepush_verdict_test.exs
+    app: gatehouse
+  - id: gates/FR-002/S5
+    test: test/gatehouse/prepush_verdict_test.exs
+    app: gatehouse
+  - id: gates/FR-002/S6
+    test: test/mix/tasks/gatehouse_verdict_test.exs
+    app: gatehouse
+  - id: verification/FR-1108/S1
+    test: test/gatehouse/open_spec/split_draft_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1108/S2
+    test: test/gatehouse/open_spec/split_draft_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1108/S3
+    test: test/gatehouse/open_spec/split_draft_test.exs
+    app: gatehouse_openspec
