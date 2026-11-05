@@ -13,9 +13,15 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `critical` change, and a proposed contract naming a resource or app its
   proposal does not.
 
+  `--check` is the dry run a spec lane runs before it hands a change
+  back: it decides as the approval would, for any actor, names each
+  change it would approve or leave and why, writes and commits nothing,
+  and exits non-zero when one would not be approved.
+
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
+      mix gatehouse.openspec.approve CHANGE... --by orchestrator --check   # dry run, any actor
   """
   use Mix.Task
 
@@ -23,11 +29,16 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, names} = OptionParser.parse!(argv, strict: [commit: :boolean, by: :string])
+    {opts, names} =
+      OptionParser.parse!(argv, strict: [commit: :boolean, by: :string, check: :boolean])
 
     actor = Gatehouse.Actor.current()
+    check? = opts[:check] || false
 
-    if actor in [:agent, :runner],
+    if check? and opts[:commit],
+      do: Mix.raise("openspec approve: --check writes nothing, so it takes no --commit")
+
+    if actor in [:agent, :runner] and not check?,
       do: Mix.raise("openspec approve: GATEHOUSE_ACTOR is #{actor}; only a person approves here")
 
     if names == [], do: Mix.raise("openspec approve: name the changes to approve")
@@ -42,15 +53,17 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
     case Approve.approve(Gatehouse.Config.root(), names,
            by: by,
            actor: actor,
-           commit: opts[:commit] || false
+           commit: opts[:commit] || false,
+           check: check?
          ) do
-      {:ok, result} -> report(result)
+      {:ok, result} -> report(result, check?)
       {:error, reason} -> Mix.raise("openspec approve: " <> reason)
     end
   end
 
-  defp report(%{approved: approved, refused: refused, commit: commit}) do
-    for id <- approved, do: Mix.shell().info("approved #{id}")
+  defp report(%{approved: approved, refused: refused, commit: commit}, check?) do
+    verb = if check?, do: "would approve", else: "approved"
+    for id <- approved, do: Mix.shell().info("#{verb} #{id}")
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
 
     case refused do
@@ -59,7 +72,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
       _ ->
         Mix.raise("""
-        openspec approve: #{length(refused)} not approved:
+        openspec approve: #{length(refused)} #{if check?, do: "would not be approved", else: "not approved"}:
         #{Enum.map_join(refused, "\n", fn {id, why} -> "  #{id}  #{why}" end)}
         """)
     end
