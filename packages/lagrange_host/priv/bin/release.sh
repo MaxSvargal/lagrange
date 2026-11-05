@@ -286,7 +286,9 @@ cmd_build() {
 	record_wire "$tmp" client_version || die "the release's gateway wire version cannot be read from its ex_sandbox"
 	write_sbom "$tmp"
 	mkdir -p "$tmp/ops"
-	cp -a ops/ansible ops/host ops/caddy "$tmp/ops/"
+	cp -a ops/ansible ops/host "$tmp/ops/"
+	# A guest's site is the owner's to write (deployment/FR-203), so it may have no ops/caddy.
+	[ ! -d ops/caddy ] || cp -a ops/caddy "$tmp/ops/"
 	ship_role_packages "$tmp"
 	cp -a mise.toml "$tmp/"
 	[ "$(cat "$tmp/COMMIT")" = "$sha" ] || die "the release names $(cat "$tmp/COMMIT"), not $sha"
