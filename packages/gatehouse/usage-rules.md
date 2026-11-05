@@ -15,12 +15,31 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
+- One `gatehouse.run` reports every failure with its fix
+  (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
+  step whose prerequisite failed is skipped by name, and the run ends with a
+  table of steps, results, seconds and fixes. A message names the file and
+  line to edit.
+- A step marked `diff` reads the changed files (`Gatehouse.ChangedFiles`,
+  narrowed by its `paths:` globs) and runs whole when the diff cannot be
+  read. `prepush` runs every step whole and skips one that passed on the same
+  tree or whose scope ignores the differences (`verification/FR-069`,
+  `_build/prepush.passed`).
+- The `bookkeeping` merge driver merges `*.ceiling` and baseline `*.tsv` rows
+  by key (`verification/FR-050`, `FR-051`): a ceiling row both sides changed
+  adds if a count (ours + theirs - base), else takes each field's lower; a
+  baseline row conflicts, its marker naming the re-measure command.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- A lane table may split an app into partitions and give `:machine_global`
+  lanes of its own; a selected test file under no lane fails the step. Up to
+  ten failed tests of a red lane rerun alone, flaky if they pass. Seed repeats
+  take the files a push changed; `load-sensitive:` marks one that passed
+  alone under its seed and fails nothing (`testing/FR-079`).
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
