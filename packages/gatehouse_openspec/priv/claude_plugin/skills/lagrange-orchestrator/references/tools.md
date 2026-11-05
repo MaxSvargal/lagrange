@@ -1,0 +1,81 @@
+# Tools and commands
+
+The loop's MCP server is `mix lagrange.loop mcp`, registered in the chat's
+MCP settings under the name `lagrange-loop`, usually over SSH to the
+loop's machine:
+
+```
+claude mcp add lagrange-loop -- ssh HOST 'cd /srv/PRODUCT && mix lagrange.loop mcp'
+```
+
+Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
+taking the command line's arguments. Below, calls are written in command
+line form. While a chat is connected the loop counts an orchestrator as
+present; agents the loop runs never get these tools.
+
+`--by orchestrator` goes on every deciding command you call on your own:
+`answer`, `approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`,
+`accept`, `reject`. Drop it only when you relay the operator's own words
+or the operator named the act. `accept` and `reject` are the person's
+even then: relay them only with the operator's explicit words.
+
+## Read
+
+| Command | Use it for |
+|---|---|
+| `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |
+| `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens |
+| `log` | run events, each with its actor |
+| `results` | landed changes and their review state |
+| `roadmap` | waves and order, from `mix gatehouse.openspec.roadmap --json` |
+| `metrics --weeks N --json` | weekly and per-tier figures the controller reads |
+| `report --since 7d` | whether the loop pays: converged and parked tasks, repairs, cost per converged task |
+| `transcript RUN` (`--task`, `--full`, `--search TEXT`) | a session's digest: tool calls, failures, denials, files, verdict, tokens |
+| `limits` | the machine's concurrent turn limit (set it only when the operator asks) |
+| `rules` | standing approval rules, their mode, pause and signal |
+| `scr list` | change requests with state, verdict, evidence |
+| `tune` / `tune --dry-run` | knobs, bounds, windows; the controller's next step |
+
+## Decide (yours, with `--by orchestrator`)
+
+| Command | When |
+|---|---|
+| `answer RUN TEXT` | an orchestrator item you can answer from the evidence (a park, a twice-rejected request, a plan finding, an overflow left open) |
+| `approve CHANGE...` | a person's draft that validates and needs no person; it runs `mix gatehouse.openspec.approve --commit` |
+| `priority CHANGE N` (`none` clears) | order of startable changes |
+| `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
+| `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
+| `deploy --staging` | deploy the stable base head to staging out of turn |
+| `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
+| `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |
+| `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
+| `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
+| `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
+| `stop LOOP` | end a loop's process after the step in progress; prefer `pause` |
+| `run CHANGE --detach --from RUN` | continue a run `gc` reports as interrupted |
+
+## The person's (never call on your own)
+
+`accept`, `reject`, `seen`, `resume --scr`, `resume --budget`,
+`resume --rule NAME`, `run --spend-reserve`, `scr revert ID --note TEXT`,
+setting `limits`. The loop runs `watch` as a service; you do not call it.
+
+## Mix commands you run yourself
+
+| Command | Use it for |
+|---|---|
+| `mix gatehouse.openspec.approve CHANGE... [--by orchestrator] --commit` | approval in lane mode |
+| `mix gatehouse.openspec.roadmap --json` | the roadmap in lane mode |
+| `mix gatehouse.openspec.status` | change status and its findings |
+| `mix gatehouse.openspec.check` | every OpenSpec process check |
+| `mix gatehouse.openspec.ids` | requirement id collisions |
+| `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
+| `mix gatehouse.brief --change CHANGE` | a lane's brief |
+| `mix gatehouse.handback` | end a lane: trial merge with the base and whole-tree checks |
+| `mix precommit` | the commit gate, after each task |
+| `mix prepush` | the whole-tree gate, before a merge into the base |
+| `mix host.status` | staging host state |
+| `openspec validate CHANGE --strict` | a draft you wrote |
+
+`mix host.deploy` and `mix host.rollback` are the runner's for staging and
+the person's for production. You never run them against production.

@@ -42,7 +42,7 @@ defmodule Lagrange.Accounts.SignInDeclarationTest do
              })
   end
 
-  @tag subject: "Lagrange.Accounts.SignInDeclaration/declared-section-lists-only-its-methods"
+  @tag subject: "Lagrange.Accounts.SignIn/declared-section-lists-only-its-methods"
   test "a declared section lists only its methods and closes registration" do
     with_config(:lagrange_kernel, product: PasswordOnly)
 
