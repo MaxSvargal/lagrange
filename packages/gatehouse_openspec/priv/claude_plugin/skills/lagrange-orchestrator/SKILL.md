@@ -35,6 +35,10 @@ connected MCP tools; if any starts with `mcp__lagrange-loop__`, use loop
 mode. Never mix: in loop mode do not spawn coders for a change the loop
 runs.
 
+Outside the plugin (Cursor, or a Claude Code project without the
+marketplace), `mix gatehouse.openspec.skills --agents claude,cursor`
+installs this skill and, once the loop exists, the `lagrange-loop` entry.
+
 ## Start of a session
 
 Do these before your first message to the operator, in parallel where

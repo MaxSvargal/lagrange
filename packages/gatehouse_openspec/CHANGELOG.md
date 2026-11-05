@@ -21,6 +21,13 @@
 
 ### Changes
 
+- `mix gatehouse.openspec.skills --agents claude,cursor [--scope project|user]`
+  installs the shipped skills into `.claude/skills/` or `.cursor/skills/`,
+  records what it wrote in `.gatehouse/skills.json`, never overwrites a
+  file it did not write or one edited since, and adds the `lagrange-loop`
+  MCP entry once the loop loads; `--check` reports drift and `--uninstall`
+  removes its own files (`coding-loop/FR-128` to `FR-131`, change
+  `install-the-skills-into-claude-code-and-cursor`).
 - The plugin ships the `lagrange-orchestrator` skill under
   `priv/claude_plugin/skills/`, and the manifest's `skills` entry lists
   that directory beside `usage-rules/skills/` (`coding-loop/FR-120`,
