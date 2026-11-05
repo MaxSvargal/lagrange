@@ -242,5 +242,19 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert status != 0, out
       assert out =~ "mise is not installed on this host; converge the host owner demo first"
     end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a tenant's mise notice and refusal name the host it was given", %{tmp_dir: dir} do
+      tenant = %{"lagrange_product" => "shop", "lagrange_host" => "box"}
+
+      {out, 0} =
+        toolchain(dir, "mise.yml", Map.put(tenant, "lagrange_mise_before", ["2025.6.0", "hold"]))
+
+      assert out =~ "NOTICE: mise 2025.6.0 is installed, held by the host box"
+
+      {out, status} = toolchain(dir, "mise.yml", Map.put(tenant, "lagrange_mise_before", []))
+      assert status != 0, out
+      assert out =~ "mise is not installed on this host; converge the host box first"
+    end
   end
 end

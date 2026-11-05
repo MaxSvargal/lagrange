@@ -3,6 +3,11 @@ defmodule Lagrange.Observability.Alert do
   One alert rule's state (`observability/FR-005`): firing or
   resolved, with the burn last measured. A transition to firing records
   `:notify_operators`.
+
+  `resolves` says who resolves it (`observability/FR-012`): `:condition`,
+  the code that fired it once it sees the condition clear, or `:notice`,
+  `Lagrange.Observability.Workers.SweepNotices` once its notification has
+  gone out.
   """
   @moduledoc tier: :internal
   use Ash.Resource,
@@ -51,6 +56,12 @@ defmodule Lagrange.Observability.Alert do
       constraints(one_of: [:firing, :resolved])
     end
 
+    attribute :resolves, :atom do
+      allow_nil?(false)
+      public?(true)
+      constraints(one_of: [:condition, :notice])
+    end
+
     attribute(:burn, :float, public?: true)
 
     attribute :fired_at, :utc_datetime_usec do
@@ -80,12 +91,26 @@ defmodule Lagrange.Observability.Alert do
       filter(expr(state == :firing and like(rule, ^arg(:prefix) <> "%")))
     end
 
+    read :notices do
+      description("Firing alerts that resolve as a notice.")
+      filter(expr(state == :firing and resolves == :notice))
+    end
+
     create :fire do
       description("Marks the rule's alert firing; one transition, one notification.")
-      accept([:rule, :burn, :fired_at])
+      accept([:rule, :resolves, :burn, :fired_at])
       upsert?(true)
       upsert_identity(:per_rule)
-      upsert_fields([:state, :burn, :fired_at, :resolved_at, :transition_key, :updated_at])
+
+      upsert_fields([
+        :state,
+        :resolves,
+        :burn,
+        :fired_at,
+        :resolved_at,
+        :transition_key,
+        :updated_at
+      ])
 
       change(set_attribute(:state, :firing))
       change(set_attribute(:resolved_at, nil))

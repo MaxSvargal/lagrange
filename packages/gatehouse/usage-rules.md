@@ -15,6 +15,9 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
+- The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
+  `mix prepush` records when it passes on a clean tree, which `mix
+  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
 - One `gatehouse.run` reports every failure with its fix
   (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
   step whose prerequisite failed is skipped by name, and the run ends with a
@@ -33,6 +36,9 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Holding the machine's turn, a run reads the Docker VM's free disk
+  (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
+  `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - A lane table may split an app into partitions and give `:machine_global`
@@ -63,12 +69,18 @@
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
 - `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
-  dependencies or an umbrella app's. A reviewed false positive goes in that
-  project's `.sobelow-skips`.
+  dependencies or an umbrella app's. A reviewed false positive gets a row in
+  that project's `.sobelow-skips.tsv`: check, file, the flagged line's trimmed
+  text and a reason. `mix gatehouse.sobelow.migrate` moves an old
+  `.sobelow-skips` there.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
   under either section is a file or the declaration itself.
+  `mix gatehouse.brief --change <id>` starts a lane: the briefs of the
+  contexts the change's `tasks.md` and proposal Impact name, the rule
+  paragraphs of the docs whose front matter `paths:` hold their files, and
+  the gate verdict format (`Gatehouse.Brief.Change.text/2`).
 - `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
   and dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
@@ -77,6 +89,15 @@
   names its steps under `maintain: [steps:, gate:, fix:]`. A `mix deps.*`
   step is left out while `deps` or `_build` is a symlink: give the checkout
   its own copy.
+- `mix gatehouse.handback [--base REF]` ends a lane: it refuses uncommitted
+  or untracked work, merges the base into a throwaway worktree of the
+  lane's head, runs `mix gatehouse.run prepush --json` there and records
+  the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
+  by the tree hash it judged under the common git directory:
+  `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
+  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
 - `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
   package's `mix.exs` description or a context's `@moduledoc`, not the row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix

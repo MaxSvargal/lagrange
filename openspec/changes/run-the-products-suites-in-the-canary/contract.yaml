@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-295/S3
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-295/S4
+    test: test/canary_test.exs
+    app: lagrange_ops

@@ -104,7 +104,7 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`)",
+          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,
@@ -222,6 +222,16 @@ defmodule Ops.Gates do
     ]
   end
 
+  # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
+  # the globs of `Ops.DocLinks`.
+  defp doc_links do
+    %{
+      Gatehouse.Steps.step(:doc_links)
+      | check: Ops.DocLinks,
+        run: fn argv -> Gatehouse.DocLinks.run(@root, argv, globs: Ops.DocLinks.globs()) end
+    }
+  end
+
   # Reports, not blocks, while names an open change will ship (and the
   # principles template's patch) remain: blocking waits on
   # make-the-principles-template-product-neutral task 1.2.
@@ -290,9 +300,11 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:source_rules)
         | paths: [
-            "packages/*/{lib,test}/**",
+            "packages/*/{lib,test_kit,test}/**",
             "packages/*/{mix.exs,usage-rules.md}",
             "packages/*/test.ceiling",
+            "packages/*/priv/**",
+            "services.env",
             "ops/lib/gates/source_rules**",
             "ops/seams.exs",
             ".gatehouse.exs",
@@ -303,6 +315,7 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
       prompt_names(),
+      doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
@@ -399,7 +412,7 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:registries)
         | paths: [
-            "packages/*/{lib,dev,test,config,priv}/**",
+            "packages/*/{lib,test_kit,dev,test,config,priv}/**",
             "config/**",
             "ops/baselines/registries.baseline",
             ".gatehouse.exs"

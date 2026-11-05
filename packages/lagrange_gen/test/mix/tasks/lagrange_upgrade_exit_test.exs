@@ -33,7 +33,8 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
 
     write(package, %{
       "mix.exs" =>
-        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|
+        ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|,
+      "api.snapshot" => ""
     })
 
     old = record(framework, "Add the fixture package")

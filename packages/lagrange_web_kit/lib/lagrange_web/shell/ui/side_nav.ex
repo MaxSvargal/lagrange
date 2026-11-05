@@ -253,7 +253,7 @@ defmodule LagrangeWeb.Shell.UI.SideNav do
   end
 
   @doc """
-  The product's screens (`web-shell/FR-415`): one group per `area`, in the
+  The product's screens (`web-shell/FR-427`): one group per `area`, in the
   order the areas first appear, and one link per screen, by its title.
 
   * `:screens` - the router's `__screens__/0`

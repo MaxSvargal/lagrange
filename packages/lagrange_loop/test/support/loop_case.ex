@@ -166,6 +166,18 @@ defmodule Lagrange.Loop.Case do
   def meta(root, change),
     do: File.read!(Path.join([root, "openspec", "changes", change, ".openspec.yaml"]))
 
+  @doc """
+  One turn of the real agent CLI for a CLI-tier test, flunking with the
+  sign-in hint when the CLI is not signed in instead of an assertion diff.
+  """
+  def cli_turn!(request, opts \\ []) do
+    case Lagrange.Loop.Agent.Cli.turn(request, opts) do
+      {:ok, turn} -> turn
+      {:error, reason} when is_binary(reason) -> ExUnit.Assertions.flunk(reason)
+      {:error, reason} -> ExUnit.Assertions.flunk("agent CLI turn failed: #{inspect(reason)}")
+    end
+  end
+
   @doc "The scripted check of the tree at `dir`."
   def check(dir) do
     files =

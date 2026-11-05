@@ -2,7 +2,7 @@
   ansible.builtin.apt:
     name: ffmpeg
     state: present
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: The installed ffmpeg series
   ansible.builtin.shell:
@@ -22,7 +22,7 @@
     quiet: true
   when:
     - not ansible_check_mode
-    - not lagrange_host_guest | bool
+    - not lagrange_host_tenant | bool
 
 - name: Read-back, the owner's ffmpeg is installed
   ansible.builtin.assert:
@@ -33,7 +33,7 @@
     quiet: true
   when:
     - not ansible_check_mode
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
 
 - name: A guest's ffmpeg series that differs from the installed ffmpeg is a notice
   ansible.builtin.debug:
@@ -41,7 +41,7 @@
       NOTICE: ffmpeg {{ lagrange_ffmpeg_installed.stdout }} is installed by the host owner
       {{ lagrange_host_owner }}; this product pins the {{ lagrange_ffmpeg_series }} series and installs nothing
   when:
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
     - lagrange_ffmpeg_installed.stdout | length > 0
     - lagrange_ffmpeg_installed.stdout != lagrange_ffmpeg_series
     - lagrange_ffmpeg_installed.stdout is not match(lagrange_ffmpeg_series ~ '[.-]')

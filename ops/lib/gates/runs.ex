@@ -2,7 +2,7 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   @root Path.expand("../../..", __DIR__)
-  @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$/m
+  @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
   @compile_tail 15
 
   def lower_hygiene do
@@ -26,7 +26,10 @@ defmodule Ops.Gates.Runs do
   Compiles each package in `dirs` (every covered package when empty) and fails
   on a boundary warning, naming its module; then checks coverage
   (`verification/FR-089`, `FR-090`). A package that does not compile fails the
-  step too, because its boundaries went unread (`testing/FR-924`).
+  step too, because its boundaries went unread (`testing/FR-924`). Boundary
+  checks a current build from its stored references, so a package recompiles
+  everything only when those are missing or another Boundary version wrote
+  them (`testing/FR-1054`).
   """
   def boundary_packages(dirs, root \\ @root) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
@@ -41,7 +44,7 @@ defmodule Ops.Gates.Runs do
       |> tap(&Ops.Lanes.seed_builds(root, &1))
       |> Gatehouse.Tests.Lanes.side_by_side("compile", fn project ->
         {output, status} =
-          System.cmd("mix", ["compile", "--force"],
+          System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
             cd: Path.join(root, project),
             env: env,
             stderr_to_stdout: true
@@ -64,6 +67,27 @@ defmodule Ops.Gates.Runs do
     end
   end
 
+  defp force(root, project) do
+    manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
+    references = Path.join(manifest, "compile.boundary_references")
+
+    if File.regular?(references) and stored_version(manifest) == boundary_version(),
+      do: [],
+      else: ["--force"]
+  end
+
+  defp stored_version(manifest) do
+    case File.read(Path.join(manifest, "compile.boundary_view_v2")) do
+      {:ok, view} -> :erlang.binary_to_term(view)[:version]
+      {:error, _} -> nil
+    end
+  end
+
+  defp boundary_version do
+    Application.load(:boundary)
+    to_string(Application.spec(:boundary, :vsn))
+  end
+
   defp boundary_failures({project, status, output}) do
     case {Regex.scan(@boundary_warning, output), status} do
       {[], 0} ->
@@ -72,9 +96,18 @@ defmodule Ops.Gates.Runs do
       {[], _failed} ->
         ["#{project}: does not compile, so its boundaries were not checked\n" <> tail(output)]
 
-      {lines, _status} ->
-        ["#{project}:\n" <> Enum.map_join(lines, "\n", &("  " <> String.trim(hd(&1))))]
+      {warnings, _status} ->
+        ["#{project}:\n" <> Enum.map_join(warnings, "\n", &warning/1)]
     end
+  end
+
+  defp warning([text]) do
+    text
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&String.starts_with?(&1, "See https://hexdocs.pm/boundary/"))
+    |> Enum.join("\n    ")
+    |> then(&("  " <> &1))
   end
 
   defp tail(output) do

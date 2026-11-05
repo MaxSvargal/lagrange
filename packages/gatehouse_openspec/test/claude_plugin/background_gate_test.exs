@@ -1,0 +1,218 @@
+defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
+  @moduledoc """
+  The commit gate runs beside the agent (`testing/FR-1033`): the plugin's
+  `PreToolUse` hook keeps the guards and the red-verdict refusal in front of
+  a commit, and its `PostToolUse` hook starts the rest of the gate detached,
+  recording the verdict by tree hash. `mix` is a stub whose gate sleeps
+  `STUB_SLEEP` seconds and fails `format` on `lib/a.ex` while `lib/bad.ex`
+  exists; its `readonly` step blocks a staged path under `locked/`.
+  """
+  use ExUnit.Case, async: true
+
+  # protects: testing/FR-1033
+
+  alias Gatehouse.Verdicts
+
+  @scripts Path.expand("../../priv/claude_plugin/scripts", __DIR__)
+
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: dir} do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    log = Path.join(dir, "mix.log")
+
+    File.write!(Path.join(bin, "mix"), """
+    #!/usr/bin/env bash
+    printf '%s|%s|%s\\n' "$PWD" "${GATEHOUSE_ACTOR:-unset}" "$*" >> "#{log}"
+    case "$*" in
+      "gatehouse.step readonly")
+        if git diff --cached --name-only | grep -q '^locked/'; then
+          echo 'readonly: locked/a.txt: modified against main, and `readonly:` holds "locked/**"'
+          exit 1
+        fi ;;
+      "gatehouse.run precommit --json"|precommit)
+        sleep "${STUB_SLEEP:-0}"
+        if [ -f lib/bad.ex ]; then
+          echo '{"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":null,"message":"not formatted"}],"fix":"run mix format"}'
+          exit 1
+        fi
+        echo '{"name":"format","status":"ok","findings":[],"fix":""}' ;;
+    esac
+    exit 0
+    """)
+
+    File.chmod!(Path.join(bin, "mix"), 0o755)
+
+    project = Path.join(dir, "project")
+    File.mkdir_p!(Path.join(project, "lib"))
+    File.mkdir_p!(Path.join(project, "locked"))
+    File.write!(Path.join(project, ".gatehouse.exs"), ~s([readonly: ["locked/**"]]\n))
+    File.write!(Path.join(project, "lib/a.ex"), "defmodule A, do: nil\n")
+    File.write!(Path.join(project, "locked/a.txt"), "held\n")
+    git!(project, ["init", "-q", "-b", "main"])
+    git!(project, ["config", "user.name", "t"])
+    git!(project, ["config", "user.email", "t@t"])
+    git!(project, ["add", "-A"])
+    git!(project, ["commit", "-qm", "base"])
+
+    {:ok, bin: bin, log: log, project: project}
+  end
+
+  defp git!(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    String.trim(out)
+  end
+
+  defp env(ctx, extra) do
+    [
+      {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+      {"TMPDIR", ctx.tmp_dir},
+      {"GATEHOUSE_LOOP", nil},
+      {"GATEHOUSE_ACTOR", nil},
+      {"STUB_SLEEP", "0"}
+    ] ++ extra
+  end
+
+  defp hook(ctx, script, command, extra) do
+    input = Path.join(ctx.tmp_dir, "input-#{System.unique_integer([:positive])}.json")
+    File.write!(input, JSON.encode!(%{tool_input: %{command: command}, cwd: ctx.project}))
+
+    System.cmd("bash", ["-c", ~s("$0" < "$1" 2>&1), Path.join(@scripts, script), input],
+      env: env(ctx, extra)
+    )
+  end
+
+  # What an agent's `git commit` does under the plugin: the PreToolUse hook,
+  # the commit when it passes, then the PostToolUse hook. The time it took
+  # and the front hook's refusal, if any.
+  defp agent_commit(ctx, file, message, extra \\ []) do
+    File.write!(Path.join(ctx.project, file), message <> "\n")
+    git!(ctx.project, ["add", "-A"])
+    command = "git commit -qm #{message}"
+    started = System.monotonic_time(:millisecond)
+
+    result =
+      case hook(ctx, "precommit.sh", command, extra) do
+        {_, 0} ->
+          git!(ctx.project, ["commit", "-qm", message])
+          {_, 0} = hook(ctx, "background-gate.sh", command, extra)
+          :ok
+
+        {output, 2} ->
+          {:refused, output}
+      end
+
+    {result, System.monotonic_time(:millisecond) - started}
+  end
+
+  defp tree(ctx), do: git!(ctx.project, ["rev-parse", "HEAD^{tree}"])
+
+  defp await_verdict(ctx, tree, deadline_ms) do
+    await(ctx, tree, System.monotonic_time(:millisecond) + deadline_ms)
+  end
+
+  defp await(ctx, tree, until) do
+    cond do
+      verdict = Verdicts.fetch(ctx.project, tree, "precommit") ->
+        verdict
+
+      System.monotonic_time(:millisecond) > until ->
+        nil
+
+      true ->
+        Process.sleep(200)
+        await(ctx, tree, until)
+    end
+  end
+
+  defp gate_runs(ctx) do
+    case File.read(ctx.log) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [dir, actor, args] = String.split(line, "|", parts: 3),
+            args in ["gatehouse.run precommit --json", "precommit"],
+            do: {dir, actor}
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  @tag timeout: 120_000
+  test "testing/FR-1033/S1 a commit returns at once and its verdict lands later", ctx do
+    assert {:ok, elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_SLEEP", "30"}])
+    assert elapsed < 5_000, "the commit took #{elapsed} ms"
+
+    tree = tree(ctx)
+    assert %{"status" => "ok", "commit" => commit} = await_verdict(ctx, tree, 60_000)
+    assert commit == git!(ctx.project, ["rev-parse", "HEAD"])
+
+    # The gate ran once, as the agent, outside the agent's worktree.
+    assert [{dir, "agent"}] = gate_runs(ctx)
+    refute dir == ctx.project
+  end
+
+  test "testing/FR-1033/S2 a commit over a red verdict is refused naming it, the step and the file",
+       ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
+    red = git!(ctx.project, ["rev-parse", "HEAD"])
+    assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
+
+    assert {{:refused, output}, _} = agent_commit(ctx, "lib/c.ex", "c")
+    assert output =~ String.slice(red, 0, 12)
+    assert output =~ "format"
+    assert output =~ "lib/a.ex"
+    assert git!(ctx.project, ["rev-parse", "HEAD"]) == red
+  end
+
+  test "an amend of the red commit builds on its parent and passes", ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
+    assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
+
+    assert {_, 0} = hook(ctx, "precommit.sh", "git commit --amend --no-edit", [])
+  end
+
+  test "testing/FR-1033/S3 a readonly guard runs first, as the agent", ctx do
+    head = git!(ctx.project, ["rev-parse", "HEAD"])
+
+    assert {{:refused, output}, _} = agent_commit(ctx, "locked/a.txt", "edit")
+    assert output =~ "locked/a.txt"
+    assert output =~ "readonly"
+    assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
+    assert File.read!(ctx.log) =~ "|agent|gatehouse.step readonly\n"
+    assert gate_runs(ctx) == []
+  end
+
+  test "testing/FR-1033/S4 under the coding loop the commit is made and no gate starts", ctx do
+    head = git!(ctx.project, ["rev-parse", "HEAD"])
+    assert {:ok, _} = agent_commit(ctx, "lib/b.ex", "b", [{"GATEHOUSE_LOOP", "1"}])
+    refute git!(ctx.project, ["rev-parse", "HEAD"]) == head
+
+    # The hook queues a commit before it starts the worker, and queued nothing.
+    queue = Path.join(Path.dirname(Verdicts.path(ctx.project)), "background")
+    refute File.exists?(queue)
+    assert gate_runs(ctx) == []
+  end
+
+  test "a commit through `git -C` is judged in the checkout it names", ctx do
+    File.write!(Path.join(ctx.project, "lib/b.ex"), "b\n")
+    git!(ctx.project, ["add", "-A"])
+    git!(ctx.project, ["commit", "-qm", "b"])
+    input = Path.join(ctx.tmp_dir, "elsewhere.json")
+
+    File.write!(
+      input,
+      JSON.encode!(%{tool_input: %{command: "git -C #{ctx.project} commit -qm b"}, cwd: "/"})
+    )
+
+    assert {_, 0} =
+             System.cmd(
+               "bash",
+               ["-c", ~s("$0" < "$1"), Path.join(@scripts, "background-gate.sh"), input],
+               env: env(ctx, [])
+             )
+
+    assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
+  end
+end

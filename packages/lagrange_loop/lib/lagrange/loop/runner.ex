@@ -704,8 +704,9 @@ defmodule Lagrange.Loop.Runner do
 
     case turn(st, a) do
       {:error, reason} ->
-        record(st, run, task.change, "harness_fault", %{"reason" => inspect(reason)})
-        Ash.update!(run, %{ask: "harness fault: #{inspect(reason, limit: 5)}"}, action: :fault)
+        text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
+        record(st, run, task.change, "harness_fault", %{"reason" => text})
+        Ash.update!(run, %{ask: "harness fault: #{text}"}, action: :fault)
         {%{st | session: nil}, :failed}
 
       {:ok, turn} ->

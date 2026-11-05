@@ -8,7 +8,10 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   product role shadows a package role of the same name.
 - Converge with `mix host.converge`, `--check` first. Deploy, roll back,
   read logs and status with `mix host.deploy`, `host.rollback`, `host.logs`
-  and `host.status`.
+  and `host.status`. Switch the sandbox gateway to the deployed build with
+  `mix host.gateway`; read the serving account's sandbox capabilities with
+  `mix host.probe --capabilities`. A product keeps no script of its own for
+  either.
 - Rehearse a change in containers with `mix host.rehearse` and the Molecule
   scenarios under `priv/ansible/molecule` before it reaches a real host.
 - On the host, `lagrange-as` runs a command as another account (the build

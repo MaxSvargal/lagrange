@@ -132,6 +132,22 @@ and its OpenSpec change under the engine, and moves the four grading rules
   recording does. When neither channel reaches the model, the soft limit
   falls back to the hard stop of `coding-loop/FR-053/S5`, which keeps the
   work, and the task records the finding as an SCR against FR-053.
+- **The recordings keep `additionalContext`** (task 2.7, recorded
+  2026-11-06 on Claude Code 2.1.280 and `claude-opus-5-5`). In all three
+  recordings the model named the hook's marker through both channels, so
+  the hook stays on `additionalContext` and `block` stays the recorded
+  fallback. Per-call context grows with each call (27670, 54515, 54712)
+  while the `result` event sums 136897, so the peak is read per call as
+  designed. No session peaks before its last call without a compaction,
+  and both channels reach the model, so the GIVENs of
+  `coding-loop/FR-052/S4` and `coding-loop/FR-053/S7` could not be recorded
+  as written; SCR-003 (accepted 2026-11-06) put the recorded text in. The
+  recordings live in `test/fixtures/loop/streams/` with the CLI version;
+  `record.sh` scrubs local paths, account connectors and rate-limit
+  events, and the child CLI inherits the person's environment: a
+  `CLAUDE_CONFIG_DIR` that names a config without a sign-in fails the
+  run with the sign-in hint rather than being replaced, since the loop
+  cannot know which account the person meant.
 - **The ramp-up figures get a measurement entry** (task 2.8). The
   21-lane figures above are cited as measured but had no entry in
   `docs/agents/measurements.md`; task 2.8 re-derives them with a stated

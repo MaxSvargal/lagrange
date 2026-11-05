@@ -6,11 +6,9 @@ defmodule LagrangeHost.Inventory do
   Without a name, the single host of the `platform` group; several hosts are refused
   with their names listed. A host with no `ansible_host` is refused rather than guessed.
 
-  The products a host serves are `lagrange_products` of the inventory's `all` vars or of
-  a `group_vars/all` file beside it (`deployment/FR-094`).
+  The tenants a host serves are `lagrange_tenants` of the inventory's `all` vars or of a
+  `group_vars/all` file beside it (`deployment/FR-094`).
   """
-
-  @epmd_port 4369
 
   @type host :: %{name: String.t(), ssh: String.t()}
 
@@ -76,55 +74,72 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
+  # The plays the inventory selects (`deployment/FR-227`): the host play for `lagrange_tenants`,
+  # the tenant play for `lagrange_host`, both, host first, for neither, and a refusal for both.
   @doc false
-  @spec port_overlap(LagrangeHost.config(), Path.t()) :: :ok | {:error, String.t()}
-  def port_overlap(config, root) do
-    vars = inventory_vars(Path.expand(config.inventory, root))
+  @spec plays(LagrangeHost.config(), Path.t()) ::
+          {:ok, [:host | :tenant, ...]} | {:error, String.t()}
+  def plays(config, root) do
+    path = Path.expand(config.inventory, root)
+    vars = inventory_vars(path)
 
-    table =
-      with %{} = table <- var(vars, "lagrange_default_slot_table"), do: table, else: (_ -> %{})
+    # A guest of the owner form names its owner; it is a tenant until 7.2 deletes the form.
+    case {var(vars, "lagrange_tenants"),
+          var(vars, "lagrange_host") || var(vars, "lagrange_host_owner")} do
+      {nil, nil} ->
+        {:ok, [:host, :tenant]}
 
-    guests = var(vars, "lagrange_host_guests") || []
-    products = var(vars, "lagrange_products") || implied_product(guests, config)
+      {_tenants, nil} ->
+        {:ok, [:host]}
 
+      {nil, _host} ->
+        {:ok, [:tenant]}
+
+      {_tenants, _host} ->
+        {:error,
+         "#{path} sets both lagrange_tenants and lagrange_host; a host repo lists its tenants, " <>
+           "a tenant names its host, and a product alone on a machine sets neither"}
+    end
+  end
+
+  # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`).
+  @doc false
+  @spec allocation(LagrangeHost.config(), Path.t()) ::
+          {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
+  def allocation(config, root) do
+    case var(inventory_vars(Path.expand(config.inventory, root)), "lagrange_tenants") do
+      nil -> {:ok, []}
+      tenants when is_list(tenants) -> LagrangeHost.Allocation.rows(tenants)
+      _ -> {:error, "lagrange_tenants is not a list of tenant rows"}
+    end
+  end
+
+  @doc false
+  @spec reserved_ports() :: [%{String.t() => term()}]
+  def reserved_ports do
+    Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+    |> YamlElixir.read_from_file!()
+    |> Map.fetch!("lagrange_host_reserved_ports")
+  end
+
+  # The first port two claimants hold, naming both (`deployment/FR-206`).
+  @doc false
+  @spec port_overlap([LagrangeHost.Allocation.row()], [%{String.t() => term()}]) ::
+          :ok | {:error, String.t()}
+  def port_overlap(rows, reserved) do
     claims =
-      Enum.flat_map(products, &row_claims(&1, table, :shared)) ++
-        Enum.flat_map(guests, &row_claims(&1, table, :own)) ++ reserved_claims(products ++ guests)
+      for(row <- rows, port <- LagrangeHost.Allocation.ports(row), do: {port, row["name"]}) ++
+        for %{"port" => port, "claimant" => claimant} <- reserved, do: {port, claimant}
 
     claims
-    |> Enum.group_by(fn {port, _name, _kind} -> port end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.sort()
-    |> Enum.find_value(:ok, fn {port, claims} ->
-      names = claims |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
-
-      if match?([_, _ | _], names) and not Enum.all?(claims, &(elem(&1, 2) == :shared)),
-        do: {:error, "#{Enum.join(names, " and ")} both claim port #{port}"}
+    |> Enum.find_value(:ok, fn {port, names} ->
+      case Enum.uniq(names) do
+        [_, _ | _] = names -> {:error, "#{Enum.join(names, " and ")} both claim port #{port}"}
+        _ -> nil
+      end
     end)
-  end
-
-  defp implied_product([], _config), do: []
-  defp implied_product(_guests, config), do: [%{"name" => config.release}]
-
-  defp row_claims(row, table, mapper) do
-    name = row["name"]
-
-    slots =
-      for {_slot, %{"port_base" => base, "dist_port" => dist}} <- Map.get(row, "slots", table),
-          is_integer(base) and is_integer(dist),
-          claim <- [{dist, name, :own} | Enum.map(base..(base + 5), &{&1, name, :own})],
-          do: claim
-
-    [{Map.get(row, "epmd_port", @epmd_port), name, mapper} | slots]
-  end
-
-  defp reserved_claims([]), do: []
-
-  defp reserved_claims(_rows) do
-    defaults = Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
-
-    for %{"port" => port, "claimant" => claimant} <-
-          YamlElixir.read_from_file!(defaults)["lagrange_host_reserved_ports"],
-        do: {port, claimant, :own}
   end
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))

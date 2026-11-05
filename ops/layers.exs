@@ -27,6 +27,10 @@
       {[Gatehouse.HeavyRun],
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
          "in dev and test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/mix/tasks/host.rehearse.ex" =>
+      {[Gatehouse.HeavyRun],
+       "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>
+         "a product has Gatehouse only in dev and test, so a dependency here would diverge"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
@@ -73,7 +77,8 @@
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",
-      "packages/gatehouse_openspec/"
+      "packages/gatehouse_openspec/",
+      "packages/lagrange_loop/"
     ],
     tenant_runtime: [
       "packages/lagrange_app/",
@@ -85,7 +90,8 @@
     platform: [
       "packages/lagrange_kernel/",
       "packages/lagrange_billing/",
-      "packages/lagrange_storage/"
+      "packages/lagrange_storage/",
+      "packages/lagrange_platform/"
     ],
     framework: [
       "packages/lagrange_engine/",

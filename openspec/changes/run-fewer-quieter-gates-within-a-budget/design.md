@@ -104,8 +104,8 @@ change to the preset is its own decision, recorded here.
 
 ## Enforcement
 
-- `testing/FR-1029`: `mix gates.check` in precommit.
-- `testing/FR-1030`: a gate output test over a fixture tree.
+- `testing/FR-1051`: `mix gates.check` in precommit.
+- `testing/FR-1062`: a gate output test over a fixture tree.
 - `testing/FR-1031`: Credo check tests, one per migrated rule, with the
   rule's old fixtures; the `source_rules` step's existing tests for the
   rules that stay.

@@ -20,7 +20,7 @@ defmodule Gatehouse.Tier do
   def framework(packages \\ Surface.packages()) do
     tiers =
       for package <- packages,
-          path <- lib_files(package),
+          path <- source_files(package),
           {module, tier} <- References.tiers(path),
           into: %{},
           do: {module, tier}
@@ -68,7 +68,7 @@ defmodule Gatehouse.Tier do
 
     untagged =
       for package <- packages,
-          path <- lib_files(package),
+          path <- source_files(package),
           module <- References.untagged(path),
           into: MapSet.new(),
           do: module
@@ -192,7 +192,7 @@ defmodule Gatehouse.Tier do
     |> Enum.uniq()
   end
 
-  defp lib_files(package), do: Path.wildcard(Path.join(package, "lib/**/*.ex"))
+  defp source_files(package), do: Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex"))
 
   defp files(root) do
     case git(root, ~w(ls-files --cached --others --exclude-standard -- *.ex *.exs)) do

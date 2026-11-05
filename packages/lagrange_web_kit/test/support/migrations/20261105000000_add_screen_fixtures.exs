@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Test.Migrations.AddScreenFixtures do
-  @moduledoc "The tables of the screen tests' units and items (`web-shell/FR-413`, `web-shell/FR-414`)."
+  @moduledoc "The tables of the screen tests' units and items (`web-shell/FR-425`, `web-shell/FR-426`)."
   use Ecto.Migration
 
   def change do

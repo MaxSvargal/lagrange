@@ -2,12 +2,12 @@ defmodule Ops.SeedBuildsTest do
   @moduledoc """
   The lane preparation seeds a package's test builds (`testing/FR-909`) and
   brings a linked worktree's `deps/` to its `mix.lock` once per lock
-  (`testing/FR-1028`).
+  (`testing/FR-1045`).
   """
   # Sync: seeding reads the node's cwd, Mix project and env, which the watcher below samples.
   use ExUnit.Case, async: false
 
-  # protects: testing/FR-909, testing/FR-1028
+  # protects: testing/FR-909, testing/FR-1045
 
   @moduletag :tmp_dir
 
@@ -240,7 +240,7 @@ defmodule Ops.SeedBuildsTest do
     Base.encode16(hash, case: :lower) <> " test\n"
   end
 
-  @tag scenario: "testing/FR-1028/S2"
+  @tag scenario: "testing/FR-1045/S2"
   test "a worktree's deps reach its lock: the missing ones cloned, the stale ones fetched, its own kept",
        %{tmp_dir: root} do
     {main, wt} = linked_worktree(root, @lock)
@@ -258,7 +258,7 @@ defmodule Ops.SeedBuildsTest do
     assert version(main, "oban") == "2.19.0"
   end
 
-  @tag scenario: "testing/FR-1028/S3"
+  @tag scenario: "testing/FR-1045/S3"
   test "a worktree whose stamp holds its lock's hash fetches nothing", %{tmp_dir: root} do
     {_main, wt} = linked_worktree(root, @lock)
     {mix, log} = mix_stub(root)
@@ -271,7 +271,7 @@ defmodule Ops.SeedBuildsTest do
     refute File.exists?(log)
   end
 
-  @tag subject: "testing/FR-1028/failed-fetch"
+  @tag subject: "testing/FR-1045/failed-fetch"
   test "a failed deps.get fails the lane naming the worktree and the dependency, and leaves no stamp",
        %{tmp_dir: root} do
     {_main, wt} = linked_worktree(root, @lock)
@@ -287,7 +287,7 @@ defmodule Ops.SeedBuildsTest do
     refute File.exists?(Path.join(wt, "_build/gatehouse_prepared"))
   end
 
-  @tag scenario: "testing/FR-1028/S1"
+  @tag scenario: "testing/FR-1045/S1"
   test "a real offline deps.get brings a fresh worktree's deps to a lock naming elixir_make",
        %{tmp_dir: root} do
     [entry] =

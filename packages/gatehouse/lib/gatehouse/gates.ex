@@ -394,6 +394,7 @@ defmodule Gatehouse.Gates do
   defp run_gate(gate, config, opts) do
     Gatehouse.Budget.export_child_env()
     root = Config.root()
+    start = clean_head(root)
     changed = scope(gate, opts)
     planner = Gatehouse.Planner.function(config)
     steps = steps(gate, config)
@@ -422,18 +423,71 @@ defmodule Gatehouse.Gates do
         do: module.wrap(gate, run),
         else: run.()
 
-    if gate != :precommit and Enum.all?(results, &(&1.status not in [:failed, :blocked])),
-      do: File.rm(ledger(gate, root))
+    green? = gate != :precommit and Enum.all?(results, &(&1.status not in [:failed, :blocked]))
+    if green?, do: File.rm(ledger(gate, root))
 
     Gatehouse.Memory.record(root, results)
     results = held(results, Gatehouse.Memory.accepted(root))
     Gatehouse.Catches.record(root, Atom.to_string(gate), results)
     report(Atom.to_string(gate), results)
+
+    if green? and gate == :prepush,
+      do: say_recorded(gate, start, record_commit(gate, start, root))
   end
+
+  defp say_recorded(gate, start, :recorded),
+    do: Mix.shell().info("#{gate}: recorded this pass on #{start}; a push of it runs no suite")
+
+  defp say_recorded(gate, _start, {:dirty, _}),
+    do:
+      Mix.shell().info(
+        "#{gate}: no pass recorded, since a tracked file differs from the commit or HEAD moved during the run; commit, then run `mix #{gate}` again before pushing"
+      )
 
   @doc false
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
   def scope(_gate, _opts), do: nil
+
+  # Appends `gate<TAB>commit<TAB>tree` to `gate`'s ledger when `start`, the
+  # commit the run started on, is still HEAD and no tracked file differs
+  # from it (`testing/FR-940`); `{:dirty, start}` otherwise.
+  @doc false
+  @spec record_commit(atom() | String.t(), String.t() | nil, Path.t()) ::
+          :recorded | {:dirty, String.t() | nil}
+  def record_commit(gate, start, root \\ Config.root()) do
+    if start != nil and clean_head(root) == start do
+      {tree, 0} = System.cmd("git", ["rev-parse", start <> "^{tree}"], cd: root)
+      File.mkdir_p!(Path.dirname(ledger(gate, root)))
+      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{String.trim(tree)}\n", [:append])
+      :recorded
+    else
+      {:dirty, start}
+    end
+  end
+
+  defp clean_head(root) do
+    with {"", 0} <- System.cmd("git", ~w(status --porcelain --untracked-files=no), cd: root),
+         {head, 0} <- System.cmd("git", ~w(rev-parse HEAD), cd: root) do
+      String.trim(head)
+    else
+      _ -> nil
+    end
+  end
+
+  # Whether `gate`'s ledger under `root` records a full pass on a clean tree
+  # at `commit` (`testing/FR-940`); `mix gatehouse.passed` reads it.
+  @doc false
+  @spec passed?(atom() | String.t(), String.t(), Path.t()) :: boolean()
+  def passed?(gate, commit, root \\ Config.root()) do
+    with {sha, 0} <-
+           System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{commit}"], cd: root),
+         {:ok, text} <- File.read(ledger(gate, root)) do
+      row = "#{gate}\t#{String.trim(sha)}\t"
+      text |> String.split("\n") |> Enum.any?(&String.starts_with?(&1, row))
+    else
+      _ -> false
+    end
+  end
 
   @doc "The steps of `gate` passed since its last fully green run, which a rerun skips."
   def ledger(gate, root \\ Config.root()), do: Path.join(root, "_build/#{gate}.passed")

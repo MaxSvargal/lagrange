@@ -20,7 +20,7 @@ defmodule LagrangeTestKitWeb.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib mix.exs README.md usage-rules.md LICENSE)
+        files: ~w(lib test_kit mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",
@@ -33,7 +33,7 @@ defmodule LagrangeTestKitWeb.MixProject do
 
   def application, do: [extra_applications: [:logger]]
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
   defp lockfile do

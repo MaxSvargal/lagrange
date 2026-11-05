@@ -1,16 +1,10 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-dead Lagrange.Hosting.AdvisoryLock.key/1
-dead Lagrange.Hosting.AdvisoryLock.namespace/0
-dead Lagrange.Hosting.Attachments.expire_release_retry/1
-dead Lagrange.Hosting.BootRecovery.on_hello/1
-dead Lagrange.Hosting.CredentialProbe.teardown/1
 dead Lagrange.Hosting.OwnerCheck.isolates_on/0
-dead Lagrange.Hosting.RefusalCollector.flush/0
 dead Lagrange.Hosting.RefusalCollector.start_link/1
 dead Lagrange.Hosting.Routing.Ensures.attached?/2
 dead Lagrange.Hosting.Routing.Ensures.released?/2
 dead Lagrange.Hosting.Routing.Ensures.verified?/2
-dead Lagrange.Hosting.StatusWatcher.Cadence.transitional?/1
+dead Lagrange.Hosting.SandboxProbe.run/0
 test-only Lagrange.Hosting.Beam.Admission.register/1
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.Routing.Allocate.postfix_attempts/0
@@ -19,6 +13,9 @@ test-only Lagrange.Hosting.Routing.PostfixWords.count/0
 test-only Lagrange.Hosting.StoreSnapshots.list/1
 test-only Lagrange.Hosting.StoreSnapshots.restore/2
 test-only Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
+test-only Lagrange.Hosting.Suite.RunMark.abandoned/1
+test-only Lagrange.Hosting.Suite.RunMark.attach/0
+test-only Lagrange.Hosting.Suite.RunMark.dir/1
 test-only Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
 env lib/lagrange/hosting/ai_gateway.ex 2
 env lib/lagrange/hosting/ai_token.ex 2
@@ -32,7 +29,6 @@ env lib/lagrange/hosting/data_store.ex 1
 env lib/lagrange/hosting/data_store/dump.ex 2
 env lib/lagrange/hosting/data_store/pg_tools.ex 1
 env lib/lagrange/hosting/environment.ex 1
-env lib/lagrange/hosting/extension.ex 2
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
 env lib/lagrange/hosting/lifecycle.ex 2
@@ -43,7 +39,7 @@ env lib/lagrange/hosting/publish/walker.ex 1
 env lib/lagrange/hosting/reap_storage.ex 1
 env lib/lagrange/hosting/reencrypt_credentials.ex 2
 env lib/lagrange/hosting/refusal_collector.ex 1
-env lib/lagrange/hosting/registry.ex 1
+env lib/lagrange/hosting/registry.ex 2
 env lib/lagrange/hosting/routing/authorization_ledger.ex 2
 env lib/lagrange/hosting/routing/authorization_record.ex 1
 env lib/lagrange/hosting/routing/authorize.ex 1
@@ -57,8 +53,9 @@ env lib/lagrange/hosting/routing/pacing.ex 3
 env lib/lagrange/hosting/routing/route_source.ex 1
 env lib/lagrange/hosting/routing/targets.ex 1
 env lib/lagrange/hosting/routing/verify.ex 1
-env lib/lagrange/hosting/sandbox.ex 1
+env lib/lagrange/hosting/sandbox.ex 2
 env lib/lagrange/hosting/sandbox_credential.ex 1
+env lib/lagrange/hosting/sandbox_probe.ex 1
 env lib/lagrange/hosting/sandbox_record.ex 1
 env lib/lagrange/hosting/sandboxes.ex 1
 env lib/lagrange/hosting/schema.ex 1
@@ -70,4 +67,4 @@ env lib/lagrange/hosting/template.ex 1
 env lib/lagrange/hosting/workers/gateway_heartbeat.ex 1
 env lib/lagrange/hosting/workers/idle_sandbox_sweep_worker.ex 1
 env lib/lagrange/hosting/workers/request_activity_scrape_worker.ex 2
-env lib/lagrange/test_kit/mechanism.ex 1
+env test_kit/lagrange/test_kit/mechanism.ex 1

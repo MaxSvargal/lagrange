@@ -5,7 +5,7 @@
 The status check SHALL report a rule in `approval_rules:` whose paths
 match a file under `mutation: [sources:]` and whose `checks` lack
 `behaviour`, naming the rule. For a rule with `behaviour`,
-`mix gatehouse.openspec.rule check` (`verification/FR-1021`) SHALL run
+`mix gatehouse.openspec.rule check` (`verification/FR-1109`) SHALL run
 `mix gatehouse.behaviour --base REF` (`testing/FR-1017`) and fail when it
 fails.
 

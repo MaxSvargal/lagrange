@@ -121,6 +121,70 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
+    # Adds one notice per product module that declares `@behaviour behaviour`
+    # and defines `function/arity`, naming its file and the definition's line,
+    # and `answer`: what the implementation changes by hand. Rewrites nothing.
+    @doc false
+    @spec notice_callbacks(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
+    def notice_callbacks(igniter, {behaviour, function, arity}, answer) do
+      igniter = include_sources(igniter)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          quoted = Rewrite.Source.get(source, :quoted),
+          implements?(quoted, behaviour),
+          line <- definition_lines(quoted, function, arity),
+          reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{path}:#{line} implements #{inspect(behaviour)}.#{function}/#{arity}: #{answer}"
+          )
+      end
+    end
+
+    defp implements?(quoted, behaviour) do
+      quoted
+      |> Zipper.zip()
+      |> Zipper.find(fn
+        {:@, _, [{:behaviour, _, [name]}]} -> alias_parts(name) == Module.split(behaviour)
+        _ -> false
+      end)
+      |> Kernel.!=(nil)
+    end
+
+    defp alias_parts({:__aliases__, _, parts}) when is_list(parts),
+      do: Enum.map(parts, &to_string/1)
+
+    defp alias_parts(_), do: nil
+
+    defp definition_lines(quoted, function, arity) do
+      {_zipper, lines} =
+        quoted
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          case zipper.node do
+            {:def, meta, [head | _]} ->
+              if defines?(head, function, arity),
+                do: {zipper, [Keyword.get(meta, :line) | lines]},
+                else: {zipper, lines}
+
+            _ ->
+              {zipper, lines}
+          end
+        end)
+
+      lines |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp defines?({:when, _, [head | _]}, function, arity), do: defines?(head, function, arity)
+
+    defp defines?({function, _, args}, function, arity) when is_list(args),
+      do: length(args) == arity
+
+    defp defines?(_head, _function, _arity), do: false
+
     defp call_sites(igniter, {module, function, arity}) do
       call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
@@ -463,6 +527,73 @@ if Code.ensure_loaded?(Igniter) do
 
     defp dep_name({:{}, _meta, [{:__block__, _, [name]} | _]}) when is_atom(name), do: name
     defp dep_name(_node), do: nil
+
+    @doc """
+    Adds the encapsulated-libraries check to the product's `mix precommit`
+    gate, so a reference to `ExSandbox` or `AshSandbox` outside the platform
+    fails it (`platform/FR-132`).
+    """
+    @spec gate_encapsulated(Igniter.t()) :: Igniter.t()
+    def gate_encapsulated(igniter),
+      do: gate(igniter, ~s|{:"encapsulated libraries", LagrangeGen.Encapsulated.Check}|)
+
+    @fetch_locked """
+    # A fresh checkout's first run fetches what `mix.lock` names and the deps
+    # directory lacks, in the alias's env (`testing/FR-1009`).
+    defp fetch_locked(_args) do
+      deps = Mix.Project.deps_path()
+      locked = Map.keys(Mix.Dep.Lock.read())
+
+      if Enum.any?(locked, &(not File.dir?(Path.join(deps, Atom.to_string(&1))))),
+        do: Mix.Task.run("deps.get")
+    end
+    """
+
+    # Defines `fetch_locked/1` in `mix.exs` and starts the `test`, `precommit`
+    # and `prepush` aliases with it, adding a `test` alias when there is none
+    # (`testing/FR-1009`).
+    @doc false
+    @spec fetch_locked(Igniter.t()) :: Igniter.t()
+    def fetch_locked(igniter) do
+      if Igniter.exists?(igniter, "mix.exs") do
+        igniter
+        |> Igniter.update_elixir_file("mix.exs", &define_fetch_locked/1)
+        |> Igniter.Project.TaskAliases.add_alias(:test, "test")
+        |> then(fn igniter ->
+          for name <- [:test, :precommit, :prepush], reduce: igniter do
+            igniter ->
+              Igniter.Project.TaskAliases.modify_existing_alias(igniter, name, &fetch_first/1)
+          end
+        end)
+      else
+        igniter
+      end
+    end
+
+    defp define_fetch_locked(zipper) do
+      with :error <- Igniter.Code.Function.move_to_defp(zipper, :fetch_locked, 1),
+           {:ok, module} <- Igniter.Code.Module.move_to_defmodule(zipper),
+           {:ok, body} <- Igniter.Code.Common.move_to_do_block(module) do
+        {:ok, Igniter.Code.Common.add_code(body, @fetch_locked)}
+      else
+        _defined -> {:ok, zipper}
+      end
+    end
+
+    defp fetch_first(zipper) do
+      step = "&fetch_locked/1"
+
+      if Igniter.Code.List.list?(zipper) do
+        Igniter.Code.List.prepend_new_to_list(
+          zipper,
+          Sourceror.parse_string!(step),
+          fn zipper, _step -> Sourceror.to_string(Zipper.node(zipper)) == step end
+        )
+      else
+        list = "[#{step}, #{Sourceror.to_string(zipper.node)}]"
+        {:ok, Igniter.Code.Common.replace_code(zipper, Sourceror.parse_string!(list))}
+      end
+    end
 
     defp gate(igniter, entry) do
       if Igniter.exists?(igniter, ".gatehouse.exs"),

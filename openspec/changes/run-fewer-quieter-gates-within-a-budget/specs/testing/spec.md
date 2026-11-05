@@ -4,24 +4,24 @@ hand-written checker with one, and the change lowers the step count from
 
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1029` - the gate list holds a step budget
+### Requirement: `testing/FR-1051` - the gate list holds a step budget
 
 The gate configuration SHALL state a step budget. `mix gates.check`
 SHALL fail when the steps of precommit, prepush and openspec.check
 together exceed it, naming the budget, the count and the steps added
 since the count last met it.
 
-#### Scenario: one step over budget {#testing/FR-1029/S1}
+#### Scenario: one step over budget {#testing/FR-1051/S1}
 - **GIVEN** a gate configuration with a budget of 30 and 30 steps
 - **WHEN** a step is added and `mix gates.check` runs
 - **THEN** it fails, naming the budget 30, the count 31 and the added step
 
-#### Scenario: a step replaced {#testing/FR-1029/S2}
+#### Scenario: a step replaced {#testing/FR-1051/S2}
 - **GIVEN** the configuration of S1 at 30 steps
 - **WHEN** one step is removed and another added, and `mix gates.check` runs
 - **THEN** it passes
 
-### Requirement: `testing/FR-1030` - a gate run prints only what changed
+### Requirement: `testing/FR-1062` - a gate run prints only what changed
 
 A gate run SHALL print each failed step with its first finding, each
 step whose outcome or finding changed since the last recorded run on the
@@ -31,17 +31,17 @@ the summary. Output asked for with `--json` SHALL be exempt from the
 quiet filter and from the size limit: it SHALL print every step's result
 with all its findings, since a program parses it.
 
-#### Scenario: an unchanged warning {#testing/FR-1030/S1}
+#### Scenario: an unchanged warning {#testing/FR-1062/S1}
 - **GIVEN** a recorded run where `docs.rules` was `warned` with one finding, and no file it reads has changed
 - **WHEN** `mix precommit` runs and passes
 - **THEN** its standard output is under 2 KB, does not hold the finding's text, and its summary line counts one unchanged warning and names the log file that holds it
 
-#### Scenario: a new failure {#testing/FR-1030/S2}
+#### Scenario: a new failure {#testing/FR-1062/S2}
 - **GIVEN** the tree of S1 with a format error added to one file
 - **WHEN** `mix precommit` runs
 - **THEN** its output names the `format` step and the file, and still omits the unchanged warning
 
-#### Scenario: JSON output keeps every finding {#testing/FR-1030/S3}
+#### Scenario: JSON output keeps every finding {#testing/FR-1062/S3}
 - **GIVEN** the tree of S1
 - **WHEN** `mix gatehouse.run precommit --json` runs
 - **THEN** it prints a JSON line for every step, the `docs.rules` line holds the unchanged finding, and no size limit applies

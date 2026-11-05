@@ -1,6 +1,6 @@
 ## Context
 
-The rule check at the finish (`verification/FR-1021`) compares numbers
+The rule check at the finish (`verification/FR-1109`) compares numbers
 the gates already have. A refactor needs a behavioural comparison, and
 the cheapest inputs are the ones the test suite already produces.
 
@@ -44,7 +44,7 @@ the cheapest inputs are the ones the test suite already produces.
 - `Gatehouse.Mutation.Scope`, `Gatehouse.Tests.Closure`, `Affected`,
   `Gatehouse.Tests.Recorder`'s place and attach pattern,
   `LagrangeTestKit.Queries`.
-- `mix gatehouse.openspec.rule check` (`verification/FR-1021`).
+- `mix gatehouse.openspec.rule check` (`verification/FR-1109`).
 
 ## Risks / Trade-offs
 

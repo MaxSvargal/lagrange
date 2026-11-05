@@ -18,7 +18,15 @@ defmodule Ops.Gates.HostPackageTest do
     put(dir, "packages/lagrange_host/priv/bin/tool.sh", "#!/bin/sh\ncd apps/builder\n")
     put(dir, "packages/lagrange_host/lib/lagrange_host.ex", "defmodule LagrangeHost do\nend\n")
 
-    assert [%{file: "packages/lagrange_host/priv/bin/tool.sh", line: 2}] =
-             SourceRules.findings(dir, "host_package_names_no_product")
+    put(
+      dir,
+      "packages/lagrange_host/priv/ansible/main.yml",
+      "- file: tenant_accounts.yml\n  when: lagrange_host_tenant\n- {key: TENANT_ID}\n"
+    )
+
+    assert [
+             %{file: "packages/lagrange_host/priv/ansible/main.yml", line: 3},
+             %{file: "packages/lagrange_host/priv/bin/tool.sh", line: 2}
+           ] = Enum.sort_by(SourceRules.findings(dir, "host_package_names_no_product"), & &1.file)
   end
 end

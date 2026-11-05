@@ -457,7 +457,7 @@ defmodule Gatehouse.BoundaryAdopt do
 
   defp sources(dir, found) do
     files =
-      Path.wildcard(Path.join(dir, "{lib,dev,test}/**/*.ex"))
+      Path.wildcard(Path.join(dir, "{lib,test_kit,dev,test}/**/*.ex"))
       |> Enum.map(&Path.relative_to(&1, dir))
 
     (files ++ Enum.map(found, &elem(&1, 1)))

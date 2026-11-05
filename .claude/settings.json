@@ -1,0 +1,20 @@
+{
+  "extraKnownMarketplaces": {
+    "gatehouse": {
+      "source": {"source": "github", "repo": "GravitinoUp/lagrange"}
+    }
+  },
+  "enabledPlugins": {
+    "gatehouse-openspec@gatehouse": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/packages/gatehouse_openspec/priv/claude_plugin/scripts/contract-guard.sh", "timeout": 10}
+        ]
+      }
+    ]
+  }
+}

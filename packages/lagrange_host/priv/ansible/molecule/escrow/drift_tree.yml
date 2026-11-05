@@ -1,8 +1,18 @@
-- name: The drift runner and its collections
+# The generated site runs drift's host part in the host play and the rest in the tenant play,
+# so the runner is the host's and the check is the product's <product>-drift unit.
+- name: The drift runner, as the host play installs it
+  ansible.builtin.include_role:
+    name: drift
+    tasks_from: host
+  vars:
+    lagrange_host_tenant: false
+
+- name: The product's drift check and its collections, as the tenant play installs them
   ansible.builtin.include_role:
     name: drift
   vars:
     lagrange_drift_playbook: ops/ansible/drift-check.yml
+    lagrange_host_tenant: true
 
 - name: The tree the drift service checks
   ansible.builtin.file:

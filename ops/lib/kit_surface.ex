@@ -91,7 +91,7 @@ defmodule Ops.KitSurface do
   defp location(%{file: file, line: line}), do: "#{file}:#{line}"
 
   defp package_kit_rows(root) do
-    for source <- Path.wildcard(Path.join(root, "packages/*/lib/lagrange/test_kit/test.ex")),
+    for source <- Path.wildcard(Path.join(root, "packages/*/test_kit/lagrange/test_kit/test.ex")),
         kit = source |> Path.relative_to(root) |> Path.split() |> Enum.take(2) |> Path.join(),
         row <- surface_rows(source) || [],
         do: Map.put(row, :kit, kit)

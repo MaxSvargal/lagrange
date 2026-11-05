@@ -6,6 +6,13 @@ defmodule Gatehouse.DepsAudit do
   that matches nothing is reported as stale, and an audit that cannot fetch
   its feed, or prints a report that does not parse, is reported.
 
+  Every tracked `mix.lock` with a `mix.exs` beside it is audited, a prebuilt
+  template's included (`testing/FR-941`), and each finding names its lock and
+  that lock's writer (`testing/FR-938`): `mix deps.update <package>` in the
+  lock's directory, unless a row of `@writers` or of `.gatehouse.exs`
+  `deps_audit: [writers: [{lock, command}]]` names the lock, in which case the
+  fix is that command followed by the package.
+
   A `deps.accepted` row is `<advisory id or CVE> <package> <reason>`, or
   `retired <package> <reason>`; `#` starts a comment.
   """
@@ -14,7 +21,9 @@ defmodule Gatehouse.DepsAudit do
   @cve ~r/CVE-\d{4}-\d+/
   @hex_found ["Found retired packages", "Found packages with security advisories"]
   @lockfiles ":(glob)**/mix.lock"
-  @project_dirs ~w(apps packages)
+  @writers [
+    {"docker/sandbox-prewarm/mix.lock", "mix lagrange_gen.prewarm.lock --write --update"}
+  ]
   @audit_command ["deps.audit", "--format", "json"]
 
   @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
@@ -33,12 +42,17 @@ defmodule Gatehouse.DepsAudit do
     ]
 
     hex = System.cmd("mix", ["hex.audit"], cd: root, stderr_to_stdout: true, env: env)
-    audit = advisory_audit(root, env)
+    lockfiles = lockfiles(root)
+    audit = advisory_audit(root, lockfiles, env)
 
     locked =
-      root |> Path.join("mix.lock") |> Mix.Dep.Lock.read() |> Map.keys() |> Enum.map(&to_string/1)
+      for lockfile <- lockfiles,
+          package <- root |> Path.join(lockfile) |> Mix.Dep.Lock.read() |> Map.keys(),
+          uniq: true,
+          do: to_string(package)
 
-    report(hex, audit, accepted, locked)
+    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
+    report(hex, audit, accepted, locked, writers ++ @writers)
   end
 
   @doc false
@@ -53,30 +67,38 @@ defmodule Gatehouse.DepsAudit do
         _ -> ["mix.lock"]
       end
 
-    Enum.filter(listed, &(audited?(&1) and File.regular?(Path.join(root, &1))))
+    Enum.filter(listed, fn lockfile ->
+      File.regular?(Path.join(root, lockfile)) and
+        File.regular?(Path.join([root, Path.dirname(lockfile), "mix.exs"]))
+    end)
   end
 
-  defp audited?("mix.lock"), do: true
-  defp audited?(path), do: hd(Path.split(path)) in @project_dirs
-
-  defp advisory_audit(root, env) do
+  # `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so
+  # every other lock goes under `apps/` in the scope, and the scope's prefix
+  # comes off the report's lockfile paths.
+  defp advisory_audit(root, lockfiles, env) do
     scope =
       Path.join(
         System.tmp_dir!(),
         "gatehouse-deps-audit-#{System.pid()}-#{System.unique_integer([:positive])}"
       )
 
-    for lockfile <- lockfiles(root) do
-      File.mkdir_p!(Path.join(scope, Path.dirname(lockfile)))
-      File.cp!(Path.join(root, lockfile), Path.join(scope, lockfile))
+    for lockfile <- lockfiles do
+      copy = if lockfile == "mix.lock", do: lockfile, else: Path.join("apps", lockfile)
+      File.mkdir_p!(Path.join(scope, Path.dirname(copy)))
+      File.cp!(Path.join(root, lockfile), Path.join(scope, copy))
     end
 
     try do
-      System.cmd("mix", @audit_command ++ ["--path", scope],
-        cd: root,
-        stderr_to_stdout: true,
-        env: env
-      )
+      {output, status} =
+        System.cmd("mix", @audit_command ++ ["--path", scope],
+          cd: root,
+          stderr_to_stdout: true,
+          env: env
+        )
+
+      {output |> String.replace(scope <> "/apps/", "") |> String.replace(scope <> "/", ""),
+       status}
     after
       File.rm_rf(scope)
     end
@@ -86,20 +108,26 @@ defmodule Gatehouse.DepsAudit do
     do:
       String.trim("#{System.get_env("ELIXIR_ERL_OPTIONS")} -kernel standard_io_encoding unicode")
 
-  @doc """
-  `mix hex.audit`'s and `mix deps.audit --format json`'s `{output, status}`
-  against the text of `deps.accepted` and the locked package names.
-  """
-  @spec report({String.t(), integer()}, {String.t(), integer()}, String.t(), [String.t()]) ::
-          report()
-  def report(hex, audit, accepted, locked) do
+  # `mix hex.audit`'s and `mix deps.audit --format json`'s `{output, status}`
+  # against the text of `deps.accepted`, the locked package names and the
+  # lock-to-writer rows, each a lock's path and the command that updates a
+  # package in it.
+  @doc false
+  @spec report(
+          {String.t(), integer()},
+          {String.t(), integer()},
+          String.t(),
+          [String.t()],
+          [{Path.t(), String.t()}]
+        ) :: report()
+  def report(hex, audit, accepted, locked, writers \\ @writers) do
     rows = rows(accepted)
     {found, unchecked} = advisories(audit)
     matched = for advisory <- found || [], do: {advisory, match(advisory, rows)}
 
     failing =
       Enum.flat_map(rows, &unreasoned/1) ++
-        for({advisory, nil} <- matched, do: describe(advisory)) ++ hex_failing(hex)
+        for({advisory, nil} <- matched, do: describe(advisory, writers)) ++ hex_failing(hex)
 
     stale =
       for {line, id, package, _reason} = row <- rows,
@@ -161,6 +189,7 @@ defmodule Gatehouse.DepsAudit do
       id: advisory["id"],
       package: dependency["package"],
       version: dependency["version"],
+      lockfile: dependency["lockfile"] || "mix.lock",
       title: advisory["title"],
       aliases: [advisory["id"] | Regex.scan(@cve, text) |> List.flatten()],
       patched: advisory["first_patched_versions"] || []
@@ -180,17 +209,25 @@ defmodule Gatehouse.DepsAudit do
     end)
   end
 
-  defp describe(advisory) do
+  defp describe(advisory, writers) do
     clears =
       case advisory.patched do
         [] ->
           "no patched version yet; accept it in deps.accepted with a reason"
 
         patched ->
-          "patched in #{Enum.join(patched, ", ")}; `mix deps.update #{advisory.package}` clears it when that is in range"
+          "patched in #{Enum.join(patched, ", ")}; #{writer(advisory, writers)} clears it when that is in range"
       end
 
-    "#{advisory.package} #{advisory.version}: #{advisory.id} #{advisory.title}; #{clears}"
+    "#{advisory.lockfile}: #{advisory.package} #{advisory.version}: #{advisory.id} #{advisory.title}; #{clears}"
+  end
+
+  defp writer(%{lockfile: lockfile, package: package}, writers) do
+    case List.keyfind(writers, lockfile, 0) do
+      {_lock, command} -> "`#{command} #{package}`"
+      nil when lockfile == "mix.lock" -> "`mix deps.update #{package}`"
+      nil -> "`mix deps.update #{package}` in #{Path.dirname(lockfile)}"
+    end
   end
 
   defp hex_failing({output, status}) do

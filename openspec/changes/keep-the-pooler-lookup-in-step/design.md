@@ -23,9 +23,9 @@ The first read sets `failed_when: false`, so a host without the driver in check 
 
 `lagrange_pgb_upstream_host` is the one source for PgBouncer's `[databases]` host and the login's host. The rendered `pgbouncer.ini` is unchanged.
 
-The provisioner's value takes the same `trim`. Production's provisioner logs in, so its stored value is already the trimmed one, and `no_password_changes` keeps the task from touching it. A new host now gets the trimmed value for both roles.
+The provisioner takes the same repair. `tasks/login.yml` holds the read, the conditional set and the read-back, parameterised by role, secret file and role flags, and `provisioner.yml` and `pgbouncer_lookup.yml` each import it. A host whose provisioner holds the secret file's newline is repaired at its next converge, and a host in step sees the read and nothing else. `import_tasks` rather than `include_tasks`, so the `databases` tag on the parent import reaches the repair's tasks.
 
-Enforcement: `packages/lagrange_hosting/test/lagrange/hosting/pooler_lookup_role_test.exs` converges `pgbouncer_lookup.yml` and the real `userlist.txt.j2` against a stub `community.postgresql` over a directory of role files. Its `postgresql_ping` logs in only at `127.0.0.1` and the tenant port, and its `postgresql_user` sets a password on every run it is allowed to, as the real module does. Each test fails if a password reaches the converge's output. On a VM, the proof is a Molecule scenario that converges the tenant cluster and PgBouncer; none converges `sandbox_databases` today (tasks 2.1).
+Enforcement: `packages/lagrange_hosting/test/lagrange/hosting/pooler_lookup_role_test.exs` converges `pgbouncer_lookup.yml` and the real `userlist.txt.j2` against a stub `community.postgresql` over a directory of role files. Its `postgresql_ping` logs in only at `127.0.0.1` and the tenant port, and its `postgresql_user` sets a password on every run it is allowed to, as the real module does. Each test fails if a password reaches the converge's output. On a VM, the proof is `molecule/sandbox_databases`: its prepare step stages both roles with the secret file's newline, its idempotence step is the second converge, and its verify step logs in as the provisioner directly and through PgBouncer and as a `sandbox_` role through PgBouncer. `test/lagrange/hosting/sandbox_databases_molecule_test.exs` runs it through `LagrangeHost.Molecule.run/3` under `--only integration_docker`.
 
 ## Reuse record
 
@@ -42,4 +42,4 @@ Enforcement: `packages/lagrange_hosting/test/lagrange/hosting/pooler_lookup_role
 
 ## Migration Plan
 
-A host takes the repair at its next converge. `mix host.converge --check` first shows `Does the lookup role log in where pgbouncer does, with what it presents` as changed. After the converge, PgBouncer's `password authentication failed` lines for the lookup role stop, and a sandbox logs in. Rollback is the previous pin; the role keeps the trimmed password, which the previous pin's userlist also presents.
+A host takes the repair at its next converge. `mix host.converge --check` first shows `Does it log in where pgbouncer does, with what pgbouncer presents, as lagrange_pgbouncer_lookup` as changed. After the converge, PgBouncer's `password authentication failed` lines for the lookup role stop, and a sandbox logs in. Rollback is the previous pin; the role keeps the trimmed password, which the previous pin's userlist also presents.

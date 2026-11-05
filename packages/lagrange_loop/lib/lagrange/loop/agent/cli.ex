@@ -12,6 +12,8 @@ defmodule Lagrange.Loop.Agent.Cli do
 
   @behaviour Lagrange.Loop.Agent
 
+  @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
+
   alias Lagrange.Loop.Agent.Stream
 
   @impl true
@@ -54,6 +56,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       }
 
       cond do
+        Stream.not_signed_in?(events) -> {:error, @not_signed_in}
         halted or result != %{} -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
       end
@@ -61,6 +64,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       File.rm(prompt_file)
     end
   end
+
+  @doc "The harness fault a turn returns when the agent CLI is not signed in."
+  @spec not_signed_in() :: String.t()
+  def not_signed_in, do: @not_signed_in
 
   @doc "The argv of one turn, the prompt aside: the same for every session of a role but for the session flag."
   @spec args(Lagrange.Loop.Agent.request(), String.t()) :: [String.t()]

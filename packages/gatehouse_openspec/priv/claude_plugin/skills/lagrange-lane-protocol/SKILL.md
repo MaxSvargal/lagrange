@@ -54,6 +54,13 @@ where they say more, follow them too.
 
 - After each task: the product's commit gate (`mix precommit` where the
   product defines it). Fix everything it reports before the next task.
+- Under the plugin's hooks a commit runs only the guards in front; the
+  rest of the gate runs after it and records a verdict. A commit on top
+  of a red verdict is refused with its findings: fix them and
+  `git commit --amend`.
+- End the lane with `mix gatehouse.handback` once everything is
+  committed: it merges the base in a throwaway worktree, renumbers your
+  draft ids the base took and runs the whole-tree checks there.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
@@ -81,7 +88,8 @@ where they say more, follow them too.
   with a partial note. Never start a task you cannot finish inside the
   budget.
 - Do not explore beyond your tasks. Read what the change and your
-  brief name first.
+  brief name first; `mix gatehouse.brief --change <id>` prints the
+  brief when your prompt carries none.
 
 ## Stop and escalate
 

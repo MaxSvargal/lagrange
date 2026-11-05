@@ -9,6 +9,7 @@ defmodule Gatehouse.Table do
 
   @start "<!-- gates:start -->"
   @stop "<!-- gates:end -->"
+  @compile_step "compile"
   @sections [{:precommit, :steps, "`mix precommit`"}, {:prepush, :steps, "`mix prepush`"}]
 
   @doc "The sections of the configured gate module, else precommit's and prepush's steps."
@@ -73,8 +74,9 @@ defmodule Gatehouse.Table do
   defp cell(text), do: String.replace(text, "|", "\\|")
 
   @doc """
-  `:ok`, or `{:error, problems}` naming each step with no
-  fix and each step the docs' table lacks or has in excess.
+  `:ok`, or `{:error, problems}` naming each step with no fix, each
+  static step of a push gate that needs another (`testing/FR-939`), and
+  each step the docs' table lacks or has in excess.
   """
   @spec check(%{atom() => [Step.t()]}, String.t(), [Gatehouse.Gate.table()], String.t()) ::
           :ok | {:error, [String.t()]}
@@ -114,10 +116,36 @@ defmodule Gatehouse.Table do
           ]
       end
 
-    case fixless ++ drift do
+    case fixless ++ edges(lists) ++ drift do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # In a push gate a static step needs only compile, so one run reports every
+  # static failure, and a test stage needs every static step before it
+  # (`testing/FR-939`). A step that needs some static steps but not all is
+  # a static step with an edge.
+  defp edges(lists) do
+    for {gate, steps} <- lists,
+        gate != :precommit,
+        {step, earlier} <- static_steps(steps),
+        need <- step.needs,
+        need != @compile_step and need in earlier,
+        do:
+          "#{gate} step `#{step.name}` needs `#{need}`; both are static steps, and a static step needs only `#{@compile_step}`"
+  end
+
+  defp static_steps(steps) do
+    steps
+    |> Enum.reduce({[], []}, fn step, {found, static} ->
+      cond do
+        Enum.all?(step.needs, &(&1 == @compile_step)) -> {found, [step.name | static]}
+        Enum.all?(static, &(&1 == @compile_step or &1 in step.needs)) -> {found, static}
+        true -> {[{step, static} | found], [step.name | static]}
+      end
+    end)
+    |> elem(0)
   end
 
   defp blank_fix?(nil), do: true
@@ -168,7 +196,7 @@ defmodule Gatehouse.Table do
         Mix.raise("""
         gates.check:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
-        Fix: run `mix gates.check --write`; give a step with no fix a `fix:` in #{inspect(module || :"gates: in .gatehouse.exs")}
+        Fix: run `mix gates.check --write`; give a step with no fix a `fix:`, and drop an edge between static steps, in #{inspect(module || :"gates: in .gatehouse.exs")}
         """)
     end
   end

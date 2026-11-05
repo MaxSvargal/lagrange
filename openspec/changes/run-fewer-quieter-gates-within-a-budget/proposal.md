@@ -87,7 +87,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1029` to `testing/FR-1032`.
+- `testing`: adds `testing/FR-1051` to `testing/FR-1032`.
 
 ## Impact
 

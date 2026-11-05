@@ -84,15 +84,15 @@ table inet filter {
 		# deployment/FR-021, FR-071: epmd and the release slots' distribution
 		# ports (one per slot) on loopback, for the release account
 		# only. A drop here fails the sender's connect with a permission error.
-{% set rows = lagrange_host_products + lagrange_host_guests %}
+{% set rows = lagrange_host_rows %}
 {% if rows | length == 1 %}
-		oif lo tcp dport { {{ rows[0].epmd_port | default(4369) }}{% for slot, row in rows[0].slots | default(lagrange_default_slot_table) | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ lagrange_accounts.serve.name }}" drop
+		oif lo tcp dport { {{ rows[0].epmd_port }}{% for slot, row in rows[0].slots | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ rows[0].name }}" drop
 {% else %}
-{% for port, sharing in rows | groupby('epmd_port', default=4369) %}
-		oif lo tcp dport {{ port }} meta skuid != { {% for product in sharing %}"{{ product.name }}"{{ ', ' if not loop.last }}{% endfor %} } drop
+{% for port, sharing in rows | groupby('epmd_port') %}
+		oif lo tcp dport {{ port }} meta skuid != { {% for tenant in sharing %}"{{ tenant.name }}"{{ ', ' if not loop.last }}{% endfor %} } drop
 {% endfor %}
-{% for product in rows %}
-		oif lo tcp dport { {% for slot, row in product.slots | default(lagrange_default_slot_table) | dictsort %}{{ row.dist_port }}{{ ', ' if not loop.last }}{% endfor %} } meta skuid != "{{ product.name }}" drop
+{% for tenant in rows %}
+		oif lo tcp dport { {% for slot, row in tenant.slots | dictsort %}{{ row.dist_port }}{{ ', ' if not loop.last }}{% endfor %} } meta skuid != "{{ tenant.name }}" drop
 {% endfor %}
 {% endif %}
 	}

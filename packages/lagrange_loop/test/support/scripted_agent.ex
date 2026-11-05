@@ -9,8 +9,10 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   `calls:` (contexts, or `{context, tools}`; default `[1000]`), `output:`
   (tokens per call, default 100), `note:` (a map, or `:none`),
   `soft_note:` (the note when the stable-point message reached the
-  turn), `compact:` (a compaction event), `cost:` and `run:` (a function
-  of the request, run before the files are written).
+  turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
+  the request, run before the files are written) and `replay:` (recorded
+  `stream-json` events the turn reports instead of its own, each call's
+  context passed to `on_call`).
   """
 
   @behaviour Lagrange.Loop.Agent
@@ -73,7 +75,13 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
     for path <- Map.get(step, :delete, []), do: File.rm(Path.join(request.cwd, path))
 
     edits? = Map.get(step, :write, %{}) != %{}
-    calls = Map.get(step, :calls, [1000])
+
+    calls =
+      case step[:replay] do
+        nil -> Map.get(step, :calls, [1000])
+        recorded -> Enum.map(Lagrange.Loop.Agent.Stream.calls(recorded), & &1.context)
+      end
+
     last = length(calls) - 1
 
     {events, halted, soft} =
@@ -136,7 +144,12 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       "permission_denials" => denials
     }
 
-    events = Enum.reverse(if halted, do: events, else: [result | events])
+    events =
+      cond do
+        step[:replay] -> step.replay
+        halted -> Enum.reverse(events)
+        true -> Enum.reverse([result | events])
+      end
 
     Elixir.Agent.update(script, fn state ->
       %{

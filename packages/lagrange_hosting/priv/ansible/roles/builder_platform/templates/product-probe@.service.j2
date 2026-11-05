@@ -9,5 +9,5 @@ Type=oneshot
 {% for line in lagrange_platform_hardening %}
 {{ line }}
 {% endfor %}
-ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_slot_bin }} eval {{ lagrange_release_module }}.probe_sandbox()
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_slot_bin }} eval Lagrange.Hosting.SandboxProbe.run()
 ExecStopPost=+/usr/local/bin/{{ lagrange_product }}-sandbox-launch record %i

@@ -18,7 +18,7 @@ defmodule Gatehouse.DocRules do
   words that make a paragraph a rule, as a regex alternation such as
   `"verboten|interdit"` matched as whole words, case-insensitive and
   Unicode-aware, or a `Regex`; unset, the English words above;
-  `verification/FR-1001`). Docs that hold no rule
+  `verification/FR-1001`) and `links:` (the globs `Gatehouse.DocLinks` reads). Docs that hold no rule
   paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
   """
 
@@ -31,7 +31,8 @@ defmodule Gatehouse.DocRules do
     unenforced: nil,
     known: [],
     forbidden: [],
-    rule_words: nil
+    rule_words: nil,
+    links: nil
   ]
   @rule ~r/\b(?:must|never|always|do not|don't|shall)\b/i
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/

@@ -30,10 +30,12 @@
       ansible.builtin.include_role:
         name: firewall
 
-    - name: The Caddyfile and the products' site files
+    - name: The Caddyfile and the products' generated sites
       ansible.builtin.include_role:
         name: platform
         tasks_from: caddy_sites.yml
+      vars:
+        lagrange_host_allocation: "{{ lagrange_products_edge }}"
 
     - name: Each product's release layout
       ansible.builtin.include_role:

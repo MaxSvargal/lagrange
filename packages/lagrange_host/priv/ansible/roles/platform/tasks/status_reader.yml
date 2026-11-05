@@ -1,0 +1,15 @@
+- name: The status reader
+  ansible.builtin.template:
+    src: "{{ role_path }}/files/lagrange-status"
+    dest: "{{ lagrange_status_reader }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The status reader's old name, for one pin
+  ansible.builtin.file:
+    src: "{{ lagrange_status_reader }}"
+    dest: /usr/local/bin/axonn-status
+    state: link
+    force: true
+  when: not lagrange_host_tenant | bool

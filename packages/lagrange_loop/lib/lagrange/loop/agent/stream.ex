@@ -84,6 +84,19 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec result([map()]) :: map() | nil
   def result(events), do: Enum.find(events, &match?(%{"type" => "result"}, &1))
 
+  @doc "Whether `events` end in the agent CLI's error for want of a sign-in."
+  @spec not_signed_in?([map()]) :: boolean()
+  def not_signed_in?(events) do
+    case result(events) do
+      %{"is_error" => true} = result ->
+        String.contains?(result["result"] || "", "Not logged in") or
+          Enum.any?(events, &(&1["error"] == "authentication_failed"))
+
+      _ ->
+        false
+    end
+  end
+
   @doc "The session id `events` name."
   @spec session_id([map()]) :: String.t() | nil
   def session_id(events), do: Enum.find_value(events, & &1["session_id"])
