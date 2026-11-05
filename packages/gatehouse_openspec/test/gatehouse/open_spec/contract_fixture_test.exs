@@ -19,21 +19,20 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
              file
     end
 
-    deps =
-      Regex.scan(
-        ~r/\{:(\w+),/,
-        package
-        |> Path.join("mix.exs")
-        |> File.read!()
-        |> String.split("defp deps")
-        |> List.last()
-      )
+    runtime =
+      for [dep, name] <-
+            Regex.scan(
+              ~r/\{:(\w+),[^}]*\}/,
+              package
+              |> Path.join("mix.exs")
+              |> File.read!()
+              |> String.split("defp deps")
+              |> List.last()
+            ),
+          not (dep =~ ~r/only: |runtime: false/),
+          do: name
 
-    assert Enum.map(deps, &List.last/1) -- ["ash", "boundary", "ex_doc", "igniter", "stream_data"] ==
-             [
-               "gatehouse",
-               "yaml_elixir"
-             ]
+    assert runtime == ["gatehouse", "yaml_elixir"]
   end
 
   test "an unlinked scenario is found in a fixture project", %{tmp_dir: root} do

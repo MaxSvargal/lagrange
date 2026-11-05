@@ -101,10 +101,10 @@ needs no record says so, with a reason, anywhere in its own block:
   other {no-behavior: prose and one config rule; no logic to inject a fault into}
 ```
 
-That check reads that marker and nothing else about intent. An
-opt-in marker would be forgotten in silence; a forgotten opt-out costs a red
-gate. The reason is mandatory. The alternatives are in
-[`measurements.md`](measurements.md).
+That check reads the marker and nothing else about intent: an opt-in
+marker would be forgotten in silence; a forgotten opt-out costs a red gate.
+The reason is mandatory. Alternatives:
+[`2026.md`](../measurements/2026.md).
 
 ## Browser tests
 

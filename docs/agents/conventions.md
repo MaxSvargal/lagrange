@@ -1,9 +1,8 @@
-# Lagrange — project conventions
+# Lagrange project conventions
 
-The detail behind the rules `openspec/config.yaml` injects: stack, layout, naming,
-Elixir and web conventions. `openspec/principles.md` states what binds. Only
-`config.yaml`'s `context:` and `rules:` reach every artifact prompt; rely on them
-for what you cannot afford to miss.
+Stack, layout, naming, Elixir and web conventions behind `openspec/config.yaml`'s
+`context:` and `rules:`, the only text every artifact prompt gets.
+`openspec/principles.md` states what binds.
 
 Lagrange is the multi-tenant platform under products whose agents generate
 designs and turn them into working full-stack applications. Further stacks arrive behind adapters
@@ -17,7 +16,7 @@ designs and turn them into working full-stack applications. Further stacks arriv
 | Domain | Ash Framework + AshPostgres |
 | Web | Phoenix, Phoenix LiveView |
 | Engine | Oban jobs; live run events over `Phoenix.PubSub` |
-| Database | PostgreSQL everywhere — cloud and desktop, one engine |
+| Database | PostgreSQL everywhere: cloud and desktop, one engine |
 | HTTP client | Req (`req_cassette` for recorded interactions) |
 | Property testing | `stream_data` |
 | Feature testing | `phoenix_test`, `phoenix_test_playwright` driver |
@@ -27,9 +26,9 @@ Pin exact versions in `mix.lock`; re-verify before bumping anything flagged frag
 Service versions (Postgres, pgvector, pgbouncer, Caddy, mise, Garage, every
 compose and Dockerfile image) are pinned once, in `services.env`, which
 Ansible, compose, the Dockerfiles and the test kit read. A security fix
-ships within 7 days, other patches monthly in one batch. Axonn's weekly
-`services-outdated` job runs `mix services.outdated` (`lagrange_host`) and prints the lines
-to paste when a pin is behind; then run its `service_pin_test.exs` and provision once.
+ships within 7 days, other patches monthly in one batch. `mix services.outdated`
+(`lagrange_host`, Axonn's weekly job) prints the lines to paste when a pin is
+behind; then run `service_pin_test.exs` and provision once.
 
 ## Where things live
 
@@ -71,8 +70,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.pr
 appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
 sentence in the body too. (check: openspec validate)
 
-⚠️ **Eleven archived requirements carry no RFC-2119 keyword**; they stand, so
-`openspec validate` gates on ERROR. A new delta that trips the warning is a defect.
+⚠️ Eleven archived requirements lack the keyword and stand, so `openspec
+validate` gates on ERROR; a new delta that trips the warning is a defect.
 
 ### A requirement's heading is `### Requirement: `
 
@@ -110,9 +109,8 @@ holds `tasks.md`, and does not read `plan: ready`
 (`Gatehouse.OpenSpec.Roadmap.planned?/3`).
 
 A spec lane runs `mix gatehouse.openspec.approve CHANGE --by orchestrator
---check` before it hands a change back and fixes what it names: the dry
-run writes nothing, runs for an agent, and exits non-zero on what the
-orchestrator's approval would leave to the person.
+--check` before hand-back and fixes what it names: a dry run, for any actor,
+non-zero on what the approval would leave to the person.
 
 ### Package code is extracted, not invented
 
@@ -136,8 +134,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   data, and `Application` env read only in the package's Config module,
   against `packages/*/surface.baseline` and `options.ceiling`; a baseline row
   that no longer holds fails. Each public function is classed from the
-  compiler's call data (`dead`, `test-only`, `own-package`, `cross-package`,
-  `product`, `callback`); a documented `own-package` function the baseline
+  compiler's call data; a documented `own-package` function the baseline
   does not hold fails: add `@doc false` or `tier: :internal`.
 - A module a product may name says so: `@moduledoc tier: :public` or
   `tier: :extension`. A text moduledoc with no tag is internal
@@ -149,7 +146,7 @@ A product's web app is no shared home: web code two apps share goes to a package
 
 ## Naming
 
-- Change ids: kebab-case, verb-led — `add-custom-domains`, not `domains` or `wip`.
+- Change ids: kebab-case, verb-led: `add-custom-domains`, not `domains` or `wip`.
 - Capability directories are named for what they cover; the declarative ones
   match a domain kebab-cased. Each package's `config/config.exs`
   `ash_domains` is the authoritative list:
@@ -159,12 +156,12 @@ A product's web app is no shared home: web code two apps share goes to a package
   | `accounts` | `Lagrange.Accounts` | Token, User, Membership, Invitation, Event |
   | `engine` | `Lagrange.Engine` | Thread, Run, TenantAdmission, RunEvent, Gate, Stage |
   | `tenancy` | `Lagrange.Tenancy` | Tenant |
-  | `metering` | `Lagrange.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` is what billing's overage and the settings usage read (`bill-tenants-for-plans-and-tokens`) |
+  | `metering` | `Lagrange.Metering` | ConsumptionRecord, AccountingGap, OffboardedTenant; `period_totals` feeds billing overage and settings usage |
   | `model-access` | `Lagrange.ModelAccess` | Credential, plus domain-module escape hatches |
-  | `assets` | `Lagrange.Assets` | Asset, Tag, AssetTag (`store-project-assets` 3.1) |
-  | `billing` | `Lagrange.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `LagrangePayments` (`own-subscriptions-through-payments`) |
-  | `operators` | `Lagrange.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers (`stand-up-the-admin-app`) |
-  | `hosting` | `Lagrange.Hosting` | Project, Environment, SandboxRecord, Deployment and the application records: the sandbox, build and publish lifecycle (`adopt-the-hosting-requirements`) |
+  | `assets` | `Lagrange.Assets` | Asset, Tag, AssetTag |
+  | `billing` | `Lagrange.Billing` | Plan, Subscription, SubscriptionCharge, CreditPack; ProviderEvent, UsageReport: history; paid via `LagrangePayments` |
+  | `operators` | `Lagrange.Operators` | Operator, Token, AuditEvent: the platform's own staff, not customers |
+  | `hosting` | `Lagrange.Hosting` | Project, Environment, SandboxRecord, Deployment and the application records: the sandbox, build and publish lifecycle |
   | `hosting-routing` | `Lagrange.Hosting.Routing` | DomainRegistration, ProjectLabel, CrawlerFile, AuthorizationRecord: labels, the certificate gate and the proxy route set |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
@@ -174,15 +171,8 @@ A product's web app is no shared home: web code two apps share goes to a package
 
   Read a requirement with `mix gatehouse.openspec.show <id|capability>`.
   There is no `preview`, `storage` or `adapters` capability.
-- Requirement and scenario IDs are namespaced and **permanent**: `008-FR-013a`
-  keeps its prefix wherever it lands. See [`domain.md`](domain.md).
-- Two ID namespaces exist, and picking the wrong one falsifies the record:
-  - `NNN-FR-xxx` — a Spec Kit spec stated it; the OpenSpec spec carries it
-    forward unchanged.
-  - `<capability>/FR-xxx` — no Spec Kit predecessor; first stated in the
-    capability spec (the form `{#capability/requirement/S2}` uses).
-
-  A `NNN-` number belongs only to a requirement that spec made.
+- Requirement and scenario IDs are namespaced and **permanent**, in two
+  namespaces (`NNN-FR-xxx`, `<capability>/FR-xxx`): [`domain.md`](domain.md).
 - Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
   `@tag criterion: "..."` so coverage is computable.
 - Migrations: `mix ash.codegen <snake_case_name>`.
@@ -225,16 +215,15 @@ A product's web app is no shared home: web code two apps share goes to a package
   action with `Ash.Query.data_layer_query/1`.
 - Authorization is Ash policies only; no layer reimplements a decision.
 - Reusable changes, validations, preparations and checks live in named modules.
-- Every public action carries a `description` — it is introspectable, so it is how
+- Every public action carries a `description`: it is introspectable, so it is how
   the DSL carries its own prose. Write it on the action, not as prose in the
   spec (Principle III). Never hand-edit an `<!-- ash-derived:start -->`
   region: change the resource and re-sync. (check: described_actions)
 - Consult usage rules before using a dependency's API. Never assume framework
   behavior from memory. (unenforced)
-- Touching a resource, action, policy, calculation, aggregate or migration:
-  load the `ash-framework` skill first. Touching LiveView, HEEx, components,
-  controllers or forms: load `phoenix-framework`. They hold the upstream usage
-  rules, kept out of `CLAUDE.md`.
+- Load `ash-framework` before touching a resource, action, policy or
+  migration; `phoenix-framework` before LiveView, HEEx, components,
+  controllers or forms. They hold the upstream usage rules.
 - HTTP goes through `Req`. Never add `:httpoison`, `:tesla` or `:httpc`.
   (check: source_rules)
 - A side effect of a write (mail, a provider call, a storage delete, a job
@@ -282,14 +271,8 @@ Components in an admin app built on `lagrange_admin_kit`:
   rather than guarding its own events.
 ## Gates
 
-The tiers and why each gate step sits where it does: [`gates.md`](gates.md).
-
-A `*.ceiling` or `ops/baselines/*.tsv` row is a measured number. A gate
-prints each overflow as a finding and exits 0 (`testing/FR-059`). When a
-number falls, lower the row with the `--write` task its hint in
+The tiers, each step's place and the ratchets: [`gates.md`](gates.md). A
+`*.ceiling` or `ops/baselines/*.tsv` row is a measured number; an overflow
+only reports (`testing/FR-059`). Lower a falling row with the `--write` task
 `.gatehouse.exs` names; a raise needs no trailer.
-
-## Testing
-
-Moved to [`testing-evidence.md`](testing-evidence.md).
 

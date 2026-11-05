@@ -52,6 +52,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.archive_ready CHANGE [--verify]` | exits 1 printing each reason the change cannot be archived (`archive_ready: [verify:]` names the grader) |
 | `mix gatehouse.openspec.scenario_skeleton ID [--action Mod.fun]` | prints a keyed test for a scenario that fails until written |
 | `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
+| `mix gatehouse.openspec.ash_verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
 
 ## Skills for Claude Code and Cursor
 

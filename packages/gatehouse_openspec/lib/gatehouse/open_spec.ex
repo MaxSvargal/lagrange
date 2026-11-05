@@ -38,7 +38,8 @@ defmodule Gatehouse.OpenSpec do
     consumer_roots: [],
     change_files: [],
     ash_sync: [],
-    archive_ready: []
+    archive_ready: [],
+    ash_verify: []
   ]
 
   @impl true
@@ -96,6 +97,9 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1069`).
   * `archive_ready` -- `verify:`, the Mix task `--verify` runs
     (`verification/FR-1073`).
+  * `ash_verify` -- how `mix gatehouse.openspec.ash_verify` reads the product
+    (`verification/FR-1077`), its keys listed at
+    `Gatehouse.OpenSpec.AshVerify.settings/1`.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
