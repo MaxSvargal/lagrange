@@ -40,7 +40,7 @@
       ]
     },
     {
-      "allow_nil?": false,
+      "allow_nil?": true,
       "default": "nil",
       "generated?": false,
       "precision": null,
@@ -94,7 +94,7 @@
   "custom_indexes": [],
   "custom_statements": [],
   "has_create_action": true,
-  "hash": "066DC87E4C66F4B390E8F04B58F6E1FA01095B85F4886DF7B644746828547BD2",
+  "hash": "5122B59F582AF2D95AA4C993964413ED3C59A9BEC7F5755A1CF80F21BB6C3666",
   "identities": [],
   "multitenancy": {
     "attribute": null,

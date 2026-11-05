@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.Store.Loop do
     uuid_primary_key(:id)
     attribute(:repo_root, :string, allow_nil?: false, public?: true)
     attribute(:changes, {:array, :string}, allow_nil?: false, public?: true)
-    attribute(:base, :string, allow_nil?: false, public?: true)
+    attribute(:base, :string, public?: true)
     attribute(:worktree, :string, public?: true)
     attribute(:outcome, :atom, public?: true)
     create_timestamp(:inserted_at)

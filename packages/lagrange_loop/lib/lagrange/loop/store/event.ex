@@ -26,6 +26,13 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :overflows_of_run do
+      description("The overflow events of one task run, in order.")
+      argument(:task_run_id, :uuid, allow_nil?: false)
+      filter(expr(task_run_id == ^arg(:task_run_id) and kind == "overflow"))
+      prepare(build(sort: [seq: :asc]))
+    end
+
     read :in_repo do
       description("The events of one repository, in order.")
       argument(:repo_root, :string, allow_nil?: false)

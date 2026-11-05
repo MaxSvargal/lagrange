@@ -28,7 +28,7 @@ defmodule Lagrange.Loop.Repo.Migrations.CreateLoopTables do
       add(:id, :uuid, null: false, default: fragment("gen_random_uuid()"), primary_key: true)
       add(:repo_root, :text, null: false)
       add(:changes, {:array, :text}, null: false)
-      add(:base, :text, null: false)
+      add(:base, :text)
       add(:worktree, :text)
       add(:outcome, :text)
 

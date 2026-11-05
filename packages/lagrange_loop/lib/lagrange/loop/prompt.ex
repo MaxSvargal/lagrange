@@ -175,6 +175,23 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  @doc "A `rewrite` after an overflow: the task again from the partial notes and the reason (`coding-loop/FR-053`)."
+  @spec rewrite(map(), [map()], String.t()) :: String.t()
+  def rewrite(ctx, notes, reason) do
+    Enum.join(
+      [
+        ctx.fixed,
+        task_text(ctx),
+        ctx.handoff,
+        "## Partial notes of the earlier sessions\n\n" <>
+          Enum.map_join(notes, "\n", &JSON.encode!/1),
+        "A planner or reviewer chose to rewrite this task: #{reason}",
+        "The earlier diff and the task's stable parts are not in the worktree. Start the task again."
+      ],
+      "\n"
+    )
+  end
+
   defp task_text(%{skill: skill} = ctx) when is_binary(skill),
     do: "/#{skill} #{ctx.task.change} #{ctx.task.id}\n"
 

@@ -19,7 +19,11 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
   @doc "A script of `steps`; pass it as `agent_opts: [script: script]`."
   def start(steps) do
-    {:ok, pid} = Elixir.Agent.start_link(fn -> %{steps: steps, log: [], sessions: 0} end)
+    tag = System.unique_integer([:positive])
+
+    {:ok, pid} =
+      Elixir.Agent.start_link(fn -> %{steps: steps, log: [], sessions: 0, tag: tag} end)
+
     pid
   end
 
@@ -42,7 +46,7 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
           end
 
         n = if request.resume, do: state.sessions, else: state.sessions + 1
-        session = request.resume || "session-#{n}"
+        session = request.resume || "session-#{state.tag}-#{n}"
         {{step, session}, %{state | steps: steps, sessions: n}}
       end)
 

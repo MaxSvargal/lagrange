@@ -20,12 +20,12 @@ defmodule Lagrange.Loop.TaskPickerTest do
   test "a task's write set and estimate come from its text and the contract", %{dir: dir} do
     contract = """
     scenarios:
-      - id: x/FR-001/S1
+      - id: fixture-x/FR-001/S1
         test: test/x_test.exs
         app: stock
     """
 
-    body = tasks(["1.1 Edit `lib/stock/lot.ex` for `x/FR-001/S1` {tokens: 50000}"])
+    body = tasks(["1.1 Edit `lib/stock/lot.ex` for `fixture-x/FR-001/S1` {tokens: 50000}"])
     root = repo!(dir, %{"c" => %{tasks: body, contract: contract}})
     [task] = Tasks.open(root, "c")
     assert task.paths == ["lib/stock/lot.ex", "test/x_test.exs"]

@@ -71,7 +71,7 @@ defmodule Lagrange.Loop.Runner do
         refuse(root, changes, base, reasons)
       end
     else
-      {:refused, reasons} -> refuse(root, changes, nil, reasons)
+      {:refused, reasons} -> refuse(root, changes, opts[:base], reasons)
     end
   end
 
@@ -495,7 +495,7 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
-      overflow && not (note && not partial?(note) && check.passed) ->
+      overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, overflow, note, check)
 
       check.passed and note != nil ->
@@ -865,19 +865,23 @@ defmodule Lagrange.Loop.Runner do
   @doc """
   Answers a parked task's ask (`coding-loop/FR-005`): restores its kept
   diff, resumes its coder's session with the answer and the request's
-  file, and runs its check and ladder as before. `{:ok, outcome}`.
+  file, and runs its check and ladder as before. An answer `rewrite:
+  REASON` to an overflow's ask (`coding-loop/FR-053`) instead reverts the
+  task's stable parts and starts it again in a new session from the
+  partial notes, the kept diff staying under its ref. `{:ok, outcome}`.
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
   def answer(root, prefix, text, opts \\ []) do
     root = Path.expand(root)
 
-    with {:ok, run} <- parked(root, prefix) do
+    with {:ok, run} <- parked(root, prefix),
+         {:ok, rewrite} <- rewrite_reason(run, text) do
       loop = Ash.get!(Loop, run.loop_id)
       config = Config.load(root)
       worktree = loop.worktree
       :ok = Worktree.switch(worktree, run.branch)
-      if run.ref, do: :ok = Worktree.restore(worktree, run.ref)
+      if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
       run = Ash.update!(run, %{}, action: :resume)
       [task] = worktree |> Tasks.all(run.change) |> Enum.filter(&(&1.id == run.task))
       task = Map.put(task, :change, run.change)
@@ -920,6 +924,7 @@ defmodule Lagrange.Loop.Runner do
       })
 
       fixed = Prompt.fixed(worktree, config[:session_tokens], 0)
+      {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
 
       ctx = %{
         task: task,
@@ -933,8 +938,8 @@ defmodule Lagrange.Loop.Runner do
 
       {_st, outcome} =
         attempt(st, run, task, %{
-          prompt: Prompt.answer(fixed, text, file),
-          resume: run.session_id,
+          prompt: prompt,
+          resume: resume,
           role: :coder,
           repairs: 0,
           restarted: false,
@@ -963,6 +968,100 @@ defmodule Lagrange.Loop.Runner do
       [] -> {:error, "no run of #{root} starts with #{prefix}"}
       _ -> {:error, "#{prefix} names more than one run; give more of its id"}
     end
+  end
+
+  defp rewrite_reason(run, text) do
+    overflow? = is_binary(run.ask) and String.starts_with?(run.ask, "overflow:")
+
+    case Regex.run(~r/\A\s*rewrite\b[\s:,-]*(.*)\z/s, text) do
+      nil ->
+        {:ok, nil}
+
+      _ when not overflow? ->
+        {:error, "run #{run.id} did not overflow; a rewrite answers an overflow's ask"}
+
+      [_, ""] ->
+        {:error, "a rewrite needs a stated reason: rewrite: REASON"}
+
+      [_, reason] ->
+        {:ok, String.trim(reason)}
+    end
+  end
+
+  defp answer_prompt(st, run, _task, nil, fixed, text, file),
+    do: {st, Prompt.answer(fixed, text, file), run.session_id}
+
+  defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
+    reverted = revert_stable(st.worktree, st.base, task)
+
+    notes =
+      Event
+      |> Ash.Query.for_read(:overflows_of_run, %{task_run_id: run.id})
+      |> Ash.read!()
+      |> Enum.map(& &1.data["note"])
+      |> Enum.reject(&is_nil/1)
+
+    record(st, run, task.change, "outcome", %{
+      "task" => task.id,
+      "outcome" => "rewrite",
+      "reason" => reason,
+      "reverted" => reverted,
+      "ref" => run.ref,
+      "apps" => task.apps
+    })
+
+    ctx = %{
+      fixed: fixed,
+      task: task,
+      skill: nil,
+      brief: Handoff.brief(st.worktree, task.change, task.text),
+      handoff: Handoff.build(st.worktree, task.change, st.base, [], List.last(notes))
+    }
+
+    {%{st | session: %{st.session | id: nil}}, Prompt.rewrite(ctx, notes, reason), nil}
+  end
+
+  defp revert_stable(worktree, base, task) do
+    stable =
+      ~r/^(\S+) #{Regex.escape(task.change)}: task #{Regex.escape(task.id)}\.\d+, a stable part of /
+
+    shas =
+      for line <-
+            worktree |> Git.run!(["log", "--format=%H %s", "#{base}..HEAD"]) |> String.split("\n"),
+          [_, sha] <- [Regex.run(stable, line)],
+          do: sha
+
+    if shas != [] do
+      tasks = Path.relative_to(Tasks.file(worktree, task.change), worktree)
+      for sha <- shas, do: unapply(worktree, sha, tasks)
+      remove_subtasks(worktree, task)
+
+      {:ok, _} =
+        Worktree.commit(
+          worktree,
+          "#{task.change}: revert the stable parts of task #{task.id} for a rewrite"
+        )
+    end
+
+    shas
+  end
+
+  defp unapply(worktree, sha, tasks) do
+    patch = Path.join(System.tmp_dir!(), "loop-revert-#{System.unique_integer([:positive])}")
+
+    diff =
+      Git.run!(worktree, ["diff", "--binary", "#{sha}~1", sha, "--", ".", ":(exclude)#{tasks}"])
+
+    File.write!(patch, diff <> "\n")
+    Git.run!(worktree, ["apply", "-R", "--index", patch])
+    File.rm!(patch)
+  end
+
+  defp remove_subtasks(worktree, task) do
+    path = Tasks.file(worktree, task.change)
+    sub = ~r/^\s+- \[.\] #{Regex.escape(task.id)}\.\d+ /
+    lines = path |> File.read!() |> String.split("\n")
+    File.write!(path, lines |> Enum.reject(&Regex.match?(sub, &1)) |> Enum.join("\n"))
   end
 
   defp scr_of(nil), do: nil

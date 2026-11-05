@@ -51,10 +51,7 @@ defmodule Lagrange.Loop.Status do
         &(&1.kind == "restart" and MapSet.member?(ended, {&1.loop_id, &1.change, &1.data["task"]}))
       )
 
-    overflows =
-      events
-      |> Enum.filter(&(&1.kind == "overflow"))
-      |> Enum.take(-@window)
+    overflows = events |> decided_overflows() |> Enum.take(-@window)
 
     %{
       changes: per_change(closed, sessions),
@@ -74,6 +71,36 @@ defmodule Lagrange.Loop.Status do
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
+  end
+
+  defp decided_overflows(events) do
+    events
+    |> Enum.reduce([], fn
+      %{kind: "overflow"} = e, acc ->
+        [e | acc]
+
+      %{kind: "outcome"} = d, acc ->
+        key = {d.loop_id, d.change, d.data["task"]}
+
+        {before, rest} =
+          Enum.split_while(
+            acc,
+            &({&1.loop_id, &1.change, &1.data["task"]} != key or &1.data["outcome"] != "choose")
+          )
+
+        case rest do
+          [o | older] ->
+            before ++
+              [%{o | data: Map.merge(o.data, Map.take(d.data, ["outcome", "reason"]))} | older]
+
+          [] ->
+            acc
+        end
+
+      _, acc ->
+        acc
+    end)
+    |> Enum.reverse()
   end
 
   defp parked?(%{kind: "verdict", data: %{"verdict" => "waiting"}}), do: true

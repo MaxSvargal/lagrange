@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
   alias Lagrange.Loop.Log
 
   @spec_md """
-  #### Scenario: a thing {#x/FR-009/S1}
+  #### Scenario: a thing {#fixture-x/FR-009/S1}
   - **WHEN** a thing happens
   - **THEN** it is handled
   """
@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
         },
         else: %{}
 
-    body = "## 2. Work\n\n- [ ] 2.1 Handle the thing for `x/FR-009/S1`\n"
+    body = "## 2. Work\n\n- [ ] 2.1 Handle the thing for `fixture-x/FR-009/S1`\n"
     %{"chg" => %{tasks: body, spec: @spec_md, files: files}}
   end
 
@@ -44,7 +44,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
     {{:ok, :converged, loop}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
     [first] = ScriptedAgent.requests(script)
     assert first.prompt =~ "Handle the thing"
-    assert first.prompt =~ "{#x/FR-009/S1}"
+    assert first.prompt =~ "{#fixture-x/FR-009/S1}"
     assert first.prompt =~ "## Handoff"
     refute first.prompt =~ "/openspec-apply-change"
     {:ok, log} = Log.text(root, String.slice(loop.id, 0, 8))
