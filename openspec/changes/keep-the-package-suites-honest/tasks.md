@@ -25,7 +25,9 @@
 ## 3. Identity options
 
 - [ ] 3.1 Write `flow/identity_defaults_run_test.exs` first: two flows, one with and one without the options, both admitted and run end to end. Verify `engine/FR-573/S1`. Oracle: a test that compares `Info` answers of the two flows passes when a reader bypasses `Info`, so the test compares tenant slot counts and conversation rows of real runs.
-- [ ] 3.2 Add the source rule over `get_opt/4` and `get_entities/2` reads of `conversation` and `capacity` outside `Lagrange.Engine.Pipeline.Info`, with `test/gates/identity_options_test.exs` first. Verify `engine/FR-573/S2`. Oracle: matching the option name as text flags `Info` itself and its docs, so the rule matches the call form and exempts the `Info` module by name.
+- [x] 3.2 Add the source rule over `get_opt/4` and `get_entities/2` reads of `conversation` and `capacity` outside `Lagrange.Engine.Pipeline.Info`, with `test/gates/identity_options_test.exs` first. Verify `engine/FR-573/S2`. Oracle: matching the option name as text flags `Info` itself and its docs, so the rule matches the call form and exempts the `Info` module by name.
+  Fault-injection: ops/lib/gates/source_rules/identity_options.ex -- `:get_opt` dropped from `@readers`
+  Caught-by: ops/test/gates/identity_options_test.exs -- "engine/FR-573/S2 a read of holds_tenant_slot? with get_opt/4 fails naming file and line" and "every bypassing call form is reported, in any package"
 
 ## 4. Gates
 

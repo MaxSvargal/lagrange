@@ -86,6 +86,19 @@ of the project it is loading, and `muontrap` is the path dependency
 already pass an absolute path (`Ops.Lanes.suite_env/1`); the README and
 `docs/agents/testing.md` now say `MIX_DEPS_PATH=$PWD/../../deps` and why.
 
+### D10. The identity-options rule is a plain source rule
+
+`Ops.Gates.SourceRules.IdentityOptions` uses `Gatehouse.SourceRules`
+like the other rules, not Credo, so it survives a change to how the
+gate runs Credo. It parses each file and reports a `get_opt` or
+`get_entities` call, remote or imported, whose path or option names
+`conversation`, `capacity` or `holds_tenant_slot?`; prose and comments
+are not calls. The module named `Lagrange.Engine.Pipeline.Info` is
+skipped by its name. `Spark.Dsl.Transformer.get_option/3` is not
+matched: the transformers are the writer side (`ProcessDefaults` sets
+the very options `Info` defaults), and a reader at runtime has a
+compiled module, not a transformer's DSL state.
+
 ### D11. The warnings the strict lanes found
 
 Loading every suite's test files once with `--warnings-as-errors`
