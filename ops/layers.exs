@@ -77,7 +77,8 @@
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",
-      "packages/gatehouse_openspec/"
+      "packages/gatehouse_openspec/",
+      "packages/lagrange_loop/"
     ],
     tenant_runtime: [
       "packages/lagrange_app/",
