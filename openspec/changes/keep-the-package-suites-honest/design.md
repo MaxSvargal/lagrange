@@ -171,6 +171,19 @@ for each of 1,829 lib files. It now reads and parses once and walks the
 AST per namespace; the test went from 104.6 s to 15.6 s and its sibling
 from 71.1 s to 5.7 s (MEASURED 2026-11-05).
 
+### D13. The `gatehouse_openspec` property failure was a timeout
+
+The three properties were hunted directly: 9,000 runs of each
+`obligation_lock_test.exs` property (`max_runs` 3,000 over three seeds)
+and 6,000 of `archive_index_test.exs:93` (2,000 over three seeds), then
+twelve whole-suite runs. None failed (MEASURED 2026-11-05). The only
+failure mode left is the 60 s timeout: in the suite the archive
+property was the slowest test at 5.7 s, and 87 % of a run was fixture
+writes (three files per archived change). Under the load that timed out
+14 kernel tests at 60 s, that is enough. The property now writes only
+the delta spec the column it checks reads: 2.7 s to 0.9 s alone. A
+fault that keeps one added id per row still fails it on its second run.
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.
@@ -203,6 +216,10 @@ from 71.1 s to 5.7 s (MEASURED 2026-11-05).
   and stage flow with no model step keeps the agent defaults, which is
   what `engine/FR-573/S1` grades (D9). If `FR-562`'s code is widened to
   match its prose, S1's fixtures must declare a model step.
+
+- **The openspec failure's seed was not found.** D13 names the cause
+  the evidence leaves; if a logical failure exists below one in 15,000
+  runs, the property's shrunk example in the next failing log names it.
 
 ## Open Questions
 

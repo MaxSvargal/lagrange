@@ -111,8 +111,19 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
           {MapSet.union(seen, MapSet.new(ids)), [{name, ids} | acc]}
         end)
 
-      for {name, ids} <- changes,
-          do: archive(run, "2026-10-01-#{String.downcase(name)}", "cap", ids)
+      # Only the delta the added column reads: a run's other fixture files
+      # tripled its writes, and on a loaded disk 30 runs outlasted the timeout.
+      for {name, ids} <- changes do
+        put(
+          run,
+          "openspec/changes/archive/2026-10-01-#{String.downcase(name)}/specs/cap/spec.md",
+          """
+          ## ADDED Requirements
+
+          #{Enum.map_join(ids, "\n", &"### Requirement: `#{&1}` — added\n")}
+          """
+        )
+      end
 
       added =
         run
