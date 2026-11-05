@@ -403,6 +403,17 @@ defmodule Ops.Gates do
           {:edit,
            "each listener above: deliver it with AshOban.Signals, or make the operation a Reactor"}
       ),
+      step(
+        "pubsub_check",
+        "no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`)",
+        command: "pubsub.check packages/*/lib",
+        paths: ["packages/*/lib/**/*.ex", "ops/baselines/pubsub_check.tsv"],
+        needs: [@compile_step],
+        run: task("pubsub.check", ["packages/*/lib"]),
+        fix:
+          {:edit,
+           "each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals"}
+      ),
       step("described_actions", "every public action of a package resource has a `description`",
         paths: [
           "packages/*/lib/**/*.ex",

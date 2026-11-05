@@ -32,8 +32,8 @@
 - [x] 4.1 Add `Lagrange.Resource.PubSub.Check` and `mix pubsub.check`, reporting a subscription to a resource's topic outside a live view or live component with its module and line; verify `platform/FR-120/S1` and `S2`; oracle: matching any `Phoenix.PubSub.subscribe` call, view or not, reports S2's live view.
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/pubsub/check.ex -- `not view?(body)` replaced by `true || view?(body)`, so every module counts as outside a view
   Caught-by: packages/lagrange_resource/test/lagrange/resource/pubsub_check_test.exs -- "a live view's subscription is not a finding"
-- [ ] 4.2 Seed `ops/baselines/pubsub_check.tsv` from the first run over the packages, each row with a reason, and add the precommit step in `Ops.Gates`; verify with `mix pubsub.check` exiting 0 on the repo and `mix gates.check`.
-  Deferred: time; the lane stopped at the orchestrator's hard stop.
+- [x] 4.2 Seed `ops/baselines/pubsub_check.tsv` from the first run over the packages, each row with a reason, and add the precommit step in `Ops.Gates`; verify with `mix pubsub.check` exiting 0 on the repo and `mix gates.check`.
+  Verified: `mix pubsub.check 'packages/*/lib'` finds nothing and exits 0, so the allowance holds no row; the two resource topics (`studio`, `host_requests`) are read only by tests, and the other subscriptions are process topics. `mix gates.check` passes with the `pubsub_check` row in `docs/agents/gates.md`.
 
 ## 5. Guides
 
