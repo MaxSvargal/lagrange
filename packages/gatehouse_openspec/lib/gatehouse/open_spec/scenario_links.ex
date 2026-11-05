@@ -339,14 +339,16 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   defp baseline(_root, nil), do: MapSet.new()
 
+  # A row is its scenario id; an owner and end date after `#` are the
+  # debt check's (`testing/FR-929`).
   defp baseline(root, file) do
     case File.read(Path.join(root, file)) do
       {:ok, text} ->
         for line <- String.split(text, "\n"),
-            line = String.trim(line),
-            line != "" and not String.starts_with?(line, "#"),
+            trimmed = String.trim(line),
+            trimmed != "" and not String.starts_with?(trimmed, "#"),
             into: MapSet.new(),
-            do: line
+            do: Gatehouse.Bookkeeping.row(:register, line).key
 
       {:error, _} ->
         MapSet.new()

@@ -61,11 +61,24 @@ the archive and the base) and `read-a-loops-sessions-and-report`.
   `GATEHOUSE_ACTOR=agent` and the checks of `grade-what-an-agent-changed`,
   which also adds `--base` and `--json` (`verification/FR-1005`). The
   coder sees only the findings: file, line, message and the step's fix.
-- **A session per task, fresh.** Each task starts a new coder session
-  whose first prompt is a handoff the loop builds from files and git: the
-  change, the branch's log, the task list, the last findings and the
-  previous task's closing note. The coder ends each task with a final
-  JSON answer holding that note.
+- **A session per batch, bounded.** The runner batches open tasks whose
+  write sets overlap or whose apps match, in `tasks.md` order and across
+  the changes of one line, up to `batch_tasks` (default 6), and one coder
+  session runs the batch. Each task still gets its own check, commit,
+  tick and validated JSON closing note. The session rotates at a task
+  boundary when its peak context plus the next task's estimate passes
+  `session_tokens` (default 220000), when the batch ends, a task parks,
+  the restart ran or a task overflowed; a new session's first prompt is a
+  handoff the loop builds from files and git, never a summary.
+- **An overflow keeps its work.** At `soft_share` (default 0.8) of the
+  budget the coder is told to stop at a stable point and write a partial
+  note; at the budget the runner stops the session. The diff is kept
+  under a ref of the run, a stable part is committed as a subtask, and
+  the task ends `continue`, `split` or `rewrite`, each a run event with
+  its reason.
+- **A model per role and blast radius.** `loop: [models:]` may map
+  `contained`, `coupled` and `critical` to different models for the
+  coder, planner and reviewer, within the product's pins.
 - **The coder runs the product's own skill.** Its first prompt invokes
   the skill the product's people use for the same step
   (`openspec-apply-change` with the change and the task number, by
@@ -82,9 +95,12 @@ the archive and the base) and `read-a-loops-sessions-and-report`.
   next open task. A person answers with `mix lagrange.loop answer`,
   optionally after fixing the contract on the run's branch, and the same
   coder session resumes with the answer.
-- **`status` says what a closed task cost** in input, cache-read and
-  output tokens, cost and wall time, and whether repairs and restarts
-  pay, with a removal rule for the restart.
+- **`status` says what a closed task and a session cost** in input,
+  cache-creation, cache-read and output tokens, cost and wall time; per
+  session the ramp-up before the first edit, the cache-read share and
+  tokens per closed task; per model tier the cost, first-pass share,
+  repairs and reviewer findings; overflows and their outcomes; and
+  whether repairs, restarts and batching pay, with removal rules.
 - **Every run ends with a named outcome**: converged, waiting on a person,
   stalled, refused for gaming, or harness fault. Each step and
   verdict is a run event; `log` prints them and the run feed shows them.
@@ -125,8 +141,9 @@ the archive and the base) and `read-a-loops-sessions-and-report`.
 ### New Capabilities
 
 - `coding-loop`: `coding-loop/FR-001` to `coding-loop/FR-007`,
-  `coding-loop/FR-021`, `coding-loop/FR-022`, `coding-loop/FR-033` and
-  `coding-loop/FR-034`. Later drafts add the rest.
+  `coding-loop/FR-021`, `coding-loop/FR-022`, `coding-loop/FR-033`,
+  `coding-loop/FR-034` and `coding-loop/FR-051` to `coding-loop/FR-053`.
+  Later drafts add the rest.
 
 ### Modified Capabilities
 

@@ -23,12 +23,31 @@ entity's fields and relations; `has_many` rows become AshBackpex
 panels or an item action link. `RecordPages` and its EEx templates are
 deleted with their tests, replaced by `web-shell/FR-419` tests.
 
+Three `RecordPages` functions outlive the record pages and move first:
+`boards/1` and `views/1` (`record_pages.ex:20-23`, the plan's board and
+assigned-to-me views) and `linked/2` (`record_pages.ex:87`, which puts
+the views' links in the layout). A screen still has a board and the
+reader's rows, and a product calls `linked/2` (its `surface.baseline`
+row is `product`). They move, with their tests, to
+`LagrangeGen.Screens`, the generator module that writes screens, not
+to `LagrangeWeb.Screen`: they read the generator's plan, and the web
+kit names no generator module. An upgrader rename step
+(`Lagrange.Product.Upgrade.rename_call/3`) rewrites a product's
+`LagrangeGen.RecordPages.linked/2` call. Only then is `RecordPages`
+deleted.
+
 ### D3. The admin base wraps the screen
 
 `LagrangeAdminWeb.LiveResource.__using__/1` becomes
 `use LagrangeWeb.Screen, refuse: [:new, :edit, :delete]`, keeping its
 `@after_verify` page declaration check and `offer?/2`. `refuse:` is a
 new screen option; a product screen has none by default.
+
+The effect page (`effect_run_live.ex`) is one of these record pages.
+`put-the-outbox-on-oban` lands first and leaves it unedited: the
+outbox receipt keeps the `retry` and `discard` actions (now acting on
+the Oban job) and exposes `state`, `attempts` and `last_error` as
+calculations, so the page converts like any other record page.
 
 ## Reuse record
 

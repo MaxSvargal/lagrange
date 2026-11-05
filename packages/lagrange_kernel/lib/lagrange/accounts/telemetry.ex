@@ -13,7 +13,7 @@ defmodule Lagrange.Accounts.Telemetry do
   | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
-  | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason` |
+  | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason`, and `ended_by` when a member ended it |
   | `[:lagrange, :accounts, :organization, :created]` | an account **founded** an organization | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :existing]` | a re-submission returned one already founded | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :refused]` | a creation was refused, with a reason | `user_id`, `reason` |
@@ -116,14 +116,44 @@ defmodule Lagrange.Accounts.Telemetry do
 
   `reason` is `:sign_out`, `:switch` (the session moved to another
   organization), `:refused_by_product` or `:password_change_required` (the
-  product's authority stopped admitting the person). A product keeps its
+  product's authority stopped admitting the person), `:idle` (no request
+  from the person within the organization's idle limit, `accounts/FR-062`),
+  `:ended_by_member` (a member ended it, `accounts/FR-066`; `ended_by`
+  names that member) or `:password_changed` (the person changed the
+  password in another session, `accounts/FR-065`). A product keeps its
   journal by attaching a handler here.
   """
-  @type ended_reason :: :sign_out | :switch | :refused_by_product | :password_change_required
+  @type ended_reason ::
+          :sign_out
+          | :switch
+          | :refused_by_product
+          | :password_change_required
+          | :idle
+          | :ended_by_member
+          | :password_changed
+  @ended_reasons [
+    :sign_out,
+    :switch,
+    :refused_by_product,
+    :password_change_required,
+    :idle,
+    :password_changed
+  ]
   @spec binding_ended(term(), term(), ended_reason()) :: :ok
-  def binding_ended(user_id, tenant_id, reason)
-      when reason in [:sign_out, :switch, :refused_by_product, :password_change_required] do
+  def binding_ended(user_id, tenant_id, reason) when reason in @ended_reasons do
     emit([:binding, :ended], %{user_id: user_id, tenant_id: tenant_id, reason: reason})
+  end
+
+  # `:ended_by_member` with the member who ended the session; only
+  # `Lagrange.Accounts.BoundSession` ends one so.
+  @doc false
+  def binding_ended_by(user_id, tenant_id, ended_by) do
+    emit([:binding, :ended], %{
+      user_id: user_id,
+      tenant_id: tenant_id,
+      reason: :ended_by_member,
+      ended_by: ended_by
+    })
   end
 
   @doc """

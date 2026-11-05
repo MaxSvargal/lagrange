@@ -9,7 +9,8 @@ defmodule Lagrange.Accounts.Checks.ProductAllows do
   the platform's own path and the authority never sees one. The organization
   is read where the member check reads it: the changeset's `tenant_id`
   attribute, the persisted row's `tenant_id`, or the query's `tenant_id`
-  argument. A withdrawal of the actor's own membership is never asked
+  argument, else the scope's organization for a read that takes none. A
+  withdrawal of the actor's own membership is never asked
   (`accounts/FR-056/S3`).
   """
   @moduledoc tier: :internal
@@ -45,7 +46,8 @@ defmodule Lagrange.Accounts.Checks.ProductAllows do
     end
   end
 
-  defp organization(%Ash.Query{} = query), do: Ash.Query.get_argument(query, :tenant_id)
+  defp organization(%Ash.Query{} = query),
+    do: Ash.Query.get_argument(query, :tenant_id) || query.context[:tenant_id]
 
   defp organization(%Ash.Changeset{action_type: :create} = changeset),
     do: Ash.Changeset.get_attribute(changeset, :tenant_id)

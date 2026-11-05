@@ -22,22 +22,150 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **A parked task does not hold the next.** The loop moves on to the next
   open task. If that task fails because of the parked one, it fails its own
   check and parks too, and the run's outcome says both wait on a person.
-- **The coder's session is resumed inside a task, fresh across tasks.**
-  Inside a task the repair resumes the session (`resumes_role_session` on,
-  by default for the loop's coder), with the findings carried. A new task
-  starts a fresh session, so one task's wrong turn does not leak into the
-  next. The owner's review (2026-11-05) first asked for one session per
-  change, forked on a park and refreshed past a share of the window
-  (`fresh_after`), to keep the prompt cache; its evidence pass replaced
-  that with this rule, for two reasons. Long contexts degrade and
-  repeated debugging in one context decays (Debugging Decay Index,
-  arXiv 2506.18403; Anthropic, "Effective context engineering",
-  2025-09-29), so a per-change session gets worse as the change grows.
-  And the cache does not need the session: a prefix that is byte-identical
-  per role (system prompt, tools, model) is cached across fresh sessions
-  as well as across resumed ones (Claude Code prompt-caching and costs
-  docs, accessed 2026-11-05). Resuming is kept where it carries a
-  correction: the repair rounds and the answer to a parked task.
+- **A coder session runs a bounded batch of tasks, not one task**
+  (`coding-loop/FR-051`, `coding-loop/FR-052`). The owner's decision
+  (2026-11-05): "one session per task is wrong and wasteful"; batch
+  tasks by blast radius so batches do not overlap, and let one agent do
+  several tasks, even from several changes, when that is sensible. The
+  evidence is the measured cost of a fresh session: in the 21-lane manual
+  run of 2026-11-05 every session read 75 to 100 KB of rules (about 20 to
+  25 thousand tokens) and spent a median of about 7 minutes before its
+  first edit (measured 2026-11-05 over that run's transcripts). The cached
+  prefix (system prompt, tools, `CLAUDE.md`) is shared across fresh
+  sessions, but the rules, skills and code a session reads through tool
+  calls are not: they sit after the prompt, which differs per task, so
+  every fresh session pays them again at the cache-write price. A batch
+  pays them once. The runner, not the model, forms the batch: tasks in
+  run order whose write sets overlap or whose apps the batch already
+  holds, on one model entry, inside one line's changes, up to
+  `batch_tasks`. It never reorders tasks, so the dependency order of
+  `tasks.md` and of a line holds.
+- **Per-task granularity stays with the runner.** A batch is one session,
+  not one task: each task is still one engine run with its own check,
+  commit, tick and closing note (`coding-loop/FR-033/S5`). The engine's
+  `resumes_role_session` resumes a role's session only inside a run
+  (`roles/model.ex:455`), so the loop's coder role passes the batch's
+  session as the launch option `resume_session_id:`, which wins over the
+  stage's own (`roles/base.ex:69`); no engine rule changes. A failed
+  check still goes back to the same session (`coding-loop/FR-004`), which
+  is now the batch's session. A task boundary is where the runner acts:
+  it grades, commits, ticks, decides whether to rotate, and for a line
+  switches the worktree's branch and tells the session.
+- **The session rotates at a task boundary** (`coding-loop/FR-052`):
+  the peak context plus the next task's estimate passes
+  `session_tokens`; the batch ends (cap, no overlap, another model
+  entry, a change outside the line); a task parks; the restart ran; or a
+  task overflowed. The only cut inside a task is the hard limit of
+  `coding-loop/FR-053`, and even that keeps the tree. A parked task keeps
+  its session for the answer (`coding-loop/FR-005`), so the next task
+  cannot share it.
+- **The budget is the context a session holds, 220000 tokens by
+  default.** The owner's decision (2026-11-05): `session_tokens` is the
+  peak of input, cache-creation and cache-read tokens of one model call,
+  which is what the model holds, read from the agent CLI's stream per
+  call; tokens billed across the session would grow with every turn and
+  say nothing about what the model is reading. 220000 fits the 1M-token
+  windows of the current coder models with room, and leaves a 200000
+  window short by design: config load refuses a budget larger than the
+  pinned model's window less its output reserve, naming both figures,
+  so a product on a smaller window sets a smaller budget instead of
+  meeting the harness's own compaction mid-task. With a ramp-up of about
+  25000 tokens (the same measurement) and tasks capped at a quarter of the
+  budget by the planner (`coding-loop/FR-017`), a session holds the
+  ramp-up and at least three full-size tasks, and more of the usual
+  smaller ones; `batch_tasks: 6` caps the count so a wrong turn carried
+  forward stays bounded even when tasks are tiny. Both are guesses the
+  figures of `coding-loop/FR-034` test.
+- **Everyone knows the budget.** The planner writes `{tokens: N}` on each
+  task and splits a task above a quarter of the budget
+  (`coding-loop/FR-017`); the coder's prompts state the budget and what
+  is left at each task boundary, so it can prefer a narrow read to a
+  whole-file dump when little is left; the orchestrator sees each live
+  session's peak and budget in `status`. The estimate sits on the task's
+  line in the `{key: value}` form `tasks.md` already uses for
+  `{operator: ...}`, so no new file and no dialect key.
+- **No summaries between tasks.** The owner's decision (2026-11-05): a
+  rotation hands over through the loop-built handoff of
+  `coding-loop/FR-033` (files and git) plus the closing note; no model
+  summarises a transcript, and the loop never sends a compaction. A
+  summary written after the fact loses the detail it judged unimportant,
+  costs a model turn, and compounds drift when summaries are summarised
+  again; the closing note is the summary the coder writes while it still
+  knows what matters, validated against a schema. The agent CLI's own
+  compaction is tolerated only as the last fallback inside one task, and
+  is counted as an overflow (`compacted`); with the soft limit below and
+  a budget refused when it does not fit the window, it should be rare,
+  and `status` shows how rare.
+- **An overflow never loses work** (`coding-loop/FR-053`, the owner's
+  refinement of 2026-11-05). Two limits: at `soft_share` of the budget
+  (default 0.8) the runner tells the coder to reach a stable point now
+  and write a `partial` closing note (done, not done, learned, next
+  step, the stable files, the rest's estimate); at the budget itself the
+  runner stops the session. 0.8 leaves 44000 tokens of a 220000 budget
+  for finishing one edit and writing the note, about two tool turns on
+  a large file plus the note with room, while still using four fifths
+  of the window for work; the outcome figures say whether to move it.
+  The message arrives at the coder's next tool result through a
+  `PostToolUse` hook the loop adds in its own settings layer beside the
+  product's (`additionalContext`), since a `claude -p` turn takes no
+  new prompt while it runs; the hook reads the session's figure from the
+  runner, so the coder cannot raise its own limit. Whatever happens,
+  the diff is kept under a ref of the run that the loop never deletes,
+  and a stable part that passes the check alone is committed as a
+  ticked subtask, so later outcomes start from saved work.
+- **Three named outcomes, chosen by rule or by a reader with a reason.**
+  `continue` (a fresh session with the handoff, the kept diff and the
+  partial note) is the default when the rest fits a new session and the
+  kept tree is green or within the repair bound; `split` (the planner
+  splits the rest around what is done) is the default when the rest
+  does not fit, because a retry of the same size meets the same
+  overflow; `rewrite` (revert the task's subtasks and redo with the
+  notes) is never a default: a planner or reviewer chooses it with a
+  stated reason (a wrong approach, a broadly failing diff, or redoing
+  cheaper than repairing), and the kept ref makes it reversible. In this
+  change alone a `split` or an undecided case parks with an ask; with
+  the watch, `coding-loop/FR-042` turns that park into a plan run whose
+  planner splits or chooses `rewrite`, and the plan's reviewer
+  (`coding-loop/FR-027`) judges it. An overflowed task skips the repair
+  ladder until its outcome is decided, so a repair round is never spent
+  on a context that is already full. `status` counts the outcomes per
+  task kind with the tokens kept and spent, which is how the defaults
+  get tuned.
+- **The trade-off, stated.** A growing context makes each turn dearer:
+  every call reads the whole context, at the cache-read price when the
+  prefix is warm (a tenth of input) and at the cache-write price when the
+  cache has expired. A session at 150000 tokens pays about 15000
+  input-token equivalents per call where a fresh one at 30000 pays 3000,
+  so a long task late in a batch can cost more than the ramp-up the
+  batch saved. Long contexts also read worse (Anthropic, "Effective
+  context engineering", 2025-09-29; Debugging Decay Index, arXiv
+  2506.18403), and a wrong turn early in a batch can bias later tasks.
+  Hence bounded batches, rotation on a budget well inside the window,
+  write-set overlap so a session's context stays relevant to the next
+  task, and a removal rule: `status` compares one-task and multi-task
+  sessions on tokens per closed task and first-pass share, and names
+  "batching does not pay" when batches lose (`coding-loop/FR-034/S5`);
+  `batch_tasks: 1` restores a session per task without code changes.
+- **Rejected alternatives.** One session per task (the earlier rule):
+  pays the ramp-up on every task, the measured waste the owner named.
+  One session per change, kept until the window fills: grows the context
+  far past the point where it reads well, and holds unrelated tasks of a
+  coupled change in one context. Summarising a session at rotation
+  (`/compact` or a model-written summary): rejected above. A batch chosen
+  by the model: the runner already has the contracts and the task text,
+  and a deterministic batch is testable and replayable. Reordering tasks
+  to make bigger batches: breaks the dependency order `tasks.md` states.
+- **A model per role and blast radius** (`coding-loop/FR-022`). The
+  owner's decision (2026-11-05): the product may map blast radius to a
+  model per role, a cheaper model for `contained` work and a stronger one
+  for `critical`, inside the pins of `coding-loop/FR-022`. Each of
+  `coder:`, `planner:`, `reviewer:` and `fallback:` takes one entry or
+  one per radius; the radius names are the dialect's own (`contained`,
+  `coupled`, `critical`; the owner's "ordinary" is `coupled`). The
+  independence rule of the reviewer is checked per radius at config
+  load. `status` reports cost, first-pass share, repairs and reviewer
+  findings per tier (`coding-loop/FR-034/S4`), so a tier is moved by its
+  figures, not by taste. Weekly subscription pacing is another draft's.
 - **State lives in files and git; the loop writes the handoff.** A new
   task's first prompt is built by the loop, not summarised by a model:
   the change's files, `git log` of the branch since the base, ticked and
@@ -73,6 +201,21 @@ and its OpenSpec change under the engine, and moves the four grading rules
   that commits or ticks by itself changes nothing the runner relies on:
   the check grades the diff against the base (`coding-loop/FR-003`), and
   the loop's task commit holds whatever the skill left uncommitted. The
+  prompt's fixed text still tells the coder that the runner commits, and
+  that a git command names the worktree with one `-C` and its absolute
+  path, so a hook keyed on a session's working directory never acts on
+  another checkout (the 2026-11-05 lanes met a `PreToolUse` hook that
+  ran another repository's precommit for a bare `cd` and `git commit`).
+- **The loop's sessions and commits skip the background gate.**
+  `testing/FR-1033` (`hand-back-a-lane-after-a-trial-merge`) runs the
+  commit gate in the background on every commit unless `GATEHOUSE_LOOP`
+  is set, because the loop grades each task itself. The runner sets
+  `GATEHOUSE_LOOP` in every agent session's environment, beside
+  `GATEHOUSE_ACTOR=agent`, and on its own commits, beside
+  `GATEHOUSE_ACTOR=runner` (`coding-loop/FR-007/S3`). The pre-commit
+  guards (`readonly`, `test_integrity`, contract) still run, so the
+  variable skips no guard, only a second run of a gate the loop already
+  ran. The
   skill is invoked in the prompt, not the system prompt, so the prefix
   per role stays byte-identical (`coding-loop/FR-033/S4`).
 - **The ladder before a person.** Repairs resume the coder's session up
@@ -124,8 +267,10 @@ and its OpenSpec change under the engine, and moves the four grading rules
 - **Settings are a `loop:` section.** `.gatehouse.exs` raises on an
   unknown top-level key, so the loop declares `loop:` as a
   `Gatehouse.Config.Section` under `extensions:`: `gate`,
-  `finish_gate`, `repairs`, `forbidden_env`, `models` (`coder:` and
-  `fallback:`) and `skills` (`code:`) here, and the keys later drafts add.
+  `finish_gate`, `repairs`, `forbidden_env`, `models` (`coder:`,
+  `planner:`, `reviewer:` and `fallback:`, each one entry or one per
+  radius), `skills` (`code:`), `batch_tasks`, `session_tokens` and
+  `soft_share` here, and the keys later drafts add.
   `Gatehouse.Config` raises when a
   listed extension is not loaded, and CI runs the gates with
   `MIX_ENV=test`, so the package is `only: [:dev, :test]`, not `:dev`.
@@ -219,6 +364,9 @@ and the figures say when it stopped holding:
 |---|---|---|
 | repair | the same coder fixes its findings within `repairs` rounds | none: it is the core; tune `repairs` from the rounds per task |
 | restart | a second model fixes what the first could not | under 20% of restarts converge: go straight to a change request or a park, and drop the restart |
+| batch | a session that already holds the rules and code does the next overlapping task for less than a fresh one | with at least five sessions of each kind, multi-task sessions cost more tokens per closed task than one-task sessions, or pass the first check more than 10 points less often: "batching does not pay"; lower `batch_tasks` or `session_tokens`, down to `batch_tasks: 1` |
+| soft limit | a coder told to stop at a stable point keeps work a hard stop would leave broken | `continue` outcomes whose next session passes its first check stay under half: raise `soft_share`'s margin (lower the share) |
+| model tier | a cheaper model is good enough for `contained` work | its first-pass share is more than 15 points under the `coupled` tier's, or its cost per closed task is not lower: map `contained` to the stronger model |
 | reviewer (`review-and-land-a-finished-change`) | a read-only second model finds what the gates miss | see that draft |
 
 `status` names a tripped rule (`coding-loop/FR-034/S2`); removing a step
@@ -228,10 +376,11 @@ upgrade, since a stronger model moves each figure.
 ## Deferred
 
 - **One session per change, the fork on a park, and `fresh_after`.**
-  Replaced by a fresh session per task with a loop-built handoff (see
-  Decisions). Build again only if the figures show the handoff costs more
-  cache-creation tokens per task than a resumed session would save, with
-  first-pass rates no worse.
+  Replaced by bounded batches with a loop-built handoff at each rotation
+  (see Decisions). A session never outlives its budget, and a park ends
+  its batch instead of forking it.
+- **Weekly subscription pacing and real-time tuning of the batch
+  settings.** Another draft's; this one records the figures they need.
 
 ## Risks / Trade-offs
 
@@ -247,6 +396,18 @@ upgrade, since a stronger model moves each figure.
   asks for what is fragile.
 - **Moving on past a parked task** may waste a run on a task that needed
   it. The cost is one failed check per dependent task.
+- **A batch carries a wrong turn forward.** A session that misread the
+  contract on one task may repeat the mistake on the next. The gate
+  grades every task on its own, the cap and the budget bound how far it
+  travels, and `status` compares first-pass shares of batched and
+  single sessions.
+- **A session that switches branches in a line holds stale code.** After
+  the worktree moves from C's branch to D's, the session remembers C's
+  edits that D's tree lacks. The switch prompt names the files that
+  differ, and a stale reference fails D's check like any other mistake.
+- **The write set is read from text.** A task that names no path and no
+  scenario joins any batch. The cost is a session whose context is less
+  relevant to that task, which the budget bounds.
 
 ## Enforcement
 

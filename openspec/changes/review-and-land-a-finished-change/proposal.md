@@ -15,16 +15,18 @@ and amended principle let a runner merge what no person read.
 ## What Changes
 
 - **A reviewing agent judges the whole change.** After the last task
-  and the radius's finish commands, a fresh session on the fallback
-  model with only Read, Grep and Glob judges the diff against the
+  and the radius's finish commands, a fresh session on the `reviewer:`
+  model of the change's radius (by default the fallback model) with only
+  Read, Grep and Glob judges the diff against the
   proposal, tasks, specifications and contract, and answers `pass`,
   `block` or `unknown` as JSON; its findings go back to a coder as a
   repair. `status` shows whether its findings get acted on.
 - **The reviewer decides a change request.** Deterministic checks first,
   then the reviewer on the model that did not write it; an accepted
   request is applied in one runner commit with a `Reviewed-by:` trailer
-  and the task resumes. A person decides the listed exceptions, and
-  breakers send every request to a person (`coding-loop/FR-035`,
+  and the task resumes. The person decides the escalation exceptions,
+  the orchestrator the rest first, and breakers take requests from the
+  reviewer until the person lifts them (`coding-loop/FR-035`,
   `coding-loop/FR-036`), with `scr list` and `scr revert`.
 - **The runner archives.** It runs the radius's `finish:` commands (a
   mutation run for `critical`), then archives the change with its lock in
@@ -40,8 +42,8 @@ and amended principle let a runner merge what no person read.
 - **One review record per landed change** (`coding-loop/FR-043`), read
   and written from the approving chat or any chat through the loop's MCP
   tools, from the command line (`results`, `accept`, `reject --reason`,
-  `comment`), and in git as a note on the merge commit. Agents comment;
-  people accept and reject. Most changes are reviewed after they land;
+  `comment`), and in git as a note on the merge commit. Agents and the
+  orchestrator comment; only the person accepts and rejects. Most changes are reviewed after they land;
   a `critical` change waits for a person's accept. A comment becomes a
   follow-up draft.
 - **A rejection reverts the change** (`coding-loop/FR-044`), or starts a
