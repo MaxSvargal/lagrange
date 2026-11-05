@@ -24,6 +24,12 @@ local base. You never push.
      `--no-verify`, English only;
    - its budget: `session_tokens` and the soft share; stop at a stable
      point with a partial note when it reaches the soft share;
+   - for a lane that writes or edits a change's specs: before it hands
+     back, check that its proposal names every app its proposed contract
+     lists (as a whole word) and every resource module (its full name, or
+     its last segment in backticks). `approve --by orchestrator` refuses
+     a change that fails this, so the change would wait on the person
+     for a missing word;
    - what to hand back: head commit, tasks ticked with their verify step
      and fault-injection record, decisions, open questions.
 4. While lanes run, do proactive work and ask the operator product
@@ -45,7 +51,10 @@ Validate before you merge. All must hold:
    `Caught-by:` lines).
 4. The diff stays inside the change's write set; no edit to approved
    specs, a `contract.yaml` or the principles.
-5. Read the diff for what gates miss: the spec's scenarios actually
+5. For a change with specs: its proposal names every app and resource
+   module its proposed contract lists. A miss is a finding for the lane
+   (add the name to the proposal's Impact), not a reason to escalate.
+6. Read the diff for what gates miss: the spec's scenarios actually
    asserted, no weakened check, no narrative comments.
 
 Pass: merge the lane branch into the local base (no fast-forward when it

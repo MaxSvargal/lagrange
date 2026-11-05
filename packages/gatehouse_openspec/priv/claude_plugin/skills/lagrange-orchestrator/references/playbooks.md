@@ -45,9 +45,12 @@ A draft change is how a risk, an improvement or debt reaches the repository.
    - Specs only when the behaviour is already decided by the operator's
      words; quote them. Otherwise leave specs to the person and list the
      open product questions in the proposal.
-3. `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`,
+3. When the draft has a proposed contract, name each of its apps and
+   resource modules in the proposal's Impact; otherwise
+   `approve --by orchestrator` refuses it.
+4. `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`,
    then commit on the base with a message naming the evidence. English only.
-4. Add it to the operator's next batch: "approve, merge into X, or drop",
+5. Add it to the operator's next batch: "approve, merge into X, or drop",
    with your recommendation.
 
 Architecture proposals follow the same path. Lead with what the user of
