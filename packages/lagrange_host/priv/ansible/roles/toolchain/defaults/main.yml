@@ -2,5 +2,5 @@ lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default=
 lagrange_toolchain_tools: [erlang, elixir, node]
 lagrange_toolchain_owner: "{{ lagrange_product }}"
 lagrange_toolchain_root: "/opt/{{ lagrange_product }}"
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
-lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_guest | bool else 'lagrange-as' }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_tenant | bool else 'lagrange-as' }}"

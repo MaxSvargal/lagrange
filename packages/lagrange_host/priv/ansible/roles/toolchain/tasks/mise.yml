@@ -1,5 +1,5 @@
 - name: The host's mise, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
     - name: Keyring directory
       ansible.builtin.file:
@@ -102,7 +102,7 @@
       NOTICE: mise {{ lagrange_mise_before[0] }} is installed, held by the host owner
       {{ lagrange_host_owner }}; this product pins {{ lagrange_mise_apt }} and installs nothing
   when:
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
     - lagrange_mise_before[0] | default('') not in ['', lagrange_mise_apt]
 
 - name: Read-back, the owner's mise is installed
@@ -112,4 +112,4 @@
       mise is not installed on this host; converge the host owner {{ lagrange_host_owner }} first,
       which installs and holds it
     quiet: true
-  when: lagrange_host_guest | bool
+  when: lagrange_host_tenant | bool
