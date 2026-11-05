@@ -1,5 +1,3 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/mix/tasks/lagrange_gen.upgrade.ex Code.eval_string
-own-package LagrangeGen.Encapsulated.message/1
-own-package LagrangeGen.Encapsulated.references/2
 env lib/lagrange_gen/encapsulated/check.ex 1

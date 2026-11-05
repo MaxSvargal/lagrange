@@ -1,5 +1,4 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-dead Lagrange.Scope.Checks.owner_of/3
 option export_reason
 env lib/lagrange/config.ex 2
 env lib/lagrange/resource.ex 2
