@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1052/S1
+    test: test/gatehouse/package_surface_cache_test.exs
+    app: gatehouse
+  - id: testing/FR-1052/S2
+    test: test/gatehouse/package_surface_cache_test.exs
+    app: gatehouse
