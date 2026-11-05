@@ -12,8 +12,18 @@ case $first_line in
   "Merge "*|"Revert "*|fixup!*|squash!*|amend!*) exit 0 ;;
 esac
 
+top=$(git rev-parse --show-toplevel)
+
+# verification/FR-1106: each refusal is one friction ledger row, a key and a
+# fix line; never the message. The helper prints nothing and always exits 0.
+refused() {
+  if [ -x "$top/packages/gatehouse/priv/githooks/friction-record" ]; then
+    "$top/packages/gatehouse/priv/githooks/friction-record" commit-msg "commit-msg:$1" "$2"
+  fi
+}
+
 fail=0
-say() { printf '  commit-msg  %s\n' "$1" >&2; fail=1; }
+say() { refused "$1" "$2"; printf '  commit-msg  %s\n' "$3" >&2; fail=1; }
 
 # Strip comments and the `commit --verbose` diff, so others' code never fails the commit.
 body_file=$(mktemp)
@@ -24,40 +34,43 @@ sed '/^# ------------------------ >8 ------------------------$/,$d' "$MSG_FILE" 
 subject=$(sed -n '1p' "$body_file")
 
 if [ -z "$(printf '%s' "$subject" | tr -d '[:space:]')" ]; then
-  say "the subject line is empty"
+  say empty "write a subject line" "the subject line is empty"
   exit 1
 fi
 
 # Characters, not bytes: a UTF-8 continuation byte is not counted.
 len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
-[ "$len" -gt 72 ] && say "subject is $len characters; the limit is 72, the target 50"
+[ "$len" -gt 72 ] && say subject-length "cut the subject to 72 characters, 50 is the target" "subject is $len characters; the limit is 72, the target 50"
 
 # verification/FR-1041: the `text: [cyrillic:]` rule of .gatehouse.exs.
-"$(git rev-parse --show-toplevel)/packages/gatehouse/priv/githooks/commit-msg-text" "$body_file" || fail=1
+"$top/packages/gatehouse/priv/githooks/commit-msg-text" "$body_file" || {
+  refused cyrillic "write the message in English"
+  fail=1
+}
 
 case $subject in
-  *.) say "subject ends in a period; it is a title, not a sentence" ;;
+  *.) say period "drop the subject's final period" "subject ends in a period; it is a title, not a sentence" ;;
 esac
 
 case $subject in
-  [a-z]*) say "subject starts lowercase; capitalise it" ;;
+  [a-z]*) say lowercase "capitalise the subject" "subject starts lowercase; capitalise it" ;;
 esac
 
 # Imperative mood: the subject completes "this commit will ...".
 case $subject in
   Added\ *|Adds\ *|Adding\ *|Fixed\ *|Fixes\ *|Fixing\ *|Updated\ *|Updates\ *|Updating\ *|Changed\ *|Changes\ *|Changing\ *|Removed\ *|Removes\ *|Removing\ *|Refactored\ *|Implemented\ *|Created\ *)
-    say "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
+    say mood "open the subject with an imperative verb" "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
     ;;
 esac
 
 case $subject in
-  WIP*|wip*|TODO*|Temp*|temp*) say "subject is a placeholder; say what the commit does" ;;
+  WIP*|wip*|TODO*|Temp*|temp*) say placeholder "say what the commit does" "subject is a placeholder; say what the commit does" ;;
 esac
 
 lines=$(wc -l <"$body_file" | tr -d ' ')
 if [ "$lines" -gt 1 ]; then
   [ -n "$(sed -n '2p' "$body_file")" ] \
-    && say "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
+    && say blank-line "leave line 2 blank" "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
 fi
 
 # Body width, less trailers, indented blocks and lines whose overflow is one token (a URL).
@@ -72,7 +85,7 @@ over=$(awk '
   }
 ' "$body_file")
 if [ -n "$over" ]; then
-  say "body lines past 72 columns (git log indents its output by 4):"
+  say body-width "wrap the body at 72 columns" "body lines past 72 columns (git log indents its output by 4):"
   printf '%s\n' "$over" | sed 's/^/                /' >&2
 fi
 
