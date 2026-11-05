@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1050/S1
+    test: test/gatehouse/run_listing_test.exs
+    app: gatehouse
+  - id: testing/FR-1050/S2
+    test: test/gatehouse/run_listing_test.exs
+    app: gatehouse
+  - id: testing/FR-1051/S1
+    test: test/gatehouse/text_test.exs
+    app: gatehouse

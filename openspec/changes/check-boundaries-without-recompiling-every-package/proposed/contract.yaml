@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1054/S1
+    test: test/boundary_packages_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1054/S2
+    test: test/boundary_packages_test.exs
+    app: lagrange_ops
