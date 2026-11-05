@@ -108,17 +108,17 @@ A step not listed is in an earlier table, run whole.
 
 ### Commit
 
-- **`precommit` checks the product, on every commit.** Each step is cheap on
-  a warm `_build` and guards a defect in the diff.
+- **`precommit` runs on every commit**: each step is cheap on a warm
+  `_build` and guards a defect in the diff.
 - **One run reports every failure, each with its fix** (`verification/FR-044`,
   `FR-045`; Gatehouse's usage rules).
 - **`mix fix` runs the mechanical fixes**: `precommit`'s steps, then each
-  failed step's `run` fix, printing the ones that need a person; raising a
-  ceiling never is one. `--dry-run` prints the commands.
+  failed step's `run` fix, printing those that need a person; it never
+  raises a ceiling. `--dry-run` prints the commands.
   (unenforced)
-- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope` for one that
-  reads content or narrows its argv; `verification/FR-069`), whole when it
-  cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
+- **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
+  `verification/FR-069`), whole when it cannot be read; how `prepush`
+  skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **`test` is not in `precommit`**: it made commits wait minutes.
@@ -137,35 +137,31 @@ A step not listed is in an earlier table, run whole.
 
 ### Push
 
-- **`mix openspec.check` runs once per push**: `pre-push` runs it for a
-  branch other than `main` (or `master`), `prepush` for `main`, and `verify`.
+- **`mix openspec.check` runs once per push**: `pre-push` on a branch
+  other than `main` or `master`, `prepush` on `main`, and `verify`.
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the files the push changed (`testing/FR-079`).
-- **`prepush` pools the open changes' contract graders and the CI-only
-  tiers** (`mix test.affected --gate`): `mix test.contracts [<change>]`, a
-  lane per app a `contract.yaml` names; `mix test.tiers`, a lane each for
-  `:integration_reference`, `:integration_caddy` (`docker/run-routing-tests.sh`)
-  and `:linux_bind_mount` on Linux, naming skips.
+- **`prepush` pools contract graders and CI-only tiers** (`mix
+  test.affected --gate`): `mix test.contracts`, a lane per app a
+  `contract.yaml` names; `mix test.tiers`, a lane per tier
+  (`:integration_caddy` runs `docker/run-routing-tests.sh`), naming skips.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
-- **A push to `main` needs ssh keepalives**, or it dies silently with exit
-  141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
-  ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
-  is 0.
+- **A push to `main` needs ssh keepalives** (`GIT_SSH_COMMAND="ssh -o
+  ServerAliveInterval=20 -o ServerAliveCountMax=200"`), or `prepush` dies
+  silently with exit 141; then `git rev-list --count origin/main..HEAD` is 0.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
 
 ### Lanes
 
-- **The suites run side by side** (`Ops.Lanes`, its env pins), each lane its
+- **The suites run side by side** (`Ops.Lanes`), each lane its
   own `test` alias, directory, log, Postgres container and `TMPDIR`, ports
   hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
 - **Every Lagrange lane is `:single`**; a product's table may split one
   (Gatehouse's usage rules).
-- **`mix openspec.id.next` reserves the ids it prints** in
-  `<git-common-dir>/gatehouse/ids.tsv` for the branch, until the base
-  declares them or the branch is gone; beside `openspec.ids.check`
+- **`mix openspec.id.next` reserves the ids it prints** for the branch
   (`verification/FR-1105`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_reservation_test.exs)
 
