@@ -213,3 +213,19 @@ Settled here:
   person's decision with its own deadline keeps it on its record.
 - A failed run stays terminal. A process product admits a new run with
   the same subject, and `runs_for/2` lists both.
+
+Settled while building:
+
+- The step on every flow-run event is set once, on `RunEvent :emit`
+  (`RunEvent.Changes.FlowWords`), rather than in each of the four
+  emitters. A terminal event of a completed run, whose current step is
+  cleared, names the step the run ended on: its failed step, else its
+  last stage. `ReadParent` keeps `origin`, `current_stage` and
+  `failed_stage` on the run it reads, so an event still reads its run
+  once (`tenancy/FR-017`).
+- The subject is read as the caller with the caller's tenant context and
+  the caller's `authorize?`. A server caller that admits with
+  `authorize?: false` reads it so too. A module that is not an Ash
+  resource, a missing record and a refused read all refuse admission with
+  the same message, `cannot be read in this scope: <Resource> <id>`, so a
+  caller cannot tell another tenant's record from no record.
