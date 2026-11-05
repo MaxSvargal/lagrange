@@ -1,4 +1,4 @@
-# guards: agents/FR-325, the waiting reader is told the person's language by name
+# guards: the waiting reader is told the person's language by name
 defmodule Lagrange.Engine.WaitingPromptTest do
   use ExUnit.Case, async: true
 
