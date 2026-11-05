@@ -137,6 +137,8 @@ no studio capability.
 - `packages/lagrange_hosting`: unchanged; D7 records its decision point.
 - `ops/layers.exs`, `ops/contexts.exs`, `ops/moved.tsv`,
   `docs/agents/codemap.md` (generated).
+- `lagrange_ops` (the `ops` folder): the check over `ops/moved.tsv` for
+  `platform/FR-143`, in `ops/test/gates/moved_test.exs`.
 - `Lagrange.Product.Upgrade`: one step listing the moved names.
 - Axonn: a new package in its repository holding the chat studio, about
   55 `LagrangeWeb.Shell.*` names, its agent admin pages renamed to
