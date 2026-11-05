@@ -120,6 +120,17 @@ the step over a temporary repository with a base branch.
   `TestHygiene` scans, else `**/test/**/*_test.exs`. A file under `lib/`
   is any path with a `lib` directory, so `packages/p/lib/x.ex` counts.
   The assertion pattern is `source_rules: [integrity: [assertions:]]`.
+- **`readonly:` is read from both trees.** The globs are the union of the
+  working tree's `.gatehouse.exs` and the one at the merge base. The first
+  S1 test edited `.gatehouse.exs` to `readonly: []` and passed unread,
+  because the step read only the edited file. That is the edit the setting
+  exists to stop.
+- **This repository runs the read-only step and sets no `readonly:`.** The
+  step is in `Ops.Gates`' precommit and finds nothing until the owner names
+  the paths. Parallel lanes edit `.gatehouse.exs` today. Once the plugin
+  exports `GATEHOUSE_ACTOR=agent`, a `readonly:` here would block those
+  lanes, so the choice is the owner's. `mix gatehouse.install` sets it for
+  a new project.
 - **Where S3 and S5 are tagged.** Task 1.1 adds the resolver before any
   step reads it. S3 is tagged on the read-only step's test (task 2.2). S5
   is tagged once all three steps exist (task 2.3).

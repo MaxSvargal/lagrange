@@ -116,6 +116,18 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc "The text of `rel` under `root` where HEAD left `ref`, or `:error` when that commit holds none."
+  @spec show(Path.t(), String.t(), String.t()) :: {:ok, String.t()} | :error
+  def show(root, ref, rel) do
+    with {:ok, fork} <- fork(root, ref),
+         {text, 0} <-
+           System.cmd("git", ["show", "#{fork}:./#{rel}"], cd: root, stderr_to_stdout: true) do
+      {:ok, text}
+    else
+      _missing -> :error
+    end
+  end
+
   @doc "The commit where HEAD left `ref`, which every diff against the base starts from."
   @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def fork(root, ref) do

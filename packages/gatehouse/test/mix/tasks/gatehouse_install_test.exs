@@ -33,6 +33,12 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert mix =~ "prepush: :test"
   end
 
+  test "a new project's config holds itself read-only and runs the read-only step" do
+    {config, _} = Code.eval_string(source(install(), ".gatehouse.exs"))
+    assert config[:readonly] == [".gatehouse.exs"]
+    assert :readonly in config[:gates][:precommit]
+  end
+
   @tag scenario: "verification/FR-998/S1"
   test "a new product gets a graph section and a graph step on precommit" do
     igniter = install(test_project(app_name: :shop))

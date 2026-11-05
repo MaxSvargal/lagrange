@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`,
-  `:test_integrity` and `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
+  `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}` for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
 
@@ -222,6 +222,19 @@ defmodule Gatehouse.Steps do
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}
+    }
+  end
+
+  def step(:readonly) do
+    %Step{
+      name: "readonly",
+      checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
+      command: "Gatehouse.Readonly.run/1",
+      run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
+      guards: :security,
+      fix:
+        {:edit,
+         "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
     }
   end
 
