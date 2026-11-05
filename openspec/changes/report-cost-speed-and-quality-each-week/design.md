@@ -28,7 +28,7 @@ is a fixture in and a map out; only the command test touches git.
 
 ### D2. Outcomes
 
-- **Lead time** by proposal Q1.
+- **Lead time** by D7.
 - **Attempt.** For one lane and one gate, the `gate_run` events in
   time order are cut after each passing run; each piece is an attempt.
   First-pass rate = attempts of one run / attempts. An attempt whose
@@ -48,16 +48,15 @@ base in commit order. A defect is a step that was `ok` at head `A` and
 is `failed` at a later head `B` with no run between, excluding a
 failure followed by a `step_flake`, an `environment` outcome, and a
 test that was quarantined at `B`. The landings are the merges in
-`A..B`; one merge takes the defect, more make it ambiguous (proposal
-Q4). A revert of a merge on the base is a defect of that merge even
+`A..B`; one merge takes the defect, more make it ambiguous
+(D10). A revert of a merge on the base is a defect of that merge even
 with no failed run. A defect found by the canary, the nightly rung or
 `prepush` on the base counts the same.
 
 ### D4. Cost
 
 A task is landed when a first-parent commit on the base turns its
-checkbox in `tasks.md` from `[ ]` to `[x]`, and accepted by proposal
-Q2. Its cost is the sum of `agent_usage` and `loop_turn` tokens and USD
+checkbox in `tasks.md` from `[ ]` to `[x]`, and accepted by D8. Its cost is the sum of `agent_usage` and `loop_turn` tokens and USD
 whose change and task match. The task's class is its `{class: ...}`
 marker (`coding-loop/FR-164`, lane only), else `unclassed`. The
 north-star:
@@ -111,21 +110,66 @@ missed target into a person item or a lane. The command appends a
 `metrics_week` event with the computed figures so trends survive
 compaction of the raw events.
 
-## Reuse record
+### D7. Lead time: lane from its start, change from its approval
 
-- `Gatehouse.Events` readers, exclusions and test filtering
-  (`record-agent-work-in-one-event-shape`).
-- `Gatehouse.OpenSpec.Metadata`: blast radius and status of a change.
-- `Gatehouse.OpenSpec.Tasks`: task lines and checkboxes.
-- `Gatehouse.Report`: the window option and the table printer.
-- The ladder's ratchet rule and `--write` (`gates/FR-006`, lane only):
-  the same rule for a second file, not a second implementation once
-  the ladder lands; until then the rule lives here and the ladder
-  change reuses it.
-- `review-and-land-a-finished-change`'s review record for acceptance.
-- Considered: computing figures in the orchestrator skill from shell
-  commands (rejected: untested arithmetic in prose); a spreadsheet
-  export only (rejected: no ratchet, no gate on the definitions).
+Decided (orchestrator, 2026-11-06). A lane's lead time runs from its
+`lane_started` event, else its first commit, to its landing merge; a
+change's from the commit that set it `approved` to the landing that
+ticked its last task in the window. Rationale: the lane figure is what
+the orchestrator controls (lane size, model, waits); the change figure
+is what the person feels, approval to delivery. The first-commit
+fallback keeps lanes started before `lane.start` existed measurable,
+and undercounts them only by the time before that commit, as the
+hand-measured baseline does.
+
+### D8. Accepted means landed, kept and, when critical, accepted
+
+Decided (orchestrator, 2026-11-06). A task is accepted when a landing
+ticks it, the landing is not reverted within 14 days, and, for a change
+with `blast_radius: critical`, the person accepted it in the review
+record (`coding-loop/FR-043`). Tasks landed in the last 14 days are
+shown as provisional. Rationale: cost per landed task would reward
+landing work that is then reverted; 14 days covers the nightly and
+canary rungs and a week of use; critical work is not done until the
+person says so, which `review-and-land-a-finished-change` already
+records.
+
+### D9. Overhead is shown, and spread only for the north-star
+
+Decided (orchestrator, 2026-11-06). Spend with no change and all
+orchestrator spend form an overhead line. The north-star divides the
+whole spend, overhead included, by accepted tasks; per-change and
+per-class figures leave overhead out. Rationale: the north-star must
+not look cheaper because coordination is not attributed, while class
+comparisons must compare work with work.
+
+### D10. Several landings between green and red: one ambiguous defect
+
+Decided (orchestrator, 2026-11-06). The defect counts once in the
+total, is attributed to no landing, and is listed with every candidate.
+Rationale: splitting it would blame landings that may be innocent;
+bisecting would run heavy gates for a report. If ambiguous defects
+become common, a `--bisect` option is a later change.
+
+### D11. Targets ratchet; only a named change loosens one
+
+Decided (orchestrator, 2026-11-06). `--write` moves a target only to
+the worst of the last four weeks, and only when that is stricter;
+`--raise METRIC VALUE --change NAME` is the one way to loosen, and the
+change is written in the owner column. Rationale: the ladder's ratchet
+rule (`gates/FR-006`) for the same reason: a target drifts only down,
+and a looser one names the work that justifies it, so the report never
+quietly lowers its own bar.
+
+### D12. Several repositories by flag, no shared store
+
+Decided (orchestrator, 2026-11-06). `--repo PATH` repeats; each
+checkout's own events and git are read, one column per checkout and a
+total. Rationale: each checkout already holds its events under its
+common git directory; a shared store would need a writer across
+repositories and a place outside all of them.
+
+## Reuse record
 
 ## Enforcement
 
@@ -145,4 +189,4 @@ the test builds with git.
 
 ## Open Questions
 
-The proposal's Q1 to Q6, each with a recommended answer.
+None.

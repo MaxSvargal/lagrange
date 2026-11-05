@@ -71,37 +71,23 @@ north-star, guardrails and ratcheted targets.
 - The report's own health: share of events with a lane and a known
   actor, shown on its data-quality line; target 95% and 95%.
 
-## Risks and open questions
+## Risks and decided questions
 
-- **Q1. Where does lead time start?** Recommended: for a lane, at its
-  `lane_started` event, else its first commit; for a change, at the
-  commit that approved it. Both end at the landing merge on the base.
-  The lane figure steers the orchestrator; the change figure steers
-  the person.
-- **Q2. What is an accepted task?** Recommended: a task ticked by a
-  landing on the base, not reverted within 14 days, and, for a change
-  with `blast_radius: critical`, accepted by the person in its review
-  record (`coding-loop/FR-043`). Tasks landed in the last 14 days are
-  shown as provisional.
-- **Q3. Whose cost is overhead?** Recommended: orchestrator spend and
-  any agent spend with no change go to an overhead line, spread evenly
-  over the week's accepted tasks for the north-star and left out of
-  per-change and per-class figures, which then compare like with like.
-- **Q4. More than one landing between green and red.** Recommended:
-  the defect is counted once in the total and listed as ambiguous with
-  every candidate landing, attributed to none. Bisecting would run
-  heavy gates for a report; `mix gatehouse.metrics --bisect` can be a
-  later change if ambiguous defects are common.
-- **Q5. Where targets live and who moves them.** Recommended:
-  `ops/baselines/metrics.tsv` (metric, direction, target, owner
-  change), with the ladder's ratchet rule (`gates/FR-006`, lane only):
-  `--write` only tightens a target the last four weeks beat, and
-  loosening one needs `--raise METRIC --change NAME`, which records
-  the change that justifies it.
-- **Q6. Several repositories.** Recommended: `--repo PATH`, repeatable,
-  reading each checkout's own events and git, one column per
-  repository and a total. RESHER and axonn adopt it by running it; no
-  shared store.
+Decided by the orchestrator on 2026-11-06, each with its rationale in
+the design:
+
+- **Lead time** starts at `lane_started` or the first commit for a
+  lane, and at the approval commit for a change (design D7).
+- **Accepted task**: landed, not reverted within 14 days, and
+  person-accepted for a critical change (design D8).
+- **Overhead**: orchestrator spend and spend with no change, spread over
+  accepted tasks for the north-star only (design D9).
+- **Several landings between green and red**: one ambiguous defect,
+  attributed to none (design D10).
+- **Targets**: `ops/baselines/metrics.tsv`; `--write` only tightens,
+  loosening needs `--raise` with a named change (design D11).
+- **Several repositories**: `--repo`, repeatable, no shared store
+  (design D12).
 - Risk: list-price USD overstates what a plan seat costs. The header
   says list price, and tokens are always shown beside USD.
 - Risk: a small week makes ratios noisy. A figure over fewer than 5

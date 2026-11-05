@@ -11,21 +11,15 @@ scenarios:
     test: test/gatehouse/tests/flake_events_test.exs
     app: gatehouse
   - id: testing/FR-1083/S2
-    test: test/gatehouse/tests/flake_events_test.exs
-    app: gatehouse
-  - id: testing/FR-1083/S3
     test: test/gatehouse/tests/repeat_test.exs
     app: gatehouse
-  - id: testing/FR-1083/S4
+  - id: testing/FR-1083/S3
     test: test/gatehouse/step_flake_test.exs
     app: gatehouse
   - id: testing/FR-1084/S1
     test: test/gatehouse/tests/quarantine_test.exs
     app: gatehouse
   - id: testing/FR-1084/S2
-    test: test/gatehouse/tests/quarantine_test.exs
-    app: gatehouse
-  - id: testing/FR-1084/S3
     test: test/gatehouse/tests/quarantine_test.exs
     app: gatehouse
   - id: testing/FR-1085/S1

@@ -65,7 +65,7 @@ used:
    brief can call.
 3. Git: branch and head sha.
 4. Inference for `actor` only: `CLAUDECODE=1` means `orchestrator`,
-   otherwise `person` (proposal Q1). `ctx` is then `inferred`.
+   otherwise `person` (D8). `ctx` is then `inferred`.
 
 The private git directory is per worktree, so two lanes never read
 each other's context, and nothing is committed.
@@ -170,22 +170,55 @@ it, gets `review_disposition` `confirmed` (the rule-yield rule of
 `review-each-diff`); one still present gets `dismissed`. `mix
 gatehouse.review --mark FINDING confirmed|dismissed` overrides both.
 
-## Reuse record
+### D8. The actor is declared first and inferred last, visibly
 
-- `Gatehouse.Catches.path/1`: the directory; `events.jsonl` is a
-  sibling.
-- `Gatehouse.Tests.Store.default/2`: the common-dir lookup.
-- `Lagrange.Loop.Agent.Stream.calls/1`: the dedupe by message id, the
-  same rule for the same harness format. Its code is in `lagrange_loop`,
-  which `gatehouse_openspec` must not depend on, so the rule is
-  restated in `Gatehouse.OpenSpec.Sessions` and both are tested against
-  the same fixture transcript.
-- `learn-from-each-incident`'s first-line normalisation: the signature.
-- `Gatehouse.OpenSpec.PersonQueue.items/1`: the person items and ids.
-- `review-each-diff`'s rule yield: the disposition rule.
-- Considered: OpenTelemetry spans (rejected: needs a collector; the
-  report reads a file). Considered: the harness's `/cost` output
-  (rejected: per session only, no lane).
+Decided (orchestrator, 2026-11-06). `GATEHOUSE_ACTOR` wins, then the
+lane context file (`subagent` or `loop`); with neither, `CLAUDECODE=1`
+means `orchestrator` and its absence `person`, with `ctx: inferred`.
+Rationale: the harness sets `CLAUDECODE` in every shell it starts, so
+the inference is right for the orchestrator in the main checkout and
+for a person in their own terminal. Its one blind spot, a subagent
+working without a lane file, is counted as the orchestrator; the
+report's inferred share makes that visible instead of hiding it in
+`unknown`.
+
+### D9. Transcripts are the source; a hook is only a trigger
+
+Decided (orchestrator, 2026-11-06). Rationale: the harness writes a
+transcript for every session and subagent already, a reader is
+idempotent (D5) and catches up after a crash or a missed run, and a
+`SubagentStop` hook sees only what the harness passes it. A hook that
+calls `mix gatehouse.sessions ingest` may be added to run it sooner; it
+adds no data.
+
+### D10. Prices from the repository, dated, never guessed
+
+Decided (orchestrator, 2026-11-06). `.gatehouse.exs` holds `prices:`
+(USD per million tokens per model and kind) and `prices_as_of:`; each
+`agent_usage` event carries the `prices_as_of` it was priced with, and
+a model with no row gets `usd: null`. Rationale: `gatehouse` must not
+depend on `lagrange_model_access`, whose estimates serve billing; a
+dated table shows which prices a figure used; a guessed price would
+make the north-star wrong without saying so, while a null is counted
+and shown as a lower bound (`verification/FR-1132`).
+
+### D11. List price, with tokens beside it
+
+Decided (orchestrator, 2026-11-06). Rationale: what a plan seat costs
+per token is not knowable per call, and the plan's weekly allowance is
+the loop's business (`coding-loop/FR-060`). List price is comparable
+across weeks and models; tokens show the volume when prices move.
+
+### D12. Retention of 180 days, ingest at least weekly
+
+Decided (orchestrator, 2026-11-06). Raw events older than 180 days fold
+into weekly aggregates (D4), which are kept. Rationale: four weekly
+reports and a quarter's trends need raw rows; older trends need only
+sums. The harness deletes transcripts after its cleanup period, so the
+weekly report runs the ingest first and a missed week is caught up by
+the next run while the files still exist.
+
+## Reuse record
 
 ## Enforcement
 
@@ -205,4 +238,4 @@ a property over generated findings (`verification/FR-1128/S2`).
 
 ## Open Questions
 
-The proposal's Q1 to Q5, each with a recommended answer.
+None.

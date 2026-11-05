@@ -79,34 +79,22 @@ time and guess the rest.
 - Free-text bytes in the event file: target 0, checked by the property
   of `verification/FR-1128/S2`.
 
-## Risks and open questions
+## Risks and decided questions
 
-- **Q1. How is the actor known when no lane file exists?** Recommended:
-  `GATEHOUSE_ACTOR` first; a lane context file names `subagent` or
-  `loop`; otherwise `CLAUDECODE=1` in the environment means
-  `orchestrator` and its absence means `person`, recorded with `ctx:
-  inferred` so the report can show how much is inferred. A subagent
-  working without `lane.start` is then counted as the orchestrator; the
-  inferred share makes that visible.
-- **Q2. Read transcripts, or add a `SubagentStop` hook?** Recommended:
-  read them. The files exist for every session already, a reader is
-  idempotent and catches up after a crash, and a hook sees only what the
-  harness passes it. A hook that calls the ingest is an optional
-  speed-up, not a source.
-- **Q3. Where do prices come from?** Recommended: a `prices:` table in
-  the repository's `.gatehouse.exs`, list price per million tokens per
-  kind (input, cache write, cache read, output), with the date it was
-  copied. `gatehouse` must not depend on `lagrange_model_access`, whose
-  estimates (`name-an-estimated-model-price`) serve billing. An unpriced
-  model is priced null and counted as unpriced, never guessed.
-- **Q4. Plan seats show list price, not what was paid.** Recommended:
-  report list-price USD and tokens side by side, and say so in the
-  report header. A plan's weekly allowance is the loop's business
-  (`coding-loop/FR-060`).
-- **Q5. Retention.** Recommended: raw events 180 days, then weekly
-  aggregates kept forever. Transcripts are the harness's and it deletes
-  them after its cleanup period, so the ingest must run at least weekly;
-  the weekly report runs it first.
+Decided by the orchestrator on 2026-11-06, each with its rationale in
+the design:
+
+- **Actor with no lane file**: `GATEHOUSE_ACTOR` first, then the lane
+  file; otherwise `CLAUDECODE=1` means `orchestrator` and its absence
+  `person`, marked `ctx: inferred` (design D8).
+- **Transcripts, not a hook**: the session ingest reads transcripts; a
+  `SubagentStop` hook is at most an optional trigger (design D9).
+- **Prices**: a `prices:` table in `.gatehouse.exs` with a
+  `prices_as_of:` date; an unpriced model gives null USD (design D10).
+- **List price**: USD at list price with tokens beside it, said in the
+  report header (design D11).
+- **Retention**: raw events 180 days, then weekly aggregates; the
+  ingest runs at least weekly (design D12).
 - Risk: the transcript format belongs to the harness. A field the reader
   cannot find leaves the figure null and counts the file in a
   `sessions_unparsed` total, which the report's data-quality line shows.

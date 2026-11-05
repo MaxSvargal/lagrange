@@ -62,35 +62,28 @@ flaky test to, and no guardrail on the weekly report.
 - Landings refused by a test that had flaked on the base before them:
   not counted today; target 0.
 
-## Risks and open questions
+## Risks and decided questions
 
-- **Q1. What counts as a run for the rate?** Recommended: a per-test
-  run count per ISO week, kept by the recorder in a store beside the
-  durations (`<prefix>-runs`), not one event per test run, which would
-  add tens of thousands of lines per suite run to the event file.
-- **Q2. The threshold.** Recommended: a test is flaky when it has 2 or
-  more flake events in 28 days, or a rate of 1% or more over at least
-  20 runs. Both numbers are `tests: [flake: [min_events: 2, rate: 0.01,
-  min_runs: 20]]` in `.gatehouse.exs` and start as ratchets in
-  `ops/baselines/metrics.tsv`.
-- **Q3. When does a landing go ahead past a failing test?** Recommended:
-  only when the same test has a flake event on the base from before the
-  landing's first commit. The landing then quarantines it with the
-  landing's change as owner and a 14-day expiry, and the quarantine
-  lane keeps running it. A test that first flips on the landing's own
-  diff blocks as today, because the diff may have caused it. This keeps
-  the person's work flowing and never lets a new failure through.
-- **Q4. Owner as a change or a person.** Recommended: either. A handle
-  keeps working as today; an owner that names a change ties the
-  quarantine to that change's tasks, and an archived owner change
-  expires the tag.
+Decided by the orchestrator on 2026-11-06, each with its rationale in
+the design:
+
+- **Run counts**: a per-test weekly counter beside the test stores, not
+  an event per test run (design D6).
+- **Threshold**: 2 or more flake events in 28 days, or 1% or more over
+  at least 20 runs, configurable (design D7).
+- **Landing past a failing test**: only when that test has a flake
+  event on the base from before the lane's first commit; a test that
+  first fails on the lane's own diff blocks (design D8).
+- **Owner**: a handle or an open change; an archived owner change
+  expires the tag (design D9).
 - Risk: the `testing` spec is already 160,060 bytes against its
   160,000-byte row (MEASURED 2026-11-06, a warning of `mix
-  openspec.check` on `main`). These three requirements add about 6K
-  when archived. If
-  `split-the-testing-capability` archives first, the ids move with the
-  gate requirements it moves; if this archives first, the ceiling row
-  is raised by the archive commit with this change named.
+  openspec.check` on `main`). This change's delta is kept to about
+  3.8K, and it depends on `split-the-testing-capability`, which brings
+  `testing` to about 130K, so it archives after the split and the
+  ceiling is not raised. If the split's rule for gate requirements
+  (its design D3) claims any of these, they move to `gates` with their
+  ids.
 - Risk: the recorder's flip detection needs a failure on a key with a
   recorded pass. A pass recorded before a dependency changed has a
   different key, so a real regression is not called a flake.
@@ -114,7 +107,7 @@ None.
   ships it.
 - The warnings register of `keep-main-clean-at-each-landing` gains a
   `flake` step; the landing queue of `land-every-lane-through-one-queue`
-  gains the quarantine of Q3. Both are lane-only today; their tasks
+  gains the quarantine of design D8. Both are lane-only today; their tasks
   wait for them.
 
 ## Consumers

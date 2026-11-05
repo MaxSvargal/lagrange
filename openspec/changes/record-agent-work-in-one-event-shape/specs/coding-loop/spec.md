@@ -11,7 +11,8 @@ model, effort, tool uses, first and last timestamps, whether it
 finished, and its parent's id. Lane, change and task SHALL come from
 the lane context file of the agent's working directory, else from its
 branch. The event SHALL carry USD priced from the `prices:` table of
-`.gatehouse.exs`, and null USD for a model the table does not price.
+`.gatehouse.exs` and the table's `prices_as_of:` date, and null USD for
+a model the table does not price.
 A second ingest of an unchanged transcript SHALL add nothing, and of a
 grown one SHALL add one event for the new message ids only. No
 message, prompt or tool input SHALL be stored.
@@ -22,9 +23,9 @@ message, prompt or tool input SHALL be stored.
 - **THEN** one `agent_usage` event holds 110 input and 55 output tokens
 
 #### Scenario: priced and unpriced models {#coding-loop/FR-168/S2}
-- **GIVEN** the transcript of S1 on model `a`, a second on model `b`, and a price table pricing `a` at 3 USD per million input and 15 per million output tokens and not pricing `b`
+- **GIVEN** the transcript of S1 on model `a`, a second on model `b`, and a price table dated `2026-11-01` pricing `a` at 3 USD per million input and 15 per million output tokens and not pricing `b`
 - **WHEN** the ingest runs
-- **THEN** the first event's USD is 0.001155 and the second's is null with its tokens kept
+- **THEN** the first event's USD is 0.001155 with `prices_as_of` `2026-11-01`, and the second's USD is null with its tokens kept
 
 #### Scenario: idempotent, with a delta for growth {#coding-loop/FR-168/S3}
 - **GIVEN** the result of S1

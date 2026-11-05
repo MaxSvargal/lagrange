@@ -56,7 +56,7 @@ The recorder adds one to a per-test counter for the current ISO week in
 `<prefix>-runs` beside the durations, one small file per test key and
 week, written at the end of the run. `mix gatehouse.flake.rate
 [--days 28]` divides flake events by runs per test, and marks a test
-flaky by proposal Q2. With `--register --owner CHANGE` it appends a
+flaky by D7. With `--register --owner CHANGE` it appends a
 warnings-register row `flake`, `<test key>`, `# owner: <change> until:
 <today + 60>` for each flaky test with no row; the owner defaults to
 the quarantine's owner when that names a change.
@@ -73,18 +73,40 @@ the quarantine tag (owner: the landing's change, date: today) in a
 commit of its own on the lane, appends `quarantined`, and runs the
 step again without it. Any other failure blocks as today.
 
-## Reuse record
+### D6. Runs are counted per test per week, outside the event file
 
-- `Gatehouse.Events.append/4` and its context and hygiene
-  (`record-agent-work-in-one-event-shape`).
-- `Gatehouse.Tests.Store.beside/2`: the `-runs` store's place.
-- `Gatehouse.Tests.Recorder`: already sees every test outcome and the
-  closure key; it gains the counter and the flip check.
-- `Gatehouse.Tests.Quarantine.tags/1`, `check/2`, `report/2`.
-- The warnings register's row format and key rule
-  (`verification/FR-1123`).
-- Considered: ExUnit's `--repeat-until-failure` for the rate (rejected:
-  it is a reproduction tool, not a count of real runs).
+Decided (orchestrator, 2026-11-06). The recorder keeps the counter of
+D4 in `<prefix>-runs`. Rationale: the suites run thousands of tests per
+run; an event per test run would make the event file mostly run rows
+and slow every reader, while the rate needs only a count per week.
+
+### D7. Flaky: 2 in 28 days, or 1% over at least 20 runs
+
+Decided (orchestrator, 2026-11-06). Defaults `tests: [flake:
+[min_events: 2, rate: 0.01, min_runs: 20, days: 28]]`, which the weekly
+report's targets then ratchet. Rationale: two independent flips in four
+weeks rule out a one-off; the rate catches a test that flips rarely but
+runs often, and the 20-run floor keeps one flip in a few runs from
+reading as a high rate.
+
+### D8. A landing passes a failing test only on earlier evidence
+
+Decided (orchestrator, 2026-11-06). The rule of D5: the flake event
+must be dated before the lane's first commit. Rationale: such a test
+was flaky before the lane existed, so refusing the landing would block
+the person's work for a defect the lane did not cause; a test that
+first fails on the lane's diff may have been broken by it, and letting
+it through would hide a real failure. The quarantine is committed and
+owned, so the test stays visible.
+
+### D9. The owner is a handle or an open change
+
+Decided (orchestrator, 2026-11-06). Rationale: a handle keeps today's
+tags valid; a change ties the quarantine to work that will fix it, and
+once that change is archived nothing is left to fix it, so the tag is
+treated as expired.
+
+## Reuse record
 
 ## Enforcement
 
@@ -104,4 +126,4 @@ state the test sets (a file the fixture test reads), never by timing.
 
 ## Open Questions
 
-The proposal's Q1 to Q4, each with a recommended answer.
+None.
