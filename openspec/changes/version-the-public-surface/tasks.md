@@ -1,6 +1,9 @@
 ## 1. Rows
 
-- [ ] 1.1 Write event and task rows, tag product-facing tasks, and regenerate snapshots; verify `platform/FR-099/S1` and `S2`; oracle: an existing `events/0` entry removed fails the gate.
+- [x] 1.1 Write event and task rows, tag product-facing tasks, and regenerate snapshots; verify `platform/FR-099/S1` and `S2`; oracle: an existing `events/0` entry removed fails the gate.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- made the interpreted `events/0` list empty in `declared/2`
+  Caught-by: packages/gatehouse/test/gatehouse/api_events_test.exs -- "a package that stops declaring an event fails, naming it"
+  Oracle: removing `[:lagrange, :engine, :reconciled]` from `Lagrange.Engine.Telemetry.events/0` made `mix gatehouse.api` fail naming it.
 
 ## 2. Impact
 

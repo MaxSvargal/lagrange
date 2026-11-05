@@ -39,6 +39,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   #{@example}
   ```
   """
+  @moduledoc tier: :public
   @shortdoc "Moves the product's Lagrange pin to a ref"
 
   use Mix.Task

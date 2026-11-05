@@ -89,3 +89,22 @@ None that change what gets built.
 - The window and the `### Breaking` entry are separate findings: a dropped
   row needs both. A row a `<package>/*` flip entry covers (D5) or that
   moved to another package needs neither.
+- Event rows (D1) come from `def events` (no arguments) of a public or
+  extension module, read from source by a small interpreter that knows
+  atoms, lists, `++`, module attributes, `var = ...`, `for` over lists and
+  `Enum.map`/`flat_map` with `fn` or `&`. A body that uses anything else
+  (the observability catalog's `entries()`) yields no row. The gate never
+  runs package code: `Code.eval_quoted` would be a data read
+  `package_surface` refuses. 47 events across engine, hosting, kernel and web kit
+  hold rows now.
+- Task rows (D1): the tag is the module tier. A `Mix.Tasks.*` module with
+  `@shortdoc` and `tier: :public` or `:extension` gets `task <name>`. Ten
+  tasks a product runs are tagged: `lagrange.upgrade`, `lagrange.doctor`,
+  `lagrange.migrate`, `lagrange.rls`, `lagrange.host.playbook`,
+  `lagrange.gen.extension`, `lagrange.maintain`,
+  `lagrange.billing.seed_plans`, `lagrange_ai.install.chat` and
+  `lagrange_ai.install.assistant`. `lagrange_host`'s `host.*` tasks are
+  left to `declare-the-public-surface-in-one-place` (FR-146), which tags
+  that package's entry points; tagging them then adds their task rows.
+- Event and task rows have no deprecation attribute, so under FR-101 only
+  an upgrader's `covers:` opens their window.

@@ -465,6 +465,15 @@ dsl Lagrange.Engine.Pipeline.Dsl.Extension section prompt
 dsl Lagrange.Engine.Pipeline.Dsl.Extension section roles
 dsl Lagrange.Engine.Pipeline.Dsl.Extension section routes
 dsl Lagrange.Engine.Pipeline.Dsl.Extension section tools
+event [:lagrange, :engine, :artifact, :record_failed]
+event [:lagrange, :engine, :artifact, :recorded]
+event [:lagrange, :engine, :artifact, :reuse_unreadable]
+event [:lagrange, :engine, :raw_capture, :swept]
+event [:lagrange, :engine, :reconciled]
+event [:lagrange, :engine, :recording, :served]
+event [:lagrange, :engine, :run_history, :compacted]
+event [:lagrange, :engine, :stage_leases, :renewed]
+event [:lagrange, :executor, :call]
 fun Lagrange.Deliverables.Naming.builtins/0
 fun Lagrange.Deliverables.Naming.name/3
 fun Lagrange.Deliverables.Naming.placeholders/1

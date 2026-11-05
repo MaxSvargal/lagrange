@@ -65,3 +65,5 @@ module Lagrange.Billing.Plan
 module Lagrange.Billing.ProviderEvent
 module Lagrange.Billing.Subscription
 module Lagrange.Billing.TenantLifecycle
+module Mix.Tasks.Lagrange.Billing.SeedPlans
+task lagrange.billing.seed_plans

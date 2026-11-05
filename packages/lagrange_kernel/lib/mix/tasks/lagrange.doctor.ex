@@ -16,6 +16,7 @@ defmodule Mix.Tasks.Lagrange.Doctor do
   check out, printed as `skip`. Beyond the boot checks, `named_modules` reads the
   product's source for a framework module no compiled application defines.
   """
+  @moduledoc tier: :public
   use Mix.Task
 
   @switches [json: :boolean, env: :string, skip: :keep]

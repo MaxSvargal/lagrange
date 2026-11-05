@@ -12,6 +12,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     #{@example}
     ```
     """
+    @moduledoc tier: :public
     @shortdoc "Adds a chat answering from the owner's instructions"
 
     use Igniter.Mix.Task

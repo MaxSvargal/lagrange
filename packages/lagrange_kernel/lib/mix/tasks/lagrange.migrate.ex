@@ -11,6 +11,7 @@ defmodule Mix.Tasks.Lagrange.Migrate do
 
   `--migrations-path`, repeatable, replaces the repo's `migration_apps`.
   """
+  @moduledoc tier: :public
 
   use Mix.Task
 
