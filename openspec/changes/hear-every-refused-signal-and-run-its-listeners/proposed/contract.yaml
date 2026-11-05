@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-593/S1
+    test: test/lagrange/engine/port/signal_acknowledged_test.exs
+    app: lagrange_engine
+  - id: engine/FR-594/S1
+    test: test/lagrange/engine/flow/signal_refused_test.exs
+    app: lagrange_engine
+  - id: engine/FR-594/S2
+    test: test/lagrange/model_access/media_signal_refused_test.exs
+    app: lagrange_model_access
+  - id: engine/FR-595/S1
+    test: test/lagrange/test_kit/drive_listeners_test.exs
+    app: lagrange_engine
+  - id: engine/FR-595/S2
+    test: test/lagrange/test_kit/drive_listeners_test.exs
+    app: lagrange_engine
+  - id: platform/FR-212/S1
+    test: test/lagrange/product/upgrade_line_count_test.exs
+    app: lagrange_kernel
