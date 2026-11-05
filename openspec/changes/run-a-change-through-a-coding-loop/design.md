@@ -113,6 +113,28 @@ and its OpenSpec change under the engine, and moves the four grading rules
   the diff is kept under a ref of the run that the loop never deletes,
   and a stable part that passes the check alone is committed as a
   ticked subtask, so later outcomes start from saved work.
+- **Two harness facts are recorded before they are trusted** (debt 69 of
+  the 2026-11-05 register, task 2.7). The budget rests on per-call usage
+  in the `stream-json` events, and the stable point rests on a
+  `PostToolUse` hook's `additionalContext` reaching a running
+  `claude -p` turn. Neither was checked against the real CLI when this
+  design was written; a scripted CLI would only repeat the assumption.
+  So task 2.7 records short real sessions, keeps them as fixtures that
+  name the CLI version, and `coding-loop/FR-052/S4` and
+  `coding-loop/FR-053/S7` read them. The fallback channel is the hook's
+  `decision: "block"` with the message as `reason`, which Claude Code
+  feeds back to the model as the tool step's outcome; it is chosen only
+  when the recording shows `additionalContext` did not reach the model.
+  Rejected: a setting that lets a product pick the channel, since a
+  product cannot know which one its CLI honours any better than the
+  recording does. When neither channel reaches the model, the soft limit
+  falls back to the hard stop of `coding-loop/FR-053/S5`, which keeps the
+  work, and the task records the finding as an SCR against FR-053.
+- **The ramp-up figures get a measurement entry** (task 2.8). The
+  21-lane figures above are cited as measured but had no entry in
+  `docs/agents/measurements.md`; task 2.8 re-derives them with a stated
+  counting rule (up to the first edit tool call) and writes the entry,
+  and the figures here follow the entry when they differ.
 - **Three named outcomes, chosen by rule or by a reader with a reason.**
   `continue` (a fresh session with the handoff, the kept diff and the
   partial note) is the default when the rest fits a new session and the
