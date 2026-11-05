@@ -57,6 +57,18 @@ sandbox the claim's wait is the shared connection's queue, so the
 timing measures queueing rather than row locks; the benchmark keeps it
 as the spec's stated shape, a wait orders out, not percentages.
 
+### D5. The JSON step's stdout is kept by an alias, not by the task
+
+Before Mix can load a task a path dependency defines, it runs
+`deps.loadpaths`, which compiles stale dependencies and prints
+`==> muontrap` and elixir_make's lines to stdout. Nothing inside
+`mix gatehouse.step` runs early enough to capture that. An alias of the
+same name runs first: `Gatehouse.StepAlias` (in
+`packages/gatehouse/priv/mix/step_alias.exs`, so a host project
+requires one file) runs `deps.loadpaths` with the group leader set to
+`:standard_error`, then the real task. The compile still shows, on
+stderr.
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.

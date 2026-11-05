@@ -10,6 +10,9 @@
 - [x] 1.4 Build `ReportTest`'s 100-commit history with one `git fast-import` instead of a `git commit` per commit, which ran past the 60 s test timeout under load. Oracle: a smaller history passes faster and drops the count the scenario asserts.
   Fault-injection: packages/gatehouse/test/gatehouse/report_test.exs -- 32 library commits imported instead of 33
   Caught-by: packages/gatehouse/test/gatehouse/report_test.exs -- the S3 report reads `{26, 32, 99}` against `{26, 33, 100}`
+- [x] 1.5 Keep `mix gatehouse.step <step> --format json`'s stdout to the JSON on a cold build: an alias (`packages/gatehouse/priv/mix/step_alias.exs`, required by the root `mix.exs`) compiles the dependencies with the group leader on stderr, then runs the task (design D5). Oracle: Mix loads a dependency's task only after `deps.loadpaths`, so nothing inside the task can capture that compile.
+  Fault-injection: packages/gatehouse/priv/mix/step_alias.exs -- `deps.loadpaths` run without the group leader swap
+  Caught-by: packages/gatehouse/test/gatehouse/runners_test.exs -- "a JSON step over a cold dev build keeps the dependency compile off stdout" (`JSON.DecodeError` at the `=` of `==> `)
 
 ## 2. Warnings in tests
 

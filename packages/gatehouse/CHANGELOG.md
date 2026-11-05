@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `priv/mix/step_alias.exs` defines `Gatehouse.StepAlias`: a host
+  project that requires it and adds `Gatehouse.StepAlias.aliases()` to its
+  aliases gets `mix gatehouse.step NAME --format json` with only the JSON
+  on stdout on a cold build, the dependency compile on stderr.
 
 - `mix gatehouse.step` run by name reruns in the environment the project's
   `cli/0` prefers for `precommit`, as `mix gatehouse.fix` does, so a step
