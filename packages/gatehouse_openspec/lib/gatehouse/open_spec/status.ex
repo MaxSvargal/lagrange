@@ -8,7 +8,8 @@ defmodule Gatehouse.OpenSpec.Status do
   (`verification/FR-1001`). A `depends_on` cycle, a dependency that names
   no change on the tree or in the archive index, and, when `openspec:
   [streams:]` is set, a `stream:` it does not list are findings
-  (`verification/FR-1012`).
+  (`verification/FR-1012`). Under `GATEHOUSE_ACTOR=agent`, a diff against
+  the base that sets a change to `approved` is a finding (`verification/FR-1009`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -26,8 +27,52 @@ defmodule Gatehouse.OpenSpec.Status do
   @impl true
   def findings(root) do
     settings = Gatehouse.OpenSpec.settings(root)
-    root |> Tree.load(settings) |> tree_findings(settings)
+    tree = Tree.load(root, settings)
+
+    tree_findings(tree, settings) ++
+      approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Config.base(root))
   end
+
+  # For an `:agent` actor, each change whose `status:` reads `approved` and
+  # did not at the `base` ref: an agent's diff never approves a change
+  # (`verification/FR-1009`). Any other actor, or a `base` git cannot
+  # resolve, finds nothing.
+  @doc false
+  @spec approval_findings(Tree.t(), Gatehouse.Actor.t(), String.t()) :: [Finding.t()]
+  def approval_findings(%Tree{} = tree, :agent, base) do
+    approved = Enum.filter(tree.changes, &(Metadata.text(&1.metadata, "status") == "approved"))
+
+    if approved != [] and git_ok?(tree.root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
+      for change <- approved,
+          before = status_at(tree.root, base, change.yaml_path),
+          before != "approved" do
+        %Finding{
+          rule: "change status",
+          file: change.yaml_path,
+          message:
+            "#{change.id}: an agent's diff sets `status: approved` (#{before} at #{base}); " <>
+              "a person or the orchestrator approves it with `mix gatehouse.openspec.approve`"
+        }
+      end
+    else
+      []
+    end
+  end
+
+  def approval_findings(%Tree{}, _actor, _base), do: []
+
+  defp status_at(root, base, path) do
+    with {text, 0} <-
+           System.cmd("git", ["show", "#{base}:./#{path}"], cd: root, stderr_to_stdout: true),
+         {:ok, metadata} <- Metadata.parse(text) do
+      Metadata.text(metadata, "status") || "no status"
+    else
+      _ -> "absent"
+    end
+  end
+
+  defp git_ok?(root, args),
+    do: match?({_, 0}, System.cmd("git", args, cd: root, stderr_to_stdout: true))
 
   @doc "The offenders of an already read `tree`, as findings."
   @spec tree_findings(Tree.t(), keyword()) :: [Finding.t()]

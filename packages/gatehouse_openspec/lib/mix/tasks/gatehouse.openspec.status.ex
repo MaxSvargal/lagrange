@@ -3,8 +3,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   @shortdoc "Fails when a change's status is missing, unknown or contradicts its tasks"
   @moduledoc """
   Fails when a change's `status:` is missing, outside the configured
-  vocabulary, or `draft` with a task ticked, or when a task carries an empty
-  `{operator: }`.
+  vocabulary, or `draft` with a task ticked, when a task carries an empty
+  `{operator: }`, or when `GATEHOUSE_ACTOR=agent` and the diff against the
+  base sets a change to `approved`.
 
       mix gatehouse.openspec.status
       mix gatehouse.openspec.status --fix      # applies the configured renames and draft -> in-progress
@@ -28,11 +29,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     rows = Status.rows(tree, settings)
     offenders = Enum.reject(rows, &(&1.verdict == :ok))
     offenders = if opts[:fix], do: Status.fix(root, offenders, settings), else: offenders
-    markers = Status.marker_findings(tree)
+
+    findings =
+      Status.marker_findings(tree) ++
+        Status.approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Config.base(root))
 
     lines =
       Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
-        Enum.map(markers, &"  #{&1.file}  #{&1.message}")
+        Enum.map(findings, &"  #{&1.file}  #{&1.message}")
 
     if opts[:list], do: Enum.each(lines, &Mix.shell().info(&1))
     if opts[:waiting], do: print_waiting(Status.waiting(tree))

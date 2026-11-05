@@ -4,7 +4,9 @@
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex -- replaced `Validity.change(root, change.id, settings[:validate])` with `:ok` in refusal/5
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs:88 -- "a draft the validator refuses is named with its reason and stays a draft, the rest approved"
 - [ ] 1.4 Write `verification/FR-1008/S6` first, then add `--by orchestrator` with its refusals (principles, `openspec:` settings, `critical`, a proposed contract naming a resource or app its proposal does not) and the `Approved-By:` and `Approval-Rule:` trailers; verify S6 and that S1 to S4 still pass; oracle: refusing by the contract's resources alone approves S6's critical draft whose contract names nothing new.
-- [ ] 1.2 Refuse an agent's diff that sets `approved` in the status check; verify `verification/FR-1009/S1`; oracle: reading the actor from the diff's author instead of `GATEHOUSE_ACTOR` passes S1.
+- [x] 1.2 Refuse an agent's diff that sets `approved` in the status check; verify `verification/FR-1009/S1`; oracle: reading the actor from the diff's author instead of `GATEHOUSE_ACTOR` passes S1.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex -- renamed the `:agent` head of approval_findings/3 to `:author_named_agent`, so the actor argument never selects the rule
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/status_agent_test.exs:27 -- "an agent's diff that sets approved fails naming the change; a person or the runner passes"
 
 - [ ] 1.3 Write `verification/FR-1033/S1` to `S3` first over fixture changes, then add `Gatehouse.OpenSpec.ProposedContract` to `Gatehouse.OpenSpec.checks/0`, reading the file with the reader `contract.yaml` is read with, and set `proposed_contract: "proposed/contract.yaml"` in Lagrange's `.gatehouse.exs`; verify S1 to S3; oracle: checking ids against `openspec/specs/` instead of the change's deltas passes S1 when another change holds the id, and reading only `- id:` lines with a regex passes S3's entry without `test:`.
 

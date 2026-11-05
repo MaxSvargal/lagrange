@@ -42,6 +42,8 @@ fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
 fun Gatehouse.Config.ash_domains/1
+fun Gatehouse.Config.base/0
+fun Gatehouse.Config.base/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
