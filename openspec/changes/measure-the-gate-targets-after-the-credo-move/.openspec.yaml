@@ -1,0 +1,9 @@
+schema: lagrange-minimal
+created: 2026-11-05
+status: draft
+level: process
+skip_specs: true
+depends_on: [run-fewer-quieter-gates-within-a-budget]
+blast_radius: contained
+autonomy: attended
+stream: gates
