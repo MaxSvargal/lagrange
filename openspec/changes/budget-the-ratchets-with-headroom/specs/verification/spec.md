@@ -96,7 +96,7 @@ row matches SHALL need no row of its own, and a file two rows match SHALL
 fail the step naming both rows.
 
 #### Scenario: text moves inside a pool {#verification/FR-1091/S1}
-- **GIVEN** a row `docs/agents/testing*.md 58627` and seven matching docs summing 54994 bytes
+- **GIVEN** a row `docs/agents/testing*.md 58110` and seven matching docs summing 52827 bytes
 - **WHEN** a diff moves 900 bytes from `testing-fixtures.md` to `testing-runs.md` and adds 600 more to `testing-runs.md`
 - **THEN** `docs.rules` reports nothing about either file
 
@@ -156,7 +156,7 @@ change is neither open nor archived, or when its design does not name the
 row's file or glob. A new row SHALL need no tail.
 
 #### Scenario: a raise without a tail {#verification/FR-1093/S1}
-- **GIVEN** a base row `docs/agents/conventions.md 17087`
+- **GIVEN** a base row `docs/agents/conventions.md 17078`
 - **WHEN** a diff sets it to 19000 with no tail and the gate runs
 - **THEN** the step fails naming the row and `# change: <id>`
 

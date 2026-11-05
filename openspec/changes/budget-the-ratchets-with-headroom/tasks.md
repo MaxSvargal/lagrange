@@ -65,15 +65,13 @@
 
 - [ ] 6.1 If `split-the-testing-capability` has archived, move the `testing/FR-059` delta to `specs/gates/spec.md` and rerun `openspec validate budget-the-ratchets-with-headroom --strict`.
   {no-behavior: delta placement}
-- [ ] 6.2 (person) In `.gatehouse.exs`, declare `band:` for each budget kind, the violation-count kinds, `tier: :hot` for `CLAUDE.md` and `AGENTS.md`, the cold doc globs and the spec cap per owner decision 1; delete `openspec/specs/bytes.ceiling`. Verify `mix gatehouse.limits` lists every kind with its band.
+- [ ] 6.2 (person) In `.gatehouse.exs`, declare `band:` for each budget kind, the violation-count kinds, `tier: :hot` for the hot set of owner decision 2, the cold doc globs and the spec cap per owner decision 1; delete `openspec/specs/bytes.ceiling`. Verify `mix gatehouse.limits` lists every kind with its band.
   {no-behavior: configuration of a protected path}
 - [ ] 6.3 Rewrite the Lagrange budget rows as the design's migration table says, in one commit holding only row files, and delete `docs/agents/rules.count`. Verify `mix docs.rules` on `main` with no base prints only `gates.md` and `measurements.md`.
   {no-behavior: row data}
 - [ ] 6.4 Run the same migration in Axonn and in Reelsberry, one commit each, attended. Verify each product's `mix precommit`.
   {no-behavior: row data}
-- [ ] 6.5 Per owner decision 2, cut `bring-the-agent-docs-under-their-ceilings` to tasks 1.x, 2.1 and 2.5, saying in its tasks why the rest went.
-  {no-behavior: planning}
-- [ ] 6.6 Replace the agent-doc text that tells agents to lower or raise rows by hand with one line pointing at `mix gatehouse.limits`, keeping each touched doc smaller than before. Verify `mix docs.rules`.
+- [ ] 6.5 Replace the agent-doc text that tells agents to lower or raise rows by hand with one line pointing at `mix gatehouse.limits`, keeping each touched doc smaller than before. Verify `mix docs.rules`.
   {no-behavior: docs}
 
 ## 7. Measure and gate

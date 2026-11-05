@@ -83,14 +83,19 @@ MEASURED 2026-11-05.
   +2210, `measurements.md` +2972, `conventions.md` +1035, and seven by 3
   to 535 bytes), `rules.count` 54 against 52, unenforced 40 against 39. One
   spec over: `testing` 160060 against 160000.
+- Later the same day `bring-the-agent-docs-under-their-ceilings` landed
+  on `main`: five commits touching the doc rows, 34 commits touching
+  `docs/agents/`, one lane spent on it. Every doc was trimmed and its row
+  written to the byte. After the next merge of `main`, `gates.md` was over
+  again, 14767 against 14742, by 25 bytes, and the lane that lowered the
+  row had to trim it again (`1b517380f`).
 
 ### What the new model saves
 
 ESTIMATE from the measures above, to be checked by the proposal's metric.
 
-- After the migration (below), `main` carries two doc findings
-  (`gates.md` +733, `measurements.md` +2395), not twelve, and each prints
-  only to a diff that touches that file.
+- After the migration (below), no doc on `main` is over its row, and
+  `gates.md` has 1450 bytes of room, not minus 25.
 - In-band growth needs no edit: 85% of doc raises, 68% of spec raises and
   87% of test-line raises fall inside the band.
 - Hysteresis removes 89% of doc lowerings and 87% of spec lowerings, so
@@ -99,9 +104,9 @@ ESTIMATE from the measures above, to be checked by the proposal's metric.
   would have warned only diffs touching `packages/gatehouse/lib`.
 - Agent turns: about 80% of the 490 weekly non-check calls vanish, since
   they read or fix findings on rows the lane never moved; about 400 turns
-  a week. Pure ratchet commits fall from 11 a week to 2 or 3. Tasks 2.2 to
-  2.4 of `bring-the-agent-docs-under-their-ceilings` and the spec-row SCRs
-  stop being needed.
+  a week. Pure ratchet commits fall from 11 a week to 2 or 3. A trim lane like
+  the one that landed `bring-the-agent-docs-under-their-ceilings`, and
+  the spec-row SCRs, stop being needed.
 
 ## Goals / Non-Goals
 
@@ -152,7 +157,7 @@ included. The width of two bands is the Schmitt-trigger choice: a row
 lowered once cannot be lowered again until a band of text goes.
 
 **D4. Pools.** A glob key sums its files: `docs/agents/testing*.md`
-(seven docs, rows summing 53,297, measure 54,994, row with band 58,627).
+(seven docs, rows and sizes summing 52,827 after the trim, row with band 58,110).
 Text moves between testing docs without a row edit. `CLAUDE.md` stays a
 row of its own: a pool would let it borrow.
 
@@ -245,9 +250,9 @@ never a measure that is over today. One commit per repository.
 
 | File | Today | After |
 |---|---|---|
-| `docs/agents/bytes.ceiling` | 17 exact rows | `CLAUDE.md` hot 4750; pool `docs/agents/testing*.md` 58627; baseline-and-collisions 5852, codemap 5687, conventions 17087, domain 4280, gates 16244, issue-tracker 4166, measurements 6345, skills 8040, triage-labels 3673 |
+| `docs/agents/bytes.ceiling` | 17 exact rows (`main` after the merge) | `CLAUDE.md` hot 4750; pool `docs/agents/testing*.md` 58110 (sum 52827); baseline-and-collisions 5852, codemap 5682, conventions 17078, domain 4280, gates 16217, issue-tracker 4166, measurements 3838, skills 7993, triage-labels 3673 |
 | `docs/agents/rules.count` | 52 | removed |
-| `docs/agents/unenforced-rules.ceiling` | 39 | violation count, row kept as low-water mark |
+| `docs/agents/unenforced-rules.ceiling` | 38 | violation count, row kept as low-water mark |
 | `openspec/specs/bytes.ceiling` | 21 rows | removed by a person; cap 160000 in `.gatehouse.exs` |
 | `packages/*/test.ceiling` | exact | `lines` gains its band; sync, quarantine, polls, `hygiene_*` become violation counts |
 | `packages/*/complexity.ceiling` | exact | violation counts, rows unchanged |
@@ -255,11 +260,7 @@ never a measure that is over today. One commit per repository.
 | `ops/baselines/cited_ids.tsv`, `rule_tests.tsv`, `framework_vocabulary.tsv`, `packages/*/old-names.ceiling` | exact | violation counts, rows unchanged |
 | inventories and debt files | - | unchanged |
 
-After the migration `gates.md` (16977 against 16244) and `measurements.md`
-(8740 against 6345) stay over; `tighten-ratchets-and-produce-derived-files`
-moves the generated tables out of `gates.md`, and
-`bring-the-agent-docs-under-their-ceilings` D2 moves old measurements to
-`docs/measurements/2026.md`. Axonn and Reelsberry run the same migration
+After the migration no doc is over its row. Axonn and Reelsberry run the same migration
 task in one commit each.
 
 Rollback: revert the change's commits and restore each row file from the
@@ -290,11 +291,11 @@ one number or one task.
 
 1. Spec cap. A: 160000, so `testing` (160060) stays over until the split
    lands (recommended). B: 163840, so nothing is over today.
-2. Ordering. A: land this change first and cut
-   `bring-the-agent-docs-under-their-ceilings` to tasks 1.x, 2.1 and 2.5
-   (recommended). B: run that change as written first.
+2. Hot set. A: `CLAUDE.md` and `AGENTS.md`, which every session loads
+   (recommended). B: also the docs read in over a third of sessions
+   (`conventions.md` 45, `codemap.md` 39, `testing.md` 35 of 100).
 3. Hot overrun. A: fails the touching diff (recommended). B: warned like
    warm.
-4. Migration. A: old row plus band (recommended). B: measure plus band,
-   which raises the rows that are over today and contradicts
-   `bring-the-agent-docs-under-their-ceilings` D1.
+4. Migration. A: old row plus band, never rewarding an overrun
+   (recommended). B: measure plus band, one formula with the writer; today
+   it differs only for `gates.md` (16244, not 16217).

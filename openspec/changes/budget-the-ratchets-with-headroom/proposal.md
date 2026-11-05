@@ -5,13 +5,14 @@ Every size and count ratchet in Lagrange is pinned to its exact measure
 puts a doc over its row, and a gate run then prints findings about rows
 the edit never touched. On 2026-11-05 a gate run on `main` reported 12
 findings: ten agent docs over their rows, `rules.count` at 54 against 52,
-and the unenforced count at 40 against 39. Agents spend turns reading,
-trimming, raising and lowering rows instead of doing their task. Measured
-over the last seven days, lanes outside the ratchet work made about 490
-ratchet tool calls a week and 11 commits touching only ratchet files, and
-31% of 3226 gate runs carried a ratchet warning (design.md, "Cost
-today"). The goal is that no agent gets stuck on a ratchet it did not
-move.
+and the unenforced count at 40 against 39. A lane then trimmed every doc
+to its row, and after the next merge `gates.md` was 25 bytes over again.
+Agents spend turns reading, trimming, raising and lowering rows instead
+of doing their task. Measured over the last seven days, lanes outside
+the ratchet work made about 490 ratchet tool calls a week and 11
+commits touching only ratchet files, and 31% of 3226 gate runs carried a
+ratchet warning (design.md, "Cost today"). The goal is that no agent
+gets stuck on a ratchet it did not move.
 
 ## What Changes
 
@@ -95,9 +96,6 @@ None.
   covers them.
 - Dating limits. A dated debt row for a warm overrun was considered and
   rejected (design D6).
-- Trimming the docs that remain over their rows after the migration
-  (`gates.md`, `measurements.md`). `bring-the-agent-docs-under-their-ceilings`
-  and `tighten-ratchets-and-produce-derived-files` own that.
 - Gating on reads. Read counts come from local transcripts and only rank
   the owner report.
 
@@ -109,8 +107,9 @@ None.
   change generalises.
 - `tighten-ratchets-and-produce-derived-files`: the green-run lowering this
   change slows with hysteresis.
-- `bring-the-agent-docs-under-their-ceilings`: most of its trim tasks
-  become unnecessary.
+- `bring-the-agent-docs-under-their-ceilings`: trimmed every doc to its
+  row on 2026-11-05; with exact rows, `gates.md` was over again after the
+  next merge. This change keeps a trimmed doc from tripping again.
 - `split-the-testing-capability`: moves `testing/FR-059` to `gates`, and
   brings `testing` under the spec cap.
 - `run-fewer-quieter-gates-within-a-budget`: quiet output, which this
