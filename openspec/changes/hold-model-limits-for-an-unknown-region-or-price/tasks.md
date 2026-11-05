@@ -5,7 +5,9 @@
   Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/resident_binding_test.exs:92` (resolves to `:bedrock`).
   Fault-injection: `check_regions/1` answers `:ok` for an unmapped region.
   Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/boot_check_test.exs:154` and `binding_jurisdiction_test.exs:48` (no warning names the region).
-- [ ] 1.2 Keep the boot stop for a misspelled `OPENAI_COMPATIBLE_JURISDICTION`, with a test naming the value. Oracle: treating it like an unmapped region boots a deployment that named a place on purpose and got it wrong.
+- [x] 1.2 Keep the boot stop for a misspelled `OPENAI_COMPATIBLE_JURISDICTION`, with a test naming the value. Oracle: treating it like an unmapped region boots a deployment that named a place on purpose and got it wrong.
+  Fault-injection: an adapter jurisdiction outside the known ones answers `{:ok, :unknown}`, as an unmapped region does.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/binding_jurisdiction_test.exs:62` (the boot check warns and `verify!/0` boots).
 
 ## 2. Price
 

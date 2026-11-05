@@ -58,12 +58,13 @@ defmodule Lagrange.ModelAccess.BindingJurisdictionTest do
   end
 
   describe "a misspelled adapter jurisdiction" do
-    @tag subject: "model-access/FR-063/S2/adapter"
-    test "an adapter jurisdiction outside the known ones fails the boot check naming it" do
+    @tag subject: "model-access/FR-063/adapter-jurisdiction-stops-the-boot"
+    test "an adapter jurisdiction outside the known ones stops the boot naming it" do
       LagrangeTestKit.Env.with_env(%{"OPENAI_COMPATIBLE_JURISDICTION" => "mars"})
 
       assert %{status: :fail, fix: fix} = result()
       assert fix =~ "mars"
+      assert_raise ArgumentError, ~r/OPENAI_COMPATIBLE_JURISDICTION "mars"/, &Platform.verify!/0
     end
   end
 end
