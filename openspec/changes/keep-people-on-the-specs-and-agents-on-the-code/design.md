@@ -52,6 +52,36 @@ approval of intent stays with a person.
   person no longer reads every behavior change of a draft before code is
   written to it; each accepted request is one runner commit a person can
   read and revert, and reverts trip the breaker.
+- **Three roles: agents, an orchestrator, a person** (owner's decision,
+  2026-11-05). Loop agents (planner, coder, reviewer, any session run
+  with `GATEHOUSE_ACTOR=agent`, and any subagent) never approve and never
+  write `contract.yaml`. The orchestrator, the chat session that drives
+  the loop for the person through the MCP `approve` tool or the command
+  run outside `GATEHOUSE_ACTOR=agent`, approves on its own what needs no
+  person. The person decides only the escalation list: a change to the
+  principles or the product's OpenSpec configuration; an unresolved
+  spec-reviewer finding or a contradiction between specs; a contract
+  that widens the blast radius beyond the proposal or touches tenant
+  isolation, money or quantity semantics, security, or data deletion; a
+  production deploy or a push; spending over the budget. The
+  orchestrator asks each as one question with options A, B and C and a
+  recommendation. The approve command enforces the part a file can
+  show: `--by orchestrator` refuses a change that edits the principles
+  or the `openspec:` settings, a `critical` change (the radius that
+  names tenant isolation, money, security and lost data), and a proposed
+  contract naming a resource or app its proposal does not
+  (`verification/FR-1008/S6`). The rest of the list (a reviewer's
+  finding, a contradiction, a deploy, a push, the budget) is the
+  orchestrator's judgment, with the same gap the patch records: nothing
+  in the command tells an orchestrator's call from a person's keystroke.
+  Nobody, the orchestrator included, writes `contract.yaml` by hand: it
+  arrives only through the approve command's move of
+  `proposed/contract.yaml`, in a commit whose trailers name who
+  approved and under which rule; the hook keeps refusing direct writes
+  for every role, and the command refuses `GATEHOUSE_ACTOR=agent`.
+  Alternative: a person approves every change (rejected by the owner:
+  it holds work that resolves automatically on a person who would only
+  repeat the orchestrator's check).
 - **The plan carries the person's approval by a written rule.** The
   owner's decision (2026-11-05): a person approves the proposal and
   specs, and the plan follows without a second approval
@@ -141,11 +171,14 @@ approval of intent stays with a person.
 - **The critical areas lose a person's eyes on the code.** See the trade
   above; the finish checks for `critical` are the compensation, and they
   are configured, so a product can add more.
-- **A chat approves for the person.** The loop's MCP `approve` tool runs
-  the command as the person, and nothing in the command can tell the
-  person's keystroke from the chat agent's call. The guard is the
-  harness asking before each call of a tool that is not pre-approved;
-  the patch states this gap.
+- **The orchestrator approves without the person.** By the owner's
+  decision it may, outside the escalation list. Nothing in the command
+  can tell the person's keystroke from the orchestrator's call, so an
+  orchestrator that marks its own approval as the person's escapes the
+  `--by orchestrator` refusals. The guards are the harness asking before
+  each call of a tool that is not pre-approved, the trailers that make
+  every approval auditable, and the person's review of results; the
+  patch states this gap.
 
 ## Enforcement
 

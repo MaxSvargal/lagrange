@@ -41,8 +41,13 @@ an agent from writing the same line.
   radius decides how much judging a change gets before it lands, and a
   `critical` result needs a person's acceptance; it does not decide who
   writes the code.
-- **`mix gatehouse.openspec.approve`** approves the changes a person names
-  in one run and one commit, and refuses an agent or runner actor.
+- **`mix gatehouse.openspec.approve`** approves the changes a person or
+  the orchestrator names in one run and one commit, records which of the
+  two approved and under which rule, and refuses an agent or runner
+  actor. `--by orchestrator` refuses what the person must decide: the
+  principles, the OpenSpec settings, a `critical` change, a contract
+  wider than its proposal. The approve command is the only way a
+  contract reaches `contract.yaml`.
 - **Three actors.** `GATEHOUSE_ACTOR` is `agent` for an agent session,
   `runner` for the loop's own commits, unset for a person
   (`verification/FR-1003`). The status

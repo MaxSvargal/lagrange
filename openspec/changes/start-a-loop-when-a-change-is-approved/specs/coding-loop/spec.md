@@ -96,12 +96,14 @@ and `loop: [skills: [replan:]]` (default `openspec-update-change`) when
 it holds them, falling back to the built-in prompt as `coding-loop/FR-002`
 does. Its check SHALL run `openspec validate --strict` and the product's
 process gate, and SHALL fail on any change outside the change's
-`design.md`, `tasks.md` and contract. A failed check SHALL go back to
+`design.md`, `tasks.md` and proposed contract (`openspec:
+[proposed_contract:]`), a write to `contract.yaml` included. A failed check SHALL go back to
 the same session as a repair (`coding-loop/FR-004`). A passed plan SHALL
 land on the base (`coding-loop/FR-032`) without an archive, with
 `plan: ready` removed and the status `coding-loop/FR-027` decides; when
 the change stays approved, the same commit SHALL move its proposed
-contract as `verification/FR-1008` moves it. `mix lagrange.loop plan
+contract by the approve step of `verification/FR-1008`, recording the
+person whose approval it carries and the rule. `mix lagrange.loop plan
 CHANGE --note TEXT` SHALL start a plan run whose coder receives the
 note, or queue the note while a loop runs the change
 (`coding-loop/FR-042`).
@@ -133,7 +135,10 @@ note, or queue the note while a loop runs the change
 
 The loop SHALL NOT change a change's status to approved. Its MCP server
 SHALL offer an `approve` tool that runs `mix gatehouse.openspec.approve`
-with the names given and `--commit`, as the person driving the chat.
+with the names given and `--commit`, for the chat that drives the loop:
+with `--by orchestrator` when the orchestrator approves on its own, and
+without it when the person named the changes. No agent session SHALL
+write a change's `contract.yaml`.
 Every agent session the loop starts SHALL run with `GATEHOUSE_ACTOR=agent`
 and without the loop's MCP server, and every commit the loop makes
 itself SHALL be made with `GATEHOUSE_ACTOR=runner`. The watch SHALL start

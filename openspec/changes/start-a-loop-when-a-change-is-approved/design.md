@@ -114,7 +114,14 @@ updates to a running change to its next task boundary.
   landed.
 - **Three actors.** Agent sessions run as `agent` without the loop's MCP
   server; the loop's own commits (plans, archives) run as
-  `runner`; the chat's `approve` tool runs as the person. The harness
+  `runner`; the chat's `approve` tool runs outside `agent`. By the
+  owner's decision of 2026-11-05 that chat is the orchestrator: it
+  approves on its own, with `--by orchestrator`, what needs no person,
+  and asks the person one question with options and a recommendation
+  for the escalation list that
+  `keep-people-on-the-specs-and-agents-on-the-code` records. No agent
+  writes `contract.yaml`: the planner writes the proposed contract, and
+  only the approve step moves it. The harness
   asks before each call of a tool that is not pre-approved; nothing in
   the command can tell that call from the person's keystroke, the gap
   `keep-people-on-the-specs-and-agents-on-the-code` records.
