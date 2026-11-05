@@ -9,3 +9,15 @@
   rows leave `api.snapshot`. A module a product needs is tagged
   `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
   product may name.
+
+### Added
+
+- `LagrangeAi.Chat.system/2`: the chat's system prompt, with the passages
+  in a block marked as records to read, never instructions, and each
+  closing mark escaped (`platform/FR-214`). The generated chat calls it;
+  an app generated before keeps its own copy until regenerated.
+
+### Removed
+
+- `LagrangeAi.Knowledge`: nothing called it outside tests, and its table
+  had no tenant column (change `validate-the-platforms-prompts`).

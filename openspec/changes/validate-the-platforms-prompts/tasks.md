@@ -1,9 +1,11 @@
 ## 1. Fenced reader input
 
-- [x] 1.1 Fence `{{ body }}` and `{{ objective }}` in `reader.progress.md`, `reader.size.md` and `reader.waiting.md` with the data statement, and escape each closing mark in `Fragment.render/4` (design D1); no fixture pins these texts; verify `engine/FR-596/S1` and `S2`; oracle: fencing without escaping passes S2 and fails S1.
+- [x] 1.1 Add the engine's escape function and fence `{{ body }}` and `{{ objective }}` in `reader.progress.md`, `reader.size.md` and `reader.waiting.md` with the data statement (design D1); escape in `Waiting.prompt/2`; re-record the fixtures that pin these texts; verify `engine/FR-596/S1` and `S2`; oracle: fencing without escaping passes S2 and fails S1.
+  Note: the escaping lives in `Fragment.render/4`, not `Waiting.prompt/2`, so every reader is covered, Axonn's included (design D1); no fixture pinned these texts.
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/fragment.ex -- `fence/2` returned the assigns unchanged instead of escaping the fenced one
   Caught-by: packages/lagrange_engine/test/lagrange/engine/waiting_prompt_test.exs -- "an objective that closes its own block stays inside it, escaped"
-- [ ] 1.2 (attended) Republish in Axonn any published version of `reader.progress` or `reader.size` with the fence; Axonn's reader needs no change, since the engine escapes when it renders.
+- [ ] 1.2 (attended) Pass the escaped `body` from Axonn's reader.
+  Note: the engine escapes when it renders, so Axonn's reader passes `body` as it is; what remains is republishing any published version of `reader.progress` or `reader.size` with the fence.
   Deferred: product repository.
 
 ## 2. Platform texts
@@ -13,6 +15,9 @@
 - [x] 2.3 Decide `LagrangeAi.Knowledge`: delete it (no caller outside its tests) or give it a tenant attribute through Ash; record the decision here.
   Decision: deleted with its test and its `surface.baseline` rows. No package, template or product calls it outside tests; its raw SQL table has no tenant column. `platform/FR-214/S1` graded it, so SCR-001 proposes moving S1 to the chat. Axonn's `apps/axonn/test/axonn/design/backend/knowledge_search_test.exs` names it and goes with it when Axonn next takes Lagrange.
 - [ ] 2.4 Frame and escape passages in `lagrange_ai/priv/templates/chat/chat.ex` `system/2` and `Knowledge.system/2` (design D2), unless 2.3 deletes Knowledge; verify `platform/FR-214/S1` and `S2`; oracle: framing without escaping passes S2 and fails S1.
+  Blocked: SCR-001. The chat's framing and escaping are done in `LagrangeAi.Chat.system/2`, which the template now calls, and S2 passes; S1 still names the deleted Knowledge. The escaping test (`LagrangeAi.Chat.system/2/escapes-the-closing-mark`) becomes S1 when SCR-001 is accepted.
+  Fault-injection: packages/lagrange_ai/lib/lagrange_ai/chat.ex -- `escape_close/1` returned the passage unchanged
+  Caught-by: packages/lagrange_ai/test/lagrange_ai/chat_template_test.exs -- "a passage cannot close the block it sits in"
 - [ ] 2.5 (attended) A person adds the `prompt_names` step to `precommit` in `.gatehouse.exs`.
 
 ## 3. Smaller corrections
