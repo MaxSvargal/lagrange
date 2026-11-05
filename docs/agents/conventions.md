@@ -134,6 +134,9 @@ A product's web app is no shared home: web code two apps share goes to a package
   compiler's call data (`dead`, `test-only`, `own-package`, `cross-package`,
   `product`, `callback`); a documented `own-package` function the baseline
   does not hold fails: add `@doc false` or `tier: :internal`.
+- A module a product may name says so: `@moduledoc tier: :public` or
+  `tier: :extension`. A text moduledoc with no tag is internal
+  (`platform/FR-088`); `mix gatehouse.tier --surface` lists what is published.
 - The `new_exports` source rule fails a public `def` the diff adds with no
   caller in `lib/` outside its module, unless it is `@impl`, `@doc false`,
   `tier: :internal`, a `callbacks:` behaviour's, or named in the package's

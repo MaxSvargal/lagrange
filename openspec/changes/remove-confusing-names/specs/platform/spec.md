@@ -12,6 +12,11 @@ A package's public modules SHALL sit under the namespace its name gives. An exce
 - **WHEN** `lagrange_web_kit` defines `LagrangeWeb`
 - **THEN** the gate passes
 
+#### Scenario: a test kit under the web kit's name {#platform/FR-095/S3}
+- **GIVEN** `lagrange_test_kit_web` defining the public module `LagrangeWeb.Journey`
+- **WHEN** the gate runs
+- **THEN** it fails and names `LagrangeWeb.Journey` and `lagrange_test_kit_web`
+
 ### Requirement: `platform/FR-096` — an upgrade can rename a package
 
 An upgrader SHALL be able to rename a package in a product: its dependency entry, config keys, module references and task aliases. A second run SHALL change nothing.

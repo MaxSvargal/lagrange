@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: process
+depends_on: [give-every-ratchet-an-owner-and-an-end, make-the-gates-agree, hand-back-a-lane-after-a-trial-merge]
+blast_radius: contained

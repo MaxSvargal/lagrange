@@ -6,6 +6,8 @@
 
 - [ ] 2.1 Add `mix gatehouse.openspec.locks` with `--json`, deriving shape locks from `modified` and `removed` resources; verify `verification/FR-1025/S1`; oracle: taking a shape lock for `added` resources prints a lock on S1's `App.Stock.Lot`.
 
+- [ ] 2.2 Write the tests for `verification/FR-1032/S1` to `S3` first, then read `writes:` from the contract and print write locks and conflicts; verify S1 to S3, and that RESHER's `test/gates/exclusive_test.exs` drops 33, 47, 48 and 93 from its written-by-hand list once their contracts list `writes:`; oracle: treating two write locks as exclusive fails S3, and ignoring `depends_on` fails S2.
+
 ## 3. Gates
 
 - [ ] 3.1 Run `mix precommit` and `openspec validate infer-dependencies-from-contracts --strict`.

@@ -13,6 +13,7 @@ defmodule LagrangePayments.Providers.Fake do
   Stripe remembers one. `fail_next/1` and `next_charges/2` make the next
   charges fail the ways real ones do.
   """
+  @moduledoc tier: :public
 
   @behaviour LagrangePayments.Provider
 

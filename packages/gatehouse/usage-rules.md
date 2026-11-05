@@ -75,7 +75,9 @@
   `Gatehouse.Tier.framework/1` (each framework module's tier),
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
-  on `openspec/internal-framework-references.ceiling`.
+  on `openspec/internal-framework-references.ceiling`. A module is public
+  or extension only by `@moduledoc tier: :public` or `tier: :extension`;
+  `mix gatehouse.tier --surface` prints them by package.
 - `mix gatehouse.connection --ceiling <file>` holds the framework keys a
   product's config files set under a committed count. A framework key is a
   root key of a `config` call on an app that holds an `api.snapshot`, or a key

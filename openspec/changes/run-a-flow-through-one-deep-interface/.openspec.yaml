@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: platform
+depends_on: [split-the-flow-runtime-from-agent-words, tell-a-caller-when-its-signal-missed-the-run, state-the-public-surface]
+blast_radius: coupled

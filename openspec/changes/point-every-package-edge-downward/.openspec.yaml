@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: structure
+depends_on: [remove-confusing-names]
+blast_radius: coupled

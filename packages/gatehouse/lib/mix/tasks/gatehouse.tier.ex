@@ -14,6 +14,7 @@ defmodule Mix.Tasks.Gatehouse.Tier do
   passes and prints the ceiling to commit.
 
       mix gatehouse.tier --consumers   # the untagged modules this product names, and where
+      mix gatehouse.tier --surface     # each public and extension module, by package (`platform/FR-088`)
 
   It prints and changes nothing (`platform/FR-092`).
   """
@@ -22,11 +23,15 @@ defmodule Mix.Tasks.Gatehouse.Tier do
   @impl Mix.Task
   def run(argv) do
     {opts, _} =
-      OptionParser.parse!(argv, strict: [ceiling: :string, consumers: :boolean])
+      OptionParser.parse!(argv,
+        strict: [ceiling: :string, consumers: :boolean, surface: :boolean]
+      )
 
-    if opts[:consumers],
-      do: IO.puts(Gatehouse.Tier.consumers_report(Gatehouse.Config.root())),
-      else: check(opts[:ceiling] || Mix.raise("mix gatehouse.tier needs --ceiling <file>"))
+    cond do
+      opts[:surface] -> IO.puts(Gatehouse.Tier.surface_report())
+      opts[:consumers] -> IO.puts(Gatehouse.Tier.consumers_report(Gatehouse.Config.root()))
+      true -> check(opts[:ceiling] || Mix.raise("mix gatehouse.tier needs --ceiling <file>"))
+    end
   end
 
   defp check(ceiling) do

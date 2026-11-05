@@ -11,6 +11,7 @@ defmodule LagrangeTestKit do
   like a tier no registry declares, and runs the shared start-up. A step
   whose module the suite does not load is skipped.
   """
+  @moduledoc tier: :public
 
   alias LagrangeTestKit.{Database, Tiers}
 

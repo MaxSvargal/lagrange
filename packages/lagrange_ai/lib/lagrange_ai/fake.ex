@@ -10,6 +10,7 @@ defmodule LagrangeAi.Fake do
   words lie close. State is shared by every process of the test run;
   `reset/0` forgets it.
   """
+  @moduledoc tier: :public
 
   @behaviour Plug
 

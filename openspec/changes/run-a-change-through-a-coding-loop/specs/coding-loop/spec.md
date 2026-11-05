@@ -31,13 +31,30 @@ branch.
 
 The loop SHALL take a change's tasks in `tasks.md` order and start one
 engine run for each task that is not ticked and waits on no one. The
-coder's prompt SHALL hold the task's text, the brief of the contexts it
-names and the handoff of `coding-loop/FR-033`, and SHALL NOT hold the
-gate's commands or their output before they ran.
+coder SHALL run the product's own skill for its role, the one
+`loop: [skills: [code:]]` names (default `openspec-apply-change`): its
+first prompt SHALL invoke that skill with the change and the task's
+number, followed by the handoff of `coding-loop/FR-033`, in a session
+that loads the product's `CLAUDE.md`, hooks and settings
+(`coding-loop/FR-007`). When the worktree holds no such skill under
+`.claude/skills/`, the prompt SHALL hold the loop's built-in text
+instead: the task's text, the brief of the contexts it names and the
+handoff, and the fallback SHALL be a run event. Neither prompt SHALL
+hold the gate's commands or their output before they ran.
 
 #### Scenario: a waiting task is skipped {#coding-loop/FR-002/S1}
 - **WHEN** task 1.2 carries `{operator: ...}` and task 1.3 is open
 - **THEN** the loop starts a run for 1.3 and none for 1.2
+
+#### Scenario: the product's skill {#coding-loop/FR-002/S2}
+- **GIVEN** a worktree holding `.claude/skills/openspec-apply-change/SKILL.md`
+- **WHEN** the loop starts task 2.1 of change C
+- **THEN** the coder's first prompt invokes `openspec-apply-change` with C and 2.1 before the handoff, and holds no built-in task text
+
+#### Scenario: no skill {#coding-loop/FR-002/S3}
+- **GIVEN** a worktree with no skill the setting names
+- **WHEN** the loop starts task 2.1
+- **THEN** the coder's first prompt holds the built-in task text and the handoff, and `log` shows the fallback
 
 ### Requirement: `coding-loop/FR-003` — the runner grades the coder's work
 

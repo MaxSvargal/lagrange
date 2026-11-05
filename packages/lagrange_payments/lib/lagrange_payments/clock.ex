@@ -5,6 +5,7 @@ defmodule LagrangePayments.Clock do
   ahead, so a month of renewals can be seen in minutes. With a real provider
   configured the offset is ignored and cannot be set.
   """
+  @moduledoc tier: :public
 
   alias LagrangePayments.Provider
   alias LagrangePayments.Providers.Fake

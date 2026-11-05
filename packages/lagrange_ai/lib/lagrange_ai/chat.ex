@@ -5,6 +5,7 @@ defmodule LagrangeAi.Chat do
   answers in words. A tool that would change data answers with a proposal
   the person confirms later, never with the change.
   """
+  @moduledoc tier: :public
 
   alias LagrangeAi.Gateway
 

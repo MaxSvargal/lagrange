@@ -52,7 +52,7 @@ defmodule LagrangeAdminKit.Platform.PackageDocsTest do
         doc != :hidden,
         tier = tier(module),
         tier != nil do
-      assert config.filter.(module, meta) == (tier != :internal),
+      assert config.filter.(module, meta) == tier in [:public, :extension],
              "#{package}: #{inspect(module)} is #{tier}, docs filter disagrees"
 
       assert config.extension.(meta) == (tier == :extension),

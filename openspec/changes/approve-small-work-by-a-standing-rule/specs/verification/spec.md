@@ -74,7 +74,8 @@ refuse any other change naming the reason.
 `mix gatehouse.openspec.rule check NAME CHANGE --base REF` SHALL fail,
 naming each reason, when the diff against the base touches a path outside
 the rule, exceeds its `max_lines` or `max_files`, touches the principles,
-`.gatehouse.exs` or a migration, or raises a ceiling; with `tests`, when
+`.gatehouse.exs` or a migration, or raises any ceiling (a lowered
+ceiling passes); with `tests`, when
 the test count fell; with `mutation`, when the mutation score of a
 touched module fell, comparing `mix gatehouse.mutate` on a scratch
 worktree of the base with the same run on the working tree. The touched
