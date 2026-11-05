@@ -56,6 +56,11 @@ LagrangeAi.Chat.turn(messages,
   has.
 - A proposal never changes data. Show it; write only when the person
   confirms.
+- Build `system:` with `LagrangeAi.Chat.system(instructions, passages)`
+  when it carries passages from the application's records. It puts them
+  in a block marked as material to read, never instructions, and escapes
+  the block's closing mark inside each one. Never append records to the
+  instructions by hand.
 
 ## Limits
 

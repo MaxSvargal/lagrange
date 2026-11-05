@@ -6,6 +6,11 @@
   the content-keyed source cache and reads them back while the file is
   unchanged; its findings are as before (`testing/FR-1052`).
 
+- `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
+  shipped prompt, usage rule or installer text names a mix task the
+  workspace does not define, alias or conventionally have, or a backticked
+  repository path that does not exist (`platform/FR-213`). An `allow:`
+  entry needs a reason.
 - A lane whose table's `compiled/1` passes `--warnings-as-errors` retries
   its failed tests with the same flag, and does not retry at all once its
   log holds a compiler warning, so a flaky test passing alone no longer

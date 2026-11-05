@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-019/S1
+    test: test/lagrange/test_kit/lints_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1075/S1
+    test: test/lagrange_test_kit/untested_actions_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1075/S2
+    test: test/lagrange_test_kit/untested_actions_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1075/S3
+    test: test/lagrange/test_kit/lints_test.exs
+    app: lagrange_engine
+  - id: engine/FR-597/S1
+    test: test/lagrange/test_kit/coverage_task_test.exs
+    app: lagrange_engine
+  - id: engine/FR-598/S1
+    test: test/lagrange/engine/run_trace_task_test.exs
+    app: lagrange_engine
+  - id: engine/FR-598/S2
+    test: test/lagrange/engine/run_trace_task_test.exs
+    app: lagrange_engine
+  - id: engine/FR-599/S1
+    test: test/lagrange/engine/run_timeline_task_test.exs
+    app: lagrange_engine
+  - id: engine/FR-599/S2
+    test: test/lagrange/engine/run_timeline_task_test.exs
+    app: lagrange_engine

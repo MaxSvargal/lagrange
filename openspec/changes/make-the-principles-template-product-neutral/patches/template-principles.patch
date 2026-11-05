@@ -1,0 +1,106 @@
+Recommended: apply: the shipped principles template stops naming Axonn's tasks and the pawl harness; it names the product's own gates from its config, with a test (platform/FR-215) that keeps it so.
+
+--- a/packages/gatehouse_openspec/priv/openspec/principles.md
++++ b/packages/gatehouse_openspec/priv/openspec/principles.md
+@@ -41,10 +41,11 @@
+   reach and are therefore the one place drift can re-enter. Each MUST be declared in its
+   change's contract and MUST carry prose requirements and scenarios.
+ 
+-**Mechanism**: `mix openspec.ash.sync --check` runs in `mix precommit` and fails when a derived
+-section is stale or a public action lacks a description; `pawl hook derived-zone` refuses edits
+-landing inside a derived region. Both exist, so this clause is mechanically enforced rather than
+-review-enforced. What the sync check cannot see is the reviewing agent's to read (Principle X).
++**Mechanism**: a derived-section check among the product's `mix precommit` steps fails when a
++derived section is stale or a public action lacks a description, and the agent harness refuses
++edits landing inside a derived region. Where the product has both, this clause is mechanically
++enforced rather than review-enforced. What the check cannot see is the reviewing agent's to read
++(Principle X).
+ 
+ **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
+ verify applications need a domain model they can inspect and reason about, and policies that
+@@ -424,7 +425,7 @@
+ 
+ **Exclusivity gate (Principle III)**: no prose requirement may restate a declared attribute,
+ constraint, identity, policy, or multitenancy setting. Derived sections MUST be current.
+-Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
++Mechanism: the product's derived-section check, in `mix precommit`.
+ 
+ **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
+ before starting, and starts only for an approved change. A change touching tenant
+@@ -455,9 +456,8 @@
+ screenshots and pixel comparison MUST NOT be used as oracles; appearance is gated against
+ published values instead. A browser test that fails intermittently is a defect in the test and
+ MUST be repaired by waiting on a state predicate — never by a sleep, a retry, or a raised
+-timeout. Mechanism: review-enforced, plus the runner's rejection of a diff that loosens a check
+--- `pawl`, since the harness moved out of this repository. There is no linter for a sleep in a
+-test.
++timeout. Mechanism: review-enforced, plus the agent harness's rejection of a diff that loosens a
++check. There is no linter for a sleep in a test.
+ 
+ **Test-adequacy audit**: agent-authored business logic MUST be audited by introducing faults and
+ confirming the suite fails, at two cadences. Per change, the implementing agent injects a fault
+@@ -466,12 +466,13 @@
+ the suite is already scoped. On a recurring schedule, the audit runs mechanically over the whole
+ of agent-authored business logic as a tracked trend, not a per-merge gate, so its cost does not
+ sit on the critical path. A drop in detection rate is a defect in the suite and MUST be addressed
+-as one. Mechanism: `mix mutants.check`, which runs in `mix verify` and fails a change whose
+-behavior-changing task is ticked with no record, and `mix mutate`, which applies a fixed
++as one. Mechanism: `mix openspec.check`, which fails a change whose behavior-changing task is
++ticked without the lines the product's `.gatehouse.exs` names under `openspec: [tick_requires:]`,
++and `mix gatehouse.mutate`, which applies a fixed
+ operator set to a diff or a named module, file or function, writes the record from a killed
+ mutant, and with `--report` writes each module's survivor rate. Both halves exist because neither
+ is sufficient: the record proves a claim was made, and no parser can distinguish a claimed
+-injection from a performed one, while `mix mutate` measures the suite without asking anyone. Each carries a
++injection from a performed one, while `mix gatehouse.mutate` measures the suite without asking anyone. Each carries a
+ recogniser self-test, because a parser or an operator set that has rotted passes everything in
+ silence.
+ 
+diff --git a/packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs b/packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs
+new file mode 100644
+--- /dev/null
++++ b/packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs
+@@ -0,0 +1,33 @@
++# guards: platform/FR-215, the shipped principles template is product-neutral
++defmodule Gatehouse.OpenSpec.PrinciplesTemplateTest do
++  use ExUnit.Case, async: true
++
++  @template Path.expand("../../../priv/openspec/principles.md", __DIR__)
++
++  # The products and harness that build on Lagrange; the template is copied
++  # into each of them, so it names none.
++  @products ~w(Axonn RESHER Reelsberry pawl)
++
++  # Every task the template may name: Lagrange's own, Ash's, and the
++  # aliases every product has. A new name is added here on purpose.
++  @tasks ~w(precommit prepush openspec.check ash.codegen gatehouse.mutate)
++
++  @tag scenario: "platform/FR-215/S1"
++  test "the shipped principles template names no product" do
++    text = File.read!(@template)
++
++    for product <- @products do
++      refute text =~ ~r/\b#{product}\b/i, "the template names #{product}"
++    end
++  end
++
++  @tag scenario: "platform/FR-215/S2"
++  test "every mix task the template names ships with Lagrange or is a product convention" do
++    named =
++      for [_, name] <- Regex.scan(~r/`mix ([a-z][\w.]*)/, File.read!(@template)), uniq: true,
++          do: name
++
++    assert named != []
++    assert named -- @tasks == []
++  end
++end
+--- a/ops/baselines/old_names.tsv
++++ b/ops/baselines/old_names.tsv
+@@ -120,6 +120,7 @@
+ packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs	axonn	test fixture: a neutral name when the file is next touched
+ packages/gatehouse_openspec/test/gatehouse/open_spec/contract_fixture_test.exs	Axonn	test fixture: a neutral name when the file is next touched
+ packages/gatehouse_openspec/test/gatehouse/open_spec/promotion_ledger_test.exs	apps/axonn/test/live_test\.exs|apps/axonn/test/gone_test\.exs|axonn	test fixture: a neutral name when the file is next touched
++packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs	Axonn	asserts the shipped principles template names no product (platform/FR-215)
+ packages/gatehouse_openspec/test/gatehouse/open_spec/shipped_schema_test.exs	axonn\-minimal|axonn	test fixture: a neutral name when the file is next touched
+ packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_test.exs	apps/axonn/lib/axonn/invoice\.ex|apps/axonn/test/test_helper\.exs|apps/axonn/lib/axonn/gone\.ex|apps/axonn/lib/axonn\.ex|apps/axonn/lib/nowhere/|Axonn\.Invoice\.issue/2|nAxonn\.Example\.Widget|Axonn\.Example\.Widget|Axonn\.Nowhere\.Thing|nAxonn\.Unused\.Name|Axonn\.Fenced\.Away|Axonn\.Unused\.Name|apps/axonn/lib/|nAxonn\.Invoice|Axonn\.Invoice|Axonn	test fixture: a neutral name when the file is next touched
+ packages/lagrange_admin_kit/test/lagrange_admin_web/components/product_name_test.exs	Axonn	test fixture: a neutral name when the file is next touched

@@ -127,7 +127,7 @@ file without one has no finding; one with a match takes today's path.
 
 ## Enforcement
 
-`testing/FR-1050/S1`, `S2` and `testing/FR-1051/S1` in `gatehouse`'s
+`testing/FR-1055/S1`, `S2` and `testing/FR-1056/S1` in `gatehouse`'s
 suite, with a counting `git` wrapper.
 
 ## Risks / Trade-offs

@@ -11,6 +11,16 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   and `host.status`.
 - Rehearse a change in containers with `mix host.rehearse` and the Molecule
   scenarios under `priv/ansible/molecule` before it reaches a real host.
+- On the host, `lagrange-as` runs a command as another account (the build
+  account for a checkout and its release), and a path the build account does
+  not own fails the rehearsal naming it. The rehearsal is `mix
+  gatehouse.heavy -- molecule test -s push_deploy`, run by hand and not in
+  `precommit` (`deployment/FR-078`). Its data is the sanitized export that
+  `<product>-rehearsal-export`, in the `backups` role once
+  `lagrange_rehearsal_recipient` is set, leaves as
+  `/var/lib/<product>/rehearsal/latest.dump.age` by running the release's
+  `rehearsal_export/1` on a scratch restore (the role names the
+  product's release module).
 - Run `mix services.outdated` on a schedule: it fails naming each `LAGRANGE_*`
   pin in `services.env` behind a newer patch and prints the lines to paste.
 - A package role names no product: no product name, no path under `apps/`,

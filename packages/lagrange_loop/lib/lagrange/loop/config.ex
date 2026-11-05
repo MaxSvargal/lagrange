@@ -1,0 +1,152 @@
+defmodule Lagrange.Loop.Config do
+  @moduledoc """
+  The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
+  `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
+  at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
+  `fallback:`, each one model entry or one per blast radius.
+
+  A model entry is a model name or a keyword list with `model:` and
+  optionally `effort:`, `window:` (its context window, default 1000000),
+  `max_output:` (its output reserve, default 64000), `max_turns:` and
+  `max_budget_usd:`.
+  """
+  @moduledoc tier: :extension
+
+  @behaviour Gatehouse.Config.Section
+
+  @radii [:contained, :coupled, :critical]
+  @roles [:coder, :planner, :reviewer, :fallback]
+
+  @defaults [
+    gate: "precommit",
+    finish_gate: "prepush",
+    repairs: 2,
+    forbidden_env: [],
+    tools: [],
+    tier: :delegated_cli,
+    models: [coder: "opus", fallback: "sonnet"],
+    skills: [code: "openspec-apply-change"],
+    batch_tasks: 6,
+    session_tokens: 220_000,
+    soft_share: 0.8
+  ]
+
+  @impl true
+  def key, do: :loop
+
+  @impl true
+  def validate(section) do
+    section = Keyword.validate!(section, @defaults)
+    models = models!(Keyword.fetch!(section, :models))
+    budget!(section[:session_tokens], models)
+
+    section
+    |> Keyword.put(:models, models)
+    |> Keyword.update!(:skills, &Keyword.merge([code: "openspec-apply-change"], &1))
+  end
+
+  @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
+  @spec load(Path.t()) :: keyword()
+  def load(root) do
+    case Gatehouse.Config.read(root)[:loop] do
+      nil -> validate([])
+      section -> section
+    end
+  end
+
+  @doc "The model entry of `role` for a change of blast radius `radius`."
+  @spec model(keyword(), atom(), atom()) :: keyword()
+  def model(config, role, radius), do: config |> Keyword.fetch!(:models) |> get_in([role, radius])
+
+  @doc "Whether `name` is a model some role of `config` runs on."
+  @spec named_model?(keyword(), String.t()) :: boolean()
+  def named_model?(config, name) do
+    Enum.any?(config[:models], fn {_role, by_radius} ->
+      Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
+    end)
+  end
+
+  defp models!(models) do
+    models = Keyword.validate!(models, Enum.map(@roles, &{&1, nil}))
+
+    coder =
+      per_radius!(
+        :coder,
+        models[:coder] || raise(ArgumentError, "loop: [models: [coder:]] is required")
+      )
+
+    fallback =
+      per_radius!(
+        :fallback,
+        models[:fallback] || raise(ArgumentError, "loop: [models: [fallback:]] is required")
+      )
+
+    planner = if models[:planner], do: per_radius!(:planner, models[:planner]), else: coder
+    reviewer = if models[:reviewer], do: per_radius!(:reviewer, models[:reviewer]), else: fallback
+    resolved = [coder: coder, planner: planner, reviewer: reviewer, fallback: fallback]
+    Enum.each(@radii, &independent!(resolved, &1))
+    resolved
+  end
+
+  defp per_radius!(role, entry) do
+    if radius_list?(entry) do
+      missing = @radii -- Keyword.keys(entry)
+
+      if missing != [] or Keyword.keys(entry) -- @radii != [],
+        do:
+          raise(
+            ArgumentError,
+            "loop: [models: [#{role}:]] by blast radius must name exactly #{inspect(@radii)}"
+          )
+
+      Enum.map(@radii, &{&1, entry!(role, entry[&1])})
+    else
+      Enum.map(@radii, &{&1, entry!(role, entry)})
+    end
+  end
+
+  defp radius_list?(entry),
+    do:
+      Keyword.keyword?(entry) and entry != [] and Enum.any?(Keyword.keys(entry), &(&1 in @radii))
+
+  defp entry!(_role, name) when is_binary(name), do: entry!(nil, model: name)
+
+  defp entry!(role, entry) when is_list(entry) do
+    unless is_binary(entry[:model]),
+      do: raise(ArgumentError, "loop: [models: [#{role}:]] names no model: #{inspect(entry)}")
+
+    Keyword.merge([effort: nil, window: 1_000_000, max_output: 64_000], entry)
+  end
+
+  defp entry!(role, other),
+    do: raise(ArgumentError, "loop: [models: [#{role}:]] is not a model entry: #{inspect(other)}")
+
+  defp independent!(models, radius) do
+    coder = get_in(models, [:coder, radius, :model])
+    planner = get_in(models, [:planner, radius, :model])
+
+    for {role, against} <- [reviewer: coder, fallback: coder, reviewer: planner],
+        get_in(models, [role, radius, :model]) == against do
+      raise ArgumentError,
+            "loop: [models: [#{role}:]] runs on #{against} for the radius #{radius}, " <>
+              "the model of the role it checks; name another model"
+    end
+  end
+
+  defp budget!(tokens, models) do
+    for {role, by_radius} <- models, {radius, entry} <- by_radius do
+      room = entry[:window] - entry[:max_output]
+
+      if tokens > room,
+        do:
+          raise(
+            ArgumentError,
+            "loop: [session_tokens: #{tokens}] exceeds what #{entry[:model]} " <>
+              "(#{role}, #{radius}) holds: #{tokens} > #{room}, its window " <>
+              "#{entry[:window]} less its output reserve #{entry[:max_output]}"
+          )
+    end
+
+    :ok
+  end
+end

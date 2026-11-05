@@ -1,14 +1,14 @@
 # Skills: which one, when, and what we retired
 
 Read this to choose a skill or decide on a sub-agent.
-This file names one skill per situation. The delivery flow and the system are in [`docs/METHODOLOGY.md`](../METHODOLOGY.md).
+This file names one skill per situation. Delivery rules: the [process principles](../../packages/gatehouse_openspec/priv/openspec/principles.md). Loop roles: the `lagrange-orchestrator` and `lagrange-lane-protocol` skills in [`claude_plugin/skills/`](../../packages/gatehouse_openspec/priv/claude_plugin/skills).
 
 ## The rule that decides every collision
 
-**A constraint in a prompt is a request; one in the execution path is a control** (`METHODOLOGY.md`).
+**A constraint in a prompt is a request; one in the execution path is a control** (process principle X).
 
-A skill may fill a stage, and it never owns a stage boundary. When a skill
-and a gate say the same thing, the gate is the source. (unenforced)
+A skill may fill a stage and never owns its boundary. When a skill and a
+gate say the same thing, the gate is the source. (unenforced)
 
 | Stage | A skill may fill it | The boundary is owned by |
 |:---|:---|:---|
@@ -33,7 +33,7 @@ and a gate say the same thing, the gate is the source. (unenforced)
 | Decision outlives the session | `openspec/questions/`: named arbiter, options, a recommendation |
 | The spec itself is at fault, found mid-build | `packages/gatehouse_openspec/priv/openspec/templates/scr.md`: name the fault layer and stop |
 | Implement an approved change | `openspec-apply-change` |
-| A bug you cannot yet reproduce | the **Diagnosis** route in [`METHODOLOGY.md`](../METHODOLOGY.md#when-it-is-stuck), then `mattpocock:diagnosing-bugs` |
+| A bug you cannot yet reproduce | `mattpocock:diagnosing-bugs` |
 | A bug you can reproduce, want it pinned | `pstack:tdd` |
 | Restructure, behavior preserved | `simplify`, then `code-review` |
 | Designing a module's interface | `mattpocock:codebase-design` (read it, do not run it) |
@@ -41,7 +41,7 @@ and a gate say the same thing, the gate is the source. (unenforced)
 | High blast radius, or two reviewers disagree | `pstack:interrogate`, after `code-review` |
 | Suspect abstraction rot specifically | `pstack:thermo-nuclear-code-quality-review`, typed deliberately |
 | Prove a change is safe beyond its diff | `pstack:blast-radius` |
-| Before any unattended run | `pawl-loop-safety` (ships with pawl) |
+| Before any unattended run | `agent-loop-safety` |
 | Stop destructive git outright | `mattpocock:git-guardrails-claude-code` (installs hooks) |
 | Agent-facing prose: SKILL.md, specs, CLAUDE.md | `mattpocock:writing-for-agents` |
 | Cutting AI tells from prose / from code | `pstack:unslop` / `pstack:deslop` |
@@ -51,8 +51,7 @@ and a gate say the same thing, the gate is the source. (unenforced)
 | What did I ship | `pstack:what-did-i-get-done` |
 
 `pstack:principle-never-block-on-the-human` is right for reversible work and
-wrong at `blast_radius: critical`; the METHODOLOGY stoppers table is the
-tiebreak. (unenforced)
+wrong at `blast_radius: critical`; the orchestrator's escalation list is the tiebreak. (unenforced)
 
 ## Sub-agents
 
@@ -64,19 +63,17 @@ Split work by concurrency, not by the task list.
 - Spawn a separate agent only for real parallelism (disjoint files, or its own
   worktree for graders red on HEAD), or when independence is the point (the
   verifier is not the author).
-- If the next piece of work starts only after the current agent finishes,
-  extend that agent's scope.
+- If the next work starts only after the current agent finishes, extend its scope.
 - At most two agents at once (`openspec/config.yaml`'s `apply`); only the
   user asking for parallel work lifts it. A skill that fans out by design is
   not its own permission.
 - Default to doing the work yourself. A lane costs about 200k tokens and an
-  hour (MEASURED 2026-10-06); parallel lanes add test load.
+  hour (MEASURED 2026-10-06).
 - An agent near its context limit is resumed with a message, so it compacts
   and keeps what it learned. Spawn a replacement only when the resume fails or
-  the agent stops making progress: a fresh agent pays 30–60k tokens to re-read
-  briefs, docs and code. After a resume, check the branch before acting on a
-  completion notice: it can be stale, and two writers on one branch is the
-  failure to avoid.
+  the agent stops making progress: a fresh agent pays 30–60k tokens to re-read.
+  After a resume, check the branch before acting on a completion notice: it can
+  be stale, and two writers on one branch is the failure to avoid.
 
 ## Retired in this repo
 
@@ -90,15 +87,14 @@ Split work by concurrency, not by the task list.
 - **Wrong stack**: `migrate-to-shoehorn`, `setup-ts-deep-modules`,
   `typescript-best-practices`, `setup-pre-commit`, `scaffold-exercises`.
 - **Replaced by the runner**: `spec-kit-orchestration` and
-  `spec-kit-artifacts`, deleted; loop control is `.loop/`, the artifact
+  `spec-kit-artifacts`, deleted; loop control is the loop runner, the artifact
   chain is OpenSpec's.
 - **Superseded**: `mattpocock:code-review` (by Axonn's `mix openspec.ash.verify
   --strict` and the built-in `code-review`), `caveman-review`.
 
-**Caveman is typed, off by default.** It trims the replies a person reads. Turn
-it on for long runs and status updates; commit messages, OpenSpec artifacts,
-sub-agent briefs and files stay in full prose: agents and people read them in
-full.
+**Caveman is typed, off by default.** It trims replies a person reads. Use it for
+long runs and status updates; commit messages, OpenSpec artifacts, sub-agent
+briefs and files stay in full prose.
 
 ## Corpus control
 
@@ -106,10 +102,10 @@ Owner: **@MaxSvargal** · Reviewed: **2026-09-11**
 
 | Skill | Owns | Trigger |
 |:---|:---|:---|
-| `pawl-loop-safety` | **Containment** — permissions, budgets, incidents | "What can it reach, what if it goes wrong?" |
+| `agent-loop-safety` | **Containment** — permissions, budgets, incidents | "What can it reach, what if it goes wrong?" |
 | `ai-delivery-management` | **Governance** — blast radius, evidence tiers, flow metrics, adoption | "How do we manage this as a team?" |
 
-Process is `docs/METHODOLOGY.md` and `.loop/`; artifacts are
+Process is the process principles and the loop skills; artifacts are
 `docs/agents/conventions.md` and the templates. When two apply, the layer
 being changed wins.
 
@@ -118,11 +114,11 @@ only, not loop-engineering claims.
 
 | Event | Review |
 |:---|:---|
-| A loop incident | `pawl-loop-safety` — did a control exist and fail, or not exist? |
-| A loop stalls repeatedly | `pawl:docs/reference/exit-codes.md`, and the SCR route in `METHODOLOGY.md` |
-| Model or agent-tool upgrade | `pawl-loop-safety` cost and runaway thresholds |
-| Provider pricing change | `pawl:docs/explanation/economics.md` |
+| A loop incident | `agent-loop-safety` — did a control exist and fail, or not exist? |
+| A loop stalls repeatedly | `lagrange-orchestrator` playbooks, and the SCR route above |
+| Model or agent-tool upgrade | `agent-loop-safety` cost and runaway thresholds |
+| Provider pricing change | `lagrange-orchestrator` "Budget and pacing"; `loop:` in `.gatehouse.exs` |
 | Quarterly | `ai-delivery-management/references/evidence-base.md` — newer editions of annual reports |
 
-**Known debt:** the skills have no evals; their triggering is untested. Every
-table here is reasoning, not measurement.
+**Known debt:** the skills have no evals; their triggering is untested. These
+tables are reasoning, not measurement.
