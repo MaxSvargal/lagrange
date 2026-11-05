@@ -34,6 +34,7 @@ defmodule Gatehouse.Config do
     :brief,
     :codemap,
     :maintain,
+    :lanes,
     :extensions
   ]
 

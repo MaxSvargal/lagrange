@@ -3,8 +3,10 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   The decisions that belong to the person, derived from the repository
   (`verification/FR-1065` to `verification/FR-1068`): drafts the
   orchestrator may not approve, open SCRs, unticked attended tasks, patches
-  waiting for a protected path, namespaces cited with no requirements, and
-  debt rows ending within the window.
+  waiting for a protected path, person files not yet done
+  (`verification/FR-1118`), namespaces cited with no requirements, and
+  debt rows ending within the window. A person file takes its reason from
+  the task whose `{person: person/<file>}` marker names it, ticked or not.
 
   Each item is `%{id, type, anchor, reason, recommendation, command, due,
   covers}`. The id is a hash of the type and the anchor, so it holds while
@@ -14,11 +16,10 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, Tree}
+  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, Tree}
 
   @types ~w(approve scr protected-edit external-action ownership deadline)
   @protected ~r{\.gatehouse\.exs|\.githooks/|openspec/specs/|(?<!proposed/)contract\.yaml|principles\.md|openspec/config\.yaml}
-  @task ~r/^- \[([ xX])\]\s+(\d+(?:\.\d+)*)\s+(.*)$/
   @attended ~r/^(\(attended|attended\b|\{person:)/i
   @decided ~r/^(Decision:\s*\S|Status:\s*(accepted|rejected|withdrawn|superseded|applied)\b)/im
   @until ~r/#.*\bowner:\s*(\S+)\s+until:\s*(\d{4}-\d{2}-\d{2})/
@@ -37,27 +38,51 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   @doc """
   The open person items under `root`. `today:` (`Date.utc_today/0`) and
   `within:` (90 days) bound the debt rows that count as a deadline.
+  `scope:` is `:all`, `:changes` (the items of the change folders) or
+  `:repository` (ownership and deadlines). `settings:` replaces the
+  `openspec:` section read under `root`, and `applied?:` answers whether a
+  patch at a path relative to `root` is applied.
   """
   @spec items(Path.t(), keyword()) :: [item()]
   def items(root, opts \\ []) do
-    settings = Gatehouse.OpenSpec.settings(root)
-    tree = Tree.load(root, settings)
-    today = Keyword.get_lazy(opts, :today, &Date.utc_today/0)
-    last = Date.add(today, Keyword.get(opts, :within, 90))
-    changes = Tree.changes_dir(settings[:root])
+    settings = Keyword.get_lazy(opts, :settings, fn -> Gatehouse.OpenSpec.settings(root) end)
+    scope = Keyword.get(opts, :scope, :all)
+    applied? = Keyword.get(opts, :applied?, &applied?(root, &1))
 
-    scrs = scrs(root, changes)
-    patches = patches(root, changes)
-    named = Enum.map(scrs ++ patches, &Path.basename(&1.anchor))
+    changes =
+      if scope in [:all, :changes], do: change_items(root, settings, applied?), else: []
 
-    (approvals(root, settings, tree) ++
-       scrs ++
-       patches ++
-       tasks(tree, named) ++ ownership(root, settings) ++ deadlines(root, last))
-    |> fold()
-    |> Enum.sort_by(
+    repository =
+      if scope in [:all, :repository] do
+        today = Keyword.get_lazy(opts, :today, &Date.utc_today/0)
+
+        ownership(root, settings) ++
+          deadlines(root, Date.add(today, Keyword.get(opts, :within, 90)))
+      else
+        []
+      end
+
+    (changes ++ repository) |> fold() |> sort()
+  end
+
+  @doc "`items` by type, due date and anchor."
+  @spec sort([map()]) :: [map()]
+  def sort(items) do
+    Enum.sort_by(
+      items,
       &{Enum.find_index(@types, fn t -> t == &1.type end), &1.due || "~", &1.anchor}
     )
+  end
+
+  defp change_items(root, settings, applied?) do
+    tree = Tree.load(root, settings)
+    changes = Tree.changes_dir(settings[:root])
+    scrs = scrs(root, changes)
+    patches = patches(root, changes, applied?)
+    named = Enum.map(scrs ++ patches, &Path.basename(&1.anchor))
+
+    approvals(root, settings, tree) ++
+      scrs ++ patches ++ person_files(root, tree, applied?) ++ tasks(tree, named)
   end
 
   defp approvals(root, settings, tree) do
@@ -95,10 +120,10 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end
   end
 
-  defp patches(root, changes) do
+  defp patches(root, changes, applied?) do
     for pattern <- ["*/*.{patch,diff}", "*/patches/*.{patch,diff}"],
         path <- wildcard(root, Path.join(changes, pattern)),
-        not applied?(root, path) do
+        not applied?.(path) do
       text = read(root, path)
       targets = lines(text, ~r/^\+\+\+ b\/(\S+)/m) |> Enum.uniq() |> Enum.join(", ")
 
@@ -111,6 +136,45 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end
   end
 
+  defp person_files(root, tree, applied?) do
+    for change <- tree.changes,
+        tasks = PersonFiles.tasks(change.tasks || ""),
+        path <- PersonFiles.files(root, change.dir),
+        kind = PersonFiles.kind(path),
+        kind != nil,
+        text = read(root, path),
+        not done?(applied?, kind, path, text) do
+      manifest = PersonFiles.manifest(text, kind)
+      named = Path.relative_to(path, change.dir)
+
+      reason =
+        Enum.find_value(tasks, &(named in PersonFiles.marked(&1) && strip_marker(&1.text))) ||
+          person_reason(kind, text)
+
+      item(if(kind == :patch, do: "protected-edit", else: "external-action"), path,
+        reason: shorten(reason),
+        recommendation:
+          if(manifest["Recommended"] in [nil, "", "none"], do: nil, else: manifest["Recommended"]),
+        command: if(kind == :patch, do: "git apply #{path}", else: manifest["Command"]),
+        due: manifest["Due"],
+        covers: lines(text, ~r/^Covers:\s*(\S+)/m)
+      )
+    end
+  end
+
+  defp done?(applied?, :patch, path, _text), do: applied?.(path)
+  defp done?(_applied?, :action, _path, text), do: PersonFiles.done?(text)
+
+  defp person_reason(:patch, text),
+    do:
+      "a patch to #{text |> lines(~r/^\+\+\+ b\/(\S+)/m) |> Enum.uniq() |> Enum.join(", ")} waits for a person"
+
+  defp person_reason(:action, text),
+    do: line(text, ~r/^#\s+(.+)$/m) || "an action waits for a person"
+
+  defp strip_marker(text),
+    do: text |> String.replace(~r/\s*\{person:[^}]*\}/, "") |> String.trim()
+
   defp applied?(root, path) do
     match?(
       {_, 0},
@@ -121,8 +185,11 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   defp tasks(tree, named) do
     for change <- tree.changes,
         change.tasks,
-        {number, text, notes, attended?} <- open_tasks(change.tasks),
-        attended? or Regex.match?(@attended, text),
+        task <- PersonFiles.tasks(change.tasks),
+        not task.ticked?,
+        %{number: number, text: text, notes: notes} = task,
+        attended?(task),
+        PersonFiles.marked(task) |> Enum.filter(&String.starts_with?(&1, "person/")) == [],
         not Enum.any?(named, &String.contains?(text, &1)) do
       item(
         if(Regex.match?(@protected, text), do: "protected-edit", else: "external-action"),
@@ -134,28 +201,9 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end
   end
 
-  # Each unticked task as {number, text, its indented lines, under an attended heading?}.
-  defp open_tasks(body) do
-    {tasks, _heading} =
-      body
-      |> String.split("\n")
-      |> Enum.reduce({[], false}, fn raw, {acc, heading} ->
-        case {Regex.run(@task, raw), acc} do
-          {[_, box, number, text], _} ->
-            {[{box == " ", number, text, [], heading} | acc], heading}
-
-          {nil, [{open?, n, t, notes, a} | rest]}
-          when binary_part(raw, 0, min(byte_size(raw), 2)) == "  " ->
-            {[{open?, n, t, [String.trim(raw) | notes], a} | rest], heading}
-
-          {nil, _} ->
-            if String.starts_with?(raw, "#"),
-              do: {acc, raw =~ ~r/\(attended\)/i},
-              else: {acc, heading}
-        end
-      end)
-
-    for {true, n, t, notes, a} <- Enum.reverse(tasks), do: {n, t, Enum.reverse(notes), a}
+  defp attended?(task) do
+    Regex.match?(@attended, task.text) or
+      (task.heading != nil and task.heading =~ ~r/\(attended\)/i)
   end
 
   defp ownership(root, settings) do
@@ -329,6 +377,11 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end)
   end
 
+  defp branches(names) when length(names) > 4,
+    do: "#{names |> Enum.take(3) |> Enum.join(", ")} and #{length(names) - 3} more"
+
+  defp branches(names), do: Enum.join(names, ", ")
+
   defp render_item(item) do
     [
       "  #{item.id}  #{item.anchor}",
@@ -336,6 +389,8 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
       "    why: #{item.reason}",
       item.due && "    due: #{item.due}",
       item.covers != [] && "    covers: #{Enum.join(item.covers, ", ")}",
+      Map.get(item, :branches, []) != [] && "    on: #{branches(item.branches)}",
+      Map.get(item, :note) && "    note: #{item.note}",
       "    run: #{item.command || "none in this repository; tick the task when done"}"
     ]
     |> Enum.filter(&is_binary/1)

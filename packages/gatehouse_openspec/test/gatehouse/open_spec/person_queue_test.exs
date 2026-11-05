@@ -232,4 +232,49 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.reason == "2 debt rows of @p end 2027-01-18..2027-01-30"
     assert items(root, within: 30) == []
   end
+
+  @tag scenario: "verification/FR-1118/S5"
+  test "a ticked task keeps its person file's item open until the file is done", %{
+    tmp_dir: root
+  } do
+    setup_root(root)
+
+    action = """
+    Recommended: rotate it before the release
+    Blast-radius: coupled
+    Command: ops/rotate-deploy-key
+
+    # Rotate the deploy key
+    """
+
+    change(root, "a", %{
+      "tasks.md" => """
+      ## 1. Work
+
+      - [x] 1.1 Rotate the deploy key on the host
+        {person: person/003-rotate-key.md}
+      """,
+      "person/003-rotate-key.md" => action
+    })
+
+    commit(root, "tree")
+
+    assert [item] = items(root)
+    assert item.type == "external-action"
+    assert item.anchor == "openspec/changes/a/person/003-rotate-key.md"
+    assert item.command == "ops/rotate-deploy-key"
+    assert item.recommendation == "rotate it before the release"
+    assert item.reason == "Rotate the deploy key on the host"
+
+    put(root, "openspec/changes/a/person/003-rotate-key.md", action <> "\nDone: owner\n")
+    assert [_still_open] = items(root)
+
+    put(
+      root,
+      "openspec/changes/a/person/003-rotate-key.md",
+      action <> "\nDone: 2026-11-07 owner\n"
+    )
+
+    assert items(root) == []
+  end
 end
