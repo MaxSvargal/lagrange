@@ -138,6 +138,7 @@ defmodule Gatehouse.Handback do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
     if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
+    if File.dir?(deps), do: relink(Path.join(dir, "_build"), Path.join(dir, "deps"), deps)
 
     env =
       [{"MIX_DEPS_PATH", if(File.dir?(deps), do: deps)}] ++
@@ -196,6 +197,19 @@ defmodule Gatehouse.Handback do
     case System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true) do
       {_, 0} -> :ok
       _ -> System.cmd("cp", ["-R", from, to], stderr_to_stdout: true)
+    end
+  end
+
+  # Mix links a dependency's `priv/` or `include/` from `_build/<env>/lib/<app>`
+  # by a path relative to the build, into `deps/`. The throwaway worktree has
+  # no `deps/`, so each such link in the clone is pointed at the lane's own.
+  defp relink(build, local_deps, deps) do
+    for link <- Path.wildcard(Path.join(build, "*/lib/*/*")),
+        {:ok, target} <- [:file.read_link(link)],
+        expanded = Path.expand(to_string(target), Path.dirname(link)),
+        String.starts_with?(expanded, local_deps <> "/") do
+      File.rm!(link)
+      File.ln_s!(Path.join(deps, Path.relative_to(expanded, local_deps)), link)
     end
   end
 

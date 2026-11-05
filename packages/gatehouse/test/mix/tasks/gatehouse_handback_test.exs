@@ -120,6 +120,22 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert length(worktrees(ctx.main)) == 2
   end
 
+  test "a dependency's files resolve through the build's relative links", ctx do
+    # Mix links a dependency's `include/` from `_build` with a path relative
+    # to the build, into `deps/`, which the throwaway worktree lacks.
+    File.mkdir_p!(Path.join(ctx.lane, "deps/x/include"))
+    File.write!(Path.join(ctx.lane, "deps/x/include/x.hrl"), "-define(X, 1).\n")
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/x"))
+
+    File.ln_s!(
+      "../../../../deps/x/include",
+      Path.join(ctx.lane, "_build/dev/lib/x/include")
+    )
+
+    assert {:ok, _verdict} =
+             Handback.run(ctx.lane, command: ["test", "-f", "_build/dev/lib/x/include/x.hrl"])
+  end
+
   test "the task's entry raises on a refusal and prints a pass", ctx do
     File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["kept"]))
 
