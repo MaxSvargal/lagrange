@@ -22,8 +22,9 @@
   Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_stop_test.exs test/claude_plugin_test.exs` 13 of 13 and 23 of 23; 0 of 12 before the hook existed. Second oracle: deleting the `stop_hook_active` line fails only S3 at :182.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/stop-on-running-job.sh -- dropped the reduce that removes finished and stopped jobs, so any background start blocks
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_stop_test.exs:149 -- "verification/FR-1104/S2 a job whose completed notification follows lets the stop through"
-- [ ] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`.
+- [x] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`.
   {no-behavior: skill text}
+  Verify: `lagrange-lane-protocol/SKILL.md` gains a "Harness" section with D6's seven rules (134 lines); the plugin's version, which versions its skills, goes from 0.1.0 to 0.2.0. `mix test test/claude_plugin_test.exs test/skills_install_test.exs` 37 of 37, `ops/test/orchestrator_skill_names_test.exs` 8 of 8, `mix docs.rules` exits 0.
 
 ## 5. Lagrange's agent environment
 

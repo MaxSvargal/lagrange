@@ -27,6 +27,10 @@
   blocked once from ending its turn, with the job ids and how to wait
   for or stop them. With `stop_hook_active` set, or no readable
   transcript, the stop passes.
+- `lagrange-lane-protocol` gains a "Harness" section: read before edit,
+  no `sleep`, gates in the foreground with a 10-minute timeout, no turn
+  ended on a running job, background jobs stopped before the hand-back.
+  The plugin's version is 0.2.0.
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new
