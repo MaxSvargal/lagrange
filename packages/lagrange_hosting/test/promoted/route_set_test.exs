@@ -29,6 +29,7 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
 
   alias __MODULE__.FakeAdmin
 
+  alias Lagrange.Hosting.Routing.CaddyClient
   alias Lagrange.Hosting.Routing.CaddyReconciler
 
   # The Caddyfile's own routes, as the adapter emits them: no `@id`. The first
@@ -168,7 +169,7 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
     @tag subject: "Lagrange.Hosting.Routing.CaddyReconciler/routes-older-release-installed-one"
     test "routes an older release installed one per hostname are replaced, not duplicated", ctx do
       legacy = %{
-        "@id" => "axonn-route-old-example-com",
+        "@id" => CaddyClient.route_id("old.example.com"),
         "match" => [%{"host" => ["old.example.com"]}],
         "handle" => [
           %{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => "10.0.9.9:4000"}]}

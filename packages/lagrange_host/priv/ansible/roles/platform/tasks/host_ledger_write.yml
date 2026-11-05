@@ -1,4 +1,4 @@
-- name: The ledger names the host, the contract and each tenant's allocated row and part contracts
+- name: The ledger names the host, the contract and each tenant's allocated row
   ansible.builtin.copy:
     dest: "{{ lagrange_host_ledger }}"
     content: >-

@@ -336,6 +336,46 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-237/S5" do
+    @describetag scenario: "deployment/FR-237/S5"
+
+    @tag subject: "deployment/FR-237/S5"
+    test "the caddy group holds the release of the row naming the runtime-routes part only", %{
+      tmp_dir: root
+    } do
+      hosting = Path.expand("../../lagrange_hosting/priv/ansible/roles", __DIR__)
+      {:ok, parts} = LagrangeHost.Edge.parts([hosting])
+
+      demo =
+        &if(&1["name"] == "demo", do: Map.put(&1, "extensions", ["lagrange_hosting"]), else: &1)
+
+      expression = "{{ lagrange_caddy_writers | join(' ') }}"
+
+      vars =
+        host(root, %{
+          "lagrange_host_allocation" => Enum.map(allocation(), demo),
+          "lagrange_edge_parts" => LagrangeHost.Edge.runtime(parts)
+        })
+
+      assert rendered(root, "platform", expression, vars) == "demo"
+
+      assert rendered(
+               root,
+               "platform",
+               expression,
+               Map.put(vars, "lagrange_host_allocation", allocation())
+             ) ==
+               ""
+
+      alone = %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo"}, %{"name" => "shop"}]
+      }
+
+      assert rendered(root, "platform", expression, alone) == "demo shop"
+    end
+  end
+
   describe "deployment/FR-231/S1" do
     @describetag scenario: "deployment/FR-231/S1"
 

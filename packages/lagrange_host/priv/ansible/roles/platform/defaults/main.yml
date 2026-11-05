@@ -103,6 +103,13 @@ lagrange_caddy_sites: /etc/caddy/sites
 # the roles path their templates are found beside (`<package>/priv/ansible`).
 lagrange_edge_parts: {}
 lagrange_edge_roles_path: "{{ lookup('ansible.builtin.config', 'DEFAULT_ROLES_PATH') }}"
+# The accounts in the caddy group, which reaches the admin socket: the release of each row
+# naming a part with runtime routes (deployment/FR-237), else every product's on its own.
+lagrange_caddy_writers: >-
+  {{ (lagrange_host_allocation | subelements('extensions', skip_missing=True)
+      | selectattr('1', 'in', lagrange_edge_parts | dict2items | selectattr('value.runtime_routes', 'defined') | map(attribute='key') | list)
+      | map(attribute='0.name') | unique | list)
+     if lagrange_host_allocation is defined else lagrange_host_products | map(attribute='name') | list }}
 lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
 lagrange_marker_root: /etc

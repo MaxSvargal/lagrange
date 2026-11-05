@@ -6,6 +6,7 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
   the write is graded by the contract's fake admin; this pins the objects.
   """
   use ExUnit.Case, async: true
+  use ExUnitProperties
 
   alias Lagrange.Hosting.Routing.CaddyClient
 
@@ -59,8 +60,66 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
 
     assert length(set) == 2, "one route per hostname, the first kept"
     assert ids == Enum.uniq(ids)
-    assert Enum.all?(ids, &String.starts_with?(&1, "axonn-route-"))
+    assert Enum.all?(ids, &String.starts_with?(&1, CaddyClient.prefix() <> "route-"))
     assert inspect(hd(set)) =~ "10.0.0.1:4000"
+  end
+
+  describe "deployment/FR-237/S1" do
+    @describetag scenario: "deployment/FR-237/S1"
+
+    defp outside do
+      gen all(
+            name <- string(:alphanumeric, min_length: 1, max_length: 8),
+            id <-
+              member_of([
+                nil,
+                "host-" <> name,
+                "shop-" <> name,
+                "x" <> CaddyClient.prefix() <> name
+              ])
+          ) do
+        route = %{"match" => [%{"host" => [name <> ".example"]}], "terminal" => true}
+        if id, do: Map.put(route, "@id", id), else: route
+      end
+    end
+
+    defp inside do
+      gen all(name <- string(:alphanumeric, min_length: 1, max_length: 8)) do
+        %{"@id" => CaddyClient.prefix() <> name, "handle" => [%{"handler" => "static_response"}]}
+      end
+    end
+
+    defp tagged(gen, tag), do: map(gen, &{tag, &1})
+
+    @tag subject: "deployment/FR-237/S1"
+    property "a write keeps every route and error route outside the namespace, in order" do
+      check all(
+              routes <- list_of(one_of([tagged(outside(), :out), tagged(inside(), :in)])),
+              errors <- list_of(one_of([tagged(outside(), :out), tagged(inside(), :in)])),
+              written <- list_of(member_of(@routes), max_length: 3)
+            ) do
+        kept = for {:out, route} <- routes, do: route
+        kept_errors = for {:out, route} <- errors, do: route
+
+        config = %{
+          "listen" => [":443"],
+          "routes" => Enum.map(routes, &elem(&1, 1)),
+          "errors" => %{"routes" => Enum.map(errors, &elem(&1, 1))}
+        }
+
+        placed = CaddyClient.place(config, written, platform_upstreams: ["127.0.0.1:4000"])
+        {ours, theirs} = Enum.split(placed["routes"], length(placed["routes"]) - length(kept))
+
+        assert theirs == kept
+        assert ours == CaddyClient.route_set(written)
+        assert Enum.all?(ours, &String.starts_with?(&1["@id"], CaddyClient.prefix()))
+        assert Enum.reject(placed["errors"]["routes"], &inside?/1) == kept_errors
+        assert placed["listen"] == [":443"]
+      end
+    end
+
+    defp inside?(%{"@id" => id}), do: String.starts_with?(id, CaddyClient.prefix())
+    defp inside?(_route), do: false
   end
 
   @tag subject: "Lagrange.Hosting.Routing.CaddyClient/empty-source-empty-set"
