@@ -197,6 +197,14 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      spec_check("person files", Gatehouse.OpenSpec.PersonFiles,
+        fix: {:run, "mix gatehouse.needs_person --migrate --write"}
+      ),
+      spec_check("scr status", Gatehouse.OpenSpec.ScrStatus,
+        fix:
+          {:edit,
+           "each SCR printed above: `mix gatehouse.needs_person --migrate --write` for an old status, else fill its `## Decision` lines"}
+      ),
       %Step{
         name: "gates.check",
         run: task("gates.check"),

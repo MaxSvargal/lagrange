@@ -94,6 +94,8 @@ A step not listed is in an earlier table, run whole.
 | cited ids | edit each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows |
 | cited ids lowered | run `mix gatehouse.openspec.cited --write` |
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
+| person files | run `mix gatehouse.needs_person --migrate --write` |
+| scr status | edit each SCR printed above: `mix gatehouse.needs_person --migrate --write` for an old status, else fill its `## Decision` lines |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
