@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: approved
 level: structure
 depends_on: [remove-confusing-names, version-the-public-surface, tell-a-caller-when-its-signal-missed-the-run]
 blast_radius: coupled
