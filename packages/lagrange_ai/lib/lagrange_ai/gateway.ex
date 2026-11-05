@@ -7,6 +7,7 @@ defmodule LagrangeAi.Gateway do
   `config :lagrange_ai, req_options: [plug: LagrangeAi.Fake]` answers from the
   fake instead, as an application's tests do.
   """
+  @moduledoc tier: :public
   require Logger
 
   @receive_timeout 120_000

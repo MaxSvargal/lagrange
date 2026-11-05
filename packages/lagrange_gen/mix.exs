@@ -21,7 +21,7 @@ defmodule LagrangeGen.MixProject do
       ],
       docs: [
         main: "readme",
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         extras: ["README.md", "usage-rules.md"],
         groups_for_modules: groups()
       ]
