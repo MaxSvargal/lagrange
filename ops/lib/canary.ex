@@ -65,8 +65,9 @@ defmodule Ops.Canary do
 
   @doc """
   The prepush report: every product's line, then the step's outcome. A failed
-  product is `{:warned, lines}`, else an unfetched one is `{:skipped, lines}`;
-  `LAGRANGE_CANARY=0` skips it. It fails the gate only with `removed/2`'s
+  product is `{:warned, lines}`, naming each package the pushed range changed
+  with no Breaking entry in its CHANGELOG (`testing/FR-1027`); else an
+  unfetched one is `{:skipped, lines}`; `LAGRANGE_CANARY=0` skips it. It fails the gate only with `removed/2`'s
   refusal, which runs first and under `LAGRANGE_CANARY=0` too.
   """
   @spec report(Path.t(), String.t() | nil) ::
@@ -87,16 +88,20 @@ defmodule Ops.Canary do
         Mix.shell().info([color, "canary: " <> line(result)])
       end
 
-      outcome(results)
+      outcome(results, root)
     end
   end
 
-  defp outcome(results) do
+  defp outcome(results, root) do
     fails = for %{status: :fail} = result <- results, do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
+    missing = if fails == [], do: [], else: missing_breaking(root)
+
+    unless missing == [],
+      do: Mix.shell().info([:yellow, "canary: " <> breaking_line(missing)])
 
     cond do
-      fails != [] -> {:warned, Enum.join(fails ++ skips, "; ")}
+      fails != [] -> {:warned, Enum.join(fails ++ skips ++ breaking(missing), "; ")}
       skips != [] -> {:skipped, Enum.join(skips, "; ")}
       true -> :ok
     end
@@ -161,6 +166,54 @@ defmodule Ops.Canary do
          Enum.map_join(refusals, "\n", &("  " <> &1)) <>
          "\nDrop the dependency in the product first; the push waits for it."}
     end
+  end
+
+  defp breaking([]), do: []
+  defp breaking(missing), do: [breaking_line(missing)]
+
+  defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
+
+  # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
+  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1027`).
+  defp missing_breaking(root) do
+    with base when is_binary(base) <- base(root),
+         {out, 0} <-
+           System.cmd("git", ["diff", "--name-only", base, "HEAD", "--", "packages"], cd: root) do
+      paths = String.split(out, "\n", trim: true)
+
+      for dir <- root |> package_files("HEAD") |> Enum.map(&Path.dirname/1),
+          Enum.any?(paths, &shipped?(&1, dir)),
+          not breaking_added?(root, base, dir),
+          do: Path.basename(dir)
+    else
+      _ -> []
+    end
+  end
+
+  defp shipped?(path, dir),
+    do: path == dir <> "/mix.exs" or String.starts_with?(path, [dir <> "/lib/", dir <> "/priv/"])
+
+  defp breaking_added?(root, base, dir) do
+    args = ["diff", "--unified=1000000", base, "HEAD", "--", dir <> "/CHANGELOG.md"]
+    {diff, 0} = System.cmd("git", args, cd: root)
+
+    diff
+    |> String.split("\n")
+    |> Enum.drop_while(&(not String.starts_with?(&1, "@@")))
+    |> Enum.reduce_while(nil, fn
+      <<mark, "### ", heading::binary>>, _ when mark in [?+, ?\s] ->
+        {:cont, heading}
+
+      <<mark, "## ", _::binary>>, _ when mark in [?+, ?\s] ->
+        {:cont, nil}
+
+      "+" <> line, "Breaking" ->
+        if String.trim(line) == "", do: {:cont, "Breaking"}, else: {:halt, :added}
+
+      _, heading ->
+        {:cont, heading}
+    end)
+    |> Kernel.==(:added)
   end
 
   defp base(root) do
