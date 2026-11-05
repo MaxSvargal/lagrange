@@ -122,6 +122,10 @@ A step not listed is in an earlier table, run whole.
   cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
+- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`):
+  one `mix format` over the staged Elixir files whose working copy equals
+  the staged copy, staged again. A partly staged file is refused, not
+  formatted, with the commands that format and stage it.
 - **`test` is not in `precommit`**: it made commits wait.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step never fails. (unenforced)
