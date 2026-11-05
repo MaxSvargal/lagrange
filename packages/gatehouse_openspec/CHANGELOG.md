@@ -21,6 +21,14 @@
 
 ### Changes
 
+- New checks `Gatehouse.OpenSpec.ChangeFiles` (`verification/FR-1070`) and
+  `Gatehouse.OpenSpec.Consumers` (`verification/FR-058`), and new tasks
+  `gatehouse.openspec.ash_sync` (`verification/FR-074`, `FR-1069`),
+  `.evidence` (`FR-1071`), `.hygiene` (`FR-1072`), `.archive_ready`
+  (`FR-1073`) and `.scenario_skeleton` (`testing/FR-018`), with the
+  settings `consumer_roots:`, `change_files:`, `ash_sync:` and
+  `archive_ready:` (change
+  `move-the-openspec-process-tasks-into-gatehouse-openspec`).
 - `lagrange-orchestrator` runs lane mode only while no `lagrange-loop`
   server is connected and `Mix.Tasks.Lagrange.Loop` does not load;
   otherwise it runs `mix lagrange.loop` locally. Lanes get thin prompts

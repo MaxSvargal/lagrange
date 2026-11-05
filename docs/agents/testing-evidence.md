@@ -38,7 +38,7 @@ then `/<behaviour>`.** The module must be defined in `lib`, `dev`,
 arity (`defp` does not count). A key that is neither a subject nor a scenario
 id is an orphan. (unenforced)
 
-Axonn's `mix openspec.scenario.skeleton <id> [--action Mod.action]` prints a keyed
+`mix gatehouse.openspec.scenario_skeleton <id> [--action Mod.action]` prints a keyed
 test or `Lagrange.Examples` example, that fails with "body not written".
 
 ## Properties over examples

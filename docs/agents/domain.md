@@ -56,7 +56,7 @@ means it was first stated in the capability spec. (unenforced)
 
 ## Restating a declared fact is a defect
 
-Principle III exclusivity: if Axonn's `mix openspec.ash.sync` can derive it, writing it again in
+Principle III exclusivity: if `mix gatehouse.openspec.ash_sync` can derive it, writing it again in
 prose is a defect, not coverage. A scenario asserting a declared constraint is a defect,
 not a test. This applies to skill output as much as to spec text.
 

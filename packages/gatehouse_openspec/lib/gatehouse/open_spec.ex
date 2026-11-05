@@ -34,7 +34,11 @@ defmodule Gatehouse.OpenSpec do
     streams: nil,
     milestones: [],
     freeze: [],
-    tick_requires: []
+    tick_requires: [],
+    consumer_roots: [],
+    change_files: [],
+    ash_sync: [],
+    archive_ready: []
   ]
 
   @impl true
@@ -83,6 +87,15 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `consumer_roots` -- directories, relative to the root, a platform
+    draft's first consumer path may sit under (`verification/FR-058`).
+  * `change_files` -- `extensions:`, `dirs:` and `names:` an open change may
+    hold beyond the defaults (`verification/FR-1070`).
+  * `ash_sync` -- `capabilities:`, a map of Ash domain to capability, and
+    `ceiling:`, the file holding the undescribed-action count
+    (`verification/FR-1069`).
+  * `archive_ready` -- `verify:`, the Mix task `--verify` runs
+    (`verification/FR-1073`).
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -111,6 +124,8 @@ defmodule Gatehouse.OpenSpec do
   def checks do
     [
       Gatehouse.OpenSpec.ChangeShape,
+      Gatehouse.OpenSpec.ChangeFiles,
+      Gatehouse.OpenSpec.Consumers,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
       Gatehouse.OpenSpec.Freeze,

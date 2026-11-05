@@ -20,6 +20,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
+  @opt_out ~r/\{no-behavior:[^}]*[^}\s][^}]*\}/
+  @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
 
   @doc "The `task_ledger` gate step over the project root."
   @spec step() :: Gatehouse.Step.t()
@@ -102,11 +104,65 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       for task <- now,
           task.ticked?,
           not MapSet.member?(ticked, task.key),
-          line <- requires,
-          not Enum.any?(task.notes, &String.starts_with?(&1, line)),
-          do: "#{path}: task #{label(task)} is ticked without a `#{line}` line"
+          message <- missing(task, requires, root),
+          do: "#{path}: #{message}"
 
     kept ++ evidenced
+  end
+
+  @doc """
+  The ticked tasks of a `tasks.md` `body` that lack a note starting with
+  each line of `requires`, or whose note does not read
+  `<path>[:<line>] -- <what>` with a path under `root`, one message each.
+  A task line holding `{no-behavior: <reason>}` needs no note
+  (`verification/FR-1074`).
+  """
+  @spec unnoted(String.t(), [String.t()], Path.t()) :: [String.t()]
+  def unnoted(body, requires, root) when is_binary(body),
+    do:
+      for(
+        task <- parse(body),
+        task.ticked?,
+        message <- missing(task, requires, root),
+        do: message
+      )
+
+  defp missing(_task, [], _root), do: []
+
+  defp missing(task, requires, root) do
+    cond do
+      Regex.match?(@opt_out, task.text) ->
+        []
+
+      String.contains?(task.text, "{no-behavior:") ->
+        [
+          "task #{label(task)} has a `{no-behavior:}` marker with no reason, or one that does not close on its line"
+        ]
+
+      true ->
+        for line <- requires, message <- note_for(task, line, root), do: message
+    end
+  end
+
+  defp note_for(task, line, root) do
+    case for(note <- task.notes, String.starts_with?(note, line), do: note) do
+      [] ->
+        ["task #{label(task)} is ticked without a `#{line}` line"]
+
+      notes ->
+        if Enum.any?(notes, &shaped?(String.replace_prefix(&1, line, ""), root)),
+          do: [],
+          else: [
+            "task #{label(task)} has a `#{line}` note that does not read `<path>[:<line>] -- <what>` with a path in the working tree: #{inspect(hd(notes))}"
+          ]
+    end
+  end
+
+  defp shaped?(rest, root) do
+    case Regex.named_captures(@note, String.trim(rest)) do
+      %{"path" => path} -> File.exists?(Path.join(root, path))
+      nil -> false
+    end
   end
 
   defp current(root, :deleted, _path, name, archived) do

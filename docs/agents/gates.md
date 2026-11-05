@@ -79,6 +79,8 @@ A step not listed is in an earlier table, run whole.
 | Check | Fix |
 |---|---|
 | change shape | edit each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/ |
+| change files | edit each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/ |
+| consumers | edit each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines |
 | openspec validate | edit the change file and line `openspec validate --all` printed above |
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
@@ -94,6 +96,7 @@ A step not listed is in an earlier table, run whole.
 | cited ids | edit each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows |
 | cited ids lowered | run `mix gatehouse.openspec.cited --write` |
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
+| ash sync | run `mix gatehouse.openspec.ash_sync` |
 | gates.check | run `mix gates.check --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
 | bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |

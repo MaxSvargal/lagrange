@@ -26,6 +26,8 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | Check | Finds |
 | --- | --- |
 | `Gatehouse.OpenSpec.ChangeShape` | a directory under `changes/` with no `.openspec.yaml` |
+| `Gatehouse.OpenSpec.ChangeFiles` | a file in an open change that is not a document, a grader or evidence (`change_files:` widens the set) |
+| `Gatehouse.OpenSpec.Consumers` | a draft with no valid `level:`, or a platform draft whose `## Consumers` names fewer than two, or no cost or escape hatch (`consumer_roots:` adds sibling checkouts) |
 | `Gatehouse.OpenSpec.Validity` | a change or spec `openspec validate --all` rejects |
 | `Gatehouse.OpenSpec.Ids` | a requirement id claimed twice |
 | `Gatehouse.OpenSpec.Status` | a change whose `status:` is missing, unknown or contradicts its tasks |
@@ -44,6 +46,11 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
+| `mix gatehouse.openspec.ash_sync [--check] [--capability NAME]` | regenerates each capability's `contract.md` from the project apps' Ash domains (`ash_sync: [capabilities:, ceiling:]`) |
+| `mix gatehouse.openspec.evidence [--check]` | replaces a dated incident paragraph the archive holds with an `Evidence:` line; names unanchored ones and broken links |
+| `mix gatehouse.openspec.hygiene [--check]` | gives each living requirement an id and each scenario an anchor; reports requirements over five normative sentences |
+| `mix gatehouse.openspec.archive_ready CHANGE [--verify]` | exits 1 printing each reason the change cannot be archived (`archive_ready: [verify:]` names the grader) |
+| `mix gatehouse.openspec.scenario_skeleton ID [--action Mod.fun]` | prints a keyed test for a scenario that fails until written |
 | `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
 
 ## Skills for Claude Code and Cursor

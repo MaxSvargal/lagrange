@@ -133,6 +133,12 @@ defmodule Ops.Gates do
           {:edit,
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
+      change_files(),
+      spec_check("consumers", Gatehouse.OpenSpec.Consumers,
+        fix:
+          {:edit,
+           "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
+      ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
@@ -197,6 +203,7 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      ash_sync(),
       %Step{
         name: "gates.check",
         run: task("gates.check"),
@@ -240,6 +247,46 @@ defmodule Ops.Gates do
               {:warned, text}
           end
         end
+    }
+  end
+
+  # Reports, not blocks, until a person commits the sidecars of
+  # move-the-openspec-process-tasks-into-gatehouse-openspec's
+  # patches/ash-sync-first-write.patch.
+  defp ash_sync do
+    %Step{
+      name: "ash sync",
+      fix: {:run, "mix gatehouse.openspec.ash_sync"},
+      run: fn _argv ->
+        try do
+          Mix.Task.run("gatehouse.openspec.ash_sync", ["--check"])
+        rescue
+          error in Mix.Error ->
+            Mix.shell().info([:yellow, "ash sync: reported\n", error.message])
+            {:warned, error.message}
+        end
+      end
+    }
+  end
+
+  # Reports, not blocks, until the change_files: setting of
+  # move-the-openspec-process-tasks-into-gatehouse-openspec SCR-001 lands.
+  defp change_files do
+    %Step{
+      name: "change files",
+      fix:
+        {:edit,
+         "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"},
+      run: fn _argv ->
+        case Gatehouse.Gates.run_check(Gatehouse.OpenSpec.ChangeFiles, Gatehouse.Config.root()) do
+          {_, ""} ->
+            :ok
+
+          {_, text} ->
+            Mix.shell().info([:yellow, "change files: reported\n", text])
+            {:warned, text}
+        end
+      end
     }
   end
 

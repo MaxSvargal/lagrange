@@ -1,0 +1,130 @@
+defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
+  # protects: verification/FR-1073
+  use ExUnit.Case, async: false
+  # Sync: node_cwd -- the task finds its root from the working directory.
+
+  import ExUnit.CaptureIO
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.ArchiveReady
+
+  @moduletag :tmp_dir
+
+  @living """
+  # orders
+
+  ## Requirements
+
+  ### Requirement: `fixture-orders/FR-001` - an order settles
+
+  The order SHALL settle.
+  """
+
+  setup %{tmp_dir: root} do
+    cwd = File.cwd!()
+    File.cd!(root)
+    on_exit(fn -> File.cd!(cwd) end)
+
+    config(root, validate: ["true"], tick_requires: ["Fault-injection:"])
+    put(root, "openspec/specs/orders/spec.md", @living)
+    put(root, "lib/orders.ex", "")
+    :ok
+  end
+
+  defp delta(verb, title),
+    do: "## #{verb} Requirements\n\n### Requirement: #{title}\n\nThe order SHALL settle.\n"
+
+  defp ticked,
+    do: "## 1. Work\n\n- [x] 1.1 Settle\n  Fault-injection: lib/orders.ex -- dropped the guard\n"
+
+  defp task(argv), do: capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.ArchiveReady.run(argv) end)
+
+  @tag scenario: "verification/FR-1073/S1"
+  test "a change with every task ticked with its notes, that validates and modifies a held title, is ready",
+       %{tmp_dir: root} do
+    change(root, "settle-orders", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => delta("MODIFIED", "`fixture-orders/FR-001` - An Order Settles")
+    })
+
+    assert task(["settle-orders"]) =~ "settle-orders: ready to archive"
+  end
+
+  @tag scenario: "verification/FR-1073/S2"
+  test "a modified title another unarchived change adds names that change to archive first", %{
+    tmp_dir: root
+  } do
+    change(root, "a", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => delta("ADDED", "`fixture-orders/FR-002` - an order ships")
+    })
+
+    change(root, "b", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => delta("MODIFIED", "`fixture-orders/FR-002` - an order ships")
+    })
+
+    error = assert_raise Mix.Error, fn -> task(["b"]) end
+
+    assert error.message =~
+             ~s(MODIFIED "`fixture-orders/FR-002` - an order ships" is added by a: archive that change first)
+
+    assert ArchiveReady.reasons(root, "a") == []
+  end
+
+  @tag scenario: "verification/FR-1073/S3"
+  test "--verify with no grader set fails saying so", %{tmp_dir: root} do
+    change(root, "settle-orders", %{"tasks.md" => ticked()})
+
+    error = assert_raise Mix.Error, fn -> task(["settle-orders", "--verify"]) end
+    assert error.message =~ "no grader is set"
+  end
+
+  test "each other reason is printed", %{tmp_dir: root} do
+    config(root, validate: ["false"], tick_requires: ["Fault-injection:"])
+
+    change(root, "settle-orders", %{
+      "tasks.md" => "- [x] 1.1 Settle\n- [ ] 1.2 Ship\n",
+      "specs/orders/spec.md" =>
+        delta("ADDED", "`fixture-orders/FR-001` - an order settles") <>
+          "\n" <> delta("REMOVED", "`fixture-orders/FR-009` - gone"),
+      "scr/001-x.md" => "# SCR-001\n\n## Proposed replacement\n"
+    })
+
+    reasons = ArchiveReady.reasons(root, "settle-orders")
+
+    assert "1 of 2 tasks in tasks.md are not ticked" in reasons
+    assert Enum.any?(reasons, &(&1 =~ "does not validate strictly"))
+
+    assert ~s(ADDED "`fixture-orders/FR-001` - an order settles" is already in the living orders spec) in reasons
+
+    assert ~s(REMOVED "`fixture-orders/FR-009` - gone" is not in the living orders spec) in reasons
+    assert "SCR 001-x.md is undecided" in reasons
+    assert "tasks.md: task 1.1 is ticked without a `Fault-injection:` line" in reasons
+  end
+
+  test "the schema's tracked file holds the tasks", %{tmp_dir: root} do
+    put(
+      root,
+      "openspec/schemas/plain/schema.yaml",
+      "name: plain\napply:\n  tracks: checklist.md\n"
+    )
+
+    change(root, "settle-orders", %{
+      "checklist.md" => ticked(),
+      "tasks.md" => "- [ ] 1.1 Never read\n"
+    })
+
+    put(root, "openspec/changes/settle-orders/.openspec.yaml", "status: draft\nschema: plain\n")
+
+    assert ArchiveReady.reasons(root, "settle-orders") == []
+  end
+
+  test "--verify runs the set grader with the change id", %{tmp_dir: root} do
+    config(root, validate: ["true"], archive_ready: [verify: "no.such.task"])
+    change(root, "settle-orders", %{"tasks.md" => ticked()})
+
+    assert [reason] = ArchiveReady.reasons(root, "settle-orders", verify: true)
+    assert reason =~ "mix no.such.task settle-orders exited 1"
+  end
+end

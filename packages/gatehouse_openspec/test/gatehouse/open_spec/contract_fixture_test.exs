@@ -12,7 +12,10 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
     for file <- files do
-      refute File.read!(file) =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
+      # verification/FR-058 itself names the `packages/<name>/lib` path a draft may not cite.
+      text = String.replace(File.read!(file), ~r/^  @package_lib .*$/m, "")
+
+      refute text =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
              file
     end
 
@@ -26,10 +29,11 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
         |> List.last()
       )
 
-    assert Enum.map(deps, &List.last/1) -- ["boundary", "ex_doc", "igniter", "stream_data"] == [
-             "gatehouse",
-             "yaml_elixir"
-           ]
+    assert Enum.map(deps, &List.last/1) -- ["ash", "boundary", "ex_doc", "igniter", "stream_data"] ==
+             [
+               "gatehouse",
+               "yaml_elixir"
+             ]
   end
 
   test "an unlinked scenario is found in a fixture project", %{tmp_dir: root} do

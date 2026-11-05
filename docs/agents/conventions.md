@@ -168,7 +168,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   | `hosting-routing` | `Lagrange.Hosting.Routing` | DomainRegistration, ProjectLabel, CrawlerFile, AuthorizationRecord: labels, the certificate gate and the proxy route set |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
-  alone (Axonn's `mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
+  alone (`mix gatehouse.openspec.ash_sync` sees only `ash_domains`): `deployment`,
   `admin-console` (`packages/lagrange_admin_kit`), `web-shell` and `agents`
   (`Lagrange.Deliverables`).
 
