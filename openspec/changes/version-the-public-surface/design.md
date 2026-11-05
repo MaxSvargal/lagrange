@@ -108,3 +108,14 @@ None that change what gets built.
   that package's entry points; tagging them then adds their task rows.
 - Event and task rows have no deprecation attribute, so under FR-101 only
   an upgrader's `covers:` opens their window.
+- The dry run's impact (FR-100) is `LagrangeGen.UpgradeImpact`: rows the
+  packages' snapshots drop between the ref the product was last upgraded
+  from and the target, kept when a product file (`mix.exs` and
+  `lib`, `test`, `config`, `priv` under the root and each umbrella app)
+  names them by text. A module by its full name, a function by
+  `Module.name`, a callback by its module and a `def` of its name, an event
+  by its list, a task by its name, a DSL row by its extension and its last
+  word. No compile: an alias hides a name, which the gate's own `### Breaking`
+  entry still tells the owner about. `covers:` is read from every package's
+  upgrader at the target ref. The step is left out when nothing is listed,
+  so a bump with no impact prints as before.

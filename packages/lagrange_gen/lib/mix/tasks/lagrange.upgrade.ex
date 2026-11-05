@@ -31,8 +31,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `git:` URL, so a ref that exists only in that checkout works; a `LAGRANGE_PATH`
   ref must be on one of its branches. The task runs from the pinned framework, so
   a fix to it applies only after the pin has moved past that fix once.
-  `--dry-run` writes nothing: it prints the pin's diff, the upgraders it would
-  run and the message. `--json` prints the steps and their results as JSON, a failed
+  `--dry-run` writes nothing: it prints the pin's diff, each row the packages'
+  `api.snapshot` files drop between the refs that a product file names, with
+  those files and whether an upgrader's `covers:` lists it (`platform/FR-100`),
+  the upgraders it would run and the message. `--json` prints the steps and their results as JSON, a failed
   step with the output it would otherwise have printed.
 
   ```bash
@@ -44,7 +46,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   use Mix.Task
 
-  alias LagrangeGen.RestatedDeps
+  alias LagrangeGen.{RestatedDeps, UpgradeImpact}
 
   @message "tmp/lagrange_upgrade_message.txt"
   @width 68
@@ -196,9 +198,56 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         diff: ~s|- ref: "#{old}"\n+ ref: "#{new}"|
       }
     ] ++
+      impact(from, new) ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook() ++ skills(), do: %{step: task, result: "planned"}) ++
       [%{step: "message", path: @message, result: "planned", message: message(from, new)}]
+  end
+
+  defp impact(from, new) do
+    packages = Enum.uniq(packages(from) ++ packages(new))
+
+    dropped =
+      for package <- packages, row <- snapshot(from, package) -- snapshot(new, package), do: row
+
+    upgraders =
+      for package <- packages,
+          {:ok, source} <- [
+            git(["show", "#{new}:packages/#{package}/lib/mix/tasks/#{package}.upgrade.ex"])
+          ],
+          do: source
+
+    roots = ["." | Map.values(Mix.Project.apps_paths() || %{})]
+
+    case UpgradeImpact.rows(dropped, upgraders, roots) do
+      [] ->
+        []
+
+      rows ->
+        [
+          %{
+            step: "impact",
+            result: "planned",
+            rows: rows,
+            output: Enum.map_join(rows, "\n", &describe/1)
+          }
+        ]
+    end
+  end
+
+  defp snapshot(ref, package) do
+    case git(["show", "#{ref}:packages/#{package}/api.snapshot"]) do
+      {:ok, text} ->
+        for row <- String.split(text, "\n"), row != "", not String.starts_with?(row, "#"), do: row
+
+      :error ->
+        []
+    end
+  end
+
+  defp describe(%{row: row, files: files, covered: covered}) do
+    "`#{row}` in #{Enum.join(files, ", ")}: " <>
+      if(covered, do: "an upgrader covers it", else: "no upgrader covers it")
   end
 
   defp restated(new) do

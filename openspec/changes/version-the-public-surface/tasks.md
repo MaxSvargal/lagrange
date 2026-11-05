@@ -11,7 +11,10 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- dropped `covered(package_root)` from the window's allowed rows
   Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a row an upgrader covers may go"
   Reading the real upgraders: ops/test/upgrader_covers_test.exs.
-- [ ] 2.2 Add `--dry-run`; verify `platform/FR-100/S1`; oracle: on Reelsberry from a real earlier pin, the listed rows match what the last upgrade changed.
+- [x] 2.2 Add `--dry-run`; verify `platform/FR-100/S1`; oracle: on Reelsberry from a real earlier pin, the listed rows match what the last upgrade changed.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- diffed the new ref's snapshot against itself in `impact/2`, so no row drops
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_dry_run_test.exs -- "a dry run names a dropped function, the two files calling it and no upgrader"
+  Oracle, read only: Reelsberry's last pin bump `d44c8ec` (29ab4a74 to de1debdb) drops one row, `module LagrangeHost.DockerDisk`; `UpgradeImpact.rows/3` over Reelsberry at `d44c8ec^` (root and `apps/*`) lists nothing, and that bump changed no source file, only `mix.exs`, `mix.lock`, `.gatehouse.exs` and Ansible files. The bump before it (`bd6ef7e`) drops no row. Neither bump exercises a listed row; the fixture test does.
 
 ## 3. Wildcard
 
