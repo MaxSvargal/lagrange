@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
   for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
@@ -233,6 +233,20 @@ defmodule Gatehouse.Steps do
         fix:
           {:edit,
            "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
+    }
+  end
+
+  def step(:doc_links) do
+    %Step{
+      name: "doc_links",
+      checks:
+        "every relative link and anchor in the agent docs resolves (`verification/FR-1081`)",
+      command: "gatehouse.step doc_links",
+      scope: "doc_links",
+      check: Gatehouse.DocLinks,
+      run: fn argv -> Gatehouse.DocLinks.run(Gatehouse.Config.root(), argv) end,
+      after: [],
+      fix: {:edit, "each file:line above: retarget the link, or drop the sentence"}
     }
   end
 

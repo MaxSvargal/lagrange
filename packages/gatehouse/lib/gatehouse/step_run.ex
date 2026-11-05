@@ -17,7 +17,10 @@ defmodule Gatehouse.StepRun do
           blocks: boolean()
         }
 
-  @doc "Runs the step `argv` names (`<name> [--format text|json]`) and returns the exit status."
+  @doc """
+  Runs the step `argv` names (`<name> [--format text|json] [--all]`) and returns the exit
+  status. A step that reads a check's findings reads the whole tree, so `--all` only says so.
+  """
   @spec main([String.t()], Path.t()) :: 0 | 1
   def main(argv, root \\ Config.root()) do
     {name, format} = parse(argv)
@@ -35,14 +38,17 @@ defmodule Gatehouse.StepRun do
   end
 
   defp parse(argv) do
-    case OptionParser.parse!(argv, strict: [format: :string]) do
-      {opts, [name]} when opts == [] or opts in [[format: "text"], [format: "json"]] ->
-        {name, Keyword.get(opts, :format, "text")}
+    case OptionParser.parse!(argv, strict: [format: :string, all: :boolean]) do
+      {opts, [name]} ->
+        format = Keyword.get(opts, :format, "text")
+        if format in ["text", "json"], do: {name, format}, else: usage()
 
       _other ->
-        Mix.raise("usage: mix gatehouse.step NAME [--format text|json]")
+        usage()
     end
   end
+
+  defp usage, do: Mix.raise("usage: mix gatehouse.step NAME [--format text|json] [--all]")
 
   defp all_steps(config) do
     config
