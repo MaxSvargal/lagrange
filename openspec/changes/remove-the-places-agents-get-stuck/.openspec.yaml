@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: approved
 level: process
 depends_on: [hand-back-a-lane-after-a-trial-merge, keep-agent-hooks-on-their-own-checkout, give-each-loop-role-a-versioned-skill]
 blast_radius: contained

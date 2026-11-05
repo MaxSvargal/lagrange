@@ -72,3 +72,9 @@ MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merg
 | `catch-on-commit-what-the-push-catches` | none under the declared tree | 478 |
 
 Lagrange's `.gatehouse.exs` declares no `brief:` section, so `mix gatehouse.brief --change` there stops naming the missing section. The figures come from `Gatehouse.Brief.Change.text/2` with a throwaway declaration: one `:l2` context per top-level module of `packages/gatehouse/lib/gatehouse`, the namespace `Gatehouse` as `:l3`. The precommit step list is most of each context's bytes.
+
+## From the coding loop design (`run-a-change-through-a-coding-loop`)
+
+### Fresh-session ramp-up ("why batch tasks")
+
+MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit, counted up to each session's first edit tool call: a median of 11.0 minutes (quartiles 6.7-14.0), 98K tokens of context growth past the shared 52K prefix (quartiles 75K-115K), and 10.6 KB of rules read through tool calls (quartiles 6.7-17.9 KB). The first tool call comes after a median of 3 seconds. Full record: `2026.md`.

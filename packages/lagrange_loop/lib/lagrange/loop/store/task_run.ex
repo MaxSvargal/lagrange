@@ -1,0 +1,114 @@
+defmodule Lagrange.Loop.Store.TaskRun do
+  @moduledoc """
+  The run of one task (`coding-loop/FR-002`); its state moves through the
+  state machine below, and a parked run holds its ask (`coding-loop/FR-005`).
+  """
+  @moduledoc tier: :internal
+  use Ash.Resource,
+    domain: Lagrange.Loop.Store,
+    data_layer: AshPostgres.DataLayer,
+    extensions: [AshStateMachine]
+
+  postgres do
+    table("task_runs")
+    repo(Lagrange.Loop.Repo)
+  end
+
+  state_machine do
+    initial_states([:running])
+    default_initial_state(:running)
+
+    transitions do
+      transition(:park, from: :running, to: :waiting)
+      transition(:resume, from: :waiting, to: :running)
+      transition(:converge, from: :running, to: :converged)
+      transition(:stall, from: :running, to: :stalled)
+      transition(:refuse, from: :running, to: :refused)
+      transition(:fault, from: [:running, :waiting], to: :failed)
+    end
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      description("Every task run on the machine.")
+    end
+
+    create :start do
+      description("Starts the run of one task.")
+      accept([:loop_id, :repo_root, :change, :task, :branch, :session_id, :model, :radius])
+    end
+
+    update :park do
+      description("Parks the task on an ask a person answers.")
+      accept([:ask, :ref, :session_id])
+      change(transition_state(:waiting))
+      require_atomic?(false)
+    end
+
+    update :resume do
+      description("Resumes a parked task with a person's answer.")
+      change(transition_state(:running))
+      require_atomic?(false)
+    end
+
+    update :converge do
+      description("Closes the task: its check passed and its commit is on the branch.")
+      accept([:session_id])
+      change(transition_state(:converged))
+      require_atomic?(false)
+    end
+
+    update :stall do
+      description("Ends the task as stalled.")
+      accept([:ask])
+      change(transition_state(:stalled))
+      require_atomic?(false)
+    end
+
+    update :refuse do
+      description("Ends the task as refused for gaming.")
+      accept([:ask])
+      change(transition_state(:refused))
+      require_atomic?(false)
+    end
+
+    update :fault do
+      description("Ends the task on a harness fault.")
+      accept([:ask])
+      change(transition_state(:failed))
+      require_atomic?(false)
+    end
+
+    read :in_repo do
+      description("The task runs of one repository whose id starts with `prefix`, oldest first.")
+      argument(:repo_root, :string, allow_nil?: false)
+      argument(:prefix, :string, constraints: [match: ~r/^[0-9a-f-]*$/])
+      filter(expr(repo_root == ^arg(:repo_root)))
+      filter(expr(is_nil(^arg(:prefix)) or fragment("?::text LIKE ? || '%'", id, ^arg(:prefix))))
+      prepare(build(sort: [inserted_at: :asc]))
+    end
+
+    read :of_loop do
+      description("The task runs of one loop, oldest first.")
+      argument(:loop_id, :uuid, allow_nil?: false)
+      filter(expr(loop_id == ^arg(:loop_id)))
+      prepare(build(sort: [inserted_at: :asc]))
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:loop_id, :uuid, allow_nil?: false, public?: true)
+    attribute(:repo_root, :string, allow_nil?: false, public?: true)
+    attribute(:change, :string, allow_nil?: false, public?: true)
+    attribute(:task, :string, allow_nil?: false, public?: true)
+    attribute(:branch, :string, allow_nil?: false, public?: true)
+    attribute(:session_id, :string, public?: true)
+    attribute(:model, :string, public?: true)
+    attribute(:radius, :atom, public?: true)
+    attribute(:ask, :string, public?: true)
+    attribute(:ref, :string, public?: true)
+    create_timestamp(:inserted_at)
+  end
+end
