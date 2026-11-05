@@ -1,5 +1,7 @@
 # SCR-001: model-access/FR-070/S3 names an app that cannot run its test
 
+Recommended: accept: `model-access/FR-070/S3` names `lagrange_model_access` as its app, where the test can run.
+
 ## Trigger
 
 Signature: contradiction

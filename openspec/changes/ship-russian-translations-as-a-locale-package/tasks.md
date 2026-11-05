@@ -10,8 +10,10 @@
 
 - [ ] 2.1 (attended) Create the `lagrange_locale_ru` repository from the current `ru` catalogues of web kit, kernel, billing and hosting and the Russian examples of `reader.progress.md`; run the locale check.
   Deferred until 1.1 to 1.3 land: it is a new repository a person creates.
+  Recommended: create the lagrange_locale_ru repository now, from the current catalogues, before task 3.1 deletes them here.
 - [ ] 2.2 (attended) Add the dependency and `locales:` to RESHER, Axonn and Reelsberry.
   Deferred: product repositories.
+  Recommended: add the dependency in each product once 2.1's repository has a tagged release.
 
 ## 3. Leave
 

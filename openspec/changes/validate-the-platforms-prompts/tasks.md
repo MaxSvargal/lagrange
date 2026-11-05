@@ -10,7 +10,8 @@
 - [ ] 2.2 Reword `schemas/lagrange/schema.yaml` lines 5, 59, 169 and 251 and `templates/contract.yaml` lines 3 and 71 so they name what Lagrange ships (`mix openspec.check`, `mix gatehouse.openspec.*`) and drop the exit codes no Lagrange code returns, or attribute them to the product that ships them; `mix gatehouse.prompt_names` passes on both.
 - [ ] 2.3 Decide `LagrangeAi.Knowledge`: delete it (no caller outside its tests) or give it a tenant attribute through Ash; record the decision here.
 - [ ] 2.4 Frame and escape passages in `lagrange_ai/priv/templates/chat/chat.ex` `system/2` and `Knowledge.system/2` (design D2), unless 2.3 deletes Knowledge; verify `platform/FR-214/S1` and `S2`; oracle: framing without escaping passes S2 and fails S1.
-- [ ] 2.5 (attended) A person adds the `prompt_names` step to `precommit` in `.gatehouse.exs`.
+- [ ] 2.5 After 2.1 and 2.2, add a `prompt_names` step running `mix gatehouse.prompt_names` to `Ops.Gates.checks/0` in `ops/lib/gates.ex`, so `mix precommit` runs it; verify `mix precommit` passes on `main`.
+  Reworded 2026-11-05: Lagrange's `.gatehouse.exs` sets `gates: Ops.Gates`, so the precommit list comes from `Ops.Gates.list(:precommit)` and a step entry in the settings file has no effect; no person edit is needed.
 
 ## 3. Smaller corrections
 
