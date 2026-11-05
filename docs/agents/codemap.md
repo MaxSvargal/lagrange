@@ -24,7 +24,7 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `lagrange_host` | library | Host provisioning and release tooling a product runs from its own data: Ansible roles, release scripts and mix host tasks. |
 | `lagrange_hosting` | framework | Lagrange app hosting: environments, deployments, BEAM sandboxes, publish pipeline, per-app stores and payments, AI gateway and custom domains. |
 | `lagrange_kernel` | platform | The Lagrange kernel: accounts, tenancy, metering, operators, passkeys, mail, webhooks and the product DSL. |
-| `lagrange_loop` |  | Runs a product's OpenSpec change through a coding loop: a worktree per change, a run per task, the agent CLI as coder and the product's gate as grader. |
+| `lagrange_loop` | library | Runs a product's OpenSpec change through a coding loop: a worktree per change, a run per task, the agent CLI as coder and the product's gate as grader. |
 | `lagrange_model_access` | framework | Lagrange model access: the model CLI and driver, tiers, pins, providers, tenant keys and consumption. |
 | `lagrange_observability` | framework | Lagrange observability: telemetry from declarations, metrics, rollups, alert rules, the Ash tracer, health sweep and funnel events. |
 | `lagrange_payments` | library | Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment. |
@@ -36,6 +36,29 @@ a Mix project; the root `mix.exs` path-depends on all and runs the gates.
 | `lagrange_test_kit_web` | framework | The web test kits of a Lagrange product: journeys, derived surface suites and signed-out route examples. |
 | `lagrange_web_kit` | framework | The web framework a Lagrange product mounts: studio shell, sign-in, organizations, plugs and live hooks, downloads and the passkey ceremony JS. |
 | `live_optimistic` | library | Draws a LiveView press at once and settles it on the server's reply, with no client store. |
+
+| Context | Path | Layer | What |
+|---|---|---|---|
+| `Accounts` | `packages/lagrange_kernel/lib/lagrange/accounts` | l1 | The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`). |
+| `Assets` | `packages/lagrange_storage/lib/lagrange/assets` | l1 | What a project holds that is not code (`assets/FR-001` through `assets/FR-008`). |
+| `Billing` | `packages/lagrange_billing/lib/lagrange/billing` | l1 | Plans, the tenant's subscription, credit packs and the period's standing. |
+| `Deliverables` | `packages/lagrange_engine/lib/lagrange/deliverables` | l2 | A product's declaration of which artifacts a flow hands to a person, and how each file is named (`agents/FR-489`): |
+| `Engine` | `packages/lagrange_engine/lib/lagrange/engine` | l2 | Threads, runs and their stages -- the durable record of agent execution. |
+| `Http` | `packages/lagrange_kernel/lib/lagrange/http` | l1 | The one way the platform calls an outside service (`agents/FR-318`): the body is capped, the wait is capped, nothing is retried, and a failure names its kind. |
+| `Lagrange` | `packages/lagrange_billing/lib/lagrange`, `packages/lagrange_engine/lib/lagrange`, `packages/lagrange_hosting/lib/lagrange`, `packages/lagrange_kernel/lib/lagrange`, `packages/lagrange_loop/lib/lagrange`, `packages/lagrange_model_access/lib/lagrange`, `packages/lagrange_observability/lib/lagrange`, `packages/lagrange_resource/lib/lagrange`, `packages/lagrange_storage/lib/lagrange` | l1 |  |
+| `Mailer` | `packages/lagrange_kernel/lib/lagrange/mailer` | l1 | The platform's Swoosh mailer. |
+| `Metering` | `packages/lagrange_kernel/lib/lagrange/metering` | l1 | The authoritative account of what was consumed, what it cost, and on whose behalf. |
+| `ModelAccess` | `packages/lagrange_model_access/lib/lagrange/model_access` | l2 | How the platform reaches a model provider, and on whose credential. |
+| `Observability` | `packages/lagrange_observability/lib/lagrange/observability` | l2 | Telemetry derived from declarations (`observability/FR-001`..`FR-008`): the span door, the metric list, the alert rules and the funnel rows. |
+| `Operators` | `packages/lagrange_kernel/lib/lagrange/operators` | l1 | Platform staff: the people who sign in to the admin app. |
+| `Outbox` | `packages/lagrange_kernel/lib/lagrange/outbox` | l1 | The transactional outbox of declared side effects (`platform/FR-021`): one run per effect and key, recorded with its job in the caller's transaction, the worker that attempts it, and the operator's retry and discard. |
+| `Passkeys` | `packages/lagrange_kernel/lib/lagrange/passkeys` | l1 | WebAuthn ceremonies for both identities (`accounts/FR-030`, `operators/FR-014`): the relying party, the options a browser is handed, and the verification of what it answers. |
+| `Product` | `packages/lagrange_kernel/lib/lagrange/product` | l1 | The declaration a product makes of the facts the platform serves it by (`platform/FR-035`). |
+| `Storage` | `packages/lagrange_storage/lib/lagrange/storage` | l1 |  |
+| `Tenancy` | `packages/lagrange_kernel/lib/lagrange/tenancy` | l1 | Tenant identity and isolation — the contract every other platform feature builds on. |
+| `Tracing` | `packages/lagrange_engine/lib/lagrange/tracing` | l2 | Where tracing is turned on, and the only module that knows whether it is. |
+| `Verification` | `packages/lagrange_kernel/lib/lagrange/verification`, `packages/lagrange_resource/lib/lagrange/verification` | l1 | Violations of declared checks recorded in production (`verification/FR-005`). |
+| `Webhooks` | `packages/lagrange_kernel/lib/lagrange/webhooks` | l1 | Signed outbound webhooks and verified inbound ones (`webhooks/FR-001` to `webhooks/FR-004`): a tenant's endpoints, one delivery per event and endpoint, and the receipt that makes an inbound event process once. |
 <!-- codemap:end -->
 
 Spec ids (2026-11-05, `specify-the-core-before-more-tooling` 3.3): `lagrange_site` and `lagrange_browser` guard egress under a caller's destination policy, so they get requirement ids later, not an exemption.
