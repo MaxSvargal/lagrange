@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1063/S1
+    test: test/canary_cache_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1063/S2
+    test: test/canary_cache_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1064/S1
+    test: test/canary_removed_package_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1064/S2
+    test: test/canary_removed_package_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1065/S1
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1066/S1
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1066/S2
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1066/S3
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1057/S1
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1058/S1
+    test: test/prepare_worktree_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1059/S1
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1059/S2
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec
