@@ -2,7 +2,7 @@
 
 Upstream repository: `ash-project/igniter`
 Kind: bug
-Status: draft for the owner to post. Not posted.
+Status: posted 2026-11-05 as https://github.com/ash-project/igniter/issues/416.
 Owned by: `tell-a-caller-when-its-signal-missed-the-run`, task 2.4.
 
 ## Title
