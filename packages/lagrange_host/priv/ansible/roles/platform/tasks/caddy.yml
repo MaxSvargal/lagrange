@@ -185,6 +185,9 @@
     path: "{{ lagrange_caddy_autosave }}"
     state: absent
 
+- name: The edge read-back, which the drift timer runs too
+  ansible.builtin.import_tasks: caddy_drift.yml
+
 - name: Listeners on Caddy's default TCP admin port
   ansible.builtin.command: ss -tlnH 'sport = :2019'
   register: lagrange_caddy_admin_port
