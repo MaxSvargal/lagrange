@@ -135,7 +135,6 @@ defmodule Gatehouse.OpenSpec.PersonMigration.Tasks do
   defp slug(text) do
     text
     |> String.downcase()
-    |> String.replace(~r/`[^`]*`/, "")
     |> String.replace(~r/[^a-z0-9]+/, " ")
     |> String.split()
     |> Enum.take(6)

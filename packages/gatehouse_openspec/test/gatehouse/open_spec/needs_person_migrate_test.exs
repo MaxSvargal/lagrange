@@ -75,7 +75,7 @@ defmodule Gatehouse.OpenSpec.NeedsPersonMigrateTest do
 
   - [x] 4.1 Land the brief
     Needs-person: apply `patches/gatehouse-brief.patch`
-  - [ ] 4.2 (attended) Sign the CLI in on the host
+  - [ ] 4.2 (attended) Sign the `gh` CLI in on the host
   """
 
   defp tree(root) do
@@ -163,9 +163,9 @@ defmodule Gatehouse.OpenSpec.NeedsPersonMigrateTest do
              "- [x] 4.1 Land the brief\n  {person: person/001-gatehouse-brief.patch}\n"
 
     assert read(root, "tasks.md") =~
-             "- [ ] 4.2 {person: person/002-sign-the-cli-in-on-the.md} Sign the CLI in on the host"
+             "- [ ] 4.2 {person: person/002-sign-the-gh-cli-in-on.md} Sign the `gh` CLI in on the host"
 
-    assert read(root, "person/002-sign-the-cli-in-on-the.md") =~ "Recommended: none\n"
+    assert read(root, "person/002-sign-the-gh-cli-in-on.md") =~ "Recommended: none\n"
 
     {named, _} =
       System.cmd("git", ["grep", "-l", "patches/gatehouse-brief.patch", "--", @dir], cd: root)
@@ -194,9 +194,9 @@ defmodule Gatehouse.OpenSpec.NeedsPersonMigrateTest do
     assert dry =~
              "move #{@dir}/patches/gatehouse-brief.patch -> #{@dir}/person/001-gatehouse-brief.patch"
 
-    assert dry =~ "write the person action: #{@dir}/person/002-sign-the-cli-in-on-the.md"
+    assert dry =~ "write the person action: #{@dir}/person/002-sign-the-gh-cli-in-on.md"
     assert dry =~ "needs a person: #{@dir}/scr/004-anonymous.md"
-    assert dry =~ "needs a recommendation: #{@dir}/person/002-sign-the-cli-in-on-the.md"
+    assert dry =~ "needs a recommendation: #{@dir}/person/002-sign-the-gh-cli-in-on.md"
 
     migrate(root)
     assert status(root) == ""
