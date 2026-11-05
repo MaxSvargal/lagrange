@@ -109,21 +109,15 @@ A step not listed is in an earlier table, run whole.
 
 - **`precommit` checks the product, on every commit.** Each step is cheap on
   a warm `_build` and guards a defect in the diff.
-- **One run reports every failure, each with its fix**
-  (`verification/FR-044`): a failed step does not stop the run, a step whose
-  prerequisite failed is skipped by name, and the run ends with a table of
-  steps, results, seconds and fixes. A message names the file and line to
-  edit (`verification/FR-045`).
+- **One run reports every failure, each with its fix** (`verification/FR-044`,
+  `FR-045`; Gatehouse's usage rules).
 - **`mix fix` runs the mechanical fixes**: `precommit`'s steps, then each
   failed step's `run` fix, printing the ones that need a person; raising a
   ceiling never is one. `--dry-run` prints the commands.
   (unenforced)
-- **Steps marked `diff` are scoped to the diff** (a step's `paths:` globs,
-  or `Ops.DiffScope` for a step that reads content or narrows its argv;
-  `Gatehouse.ChangedFiles`), whole when it cannot be read. `prepush` runs
-  every step whole and skips a step that passed on the same tree or one its
-  scope ignores the differences of (`verification/FR-069`,
-  `_build/prepush.passed`).
+- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope` for one that
+  reads content or narrows its argv; `verification/FR-069`), whole when it
+  cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **`test` is not in `precommit`**: it made each commit wait minutes.
@@ -134,73 +128,40 @@ A step not listed is in an earlier table, run whole.
 
 ### Ratchets
 
-- **A ceiling only reports** (`testing/FR-059`): every ceiling or baseline
-  overflow prints a `reported:` finding and the step exits 0; a reviewer
-  decides. Rules (a source read, a framework subject, a forbidden domain
-  edge) still block.
+- **A ceiling only reports** (`testing/FR-059`): an overflow prints a
+  `reported:` finding and the step exits 0; a reviewer decides. Rules (a
+  source read, a framework subject, a forbidden domain edge) still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
-  `FR-051`): `.gitattributes` gives `*.ceiling` and `ops/baselines/*.tsv` the
-  `bookkeeping` driver `mix setup` registers. A ceiling row both sides
-  changed adds if a count (ours + theirs - base), else takes each field's
-  lower; a baseline row conflicts, its marker naming the re-measure command.
+  `FR-051`): the `bookkeeping` driver in Gatehouse's usage rules.
 
 ### Push
 
-- **`mix openspec.check` checks the process once per push**: `pre-push`
-  runs it for another branch, `prepush` for `main`, and `verify` too.
-- **Sobelow runs in `prepush`**; its row above names where a reviewed false
-  positive goes.
-- **`prepush` runs affected tests** (`testing/FR-003`): `mix test.affected`
-  runs the files whose closure key has no recorded pass, beside other steps
-  (`testing/FR-072`) on one key snapshot (`testing/FR-073`). `mix test.lanes
-  --full` is the whole tree (`testing/FR-004`), run after a change to
-  `ops/engine_ports.exs` or `Gatehouse.Tests.Closure`. Seed repeats then take the
-  files the push changed; `load-sensitive:` marks one that passed alone under
-  its seed and fails nothing (`testing/FR-079`).
-- **`prepush` runs the open changes' contract graders and the CI-only tiers
-  in one pool** (`mix test.affected --gate`): `mix test.contracts [<change>]`
-  a lane per app a `contract.yaml` names; `mix test.tiers` a lane for
-  `:integration_reference`, `:integration_caddy` via
-  `docker/run-routing-tests.sh`, `:linux_bind_mount` on Linux, naming skips.
-- **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
-- **`pre-push` unsets git's hook environment** (`GIT_DIR`,
-  `GIT_INDEX_FILE`), which would aim the suites' scratch repositories here.
+- **`mix openspec.check` runs once per push**: `pre-push` runs it for a
+  branch other than `main` (or `master`), `prepush` for `main`, and `verify`.
+- **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
+  one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
+  the files the push changed (`testing/FR-079`).
+- **`prepush` pools the open changes' contract graders and the CI-only
+  tiers** (`mix test.affected --gate`): `mix test.contracts [<change>]`, a
+  lane per app a `contract.yaml` names; `mix test.tiers`, a lane each for
+  `:integration_reference`, `:integration_caddy` (`docker/run-routing-tests.sh`)
+  and `:linux_bind_mount` on Linux, naming skips.
+- **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
+  suites' scratch repositories here.
 - **A push to `main` needs ssh keepalives**, or it dies silently with exit
   141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
   ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
   is 0.
-
-### Host build
-
-On the host, `lagrange-as` runs a command as
-another account (the build account for a checkout and its release), and a
-path the build account does not own fails the rehearsal naming it.
-
-The rehearsal is `mix gatehouse.heavy -- molecule test -s push_deploy`, run by hand and not in
-`precommit` (`deployment/FR-078`). Its data is the sanitized export that
-`<product>-rehearsal-export`, in the `backups` role once
-`lagrange_rehearsal_recipient` is set, leaves as
-`/var/lib/<product>/rehearsal/latest.dump.age` by running
-the release's `rehearsal_export/1` on a scratch restore
-(`deployment/FR-085`; the role names the product's release module).
+- **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
+  [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
 
 ### Lanes
 
-- **The suites run side by side**, one lane per package with a
-  `test/test_helper.exs` and one for `ops` (`Ops.Lanes.base_lanes/0`), each
-  its own `mix test`, Postgres container and `TMPDIR`, ports hashed from
-  `MIX_TEST_PARTITION`. `LAGRANGE_TEST_LANES` and `LAGRANGE_TEST_CASES` set
-  the lanes and their shared cases at once (default 0.5 and 1.5 per
-  scheduler); `LAGRANGE_TEST_PARTITIONS` the partitions of a split lane
-  (default 4). `mix test.lanes` runs every suite so; up to ten failed tests
-  rerun alone, flaky if they pass.
-- **A product's lane table may split an app into partitions** and give
-  `:machine_global` lanes of its own; every Lagrange lane is `:single`. A
-  selected test file under no lane fails the step.
-- **Each package runs its own `test` alias in its own directory**, one
-  shell-out and log per lane.
-- **The build lock is keyed on the path string**: worktrees that symlink one
-  `_build` collide, so clone it with `cp -Rc`.
+- **The suites run side by side** (`Ops.Lanes`, its env pins), each lane its
+  own `test` alias, directory, log, Postgres container and `TMPDIR`, ports
+  hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
+- **Every Lagrange lane is `:single`**; a product's table may split one
+  (Gatehouse's usage rules).
 
 ### Loop
 
