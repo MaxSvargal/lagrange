@@ -42,3 +42,4 @@
 ## 4. Gates
 
 - [ ] 4.1 Run `mix precommit`, `mix gatehouse.prompt_names` and `openspec validate validate-the-platforms-prompts --strict`.
+  Blocked: `mix gatehouse.prompt_names` exits non-zero on the 19 names of task 2.5's note, none of them this change's to edit; it passes once `make-the-principles-template-product-neutral`'s patch is applied and the skills' tasks ship or a person allows them. `mix precommit` and `openspec validate --strict` pass (2026-11-05).
