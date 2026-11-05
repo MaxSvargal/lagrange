@@ -11,8 +11,8 @@
 
 ## 3. Background gate
 
-- [ ] 3.1 Write `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` for `testing/FR-1033/S1` and `S2` first. Verify red: S1's commit waits for the gate.
-- [ ] 3.2 Split the precommit hook by D1. Verify 3.1, and record foreground gate time per lane-hour for the next wave as `MEASURED`.
+- [ ] 3.1 Write `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` for `testing/FR-1033/S1` to `S4` first. Verify red: S1's commit waits for the gate.
+- [ ] 3.2 Split the precommit hook by D1, keeping `readonly`, `test_integrity` and the contract guard in front with `GATEHOUSE_ACTOR`, skipping the background part under `GATEHOUSE_LOOP`, and writing the verdict record keyed by tree hash. Verify 3.1, and record foreground gate time per lane-hour for the next wave as `MEASURED`.
 
 ## 4. Brief
 

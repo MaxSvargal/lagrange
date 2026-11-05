@@ -61,9 +61,13 @@ None.
 ## Impact
 
 - `packages/lagrange_web_kit/lib/lagrange_web/screen.ex` and its adapter.
-- `packages/lagrange_gen`: entity and page generators; `record_pages.ex`
-  and templates deleted.
-- `packages/lagrange_admin_kit/lib/lagrange_admin_web/live_resource.ex`.
+- `packages/lagrange_gen`: entity and page generators; `boards/1`,
+  `views/1` and `linked/2` move to `LagrangeGen.Screens`, then
+  `record_pages.ex` and templates are deleted.
+- `packages/lagrange_admin_kit/lib/lagrange_admin_web/live_resource.ex`,
+  and with it every admin record page, the effect page
+  (`effect_run_live.ex`) included, which `put-the-outbox-on-oban` leaves
+  to this change.
 
 ## Consumers
 

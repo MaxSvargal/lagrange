@@ -3,7 +3,8 @@
 ### Requirement: `engine/FR-574` - one public entry starts, signals and reads a process run
 
 `Lagrange.Engine.Flow` SHALL be the only public module through which a
-product starts a process run, signals it and reads its status. The
+product starts a process run, signals it, reads its status and lists the
+runs of a subject. The
 engine SHALL publish no second function that signals a run. The
 upgrader SHALL rewrite a product call to a removed entry into the
 `Lagrange.Engine.Flow` call and name each call site.
@@ -25,8 +26,8 @@ upgrader SHALL rewrite a product call to a removed entry into the
 
 ### Requirement: `engine/FR-575` - the engine domains publish reads, not every action
 
-The engine's resources SHALL be grouped into three domains: threads,
-runs and gates. A code interface that no declared product reads SHALL be
+The engine's resources SHALL be grouped into four domains: threads,
+runs, decisions and tuning, none named after an existing engine module. A code interface that no declared product reads SHALL be
 internal and SHALL name the public function to use instead. A product
 reference to an internal engine function SHALL fail the product's
 surface check, naming the facade.
