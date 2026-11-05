@@ -5,8 +5,8 @@ lagrange_host_guests: []
 lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 # The tenants this inventory's own products do not provision through their own accounts and ids.
 lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
-lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_guest | bool else 'lagrange-as' }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_tenant | bool else 'lagrange-as' }}"
 lagrange_product_accounts: >-
   {{ lagrange_accounts
      if lagrange_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
