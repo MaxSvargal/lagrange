@@ -13,9 +13,11 @@ checks state and maps errors, `Lagrange.Engine.signal/4`
 The engine's domain module is a phone book, not an interface: 23
 resources, 177 `define` code interfaces and 12 more public functions and
 `defdelegate`s (`engine.ex:426-444`) in one 462-line module (MEASURED
-2026-11-05). `Lagrange.Engine.Flow` itself has one public function,
-`status/2` (`flow.ex:32`), so a process author starts a run through
-`Flow.Runner.enqueue/3` (`flow/runner.ex:77`, 7 options), an internal
+2026-11-05). `Lagrange.Engine.Flow` itself has one public function on
+`main`, `status/2` (`flow.ex:32`); `split-the-flow-runtime-from-agent-words`
+adds `runs_for/2` (its task 3.3) and the `opts[:subject]` of
+`Flow.Runner.start/3` (its task 3.1). A process author still starts a run
+through `Flow.Runner.start/3` (`flow/runner.ex:128`), an internal
 module. Axonn names 13 internal-tier engine modules from `lib`, among
 them `Flow.Runner` and `Workers.StageWorker`
 (`state-the-public-surface/design.md:10`).
@@ -31,20 +33,26 @@ multi-domain work. Reactor appears in two framework `lib` files
 ## What Changes
 
 - **`Lagrange.Engine.Flow` is the one entry for a process run:**
-  `start/3`, `signal/4` and `status/2`. **BREAKING:**
+  `start/3` (over `Flow.Runner.start/3`, carrying `opts[:subject]`),
+  `signal/4`, `status/2` and `runs_for/2`. **BREAKING:**
   `Lagrange.Engine.signal/4` and the five `defdelegate`s go, with an
   upgrader step per call site.
 - **`Port.AgentRuns` stays the one entry for a chat run** and loses its
   one-line pass-throughs: it calls the engine's internals directly, and
   its fake leaves `lib` with `take-test-code-out-of-lib`.
 - **The engine domain splits** into `Lagrange.Engine.Threads`,
-  `Lagrange.Engine.Runs` and `Lagrange.Engine.Gates`. Their `define`s
+  `Lagrange.Engine.Runs`, `Lagrange.Engine.Decisions` and
+  `Lagrange.Engine.Tuning`. (`Lagrange.Engine.Gates` and
+  `Lagrange.Engine.Checks` are existing modules, so neither name is
+  taken for a domain.) Their `define`s
   are internal except the reads products name; each internal one names
   its facade.
 - **A flow step can run a Reactor.** `step :name, reactor: MyReactor`
   runs the reactor inside the step, compensation included, and keeps
-  the flow's park, signal and wait around it. `Flow.Step` callbacks
-  that Reactor already has take Reactor's names.
+  the flow's park, signal and wait around it. `Flow.Step` keeps its
+  callbacks, `compensate/2` included, since
+  `close-the-tenant-gaps-of-durable-listeners` calls the runner's
+  `compensate/2`.
 
 ## Non-Goals
 

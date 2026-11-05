@@ -41,7 +41,7 @@ defmodule Lagrange.Billing.OneKeyRuleTest do
       end
     end
 
-    @tag subject: "Lagrange.Billing/module-rule-matches-secret-key"
+    @tag scenario: "billing/FR-012/S2"
     test "no module but the rule matches on a secret-key prefix" do
       offenders =
         ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]

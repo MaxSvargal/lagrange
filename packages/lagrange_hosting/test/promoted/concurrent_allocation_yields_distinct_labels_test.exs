@@ -4,7 +4,8 @@ defmodule Lagrange.Hosting.Promoted.ConcurrentAllocationYieldsDistinctLabelsTest
   each with its own label. `:committing`, because the race it grades needs
   writers on separate connections.
   """
-  use Lagrange.Platform.DataCase, async: true
+  # Sync: shared_sandbox -- commits past the sandbox, so a reader across tenants sees its rows
+  use Lagrange.Platform.DataCase, async: false
   @moduletag :committing
   @moduletag scenario: "routing/FR-041/S2"
 

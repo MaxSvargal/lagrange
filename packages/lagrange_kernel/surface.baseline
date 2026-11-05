@@ -27,7 +27,6 @@ option relying_party
 option sender
 option test_database
 option urgent?
-option verifier
 own-package Lagrange.Accounts.Binding.member?/2
 own-package Lagrange.Accounts.Binding.verify/2
 own-package Lagrange.Accounts.ConfirmationLinkHandoff.hold/2

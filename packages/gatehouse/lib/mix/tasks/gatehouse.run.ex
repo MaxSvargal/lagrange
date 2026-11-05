@@ -7,16 +7,77 @@ defmodule Mix.Tasks.Gatehouse.Run do
       mix gatehouse.run precommit   # the steps the diff reaches
       mix gatehouse.run precommit --all   # every step, whatever the diff
       mix gatehouse.run prepush     # every step, skipping those passed since the last green run
+      mix gatehouse.run precommit --base develop   # the diff checks compare against develop
+      mix gatehouse.run precommit --json   # one JSON line per step result, as each lands
+
+  `--base REF` is the ref the diff checks compare against, over `base:` in
+  `.gatehouse.exs` (`verification/FR-1005`). Each `--json` line holds the
+  step's `name`, its `status`, its `findings` (`file`, `line`, `message`,
+  read from the step's message) and the step's `fix`.
 
   It prints a summary and raises naming each failed or skipped step.
   """
   use Mix.Task
 
+  @switches [all: :boolean, base: :string, json: :boolean]
+  @at ~r/^\s*(?:\[[^\]]+\]\s+)?(?<file>[^\s:]+):(?<line>\d+)(?::\d+)?:?\s*(?<message>.*)$/
+  @listed ~r/^\s*(?:\*\s+(?<file>\S+)|(?<path>\/\S+))\s*$/
+  @ansi ~r/\e\[[0-9;]*m/
+  @named ~r/^\s*(?<file>[^\s:]+\.[A-Za-z0-9]+): (?<message>.+)$/
+
   @impl Mix.Task
-  def run([gate]), do: Gatehouse.Gates.main(String.to_atom(gate))
+  def run(args) do
+    case OptionParser.parse(args, strict: @switches) do
+      {opts, [gate], []} ->
+        printing = if opts[:json], do: [on_result: &print/1], else: []
 
-  def run([gate, "--all"]),
-    do: Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), all: true)
+        Gatehouse.Gates.main(
+          String.to_atom(gate),
+          Gatehouse.Config.read(),
+          Keyword.take(opts, [:all, :base]) ++ printing
+        )
 
-  def run(_args), do: Mix.raise("usage: mix gatehouse.run GATE [--all]")
+      _other ->
+        Mix.raise("usage: mix gatehouse.run GATE [--all] [--base REF] [--json]")
+    end
+  end
+
+  defp print(%Gatehouse.Result{step: step, status: status, message: message}) do
+    Mix.shell().info(
+      JSON.encode!(%{
+        name: step.name,
+        status: Atom.to_string(status),
+        findings: findings(message),
+        fix: Gatehouse.Gates.fix_text(step.fix)
+      })
+    )
+  end
+
+  defp findings(message) when message in [nil, ""], do: []
+
+  defp findings(message) do
+    plain = String.replace(message, @ansi, "")
+
+    case Enum.flat_map(String.split(plain, "\n"), &finding/1) do
+      [] -> [%{file: nil, line: nil, message: String.trim(plain)}]
+      found -> found
+    end
+  end
+
+  defp finding(line) do
+    cond do
+      at = Regex.named_captures(@at, line) ->
+        [%{file: at["file"], line: String.to_integer(at["line"]), message: at["message"]}]
+
+      listed = Regex.named_captures(@listed, line) ->
+        file = Path.relative_to(listed["file"] <> listed["path"], Gatehouse.Config.root())
+        [%{file: file, line: nil, message: "not formatted"}]
+
+      named = Regex.named_captures(@named, line) ->
+        [%{file: named["file"], line: nil, message: named["message"]}]
+
+      true ->
+        []
+    end
+  end
 end

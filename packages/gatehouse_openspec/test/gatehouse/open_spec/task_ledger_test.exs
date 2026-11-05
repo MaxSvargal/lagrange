@@ -1,0 +1,182 @@
+defmodule Gatehouse.OpenSpec.TaskLedgerTest do
+  @moduledoc "A change's task list keeps its tasks against the base (`verification/FR-1004`)."
+  # protects: an agent's diff that drops, rewrites or ticks a task without its evidence is refused
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.OpenSpec.TaskLedger
+
+  @moduletag :tmp_dir
+  @author ["-c", "user.name=t", "-c", "user.email=t@t"]
+  @tasks "openspec/changes/grade/tasks.md"
+
+  @base """
+  ## 2. Diff checks
+
+  - [x] 2.1 Add the test integrity rule.
+    Caught-by: `test/a_test.exs`.
+  - [ ] 2.2 Add the read-only step.
+  - [ ] 2.3 Add the task ledger.
+  """
+
+  defp put!(dir, rel, body) do
+    path = Path.join(dir, rel)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp git!(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    out
+  end
+
+  defp commit!(dir) do
+    git!(dir, ["add", "-A"])
+    git!(dir, @author ++ ["commit", "-q", "--allow-empty", "-m", "c"])
+  end
+
+  # A repository whose `main` holds the change's task list, on a work branch.
+  defp work!(dir, files \\ %{@tasks => @base}) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    for {rel, body} <- files, do: put!(dir, rel, body)
+    commit!(dir)
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    dir
+  end
+
+  defp run(dir, opts),
+    do: TaskLedger.run(dir, Keyword.merge([base: "main", openspec_root: "openspec"], opts))
+
+  @tag scenario: "verification/FR-1004/S1"
+  test "a deleted task blocks an agent and names the change and the task", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @tasks, String.replace(@base, "- [ ] 2.3 Add the task ledger.\n", ""))
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "grade"
+    assert message =~ "task 2.3"
+    assert message =~ "main"
+  end
+
+  test "the same diff from a person is reported and ends warned", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @tasks, String.replace(@base, "- [ ] 2.3 Add the task ledger.\n", ""))
+
+    assert {:warned, message} = run(dir, actor: :person, tick_requires: [])
+
+    assert message =~ "task 2.3"
+  end
+
+  test "a task whose text changed blocks an agent", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @tasks, String.replace(@base, "Add the task ledger.", "Skip the task ledger."))
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
+    assert message =~ "text"
+  end
+
+  @tag scenario: "verification/FR-1004/S2"
+  test "a tick without a required line blocks and names the task and the line", %{tmp_dir: dir} do
+    work!(dir)
+
+    put!(
+      dir,
+      @tasks,
+      String.replace(
+        @base,
+        "- [ ] 2.2 Add the read-only step.\n",
+        "- [x] 2.2 Add the read-only step.\n  Fault-injection: the globs read once.\n"
+      )
+    )
+
+    assert {:error, message} =
+             run(dir, actor: :agent, tick_requires: ["Fault-injection:", "Caught-by:"])
+
+    assert message =~ "task 2.2"
+    assert message =~ "Caught-by:"
+    refute message =~ "Fault-injection:"
+  end
+
+  test "a tick with every required line, and notes added under a task, pass", %{tmp_dir: dir} do
+    work!(dir)
+
+    put!(
+      dir,
+      @tasks,
+      @base
+      |> String.replace(
+        "- [ ] 2.2 Add the read-only step.\n",
+        "- [x] 2.2 Add the read-only step.\n  Fault-injection: x.\n  Caught-by: `t`.\n"
+      )
+      |> String.replace("2.3 Add the task ledger.\n", "2.3 Add the task ledger.\n  A note.\n")
+    )
+
+    assert run(dir, actor: :agent, tick_requires: ["Fault-injection:", "Caught-by:"]) == :ok
+  end
+
+  test "a tick the base already holds is not judged again", %{tmp_dir: dir} do
+    work!(dir, %{@tasks => String.replace(@base, "  Caught-by: `test/a_test.exs`.\n", "")})
+    put!(dir, @tasks, String.replace(@base, "  Caught-by: `test/a_test.exs`.\n", "") <> "\n")
+
+    assert run(dir, actor: :agent, tick_requires: ["Caught-by:"]) == :ok
+  end
+
+  test "a new change's ticked task needs its lines too", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, "openspec/changes/fresh/tasks.md", "- [x] 1.1 Do it.\n")
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: ["Caught-by:"])
+    assert message =~ "fresh"
+    assert message =~ "task 1.1"
+  end
+
+  test "an archived change keeps its tasks under its new path", %{tmp_dir: dir} do
+    work!(dir)
+    File.rm!(Path.join(dir, @tasks))
+    put!(dir, "openspec/changes/archive/2026-11-05-grade/tasks.md", @base)
+
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+  end
+
+  test "a deleted change loses every task", %{tmp_dir: dir} do
+    work!(dir)
+    File.rm!(Path.join(dir, @tasks))
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.1"
+    assert message =~ "task 2.3"
+  end
+
+  test "a task list outside the OpenSpec root is not read", %{tmp_dir: dir} do
+    work!(dir, %{"notes/changes/x/tasks.md" => @base})
+    put!(dir, "notes/changes/x/tasks.md", "")
+
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+  end
+
+  @tag scenario: "verification/FR-1003/S5"
+  test "on the base branch the read-only, task-ledger and test-integrity steps end skipped",
+       %{tmp_dir: dir} do
+    git!(dir, ["init", "-q", "-b", "develop"])
+    put!(dir, ".gatehouse.exs", "[readonly: [\".gatehouse.exs\"]]\n")
+    put!(dir, @tasks, @base)
+    put!(dir, "test/a_test.exs", "assert true\n")
+    commit!(dir)
+
+    put!(dir, ".gatehouse.exs", "[readonly: []]\n")
+    put!(dir, @tasks, "")
+    put!(dir, "test/a_test.exs", "")
+    git!(dir, ["add", "-A"])
+
+    outcomes = [
+      Gatehouse.Readonly.run(dir, base: "develop", actor: :agent, globs: [".gatehouse.exs"]),
+      run(dir, base: "develop", actor: :agent, tick_requires: []),
+      Gatehouse.SourceRules.TestIntegrity.run(dir, base: "develop", actor: :agent, config: [])
+    ]
+
+    for outcome <- outcomes do
+      assert {:skipped, reason} = outcome
+      assert reason =~ "the branch is the base develop"
+    end
+  end
+end

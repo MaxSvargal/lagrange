@@ -65,11 +65,18 @@ defmodule Ops.Canary do
 
   @doc """
   The prepush report: every product's line, then the step's outcome. A failed
-  product is `{:warned, lines}`, else an unfetched one is `{:skipped, lines}`;
-  `LAGRANGE_CANARY=0` skips it. It never fails the gate.
+  product is `{:warned, lines}`, naming each package the pushed range changed
+  with no Breaking entry in its CHANGELOG (`testing/FR-1027`); else an
+  unfetched one is `{:skipped, lines}`; `LAGRANGE_CANARY=0` skips it. It fails the gate only with `removed/2`'s
+  refusal, which runs first and under `LAGRANGE_CANARY=0` too.
   """
-  @spec report(Path.t(), String.t() | nil) :: :ok | {:warned, String.t()} | {:skipped, String.t()}
+  @spec report(Path.t(), String.t() | nil) ::
+          :ok | {:warned, String.t()} | {:skipped, String.t()} | {:error, String.t()}
   def report(root, switch \\ System.get_env("LAGRANGE_CANARY")) do
+    with :ok <- removed(root, Path.join(root, "tmp/canary")), do: build_report(root, switch)
+  end
+
+  defp build_report(root, switch) do
     if switch == "0" do
       Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
       {:skipped, "LAGRANGE_CANARY=0"}
@@ -81,18 +88,247 @@ defmodule Ops.Canary do
         Mix.shell().info([color, "canary: " <> line(result)])
       end
 
-      outcome(results)
+      outcome(results, root)
     end
   end
 
-  defp outcome(results) do
+  defp outcome(results, root) do
     fails = for %{status: :fail} = result <- results, do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
+    missing = if fails == [], do: [], else: missing_breaking(root)
+
+    unless missing == [],
+      do: Mix.shell().info([:yellow, "canary: " <> breaking_line(missing)])
 
     cond do
-      fails != [] -> {:warned, Enum.join(fails ++ skips, "; ")}
+      fails != [] -> {:warned, Enum.join(fails ++ skips ++ breaking(missing), "; ")}
       skips != [] -> {:skipped, Enum.join(skips, "; ")}
       true -> :ok
+    end
+  end
+
+  @doc """
+  Refuses a pushed range that removes a package a product still names
+  (`testing/FR-1026`). The range runs from the merge base of `@{push}`, else
+  `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that
+  no other package holds. Each product is fetched into `dir` and its tracked
+  `mix.exs` files outside `test`, `priv` and `deps` are read as code, never
+  built. A product that cannot be fetched is printed as unchecked.
+  """
+  @spec removed(Path.t(), Path.t()) :: :ok | {:error, String.t()}
+  def removed(root, dir) do
+    with base when is_binary(base) <- base(root),
+         [_ | _] = removed <- removed_packages(root, base) do
+      refuse(removed, products(root), root, dir)
+    else
+      _ -> :ok
+    end
+  end
+
+  defp refuse(removed, products, root, dir) do
+    read =
+      products
+      |> Enum.sort()
+      |> Task.async_stream(
+        fn {product, source} ->
+          checkout = Path.join(dir, to_string(product))
+
+          case fetch(source, checkout, root) do
+            :ok -> {product, named_deps(checkout)}
+            {:error, _} -> {product, :unchecked}
+          end
+        end,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, result} -> result end)
+
+    for {product, :unchecked} <- read,
+        do: Mix.shell().info([:yellow, "canary: #{product}: unchecked, could not fetch it"])
+
+    refusals =
+      for %{package: package, commit: commit, dir: package_dir} <- removed,
+          {product, deps} when is_list(deps) <- read,
+          {^package, file, line} <- deps,
+          do:
+            "#{product} #{file}:#{line} names #{package}, which #{commit} removes (#{package_dir})"
+
+    for %{package: package, commit: commit} <- removed,
+        not Enum.any?(read, fn {_, deps} ->
+          is_list(deps) and List.keymember?(deps, package, 0)
+        end),
+        do: Mix.shell().info("canary: #{package} (removed by #{commit}) is named by no product")
+
+    if refusals == [] do
+      :ok
+    else
+      {:error,
+       "canary: refused, the push removes a package a product names:\n" <>
+         Enum.map_join(refusals, "\n", &("  " <> &1)) <>
+         "\nDrop the dependency in the product first; the push waits for it."}
+    end
+  end
+
+  defp breaking([]), do: []
+  defp breaking(missing), do: [breaking_line(missing)]
+
+  defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
+
+  # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
+  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1027`).
+  defp missing_breaking(root) do
+    with base when is_binary(base) <- base(root),
+         {out, 0} <-
+           System.cmd("git", ["diff", "--name-only", base, "HEAD", "--", "packages"], cd: root) do
+      paths = String.split(out, "\n", trim: true)
+
+      for dir <- root |> package_files("HEAD") |> Enum.map(&Path.dirname/1),
+          Enum.any?(paths, &shipped?(&1, dir)),
+          not breaking_added?(root, base, dir),
+          do: Path.basename(dir)
+    else
+      _ -> []
+    end
+  end
+
+  defp shipped?(path, dir),
+    do: path == dir <> "/mix.exs" or String.starts_with?(path, [dir <> "/lib/", dir <> "/priv/"])
+
+  defp breaking_added?(root, base, dir) do
+    args = ["diff", "--unified=1000000", base, "HEAD", "--", dir <> "/CHANGELOG.md"]
+    {diff, 0} = System.cmd("git", args, cd: root)
+
+    diff
+    |> String.split("\n")
+    |> Enum.drop_while(&(not String.starts_with?(&1, "@@")))
+    |> Enum.reduce_while(nil, fn
+      <<mark, "### ", heading::binary>>, _ when mark in [?+, ?\s] ->
+        {:cont, heading}
+
+      <<mark, "## ", _::binary>>, _ when mark in [?+, ?\s] ->
+        {:cont, nil}
+
+      "+" <> line, "Breaking" ->
+        if String.trim(line) == "", do: {:cont, "Breaking"}, else: {:halt, :added}
+
+      _, heading ->
+        {:cont, heading}
+    end)
+    |> Kernel.==(:added)
+  end
+
+  defp base(root) do
+    with true <- File.dir?(root),
+         upstream when is_binary(upstream) <-
+           Enum.find_value(["@{push}", "refs/remotes/origin/main"], &rev(root, &1)),
+         {sha, 0} <- System.cmd("git", ["merge-base", upstream, "HEAD"], cd: root) do
+      String.trim(sha)
+    else
+      _ -> nil
+    end
+  end
+
+  defp rev(root, name) do
+    case System.cmd("git", ["rev-parse", "--verify", "--quiet", name],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {sha, 0} -> String.trim(sha)
+      _ -> nil
+    end
+  end
+
+  defp removed_packages(root, base) do
+    now = MapSet.new(package_files(root, "HEAD"))
+
+    for path <- package_files(root, base), path not in now do
+      %{
+        package: app(root, base, path),
+        dir: Path.dirname(path),
+        commit: removing_commit(root, base, path)
+      }
+    end
+  end
+
+  defp package_files(root, rev) do
+    {out, 0} =
+      System.cmd("git", ["ls-tree", "-r", "--name-only", rev, "--", "packages"], cd: root)
+
+    files =
+      for path <- String.split(out, "\n", trim: true), Path.basename(path) == "mix.exs", do: path
+
+    dirs = Enum.map(files, &Path.dirname/1)
+    Enum.reject(files, &nested?(&1, dirs))
+  end
+
+  defp nested?(file, dirs),
+    do: Enum.any?(dirs, &(&1 != Path.dirname(file) and String.starts_with?(file, &1 <> "/")))
+
+  defp app(root, base, path) do
+    {text, 0} = System.cmd("git", ["show", "#{base}:#{path}"], cd: root)
+
+    found =
+      with {:ok, ast} <- Code.string_to_quoted(text) do
+        ast
+        |> Macro.prewalk(nil, fn
+          {:app, app} = node, nil when is_atom(app) -> {node, app}
+          node, acc -> {node, acc}
+        end)
+        |> elem(1)
+      end
+
+    if is_atom(found) and found != nil,
+      do: found,
+      else: path |> Path.dirname() |> Path.basename() |> String.to_atom()
+  end
+
+  defp removing_commit(root, base, path) do
+    args = [
+      "log",
+      "--format=%h",
+      "--no-renames",
+      "--diff-filter=D",
+      "-1",
+      "#{base}..HEAD",
+      "--",
+      path
+    ]
+
+    {sha, 0} = System.cmd("git", args, cd: root)
+    String.trim(sha)
+  end
+
+  defp named_deps(checkout) do
+    {out, 0} = System.cmd("git", ["ls-files", "--", "*mix.exs"], cd: checkout)
+
+    for file <- String.split(out, "\n", trim: true),
+        Path.basename(file) == "mix.exs",
+        not Enum.any?(
+          Path.split(file),
+          &(&1 in ["deps", "priv"] or String.starts_with?(&1, "test"))
+        ),
+        {app, line} <- deps_in(File.read!(Path.join(checkout, file))),
+        do: {app, file, line}
+  end
+
+  defp deps_in(text) do
+    case Code.string_to_quoted(text, literal_encoder: &{:ok, {:__block__, &2, [&1]}}) do
+      {:ok, ast} ->
+        ast
+        |> Macro.prewalk([], fn
+          {:__block__, meta, [{{:__block__, _, [app]}, _}]} = node, acc when is_atom(app) ->
+            {node, [{app, meta[:line]} | acc]}
+
+          {:{}, meta, [{:__block__, _, [app]} | _]} = node, acc when is_atom(app) ->
+            {node, [{app, meta[:line]} | acc]}
+
+          node, acc ->
+            {node, acc}
+        end)
+        |> elem(1)
+        |> Enum.reverse()
+
+      {:error, _} ->
+        []
     end
   end
 

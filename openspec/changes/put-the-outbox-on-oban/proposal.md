@@ -25,14 +25,20 @@ the worker also lands in products as a migration (Reelsberry's
 
 - **The Oban job carries the attempt.** State, attempt count, errors,
   retry and discard are the `RunEffect` job's. `Lagrange.Outbox.Run`
-  loses `state`, `attempts`, `last_error` and its `retry` and `discard`
-  actions, and becomes a receipt: effect, key, payload and `done_at`.
+  loses its `state`, `attempts` and `last_error` columns and becomes a
+  receipt: tenant, effect, key, payload and `done_at`, unique on
+  `[tenant_id, effect, key]`. Its `retry` and `discard` actions stay
+  and act on the job; `state`, `attempts` and `last_error` are read
+  from the job.
 - **The receipt keeps at most once to success.** A recorded effect whose
   receipt is done enqueues nothing; a job finding its receipt done exits
   without running.
-- **One operator path.** The effect page lists `RunEffect` jobs joined to
-  their receipts and retries or discards through `Oban.retry_job/2` and
-  `Oban.cancel_job/2`.
+- **One operator path.** The receipt's retry and discard call
+  `Oban.retry_job/2` and `Oban.cancel_job/2`, so the effect page and
+  Oban's own tools act on one job. The page itself is unchanged here;
+  `draw-every-record-page-as-a-screen` owns it.
+- **The signal receipt stays.** `Lagrange.Outbox.SignalReceipt` already
+  keeps no attempt state and is not changed.
 - **No product migration.** The receipt's change ships through the
   framework's migration path when `generate-a-product-that-boots-from-its-declaration`
   has landed, else through one upgrader step.
@@ -46,6 +52,8 @@ the worker also lands in products as a migration (Reelsberry's
   it already does.
 - Tenant scoping of `recorded?`. `close-the-tenant-gaps-of-durable-listeners`
   owns it.
+- Redrawing the effect page. `draw-every-record-page-as-a-screen` owns
+  every record page.
 
 ## Metric
 
@@ -62,12 +70,14 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-152` and `platform/FR-153`.
+- `platform`: adds `platform/FR-152` and `platform/FR-153`; modifies
+  `platform/FR-021` (its S3 reads the attempt from the job).
 
 ## Impact
 
 - `packages/lagrange_kernel/lib/lagrange/outbox/**`, `outbox.ex`.
-- `packages/lagrange_admin_kit/lib/lagrange_admin_web/live/effect_run_live.ex`.
+- `packages/lagrange_admin_kit/lib/lagrange_admin_web/live/effect_run_live.ex`:
+  no edit; its fields and actions keep their names.
 - A migration dropping three columns of `effect_runs` after moving each
   open run's last error into its job.
 

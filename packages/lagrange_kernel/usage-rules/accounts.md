@@ -12,6 +12,22 @@
   `config :lagrange_kernel, :token_signing_secret`. Set all three in
   `config/runtime.exs` from the environment.
 
+## Sessions bound to an organization
+
+- A member lists the organization's live sessions with
+  `Lagrange.Accounts.bound_sessions(scope: scope)` and ends one with
+  `Lagrange.Accounts.end_bound_session(id, scope: scope)`. They see and end
+  their own; every member's only when the product's access model lets
+  them manage sessions.
+- The product's authority sets the idle limit with `idle_after/1`, a
+  `Duration` or `:never` (the default).
+- `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Plugs.BindOrganization` count
+  the person's requests. A route or live view outside them calls
+  `Lagrange.Accounts.BoundSessions.seen/4` on each request the person
+  sends, never on a heartbeat.
+- An ended session is told on `[:lagrange, :accounts, :binding, :ended]`
+  with its reason (`Lagrange.Accounts.Telemetry`).
+
 ## Notifications go to the people who asked
 
 ```elixir

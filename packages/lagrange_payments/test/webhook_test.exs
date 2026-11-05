@@ -25,10 +25,19 @@ defmodule LagrangePayments.WebhookTest do
     assert {:ok, _event} = Webhook.verify(@payload, header, @secret, now: @at)
   end
 
+  @tag scenario: "billing/FR-011/S1"
   test "a signature older than five minutes is refused as a replay" do
     header = Webhook.sign(@payload, @secret, @at)
     assert {:ok, _event} = Webhook.verify(@payload, header, @secret, now: @at + 300)
     assert {:error, :too_old} = Webhook.verify(@payload, header, @secret, now: @at + 301)
+  end
+
+  @tag scenario: "billing/FR-011/S2"
+  test "a signature 60 seconds ahead of the clock is accepted" do
+    header = Webhook.sign(@payload, @secret, @at + 60)
+
+    assert {:ok, %{"id" => "evt_test_webhook"}} =
+             Webhook.verify(@payload, header, @secret, now: @at)
   end
 
   test "another secret, a missing header or no secret is refused" do
