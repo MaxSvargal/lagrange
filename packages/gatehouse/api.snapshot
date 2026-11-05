@@ -161,7 +161,6 @@ fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Connection.verdict/2
 fun Gatehouse.Connection.verdict/3
-fun Gatehouse.DepsAudit.report/4
 fun Gatehouse.DepsAudit.run/1
 fun Gatehouse.DocRules.blocks/1
 fun Gatehouse.DocRules.byte_ceilings/0
@@ -696,6 +695,7 @@ module Mix.Tasks.Gatehouse.Lanes
 module Mix.Tasks.Gatehouse.Memory
 module Mix.Tasks.Gatehouse.MergeDriver
 module Mix.Tasks.Gatehouse.Mutate
+module Mix.Tasks.Gatehouse.Passed
 module Mix.Tasks.Gatehouse.Quarantine
 module Mix.Tasks.Gatehouse.Registries
 module Mix.Tasks.Gatehouse.Report

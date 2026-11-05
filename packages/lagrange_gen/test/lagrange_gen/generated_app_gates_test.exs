@@ -37,8 +37,8 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
     assert "test.affected" in names.(prepush)
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
-    assert mix =~ ~s(precommit: "gatehouse.run precommit")
-    assert mix =~ ~s(prepush: "gatehouse.run prepush")
+    assert mix =~ ~s(precommit: [&fetch_locked/1, "gatehouse.run precommit"])
+    assert mix =~ ~s(prepush: [&fetch_locked/1, "gatehouse.run prepush"])
   end
 
   @tag subject: "LagrangeGen.Lanes.base_lanes/one-lane-runs-the-app-suite"

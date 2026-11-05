@@ -15,6 +15,9 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
+- The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
+  `mix prepush` records when it passes on a clean tree, which `mix
+  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts

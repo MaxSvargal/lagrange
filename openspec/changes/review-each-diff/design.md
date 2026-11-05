@@ -28,7 +28,7 @@ The report always exits 0 unless the task itself breaks. A finding that deserves
 
 ### D3. Yield uses a fingerprint
 
-The fingerprint is rule, file and the clause or normalized line text, so a moved line keeps it. Rows append to `.git/gatehouse/review.tsv` beside the ledger. A finding gone from a later run on the same branch counts as acted on, which overcounts when code is deleted for another reason. That bias is accepted and stated in the listing. On CI the file is not kept between runs, so task 3.2 stores it as a workflow artifact.
+The fingerprint is rule, file and the clause or normalized line text, so a moved line keeps it. Rows append to `.git/gatehouse/review.tsv` beside the ledger. A finding gone from a later run on the same branch counts as acted on, which overcounts when code is deleted for another reason. That bias is accepted and stated in the listing. Runs are local, so the file lives as long as the clone. A remote runner that does not keep `.git/gatehouse/` is out of scope until one exists.
 
 ### D4. The benchmark uses this repo's fixes
 
@@ -65,7 +65,7 @@ I proposed coupling as a first source and then measured it. Over the last 1,500 
 
 ## Risks / Trade-offs
 
-- [Mutants take too long on CI] → A budget, 10 minutes by default, and `FR-907/S2` lists the rest as unchecked.
+- [Mutants take too long] → A budget, 10 minutes by default, and `FR-907/S2` lists the rest as unchecked.
 - [The report becomes a comment nobody reads] → Yield shows that within weeks, and the listing removes noisy rules.
 - [The corpus is small, so numbers mislead] → It prints its size, and the numbers guide work without gating a push.
 - [Prompt injection through a diff] → Allowlisted environment, comment-only output, and dropped citations.
@@ -73,8 +73,8 @@ I proposed coupling as a first source and then measured it. Over the last 1,500 
 
 ## Migration Plan
 
-Additive. Each source lands alone and is usable alone. Rollback is removing the workflow step.
+Additive. Each source lands alone and is usable alone. Rollback is not running the task.
 
 ## Open Questions
 
-- Do GitHub Actions artifacts keep yield rows well enough? Task 3.2 tries it, and a fallback is a data branch.
+- Where yield rows live if a remote runner is added later. Today they stay in `.git/gatehouse/review.tsv`, and a remote runner would need a data branch or an artifact store.

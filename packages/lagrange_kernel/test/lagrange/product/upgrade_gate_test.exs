@@ -25,4 +25,37 @@ defmodule Lagrange.Product.UpgradeGateTest do
     |> Upgrade.gate_restated_deps()
     |> assert_unchanged()
   end
+
+  @tag subject: "testing/FR-1009/S3"
+  test "a pin bump starts the test, precommit and prepush aliases with the fetch" do
+    mix_exs = """
+    defmodule Test.MixProject do
+      use Mix.Project
+
+      def project do
+        [
+          app: :test,
+          version: "0.1.0",
+          deps: [],
+          aliases: [precommit: "gatehouse.run precommit", prepush: ["gatehouse.run prepush"]]
+        ]
+      end
+    end
+    """
+
+    igniter = test_project(files: %{"mix.exs" => mix_exs}) |> Upgrade.fetch_locked()
+    content = igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
+
+    for name <- ~w(test precommit prepush),
+        do: assert(content =~ ~r/#{name}: \[&fetch_locked\/1,/)
+
+    assert content =~ ~s(precommit: [&fetch_locked/1, "gatehouse.run precommit"])
+    assert content =~ "defp fetch_locked(_args) do"
+    assert {:ok, _ast} = Code.string_to_quoted(content)
+
+    igniter
+    |> apply_igniter!()
+    |> Upgrade.fetch_locked()
+    |> assert_unchanged()
+  end
 end

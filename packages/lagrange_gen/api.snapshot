@@ -197,7 +197,6 @@ fun LagrangeGen.sample/1
 fun LagrangeGen.spell/2
 fun LagrangeGen.web/1
 fun LagrangeGen.web_dir/1
-fun Mix.Tasks.LagrangeGen.Prewarm.Lock.lock/3
 fun Mix.Tasks.LagrangeGen.Upgrade.to_last_good_build/2
 fun Mix.Tasks.LagrangeGen.Upgrade.to_runtime_helpers/2
 fun Mix.Tasks.LagrangeGen.Upgrade.to_test_kit/2

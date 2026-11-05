@@ -62,7 +62,7 @@ A step not listed is in an earlier table, run whole.
 | `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
 | `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
 | `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets a row with a reason in its project's .sobelow-skips.tsv |
-| `deps.audit` | no retired package or advisory in mix.lock outside deps.accepted | whole |  | security | edit bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason |
+| `deps.audit` | no retired package or advisory in a tracked mix.lock outside deps.accepted | whole |  | security | edit run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason |
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |
@@ -158,10 +158,11 @@ A step not listed is in an earlier table, run whole.
 - **No gate calls a model**; only `mix test.live` runs `:integration_cli`.
 - **`pre-push` unsets git's hook environment** (`GIT_DIR`,
   `GIT_INDEX_FILE`), which would aim the suites' scratch repositories here.
-- **A push to `main` needs ssh keepalives**, or it dies silently with exit
-  141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
-  ServerAliveCountMax=200"`, then `git rev-list --count origin/main..HEAD`
-  is 0.
+- **A push to `main` reads a recorded pass** (`testing/FR-940`): `mix
+  prepush` that passes on a clean tree appends `prepush<TAB>commit<TAB>tree`
+  to `_build/prepush.passed`, and `pre-push` runs `mix gatehouse.passed
+  prepush <sha>` for each pushed trunk head, refusing one with no row and
+  naming `mix prepush`. Run `mix prepush`, then push; the push runs no suite.
 
 ### Host build
 

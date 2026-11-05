@@ -292,6 +292,64 @@ if Code.ensure_loaded?(Igniter) do
     def gate_encapsulated(igniter),
       do: gate(igniter, ~s|{:"encapsulated libraries", LagrangeGen.Encapsulated.Check}|)
 
+    @fetch_locked """
+    # A fresh checkout's first run fetches what `mix.lock` names and the deps
+    # directory lacks, in the alias's env (`testing/FR-1009`).
+    defp fetch_locked(_args) do
+      deps = Mix.Project.deps_path()
+      locked = Map.keys(Mix.Dep.Lock.read())
+
+      if Enum.any?(locked, &(not File.dir?(Path.join(deps, Atom.to_string(&1))))),
+        do: Mix.Task.run("deps.get")
+    end
+    """
+
+    # Defines `fetch_locked/1` in `mix.exs` and starts the `test`, `precommit`
+    # and `prepush` aliases with it, adding a `test` alias when there is none
+    # (`testing/FR-1009`).
+    @doc false
+    @spec fetch_locked(Igniter.t()) :: Igniter.t()
+    def fetch_locked(igniter) do
+      if Igniter.exists?(igniter, "mix.exs") do
+        igniter
+        |> Igniter.update_elixir_file("mix.exs", &define_fetch_locked/1)
+        |> Igniter.Project.TaskAliases.add_alias(:test, "test")
+        |> then(fn igniter ->
+          for name <- [:test, :precommit, :prepush], reduce: igniter do
+            igniter ->
+              Igniter.Project.TaskAliases.modify_existing_alias(igniter, name, &fetch_first/1)
+          end
+        end)
+      else
+        igniter
+      end
+    end
+
+    defp define_fetch_locked(zipper) do
+      with :error <- Igniter.Code.Function.move_to_defp(zipper, :fetch_locked, 1),
+           {:ok, module} <- Igniter.Code.Module.move_to_defmodule(zipper),
+           {:ok, body} <- Igniter.Code.Common.move_to_do_block(module) do
+        {:ok, Igniter.Code.Common.add_code(body, @fetch_locked)}
+      else
+        _defined -> {:ok, zipper}
+      end
+    end
+
+    defp fetch_first(zipper) do
+      step = "&fetch_locked/1"
+
+      if Igniter.Code.List.list?(zipper) do
+        Igniter.Code.List.prepend_new_to_list(
+          zipper,
+          Sourceror.parse_string!(step),
+          fn zipper, _step -> Sourceror.to_string(Zipper.node(zipper)) == step end
+        )
+      else
+        list = "[#{step}, #{Sourceror.to_string(zipper.node)}]"
+        {:ok, Igniter.Code.Common.replace_code(zipper, Sourceror.parse_string!(list))}
+      end
+    end
+
     defp gate(igniter, entry) do
       if Igniter.exists?(igniter, ".gatehouse.exs"),
         do: Igniter.update_elixir_file(igniter, ".gatehouse.exs", &gate_step(&1, entry)),
