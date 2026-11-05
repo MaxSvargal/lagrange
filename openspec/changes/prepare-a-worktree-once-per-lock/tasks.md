@@ -27,3 +27,7 @@
 - [x] 3.1 Run `mix precommit` and `openspec validate prepare-a-worktree-once-per-lock --strict`.
   {no-behavior: gate runs; no logic}
   Note (2026-11-05): after merging local `main` again (b76d18fb), `mix precommit` passes, and `openspec validate prepare-a-worktree-once-per-lock --strict` prints that the change is valid.
+
+## 4. Hand-back builds
+
+- [ ] 4.1 Prepare the hand-back's trial worktree once per lock. `mix gatehouse.handback` (`testing/FR-1034`) clones the lane's `_build` into a new temporary checkout per run, and the whole umbrella recompiled there, `muontrap` included (`CC muontrap.o`): on 2026-11-06 one hand-back of `lane/lane-handback` filled the disk while compiling `lagrange_host`. Write a test first that a second hand-back on an unchanged lock compiles no dependency, red on `main`; then give the trial merge a worktree prepared by `Ops.Lanes.prepare/2` at a fixed path per lane, so its build manifests stay valid between runs. Verify it, and record one hand-back's wall time and added disk as `MEASURED`.

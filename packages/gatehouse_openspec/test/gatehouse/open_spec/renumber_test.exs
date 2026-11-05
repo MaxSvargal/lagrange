@@ -41,6 +41,14 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
       "#### Scenario: one {##{id}/S1}\n- **WHEN** it runs\n- **THEN** it holds\n"
   end
 
+  @neighbors """
+  fixture-lane/FR-200A
+  fixture-lane/FR-200b
+  fixture-a-fixture-lane/FR-200
+  Xfixture-lane/FR-200
+  9fixture-lane/FR-200
+  """
+
   # The lane adds `fixture-lane/FR-200` in a draft change with a test and a
   # contract draft; the base adds the same id in another change.
   defp collide(ctx, status) do
@@ -69,6 +77,9 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
       "test/lane_test.exs",
       "# protects: fixture-lane/FR-200\n# not fixture-lane/FR-200a nor fixture-lane/FR-20\n"
     )
+
+    # Ids that hold the moved one inside a longer id: none of them moves.
+    put(ctx.lane, "test/neighbors.txt", @neighbors)
 
     commit(ctx.lane, "lane change")
 
@@ -129,6 +140,15 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     git(probe, ["merge", "-q", "--no-edit", "main"])
     assert probe |> Tree.load() |> Ids.collisions() == []
     git(ctx.main, ["worktree", "remove", "--force", probe])
+  end
+
+  test "an id inside a longer id or capability is left alone", ctx do
+    collide(ctx, "draft")
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, base: "main", command: ["true"])
+
+    assert read(ctx.lane, "openspec/changes/lane-change/tasks.md") =~ "`fixture-lane/FR-201/S1`"
+    assert read(ctx.lane, "test/neighbors.txt") == @neighbors
   end
 
   test "verification/FR-1031/S2 an approved id taken fails naming it and both changes, renumbering nothing",

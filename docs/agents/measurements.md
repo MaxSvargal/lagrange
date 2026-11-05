@@ -73,6 +73,8 @@ MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merg
 
 Lagrange's `.gatehouse.exs` declares no `brief:` section, so `mix gatehouse.brief --change` there stops naming the missing section. The figures come from `Gatehouse.Brief.Change.text/2` with a throwaway declaration: one `:l2` context per top-level module of `packages/gatehouse/lib/gatehouse`, the namespace `Gatehouse` as `:l3`. The precommit step list is most of each context's bytes.
 
+MEASURED 2026-11-06 with the `brief:` section of `patches/gatehouse-brief.patch` in that change, over `ops/contexts.exs`: `act-for-members-on-every-durable-job` (`Engine`, `Outbox`) prints 14266 bytes and `close-the-tenant-gaps-of-durable-listeners` (`Engine`, `Outbox`, `Product`) 17058; a change that names only `packages/gatehouse*` paths prints about 810 bytes, since those packages sit outside the `Lagrange` namespace.
+
 ## From the coding loop design (`run-a-change-through-a-coding-loop`)
 
 ### Fresh-session ramp-up ("why batch tasks")
