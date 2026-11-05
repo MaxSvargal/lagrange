@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: accounts/FR-067/S1
+    test: test/lagrange_web/live/idle_page_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-067/S2
+    test: test/lagrange_web/live/idle_page_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-068/S1
+    test: test/lagrange/accounts/change_password_actor_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-068/S2
+    test: test/lagrange/accounts/change_password_actor_test.exs
+    app: lagrange_kernel
+  - id: web-shell/FR-424/S1
+    test: test/lagrange_web/live/password_live_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-424/S2
+    test: test/lagrange_web/live/password_live_test.exs
+    app: lagrange_web_kit

@@ -65,6 +65,9 @@ None.
   `tick_requires:` only to a task that names a scenario id.
 - `.gatehouse.exs`: `readonly:` and `tick_requires:`, applied by a
   person (the file is the person's).
+- `lagrange_ops`: its `test/gates/lagrange_guards_test.exs` checks that
+  Lagrange's own `.gatehouse.exs` holds those `readonly:` and
+  `tick_requires:` entries (`verification/FR-1045`).
 
 ## Consumers
 

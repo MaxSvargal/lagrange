@@ -58,7 +58,8 @@ None.
 
 - `packages/lagrange_web_kit`, `lagrange_kernel`, `lagrange_billing`,
   `lagrange_hosting`: the fallback in each backend; `priv/gettext/ru/**`
-  removed.
+  removed. `LagrangeWeb.LocaleHook` offers only served languages, each
+  named in itself from the locale package (design D6).
 - `packages/lagrange_engine`: a Gettext backend with the `prompt` domain;
   `reader.progress.md` renders the example lists.
 - `packages/gatehouse`: the locale check task, run in the locale package.
