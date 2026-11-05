@@ -31,6 +31,8 @@
 
 - [ ] 4.1 (attended) Translate the Cyrillic examples in `openspec/specs/agents/spec.md` (the deliverable naming scenario: name the non-Latin product in prose, or write it as escapes) and `openspec/specs/assets/spec.md` (the download scenarios naming non-Latin file names), through an SCR or a change delta, with the archived copy in `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md`; then drop their two `text: [allow:]` entries.
   Deferred: `openspec/specs/**` is read-only to agents.
+- [ ] 4.2 (attended) A person adds `".gatehouse.exs"` to `readonly:` in `.gatehouse.exs`, so only a person changes `text: [allow:]` (design D5).
+  Deferred: an agent's own diff edits `.gatehouse.exs`, so the `readonly` step would refuse it.
 
 ## 5. Gates
 

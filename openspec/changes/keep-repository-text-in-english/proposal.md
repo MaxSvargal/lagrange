@@ -27,7 +27,8 @@ counts bytes.
 - **An allowlist a person owns.** `text: [allow: [{glob, reason}]]` in
   `.gatehouse.exs`. An entry needs a reason; an entry that covers no
   Cyrillic any more fails, so temporary entries leave when their change
-  lands. `.gatehouse.exs` is read-only to an agent (`verification/FR-1003`).
+  lands. `.gatehouse.exs` becomes read-only to an agent once a person lists it
+  under `readonly:` (`verification/FR-1003`, task 4.2).
 - **A switch.** `text: [cyrillic: :forbid | :allow]`, library default
   `:allow`, so RESHER and any product that writes in Russian is unaffected.
   Lagrange's `.gatehouse.exs` sets `:forbid`.

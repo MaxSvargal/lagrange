@@ -53,10 +53,12 @@ bury the rest. The finding names the first line and the count.
 
 ### D5. The allowlist lives in `.gatehouse.exs`
 
-`{glob, reason}` entries under `text: [allow:]`. `.gatehouse.exs` is the
-protected config an agent may not edit once `verification/FR-1003`
-(`grade-what-an-agent-changed`) lands, so no new readonly list is needed:
-the allowlist rides on the same mechanism. This change writes the first
+`{glob, reason}` entries under `text: [allow:]`. `.gatehouse.exs` becomes
+config an agent may not edit once a person lists it under `readonly:`
+(`verification/FR-1003`, the `readonly` step), so no new readonly list is
+needed: the allowlist rides on the same mechanism (task 4.2). An agent
+cannot add that glob itself: the step reads the diff against the base, so
+this change's own edit of `.gatehouse.exs` would then fail it. This change writes the first
 entries; the person approving the change approves them. A blank reason and
 a stale entry (covering no Cyrillic any more) are findings, so an entry
 leaves as soon as the change it names lands.
@@ -168,5 +170,7 @@ The allowlist then holds four entries, each temporary:
 - `.githooks/commit-msg` stays unpatched until a person applies the patch;
   until then the hook still counts bytes and does not refuse Cyrillic. The
   `text` step catches Cyrillic in files, not in messages.
-- `verification/FR-1003` (`.gatehouse.exs` read-only to agents) is a draft;
-  until it lands, "only a person adds an entry" holds by review only.
+- The `readonly` step (`verification/FR-1003`) has landed, but Lagrange's
+  `.gatehouse.exs` sets no `readonly:` globs yet; until a person adds
+  `.gatehouse.exs` to them, "only a person adds an entry" holds by review
+  only.
