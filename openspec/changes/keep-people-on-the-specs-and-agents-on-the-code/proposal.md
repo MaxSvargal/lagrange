@@ -29,19 +29,29 @@ an agent from writing the same line.
 
 ## What Changes
 
-- **Principle X is amended** (text in `design.md`). A person's acts are
-  approving a change, answering an ask, deciding a Spec Change Request
-  the reviewing agent may not decide, and amending the principles. Code
-  is written by an implementing agent and judged by the gates and an
-  independent reviewing agent; the runner archives. The reviewing agent
-  decides other Spec Change Requests within limits the principle names. Blast radius decides how much judging a change gets before it
-  is archived, not who writes or reads its code.
+- **Principle X is amended** (text in `principle-x.patch`). A person's
+  acts are approving a change's proposal and specs, answering an ask,
+  deciding a Spec Change Request the reviewing agent may not decide,
+  reviewing results, and amending the principles. The plan carries the
+  person's approval under the written rule `plan_approval: auto` unless
+  the reviewing agent finds something. Code is written by an
+  implementing agent and judged by the gates and an independent
+  reviewing agent; the runner archives. The reviewing agent decides
+  other Spec Change Requests within limits the principle names. Blast
+  radius decides how much judging a change gets before it lands, and a
+  `critical` result needs a person's acceptance; it does not decide who
+  writes the code.
 - **`mix gatehouse.openspec.approve`** approves the changes a person names
   in one run and one commit, and refuses an agent or runner actor.
 - **Three actors.** `GATEHOUSE_ACTOR` is `agent` for an agent session,
   `runner` for the loop's own commits, unset for a person
   (`verification/FR-1003`). The status
   check refuses an agent's diff that moves a change to `approved`.
+- **A proposed contract has a checked place.** Lagrange sets
+  `proposed_contract: "proposed/contract.yaml"`, a planner writes the
+  contract there, and `mix gatehouse.openspec.check` checks it against
+  the change's specs and tasks (`verification/FR-1033`). The contract
+  drafts kept outside the repository retire.
 - **`autonomy:` goes.** `blast_radius:` is the only stored fact; the
   status check reports an `autonomy:` key, and `--fix` removes it.
 - `openspec/config.yaml`, `docs/agents/triage-labels.md` and
@@ -65,19 +75,22 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1008` to `verification/FR-1010`.
+- `verification`: adds `verification/FR-1008` to `verification/FR-1010`
+  and `verification/FR-1033`.
 
 ## Impact
 
 - `packages/gatehouse_openspec`: `mix gatehouse.openspec.approve`; the
-  status check's agent rule and the `autonomy:` finding. Not in the
+  status check's agent rule and the `autonomy:` finding; the proposed
+  contract check. Not in the
   package yet: `GATEHOUSE_ACTOR` (`grade-what-an-agent-changed`) and the
   metadata writer (`read-a-products-openspec-dialect`).
 - `packages/gatehouse_openspec/priv/openspec/principles.md`: Principle X,
   applied by a person (Governance); `templates/scr.md`'s "Behavior
   change?" line follows it.
 - `openspec/config.yaml`, `docs/agents/triage-labels.md`,
-  `docs/agents/conventions.md`.
+  `docs/agents/conventions.md`; `.gatehouse.exs` gains
+  `proposed_contract:`.
 
 ## Consumers
 

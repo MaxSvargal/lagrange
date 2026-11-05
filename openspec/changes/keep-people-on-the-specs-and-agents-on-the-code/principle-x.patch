@@ -18,7 +18,7 @@
  | A principle in this document | a human; architecture review |
  
  A Spec Change Request MUST state explicitly whether intended behavior changes. "Clarification"
-@@ -189,12 +189,34 @@
+@@ -189,12 +189,39 @@
  means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
  strengthening one side's prompt.
  
@@ -28,16 +28,21 @@
 -II; an agent may implement them under review, but may not specify them. This promotes the
 -Isolation review gate from review-enforced to a permission boundary.
 +**People own the specification; agents own the code.** *(Amended 2026-11-05.)* A person's
-+acts are approving a change (its proposal, specifications and contract), answering an ask,
-+deciding a Spec Change Request the reviewing agent may not decide, and amending these
-+principles. A person neither writes nor reviews code. Code is written by an implementing agent
-+and judged by the gates and by an independent reviewing agent on a model other than the
-+implementer's, and the runner archives a change whose gates and review passed. Blast radius sets
-+how much judging a change gets before it is archived, not who writes or reads it: a change to
-+tenant context propagation, sandbox boundaries, credential handling, billing and metering, or
-+data offboarding is archived only after that review and a mutation run over its diff. An agent
-+may draft such a change's specification under Principles I and II. A person approves every
-+change by name. Approval is a permission boundary: an agent never approves. The approve command
++acts are approving a change's proposal and specifications, answering an ask, deciding a Spec
++Change Request the reviewing agent may not decide, reviewing a change's result, and amending
++these principles. A person writes no code. Code is written by an implementing agent and judged
++by the gates and by an independent reviewing agent on a model other than the implementer's, and
++the runner archives a change whose gates and review passed. A person may review any change's
++result after it lands, and may reject it. Blast radius sets how much judging a change gets
++before it lands, not who writes it: a change to tenant context propagation, sandbox boundaries,
++credential handling, billing and metering, or data offboarding lands only after that review, a
++mutation run over its diff, and a person's acceptance of its result. An agent may draft such a
++change's specification under Principles I and II. A person approves every change by name.
++The plan (design, tasks and contract) carries that approval under the person's written rule
++`plan_approval: auto` when the reviewing agent finds nothing and the contract names nothing the
++proposal and specifications do not; any finding returns the plan to a person, and every plan
++landed this way names the rule and the commit that last changed it. Approval is a permission
++boundary: an agent never approves. The approve command
 +refuses an agent and a runner actor, and the status check refuses an agent's diff that approves
 +a change. One gap stays: a person's agent chat that calls the approve command for the person is
 +trusted to have asked the person first.
@@ -58,7 +63,7 @@
  **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
  hits a question only a human can settle MUST record it — a Spec Change Request in the change
  folder, and a note on the task it blocks — and MUST then continue with every task that does not
-@@ -390,10 +412,12 @@
+@@ -390,10 +417,12 @@
  Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
  
  **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
@@ -67,15 +72,15 @@
 -the change folder, never a direct edit — and, per the amendment above, an escalation blocks the
 -task it names, not the run: work that does not depend on the answer continues.
 +before starting, and starts only for a change a person approved. A change touching tenant
-+context, sandbox boundaries, credentials, billing, or offboarding is archived only after the
-+review and the mutation run Principle X names. Every escalation is a Spec Change Request in the
++context, sandbox boundaries, credentials, billing, or offboarding lands only after the review,
++the mutation run and the person's acceptance Principle X names. Every escalation is a Spec Change Request in the
 +change folder, never a direct edit, decided by the reviewing agent or a person as Principle X
 +says — and, per the amendment above, an escalation blocks the task it names, not the run: work
 +that does not depend on the answer continues.
  
  **Code gates**: `mix precommit` and `mix prepush` (the steps are the aliases in `mix.exs`;
  `prepush` runs the suites) MUST pass before merge. Compiler warnings are failures, not noise.
-@@ -445,7 +469,10 @@
+@@ -445,7 +474,10 @@
  mechanism — a permission boundary, a hook, a compiler or linter failure, a gate that reads an
  artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
  rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the

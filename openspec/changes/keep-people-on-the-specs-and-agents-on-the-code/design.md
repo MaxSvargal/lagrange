@@ -52,6 +52,45 @@ approval of intent stays with a person.
   person no longer reads every behavior change of a draft before code is
   written to it; each accepted request is one runner commit a person can
   read and revert, and reverts trip the breaker.
+- **The plan carries the person's approval by a written rule.** The
+  owner's decision (2026-11-05): a person approves the proposal and
+  specs, and the plan follows without a second approval
+  (`coding-loop/FR-027` in `start-a-loop-when-a-change-is-approved`,
+  `plan_approval: auto` by default). The patch says so in Principle X,
+  so the principle and the loop cannot drift: the rule is the person's
+  act, written in `.gatehouse.exs`; the reviewing agent can only return
+  a plan to a person, never approve one; and each plan landed this way
+  names the rule and the commit that last changed it, the audit shape of
+  `approve-small-work-by-a-standing-rule`. Alternative: keep the plan in
+  the person's approval (rejected by the owner: it puts a person between
+  every approved change and its start for a document the reviewer reads
+  anyway).
+- **A person may review results, and must accept a critical one.** The
+  earlier patch said a person neither writes nor reviews code. The
+  owner's decision (2026-11-05) adds a review of each landed result by
+  agents and people (`coding-loop/FR-043`, `FR-044` in
+  `review-and-land-a-finished-change`), after landing for most changes
+  and before it for `critical` ones. The patch now says a person writes
+  no code, may review and reject any result, and accepts a critical
+  change's result before it lands; the Authority gate says the same.
+- **A proposed contract is the planner's, and a check reads it**
+  (`verification/FR-1033`). Agents may not write `contract.yaml`, so the
+  loop's planner and this repository's spec lanes had no checked place
+  for a contract before approval; lanes kept contract drafts in a
+  directory outside the repository
+  (`lagrange-wt/contract-drafts-2026-11-05/`), where no check compared
+  them with their change and a person copied them by hand. Lagrange now
+  sets `proposed_contract: "proposed/contract.yaml"`, the planner and
+  lanes write there, the approve command already moves it into place
+  (`verification/FR-1008/S4`), and `mix gatehouse.openspec.check` fails
+  on a proposed contract that does not parse, lists a scenario its
+  change's specs do not hold, or omits a scenario a task verifies. Once
+  this lands the external directory is retired: its files move into
+  each change's `proposed/contract.yaml` and nothing new is written
+  there. Alternative: let agents write `contract.yaml` in a draft
+  (rejected: the contract is the oracle a person approves, and a file an
+  agent may edit before approval and not after is one status check
+  more than a separate path).
 - **One stored fact, not two.** `autonomy:` is removed, not checked
   against the radius: a derived field that is checked is still a second
   place to edit. Tools that need "how much judging" read the radius.
@@ -72,9 +111,9 @@ approval of intent stays with a person.
   plus one sentence of Principle III's Mechanism and one of Governance's
   Mechanism Rule. `principle-x.patch` in this folder holds them all; a
   person applies it with `git apply`.
-- **What disqualified the old choice:** a person writes no code and reviews
-  none, so "human-authored" and "a person reviews the result" named acts
-  nobody performs. The real permission boundary is approval.
+- **What disqualified the old choice:** a person writes no code and
+  reads no diff before most changes land, so "human-authored" and "a
+  person reviews under review" named acts nobody performs. The real permission boundary is approval.
 - **Version:** MAJOR, a redefinition. The file states no version line, so the
   bump is recorded here and in the commit that applies the patch.
 - **Where this record lives:** the shipped defaults have no records folder;
@@ -87,14 +126,15 @@ approval of intent stays with a person.
 | `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, the arbitration row, the Authority gate, line 47, the Mechanism Rule's gap |
 | `principles.md` "human-authored means ratified" (lines 198-210) | none: ratifying an amendment is approving it, still a person's act |
 | `principles.md` Development Workflow, "Archive ... belongs to the runner or a human" | none: it already says so |
-| `openspec/config.yaml` ("Archive ... is a human act", the autonomy rules) | archive belongs to the runner after its finish checks; `critical` reads "a person approves the contract" |
+| `openspec/config.yaml` ("Archive ... is a human act", the autonomy rules) | archive belongs to the runner after its finish checks; `critical` reads "a person approves the specification, and the contract unless `plan_approval: auto`, and accepts the result before it lands" |
 | `docs/agents/triage-labels.md` | `ready-for-agent` is `status: approved`; `ready-for-human` names an open ask; no `human-authored` |
 | `docs/agents/conventions.md` | the metadata block has no `autonomy:` |
 | `docs/agents/issue-tracker.md`, `skills.md`, `domain.md`, `baseline-and-collisions.md` | each line that names `autonomy` or a person's code review |
 | a product's methodology document | the review step after the gates is the reviewing agent |
 | `packages/gatehouse_openspec/priv/openspec/templates/scr.md`, "Behavior change?" | "If YES: a human must decide" becomes "If YES: the reviewing agent or a person decides, as Principle X says" |
 | coding-loop FR-019, FR-020, FR-035, FR-036 | already written against the new text |
-| `approve-small-work-by-a-standing-rule` | none: deferred, and the new text names no standing rule |
+| `approve-small-work-by-a-standing-rule` | none: deferred; the new text names one standing rule, `plan_approval: auto`, whose audit shape that draft defines |
+| `.gatehouse.exs` | `openspec: [proposed_contract: "proposed/contract.yaml"]` (`verification/FR-1033`) |
 
 ## Risks / Trade-offs
 
@@ -120,11 +160,12 @@ amendment procedure; the agent drafts it here.
   the id stays reserved). It read the `review.md` of the spec reviewer,
   which is deferred (`start-a-loop-when-a-change-is-approved`). Build it
   with that reviewer.
-- **Standing approval rules in the principle.** The earlier patch let
-  the runner approve maintenance by a person's rule; that draft
-  (`approve-small-work-by-a-standing-rule`) is deferred, so the new text
-  says a person approves every change by name. Add the clause back with
-  that draft.
+- **Standing approval rules for maintenance in the principle.** The
+  earlier patch let the runner approve maintenance by a person's rule;
+  that draft (`approve-small-work-by-a-standing-rule`) is deferred, so
+  the new text says a person approves every change by name and names
+  only one standing rule, the plan's. Add the maintenance clause back
+  with that draft.
 
 ## Open Questions
 

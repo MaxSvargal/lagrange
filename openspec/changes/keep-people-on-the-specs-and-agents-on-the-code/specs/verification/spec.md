@@ -42,6 +42,33 @@ moves a change's status to approved, naming the change.
 - **WHEN** an agent's diff sets `status: approved` in a change's metadata
 - **THEN** the check fails naming that change, and the same diff passes with `GATEHOUSE_ACTOR` unset or `runner`
 
+### Requirement: `verification/FR-1033` - a proposed contract is checked against its change
+
+When `openspec: [proposed_contract:]` names a path, `mix
+gatehouse.openspec.check` SHALL check each open change's file at that
+path: it SHALL parse with the reader `contract.yaml` is read with, every
+scenario id it lists SHALL be a scenario of the change's spec deltas,
+and every full scenario id (`capability/FR-N/Sn`) the change's
+`tasks.md` names from those deltas SHALL be listed in it. Each finding
+SHALL name the change, the file and the id or key. An agent MAY write
+the proposed contract (`verification/FR-1009` governs only the status).
+Lagrange's own `.gatehouse.exs` SHALL set `proposed_contract:
+"proposed/contract.yaml"`.
+
+#### Scenario: an unknown scenario id {#verification/FR-1033/S1}
+- **GIVEN** `proposed_contract: "proposed/contract.yaml"`, and a draft whose proposed contract lists `coding-loop/FR-099/S1`, which its specs do not hold
+- **WHEN** `mix gatehouse.openspec.check` runs
+- **THEN** it fails naming the change, `proposed/contract.yaml` and `coding-loop/FR-099/S1`
+
+#### Scenario: a task's scenario missing from the contract {#verification/FR-1033/S2}
+- **GIVEN** a draft whose `tasks.md` verifies `coding-loop/FR-042/S2` from its specs, and whose proposed contract does not list it
+- **WHEN** the check runs
+- **THEN** it fails naming `coding-loop/FR-042/S2`
+
+#### Scenario: a contract that does not parse {#verification/FR-1033/S3}
+- **WHEN** a draft's proposed contract holds a `scenarios:` entry with no `test:` key
+- **THEN** the check fails naming the change and the entry, and a draft without a proposed contract passes
+
 ### Requirement: `verification/FR-1010` — blast radius is the only stored autonomy fact
 
 The status check SHALL report a change whose metadata holds `autonomy:`,
