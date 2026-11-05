@@ -120,13 +120,11 @@ defmodule LagrangeHost.HostProductsTest do
     @describetag scenario: "deployment/FR-094/S2"
 
     @tag subject: "deployment/FR-094/S2"
-    test "two products on one port base are refused before anything runs", %{tmp_dir: root} do
+    test "two products on one index are refused before anything runs", %{tmp_dir: root} do
       product(root, """
-      lagrange_products:
-        - name: axonn
-          slots: {a: {port_base: 4000, dist_port: 4370}, b: {port_base: 4100, dist_port: 4470}}
-        - name: reelsberry
-          slots: {a: {port_base: 4100, dist_port: 4570}}
+      lagrange_tenants:
+        - {name: axonn, index: 1}
+        - {name: reelsberry, index: 1}
       """)
 
       test = self()
@@ -143,25 +141,26 @@ defmodule LagrangeHost.HostProductsTest do
           File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
         end
 
-      assert error.message =~ "axonn and reelsberry both claim port 4100"
+      assert error.message =~ "axonn and reelsberry both set index 1"
       refute_received {:ran, _, _}
     end
 
     @tag subject: "deployment/FR-094/S2"
-    test "distinct ports, and an inventory listing no products, pass", %{tmp_dir: root} do
+    test "distinct indexes allocate, and an inventory listing no tenants has no rows", %{
+      tmp_dir: root
+    } do
       config =
         product(root, """
-        lagrange_products:
-          - name: axonn
-            slots: {a: {port_base: 4000, dist_port: 4370}}
-          - name: reelsberry
-            slots: {a: {port_base: 4200, dist_port: 4570}}
+        lagrange_tenants:
+          - {name: axonn, index: 0}
+          - {name: reelsberry, index: 1}
         """)
 
-      assert :ok = LagrangeHost.Inventory.port_overlap(config, root)
+      assert {:ok, [%{"epmd_port" => 4369}, %{"epmd_port" => 4371}]} =
+               LagrangeHost.Inventory.allocation(config, root)
 
       File.write!(Path.join(root, "ops/ansible/inventory/group_vars/all/products.yml"), "{}\n")
-      assert :ok = LagrangeHost.Inventory.port_overlap(config, root)
+      assert {:ok, []} = LagrangeHost.Inventory.allocation(config, root)
     end
   end
 
