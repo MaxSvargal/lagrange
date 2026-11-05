@@ -3,6 +3,25 @@
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
+  # `mix gatehouse.brief <Context>` and `--change <id>` (`testing/FR-1036`):
+  # the packages whose contexts sit under `lib/lagrange`, declared with their
+  # layers in `ops/contexts.exs`.
+  brief: [
+    namespace: Lagrange,
+    contexts: "ops/contexts.exs",
+    trees: [
+      {"packages/lagrange_billing", "packages/lagrange_billing/lib/lagrange"},
+      {"packages/lagrange_engine", "packages/lagrange_engine/lib/lagrange"},
+      {"packages/lagrange_hosting", "packages/lagrange_hosting/lib/lagrange"},
+      {"packages/lagrange_kernel", "packages/lagrange_kernel/lib/lagrange"},
+      {"packages/lagrange_loop", "packages/lagrange_loop/lib/lagrange"},
+      {"packages/lagrange_model_access", "packages/lagrange_model_access/lib/lagrange"},
+      {"packages/lagrange_observability", "packages/lagrange_observability/lib/lagrange"},
+      {"packages/lagrange_resource", "packages/lagrange_resource/lib/lagrange"},
+      {"packages/lagrange_storage", "packages/lagrange_storage/lib/lagrange"}
+    ],
+    tests: "test/lagrange"
+  ],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
