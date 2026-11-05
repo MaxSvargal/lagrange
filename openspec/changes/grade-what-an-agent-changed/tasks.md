@@ -26,7 +26,10 @@
 
 ## 3. The gate run
 
-- [ ] 3.1 Add `--base REF` and `--json` to `mix gatehouse.run`, the JSON line printed from `Gates.run/2`'s `on_result:` with the step's fix (`Gatehouse.Finding` has none; the step has one); verify `verification/FR-1005/S1` and `S2`; oracle: reading `fix` from each finding prints none in S2.
+- [x] 3.1 Add `--base REF` and `--json` to `mix gatehouse.run`, the JSON line printed from `Gates.run/2`'s `on_result:` with the step's fix (`Gatehouse.Finding` has none; the step has one); verify `verification/FR-1005/S1` and `S2`; oracle: reading `fix` from each finding prints none in S2.
+  `mix gatehouse.run` parses its switches with `OptionParser`; `Gates.main/3` passes `on_result:` to `run/2` and to `run_with_ledger/3`, which calls it after its own ledger row. A finding is read from the step's message: a `file:line:` line, a path the formatter lists, or a `file: message` line; a message with none is one finding with no file. ANSI colour is stripped and an absolute path made relative to the root (design.md).
+  Fault-injection: `fix` left out of the line, as the oracle reads it from a finding; S2 fails with `nil` for the step's fix. Also `--base` dropped from `main/3`'s options; S1 reports nothing against `develop`.
+  Caught-by: `packages/gatehouse/test/mix/tasks/gatehouse_run_test.exs`.
 
 ## 4. Gates
 

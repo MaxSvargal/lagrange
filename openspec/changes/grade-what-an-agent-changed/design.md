@@ -159,6 +159,14 @@ the step over a temporary repository with a base branch.
   ledger cannot tell which those are; one list for every tick would block
   a docs task. The step still keeps tasks and their text. The choice is the
   owner's, as for `readonly:`.
+- **A `--json` finding is read from the step's message.** A step returns
+  text, not findings, so the task reads three line shapes: `file:line:`
+  as compilers and Credo print, a path the formatter lists (`* path`, or
+  an absolute path with colour, as Elixir 1.20 prints it), and
+  `file.ext: message` as the diff checks print. A message with none of
+  them is one finding with no file, so no text is lost. Steps returning
+  `Gatehouse.Finding`s would make this exact; that is a change to every
+  step's run function and is left for later.
 - **Both diff rules stay `Gatehouse` code, not Credo.** `TestIntegrity` is
   a `Gatehouse.SourceRules` module and `Readonly` a gate step. Both need
   the base ref and `GATEHOUSE_ACTOR`, which a Credo check, reading one file
