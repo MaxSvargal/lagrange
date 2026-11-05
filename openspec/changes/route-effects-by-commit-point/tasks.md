@@ -42,4 +42,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit` and `openspec validate route-effects-by-commit-point --strict`.
+- [x] 6.1 Run `mix precommit` and `openspec validate route-effects-by-commit-point --strict`.
+  Verified: `mix precommit` passes with the `pubsub_check` step; `openspec validate route-effects-by-commit-point --strict` reports the change valid.
