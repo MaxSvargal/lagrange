@@ -134,6 +134,35 @@ the step over a temporary repository with a base branch.
 - **Where S3 and S5 are tagged.** Task 1.1 adds the resolver before any
   step reads it. S3 is tagged on the read-only step's test (task 2.2). S5
   is tagged once all three steps exist (task 2.3).
+- **The task ledger is a gate step, not a `Gatehouse.Check`.** A check
+  returns findings and cannot end its step `skipped`, which S5 asks for on
+  the base. `Gatehouse.OpenSpec.TaskLedger.step/0` is the step a project
+  lists; this repository's `Ops.Gates` runs it in `precommit` after the
+  read-only step. It is not in `Gatehouse.OpenSpec.checks/0`, whose checks
+  read the tree and know no base.
+- **The ledger keys a task by its number.** A task is a `- [ ]` or `- [x]`
+  line, keyed by the number it starts with, else by its whole line. Its
+  text is that one line; the indented notes under it may grow, since that
+  is where a tick's evidence goes. A task without a number whose line
+  changes reads as lost. `Gatehouse.OpenSpec.Status`'s parser joins the
+  notes into the text, so the ledger keeps its own reader of the same
+  lines.
+- **A tick is judged once.** Only a task ticked in the working tree and not
+  at the base needs the `tick_requires:` lines. A new change's ticked task
+  needs them too, since the base holds no tick.
+- **An archived change is read at its new path.** A `tasks.md` the diff
+  deletes is compared with a `changes/archive/<date>-<name>/tasks.md` it
+  adds, so archiving loses no task. Deleting a change outright loses every
+  task.
+- **This repository sets no `tick_requires:`.** Lagrange asks for
+  `Fault-injection:` and `Caught-by:` on tasks with behaviour only, and the
+  ledger cannot tell which those are; one list for every tick would block
+  a docs task. The step still keeps tasks and their text. The choice is the
+  owner's, as for `readonly:`.
+- **Both diff rules stay `Gatehouse` code, not Credo.** `TestIntegrity` is
+  a `Gatehouse.SourceRules` module and `Readonly` a gate step. Both need
+  the base ref and `GATEHOUSE_ACTOR`, which a Credo check, reading one file
+  at a time, has neither of.
 
 ## Deferred
 

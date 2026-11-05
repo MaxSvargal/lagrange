@@ -15,7 +15,10 @@
   `Gatehouse.Readonly` is the `:readonly` step; `mix gatehouse.install` writes `readonly: [".gatehouse.exs"]` and puts the step on `precommit`. `verification/FR-1003/S3` is tagged here (1.1). This repository runs the step with no `readonly:` set, the owner's choice (design.md).
   Fault-injection: the globs read from the working tree only; S1 passes `:ok`, since the diff empties `readonly:` itself.
   Caught-by: `packages/gatehouse/test/gatehouse/readonly_test.exs`, `packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs`.
-- [ ] 2.3 Add `Gatehouse.OpenSpec.TaskLedger` and `tick_requires:`; verify `verification/FR-1004/S1` and `S2`; oracle: the same diff with `GATEHOUSE_ACTOR` unset reports and ends `warned`.
+- [x] 2.3 Add `Gatehouse.OpenSpec.TaskLedger` and `tick_requires:`; verify `verification/FR-1004/S1` and `S2`; oracle: the same diff with `GATEHOUSE_ACTOR` unset reports and ends `warned`.
+  `Gatehouse.OpenSpec.TaskLedger.step/0` is the `task_ledger` gate step, which `Ops.Gates` runs in `precommit` after `readonly`; the oracle is its own test. `verification/FR-1003/S5` is tagged here: the read-only, task-ledger and test-integrity steps all end `skipped` on `develop` with `base: "develop"`. This repository sets no `tick_requires:` (design.md).
+  Fault-injection: the ledger judging every ticked task, not only those the diff ticks; S2 and both base-tick tests fail. Also a changed line read as kept; the changed-text test fails.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_test.exs`.
 - [ ] 2.4 Export `GATEHOUSE_ACTOR=agent` from the plugin's `precommit.sh`; verify the plugin test sees it in the step's environment.
 
 ## 3. The gate run
