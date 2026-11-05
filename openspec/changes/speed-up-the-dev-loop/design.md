@@ -87,6 +87,8 @@ Over the same 168 landings, 15 touched today's globals and 18 touch the new set.
 
 After `lane/template-race`, the template compiles under `_build/template`. `Ops.Lanes.prepare/2` already seeds each package's `_build/test` by copy-on-write clone (`ops/lib/lanes.ex:47` to `:88`). It gains the template build path of `packages/lagrange_kernel` as one more target, seeded from that package's `_build/test` under the same rules. Mix's own stale check recompiles a clone whose lock entry moved, so a seeded dependency never runs stale.
 
+Measured on 2026-11-05 at b9cb1481 plus this change's first three groups, which leave `lagrange_kernel`'s build untouched, with no `_build/template`: `MIX_ENV=test MIX_BUILD_PATH=_build/template mix compile` in `packages/lagrange_kernel`, the compile the template build starts with, took 133 seconds and compiled 68 Hex dependencies, at a machine load near 40 with another product's prepush running. The group stands.
+
 Considered: pointing the template at `_build/test` again. Rejected, because sharing it is the race `7148b927` fixed.
 
 ### 5. The lane budget is measured before anything changes

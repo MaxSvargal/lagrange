@@ -13,14 +13,14 @@
 ## 3. Full-run triggers (`testing/FR-001`)
 
 - [x] 3.1 Add `ops/lib/lanes.ex`, `ops/lib/tier_lanes.ex` and `ops/tiers.exs` to `.gatehouse.exs` `tests: [globals:]`, and hash the evaluated `tests:` keyword into every key as one entry. Done when `packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs` grades `testing/FR-001/S5` and `S6` green.
-- [ ] 3.2 Scan each app's `test/test_helper.exs` for references and reach from it in `closure_in/2`. Done when `closure_triggers_test.exs` grades `testing/FR-001/S4` green, and `mix test.affected --dry-run --since HEAD~1` after touching a test kit module the `lagrange_host` helper does not call selects no `lagrange_host` file.
+- [x] 3.2 Scan each app's `test/test_helper.exs` for references and reach from it in `closure_in/2`. Done when `closure_triggers_test.exs` grades `testing/FR-001/S4` green, and `mix test.affected --dry-run --since HEAD~1` after touching a test kit module the `lagrange_host` helper does not call selects no `lagrange_host` file.
 
 ## 4. Template build seed (`testing/FR-1042`)
 
 Starts after `lane/template-race` lands on `main`.
 
-- [ ] 4.1 Measure the first template build on `main` with `_build/template` removed, outside any prepush, and record the seconds and the compiled dependency count in design.md Decision 4. Done when design.md holds both numbers. If the build compiles no hex dependency, close this group as cut and say so in design.md.
-- [ ] 4.2 Add the template build path of `packages/lagrange_kernel` as a seed target in `Ops.Lanes.prepare/2`, seeded from that package's `_build/test` under `testing/FR-934`. Done when `ops/test/template_seed_test.exs` grades `testing/FR-1042/S1`, `S2` and `S3` green against fixture build trees.
+- [x] 4.1 Measure the first template build on `main` with `_build/template` removed, outside any prepush, and record the seconds and the compiled dependency count in design.md Decision 4. Done when design.md holds both numbers. If the build compiles no hex dependency, close this group as cut and say so in design.md.
+- [x] 4.2 Add the template build path of `packages/lagrange_kernel` as a seed target in `Ops.Lanes.prepare/2`, seeded from that package's `_build/test` under `testing/FR-934`. Done when `ops/test/template_seed_test.exs` grades `testing/FR-1042/S1`, `S2` and `S3` green against fixture build trees.
 
 ## 5. Lane budget (decision only)
 

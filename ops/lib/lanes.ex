@@ -29,7 +29,36 @@ defmodule Ops.Lanes do
   @impl true
   def prepare(lanes, _dir) do
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
+    seed_template(@root)
     lanes
+  end
+
+  @doc """
+  Seeds `dir`'s template build path, `_build/template`, with each finished
+  Hex dependency build of the package's own `_build/test` that its `config/`
+  does not configure, under `seed_builds/2`'s rules, so the first template
+  build compiles none of them again (`testing/FR-1042`). The test build is
+  only read.
+  """
+  def seed_template(root, dir \\ "packages/lagrange_kernel") do
+    package = Path.join(root, dir)
+    from = Path.join(package, "_build/test/lib")
+    lib = Path.join(package, "_build/template/lib")
+    configured = configured(package)
+
+    if File.dir?(from) do
+      for {dep, :hex} <- graph(package, root, project_reader([package])),
+          dep not in configured,
+          source = Path.join(from, dep),
+          File.exists?(Path.join([source, "ebin", dep <> ".app"])),
+          target = Path.join(lib, dep),
+          not File.exists?(target) do
+        File.mkdir_p!(lib)
+        clone(source, target)
+      end
+    end
+
+    :ok
   end
 
   @doc """
