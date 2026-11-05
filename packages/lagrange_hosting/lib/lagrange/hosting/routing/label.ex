@@ -110,7 +110,7 @@ defmodule Lagrange.Hosting.Routing.Label do
   nothing.
 
   Transliterates rather than drops characters: dropping every non-`[a-z0-9]`
-  character would map `Мой Проект` to an unreadable placeholder. `nil` is a
+  character would map a Cyrillic name to an unreadable placeholder. `nil` is a
   real answer, not an error — a name of emoji alone transliterates to
   nothing, and the allocator's tail covers that case.
 
