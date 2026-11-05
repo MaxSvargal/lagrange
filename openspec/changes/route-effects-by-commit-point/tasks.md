@@ -37,8 +37,8 @@
 
 ## 5. Guides
 
-- [ ] 5.1 Write the four commit points in the kernel's `usage-rules/effects_and_webhooks.md`, naming `Ash.Signals` apart from `Lagrange.Engine.Flow.Signals`; verify with `mix docs.rules`.
-  Deferred: time; the lane stopped at the orchestrator's hard stop.
+- [x] 5.1 Write the four commit points in the kernel's `usage-rules/effects_and_webhooks.md`, naming `Ash.Signals` apart from `Lagrange.Engine.Flow.Signals`; verify with `mix docs.rules`.
+  Verified: `mix docs.rules` names a check for every rule; what it reports (byte rows of `docs/agents/*.md`, the rule count, the unenforced ceiling) is there on `main` too.
 
 ## 6. Gates
 
