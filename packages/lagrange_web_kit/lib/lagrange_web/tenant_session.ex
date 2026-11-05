@@ -24,6 +24,9 @@ defmodule LagrangeWeb.TenantSession do
   # written under `:tenant_id` is invisible to them.
   @key "tenant_id"
 
+  # AshAuthentication's session key for the person's token.
+  @token "user_token"
+
   @doc """
   Binds this session to `tenant_id`.
 
@@ -33,12 +36,29 @@ defmodule LagrangeWeb.TenantSession do
   """
   @spec bind(Plug.Conn.t(), Ash.UUID.t()) :: Plug.Conn.t()
   def bind(conn, tenant_id) when is_binary(tenant_id) do
+    # The session is recorded where it is bound, and its row in the
+    # organization it leaves is dropped (`accounts/FR-066`).
+    Lagrange.Accounts.BoundSessions.bound(
+      conn.assigns[:current_user],
+      tenant_id,
+      Plug.Conn.get_session(conn, @token),
+      Plug.Conn.get_session(conn, @key)
+    )
+
     Plug.Conn.put_session(conn, @key, tenant_id)
   end
 
   # Unbinds this session, as when the product's authority stops admitting
-  # its organization (`accounts/FR-060`). The person stays signed in.
+  # its organization (`accounts/FR-060`), or on sign-out. The person stays
+  # signed in on an unbinding.
   @doc false
   @spec unbind(Plug.Conn.t()) :: Plug.Conn.t()
-  def unbind(conn), do: Plug.Conn.delete_session(conn, @key)
+  def unbind(conn) do
+    Lagrange.Accounts.BoundSessions.forget(
+      Plug.Conn.get_session(conn, @key),
+      Plug.Conn.get_session(conn, @token)
+    )
+
+    Plug.Conn.delete_session(conn, @key)
+  end
 end
