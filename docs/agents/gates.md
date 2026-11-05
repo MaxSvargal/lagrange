@@ -99,6 +99,7 @@ A step not listed is in an earlier table, run whole.
 | cited ids lowered | run `mix gatehouse.openspec.cited --write` |
 | archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
 | ash sync | run `mix gatehouse.openspec.ash_sync` |
+| evidence | edit each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph |
 | gates.check | run `mix gates.check --write` |
 | tier table | run `mix lagrange_test_kit.tier_table --write` |
 | docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |

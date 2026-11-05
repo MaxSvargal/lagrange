@@ -209,6 +209,15 @@ defmodule Ops.Gates do
       ),
       ash_sync(),
       %Step{
+        name: "evidence",
+        checks:
+          "no dated paragraph waits to move into its archived delta, and each `Evidence:` line links one that resolves (`verification/FR-1071`)",
+        run: task("gatehouse.openspec.evidence", ["--check"]),
+        fix:
+          {:edit,
+           "each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph"}
+      },
+      %Step{
         name: "gates.check",
         run: task("gates.check"),
         fix: {:run, "mix gates.check --write"}
