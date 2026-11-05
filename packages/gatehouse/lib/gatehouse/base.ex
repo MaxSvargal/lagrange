@@ -2,9 +2,10 @@ defmodule Gatehouse.Base do
   @moduledoc """
   The base ref every diff check compares against (`verification/FR-1003`):
   `mix gatehouse.run --base REF` when given, else the `base:` setting of
-  `.gatehouse.exs`, else `main`. A check compares the working tree with the
-  ref itself (`git diff REF`), as `Gatehouse.ChangedFiles` does, plus the
-  files git does not track and does not ignore.
+  `.gatehouse.exs`, else `main`. A check compares the working tree, plus
+  the files git does not track and does not ignore, with the commit where
+  HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
+  after that are not the work's.
 
   When the checkout is on the base branch, or a detached HEAD is the base
   commit, a diff against the base is only what is staged, and the checks
@@ -73,15 +74,15 @@ defmodule Gatehouse.Base do
   end
 
   @doc """
-  The files under `root` that differ from `ref`, relative to `root` and
+  The files under `root` that differ from where HEAD left `ref`, relative to `root` and
   sorted: what the working tree adds, changes or deletes, with every
   untracked file not ignored as added. A rename is a deletion and an addition.
   """
   @spec changes(Path.t(), String.t()) :: {:ok, [change()]} | {:error, String.t()}
   def changes(root, ref) do
-    with :ok <- known(root, ref),
+    with {:ok, fork} <- fork(root, ref),
          {:ok, diff} <-
-           git(root, ["diff", "--name-status", "--no-renames", "--relative", ref, "--"]),
+           git(root, ["diff", "--name-status", "--no-renames", "--relative", fork, "--"]),
          {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
       tracked =
         for line <- String.split(diff, "\n", trim: true),
@@ -98,7 +99,7 @@ defmodule Gatehouse.Base do
   defp kind(_status), do: :modified
 
   @doc """
-  The zero-context diff of `paths` under `root` against `ref`, the format
+  The zero-context diff of `paths` under `root` against where HEAD left `ref`, the format
   `Gatehouse.SourceRules.TestHygiene`'s rows read; an untracked file is not
   in it.
   """
@@ -106,22 +107,26 @@ defmodule Gatehouse.Base do
   def diff(_root, _ref, []), do: {:ok, ""}
 
   def diff(root, ref, paths) do
-    git(
-      root,
-      ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--relative", ref] ++
-        ["--" | paths]
-    )
+    with {:ok, fork} <- fork(root, ref) do
+      git(
+        root,
+        ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--relative", fork] ++
+          ["--" | paths]
+      )
+    end
   end
 
-  defp known(root, ref) do
-    case git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]) do
-      {:ok, _sha} ->
-        :ok
-
+  @doc "The commit where HEAD left `ref`, which every diff against the base starts from."
+  @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def fork(root, ref) do
+    with {:ok, _sha} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
+         {:ok, fork} <- git(root, ["merge-base", ref, "HEAD"]) do
+      {:ok, fork}
+    else
       {:error, _} ->
         {:error,
-         "the base #{ref} is no commit here; name it with `base:` in .gatehouse.exs " <>
-           "or `mix gatehouse.run GATE --base REF`"}
+         "the base #{ref} is no commit HEAD shares here; name it with `base:` in " <>
+           ".gatehouse.exs or `mix gatehouse.run GATE --base REF`"}
     end
   end
 

@@ -72,7 +72,7 @@ defmodule Gatehouse.BaseRefTest do
       :ok
     end
 
-    test "lists what differs from the ref the caller names", %{tmp_dir: dir} do
+    test "lists what the work changed since it left the ref", %{tmp_dir: dir} do
       put!(dir, ".gatehouse.exs", "[base: \"develop\"]\n")
       put!(dir, "lib/new.ex", "new\n")
       File.rm!(Path.join(dir, "lib/a.ex"))
@@ -80,13 +80,21 @@ defmodule Gatehouse.BaseRefTest do
       assert Base.changes(dir, "develop") ==
                {:ok,
                 [{:modified, ".gatehouse.exs"}, {:deleted, "lib/a.ex"}, {:added, "lib/new.ex"}]}
+    end
 
-      assert Base.changes(dir, "main") == {:ok, [{:deleted, "lib/a.ex"}, {:added, "lib/new.ex"}]}
+    test "leaves out what the ref gained after the work left it", %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "lib/later.ex", "later\n")
+      commit!(dir, "main gains a file")
+      git!(dir, ["checkout", "-q", "work"])
+      put!(dir, "lib/new.ex", "new\n")
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
     end
 
     test "names a base that is no commit", %{tmp_dir: dir} do
       assert {:error, message} = Base.changes(dir, "nowhere")
-      assert message =~ "the base nowhere is no commit"
+      assert message =~ "the base nowhere is no commit HEAD shares"
     end
   end
 end

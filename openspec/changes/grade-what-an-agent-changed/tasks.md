@@ -7,7 +7,10 @@
 
 ## 2. Diff checks
 
-- [ ] 2.1 Add `Gatehouse.SourceRules.TestIntegrity` over the resolved base, with the actor from `GATEHOUSE_ACTOR`; verify `verification/FR-1002/S1`, `S2` and `S3`; oracle: one more `assert` line added in S1 turns the block into a pass.
+- [x] 2.1 Add `Gatehouse.SourceRules.TestIntegrity` over the resolved base, with the actor from `GATEHOUSE_ACTOR`; verify `verification/FR-1002/S1`, `S2` and `S3`; oracle: one more `assert` line added in S1 turns the block into a pass.
+  `Gatehouse.Actor` reads the actor and turns findings into a block or a report; `TestIntegrity` is listed in this repository's `source_rules:` and is also the `:test_integrity` step (design.md). The oracle as written still blocks (three removed, two added); two more lines pass, and that is the oracle test. Its first live run showed the two-dot diff of 1.1 wrong: the diff now starts at the merge base (design.md).
+  Fault-injection: the assertion pattern narrowed to `\bassert\b`; S1, S3 and the `source_rules` test fail, since `refute` and `assert_raise` lines stop counting. Also `changes/2` diffing against the ref itself; the moving-base test fails.
+  Caught-by: `packages/gatehouse/test/gatehouse/source_rules/test_integrity_test.exs`, `packages/gatehouse/test/gatehouse/base_ref_test.exs`.
 - [ ] 2.2 Add the `:readonly` step and its `readonly:` setting, and make `mix gatehouse.install` write `.gatehouse.exs` into it; verify `verification/FR-1003/S1` and `S2`.
 - [ ] 2.3 Add `Gatehouse.OpenSpec.TaskLedger` and `tick_requires:`; verify `verification/FR-1004/S1` and `S2`; oracle: the same diff with `GATEHOUSE_ACTOR` unset reports and ends `warned`.
 - [ ] 2.4 Export `GATEHOUSE_ACTOR=agent` from the plugin's `precommit.sh`; verify the plugin test sees it in the step's environment.

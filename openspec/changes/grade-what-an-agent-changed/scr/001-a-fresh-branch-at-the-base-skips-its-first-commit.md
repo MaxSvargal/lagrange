@@ -69,7 +69,7 @@ Capabilities affected: verification
 
 - Keep the text and skip on any HEAD at the base commit. Rejected:
   every new branch's first agent commit passes all three checks unread.
-- Compare against the merge base instead, so a fresh branch has a
-  diff. Rejected: S3 needs a two-dot diff against the named ref
-  (design.md, Implementation notes), and HEAD would still equal the merge
-  base.
+- Skip only when the diff against the merge base is empty. Rejected: on
+  the base branch the diff is what is staged, and the person or loop
+  merging there is the one S5 exempts. Emptiness does not tell a merge on
+  the base apart from work on a branch.

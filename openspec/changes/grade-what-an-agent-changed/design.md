@@ -81,12 +81,17 @@ the step over a temporary repository with a base branch.
   outcomes with `{:skipped, reason}` and `{:warned, detail}`, and that task
   is done. Its open tasks are not read here: the canary's full run, remote
   enforcement, the async rule and the compile race. No gap is left.
-- **The diff is against the ref itself.** `Gatehouse.Base.changes/2` runs
-  `git diff REF`, a two-dot diff of the working tree, plus untracked files.
-  `Gatehouse.ChangedFiles` reads the same way. S3's oracle needs this: a
-  branch from `develop` that sets `.gatehouse.exs` to `main`'s text differs
-  from `develop` and not from `main`. A merge-base diff would find the
-  change against both refs.
+- **The diff starts where HEAD left the base.** `Gatehouse.Base.changes/2`
+  diffs the working tree, plus untracked files, against
+  `git merge-base REF HEAD`. The task ledger reads `tasks.md` at that same
+  commit. A two-dot diff against the ref itself was tried first. It counted
+  the base's own later commits as the work's, inverted: on this lane, once
+  `main` moved five commits ahead, five test files `main` had added
+  assertions to were reported as losing them. Task 1.1's oracle ("against
+  `main` S3 finds nothing") holds only under that two-dot reading. Under
+  the merge base, S3's work differs from both refs, and the step names the
+  base it read. The test that guards this instead: commits the base gains
+  after the work left it are not listed.
 - **`--base` is carried in the application env.** `Gatehouse.Base.with_ref/2`
   sets `:gatehouse, :base` for one gate run and restores it afterwards.
   Steps run in their own processes, so the flag cannot travel through a
@@ -105,6 +110,16 @@ the step over a temporary repository with a base branch.
   `{:error, _}` for an agent, or `{:warned, _}` with a report for anyone
   else. Each check takes `actor:` and `base:` options, so its tests set
   neither the environment nor the application env.
+- **`TestIntegrity` runs two ways.** As a `Gatehouse.SourceRules` module
+  it reports into the `source_rules` step, which this repository's
+  `.gatehouse.exs` lists. On the base it finds nothing, because a rule
+  cannot end its step `skipped`. The built-in `:test_integrity` step runs
+  it alone and ends `skipped` on the base, as S5 says. A project lists one
+  form or the other, not both.
+- **Test files are the `source_rules: [tests:]` globs**, the ones
+  `TestHygiene` scans, else `**/test/**/*_test.exs`. A file under `lib/`
+  is any path with a `lib` directory, so `packages/p/lib/x.ex` counts.
+  The assertion pattern is `source_rules: [integrity: [assertions:]]`.
 - **Where S3 and S5 are tagged.** Task 1.1 adds the resolver before any
   step reads it. S3 is tagged on the read-only step's test (task 2.2). S5
   is tagged once all three steps exist (task 2.3).
