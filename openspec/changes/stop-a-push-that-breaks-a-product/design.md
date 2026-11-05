@@ -36,6 +36,28 @@ fails, the report adds the packages without one. It is a report,
 because a failing product may be failing for its own reasons, and only
 a reader can tell.
 
+### D3. Choices made while implementing
+
+- The range's base is the merge base of `@{push}` (else
+  `refs/remotes/origin/main`) and `HEAD`, so a remote that moved on is
+  not read as packages this push deletes. With neither ref the check is
+  skipped.
+- A package is a `mix.exs` under `packages/` that sits in no other
+  package's directory, so a template or test fixture inside a package is
+  not a package. A removal is that file present at the base and absent
+  at `HEAD`, which covers a deleted and a renamed directory alike; the
+  commit named is the last one in the range that deleted it.
+- A product's tracked `mix.exs` files are read, except under `deps`,
+  `priv` or a directory whose name starts with `test`. A dependency is a
+  literal tuple whose first element is the package's app atom, found in
+  the AST read with a literal encoder for its line; a keyword pair such
+  as `lagrange_platform: :permanent` is not one.
+- For the Breaking report, a package changed when the range touched its
+  `lib/`, `priv/` or `mix.exs`; a change to its tests or docs alone ships
+  nothing a product could break on. A Breaking line is a non-blank added
+  line whose nearest `###` heading above it, inside the same `##`
+  section, is `### Breaking`.
+
 ## Reuse record
 
 - `Ops.Canary` (`products/1`, `run/3`, `report/2`) and `ops/canary.exs`.
