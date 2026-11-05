@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1114/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1114/S2
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1114/S3
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1114/S4
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1115/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1115/S2
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1116/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1116/S2
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1117/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1117/S2
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1117/S3
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
