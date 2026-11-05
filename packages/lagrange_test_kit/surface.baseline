@@ -14,3 +14,4 @@ env lib/lagrange_test_kit/ports.ex 1
 env lib/lagrange_test_kit/queries.ex 1
 env lib/lagrange_test_kit/state.ex 3
 env lib/lagrange_test_kit/switch.ex 1
+env lib/mix/tasks/lagrange_test_kit.untested_actions.ex 1

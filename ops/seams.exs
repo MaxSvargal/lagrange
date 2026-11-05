@@ -73,6 +73,12 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.trace.ex" =>
+      "a diagnostic that starts the repo alone, so no worker claims the parked " <>
+        "run it prints; it reads `engine_runs` and `oban_jobs` rows as stored",
+    "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.timeline.ex" =>
+      "a diagnostic that reads one run across `engine_runs`, `engine_stages`, " <>
+        "`engine_gates` and `oban_jobs` in one ordered union, which no Ash read spans",
     "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
       "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>

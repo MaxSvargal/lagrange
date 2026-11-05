@@ -82,7 +82,8 @@ cheapest that can see its subject:
   `ExUnit.Case` that drives one binds it with `Lagrange.Engine.Test.bind/2`.
 * **Coverage.** `Lagrange.Engine.Test.CoverageFormatter` prints at the
   suite's end the stages, gates, artifacts and checks of each pipeline no
-  kit test reached.
+  kit test reached (`mix lagrange.engine.test.coverage --pipeline <mod>`);
+  `mix lagrange.engine.run.trace` and `.run.timeline` read one run.
 
 The worked example is the Axonn product's
 `apps/axonn/test/axonn/build/acceptance_answers_test.exs`.
@@ -171,16 +172,16 @@ for state the `given` form cannot build. The suite counts escapes
 growth shows.
 
 **`untested`.** An action with no examples states why. The reasons are
-counted against the package's `untested.ceiling`; a ceiling falls freely and
+counted against the lint's `--ceiling` file; a ceiling falls freely and
 rises only by a committed edit.
 
-**Axonn's gates.**
+**The package lints** (`MIX_ENV=test`):
 
-- `mix lint.examples` (precommit on the diff, prepush on the tree): a
-  changed action of a verified resource has a companion or an `untested`
-  reason.
-- `mix lint.tautology`: no `ensures` check and no `expect` runs the action
-  it checks; restate the expected value instead.
+- `mix lagrange.engine.lint.examples`: a changed action of a verified
+  resource has a companion or an `untested` reason.
+- `mix lagrange.engine.lint.tautology`: no check runs the action it checks.
+- `mix lagrange.engine.lint.max_runs`: a `max_runs:` literal states why.
+- `mix lagrange_test_kit.untested_actions`: a write interface has a caller.
 - Overlap registry: a test's key is its `subject` or `scenario` tag.
   One module's tests may share a key; under `prepush` a key two modules
   hold fails the run; merge or re-key them.

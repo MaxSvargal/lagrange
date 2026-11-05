@@ -311,3 +311,4 @@ packages/lagrange_test_kit/test/lagrange_test_kit/database_old_pin_test.exs	axon
 packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex	axonn_owner	persisted: `fair_engine` writes this key into jobs already queued
 packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_	test fixture: the name the kit no longer reads
 packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	test fixture: the name a host script no longer reads
+packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-axonn-paths	the subject slugs the title of `verification/FR-1075/S1`, which says the task needs no axonn path

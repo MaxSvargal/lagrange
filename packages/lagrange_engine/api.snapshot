@@ -154,6 +154,7 @@ callback Lagrange.Engine.Tenants.house_tenant_id/0
 callback Lagrange.Engine.Tenants.notify_run_failure/1
 callback Lagrange.Engine.Tenants.operator/1
 callback Lagrange.Engine.Tenants.operator_by_email/1
+callback Lagrange.Engine.Timeline.Source.spans/1
 callback Lagrange.Engine.Tool.call/3
 callback Lagrange.Engine.Tool.definition/1
 callback Lagrange.Engine.Tool.deterministic?/0
@@ -1507,6 +1508,7 @@ module Lagrange.Engine.Test.Generators
 module Lagrange.Engine.Test.Glue
 module Lagrange.Engine.Test.Report
 module Lagrange.Engine.Thread
+module Lagrange.Engine.Timeline.Source
 module Lagrange.Engine.Tool
 module Lagrange.Engine.Tool.Context
 module Lagrange.Engine.Transitions

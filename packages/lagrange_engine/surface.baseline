@@ -33,12 +33,6 @@ dead Lagrange.Examples.HandMade.from_tsv/1
 dead Lagrange.Examples.HandMade.grown/2
 dead Lagrange.Examples.HandMade.measure/2
 dead Lagrange.Examples.HandMade.to_tsv/1
-dead Lagrange.Examples.Lint.all_subjects/1
-dead Lagrange.Examples.Lint.changed_subjects/3
-dead Lagrange.Examples.Lint.companion_subjects/1
-dead Lagrange.Examples.Lint.diff_lines/1
-dead Lagrange.Examples.Lint.untested_count/1
-dead Lagrange.Examples.RunsLint.findings/2
 dead Lagrange.Examples.Sequence.check/5
 dead Lagrange.Ports.Conformance.bound/2
 dead Lagrange.Ports.Conformance.missing/1
@@ -59,6 +53,7 @@ option invariant
 option invariants
 option judges
 option not_implemented
+option on_bound
 option on_deadline
 option optional?
 option preconditions
@@ -90,9 +85,7 @@ test-only Lagrange.Engine.StageLease.renew/2
 test-only Lagrange.Engine.StageLeases.tick_now/1
 test-only Lagrange.Examples.Formatter.skipped/1
 test-only Lagrange.Examples.Formatter.unbuildable/1
-test-only Lagrange.Examples.Lint.findings/2
 test-only Lagrange.Examples.RunsLint.bare/1
-test-only Lagrange.Examples.Tautology.findings/1
 test-only Lagrange.TestKit.GeneratedApp.DepsCache.key/1
 env lib/lagrange/engine/atlas.ex 1
 env lib/lagrange/engine/atlas/live.ex 1
@@ -132,3 +125,5 @@ env lib/lagrange/test_kit/examples/properties.ex 4
 env lib/lagrange/test_kit/generated_app.ex 1
 env lib/lagrange/test_kit/glue.ex 1
 env lib/lagrange/tracing.ex 3
+env lib/mix/tasks/lagrange.engine.lint.examples.ex 1
+env lib/mix/tasks/lagrange.engine.run.timeline.ex 1
