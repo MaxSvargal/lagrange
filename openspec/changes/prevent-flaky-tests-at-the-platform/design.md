@@ -354,7 +354,7 @@ order in tasks.md follows it, with `written_here` first because D1 uses it.
   act. It checks each with the same `visible=true` locator that
   `assert_has` uses: one `PhoenixTest.Playwright` locator count per
   selector, at timeout 0.
-- A selector that is visible fails, as `verification/FR-1020` describes.
+- A selector that is visible fails, as `verification/FR-1108` describes.
 - `stays:` is the escape hatch. It asserts visibility after the act and
   skips the pre-check.
 
@@ -529,7 +529,7 @@ interferes with, that work.
 | FR-911 reset row | `source_rules` / `check_tests` row with `async_only`, counted against `hygiene_node_reset`. |
 | FR-911 shared-sandbox and DDL row | Same, counted against `hygiene_shared_takeover`. |
 | FR-918 client address | Kit default on every context it opens. |
-| verification/FR-1021 | Journey runner and ack helper, plus the kit's `js_logger:`. |
+| verification/FR-1109 | Journey runner and ack helper, plus the kit's `js_logger:`. |
 | FR-912 scoped count | Kit function. |
 | FR-913 count row | `source_rules` row, counted against `hygiene_unscoped_count`. |
 | FR-914 start row | `source_rules` row, counted against `hygiene_unsupervised_start`. |
@@ -539,7 +539,7 @@ interferes with, that work.
 | FR-076 (modified) | FairEngine drain-time clause and the kits' scoped staging. |
 | FR-048 (modified) | `source_rules` row with the `:perf` tag exemption, plus the `:perf` tier. |
 | verification/FR-1019 | Journey runner, plus the public helper. |
-| verification/FR-1020 | Journey runner, at runtime. |
+| verification/FR-1108 | Journey runner, at runtime. |
 
 ## Risks / Trade-offs
 

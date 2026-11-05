@@ -55,7 +55,7 @@ it pushes after a debounce.
 - **WHEN** the act runs
 - **THEN** the act returns only after the hook's event was handled and its reply reached the page
 
-### Requirement: `verification/FR-1020` — a journey expectation that was already visible before its act is refused
+### Requirement: `verification/FR-1108` — a journey expectation that was already visible before its act is refused
 
 Before each act, the journey runner SHALL check which `shows:` selectors of
 the expectations up to the next act are already visible on the page. It
@@ -66,22 +66,22 @@ selector, and SHALL point to a selector that only the new state has, to a
 element remains. A `stays:` expectation SHALL assert that the element is
 visible after the act, and SHALL NOT be checked before it.
 
-#### Scenario: a visible selector already in the page is refused {#verification/FR-1020/S1}
+#### Scenario: a visible selector already in the page is refused {#verification/FR-1108/S1}
 - **GIVEN** a journey whose act is a click, followed by `shows: {:part, "code-unsaved"}`, on a page that already shows `code-unsaved`
 - **WHEN** the journey runs
 - **THEN** it fails naming `code-unsaved` and that the selector was visible before the act
 
-#### Scenario: a hidden element that the act reveals passes {#verification/FR-1020/S2}
+#### Scenario: a hidden element that the act reveals passes {#verification/FR-1108/S2}
 - **GIVEN** the same act, where `code-unsaved` is in the DOM but hidden before the click and visible after it
 - **WHEN** the journey runs
 - **THEN** the expectation passes
 
-#### Scenario: stays is not checked before the act {#verification/FR-1020/S3}
+#### Scenario: stays is not checked before the act {#verification/FR-1108/S3}
 - **GIVEN** the same act followed by `stays: {:part, "toolbar"}`, which is visible before and after the click
 - **WHEN** the journey runs
 - **THEN** the expectation passes
 
-### Requirement: `verification/FR-1021` — a browser test whose page floods the console fails fast, and pages run without motion
+### Requirement: `verification/FR-1109` — a browser test whose page floods the console fails fast, and pages run without motion
 
 The web test kit SHALL count, per test, the error-level console messages
 and page errors of every page the test opens. When a test's count passes
@@ -91,17 +91,17 @@ naming the most frequent message and its count. A test SHALL fail the same
 way at its end. The browser contexts the kit opens SHALL request reduced
 motion unless a journey's browser options say otherwise.
 
-#### Scenario: a hook that re-pushes while disconnected fails the test fast {#verification/FR-1021/S1}
+#### Scenario: a hook that re-pushes while disconnected fails the test fast {#verification/FR-1109/S1}
 - **GIVEN** a page whose hook pushes in a loop while its LiveView is disconnected, logging an error each time
 - **WHEN** a journey runs its next act on that page
 - **THEN** the journey fails at that act, naming the repeated message and its count, before the step's timeout
 
-#### Scenario: a few console errors stay under the budget {#verification/FR-1021/S2}
+#### Scenario: a few console errors stay under the budget {#verification/FR-1109/S2}
 - **GIVEN** a page that logs three console errors while loading
 - **WHEN** a journey runs on it
 - **THEN** the journey's result does not depend on those errors
 
-#### Scenario: pages open with reduced motion {#verification/FR-1021/S3}
+#### Scenario: pages open with reduced motion {#verification/FR-1109/S3}
 - **GIVEN** a journey with no browser options
 - **WHEN** its page evaluates `matchMedia('(prefers-reduced-motion: reduce)').matches`
 - **THEN** the result is true

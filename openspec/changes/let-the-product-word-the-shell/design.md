@@ -39,7 +39,7 @@ Reelsberry uses none of these.
 
 **Goals:**
 - After stage 2, the kit holds no Axonn word, and a product that supplies
-  nothing gets a shell with generic words (`web-shell/FR-418` to
+  nothing gets a shell with generic words (`web-shell/FR-430` to
   `FR-416`).
 - Axonn never sees a broken head: stage 1 changes nothing for it, and the
   stage 2 pin bump rewrites its event and header names by upgrader.

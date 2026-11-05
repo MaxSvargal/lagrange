@@ -60,8 +60,8 @@
   - honours `expect: :event` on an act for JS-hook pushes.
 
   Verify: `verification/FR-1019/S1` to `S4` and `S6` in browser journeys, `S2` with a `phx-target={@myself}` form and `S6` with a hook that pushes 300 ms after the last keystroke.
-- [ ] 4.3 Before each act, the runner checks the visibility of the `shows:` selectors up to the next act. A selector already visible fails. `stays:` asserts after the act only. Verify: `verification/FR-1020/S1`, `S2` and `S3`.
-- [ ] 4.4 Add the kit's `js_logger:` module, counting console errors and page errors per page guid. The runner and `after_act/2` fail past the test's budget (default 100, `console_errors:` tag), with an `on_exit` check. Kit contexts default to `reduced_motion: :reduce`. Verify: `verification/FR-1021/S1`, `S2` and `S3`.
+- [ ] 4.3 Before each act, the runner checks the visibility of the `shows:` selectors up to the next act. A selector already visible fails. `stays:` asserts after the act only. Verify: `verification/FR-1108/S1`, `S2` and `S3`.
+- [ ] 4.4 Add the kit's `js_logger:` module, counting console errors and page errors per page guid. The runner and `after_act/2` fail past the test's budget (default 100, `console_errors:` tag), with an `on_exit` check. Kit contexts default to `reduced_motion: :reduce`. Verify: `verification/FR-1109/S1`, `S2` and `S3`.
 - [ ] 4.5 Give each kit browser context an `x-forwarded-for` from `198.18.0.0/15`, allocated by counter, and add `Lagrange.TestKit.Browser.client_header/0`. Verify: `testing/FR-918/S1` with a throttle keyed through `LagrangeApp.RemoteIp.client/2`.
 
 ## 5. Private named tables and the reset row (framework, class 1)
@@ -140,7 +140,7 @@
   (FR-048/S6, task 9.1).
 - **Class 6, node-global allowances.** New FR-918 (task 4.5). axonn drops its
   BrowserCase header (task 10.4).
-- **Class 7, host starvation.** New verification/FR-1021: a console budget
+- **Class 7, host starvation.** New verification/FR-1109: a console budget
   and a reduced-motion default (task 4.4).
 - **Class 8, tooling.** Rebase first (task 0.1). D3's reuse record and D8
   are updated.
