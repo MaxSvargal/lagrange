@@ -21,6 +21,12 @@
 
 ### Changes
 
+- The plugin ships the `lagrange-orchestrator` skill under
+  `priv/claude_plugin/skills/`, and the manifest's `skills` entry lists
+  that directory beside `usage-rules/skills/` (`coding-loop/FR-120`,
+  change `ship-the-orchestrator-skill`). It turns a chat into the
+  orchestrator of the Lagrange coding loop, or of parallel lanes when no
+  loop server is connected.
 - `mix gatehouse.openspec.bytes --write` lowers a spec's row to its size
   rounded up to the next 1000 bytes, as `--reset` writes it, so the
   headroom `--reset` gave survives (`verification/FR-071`).

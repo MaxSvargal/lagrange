@@ -89,19 +89,50 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   end
 
   test "the skills name no path of one repository" do
-    text =
-      Path.join(@package, "usage-rules/skills/*/SKILL.md")
-      |> Path.wildcard()
-      |> Enum.map_join("\n", &File.read!/1)
+    files =
+      Path.wildcard(Path.join(@package, "usage-rules/skills/*/SKILL.md")) ++
+        Path.wildcard(Path.join(@package, "priv/claude_plugin/skills/**/*.md"))
 
-    for path <- ["docs/agents/", "mix openspec.", "`openspec/promoted.tsv`", "obligations.lock"] do
-      refute text =~ path
+    for file <- files,
+        text = File.read!(file),
+        path <- ["docs/agents/", "mix openspec.", "`openspec/promoted.tsv`", "obligations.lock"] do
+      refute text =~ path, "#{Path.relative_to(file, @package)} names #{path}"
     end
   end
 
   test "the manifest's paths exist" do
     manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
-    assert File.dir?(Path.join(@package, manifest["skills"]))
+
+    assert manifest["skills"] == ["./usage-rules/skills/", "./priv/claude_plugin/skills/"]
+    for dir <- manifest["skills"], do: assert(File.dir?(Path.join(@package, dir)))
     assert File.regular?(Path.join(@package, manifest["hooks"]))
+  end
+
+  describe "the orchestrator skill" do
+    @orchestrator Path.join(@package, "priv/claude_plugin/skills/lagrange-orchestrator")
+
+    @tag scenario: "coding-loop/FR-120/S1"
+    test "ships in the manifest's second skills directory" do
+      assert File.regular?(Path.join(@orchestrator, "SKILL.md"))
+    end
+
+    @tag scenario: "coding-loop/FR-120/S2"
+    test "its frontmatter names it and the phrases that call it" do
+      text = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      [_, frontmatter | _] = String.split(text, "---\n", parts: 3)
+
+      assert frontmatter =~ ~r/^name: lagrange-orchestrator$/m
+      [description] = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
+      assert description =~ "orchestrate the loop"
+      assert description =~ "run the lagrange loop"
+      assert length(String.split(text, "\n")) < 300
+    end
+
+    @tag scenario: "coding-loop/FR-120/S3"
+    test "holds no Cyrillic" do
+      for file <- Path.wildcard(Path.join(@orchestrator, "**/*.md")) do
+        refute File.read!(file) =~ ~r/\p{Cyrillic}/u, Path.relative_to(file, @package)
+      end
+    end
   end
 end
