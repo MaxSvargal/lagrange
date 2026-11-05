@@ -42,8 +42,8 @@ isolation, a wrong charge, a security hole).
 ## Escalation: the person's, never yours
 
 The runner sends these to the person (`on_wait`) and refuses
-`--by orchestrator` on them. You put each to the person as one question
-with options and a recommendation, in the same batch format.
+`--by orchestrator` on them. You put each to the person with options and a
+recommendation, in the same question.
 
 From the loop's routing table (coding-loop FR-054):
 
@@ -83,6 +83,13 @@ From the principles and the loop's settings:
   `seen`;
 - reverting an accepted change request (`scr revert`).
 
-A person's item still gets your homework: read its evidence, write the
-options and their consequences, recommend one. The person decides in one
-reply.
+Ask from `mix gatehouse.needs_person --question`, sent as one message.
+It reads the base and every unlanded lane, numbers each item that has a
+recommendation, critical first and then by due date, and ends with the
+reply line. Its first line counts the items still needing a
+recommendation; those get your homework before they are asked: read the
+evidence, write the options and their consequences, and write the
+recommendation into the item's file (`Recommended:`), then ask again.
+The person decides in one reply: "all as recommended", or the numbers
+answered differently. Run each answered item's command from `mix
+gatehouse.needs_person`.

@@ -7,11 +7,14 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
   branches where it is open (`verification/FR-1119`). The branches are
   read from git objects; nothing is checked out or written. `--here` reads
   the checkout's working tree only. `--within DAYS` (90) bounds the debt
-  rows listed as a deadline. It exits 0 whatever it lists.
+  rows listed as a deadline. `--question` prints the items as one numbered
+  question, critical first (`verification/FR-1120`). It exits 0 whatever
+  it lists.
 
       mix gatehouse.needs_person
       mix gatehouse.needs_person --json
       mix gatehouse.needs_person --here
+      mix gatehouse.needs_person --question
   """
   use Mix.Task
 
@@ -24,13 +27,19 @@ defmodule Mix.Tasks.Gatehouse.NeedsPerson do
   @spec output(Path.t(), [String.t()], keyword()) :: String.t()
   def output(root, args, opts \\ []) do
     {flags, _rest} =
-      OptionParser.parse!(args, strict: [json: :boolean, here: :boolean, within: :integer])
+      OptionParser.parse!(args,
+        strict: [json: :boolean, here: :boolean, question: :boolean, within: :integer]
+      )
 
     opts = Keyword.put_new(opts, :within, flags[:within] || 90)
 
     items =
       if flags[:here], do: PersonQueue.items(root, opts), else: PersonBranches.items(root, opts)
 
-    PersonQueue.render(items, if(flags[:json], do: :json, else: :text))
+    cond do
+      flags[:question] -> PersonQueue.question(items)
+      flags[:json] -> PersonQueue.render(items, :json)
+      true -> PersonQueue.render(items, :text)
+    end
   end
 end

@@ -18,10 +18,10 @@
 
 ## 3. Radius, recommendation and the question
 
-- [ ] 3.1 Write `verification/FR-1120/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_question_test.exs`; red on `main`. Then add `blast_radius` and `branches` to items and the `--question` output by design D6. Verify S1 to S3. Oracle: the order in S2 is patch, approval, SCR whatever the input order; sorting by type instead of radius puts the approval first and fails S2.
+- [x] 3.1 Write `verification/FR-1120/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_question_test.exs`; red on `main`. Then add `blast_radius` and `branches` to items and the `--question` output by design D6. Verify S1 to S3. Oracle: the order in S2 is patch, approval, SCR whatever the input order; sorting by type instead of radius puts the approval first and fails S2.
   Fault-injection: the sort uses type before radius, and then an item without a recommendation is numbered.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_question_test.exs`.
-- [ ] 3.2 Rewrite the batching paragraph of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/questions.md` to ask from `mix gatehouse.needs_person --question`. Verify the `prompt_names` step of `mix precommit`.
+- [x] 3.2 Rewrite the batching paragraph of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/questions.md` to ask from `mix gatehouse.needs_person --question`. Verify the `prompt_names` step of `mix precommit`.
   {no-behavior: prompt text; the named task exists by 2.1}
 
 ## 4. The SCR vocabulary
