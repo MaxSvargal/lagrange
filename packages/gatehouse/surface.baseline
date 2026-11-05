@@ -225,7 +225,6 @@ own-package Gatehouse.Tests.Affected.part/3
 own-package Gatehouse.Tests.Affected.select/3
 own-package Gatehouse.Tests.Affected.snapshot/3
 own-package Gatehouse.Tests.Closure.affected_in/3
-own-package Gatehouse.Tests.Closure.build/2
 own-package Gatehouse.Tests.Closure.closure_in/2
 own-package Gatehouse.Tests.Closure.defined/1
 own-package Gatehouse.Tests.Closure.keys_in/3
@@ -255,7 +254,6 @@ own-package Gatehouse.Tests.Repeat.package_reports/3
 own-package Gatehouse.Tests.Repeat.selection/4
 own-package Gatehouse.Tests.RuleTests.census/1
 own-package Gatehouse.Tests.Settings.app_dir/2
-own-package Gatehouse.Tests.Settings.build/2
 own-package Gatehouse.Tests.Settings.get/1
 own-package Gatehouse.Tests.Settings.global?/2
 own-package Gatehouse.Tests.Settings.in_app/2
@@ -306,7 +304,6 @@ product Gatehouse.Tests.Closure.key/3
 product Gatehouse.Tests.Closure.unpassed/3
 product Gatehouse.Tests.Store.misses/2
 product Gatehouse.Tests.Store.passed?/2
-product Gatehouse.Tests.Store.record/2
 product Gatehouse.Tests.SuiteChecks.differing/1
 product Gatehouse.Tests.SuiteChecks.pool_line/1
 product Gatehouse.Tests.SuiteChecks.repeat/3

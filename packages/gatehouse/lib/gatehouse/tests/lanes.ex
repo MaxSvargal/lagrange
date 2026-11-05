@@ -331,6 +331,13 @@ defmodule Gatehouse.Tests.Lanes do
 
     failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
     misses = if selection, do: Affected.misses(selection), else: []
+
+    unrecorded =
+      for {{name, log, _task}, lane} <- Enum.zip(runs, lanes),
+          statuses[name] == 0,
+          unrecorded?(root, lane, log),
+          do: "#{name}: #{Settings.in_app(elem(lane, 1), "test/test_helper.exs")}"
+
     left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
 
     Enum.each(
@@ -345,11 +352,49 @@ defmodule Gatehouse.Tests.Lanes do
       misses != [] ->
         Mix.raise("#{length(misses)} closure miss(es)" <> unclean(left))
 
+      unrecorded != [] ->
+        Mix.raise(
+          "lanes passed and recorded no pass or skip; each helper starts ExUnit without " <>
+            "Gatehouse.Tests.Recorder.attach():\n  " <>
+            Enum.join(unrecorded, "\n  ") <> unclean(left)
+        )
+
       left != [] ->
         Mix.raise(String.trim_leading(unclean(left)))
 
       true ->
         :ok
+    end
+  end
+
+  # A green lane given a run file whose log counts a passing test and whose
+  # files' keys hold no pass, part pass or skip: its helper left the
+  # recorder out (`testing/FR-1040`).
+  defp unrecorded?(root, {_name, app_dir, args, env}, log) when is_list(args) do
+    with {_, run} <- List.keyfind(env, "GATEHOUSE_TEST_PASSES", 0),
+         true <- passed_tests(log) > 0 do
+      %{store: store, keys: keys} = run |> File.read!() |> :erlang.binary_to_term()
+      dir = Path.expand(app_dir, root)
+      named = for arg <- args, String.ends_with?(arg, ".exs"), do: Path.expand(arg, dir)
+
+      not Enum.any?(keys, fn {file, key} ->
+        Affected.in_dir?(file, dir) and (named == [] or file in named) and
+          Enum.any?(
+            [key, key <> ".plain", key <> ".global"],
+            &(Store.passed?(store, &1) or Store.skipped?(store, &1))
+          )
+      end)
+    else
+      _ -> false
+    end
+  end
+
+  defp unrecorded?(_root, _lane, _log), do: false
+
+  defp passed_tests(log) do
+    case log |> File.read!() |> then(&Regex.scan(~r/^Result: (\d+)(?:\/\d+)? passed/m, &1)) do
+      [] -> 0
+      results -> results |> List.last() |> List.last() |> String.to_integer()
     end
   end
 
