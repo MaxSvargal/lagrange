@@ -10,7 +10,8 @@ lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is 
 # The tenants this inventory's own products do not provision through their own accounts and ids.
 lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"
 lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
-lagrange_product_slices: "{{ (lagrange_host_products + lagrange_host_guests) | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
+# Every tenant's slice, so the host's converge writes one for each allocated row.
+lagrange_product_slices: "{{ lagrange_host_rows | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
 lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
 lagrange_aa_dir: /etc/apparmor.d
 lagrange_aa_profile_files: "{{ [] if lagrange_host_tenant | bool else [lagrange_product ~ '-bwrap', lagrange_product ~ '-unshare'] }}"

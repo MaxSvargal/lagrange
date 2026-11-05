@@ -9,16 +9,16 @@
   ansible.builtin.assert:
     that: lagrange_garage_read.rc | default(1) == 0
     fail_msg: >-
-      garage is not installed on this host; converge the host owner
-      {{ lagrange_host_owner }} first, which installs and runs it
+      garage is not installed on this host; converge
+      {{ lagrange_host_installer }} first, which installs and runs it
     quiet: true
   when: lagrange_host_tenant | bool
 
 - name: A guest's Garage pin that differs from the installed Garage is a notice
   ansible.builtin.debug:
     msg: >-
-      NOTICE: {{ lagrange_garage_read.stdout.split()[0:2] | join(' ') }} is installed by the host owner
-      {{ lagrange_host_owner }}; this product pins {{ lagrange_garage_version }} and installs nothing
+      NOTICE: {{ lagrange_garage_read.stdout.split()[0:2] | join(' ') }} is installed by
+      {{ lagrange_host_installer }}; this product pins {{ lagrange_garage_version }} and installs nothing
   when:
     - lagrange_host_tenant | bool
     - (lagrange_garage_read.stdout | default('')).split()[1:2] != [lagrange_garage_version]

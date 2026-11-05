@@ -474,6 +474,16 @@ defmodule LagrangeHost.HostCohostTest do
       assert rendered(root, "platform", units, owner()) == "caddy pgbouncer postgresql@"
     end
 
+    test "the host writes a slice for every allocated tenant, and a tenant its own", %{
+      tmp_dir: root
+    } do
+      slices = "{{ lagrange_product_slices | join(' ') }}"
+
+      assert rendered(root, "confinement", slices, host(root)) == "demo.slice shop.slice"
+      assert rendered(root, "confinement", slices, owner()) == "demo.slice shop.slice"
+      assert rendered(root, "confinement", slices, tenant()) == "shop.slice"
+    end
+
     @tag subject: "deployment/FR-202/S2"
     test "a guest's drift ping rides its own drift unit", %{tmp_dir: root} do
       units = "{{ lagrange_alert_scheduled_units | map(attribute='unit') | join(' ') }}"
@@ -517,6 +527,18 @@ defmodule LagrangeHost.HostCohostTest do
       out = refused(root, guest(vars), tasks: [objects()], args: ["--check"])
 
       assert out =~ "garage is not installed on this host; converge the host owner demo first"
+    end
+
+    @tag subject: "deployment/FR-202/S2"
+    test "a tenant names the host it was given, under another Garage and with none", %{
+      tmp_dir: root
+    } do
+      out = passed(root, tenant(garage(root, "v2.0.0")), tasks: [objects()], args: ["--check"])
+      assert out =~ "NOTICE: garage v2.0.0 is installed by the host box"
+
+      vars = Map.put(garage(root, "v1.3.0"), "lagrange_garage_bin", Path.join(root, "absent"))
+      out = refused(root, tenant(vars), tasks: [objects()], args: ["--check"])
+      assert out =~ "garage is not installed on this host; converge the host box first"
     end
   end
 
@@ -683,6 +705,28 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert status != 0, out
       assert out =~ "does not run; converge the host owner demo first"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a tenant's runner notice and refusal name the host it was given", %{tmp_dir: root} do
+      stub = Path.join(root, "ansible-playbook")
+      File.write!(stub, "#!/bin/sh\necho 'ansible-playbook [core 2.17.0]'\n")
+      File.chmod!(stub, 0o755)
+
+      check = %{
+        "ansible.builtin.include_role" => %{"name" => "drift", "tasks_from" => "runner.yml"}
+      }
+
+      vars = tenant(%{"lagrange_drift_ansible_core" => "2.18.6"})
+
+      {out, status} = converge(root, Map.put(vars, "lagrange_drift_runner", stub), tasks: [check])
+      assert status == 0, out
+      assert out =~ "NOTICE: #{stub} is ansible-core 2.17.0, installed by the host box"
+
+      absent = Map.put(vars, "lagrange_drift_runner", Path.join(root, "absent"))
+      {out, status} = converge(root, absent, tasks: [check])
+      assert status != 0, out
+      assert out =~ "does not run; converge the host box first"
     end
   end
 

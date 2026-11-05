@@ -26,8 +26,8 @@
   ansible.builtin.debug:
     msg: >-
       NOTICE: {{ lagrange_drift_runner }} is ansible-core
-      {{ lagrange_drift_runner_now.stdout | regex_search('\[core ([^]]+)\]', '\1') | first }}, installed by the host
-      owner {{ lagrange_host_owner }}; this product pins {{ lagrange_drift_ansible_core }} and installs nothing
+      {{ lagrange_drift_runner_now.stdout | regex_search('\[core ([^]]+)\]', '\1') | first }}, installed by
+      {{ lagrange_host_installer }}; this product pins {{ lagrange_drift_ansible_core }} and installs nothing
   when:
     - lagrange_host_tenant | bool
     - lagrange_drift_runner_now.rc == 0
@@ -37,7 +37,7 @@
   ansible.builtin.assert:
     that: lagrange_drift_runner_now.rc == 0
     fail_msg: >-
-      {{ lagrange_drift_runner }} does not run; converge the host owner {{ lagrange_host_owner }} first,
+      {{ lagrange_drift_runner }} does not run; converge {{ lagrange_host_installer }} first,
       which installs it
     quiet: true
   when: lagrange_host_tenant | bool
