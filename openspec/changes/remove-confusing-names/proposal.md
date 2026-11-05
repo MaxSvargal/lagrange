@@ -9,7 +9,8 @@ Depends on: landing after the changes that edit these packages, because it is a 
 - **`lagrange_fonts` goes.** `LagrangeFonts.*` becomes `LagrangeSite.Fonts.*`.
 - **`lagrange_platform` goes.** Its two dependents name their real deps, or one line each. Its two test files move to `lagrange_storage`. **BREAKING**.
 - **`lagrange_host` becomes `lagrange_deploy`.** It matches the `deployment` capability. `LagrangeHost` becomes `LagrangeDeploy`, and the `host.*` tasks keep their names. **BREAKING**.
-- **Namespaces follow the package.** `LagrangeMedia` and `Lagrange.Platform.Ports.*` move under `Lagrange.ModelAccess`. A gate holds the rule.
+- **Namespaces follow the package.** `LagrangeMedia` and `Lagrange.Platform.Ports.*` move under `Lagrange.ModelAccess`. `lagrange_test_kit_web`'s public modules, `LagrangeWeb.Journey*` and `LagrangeWeb.Surface.Test*` (9 modules), now sit in web_kit's namespace and move to `LagrangeTestKitWeb.*`. A gate holds the rule.
+- **The kernel's `Lagrange.Host` becomes `Lagrange.ProcessUser`.** It reads the uid of the running process (`packages/lagrange_kernel/lib/lagrange/host.ex`, 35 lines) and has nothing to do with either hosting package; 2 modules in other packages call it.
 - **Task outliers move.** `effects.check`, `services.outdated`, `lagrange.maintain`, `lagrange.gen.extension`, `lagrange_platform.install` and `lagrange.host.playbook` take consistent names, with an old-name window of one release. `lagrange.install` goes.
 - **`mix lagrange` lists what a product uses.** One screen, like `mix phx`.
 - **The upgrader renames a package.** A generic step does what Axonn's one-off did.
