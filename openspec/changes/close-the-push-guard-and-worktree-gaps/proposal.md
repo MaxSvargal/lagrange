@@ -75,9 +75,12 @@ None.
 
 ## Impact
 
-- `ops`: `Ops.Canary`, `Ops.Gates` (the canary step's inputs),
-  `Ops.Lanes`, `ops/mix.exs`.
-- `packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh`.
+- `ops`, the app lagrange_ops, whose suite holds the tests of
+  `testing/FR-1040` to `FR-1043` and `FR-1045`: `Ops.Canary`,
+  `Ops.Gates` (the canary step's inputs), `Ops.Lanes`, `ops/mix.exs`.
+- The app gatehouse_openspec, whose suite holds the tests of
+  `testing/FR-1044` and `FR-1046`:
+  `packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh`.
 
 ## Consumers
 

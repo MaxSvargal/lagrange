@@ -19,9 +19,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `approve(root, names, opts)` takes `by:` (`:person`), `actor:`
   (`Gatehouse.Actor.current/0`), `commit:` (`false`), `person:` and
   `trailers:`, a list of `{key, value}` appended to the commit's trailers,
-  and returns `{:ok, %{approved:, refused:, commit:}}`, or `{:error,
-  reason}` when the actor may not approve this way; nothing is written
-  then. Its only caller is `mix gatehouse.openspec.approve` until the
+  and `check:` (`false`): with `true` it decides the same way for any
+  actor, writes nothing and commits nothing, so `approved:` names what
+  would be approved. It returns `{:ok, %{approved:, refused:, commit:}}`,
+  or `{:error, reason}` when the actor may not approve this way; nothing
+  is written then. Its only caller is `mix gatehouse.openspec.approve` until the
   runner's plan approval calls it, so it carries `@doc false` under the
   package surface rule (`testing/FR-305`).
   """
@@ -42,8 +44,10 @@ defmodule Gatehouse.OpenSpec.Approve do
     by = Keyword.get(opts, :by, :person)
     actor = Keyword.get_lazy(opts, :actor, &Gatehouse.Actor.current/0)
 
-    with :ok <- allowed(actor, by),
-         {:ok, person} <- person(root, by, opts[:person]) do
+    check? = Keyword.get(opts, :check, false)
+
+    with :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
+         {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])) do
       settings = Gatehouse.OpenSpec.settings(root)
       tree = Tree.load(root, settings)
       changes = Map.new(tree.changes, &{&1.id, &1})
@@ -56,7 +60,7 @@ defmodule Gatehouse.OpenSpec.Approve do
         |> Enum.split_with(fn {_name, reason} -> reason == nil end)
 
       approved = for {name, nil} <- approved, do: changes[name]
-      paths = Enum.flat_map(approved, &write(root, settings, &1))
+      paths = if check?, do: [], else: Enum.flat_map(approved, &write(root, settings, &1))
 
       commit =
         if opts[:commit] && paths != [],

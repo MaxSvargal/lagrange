@@ -109,6 +109,11 @@ these fields and writes no file. A draft is planned when it holds
 holds `tasks.md`, and does not read `plan: ready`
 (`Gatehouse.OpenSpec.Roadmap.planned?/3`).
 
+A spec lane runs `mix gatehouse.openspec.approve CHANGE --by orchestrator
+--check` before it hands a change back and fixes what it names: the dry
+run writes nothing, runs for an agent, and exits non-zero on what the
+orchestrator's approval would leave to the person.
+
 ### Package code is extracted, not invented
 
 Principle XIII: code moves into a package when a second app or product
