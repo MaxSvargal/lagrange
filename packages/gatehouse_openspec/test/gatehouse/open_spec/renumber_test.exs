@@ -19,7 +19,13 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
 
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "main")
-    put(main, "openspec/specs/platform/spec.md", requirement("platform/FR-199", "Hold the base"))
+
+    put(
+      main,
+      "openspec/specs/fixture-lane/spec.md",
+      requirement("fixture-lane/FR-199", "Hold the base")
+    )
+
     put(main, "openspec/changes/.keep", "")
     git_init(main)
     commit(main, "base")
@@ -35,39 +41,39 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
       "#### Scenario: one {##{id}/S1}\n- **WHEN** it runs\n- **THEN** it holds\n"
   end
 
-  # The lane adds `platform/FR-200` in a draft change with a test and a
+  # The lane adds `fixture-lane/FR-200` in a draft change with a test and a
   # contract draft; the base adds the same id in another change.
   defp collide(ctx, status) do
     put(ctx.lane, "openspec/changes/lane-change/.openspec.yaml", "status: #{status}\n")
 
     put(
       ctx.lane,
-      "openspec/changes/lane-change/specs/platform/spec.md",
-      requirement("platform/FR-200", "Paint the lane")
+      "openspec/changes/lane-change/specs/fixture-lane/spec.md",
+      requirement("fixture-lane/FR-200", "Paint the lane")
     )
 
     put(
       ctx.lane,
       "openspec/changes/lane-change/tasks.md",
-      "- [ ] 1.1 Test `platform/FR-200/S1`.\n"
+      "- [ ] 1.1 Test `fixture-lane/FR-200/S1`.\n"
     )
 
     put(
       ctx.lane,
       "openspec/changes/lane-change/proposed/contract.yaml",
-      "requirements:\n  - id: platform/FR-200\n"
+      "requirements:\n  - id: fixture-lane/FR-200\n"
     )
 
     put(
       ctx.lane,
       "test/lane_test.exs",
-      "# protects: platform/FR-200\n# not platform/FR-200a nor platform/FR-20\n"
+      "# protects: fixture-lane/FR-200\n# not fixture-lane/FR-200a nor fixture-lane/FR-20\n"
     )
 
     commit(ctx.lane, "lane change")
 
     change(ctx.main, "base-change", %{
-      "specs/platform/spec.md" => requirement("platform/FR-200", "Hold the base again")
+      "specs/fixture-lane/spec.md" => requirement("fixture-lane/FR-200", "Hold the base again")
     })
 
     commit(ctx.main, "base change")
@@ -94,17 +100,17 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
 
     assert {:ok, _verdict} = Handback.run(ctx.lane, base: "main", command: ["true"])
 
-    spec = read(ctx.lane, "openspec/changes/lane-change/specs/platform/spec.md")
-    assert spec =~ "`platform/FR-201`"
-    assert spec =~ "{#platform/FR-201/S1}"
+    spec = read(ctx.lane, "openspec/changes/lane-change/specs/fixture-lane/spec.md")
+    assert spec =~ "`fixture-lane/FR-201`"
+    assert spec =~ "{#fixture-lane/FR-201/S1}"
     refute spec =~ "FR-200"
-    assert read(ctx.lane, "openspec/changes/lane-change/tasks.md") =~ "`platform/FR-201/S1`"
+    assert read(ctx.lane, "openspec/changes/lane-change/tasks.md") =~ "`fixture-lane/FR-201/S1`"
 
     assert read(ctx.lane, "openspec/changes/lane-change/proposed/contract.yaml") =~
-             "id: platform/FR-201\n"
+             "id: fixture-lane/FR-201\n"
 
     assert read(ctx.lane, "test/lane_test.exs") ==
-             "# protects: platform/FR-201\n# not platform/FR-200a nor platform/FR-20\n"
+             "# protects: fixture-lane/FR-201\n# not fixture-lane/FR-200a nor fixture-lane/FR-20\n"
 
     # One commit holds the move, on top of the lane's head.
     {parent, 0} = System.cmd("git", ["rev-parse", "HEAD~1"], cd: ctx.lane)
@@ -112,7 +118,7 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
 
     assert changed(ctx.lane, "HEAD") == [
              "openspec/changes/lane-change/proposed/contract.yaml",
-             "openspec/changes/lane-change/specs/platform/spec.md",
+             "openspec/changes/lane-change/specs/fixture-lane/spec.md",
              "openspec/changes/lane-change/tasks.md",
              "test/lane_test.exs"
            ]
@@ -131,17 +137,17 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     before = head(ctx.lane)
 
     assert {:error, message} = Handback.run(ctx.lane, base: "main", command: ["true"])
-    assert message =~ "platform/FR-200"
+    assert message =~ "fixture-lane/FR-200"
     assert message =~ "lane-change"
     assert message =~ "base-change"
 
     assert head(ctx.lane) == before
-    assert read(ctx.lane, "test/lane_test.exs") =~ "platform/FR-200\n"
+    assert read(ctx.lane, "test/lane_test.exs") =~ "fixture-lane/FR-200\n"
   end
 
   test "a collision the lane did not bring is left to the ids check", ctx do
     change(ctx.main, "base-change", %{
-      "specs/platform/spec.md" => requirement("platform/FR-199", "Hold the base again")
+      "specs/fixture-lane/spec.md" => requirement("fixture-lane/FR-199", "Hold the base again")
     })
 
     commit(ctx.main, "base change")

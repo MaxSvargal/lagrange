@@ -22,7 +22,7 @@
 - [x] 2.3 Write `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` for `verification/FR-1031/S1` and `S2` first, then renumber drafts by D3 inside the hand-back. Verify both.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/renumber.ex -- the draft-only check skipped, so an approved change's id is renumbered too
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs -- "verification/FR-1031/S2 an approved id taken fails naming it and both changes, renumbering nothing"
-  Red before the module: S1 and S2 failed, the hand-back passing with `platform/FR-200` unmoved. `Gatehouse.Handback` calls `Gatehouse.OpenSpec.Renumber.run/3` when it is loaded and runs the trial merge again after the commit.
+  Red before the module: S1 and S2 failed, the hand-back passing with `fixture-lane/FR-200` unmoved. `Gatehouse.Handback` calls `Gatehouse.OpenSpec.Renumber.run/3` when it is loaded and runs the trial merge again after the commit.
 
 ## 3. Background gate
 
@@ -45,4 +45,5 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/brief/change.ex -- a doc's rules printed whatever its `paths:` front matter holds
   Caught-by: packages/gatehouse/test/gatehouse/brief_change_test.exs -- "testing/FR-1036/S1 a one-context change prints that context's brief and no other's"
   Red before the module: all 3 failed on the undefined `Gatehouse.Brief.main/3`. `Gatehouse.Brief.Change` maps each path to the context whose lib or test directory holds it and prints `Gatehouse.Brief.to_text/2` for each. A doc rule is printed when the doc's front matter `paths:` globs match a file of those contexts. Lagrange's `.gatehouse.exs` declares no `brief:` section, so `docs/agents/measurements.md` measures 4511 bytes for this change under a throwaway declaration of `packages/gatehouse`.
-- [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate hand-back-a-lane-after-a-trial-merge --strict`.
+- [x] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate hand-back-a-lane-after-a-trial-merge --strict`.
+  Verify: `mix precommit` exit 0, `mix openspec.check` exit 0 (warned: `openspec/specs/testing/spec.md` is 160060 bytes against its row of 160000, on the base too), `openspec validate hand-back-a-lane-after-a-trial-merge --strict` valid, `mix gatehouse.openspec.ids` 0 collisions. `cited ids` first failed on the renumbering test's fixture ids under `platform`; they now sit under the fixture capability `fixture-lane`.
