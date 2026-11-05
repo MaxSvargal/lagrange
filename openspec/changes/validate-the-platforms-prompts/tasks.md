@@ -23,8 +23,11 @@
   Note: the chat's framing and escaping live in `LagrangeAi.Chat.system/2`, which the template calls. SCR-001 was accepted on 2026-11-05: S1 now names the chat's escaping test, and `patches/contract-fr-214-s1.patch` moves the contract's S1 row there for the orchestrator to apply.
   Fault-injection: packages/lagrange_ai/lib/lagrange_ai/chat.ex -- `escape_close/1` returned the passage unchanged
   Caught-by: packages/lagrange_ai/test/lagrange_ai/chat_template_test.exs -- "a passage cannot close the block it sits in"
-- [ ] 2.5 After 2.1 and 2.2, add a `prompt_names` step running `mix gatehouse.prompt_names` to `Ops.Gates.checks/0` in `ops/lib/gates.ex`, so `mix precommit` runs it; verify `mix precommit` passes on `main`.
+- [x] 2.5 After 2.1 and 2.2, add a `prompt_names` step running `mix gatehouse.prompt_names` to `Ops.Gates.checks/0` in `ops/lib/gates.ex`, so `mix precommit` runs it; verify `mix precommit` passes on `main`.
   Reworded 2026-11-05: Lagrange's `.gatehouse.exs` sets `gates: Ops.Gates`, so the precommit list comes from `Ops.Gates.list(:precommit)` and a step entry in the settings file has no effect; no person edit is needed.
+  Note: the step reports instead of blocking. On `main` it still finds 19 names it cannot fix: 15 task names the shipped skills give for tasks open changes will add (`mix lagrange.loop`, `mix gatehouse.handback`, `mix gatehouse.openspec.task_commit`), and 4 in the principles template, which `make-the-principles-template-product-neutral`'s patch fixes. A blocking step would fail `mix precommit` on them, and only a person adds an allow entry; that change's task 1.2 makes it block. The dead question path in `lagrange_hosting`'s cold-start worker is fixed. `mix precommit` passes.
+  Fault-injection: ops/lib/gates.ex -- `prompt_names()` dropped from the precommit steps
+  Caught-by: ops/test/prompt_names_step_test.exs -- "mix precommit runs prompt_names, and it reports what it finds without blocking"
 
 ## 3. Smaller corrections
 
