@@ -25,7 +25,7 @@ defmodule Lagrange.Assets.StorageKeyIsDerivedAndConfinedTest do
 
   Written as `store-project-assets`'s scenario `assets/store-project-assets/S2`, and moved here when
   that change archived. A scenario test grades a contract once, under
-  `mix openspec.ash.verify`, and stops running the day the change is filed;
+  `mix gatehouse.openspec.ash_verify`, and stops running the day the change is filed;
   the behaviour it grades does not stop mattering. This is the copy that runs
   every day. See `openspec/changes/archive/2026-09-01-store-project-assets/`
   for the contract it was written against.
@@ -33,7 +33,7 @@ defmodule Lagrange.Assets.StorageKeyIsDerivedAndConfinedTest do
   """
   use ExUnit.Case, async: true
 
-  # ⚠️ A moduletag, not a per-test tag. `mix openspec.ash.verify` runs this file
+  # ⚠️ A moduletag, not a per-test tag. `mix gatehouse.openspec.ash_verify` runs this file
   # with `--only scenario:<id>`, and under `--only` an untagged test does not
   # run at all -- a file whose tag sat on one test would grade that one test and
   # report the whole scenario green.

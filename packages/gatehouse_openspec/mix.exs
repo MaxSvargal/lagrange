@@ -9,6 +9,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),
@@ -47,6 +48,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
       {:gatehouse, path: "../gatehouse"},
       {:yaml_elixir, "~> 2.11"},
       {:stream_data, "~> 1.0", only: :test},
+      {:ash, "~> 3.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
