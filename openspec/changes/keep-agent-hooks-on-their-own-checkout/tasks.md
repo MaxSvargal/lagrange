@@ -18,7 +18,10 @@
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/hooks_check_test.exs` 7 of 7: S1 installs this package as the fixture user's plugin and runs its own `precommit.sh`; the plugin variant of S2, a JSON deny from the user's settings, a hook for another tool, a plugin the local settings disable and a hook past the bound are covered too. On this repository `mix gatehouse.hooks.check` names the third-party `elixir@elixir` `pre-commit.sh`, which gives no answer within 10 s on `grep -rn 'git commit' docs`, and leaves no process behind.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/hooks_check.ex -- hooks/2 returns the settings' hooks only, never the enabled plugins'
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/hooks_check_test.exs:106 -- "a refusing hook in an enabled plugin is named with the plugin"
-- [ ] 3.2 Add a "Hooks from other plugins" section to `docs/agents/conventions.md` with the workarounds of design D5 and the command that names an offending hook; verify `rg -n "gatehouse.hooks.check" docs/agents/conventions.md` finds it and `mix docs.rules` passes; oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
+- [x] 3.2 Add a "Hooks from other plugins" section to `docs/agents/conventions.md` with the workarounds of design D5 and the command that names an offending hook; verify `rg -n "gatehouse.hooks.check" docs/agents/conventions.md` finds it and `mix docs.rules` passes; oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
+  Verify: `rg -n "gatehouse.hooks.check" docs/agents/conventions.md` finds lines 276 and 281; `mix docs.rules` exits 0 with "every rule names its check; 53 rules, 38 unenforced (ceiling 38)". The rule count goes to 53 and the doc's byte row to 16457 in this commit.
+  Fault-injection: docs/agents/conventions.md -- the section's `(check: ...)` citation of the task removed
+  Caught-by: `mix docs.rules` -- "docs/agents/conventions.md:274: a rule with neither `(check: <step or path>)` nor `(unenforced)`"
 
 ## 4. Gates
 
