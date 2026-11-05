@@ -17,7 +17,8 @@ defmodule Gatehouse.PackageSurface.Api do
   listing under the same `packages/` directory now holds has moved, not dropped.
   A dropped row also needs notice (`platform/FR-101`): an upgrader of a
   package beside it lists the row under `covers:`, or the source at the last
-  commit #{@window_doc} days before today deprecates it.
+  commit #{@window_doc} days before today deprecates it and the latest
+  `Removed after` date it names, there or at `HEAD`, has passed.
   Until #{Date.to_iso8601(elem(@flip, 1))}, one `<package>/*` entry naming
   `#{elem(@flip, 0)}` names the rows the commit adding it dropped, or every
   row while that commit is the one being made (`platform/FR-088`,
@@ -150,7 +151,8 @@ defmodule Gatehouse.PackageSurface.Api do
       for row <- abrupt,
           do:
             "#{snapshot} drops `#{row}` with no notice; let an upgrader cover it " <>
-              "(`covers: [#{inspect(row)}]`) or keep it `@deprecated` for #{@window} days first"
+              "(`covers: [#{inspect(row)}]`) or keep it `@deprecated` for #{@window} days " <>
+              "and past its `Removed after` date first"
 
     stale ++ unnamed ++ early
   end
@@ -194,21 +196,35 @@ defmodule Gatehouse.PackageSurface.Api do
 
     with {:ok, commit} <-
            git(package_root, ["rev-list", "-1", "--before=#{before}T23:59:59Z", "HEAD"]),
-         commit when commit != "" <- String.trim(commit),
-         {:ok, hits} <- git(package_root, ["grep", "-l", "deprecated", commit, "--", dir]) do
-      subjects =
-        for hit <- String.split(hits, "\n", trim: true),
-            [_, file] = String.split(hit, ":", parts: 2),
-            {:ok, source} <- [show(package_root, commit, file)],
-            subject <- Gatehouse.Deprecations.subjects(source),
-            into: MapSet.new(),
-            do: subject
+         commit when commit != "" <- String.trim(commit) do
+      aged = deprecations(package_root, dir, commit)
+      latest = deprecations(package_root, dir, "HEAD")
 
-      Enum.filter(rows, &(subject(&1) in subjects))
+      Enum.filter(rows, fn row ->
+        subject = subject(row)
+        Map.has_key?(aged, subject) and passed?([aged[subject], latest[subject]], today)
+      end)
     else
       _ -> []
     end
   end
+
+  defp deprecations(package_root, dir, commit) do
+    case git(package_root, ["grep", "-l", "deprecated", commit, "--", dir]) do
+      {:ok, hits} ->
+        for hit <- String.split(hits, "\n", trim: true),
+            [_, file] = String.split(hit, ":", parts: 2),
+            {:ok, source} <- [show(package_root, commit, file)],
+            reduce: %{},
+            do: (dates -> Map.merge(dates, Gatehouse.Deprecations.dates(source)))
+
+      :error ->
+        %{}
+    end
+  end
+
+  defp passed?(dates, today),
+    do: Enum.all?(dates, &(is_nil(&1) or Date.compare(today, &1) == :gt))
 
   defp subject("module " <> module), do: module
   defp subject("fun " <> mfa), do: mfa

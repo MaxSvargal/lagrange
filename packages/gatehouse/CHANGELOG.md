@@ -25,6 +25,9 @@
   the lane's `deps/` and a clone of its `_build/`, and records the verdict
   under the merged tree's hash in `Gatehouse.Verdicts`. The lane's
   worktree is left as it was.
+- `mix gatehouse.api` lets a deprecated row go only once it has been
+  deprecated for 30 days and the latest `Removed after` date its
+  deprecation names has passed, whichever is later (`platform/FR-101`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

@@ -22,7 +22,7 @@ A package's snapshot SHALL hold its telemetry events and its product-facing mix 
 
 ### Requirement: `platform/FR-101` — a published row leaves with notice
 
-A published row SHALL leave only when an upgrader rewrites its callers or when it has carried a deprecation for at least 30 days.
+A published row SHALL leave only when an upgrader rewrites its callers or when it has carried a deprecation for at least 30 days and its `Removed after` date, when it names one, has passed: the window opens at the later of the two.
 
 #### Scenario: an abrupt removal {#platform/FR-101/S1}
 - **WHEN** a row is removed with no upgrader and no 30-day-old deprecation
@@ -31,6 +31,11 @@ A published row SHALL leave only when an upgrader rewrites its callers or when i
 #### Scenario: an upgrader covers it {#platform/FR-101/S2}
 - **WHEN** a row is removed and an upgrader names it
 - **THEN** the gate passes
+
+#### Scenario: the later of 30 days and the `Removed after` date {#platform/FR-101/S3}
+- **GIVEN** row A deprecated on 2026-10-20 naming `Removed after 2026-10-25`, where the 30 days end later, and row B deprecated on 2026-09-01 naming `Removed after 2026-12-31`, where the date ends later, each removed with no upgrader
+- **WHEN** the gate runs on 2026-11-05, on 2026-11-19 and on 2027-01-01
+- **THEN** on 2026-11-05 it fails naming A and B, on 2026-11-19 it passes A and fails naming B, and on 2027-01-01 it passes both
 
 ### Requirement: `platform/FR-156` - a package-wide breaking entry covers only the rows its own commit dropped
 

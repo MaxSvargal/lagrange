@@ -20,7 +20,7 @@ The task reads the target's snapshots by `git show <ref>:<path>` from the framew
 
 ### D3. The window takes the deprecation date
 
-The window rule reads `@deprecated` with its date from `testing/FR-300`. A row is removable when its date is 30 days old, or a landed upgrader `covers` it.
+The window rule reads `@deprecated` with its date from `testing/FR-300`. A row is removable when a landed upgrader `covers` it, or when it has been deprecated for 30 days and its `Removed after` date, if it names one, has passed: the window opens at the later of the two (SCR-001, owner, 2026-11-06).
 
 ### D4. Enforcement
 
@@ -78,12 +78,13 @@ None that change what gets built.
   every `covers:` list of string literals in a `lib/mix/tasks/*.upgrade.ex`
   of any package beside the checked one. Literals only, so the gate needs
   no compile; a computed list is not read.
-- The window (D3) reads the deprecation's age from git, not from its
-  `Removed after` date: a row may go when the package source at the last
-  commit at least 30 days before today deprecates it (`@deprecated`,
-  `@doc deprecated:` or `@moduledoc deprecated:`). That is the requirement's
-  "carried a deprecation for at least 30 days" measured directly; the
-  removal date stays `testing/FR-300`'s concern. `callback`, `dsl`, `event`
+- The window (D3) reads the deprecation's age from git and its
+  `Removed after` date from the source: a row may go when the package
+  source at the last commit at least 30 days before today deprecates it
+  (`@deprecated`, `@doc deprecated:` or `@moduledoc deprecated:`) and the
+  later of the `Removed after` dates named there and at `HEAD` has passed.
+  Reading `HEAD` too keeps a date moved later after the deprecation
+  landed, the date its callers were last promised. `callback`, `dsl`, `event`
   and `task` rows have no deprecation attribute, so only an upgrader opens
   their window.
 - The window and the `### Breaking` entry are separate findings: a dropped

@@ -9,7 +9,7 @@ Depends on: `state-the-public-surface`.
 - **The snapshot holds events and tasks.** Rows of `event [...]` and `task lagrange.doctor` get the same breaking rules.
 - **An upgrade shows what it would cost.** `mix lagrange.upgrade <ref> --dry-run` lists each dropped row the product names, with files and whether an upgrader covers it.
 - **A package-wide breaking entry covers only its own commit's drops.** A later drop needs its own name.
-- **Removing a published row needs a window.** Either an upgrader rewrites it, or it has been `@deprecated` for 30 days.
+- **Removing a published row needs a window.** Either an upgrader rewrites it, or it has been `@deprecated` for 30 days and its `Removed after` date has passed, whichever is later.
 
 ## Capabilities
 
@@ -39,5 +39,5 @@ None.
   Cost: nothing unless they use `--dry-run`, and fewer surprises.
   Escape hatch: not needed.
 - Package authors.
-  Cost: removing a public function takes an upgrader or 30 days.
+  Cost: removing a public function takes an upgrader, or 30 days and its `Removed after` date.
   Escape hatch: an upgrader.

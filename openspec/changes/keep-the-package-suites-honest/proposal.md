@@ -66,7 +66,8 @@ None.
 ### Modified Capabilities
 
 - `testing`: adds `testing/FR-1025`.
-- `engine`: adds `engine/FR-573`.
+- `engine`: adds `engine/FR-573`, and narrows `engine/FR-562` to
+  flows declared with steps (SCR-001, owner, 2026-11-06).
 
 ## Impact
 

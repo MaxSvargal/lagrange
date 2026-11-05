@@ -30,3 +30,8 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- set the window's `abrupt` rows to `[]`
   Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a row removed with no upgrader and no 30-day-old deprecation fails"
   `mix prepush` not run: the owner allows skipping long gates for this run; the gatehouse suite and `mix precommit` ran.
+- [x] 4.2 Open the window at the later of 30 days and the `Removed after` date (SCR-001, owner, 2026-11-06); verify `platform/FR-101/S3`; oracle: the old rule passes row B on 2026-11-05, a date it has not reached.
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- `deprecated/3` keeps a row on its 30-day-old deprecation alone and ignores the `Removed after` date, the old rule
+  Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a Removed after date past the 30 days holds the row until it passes" and "a Removed after date moved later since the deprecation holds the row"
+  Fault-injection: packages/gatehouse/lib/gatehouse/package_surface/api.ex -- `deprecated/3` reads the date at the 30-day-old commit only, not at `HEAD`
+  Caught-by: packages/gatehouse/test/gatehouse/api_window_test.exs -- "a Removed after date moved later since the deprecation holds the row"
