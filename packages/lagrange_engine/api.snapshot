@@ -1503,6 +1503,7 @@ module Lagrange.Engine.Flow.Resume
 module Lagrange.Engine.Flow.Step
 module Lagrange.Engine.Flow.StepRegister
 module Lagrange.Engine.Flow.Stranded
+module Lagrange.Engine.FlowSettings
 module Lagrange.Engine.Gate
 module Lagrange.Engine.Gate.Answer
 module Lagrange.Engine.Gate.Ask

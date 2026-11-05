@@ -57,6 +57,11 @@ defmodule Lagrange.Engine do
       define(:delete_thread, action: :soft_delete)
     end
 
+    resource Lagrange.Engine.FlowSettings do
+      define(:current_flow_settings, action: :current, args: [:flow])
+      define(:flow_settings_history, action: :history, args: [:flow])
+    end
+
     resource Lagrange.Engine.Run do
       define(:admit_run, action: :admit)
 
