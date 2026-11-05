@@ -35,9 +35,13 @@ the base is stable enough to ship, and a record of what shipped.
 - **A failed deploy rolls back and holds deploys** (`coding-loop/FR-046`).
   A failed cutover already leaves the previous release serving; a
   failure after the cutover or in the smoke runs `mix host.rollback`.
-  Either way the loop sets a hold on staging deploys and asks a person
-  one question through `on_wait`; `resume --staging` lifts it. Coding
-  goes on.
+  Either way the loop sets a hold on staging deploys and asks the
+  orchestrator one question (`coding-loop/FR-054`); `resume --staging`
+  lifts it. Coding goes on.
+- **The orchestrator steers, the runner deploys.** The deploy runs by
+  rule with no chat open; the orchestrator may call one out of turn
+  (`deploy --staging`, skipping only the quiet window) or pause
+  staging.
 - **Production is a person's promotion of the same artifact.** The tag
   names the digest staging ran; promoting it is a person's act outside
   the loop.
