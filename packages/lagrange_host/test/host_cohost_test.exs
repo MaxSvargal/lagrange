@@ -804,6 +804,32 @@ defmodule LagrangeHost.HostCohostTest do
       passed(root, tenant(), marked: ~w(demo shop))
     end
 
+    test "the cohost scenario's rows are allocated, and its tenants read the ledger they write",
+         %{
+           tmp_dir: root
+         } do
+      vars = Path.join(LagrangeHost.priv(), "ansible/molecule/cohost/vars")
+      scenario = &YamlElixir.read_from_file!(Path.join(vars, &1 <> ".yml"))
+      demo_shop = [%{"name" => "demo", "index" => 0}, %{"name" => "shop", "index" => 1}]
+
+      assert {:ok, scenario.("owner")["lagrange_host_allocation"]} ==
+               LagrangeHost.Allocation.rows(demo_shop)
+
+      assert {:ok, scenario.("owner_next")["lagrange_host_allocation"]} ==
+               LagrangeHost.Allocation.rows(demo_shop ++ [%{"name" => "next", "index" => 2}])
+
+      subuid = Path.join(root, "subuid")
+      File.write!(subuid, "shop:265536:65536\n")
+      owner = Map.put(scenario.("owner"), "lagrange_host_subuid", subuid)
+      passed(root, owner, tasks: [writer()], env: with_filters(root))
+
+      passed(root, owner, marked: ~w(demo shop))
+      passed(root, scenario.("guest"), marked: ~w(demo shop))
+
+      assert refused(root, scenario.("guest_next"), marked: ~w(demo shop)) =~
+               "has no row for next"
+    end
+
     test "a declaration with no allocation writes none", %{tmp_dir: root} do
       passed(root, %{"lagrange_product" => "demo"}, tasks: [writer()], env: with_filters(root))
       refute File.exists?(Path.join(root, "host.json"))
