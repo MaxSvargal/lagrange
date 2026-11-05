@@ -192,11 +192,16 @@ with no finding; no change request was filed during the run
 `specs/`; and the contract lists no resource and no scenario app that
 the proposal and specs do not name, and takes no shape lock
 (`verification/FR-1025`) on a change whose `blast_radius` is
-`contained`. That landing commit SHALL be made with
-`GATEHOUSE_ACTOR=runner` and SHALL carry trailers naming the rule
-(`Approved-By-Rule: loop.plan_approval=auto`), the last commit that
-changed `.gatehouse.exs` and its author, the person's approval commit,
-and the reviewer's session and model. When any of these fails, the
+`contained`. The runner SHALL make that landing commit with
+`GATEHOUSE_ACTOR=runner` through the library entry point of
+`verification/FR-1008` (`Gatehouse.OpenSpec.Approve.approve/3` with
+`by: {:rule, "loop.plan_approval=auto"}` and `person:` naming the
+person whose approval the plan carries), never through the approve
+command, which refuses a runner. Its trailers SHALL read
+`Approved-By: runner`, `Approval-Rule: loop.plan_approval=auto` and
+`Person:`, and SHALL also name the last commit that changed
+`.gatehouse.exs` and its author, the person's approval commit, and the
+reviewer's session and model. When any of these fails, the
 runner SHALL land the plan with the status draft and one inbox question
 (`coding-loop/FR-037`) naming the reason: the finding, the change
 request, the spec path or the contract entry the proposal does not
@@ -222,6 +227,11 @@ SHALL land with the status draft.
 - **GIVEN** `plan_approval: :human`, and draft C with a proposal and specs
 - **WHEN** C's plan run passes its check
 - **THEN** no reviewer run starts, and C's plan lands with `status: draft`
+
+#### Scenario: the runner lands through the library, not the command {#coding-loop/FR-027/S5}
+- **GIVEN** the setup of S1, `proposed_contract: "proposed/contract.yaml"`, and C's planner writing its contract there
+- **WHEN** the reviewer passes with no finding
+- **THEN** the landing commit moves C's proposed contract to `contract.yaml`, its trailers read `Approved-By: runner`, `Approval-Rule: loop.plan_approval=auto` and `Person:` naming C's approver, and the approve command run with `GATEHOUSE_ACTOR=runner` in the same checkout is refused and changes nothing
 
 ### Requirement: `coding-loop/FR-042` - an update to a running change waits for the next task boundary
 
@@ -349,7 +359,13 @@ remove it when N is `none`, through the product's dialect
 the way the `approve` tool's commit is (`coding-loop/FR-018`), with a
 trailer `Priority-Set-By:` naming `orchestrator` under `--by
 orchestrator` and `person` otherwise. It SHALL refuse an archived change
-and `GATEHOUSE_ACTOR` set to `agent` or `runner`. The watch SHALL order
+and `GATEHOUSE_ACTOR` set to `agent` or `runner`. The commit SHALL go
+through the product's commit hooks, never skipping them, and SHALL pass
+the metadata checks they run (the status check of
+`verification/FR-1009` and the `readonly` step of
+`verification/FR-1003`), since it changes only the `priority:` line; when
+a hook refuses it, the command SHALL report the hook's finding and leave
+the base and the working tree unchanged. The watch SHALL order
 starts by the new value from its next read of the base
 (`coding-loop/FR-016`).
 
@@ -361,6 +377,11 @@ starts by the new value from its next read of the base
 #### Scenario: an agent cannot reorder {#coding-loop/FR-055/S2}
 - **WHEN** `priority 30 1` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** it is refused, and the base is unchanged
+
+#### Scenario: the priority commit passes the commit hooks {#coding-loop/FR-055/S3}
+- **GIVEN** a fixture checkout with the product's commit hooks installed, its status check and `readonly` step on, and a `readonly:` glob that also covers change metadata
+- **WHEN** `priority 30 1 --by orchestrator` runs once with the default globs and once with that glob
+- **THEN** the first lands one commit that the hooks passed; the second is refused naming the `readonly` step's finding, and the base and working tree are unchanged
 
 ### Requirement: `coding-loop/FR-040` - the reviewer decides every risk a closing note names
 

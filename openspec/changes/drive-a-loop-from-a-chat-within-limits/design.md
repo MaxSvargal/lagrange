@@ -62,6 +62,19 @@ CLI is signed in with.
   (rejected for now: it turns the person's channel into a timer, and
   the digest's count already reaches them; revisit if queued items age
   past a day in practice).
+- **The escalation list matches the person's list in
+  `keep-people-on-the-specs-and-agents-on-the-code`, and staging stays
+  with the orchestrator** (debt 68 of the 2026-11-05 register). That
+  change's list also names a production deploy or push and spending
+  over the budget; `coding-loop/FR-054` now names both (the budget as a
+  start over the weekly budget and the machine's `budget` hold of
+  `coding-loop/FR-064`). A staging deploy, its failure and a staging
+  pause are the orchestrator's by the roles table, so FR-054 says
+  outright that they are not escalation items, and `FR-054/S1` checks a
+  staging failure queues for the orchestrator. The approved change's
+  design paragraph predates this routing, so the reconciliation is
+  proposed as its SCR-001 rather than edited in place; the two texts
+  agree on the list, and this one adds the addressee rule.
 - **MCP over standard input and output.** The chat names a command such
   as `ssh server 'cd /srv/product && mix lagrange.loop mcp'`, so the
   server opens no port and the person's SSH key is the only credential.

@@ -136,6 +136,9 @@ scenarios:
   - id: coding-loop/FR-052/S3
     test: test/lagrange/loop/session_budget_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-052/S4
+    test: test/lagrange/loop/recorded_stream_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-053/S1
     test: test/lagrange/loop/soft_limit_test.exs
     app: lagrange_loop
@@ -153,4 +156,7 @@ scenarios:
     app: lagrange_loop
   - id: coding-loop/FR-053/S6
     test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-053/S7
+    test: test/lagrange/loop/recorded_stream_test.exs
     app: lagrange_loop
