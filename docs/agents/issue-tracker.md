@@ -31,7 +31,8 @@ Change ids are kebab-case and verb-led (`add-custom-domains`, not `domains` or `
   when anything is unclear — it is the cheapest place ambiguity gets resolved.
 - **Implement**: the `openspec-apply-change` skill. One task per iteration; finish it and stop.
 - **Archive**: the `openspec-archive-change` skill. Archiving is the commit point of the spec
-  and **a human act** — never archive a change whose verify has not passed. (unenforced)
+  and **a human act** — never archive a change whose verify has not passed.
+  `ops/scripts/archive-ready.sh` refuses such a change and archives the rest in order. (check: ops/scripts/archive-ready.sh)
 - **Open a decision**: `openspec/questions/<NNN>-<slug>.md` from `packages/gatehouse_openspec/priv/openspec/templates/question.md`.
   The frontmatter's `change:` field carries the association (or `backlog`), not the path.
 - **Raise a spec fault mid-implementation**: an SCR under `openspec/changes/<id>/scr/` from

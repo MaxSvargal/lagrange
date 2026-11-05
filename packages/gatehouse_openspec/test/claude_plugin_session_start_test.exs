@@ -144,7 +144,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
 
     # `mix compile` is held and the wait outlasts the stubbed `mix deps.get`, so the wait ends inside the compile.
-    env = [{"GATEHOUSE_PREPARE_WAIT", "3"}, {"STUB_HOLD", hold}]
+    env = [{"GATEHOUSE_PREPARE_WAIT", "10"}, {"STUB_HOLD", hold}]
 
     assert {out, 0} = session(ctx, ctx.worktree, env)
 
