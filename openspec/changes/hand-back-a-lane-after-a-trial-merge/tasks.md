@@ -1,7 +1,13 @@
 ## 1. Own environment
 
-- [ ] 1.1 Write `packages/gatehouse_openspec/test/claude_plugin/contract_guard_test.exs` and `session_mismatch_test.exs` first for `testing/FR-1035/S1` and `S2`, feeding hook JSON to the scripts. Verify red.
-- [ ] 1.2 Add Lagrange's `.claude/settings.json`, the contract guard script and the mismatch message by D4. Verify 1.1.
+- [x] 1.1 Write `packages/gatehouse_openspec/test/claude_plugin/contract_guard_test.exs` and `session_mismatch_test.exs` first for `testing/FR-1035/S1` and `S2`, feeding hook JSON to the scripts. Verify red.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/contract-guard.sh -- the path pattern matched only `proposed/contract.yaml`
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/contract_guard_test.exs -- "testing/FR-1035/S1 a Write of a change's contract.yaml is refused naming the SCR template"
+  Red before 1.2: 9 of 11 failed, the contract guard tests reading no `.claude/settings.json` and S2 reading no start context.
+- [x] 1.2 Add Lagrange's `.claude/settings.json`, the contract guard script and the mismatch message by D4. Verify 1.1.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the repository comparison replaced by a test that never holds, so no mismatch is named
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/session_mismatch_test.exs -- "testing/FR-1035/S2 another repository's session names both paths and the inactive hooks"
+  Two checkouts are one repository when `git rev-parse --git-common-dir` agrees, so a lane worktree of the session's own project is told nothing (`testing/FR-1003`'s fixtures run that way).
 
 ## 2. Hand-back
 
