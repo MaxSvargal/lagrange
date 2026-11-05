@@ -1,6 +1,9 @@
 # SCR-003: `billing/FR-009/S2` describes a product's settings page, which the framework does not draw
 
+Recommended: B, move S2 and its page sentence to the product capability that owns the settings page; behaviour does not change.
+
 Status: decided
+Decision: option A (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

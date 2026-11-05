@@ -1,6 +1,7 @@
 # SCR-001: `coding-loop/FR-002` sees a skill only under `.claude/skills/`
 
 Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

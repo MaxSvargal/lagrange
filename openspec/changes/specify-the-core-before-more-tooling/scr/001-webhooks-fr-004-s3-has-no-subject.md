@@ -1,6 +1,9 @@
 # SCR-001: `webhooks/FR-004/S3` names a provider the framework no longer has
 
+Recommended: accept: remove `webhooks/FR-004` and add `webhooks/FR-006` with S1 and S2 word for word; no code implements S3.
+
 Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

@@ -1,6 +1,9 @@
 # SCR-001: `verification/FR-1003` skips the checks on a new branch's first commit
 
+Recommended: accept the proposed text: a named branch at the base commit is checked; the code already follows it and S5 passes under both texts.
+
 Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

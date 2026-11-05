@@ -1,6 +1,9 @@
 # SCR-002: `accounts/FR-063/S1` is graded in the web kit, not where the contract places it
 
+Recommended: A, move the row to `test/lagrange_web/auth/binding_journal_test.exs` in `lagrange_web_kit`: the test exists, is tagged and grades the same behaviour.
+
 Status: decided
+Decision: option A (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

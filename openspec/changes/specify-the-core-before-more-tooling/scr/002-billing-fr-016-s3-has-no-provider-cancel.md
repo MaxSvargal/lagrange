@@ -1,6 +1,9 @@
 # SCR-002: `billing/FR-016/S3` asks the provider to end a checkout, and no provider can be asked
 
+Recommended: B, reword the THEN: a payment that reaches an abandoned checkout is refunded and starts nothing, so no member is charged for a plan they left; A stays open as a later change per provider.
+
 Status: decided
+Decision: both A and B (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 

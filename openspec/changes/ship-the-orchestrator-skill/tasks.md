@@ -1,6 +1,11 @@
 ## 1. Ship and wire the skill
 
-- [ ] 1.1 Review the shipped `priv/claude_plugin/skills/lagrange-orchestrator/` against `coding-loop/FR-120` to `FR-127` and the drafts it depends on as they stand at this change's start, and correct any rule that disagrees with them; verify `coding-loop/FR-120/S1`, `S2` and `S3` pass in `test/claude_plugin_test.exs`; oracle: setting the manifest's `skills` back to the single string `./usage-rules/skills/` fails S1, and renaming the frontmatter `name` to `orchestrator` fails S2.
+- [x] 1.1 Review the shipped `priv/claude_plugin/skills/lagrange-orchestrator/` against `coding-loop/FR-120` to `FR-127` and the drafts it depends on as they stand at this change's start, and correct any rule that disagrees with them; verify `coding-loop/FR-120/S1`, `S2` and `S3` pass in `test/claude_plugin_test.exs`; oracle: setting the manifest's `skills` back to the single string `./usage-rules/skills/` fails S1, and renaming the frontmatter `name` to `orchestrator` fails S2.
+  Verify: reviewed `SKILL.md` and `references/` against FR-120 to FR-127 (FR-127 as SCR-001 decided) and the coding-loop drafts; corrected `references/questions.md` to FR-054 and FR-1008's entries (a8015ba6), lanes to the decided FR-127 (thin prompts, landing through `lagrange-reviewer`), and restored FR-127's brief (`mix gatehouse.brief --change`) and its four hand-back musts in `references/lanes.md`; `cd packages/gatehouse_openspec && mix test test/claude_plugin_test.exs` 23 of 23, S1 now reads the manifest and S2 asserts all four trigger phrases.
+  Fault-injection: packages/gatehouse_openspec/.claude-plugin/plugin.json -- set `skills` to the single string `./usage-rules/skills/`
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:139 -- "ships in the manifest's second skills directory"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- frontmatter `name: orchestrator`
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:153 -- "its frontmatter names it and the phrases that call it"
 - [x] 1.2 Install the plugin from the repository's marketplace into a scratch project (`claude plugin marketplace add`, then install `gatehouse-openspec`) and list its skills; verify `lagrange-orchestrator` is listed and a session asked to "orchestrate the loop" loads it; oracle: removing the second `skills` entry leaves the skill unlisted.
   Verify: MEASURED 2026-11-05, Claude Code 2.1.280, scratch `CLAUDE_CONFIG_DIR`: `claude plugin validate --strict` passes plugin and marketplace; `marketplace add` then `install gatehouse-openspec@gatehouse`, `claude plugin details` lists 7 skills with `lagrange-orchestrator`; a `claude -p --plugin-dir` init event registers `gatehouse-openspec:lagrange-orchestrator`. Deferred: the trigger-phrase load runs in 3.2's live tier (a child `claude -p` here is not signed in).
   Fault-injection: packages/gatehouse_openspec/.claude-plugin/plugin.json -- in a scratch copy, set `skills` to the single string `./usage-rules/skills/`
@@ -28,18 +33,21 @@
 ## 3. Behaviour scenarios
 
 - [ ] 3.1 Add a stub loop server for tests: an MCP stdio process listing the drafts' tools, answering `status`, `inbox`, `results` and `tune` from a fixture, and recording every call with its arguments to a file; once `Lagrange.Engine.Mcp` exists, build it on that; verify a `tools/list` round trip and a recorded `tools/call` in a plain test; oracle: recording only the tool name drops `--by orchestrator`, and the FR-122 scenarios then cannot fail.
-  Deferred: needs the loop MCP server, `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits), and a signed-in `claude -p` for the live tier.
+  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
 - [ ] 3.2 Write `coding-loop/FR-122/S1`, `S2` and `coding-loop/FR-124/S1` in `ops/test/orchestrator_skill_live_test.exs` under `:integration_cli`: a `claude -p` session with the plugin, the stub server as `lagrange-loop`, one turn, three runs each; verify all pass three of three; oracle: deleting the "Process questions are yours" section from a copy of the skill makes S1's final message ask about the park in at least one run.
-  Deferred: needs the loop MCP server, `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits), and a signed-in `claude -p` for the live tier.
+  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
 - [ ] 3.3 Write `coding-loop/FR-123/S1` and `S2` with a fixture draft that leaves a product choice open; verify three of three; oracle: a copy of the skill without the question format yields no `Recommended:` line.
-  Deferred: needs the loop MCP server, `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits), and a signed-in `claude -p` for the live tier.
+  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
 - [ ] 3.4 Write `coding-loop/FR-125/S1` and `S2` over a scratch repository with an open draft fixture; verify three of three, and that no file under `openspec/specs/` changes; oracle: a copy of the skill without the matching step opens a second draft in S2.
-  Deferred: needs the loop MCP server, `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits), and a signed-in `claude -p` for the live tier.
+  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
 - [ ] 3.5 Write `coding-loop/FR-126/S1` with the stub reading over pace; verify three of three; oracle: a stub whose `tune` accepts out-of-bound values exposes any call past the bound.
-  Deferred: needs the loop MCP server, `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits), and a signed-in `claude -p` for the live tier.
+  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
 - [ ] 3.6 Write `coding-loop/FR-127/S1` and `S2` over a scratch repository with two lane branches, no loop server, and a stubbed sub-agent that hands back each branch; verify the base moves only for the green lane and no push ran (a `pre-push` hook that fails the test); oracle: a copy of the skill without the trial merge step merges S1's lane.
-  Deferred: needs a signed-in `claude -p` for the live tier; the lane-mode merge it drives needs no loop server.
+  Blocked: needs a signed-in `claude -p` to drive the session; no loop server is needed.
 
 ## 4. Gates
 
-- [ ] 4.1 Run `openspec validate ship-the-orchestrator-skill --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`; verify each passes or reports only findings that fail on the base alone; oracle: a scenario id of this change missing from `proposed/contract.yaml` fails `mix openspec.check`.
+- [x] 4.1 Run `openspec validate ship-the-orchestrator-skill --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`; verify each passes or reports only findings that fail on the base alone; oracle: a scenario id of this change missing from `proposed/contract.yaml` fails `mix openspec.check`.
+  Verify: `openspec validate ship-the-orchestrator-skill --strict` valid; `mix gatehouse.openspec.ids` 0 collisions; `mix openspec.check` green but for the base's two warnings (testing spec bytes, codemap bytes); `mix precommit` green. The oracle first passed: the workspace's `mix openspec.check` did not run `Gatehouse.OpenSpec.ProposedContract`, so it is now a step in `ops/lib/gates.ex` and `docs/agents/gates.md`.
+  Fault-injection: openspec/changes/ (scratch copy of this change as a draft) -- `proposed/contract.yaml` without `coding-loop/FR-121/S2`, which tasks.md verifies; the copy was removed after the run
+  Caught-by: ops/lib/gates.ex -- "proposed contract" step of `mix openspec.check`: "does not list coding-loop/FR-121/S2, which tasks.md verifies"

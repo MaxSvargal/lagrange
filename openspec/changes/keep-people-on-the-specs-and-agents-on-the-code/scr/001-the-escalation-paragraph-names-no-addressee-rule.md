@@ -1,6 +1,9 @@
 # SCR-001: the escalation paragraph names no addressee rule and no staging boundary
 
+Recommended: accept the proposed replacement: six roles, each with the rule that addresses it.
+
 Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
 
 ## Trigger
 
