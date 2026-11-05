@@ -7,7 +7,15 @@
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
-    unenforced: "docs/agents/unenforced-rules.ceiling"
+    unenforced: "docs/agents/unenforced-rules.ceiling",
+    links: [
+      "CLAUDE.md",
+      "AGENTS.md",
+      "docs/agents/**/*.md",
+      "docs/measurements/**/*.md",
+      "packages/*/usage-rules.md",
+      "packages/*/priv/claude_plugin/skills/**/*.md"
+    ]
   ],
   tests: [
     sources: [
