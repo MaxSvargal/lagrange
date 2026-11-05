@@ -1,303 +1,303 @@
 # Accepted compile-connected edges per project (platform/FR-064); rows only go down.
-packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/components/layouts.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/operator_auth.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/pages.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/plugs/idle_timeout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/components/layouts.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/components/links.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/components/swimlanes.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/auth_controller.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/error_html.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/session_controller.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/session_html.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/agent_matrix_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/agent_profile_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/flow.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/inspector.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/map.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/server.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/shared.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/stage_context.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/audit_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/audit_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/live/client_error_live/filters.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_pack_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_pack_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live/effect_run_live/discard.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live/effect_run_live/retry.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live/discard.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live/retry.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/enroll_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/experiment_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/experiment_live/page.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/home_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/image_model_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/model_tier_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/observability_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live/permissions.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/passkeys_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/performance_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_cap_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/prompt_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/prompt_live/index.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/provider_event_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/provider_event_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/replay_live.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/replay_live/page.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/run_live/index.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/run_live/page.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/live/subscription_live/actions.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live/actions.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/live/tenant_live/actions.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live/actions.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live/page.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live/thread_live/filters.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live/thread_live/open.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live/page.ex	lib/lagrange_admin_web.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/live/user_live/actions.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live/actions.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/components/admin_layout.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/live/webhook_delivery_live/replay.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/live_resource.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live/replay.ex	lib/lagrange_admin_web/item_action.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin.ex	lib/lagrange_admin_web/product_admin/dsl.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin/dsl.ex	lib/lagrange_admin_web/product_admin/verifiers/modules.ex
-packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin/dsl.ex	lib/lagrange_admin_web/product_admin/verifiers/paths.ex
-packages/lagrange_billing	lib/lagrange/billing/billing.ex	lib/lagrange/billing/subscription.ex
-packages/lagrange_billing	lib/lagrange/billing/subscription.ex	lib/lagrange/billing/actions/request_at_provider.ex
-packages/lagrange_engine	lib/lagrange/deliverables.ex	lib/lagrange/deliverables/dsl.ex
-packages/lagrange_engine	lib/lagrange/deliverables/dsl.ex	lib/lagrange/deliverables/transformers/check.ex
-packages/lagrange_engine	lib/lagrange/engine/artifact.ex	lib/lagrange/engine/artifact_type.ex
-packages/lagrange_engine	lib/lagrange/engine/artifact.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/continuation.ex	lib/lagrange/engine/terminal_cause.ex
-packages/lagrange_engine	lib/lagrange/engine/declaration.ex	lib/lagrange/engine/flow.ex
-packages/lagrange_engine	lib/lagrange/engine/declaration.ex	lib/lagrange/engine/pipeline/dsl/extension.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/artifact.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/experiment.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/replay.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/gate.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/message.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/profiles/layer.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/prompt/version.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/reply_suggestion.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_directive.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_event.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_wall.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/stage.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/tenant_admission.ex
-packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/thread.ex
-packages/lagrange_engine	lib/lagrange/engine/evals/experiment.ex	lib/lagrange/engine/route_name.ex
-packages/lagrange_engine	lib/lagrange/engine/evals/experiments/figures.ex	lib/lagrange/engine/meter.ex
-packages/lagrange_engine	lib/lagrange/engine/executors/model/dsl.ex	lib/lagrange/engine/executors/model/role_options.ex
-packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/executors/model/dsl.ex
-packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/flow/dsl/extension.ex
-packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/pipeline/dsl/extension.ex
-packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/build_steps.ex
-packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/check.ex
-packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/verifiers/steps_resolve.ex
-packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/step.ex
-packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/extension.ex
-packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/gate_kind.ex
-packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/tenants.ex
-packages/lagrange_engine	lib/lagrange/engine/host.ex	lib/lagrange/engine/meter.ex
-packages/lagrange_engine	lib/lagrange/engine/host.ex	lib/lagrange/engine/workspace.ex
-packages/lagrange_engine	lib/lagrange/engine/message.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/performance.ex	lib/lagrange/engine/meter.ex
-packages/lagrange_engine	lib/lagrange/engine/performance/runs.ex	lib/lagrange/engine/meter.ex
-packages/lagrange_engine	lib/lagrange/engine/performance/runs.ex	lib/lagrange/engine/routes.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/flow/step.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/role.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/transformers/build_stages.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/transformers/check.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifact_storage.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifacts_declared.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifacts_flow.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/capabilities_declared.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/executors_declared.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/gate_asks.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/hooks_exist.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/one_producer.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/reuse_eligible.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/roles_implemented.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/successors_declared.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/role.ex	lib/lagrange/engine/flow/step.ex
-packages/lagrange_engine	lib/lagrange/engine/pipeline/info.ex	lib/lagrange/engine/pipeline/dsl/extension.ex
-packages/lagrange_engine	lib/lagrange/engine/port/live.ex	lib/lagrange/engine/port/run_view.ex
-packages/lagrange_engine	lib/lagrange/engine/profiles/layer.ex	lib/lagrange/engine/profiles/layer_kind.ex
-packages/lagrange_engine	lib/lagrange/engine/prompt/fragment.ex	lib/lagrange/engine/prompt/fragments.ex
-packages/lagrange_engine	lib/lagrange/engine/registry/empty.ex	lib/lagrange/engine/declaration.ex
-packages/lagrange_engine	lib/lagrange/engine/registry/empty.ex	lib/lagrange/engine/registry.ex
-packages/lagrange_engine	lib/lagrange/engine/reply_suggestion.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/pipeline_name.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/route_name.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/routes.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/lease.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/lifecycle.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/reads.ex
-packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/terminal_cause.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lease.ex	lib/lagrange/engine/run.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/run.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/tenants.ex
-packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/terminal_cause.ex
-packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/message.ex
-packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/performance.ex
-packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/performance/runs.ex
-packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/pipeline_name.ex
-packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/run/lifecycle.ex
-packages/lagrange_engine	lib/lagrange/engine/run_directive.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/run_directive.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/run_event.ex	lib/lagrange/engine/run_event/tool_result.ex
-packages/lagrange_engine	lib/lagrange/engine/run_wall.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/run_wall.ex	lib/lagrange/engine/performance/walls.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/pass.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance/roles.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance/stages.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/pipeline_name.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/role.ex
-packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/terminal_cause.ex
-packages/lagrange_engine	lib/lagrange/engine/thread.ex	lib/lagrange/engine/clock.ex
-packages/lagrange_engine	lib/lagrange/engine/thread.ex	lib/lagrange/engine/workspace.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/crawler_file.ex	lib/lagrange/hosting/routing/checks/owns_environment.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/domain_registration.ex	lib/lagrange/hosting/routing/checks/owns_environment.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/domain_registration.ex	lib/lagrange/hosting/routing/ensures.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/authorization_record.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/crawler_file.ex
-packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/domain_registration.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_secret.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_setting.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_setting_change.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/artifact.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/attachment.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/beam/gateway.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/deployment.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/host_request.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/installation.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/network_grant.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/next_step_offer.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/payment_connection.ex
-packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/pending_contraction.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/api_token.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/email_domain_claim.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/event.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/guidance_preference.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/invitation.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/membership.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/passkey.ex
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/user.ex
-packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/accounts/checks/actor_is_scope_member.ex
-packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex
-packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/event.ex
-packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex
-packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex
-packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex
-packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex
-packages/lagrange_kernel	lib/lagrange/metering/metering.ex	lib/lagrange/metering/consumption_record.ex
-packages/lagrange_kernel	lib/lagrange/operators/audit_event.ex	lib/lagrange/operators/checks/actor_is_operator.ex
-packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/operators/checks/actor_is_operator.ex
-packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/operators/checks/recent_second_factor.ex
-packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/passkeys/strategy.ex
-packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/audit_event.ex
-packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/operator.ex
-packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/passkey.ex
-packages/lagrange_kernel	lib/lagrange/operators/passkey.ex	lib/lagrange/operators/checks/recent_second_factor.ex
-packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/run.ex
-packages/lagrange_kernel	lib/lagrange/passkeys/strategy.ex	lib/lagrange/passkeys/strategy/dsl.ex
-packages/lagrange_kernel	lib/lagrange/product.ex	lib/lagrange/product/dsl.ex
-packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/transformers/check.ex
-packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/verifiers/extensions.ex
-packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/verifiers/modules.ex
-packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/export_download.ex
-packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/export_run.ex
-packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/tenant.ex
-packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/delivery.ex
-packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/endpoint.ex
-packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/inbound_receipt.ex
-packages/lagrange_kernel	lib/lagrange/webhooks/delivery.ex	lib/lagrange/webhooks/checks/member.ex
-packages/lagrange_kernel	lib/lagrange/webhooks/endpoint.ex	lib/lagrange/webhooks/checks/member.ex
-packages/lagrange_model_access	lib/lagrange/model_access/cli/invoke.ex	lib/lagrange/model_access/cli/env.ex
-packages/lagrange_model_access	lib/lagrange/model_access/media/inbound/fake.ex	lib/lagrange/model_access/media/inbound.ex
-packages/lagrange_model_access	lib/lagrange/model_access/model_access.ex	lib/lagrange/model_access/media_job.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/objectives.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/transformers/row_level_security.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/transformers/tenant_from_parent.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/state_guard.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/tenant_content.ex
-packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/tenant_isolation.ex
-packages/lagrange_resource	lib/lagrange/resource/effects.ex	lib/lagrange/resource/effects/transformers/add_record.ex
-packages/lagrange_resource	lib/lagrange/resource/effects.ex	lib/lagrange/resource/effects/verifiers/declarations.ex
-packages/lagrange_resource	lib/lagrange/resource/info.ex	lib/lagrange/resource.ex
-packages/lagrange_resource	lib/lagrange/resource/operator_access.ex	lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex
-packages/lagrange_resource	lib/lagrange/resource/tenant_owned.ex	lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex
-packages/lagrange_resource	lib/lagrange/resource/verification.ex	lib/lagrange/resource/verification/transformers/add_ensures.ex
-packages/lagrange_resource	lib/lagrange/resource/verification.ex	lib/lagrange/resource/verification/verifiers/declarations.ex
-packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/asset.ex
-packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/asset_tag.ex
-packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/tag.ex
-packages/lagrange_storage	lib/lagrange/assets/asset.ex	lib/lagrange/assets/actions/sweep_abandoned.ex
-packages/lagrange_storage	lib/lagrange/assets/asset_tag.ex	lib/lagrange/assets/checks/owns_both_sides.ex
-packages/lagrange_storage	lib/lagrange/assets/host_project.ex	lib/lagrange/assets/asset.ex
-packages/lagrange_web_kit	lib/lagrange_web/auth/identity_form.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/auth/reset_form.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/auth_overrides.ex	lib/lagrange_web/auth/reset_form.ex
-packages/lagrange_web_kit	lib/lagrange_web/auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex
-packages/lagrange_web_kit	lib/lagrange_web/components/layouts.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/asset_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/auth_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/billing_notification_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_html.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/error_html.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_html.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_html.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/controllers/webhook_controller.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/front_door_auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/locale_hook.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/membership_hook.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/new_version_hook.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/passkey_offer.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/passkeys_live.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/sandbox_hook.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/live/scope_hook.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web.ex
-packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web/shell/hooks.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/locale_hook.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/membership_hook.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/new_version_hook.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/passkey_offer.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/sandbox_hook.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/scope_hook.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live_user_auth.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/message_attachments.ex	lib/lagrange_web/controllers/asset_controller.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/image.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/json.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/media.ex
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/text.ex
+packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/components/layouts.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/operator_auth.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/pages.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_kit/router.ex	lib/lagrange_admin_web/plugs/idle_timeout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/components/layouts.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/components/links.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/components/swimlanes.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/auth_controller.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/error_html.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/session_controller.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/controllers/session_html.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/agent_matrix_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/agent_profile_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/flow.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/inspector.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/map.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/server.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/shared.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/atlas_live/stage_context.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/audit_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/audit_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/live/client_error_live/filters.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/client_error_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_grant_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_pack_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/credit_pack_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live/effect_run_live/discard.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live/effect_run_live/retry.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live/discard.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/effect_run_live/retry.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/enroll_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/experiment_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/experiment_live/page.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/home_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/image_model_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/model_tier_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/observability_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/operator_live/permissions.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/passkeys_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/performance_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_cap_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/plan_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/prompt_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/prompt_live/index.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/provider_event_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/provider_event_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/replay_live.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/replay_live/page.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/run_live/index.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/run_live/page.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/live/subscription_live/actions.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/subscription_live/actions.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/live/tenant_live/actions.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live/actions.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/tenant_live/page.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live/thread_live/filters.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live/thread_live/open.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/thread_live/page.ex	lib/lagrange_admin_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/live/user_live/actions.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/user_live/actions.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/components/admin_layout.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/live/webhook_delivery_live/replay.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live.ex	lib/lagrange_admin_web/live_resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/live/webhook_delivery_live/replay.ex	lib/lagrange_admin_web/item_action.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin.ex	lib/lagrange_admin_web/product_admin/dsl.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin/dsl.ex	lib/lagrange_admin_web/product_admin/verifiers/modules.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_admin_kit	lib/lagrange_admin_web/product_admin/dsl.ex	lib/lagrange_admin_web/product_admin/verifiers/paths.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_billing	lib/lagrange/billing/billing.ex	lib/lagrange/billing/subscription.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_billing	lib/lagrange/billing/subscription.ex	lib/lagrange/billing/actions/request_at_provider.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/deliverables.ex	lib/lagrange/deliverables/dsl.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/deliverables/dsl.ex	lib/lagrange/deliverables/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/artifact.ex	lib/lagrange/engine/artifact_type.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/artifact.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/continuation.ex	lib/lagrange/engine/terminal_cause.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/declaration.ex	lib/lagrange/engine/flow.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/declaration.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/artifact.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/experiment.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/replay.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/gate.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/message.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/profiles/layer.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/prompt/version.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/reply_suggestion.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_directive.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/run_wall.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/stage.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/tenant_admission.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/thread.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/evals/experiment.ex	lib/lagrange/engine/route_name.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/evals/experiments/figures.ex	lib/lagrange/engine/meter.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/executors/model/dsl.ex	lib/lagrange/engine/executors/model/role_options.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/executors/model/dsl.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/flow/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/build_steps.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/verifiers/steps_resolve.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/step.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/gate_kind.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/tenants.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/host.ex	lib/lagrange/engine/meter.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/host.ex	lib/lagrange/engine/workspace.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/message.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/performance.ex	lib/lagrange/engine/meter.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/performance/runs.ex	lib/lagrange/engine/meter.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/performance/runs.ex	lib/lagrange/engine/routes.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/flow/step.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/transformers/build_stages.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifact_storage.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifacts_declared.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/artifacts_flow.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/capabilities_declared.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/checks_declared.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/executors_declared.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/gate_asks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/hooks_exist.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/one_producer.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/reuse_eligible.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/roles_implemented.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/verifiers/successors_declared.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/dsl/role.ex	lib/lagrange/engine/flow/step.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/pipeline/info.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/port/live.ex	lib/lagrange/engine/port/run_view.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/profiles/layer.ex	lib/lagrange/engine/profiles/layer_kind.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/prompt/fragment.ex	lib/lagrange/engine/prompt/fragments.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/registry/empty.ex	lib/lagrange/engine/declaration.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/registry/empty.ex	lib/lagrange/engine/registry.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/reply_suggestion.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/pipeline_name.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/route_name.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/routes.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/lease.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/lifecycle.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/reads.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/terminal_cause.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lease.ex	lib/lagrange/engine/run.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/run.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/tenants.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/terminal_cause.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/message.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/performance.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/performance/runs.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/pipeline_name.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run/reads.ex	lib/lagrange/engine/run/lifecycle.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run_directive.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run_directive.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run_event.ex	lib/lagrange/engine/run_event/tool_result.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run_wall.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/run_wall.ex	lib/lagrange/engine/performance/walls.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/pass.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance/roles.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/performance/stages.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/pipeline_name.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/stage.ex	lib/lagrange/engine/terminal_cause.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/thread.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_engine	lib/lagrange/engine/thread.ex	lib/lagrange/engine/workspace.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/crawler_file.ex	lib/lagrange/hosting/routing/checks/owns_environment.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/domain_registration.ex	lib/lagrange/hosting/routing/checks/owns_environment.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/domain_registration.ex	lib/lagrange/hosting/routing/ensures.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/authorization_record.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/crawler_file.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/routing/routing.ex	lib/lagrange/hosting/routing/domain_registration.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_secret.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_setting.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/application_setting_change.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/artifact.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/attachment.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/beam/gateway.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/deployment.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/host_request.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/installation.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/network_grant.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/next_step_offer.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/payment_connection.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_hosting	lib/lagrange/hosting/sandbox.ex	lib/lagrange/hosting/pending_contraction.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/api_token.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/email_domain_claim.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/guidance_preference.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/invitation.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/membership.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/passkey.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/user.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/accounts/checks/actor_is_scope_member.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/metering/metering.ex	lib/lagrange/metering/consumption_record.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/audit_event.ex	lib/lagrange/operators/checks/actor_is_operator.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/operators/checks/actor_is_operator.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/operators/checks/recent_second_factor.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operator.ex	lib/lagrange/passkeys/strategy.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/audit_event.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/operator.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/passkey.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/operators/passkey.ex	lib/lagrange/operators/checks/recent_second_factor.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/run.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/passkeys/strategy.ex	lib/lagrange/passkeys/strategy/dsl.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/product.ex	lib/lagrange/product/dsl.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/verifiers/extensions.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/verifiers/modules.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/export_download.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/export_run.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/tenancy/tenancy.ex	lib/lagrange/tenancy/tenant.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/delivery.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/endpoint.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/inbound_receipt.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/webhooks/delivery.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_kernel	lib/lagrange/webhooks/endpoint.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_model_access	lib/lagrange/model_access/cli/invoke.ex	lib/lagrange/model_access/cli/env.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_model_access	lib/lagrange/model_access/media/inbound/fake.ex	lib/lagrange/model_access/media/inbound.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_model_access	lib/lagrange/model_access/model_access.ex	lib/lagrange/model_access/media_job.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/objectives.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/transformers/row_level_security.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/transformers/tenant_from_parent.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/state_guard.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/tenant_content.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource.ex	lib/lagrange/resource/verifiers/tenant_isolation.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/effects.ex	lib/lagrange/resource/effects/transformers/add_record.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/effects.ex	lib/lagrange/resource/effects/verifiers/declarations.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/info.ex	lib/lagrange/resource.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/operator_access.ex	lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/tenant_owned.ex	lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/verification.ex	lib/lagrange/resource/verification/transformers/add_ensures.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_resource	lib/lagrange/resource/verification.ex	lib/lagrange/resource/verification/verifiers/declarations.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/asset.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/asset_tag.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets.ex	lib/lagrange/assets/tag.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets/asset.ex	lib/lagrange/assets/actions/sweep_abandoned.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets/asset_tag.ex	lib/lagrange/assets/checks/owns_both_sides.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_storage	lib/lagrange/assets/host_project.ex	lib/lagrange/assets/asset.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/auth/identity_form.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/auth/reset_form.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/auth_overrides.ex	lib/lagrange_web/auth/reset_form.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/components/layouts.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/asset_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/auth_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/billing_notification_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/error_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/webhook_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/front_door_auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/locale_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/membership_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/new_version_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/passkey_offer.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/passkeys_live.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/sandbox_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live/scope_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/locale_hook.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/membership_hook.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/new_version_hook.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/passkey_offer.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/sandbox_hook.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/scope_hook.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live_user_auth.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/message_attachments.ex	lib/lagrange_web/controllers/asset_controller.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/image.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/json.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/media.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/text.ex  # owner: @maxsvargal until: 2027-01-27

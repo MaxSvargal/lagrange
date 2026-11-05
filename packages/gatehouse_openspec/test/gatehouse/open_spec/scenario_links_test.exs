@@ -91,6 +91,24 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert of(root, :unlinked) == []
   end
 
+  # An unlinked row is a debt row (`testing/FR-929`): its tail is the
+  # debt check's, and the row stays its scenario id.
+  test "a baseline row's owner and end date leave its scenario id", %{root: root} do
+    put(
+      root,
+      "unlinked.baseline",
+      "routing/FR-001/S2  # owner: @ana until: 2099-01-01\n" <>
+        "routing/FR-009/S1  # owner: @ana until: 2099-01-01\n"
+    )
+
+    test_file(root, "apps/a/test/route_test.exs", ["routing/FR-001/S1"])
+
+    assert of(root, :unlinked) == []
+    assert [%{message: stale}] = of(root, :stale_row)
+    assert stale =~ "routing/FR-009/S1"
+    refute stale =~ "owner"
+  end
+
   test "a key naming a scenario no spec holds is reported", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [
       "routing/FR-001/S1",

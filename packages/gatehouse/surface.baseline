@@ -25,7 +25,6 @@ own-package Gatehouse.Bookkeeping.default_kinds/0
 own-package Gatehouse.Bookkeeping.kind/2
 own-package Gatehouse.Bookkeeping.merge_files/6
 own-package Gatehouse.Bookkeeping.number/1
-own-package Gatehouse.Bookkeeping.row/2
 own-package Gatehouse.Bookkeeping.settings/1
 own-package Gatehouse.BoundaryAdopt.apply_edits/2
 own-package Gatehouse.BoundaryAdopt.enable/1

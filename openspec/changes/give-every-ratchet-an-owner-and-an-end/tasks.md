@@ -29,8 +29,10 @@
 - [x] 2.1 Build `mix gatehouse.debt.init`; verify on a copy of Lagrange that each debt row gains both fields and each limit row is unchanged.
   Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping/debt_init.ex -- shortened the end date from the row's commit day plus 90 days to plus 60 days
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping_debt_init_test.exs -- "each debt row gains its owner and end date, and limit rows stay"
-- [ ] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
-  Deferred: needs the Lagrange `ratchets:` table, owner decisions per capability and `mix prepush`.
+- [x] 2.2 Run it in Lagrange, and group unlinked rows per capability; verify `mix prepush`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex -- read an unlinked row as its whole trimmed line again, owner and date included
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_test.exs -- "a baseline row's owner and end date leave its scenario id"
+  Checked instead of `mix prepush`: `mix gatehouse.step bookkeeping.debt` passed over the tree and blocked when one compile-connected row was dated 2020-01-01; `mix gatehouse.compile_connected` and `mix gatehouse.boundary_opt_outs` read the annotated rows and report only the overflows they reported before; the gatehouse and gatehouse_openspec suites and `mix precommit` passed.
 - [x] 2.3 Move `old_names.tsv`'s 64 dates to the column; verify the old-name gate; oracle: a window row past its date fails.
   Fault-injection: ops/lib/gates/source_rules/old_names.ex -- moved each row's end one day late (`Date.after?(today, ends)` to `Date.after?(today, Date.add(ends, 1))`)
   Caught-by: ops/test/gates/old_names_test.exs -- "a window row fails the gate once its own end date has passed"
