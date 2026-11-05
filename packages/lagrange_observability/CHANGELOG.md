@@ -11,6 +11,12 @@
 
 ### Breaking
 
+- `lagrange_observability/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `Lagrange.Observability.Kernel`, declared `always:` in the package's
   `lagrange_extensions` app env, starts `Lagrange.Observability.Supervisor`;
   the kernel no longer names it. Operator notifications read

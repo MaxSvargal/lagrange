@@ -44,6 +44,12 @@ needs to know which approved changes may run side by side
   changes to one resource collide in migrations and in the posting code,
   so the lock is exclusive.
 
+- **Write locks are shared, shape locks exclusive (`verification/FR-1032`).**
+  A shape change and a repost of the same register collide; two reposts
+  do not. The contract says which rows a change writes under `writes:`
+  with a reason, since the code is not written yet. The deferral below
+  is lifted: its trigger is met (see Deferred).
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecRefs` for module names; `ScenarioLinks`'
@@ -70,7 +76,12 @@ Status check findings and the locks task, each tested per scenario.
 By the owner's simplification review (2026-11-05):
 
 - **Write locks and the `writes:` contract key** (was
-  `verification/FR-1025/S2` to `S4`). A shared write lock matters only
+  `verification/FR-1025/S2` to `S4`). Trigger met on 2026-11-05: RESHER
+  runs lanes side by side, and four of its changes (33, 47, 48, 93) keep
+  a hand-set `exclusive:` flag only because no write lock exists
+  (RESHER `openspec/changes/158-derive-change-locks-from-contracts/design.md:7`,
+  `:43-51`, task 4.2). Now `verification/FR-1032`. The original
+  reasoning follows. A shared write lock matters only
   when several loops run side by side on one register; one loop runs at a
   time today. Build it when a product runs parallel loops and two of them
   post into one register.

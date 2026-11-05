@@ -84,6 +84,12 @@
 
 ### Breaking
 
+- `lagrange_kernel/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `identity.payments` on `Lagrange.Product` moves to `billing.payments`.
 - `Lagrange.Platform.Application.boot!/0`, `children/2`, `children/3`, `oban_config/1` and `oban_config/2` are gone. `{Lagrange.Platform, product: MyApp.Product}` and `Lagrange.Platform.oban_config/2` replace them, and `mix lagrange.upgrade` makes the move.
 - `Lagrange.Mailer.Identity.parse/1` leaves the documented API, with no outside

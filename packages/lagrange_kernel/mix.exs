@@ -61,7 +61,7 @@ defmodule LagrangeKernel.MixProject do
   defp docs do
     [
       main: "readme",
-      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
       extras:
         ["README.md", "usage-rules.md"] ++
           ["documentation/getting-started.md"] ++

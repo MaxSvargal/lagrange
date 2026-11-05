@@ -31,3 +31,20 @@ A published row SHALL leave only when an upgrader rewrites its callers or when i
 #### Scenario: an upgrader covers it {#platform/FR-101/S2}
 - **WHEN** a row is removed and an upgrader names it
 - **THEN** the gate passes
+
+### Requirement: `platform/FR-156` - a package-wide breaking entry covers only the rows its own commit dropped
+
+A `<package>/*` entry under `### Breaking` SHALL name only the rows that
+the commit adding the entry dropped from that package's snapshot. A row
+dropped by any later commit in the same version SHALL need its own
+breaking entry, and the check SHALL name it.
+
+#### Scenario: a later drop under the wildcard {#platform/FR-156/S1}
+- **GIVEN** a fixture package whose `CHANGELOG.md` holds a `<package>/*` entry added by commit C, which dropped rows R1 and R2, and a later commit dropping row R3
+- **WHEN** `mix gatehouse.api` runs
+- **THEN** it passes R1 and R2, fails on R3 and names it
+
+#### Scenario: the wildcard's own commit {#platform/FR-156/S2}
+- **GIVEN** the fixture package at commit C
+- **WHEN** `mix gatehouse.api` runs
+- **THEN** it passes

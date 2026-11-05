@@ -1,4 +1,6 @@
 defmodule Gatehouse.PackageSurface.Api do
+  @flip {"state-the-public-surface", ~D[2026-12-05]}
+
   @moduledoc """
   A package's committed API (`platform/FR-061`): `<package>/api.snapshot`
   holds one sorted row per public or extension module (`module M`), public
@@ -10,6 +12,8 @@ defmodule Gatehouse.PackageSurface.Api do
   drops a row the snapshot at `HEAD` held unless the first `##` version of
   the package's `CHANGELOG.md` names it under `### Breaking`. A row another
   package under the same `packages/` directory now holds has moved, not dropped.
+  Until #{Date.to_iso8601(elem(@flip, 1))}, one `<package>/*` entry naming
+  `#{elem(@flip, 0)}` names every row (`platform/FR-088`).
   """
 
   alias Gatehouse.Graph.References
@@ -57,14 +61,15 @@ defmodule Gatehouse.PackageSurface.Api do
   @doc """
   What `package_root`'s snapshot fails on: a difference from its source, and
   each row dropped from `previous` (the snapshot at `HEAD` by default) that
-  the changelog's `### Breaking` does not name.
+  the changelog's `### Breaking` does not name on `today`.
   """
-  @spec problems(Path.t(), [String.t()] | :head) :: [String.t()]
-  def problems(package_root, previous \\ :head) do
+  @spec problems(Path.t(), [String.t()] | :head, Date.t()) :: [String.t()]
+  def problems(package_root, previous \\ :head, today \\ Date.utc_today()) do
     committed = package_root |> Path.join(@snapshot) |> File.read() |> parse_rows()
     current = rows(package_root)
     previous = if previous == :head, do: at_head(package_root, committed), else: previous
     breaking = breaking(package_root)
+    flip? = flip?(breaking, Path.basename(package_root), today)
 
     stale =
       if committed == current,
@@ -82,6 +87,7 @@ defmodule Gatehouse.PackageSurface.Api do
 
     unnamed =
       for row <- previous -- committed,
+          not flip?,
           not named?(breaking, row),
           row not in moved,
           do:
@@ -128,6 +134,13 @@ defmodule Gatehouse.PackageSurface.Api do
     else
       _ -> ""
     end
+  end
+
+  defp flip?(breaking, package, today) do
+    {change, until} = @flip
+
+    Date.compare(today, until) != :gt and String.contains?(breaking, "`#{package}/*`") and
+      String.contains?(breaking, change)
   end
 
   defp named?(breaking, row),

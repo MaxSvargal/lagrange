@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: draft
+level: platform
+depends_on: [port-the-products-to-the-standard-connection, run-fewer-quieter-gates-within-a-budget, split-the-core-from-the-agent-studio, put-the-outbox-on-oban, point-every-package-edge-downward]
+blast_radius: coupled

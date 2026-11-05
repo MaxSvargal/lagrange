@@ -637,18 +637,53 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # The environment `mix gatehouse.fix` reruns in: the one `project`'s `cli/0`
-  # prefers for `precommit` when it is not `current`, else `nil`. Run by name,
-  # the task otherwise takes `dev`, where `deps.unlock --unused` drops the
-  # locks of dependencies that only the test environment resolves.
+  # The environment a gate task run by name reruns in: the one `project`'s
+  # `cli/0` prefers for `precommit` when it is not `current`, else `nil`. Run
+  # by name, the task otherwise takes `dev`, where `deps.unlock --unused` drops
+  # the locks only the test environment resolves and config set for the test
+  # environment alone, such as a workspace's fixture product, is missing.
   @doc false
-  @spec fix_env(module() | nil, atom()) :: atom() | nil
-  def fix_env(project, current) do
+  @spec gate_env(module() | nil, atom()) :: atom() | nil
+  def gate_env(project, current) do
     declared =
       if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
         do: project.cli()[:preferred_envs][:precommit]
 
     if declared not in [nil, current], do: declared
+  end
+
+  # `result_line: true` keeps stdout to the rerun's last line, its result; the
+  # rest, the gate environment's compile output included, goes to stderr.
+  @doc false
+  @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
+  def in_gate_env(task, args, run, opts \\ []) do
+    case gate_env(Mix.Project.get(), Mix.env()) do
+      nil ->
+        run.()
+
+      env ->
+        env = [{"MIX_ENV", to_string(env)}]
+
+        status =
+          if opts[:result_line],
+            do: rerun_result_line(task, args, env),
+            else:
+              Mix.shell().cmd(Enum.join(["mix", task | args], " "),
+                env: env,
+                stderr_to_stdout: false
+              )
+
+        if status != 0, do: exit({:shutdown, status})
+    end
+  end
+
+  defp rerun_result_line(task, args, env) do
+    {output, status} = System.cmd("mix", [task | args], env: env)
+    {before, last} = output |> String.trim_trailing() |> String.split("\n") |> Enum.split(-1)
+
+    if before != [], do: IO.puts(:stderr, Enum.join(before, "\n"))
+    if last != [""], do: IO.puts(last)
+    status
   end
 
   @doc """

@@ -4,6 +4,7 @@ defmodule LagrangePayments.Proration do
   less the old for what is left of the period, rounded down to a minor
   unit, never below zero. A per-member price is for every seat.
   """
+  @moduledoc tier: :public
 
   @doc "The amount of `price` for `seats`: one seat unless the plan is per member."
   @spec amount(non_neg_integer(), pos_integer(), boolean()) :: non_neg_integer()
