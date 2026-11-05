@@ -354,6 +354,8 @@
   "process_internals" => %{
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
       "counts the parses of a walk, a pure call that emits nothing",
+    "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
+      "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },

@@ -26,6 +26,18 @@ MEASURED 2026-11-05 on 14 cores at load average 8 to 60: two wall-clock bounds m
 
 MEASURED 2026-11-05, load average 7 to 10 on 14 cores: `mix precommit --all` took 114.5 s (median of 3), 107.3 s of it `boundary.packages`; at load 17 to 30, `git` processes took 15.1 of `source_rules`' 23.9 s. No heavy step is CPU-bound in Lagrange's code past a content cache, so none pays to rewrite in Rust. Tables: `openspec/changes/scan-the-repository-once-per-gate-run/design.md`.
 
+### A no-op root compile (`testing/FR-1053`)
+
+MEASURED 2026-11-05, load average 18 to 31: a no-op `MIX_ENV=test mix compile` fell from 9.26 s wall and 10.34 s CPU to 1.71 s and 3.68 s (median of 3). Table: `openspec/changes/keep-a-no-op-compile-from-rewriting-the-build/design.md`.
+
+### The boundary step without forced compiles (`testing/FR-1054`)
+
+MEASURED 2026-11-06, load average 53 to 59: `mix gatehouse.step boundary.packages` on a current build fell from 235.40 s (every package forced) to 72.65 s (median of 3), the same findings. Table: `openspec/changes/check-boundaries-without-recompiling-every-package/design.md`.
+
+### The package surface scan from cached facts (`testing/FR-1052`)
+
+MEASURED 2026-11-05, load average 17.5 to 20.4: a warm `Gatehouse.PackageSurface.main/2` run fell from 12.77 s wall and 17.64 s VM CPU (load 12 to 17) to 2.92 s and 3.57 s (median of 3), the same findings. Table: `openspec/changes/cache-the-package-surface-scan-by-content/design.md`.
+
 ### The browser the driver asked for ("Tiers")
 
 MEASURED 2026-09-15: a `playwright 1.63.0` pin wanted Chromium revision `1243` while the registry held `1228` and `1234`, and the suite failed a product assertion instead of naming the missing executable. The registry directory is `chromium_headless_shell-1243` (`browsers.json` says `chromium-headless-shell`), a different download from headed Chromium. Full record: `2026.md`.
