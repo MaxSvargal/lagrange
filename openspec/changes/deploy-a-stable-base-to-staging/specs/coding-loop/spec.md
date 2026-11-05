@@ -4,9 +4,11 @@
 
 When `loop: [staging: [host:]]` names a host from the product's host
 inventory, the watch SHALL deploy the base head H to that host when H is
-stable: the `prepush` gate passed on H's tree, read from H's recorded
-landing (`coding-loop/FR-032`) when its finish gate was `prepush`, or
-run in a scratch worktree at H otherwise; no hold on the base and no
+stable: the `prepush` gate passed on H's tree, read from the verdict
+record keyed by tree hash (`testing/FR-1034`, written at landing by
+`coding-loop/FR-032`), or run in a scratch worktree at H when the record
+holds no `prepush` verdict for that tree, its verdict then written to
+the same record; no hold on the base and no
 revert started and not yet landed (`coding-loop/FR-044`); no landing in
 progress; at least one change landed since the commit
 `refs/deploy/staging` names, or that ref absent; and no landing within

@@ -17,9 +17,11 @@ person's act.
   so no branch list shows it and no one commits to it.
 - **Stable means graded at that exact commit, and quiet.** `prepush` is
   the product's full gate. A landed head was graded by the finish gate
-  on its exact tree (`coding-loop/FR-032`), so its record is reused when
-  the finish gate is `prepush`; any other head is graded in a scratch
-  worktree, never in a person's checkout. The quiet window exists
+  on its exact tree (`coding-loop/FR-032`) and wrote the verdict to the
+  one record keyed by tree hash (`testing/FR-1034`), so a `prepush`
+  verdict there is reused; any other head is graded in a scratch
+  worktree, never in a person's checkout, and its verdict goes to the
+  same record. The quiet window exists
   because landings come in bursts: deploying after each would rebuild
   on the host every few minutes and leave staging mid-cutover while
   people use it. Thirty minutes is a guess, chosen as a short coffee
