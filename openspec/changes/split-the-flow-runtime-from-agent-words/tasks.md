@@ -40,8 +40,8 @@
 
 ## 5. Transition signals
 
-- [ ] 5.1 Add `Lagrange.Engine.Signals` with the run signals of design D5, each carrying the run, pipeline, step, subject, outcome and tenant; verify with `mix compile --warnings-as-errors` in `lagrange_engine`.
-  Deferred: time.
+- [x] 5.1 Add `Lagrange.Engine.Signals` with the run signals of design D5, each carrying the run, pipeline, step, subject, outcome and tenant; verify with `mix compile --warnings-as-errors` in `lagrange_engine`.
+  Verified: 2026-11-05 `mix compile --warnings-as-errors` passed in `lagrange_engine`, once the unreachable clause in `Lagrange.Engine.Reuse.profile/4` that already failed it on `main` was removed.
 - [ ] 5.2 Declare `emit` on the `Run` updates `complete`, `fail`, `strand`, `cancel`, `reroute` and `expire`, with the tenant passed explicitly; verify `engine/FR-559/S1` and `S2`; oracle: emitting from `ExpireRunWithGate`'s after-commit hook instead of the run's `expire` action gives S2 no signal in the run's expiring transaction.
   Deferred: time.
 
