@@ -212,9 +212,17 @@ packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/membersh
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/passkey.ex
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/user.ex
 packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/accounts/checks/actor_is_scope_member.ex
+# Kept (pay-down-the-ratchet-rows D4): an Ash `policies` check is a compile-time
+# reference, and ProductAllows calls Accounts.Authority, so each resource whose
+# policies name it is compile-connected to it (five rows).
+packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/product_allows.ex
+packages/lagrange_kernel	lib/lagrange/accounts/event.ex	lib/lagrange/accounts/checks/product_allows.ex
+packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/checks/product_allows.ex
 packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex
+packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/checks/product_allows.ex
 packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accounts/event.ex
 packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex
+packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/product_allows.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex
@@ -228,6 +236,9 @@ packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operat
 packages/lagrange_kernel	lib/lagrange/operators/operators.ex	lib/lagrange/operators/passkey.ex
 packages/lagrange_kernel	lib/lagrange/operators/passkey.ex	lib/lagrange/operators/checks/recent_second_factor.ex
 packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/run.ex
+# Kept (pay-down-the-ratchet-rows D4): an Ash domain's `resources` section is a
+# compile-time reference, as for outbox.ex -> outbox/run.ex.
+packages/lagrange_kernel	lib/lagrange/outbox.ex	lib/lagrange/outbox/signal_receipt.ex
 packages/lagrange_kernel	lib/lagrange/passkeys/strategy.ex	lib/lagrange/passkeys/strategy/dsl.ex
 packages/lagrange_kernel	lib/lagrange/product.ex	lib/lagrange/product/dsl.ex
 packages/lagrange_kernel	lib/lagrange/product/dsl.ex	lib/lagrange/product/transformers/check.ex

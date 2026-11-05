@@ -26,7 +26,10 @@
 
 ## 3. Compile-connected edges
 
-- [ ] 3.1 Cut or record the kernel's seven new edges (`ActorPersister -> User`, five resources `-> Checks.ProductAllows`, `Outbox -> Outbox.SignalReceipt`) by design D4, and the gen edge `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan`. Verify that `mix gatehouse.compile_connected` reports neither package. Oracle: re-recording every edge without trying to cut it empties the report too, so each kept row names the DSL that forces it.
+- [x] 3.1 Cut or record the kernel's seven new edges (`ActorPersister -> User`, five resources `-> Checks.ProductAllows`, `Outbox -> Outbox.SignalReceipt`) by design D4, and the gen edge `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan`. Verify that `mix gatehouse.compile_connected` reports neither package. Oracle: re-recording every edge without trying to cut it empties the report too, so each kept row names the DSL that forces it.
+  Cut: `ActorPersister -> User` (`@resource` is the name written out, not `inspect(User)` called in the module body) and `LagrangeGen.Accounts.Igniter -> LagrangeGen.Plan` (`@files` became `files/0`). Kept with a comment naming the DSL: the five `-> Checks.ProductAllows` rows (an Ash `policies` check; the check calls `Accounts.Authority`) and `Outbox -> Outbox.SignalReceipt` (an Ash domain's `resources`, as `Outbox -> Outbox.Run` already is). `mix gatehouse.compile_connected` reports neither package.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/actor_persister.ex -- `@resource` written as "Lagrange.Accounts.Users"
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/actor_persister_test.exs:17 -- "a member's stored reference reloads the user"
 - [ ] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
   Deferred: paused by the orchestrator; the web_kit shell edges move when split-the-core-from-the-agent-studio lands.
 - [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
