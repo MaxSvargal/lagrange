@@ -10,9 +10,10 @@
 
 ## 2. Link
 
-- [ ] 2.1 Link webhooks' 14 scenarios; verify the baseline row is gone; oracle: a scenario with no possible test gets deleted, with a reason.
-  Partial: 12 of 14 linked and out of the baseline. `webhooks/FR-004/S3` has no possible test (design.md, implementation notes); the validator refuses dropping one scenario from a MODIFIED block.
-  Deferred: time, for `webhooks/FR-005/S1` (a second fixture product through the web route) and the FR-004/S3 rewrite.
+- [x] 2.1 Link webhooks' 14 scenarios; verify the baseline row is gone; oracle: a scenario with no possible test gets deleted, with a reason.
+  13 of 14 linked and out of the baseline. `webhooks/FR-004/S3` has no possible test; its deletion goes to the owner as `scr/001-webhooks-fr-004-s3-has-no-subject.md`, and its row stays until then.
+  Fault-injection: `Lagrange.Webhooks.Inbound` reading no declared source; the second product's listed source fails with a `KeyError` instead of `200`.
+  Caught-by: `packages/lagrange_web_kit/test/lagrange_web/controllers/webhook_route_test.exs`.
 - [ ] 2.2 Link billing's 47 scenarios, in as many sessions as they need, and split the task if a test is missing; verify the same way.
   Deferred: time.
 
