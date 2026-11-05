@@ -1,5 +1,8 @@
 # SCR-001: contract.yaml names one test file for model-access/FR-065/S1 and S2, and neither scenario lives there
 
+Status: accepted
+Decision: accepted (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -67,3 +70,12 @@ Capabilities affected: model-access
 Moving both tests into the contract's file: rejected, because each lives
 beside the code it exercises (the adapter, the resident binding) and the
 tasks' `Caught-by:` lines already name those files.
+
+## Decision
+
+By: orchestrator, standing permission 1
+Date: 2026-11-06
+Status: accepted
+
+Rationale: The rows for `model-access/FR-065/S1` and `S2` name the files that hold and key the tests. The patch `001-fr-065-test-paths.contract.patch` carries the exact hunk. The same tests prove the same scenarios, so this is contract text only. The orchestrator applies the patch to `contract.yaml`,
+which is read-only to the lane.

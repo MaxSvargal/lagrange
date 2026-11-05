@@ -1,0 +1,12 @@
+--- a/openspec/changes/route-effects-by-commit-point/contract.yaml
++++ b/openspec/changes/route-effects-by-commit-point/contract.yaml
+@@ -34,6 +34,9 @@
+         type: create
+       - name: prune
+         operation: added
++        type: destroy
++      - name: prune_expired
++        operation: added
+         type: action
+ 
+ scenarios:

@@ -1,5 +1,8 @@
 # SCR-001: contract.yaml types `SignalReceipt` `prune` as a generic action, but the receipt prunes with a destroy and a wrapper action
 
+Status: accepted
+Decision: accepted (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -76,3 +79,12 @@ goes away: rejected, because the destroy with a `cutoff` argument is what
 lets a test prune at a chosen age without waiting out the retention, and
 the `:prune` schedule, its worker module name and the extension test already
 rely on both names.
+
+## Decision
+
+By: orchestrator, standing permission 1
+Date: 2026-11-06
+Status: accepted
+
+Rationale: The contract's action inventory is corrected to what the resource declares and the task text says: `prune` is a destroy and `prune_expired` is the generic action. The patch `001-prune-is-a-destroy-and-prune-expired-is-the-action.contract.patch` carries the exact hunk. Behavior is unchanged, so this is contract text only. The orchestrator applies the patch to `contract.yaml`,
+which is read-only to the lane.

@@ -1,5 +1,8 @@
 # SCR-003: contract.yaml names a test file for accounts/FR-061/S1 that was never created
 
+Status: accepted
+Decision: accepted (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -61,3 +64,12 @@ Renaming the test file to the contract's name: rejected, because the file
 holds several password-policy tests under the name the package already
 uses, and a rename would only move the mismatch to the tasks' `Caught-by:`
 lines.
+
+## Decision
+
+By: orchestrator, standing permission 1
+Date: 2026-11-06
+Status: accepted
+
+Rationale: The row for `accounts/FR-061/S1` names the file that holds and keys the test. The patch `003-fr-061-s1-test-path.contract.patch` carries the exact hunk. The same test proves the same scenario, so this is contract text only. The orchestrator applies the patch to `contract.yaml`,
+which is read-only to the lane.
