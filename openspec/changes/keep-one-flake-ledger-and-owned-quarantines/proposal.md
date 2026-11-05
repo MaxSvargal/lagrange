@@ -105,10 +105,12 @@ None.
   gatehouse.quarantine`, `mix gatehouse.flake.rate` (new), and `mix
   gatehouse.flake` once `name-the-load-flakes-and-fix-them-at-their-causes`
   ships it.
+- `gatehouse_openspec`: the landing queue of
+  `land-every-lane-through-one-queue` gains the quarantine of design D8,
+  graded by `testing/FR-1085/S3` in its `land_queue_test.exs`.
 - The warnings register of `keep-main-clean-at-each-landing` gains a
-  `flake` step; the landing queue of `land-every-lane-through-one-queue`
-  gains the quarantine of design D8. Both are lane-only today; their tasks
-  wait for them.
+  `flake` step. The register and the landing queue are lane-only today;
+  their tasks wait for them.
 
 ## Consumers
 
