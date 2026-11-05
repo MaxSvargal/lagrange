@@ -1,6 +1,7 @@
 ## 1. Sort
 
 - [ ] 1.1 List each task and shared file with its deps and verdict from D1 and D2; verify by a table saved in this change.
+  Note: the verdicts for axonn's `apps/axonn/dev/` are design D1 of `move-the-openspec-process-tasks-into-gatehouse-openspec`, which also corrects four D2 rows (its D2); the `ops/lib` files are still to list here.
 - [ ] 1.2 Read each of the 14 diffs and record which side's lines survive; verify by the same table; oracle: a line only Axonn has that fixes a bug is named.
 
 ## 2. Move

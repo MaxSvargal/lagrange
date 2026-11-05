@@ -1,0 +1,75 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-058/S1
+    test: test/gatehouse/open_spec/consumers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-058/S2
+    test: test/gatehouse/open_spec/consumers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-058/S3
+    test: test/gatehouse/open_spec/consumers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-058/S4
+    test: test/gatehouse/open_spec/consumers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1069/S1
+    test: test/gatehouse/open_spec/ash_sync_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1069/S2
+    test: test/gatehouse/open_spec/ash_sync_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1069/S3
+    test: test/gatehouse/open_spec/ash_sync_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1070/S1
+    test: test/gatehouse/open_spec/change_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1070/S2
+    test: test/gatehouse/open_spec/change_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1070/S3
+    test: test/gatehouse/open_spec/change_files_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1071/S1
+    test: test/gatehouse/open_spec/evidence_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1071/S2
+    test: test/gatehouse/open_spec/evidence_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1071/S3
+    test: test/gatehouse/open_spec/evidence_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1072/S1
+    test: test/gatehouse/open_spec/hygiene_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1072/S2
+    test: test/gatehouse/open_spec/hygiene_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1072/S3
+    test: test/gatehouse/open_spec/hygiene_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1073/S1
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1073/S2
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1073/S3
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1074/S1
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1074/S2
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1074/S3
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
