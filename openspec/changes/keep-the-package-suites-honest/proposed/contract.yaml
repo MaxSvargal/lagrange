@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1046/S1
+  - id: testing/FR-1025/S1
     test: test/gates/test_warnings_test.exs
     app: lagrange_ops
-  - id: testing/FR-1046/S2
+  - id: testing/FR-1025/S2
     test: test/gates/test_warnings_test.exs
     app: lagrange_ops
   - id: engine/FR-573/S1

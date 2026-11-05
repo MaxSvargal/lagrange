@@ -58,17 +58,7 @@ A ceiling overflow ends its step `warned` (the outcome of
 `stop-the-gates-reporting-green`), so the summary shows it, and the gate
 does not fail for it. An expired or ownerless debt row ends `failed`.
 
-### D7. An overflow carries its first reported date
-
-An overflow is a measure over a limit row, which `testing/FR-059` reports and never fails. A row whose measure is over it gains `# seen: 2026-11-05` from the write path the day it is first reported, and loses it when the measure falls back under the row. Past 14 days, with no `owner:` and `until:` on the row, the gate fails and names `mix gatehouse.debt.own ROW`, which writes both. The row is then debt under D1, so its end date fails it later through `testing/FR-929`. A row with no `seen:` counts from the last commit that changed its file, so an overflow nobody stamped does not live forever. The migration of task 2.1, run by task 2.6, stamps today's overflows, which gives each warning of 2026-11-05 its 14 days. The grace sits in `.gatehouse.exs` as `warnings: [grace_days: 14]`.
-
-Alternative: read the first reported date from `Gatehouse.Catches`'s ledger. Rejected, because the ledger is uncommitted and per machine (`learn-from-each-incident`, `catches.ex:4`), so two machines would disagree on a verdict. Alternative: fail every overflow at once. Rejected, because `testing/FR-059` exists so that an honest change can go over a budget while a reviewer decides.
-
-`specify-the-core-before-more-tooling` makes spec bytes hold or block outright. When it lands, spec bytes leaves this rule. The doc and hygiene ceilings stay under it.
-
-The MODIFIED `testing/FR-059` lists the failures that are exceptions to it, and that list names `testing/FR-1025`.
-
-### D8. Enforcement
+### D7. Enforcement
 
 | Rule | Mechanism |
 |---|---|
@@ -77,14 +67,13 @@ The MODIFIED `testing/FR-059` lists the failures that are exceptions to it, and 
 | Writes keep tails | `FR-930/S2` |
 | Writes leave headroom | `FR-930/S3`, the kinds table's `headroom:` |
 | Report-only is visible | `FR-059/S1`, `S2`, `S4`: the step ends `warned` |
-| A warning nobody owns ends | `FR-1025`, the `seen:` date in `Bookkeeping` |
 
-### D9. Choices made while building
+### D8. Choices made while building
 
 - The kinds table is `bookkeeping: [ratchets:]`, a list of `{globs,
   options}` beside `kinds:`, first match wins. A tracked ratchet file with
   no entry fails in the new `bookkeeping.debt` check, not in `FR-924`'s
-  dead path check (D8): the check that reads the table is the one that
+  dead path check (D7): the check that reads the table is the one that
   knows a file is missing from it.
 - Owner and end date are a tail, `# owner: <handle> until: <date>`, read
   by `Bookkeeping.row/2` the way `# change:` already is.

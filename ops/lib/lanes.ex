@@ -339,7 +339,7 @@ defmodule Ops.Lanes do
     end
   end
 
-  # Test files compile as strictly as `lib` (`testing/FR-1046`).
+  # Test files compile as strictly as `lib` (`testing/FR-1025`).
   @impl true
   def compiled(_own_build), do: ["--warnings-as-errors"]
 

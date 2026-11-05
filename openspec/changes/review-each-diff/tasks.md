@@ -9,9 +9,10 @@
 
 - [ ] 2.1 Add the mutant source with its budget; verify `verification/FR-907/S1` and `S2`; oracle: deleting the assertion that kills a known mutant makes it appear in the report.
 
-## 3. Yield
+## 3. Pull requests and yield
 
-- [ ] 3.1 Add fingerprints, yield rows and the listing, kept in `.git/gatehouse/review.tsv` across local runs; verify `verification/FR-908/S1` and `S2`; oracle: moving a flagged line down by ten lines keeps the same fingerprint.
+- [ ] 3.1 Add the workflow step keeping one updated comment; verify on a test pull request that two pushes leave one comment.
+- [ ] 3.2 Add fingerprints, yield rows and the listing, and keep rows across CI runs; verify `verification/FR-908/S1` and `S2`; oracle: moving a flagged line down by ten lines keeps the same fingerprint.
 
 ## 4. Benchmark
 

@@ -263,7 +263,7 @@ fault that keeps one added id per row still fails it on its second run.
 
 ## Enforcement
 
-- The test lanes fail on a warning in a test file (`testing/FR-1046`).
+- The test lanes fail on a warning in a test file (`testing/FR-1025`).
 - The source rule fails the gate on a bypassing read
   (`engine/FR-573/S2`).
 - Each flake fix carries the failing seed and the repeat run in its

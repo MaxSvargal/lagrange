@@ -1,5 +1,5 @@
 defmodule Ops.Gates.TestWarningsTest do
-  @moduledoc "`testing/FR-1046`: the gate's test lanes compile test files with warnings as errors."
+  @moduledoc "`testing/FR-1025`: the gate's test lanes compile test files with warnings as errors."
   # guards: a warning in a package's test file fails the gate lane that runs it
   use ExUnit.Case, async: true
 
@@ -61,8 +61,8 @@ defmodule Ops.Gates.TestWarningsTest do
     end
   end
 
-  @tag subject: "testing/FR-1046/S1"
-  test "testing/FR-1046/S1 an unused default in a test helper fails the lane, naming file and line",
+  @tag subject: "testing/FR-1025/S1"
+  test "testing/FR-1025/S1 an unused default in a test helper fails the lane, naming file and line",
        %{root: root} do
     package(root, """
     defmodule FixtureTest do
@@ -83,7 +83,7 @@ defmodule Ops.Gates.TestWarningsTest do
     assert output =~ "test/fixture_test.exs:8"
   end
 
-  @tag subject: "testing/FR-1046/S1"
+  @tag subject: "testing/FR-1025/S1"
   test "a flaky test that passes on its retry does not wash out a warning in another file",
        %{root: root} do
     package(
@@ -122,8 +122,8 @@ defmodule Ops.Gates.TestWarningsTest do
     assert File.read!(log) =~ "test/other_test.exs:8"
   end
 
-  @tag subject: "testing/FR-1046/S2"
-  test "testing/FR-1046/S2 a suite that compiles clean passes on its tests alone", %{root: root} do
+  @tag subject: "testing/FR-1025/S2"
+  test "testing/FR-1025/S2 a suite that compiles clean passes on its tests alone", %{root: root} do
     package(root, """
     defmodule FixtureTest do
       use ExUnit.Case, async: true
