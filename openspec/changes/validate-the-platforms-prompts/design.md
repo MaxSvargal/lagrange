@@ -35,7 +35,7 @@ coding agent in a product or in this repository), **person**.
 | 8 | `lagrange_engine/.../prompt/boundary.ex` | model | Data-not-instructions statement present | none |
 | 9 | `lagrange_kernel/priv/templates/starter/.../summarizer.ex` | model | Missing reply contract | fixed `a575b90c` |
 | 10 | `lagrange_ai/priv/templates/chat/chat.ex:134` `system/2` | model | Record passages sit in the system prompt under a heading with no data-not-instructions framing; a record a customer wrote steers the assistant | D2, `platform/FR-214` |
-| 11 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` `@rule`, `system/2` | model | A document body is placed between `<document>` tags unescaped, so a body holding `</document>` ends the block | D2, `platform/FR-214` |
+| 11 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` `@rule`, `system/2` | model | A document body is placed between `<document>` tags unescaped, so a body holding `</document>` ends the block | task 2.3 deletes the module |
 | 12 | `lagrange_ai/lib/lagrange_ai/knowledge.ex` | person | Raw SQL on `knowledge_passages` with no tenant column; `add` and `documents` unused, `turn` called only by tests; the generated chat does not use it | task 2.3 (decide to keep or delete) |
 | 13 | `lagrange_gen/.../lagrange_gen.install.ex:59` `@agents_md` | agent | Lists nine probe checks; the probe also reports `role`, `plan` and `not_covered`, and the wiring check `route`, `event`, `csrf`, `required`, `flash`, `seed`. Says "The proof" under "The probe" | task 3.1 |
 | 14 | `lagrange_ai` `install.chat` guide | person | Every env var named exists | none |
@@ -75,11 +75,14 @@ and a product's reader (Axonn renders `reader.progress` and
 Rejected: a random delimiter per call. It defeats the prompt cache
 and makes recorded prompts in fixtures differ on every run.
 
-### D2. The chat and Knowledge say passages are data
+### D2. The chat says passages are data
 
-The generated chat's system prompt and `Knowledge.system/2` introduce
-their passages with the same statement the engine's `boundary.ex` uses,
-and escape `</document>` in each body. The generated chat is a template
+The generated chat's system prompt introduces its passages with a
+statement like the one the engine's `boundary.ex` uses, inside a
+`<passages>` block, and escapes `</passages>` in each passage
+(`LagrangeAi.Chat.system/2`). `LagrangeAi.Knowledge` is deleted rather
+than fenced (task 2.3): a product that needs document answers later
+writes a spec for an Ash resource with a tenant. The generated chat is a template
 copied into a product, so the change reaches products on their next
 generation only (see Consumers in the proposal).
 
