@@ -201,6 +201,21 @@ and its OpenSpec change under the engine, and moves the four grading rules
   that commits or ticks by itself changes nothing the runner relies on:
   the check grades the diff against the base (`coding-loop/FR-003`), and
   the loop's task commit holds whatever the skill left uncommitted. The
+  prompt's fixed text still tells the coder that the runner commits, and
+  that a git command names the worktree with one `-C` and its absolute
+  path, so a hook keyed on a session's working directory never acts on
+  another checkout (the 2026-11-05 lanes met a `PreToolUse` hook that
+  ran another repository's precommit for a bare `cd` and `git commit`).
+- **The loop's sessions and commits skip the background gate.**
+  `testing/FR-1033` (`hand-back-a-lane-after-a-trial-merge`) runs the
+  commit gate in the background on every commit unless `GATEHOUSE_LOOP`
+  is set, because the loop grades each task itself. The runner sets
+  `GATEHOUSE_LOOP` in every agent session's environment, beside
+  `GATEHOUSE_ACTOR=agent`, and on its own commits, beside
+  `GATEHOUSE_ACTOR=runner` (`coding-loop/FR-007/S3`). The pre-commit
+  guards (`readonly`, `test_integrity`, contract) still run, so the
+  variable skips no guard, only a second run of a gate the loop already
+  ran. The
   skill is invoked in the prompt, not the system prompt, so the prefix
   per role stays byte-identical (`coding-loop/FR-033/S4`).
 - **The ladder before a person.** Repairs resume the coder's session up

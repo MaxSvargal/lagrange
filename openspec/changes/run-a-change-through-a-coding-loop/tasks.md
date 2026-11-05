@@ -3,7 +3,7 @@
 - [ ] 1.1 Create `packages/lagrange_loop` (`only: [:dev, :test]`) with its own repo and migration for the per-machine database, keyed by repository root and change, and the `loop:` section as `Lagrange.Loop.Config` under `extensions:`; verify `mix gatehouse.run precommit` with `MIX_ENV=test` loads the section, and `mix lagrange.loop status` in two fixture repositories lists only each one's runs.
 - [ ] 1.2 Add the worktree and branch per change from `--base` or the resolved base, prepared as `testing/FR-1003`, committing each passing task; verify `coding-loop/FR-001/S1`, `S2` and `S3`.
 - [ ] 1.3 Extract one public task parser in `gatehouse_openspec` from the private one in `status.ex` and the regexes in `mutation_recorder.ex` and `pending_graders.ex` (which also reads `[~]`), and add the task picker over it; verify `coding-loop/FR-002/S1`; oracle: the three callers' tests pass unchanged.
-- [ ] 1.4 Write `coding-loop/FR-002/S2` and `S3` first with a scripted CLI that records its prompt, then build the coder's first prompt from the skill `loop: [skills: [code:]]` names (default `openspec-apply-change`) with the change and task number, followed by the handoff, and fall back to the built-in text with a run event when `.claude/skills/<name>/SKILL.md` is absent; verify S2 and S3, and that `coding-loop/FR-033/S4` still passes; oracle: putting the skill invocation in the system prompt instead of the first prompt fails `FR-033/S4`'s identical prefix, and checking the setting instead of the file fails S3.
+- [ ] 1.4 Write `coding-loop/FR-002/S2` and `S3` first with a scripted CLI that records its prompt, then build the coder's first prompt from the skill `loop: [skills: [code:]]` names (default `openspec-apply-change`) with the change and task number, followed by the handoff, and fall back to the built-in text with a run event when `.claude/skills/<name>/SKILL.md` is absent; state in the fixed text that the runner commits each task and that a git command names the worktree with one `-C` and its absolute path; verify S2, S3 and S4, and that `coding-loop/FR-033/S4` still passes; oracle: putting the skill invocation in the system prompt instead of the first prompt fails `FR-033/S4`'s identical prefix, and checking the setting instead of the file fails S3.
 
 ## 2. Grading
 
@@ -21,7 +21,7 @@
 
 ## 4. Tier
 
-- [ ] 4.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, and refuse any other tier at start; verify `coding-loop/FR-007/S1` and `S2`.
+- [ ] 4.1 Add `:setting_sources` to `:delegated_cli` (default `""`), run the coder through it in the worktree with `project`, set `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` in every agent session and `GATEHOUSE_LOOP` on every runner commit, and refuse any other tier at start; write `coding-loop/FR-007/S3` first against a product fixture whose commits start the background gate; verify S1, S2 and S3; oracle: setting `GATEHOUSE_LOOP` only on the runner's commits starts a background gate for S3's coder commit.
 
 ## 5. Start
 

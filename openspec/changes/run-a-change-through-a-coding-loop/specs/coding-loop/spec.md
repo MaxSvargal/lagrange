@@ -46,8 +46,11 @@ not empty, and the session's budget left (`coding-loop/FR-052`). When
 the worktree holds no such skill under `.claude/skills/`, the prompts
 SHALL hold the loop's built-in text instead: the task's text, the brief
 of the contexts it names and, in a session's first prompt, the handoff;
-the fallback SHALL be a run event. No prompt SHALL hold the gate's
-commands or their output before they ran.
+the fallback SHALL be a run event. The fixed text of every coder prompt
+SHALL state that the runner commits each task, so the coder makes no
+commit of its own, and that any git command the coder runs names the
+worktree with one `-C` holding its absolute path. No prompt SHALL hold
+the gate's commands or their output before they ran.
 
 #### Scenario: a waiting task is skipped {#coding-loop/FR-002/S1}
 - **WHEN** task 1.2 carries `{operator: ...}` and task 1.3 is open
@@ -62,6 +65,10 @@ commands or their output before they ran.
 - **GIVEN** a worktree with no skill the setting names
 - **WHEN** the loop starts task 2.1
 - **THEN** the coder's first prompt holds the built-in task text and the handoff, and `log` shows the fallback
+
+#### Scenario: commits through the runner {#coding-loop/FR-002/S4}
+- **WHEN** the loop sends any coder prompt
+- **THEN** its fixed text states that the runner commits each task and that a git command names the worktree with one `-C` and its absolute path, and a task's commit on the branch is the runner's
 
 ### Requirement: `coding-loop/FR-003` — the runner grades the coder's work
 
@@ -145,7 +152,11 @@ verdict SHALL be a run event that `mix lagrange.loop log` prints.
 The loop SHALL run the coder through the `:delegated_cli` tier on the
 machine the loop runs on, with the worktree as the working directory and
 the product's project settings loaded, and SHALL refuse to start on any
-other tier.
+other tier. Every agent session the loop starts SHALL have
+`GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` set in its environment, and
+every commit the runner makes SHALL be made with `GATEHOUSE_LOOP` set,
+so the background commit gate of `testing/FR-1033` does not start while
+the pre-commit guards still run.
 
 #### Scenario: the product's hooks {#coding-loop/FR-007/S1}
 - **WHEN** the product's agent settings hold a hook that denies a path, and the coder tries to read it
@@ -154,6 +165,11 @@ other tier.
 #### Scenario: an API tier {#coding-loop/FR-007/S2}
 - **WHEN** the loop's configuration names the `:api` tier
 - **THEN** `mix lagrange.loop run` refuses to start and names the setting
+
+#### Scenario: no background gate under the loop {#coding-loop/FR-007/S3}
+- **GIVEN** a product whose commits start the background gate of `testing/FR-1033`
+- **WHEN** a coder session runs `git commit` and the runner commits the task
+- **THEN** both environments held `GATEHOUSE_LOOP`, the coder's also `GATEHOUSE_ACTOR=agent`, no background gate started for either commit, and the `readonly` guard still ran for both
 
 ### Requirement: `coding-loop/FR-021` — the loop refuses to spend on a start that cannot finish
 
