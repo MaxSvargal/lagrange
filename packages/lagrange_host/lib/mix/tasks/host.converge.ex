@@ -3,8 +3,8 @@ defmodule Mix.Tasks.Host.Converge do
   @shortdoc "Converges the product's host with the package's roles and its own"
   @moduledoc """
   Runs the product's playbook under its pinned Ansible, with the product's roles
-  ahead of the package's on the roles path. The pinned collections are installed
-  once per `requirements.yml`.
+  ahead of the package's on the roles path. The pinned collections, the product's and those
+  the package's roles need, are installed once per `requirements.yml`.
 
       mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
 
@@ -65,6 +65,7 @@ defmodule Mix.Tasks.Host.Converge do
     end
 
     LagrangeHost.Tools.ensure(config, root)
+    LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
     args = forwarded ++ Enum.drop(extra, 1)
     check = opts[:check] || opts[:dry_run]
 

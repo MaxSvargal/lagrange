@@ -166,6 +166,7 @@ defmodule LagrangeHost.HostDeclarationTest do
       for fixture <- ~w(host shop demo) do
         dir = generate(copy(fixture, Path.join(root, fixture)))
         config = LagrangeHost.load(dir)
+        LagrangeHost.Tools.ensure_dir(config, dir, LagrangeHost.ansible_dir())
         {exe, args, opts} = LagrangeHost.converge(config, dir, args: ["--syntax-check"])
         {out, status} = System.cmd(exe, args, opts)
         assert status == 0, "#{fixture}: #{out}"
