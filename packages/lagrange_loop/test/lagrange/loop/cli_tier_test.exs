@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.CliTierTest do
   # product's project settings, only on :delegated_cli, and every coder and
   # runner commit carries GATEHOUSE_LOOP so no background gate starts.
   # guards: a CLI that is not signed in fails loud with the sign-in hint in
-  # the tier tests, in record.sh and in the loop (a harness fault, exit 20).
+  # the tier tests, in record.sh and in the loop (a harness fault, exit 20),
+  # and record.sh keeps no local path or account detail in a stream.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.Agent.Cli
@@ -105,6 +106,34 @@ defmodule Lagrange.Loop.CliTierTest do
     assert status == 1
     assert text =~ @hint
     refute File.exists?(Path.join(out, "usage_peak.jsonl"))
+  end
+
+  test "record.sh keeps no local path, account detail or rate limit in a stream", %{dir: dir} do
+    bin = Path.join(dir, "bin")
+    out = Path.join(dir, "streams")
+    File.mkdir_p!(bin)
+
+    executable!(Path.join(bin, "claude"), ~S"""
+    [ "$1" = "--version" ] && { echo "0.0.0 (fake)"; exit 0; }
+    echo '{"type":"system","subtype":"init","cwd":"/private'"$PWD"'","session_id":"s1","claude_code_version":"0.0.0","memory_paths":["'"$HOME"'/.claude/projects/x"],"mcp_servers":[{"name":"account mail"}]}'
+    echo '{"type":"rate_limit_event","rate_limit_info":{"utilization":0.4}}'
+    echo '{"type":"assistant","session_id":"s1","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":1},"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"'"$PWD"'/small.txt"}}]}}'
+    echo '{"type":"result","is_error":false,"result":"done","session_id":"s1"}'
+    """)
+
+    {_text, 0} =
+      System.cmd("sh", [Path.expand("test/fixtures/loop/record.sh"), "opus"],
+        env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"LOOP_STREAMS", out}],
+        stderr_to_stdout: true
+      )
+
+    stream = File.read!(Path.join(out, "usage_peak.jsonl"))
+    assert stream =~ ~s("cwd":"/fixture")
+    assert stream =~ ~s("file_path":"/fixture/small.txt")
+    assert stream =~ ~s("claude_code_version":"0.0.0")
+    refute stream =~ System.user_home!()
+    refute stream =~ "account mail"
+    refute stream =~ "rate_limit"
   end
 
   test "the CLI runs in the worktree on the product's project settings only" do

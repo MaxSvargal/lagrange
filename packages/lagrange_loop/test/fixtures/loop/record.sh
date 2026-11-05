@@ -1,6 +1,7 @@
 #!/bin/sh
-# Records the agent CLI streams task 2.7 needs; run attended and signed in:
-#   sh packages/lagrange_loop/test/fixtures/loop/record.sh MODEL
+# Records the agent CLI streams task 2.7 needs, with paths and account
+# details scrubbed; run attended, signed in with the default config:
+#   env -u CLAUDE_CONFIG_DIR sh packages/lagrange_loop/test/fixtures/loop/record.sh MODEL
 # LOOP_STREAMS names another output directory.
 set -eu
 model=${1:?usage: record.sh MODEL}
@@ -8,6 +9,16 @@ out=${LOOP_STREAMS:-$(cd "$(dirname "$0")" && pwd)/streams}
 not_signed_in='agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)'
 command -v jq > /dev/null || { echo 'record.sh needs jq' >&2; exit 2; }
 fixture=$(mktemp -d)
+scrub='
+  select(.type != "rate_limit_event")
+  | if .type == "system" and .subtype == "init"
+    then {type, subtype, cwd, session_id, tools, model, permissionMode, apiKeySource, claude_code_version, uuid}
+    else . end
+  | walk(if type == "string"
+         then split("/private" + $fixture) | join("/fixture")
+              | split($fixture) | join("/fixture")
+              | split($home) | join("~")
+         else . end)'
 mkdir -p "$out" "$fixture/.claude"
 cd "$fixture"
 git init -q
@@ -30,7 +41,7 @@ claude --version > "$out/cli-version.txt"
 
 record() {
   file="$out/$1.jsonl"
-  claude -p --output-format stream-json --verbose --setting-sources project \
+  claude -p --output-format stream-json --verbose --setting-sources project --strict-mcp-config \
     --settings "$fixture/.claude/$2.json" --model "$model" "$3" > "$file" || true
 
   if ! jq -e -s 'map(select(.type == "result")) | length == 1 and (.[0].is_error | not)' "$file" > /dev/null 2>&1; then
@@ -43,6 +54,9 @@ record() {
     echo "$reason" >&2
     exit 1
   fi
+
+  jq -c --arg fixture "$fixture" --arg home "$HOME" "$scrub" "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
 }
 
 record usage_peak none \
