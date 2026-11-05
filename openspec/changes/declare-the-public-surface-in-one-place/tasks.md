@@ -14,8 +14,9 @@
 
 - [ ] 3.1 Write `ops/test/published_entry_points_test.exs` for `platform/FR-146/S1` and `S2` first. Verify S1 fails on `main`.
 - [ ] 3.2 Tag the modules Axonn, Reelsberry and the product template name in `lagrange_host` and `live_optimistic`, and regenerate their snapshots. Verify 3.1.
+  Deferred: after remove-confusing-names, which renames `lagrange_host` to `lagrange_deploy`; tag `LagrangeDeploy` then.
 
 ## 4. One step
 
-- [ ] 4.1 Replace `boundary.packages`, `layers`, `package_surface` and `registries` in `ops/lib/gates.ex` with one `surface` step by D4. Verify `mix precommit` lists one step where four ran and that each of 1.4, 2.1 and 3.1 still fails through it.
+- [ ] 4.1 Replace `boundary.packages`, `package_surface` and `registries` in `ops/lib/gates.ex` with one `surface` step by D4, keeping `layers` its own step. Verify `mix precommit` lists one step where three ran and that each of 1.4, 2.1 and 3.1 still fails through it.
 - [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate declare-the-public-surface-in-one-place --strict`.
