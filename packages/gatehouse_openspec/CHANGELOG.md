@@ -21,7 +21,8 @@
   rounded up to the next 1000 bytes, as `--reset` writes it, so the
   headroom `--reset` gave survives (`verification/FR-071`).
 - `Gatehouse.OpenSpec.CitedIds` counts no `fixture-*` id, and fails one
-  cited outside a `test/` directory (`verification/FR-1030`).
+  cited outside a `test/` directory (`verification/FR-1030`). A `\n`, `\t`
+  or `\r` escape before an id is no longer read as part of its namespace.
 
 - A requirement id at the start of a heading's title reads with or without
   backticks (`verification/FR-999`).

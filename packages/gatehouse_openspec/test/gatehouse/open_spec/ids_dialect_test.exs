@@ -10,21 +10,21 @@ defmodule Gatehouse.OpenSpec.IdsDialectTest do
     test "is a requirement, reported when a second spec claims it", %{tmp_dir: root} do
       TreeFixture.put(
         root,
-        "openspec/specs/orders/spec.md",
-        "### Requirement: orders/FR-001 Title\n"
+        "openspec/specs/fixture-orders/spec.md",
+        "### Requirement: fixture-orders/FR-001 Title\n"
       )
 
       TreeFixture.put(
         root,
         "openspec/specs/sales/spec.md",
-        "### Requirement: `orders/FR-001` Other\n"
+        "### Requirement: `fixture-orders/FR-001` Other\n"
       )
 
       File.mkdir_p!(Path.join(root, "openspec/changes"))
 
       assert Ids.collisions(Tree.load(root)) == [
-               {"orders/FR-001", :duplicate_across,
-                ["openspec/specs/orders/spec.md", "openspec/specs/sales/spec.md"]}
+               {"fixture-orders/FR-001", :duplicate_across,
+                ["openspec/specs/fixture-orders/spec.md", "openspec/specs/sales/spec.md"]}
              ]
     end
 
@@ -32,23 +32,25 @@ defmodule Gatehouse.OpenSpec.IdsDialectTest do
     test "is claimed by a change that adds it", %{tmp_dir: root} do
       TreeFixture.put(
         root,
-        "openspec/specs/orders/spec.md",
-        "### Requirement: orders/FR-001 Title\n"
+        "openspec/specs/fixture-orders/spec.md",
+        "### Requirement: fixture-orders/FR-001 Title\n"
       )
 
       TreeFixture.change(root, "add-orders", %{
-        "specs/orders/spec.md" =>
-          "## ADDED Requirements\n\n### Requirement: orders/FR-001 Again\n"
+        "specs/fixture-orders/spec.md" =>
+          "## ADDED Requirements\n\n### Requirement: fixture-orders/FR-001 Again\n"
       })
 
-      assert Ids.collisions(Tree.load(root)) == [{"orders/FR-001", :also_in_spec, ["add-orders"]}]
+      assert Ids.collisions(Tree.load(root)) == [
+               {"fixture-orders/FR-001", :also_in_spec, ["add-orders"]}
+             ]
     end
 
     @tag scenario: "verification/FR-999/S1"
     test "a prose title that only mentions an id later is not one", %{tmp_dir: root} do
-      TreeFixture.put(root, "openspec/specs/orders/spec.md", """
-      ### Requirement: Orders keep orders/FR-001 apart
-      ### Requirement: Orders keep orders/FR-001 apart
+      TreeFixture.put(root, "openspec/specs/fixture-orders/spec.md", """
+      ### Requirement: Orders keep fixture-orders/FR-001 apart
+      ### Requirement: Orders keep fixture-orders/FR-001 apart
       """)
 
       File.mkdir_p!(Path.join(root, "openspec/changes"))
@@ -78,7 +80,11 @@ defmodule Gatehouse.OpenSpec.IdsDialectTest do
 
     @tag scenario: "verification/FR-1001/S1"
     test "Ids over one requirement says nothing", %{tmp_dir: root} do
-      TreeFixture.put(root, "openspec/specs/orders/spec.md", "### Requirement: orders/FR-001 T\n")
+      TreeFixture.put(
+        root,
+        "openspec/specs/fixture-orders/spec.md",
+        "### Requirement: fixture-orders/FR-001 T\n"
+      )
 
       assert Gatehouse.Gates.run_check(Ids, root) == {:ok, ""}
     end

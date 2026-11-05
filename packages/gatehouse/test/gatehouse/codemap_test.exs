@@ -28,7 +28,7 @@ defmodule Gatehouse.CodemapTest do
       defmodule Shop.Orders do
         @moduledoc \"\"\"
         Orders placed by a customer
-        and priced (`orders/FR-001`). The rest is detail.
+        and priced (`fixture-orders/FR-001`). The rest is detail.
 
         A second paragraph.
         \"\"\"
@@ -74,7 +74,7 @@ defmodule Gatehouse.CodemapTest do
     assert text =~ "| `Billing` | `apps/shop/lib/shop/billing.ex` | l1 | Charges an order. |\n"
 
     assert text =~
-             "| `Orders` | `apps/shop/lib/shop/orders` | l1 | Orders placed by a customer and priced (`orders/FR-001`). |\n"
+             "| `Orders` | `apps/shop/lib/shop/orders` | l1 | Orders placed by a customer and priced (`fixture-orders/FR-001`). |\n"
 
     assert text =~ "| `Shop` | `apps/shop/lib/shop` | l3 | The shop. |\n"
     assert text =~ "| `Storefront` |  | l3 |  |\n"

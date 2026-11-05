@@ -8,23 +8,23 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: root} do
-    put(root, "openspec/specs/orders/spec.md", """
+    put(root, "openspec/specs/fixture-orders/spec.md", """
     ## Requirements
 
-    ### Requirement: orders/FR-001 An order is placed
+    ### Requirement: fixture-orders/FR-001 An order is placed
 
-    #### Scenario: a placed order {#orders/FR-001/S1}
+    #### Scenario: a placed order {#fixture-orders/FR-001/S1}
     - **WHEN** an order is placed
     - **THEN** it is held
 
-    ### Requirement: orders/FR-002 An order is priced
+    ### Requirement: fixture-orders/FR-002 An order is priced
     """)
 
     put(root, "test/order_test.exs", """
     defmodule OrderTest do
       use ExUnit.Case, async: true
 
-      @tag subject: "orders/FR-002"
+      @tag subject: "fixture-orders/FR-002"
       test "a price", do: :ok
     end
     """)
@@ -40,7 +40,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
     config(root, trees: ["."])
 
     assert of(root, "orphan_key") == []
-    assert MapSet.member?(ScenarioLinks.requirements(root), "orders/FR-002")
+    assert MapSet.member?(ScenarioLinks.requirements(root), "fixture-orders/FR-002")
   end
 
   defp criterion_test(root) do
@@ -48,7 +48,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
     defmodule PlacedTest do
       use ExUnit.Case, async: true
 
-      @tag criterion: "orders/FR-001/S1"
+      @tag criterion: "fixture-orders/FR-001/S1"
       test "a placed order", do: :ok
     end
     """)
@@ -78,6 +78,6 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
     config(root, trees: ["."])
     criterion_test(root)
 
-    assert unlinked(root) == ["orders/FR-001/S1 has no test keyed by it"]
+    assert unlinked(root) == ["fixture-orders/FR-001/S1 has no test keyed by it"]
   end
 end

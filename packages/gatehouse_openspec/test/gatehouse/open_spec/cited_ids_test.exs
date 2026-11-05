@@ -7,6 +7,8 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
 
   @moduletag :tmp_dir
   @ceiling "ops/cited.tsv"
+  @agents "agents"
+  @deployment "deployment"
 
   setup %{tmp_dir: root} do
     git_init(root)
@@ -20,11 +22,11 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
     """)
 
     put(root, "lib/host.ex", """
-    # Holds deployment/FR-072 and cites deployment/FR-075, agents/FR-440.
+    # Holds deployment/FR-072 and cites deployment/FR-075, #{@agents}/FR-440.
     # See ../agents/FR-1 and apps/agents/FR-2: paths, not citations.
     """)
 
-    put(root, "openspec/changes/archive/old/tasks.md", "deployment/FR-120\n")
+    put(root, "openspec/changes/archive/old/tasks.md", "#{@deployment}/FR-120\n")
     put(root, @ceiling, "# rows\nagents\t1\ndeployment\t1\n")
     commit(root, "tree")
     :ok
@@ -41,10 +43,10 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
   test "testing/FR-298/S1 a new unheld citation over the ceiling fails naming the file and the id",
        %{tmp_dir: root} do
     assert Gatehouse.Check.blocking?(CitedIds)
-    put(root, "lib/agent.ex", "# `agents/FR-441` runs the agent.\n")
+    put(root, "lib/agent.ex", "# `#{@agents}/FR-441` runs the agent.\n")
 
     assert messages(CitedIds.findings(root)) == [
-             "lib/agent.ex:1: cited ids: agents/FR-441 is held by no spec; agents cites 2, over its row of 1 in #{@ceiling}"
+             "lib/agent.ex:1: cited ids: #{@agents}/FR-441 is held by no spec; agents cites 2, over its row of 1 in #{@ceiling}"
            ]
   end
 
@@ -69,7 +71,7 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
     commit(root, "drop the agents row")
 
     assert messages(CitedIds.findings(root)) == [
-             "lib/host.ex:1: cited ids: agents/FR-440 is held by no spec; agents cites 1, over its row of 0 in #{@ceiling}"
+             "lib/host.ex:1: cited ids: #{@agents}/FR-440 is held by no spec; agents cites 1, over its row of 0 in #{@ceiling}"
            ]
   end
 
@@ -92,6 +94,13 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
 
     assert Gatehouse.Finding.describe(finding) ==
              "packages/lagrange_engine/lib/flow.ex:1: cited ids: fixture-x/FR-1 is a fixture id outside a test/ directory"
+  end
+
+  @tag subject: "Gatehouse.OpenSpec.CitedIds.cited/1/escape-letter-is-not-a-namespace"
+  test "an id after a \\n or \\t escape is read without the escape's letter", %{tmp_dir: root} do
+    put(root, "lib/rows.ex", "@rows \"# rows\\n#{@agents}/FR-440\\tdeployment/FR-072\\n\"\n")
+
+    assert CitedIds.counts(root) == %{"agents" => 2, "deployment" => 1}
   end
 
   @tag scenario: "testing/FR-298/S2"

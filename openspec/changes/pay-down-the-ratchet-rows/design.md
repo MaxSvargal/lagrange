@@ -50,6 +50,36 @@ one where the DSL allows it. An edge the DSL requires, such as a policy
 check module named in a resource's `policies`, stays. Its row is
 re-recorded with a comment naming the DSL that forces it.
 
+### D5. An escape letter is not part of a namespace (decided in 2.1)
+
+`nbilling`, `tbilling`, `nrouting` and `nshop` were not namespaces: the
+count read `"\nbilling/FR-009"` in a string literal as `nbilling`. The
+check now drops a leading `\n`, `\t` or `\r` escape from a match
+before it reads the namespace, so the id is `billing/FR-009`. Renaming
+the ids alone could not pay these rows: `\nfixture-billing` would read as
+`nfixture-billing`. Graded by the subject
+`Gatehouse.OpenSpec.CitedIds.cited/1/escape-letter-is-not-a-namespace`.
+
+### D6. Every fixture id of the tooling tests is a `fixture-*` id (decided in 2.1)
+
+The gatehouse and gatehouse_openspec tests build spec trees with made-up
+ids in real-looking namespaces too (`routing`, `studio`, `shop`, `design`,
+`kernel`, `platform`, `testing`, `verification`), not only in the
+namespaces task 2.1 names. 2.1 renames all of them, with the fixture's
+capability directories and arguments, so the rows of 2.3 and 2.4 hold
+source citations only. Where the relation of two names is the subject
+(`a namespace that prefixes another is not read from it`), the second
+name keeps the first as its suffix (`fixture-studio-fixture-design`).
+Test comments that told the history of an id were dropped, not renamed.
+
+`cited_ids_test.exs` is the one exception: its tmp tree must cite
+unheld ids in `lib/`, where a `fixture-*` id fails. It builds those ids
+by interpolation (`#{@agents}/FR-440`), which the count does not read.
+
+`usage-rules.md` showed `cap/FR-001/S1` as an example key; it is a
+placeholder, `<cap>/FR-<n>/S<k>`, since a `fixture-*` id outside `test/`
+fails the check.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes` (`reset/1`, `write/1`, `round_up/1`).

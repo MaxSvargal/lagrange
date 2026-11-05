@@ -17,6 +17,7 @@ defmodule Gatehouse.OpenSpec.CitedIds do
 
   @pattern "(^|[^A-Za-z0-9_/.-])[a-z][a-z0-9-]*/FR-[0-9]+"
   @id ~r{([a-z][a-z0-9-]*)/FR-([0-9]+)$}
+  @escape ~r{^\\[nrt]}
 
   @type citation :: %{
           id: String.t(),
@@ -42,7 +43,7 @@ defmodule Gatehouse.OpenSpec.CitedIds do
 
   defp citation(row) do
     with [file, line, match] <- String.split(row, ":", parts: 3),
-         [id, namespace, number] <- Regex.run(@id, match) do
+         [id, namespace, number] <- Regex.run(@id, String.replace(match, @escape, "")) do
       [
         %{
           id: id,
