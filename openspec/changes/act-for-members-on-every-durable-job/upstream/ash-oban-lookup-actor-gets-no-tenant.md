@@ -2,7 +2,7 @@
 
 Upstream repository: `ash-project/ash_oban`
 Kind: issue (feature gap with a security consequence; no fix exists yet)
-Status: draft for the owner to post. Not posted.
+Status: posted 2026-11-05 as https://github.com/ash-project/ash_oban/issues/230.
 Owned by: `act-for-members-on-every-durable-job`, task 3.1.
 
 ## Title
