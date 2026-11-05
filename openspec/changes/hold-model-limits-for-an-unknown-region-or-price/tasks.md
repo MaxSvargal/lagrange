@@ -11,7 +11,11 @@
 
 ## 2. Price
 
-- [ ] 2.1 Write the pricing test first. S1 and S2 are red on `main` (`cost_usd` is `nil`). Then read `OPENAI_COMPATIBLE_USD_PER_MTOK` in the package's Config module, fall back to the catalog's highest prices in `Catalog.price/2`, and mark the turn `cost_estimated`. Verify `model-access/FR-070/S1` and `S2`. Oracle: falling back to the cheapest or the average price passes a test that only checks for a non-nil price, so S2 asserts the exact highest-price sum.
+- [x] 2.1 Write the pricing test first. S1 and S2 are red on `main` (`cost_usd` is `nil`). Then read `OPENAI_COMPATIBLE_USD_PER_MTOK` in the package's Config module, fall back to the catalog's highest prices in `Catalog.price/2`, and mark the turn `cost_estimated`. Verify `model-access/FR-070/S1` and `S2`. Oracle: falling back to the cheapest or the average price passes a test that only checks for a non-nil price, so S2 asserts the exact highest-price sum.
+  Fault-injection: the fallback takes the catalog's cheapest prices (`Enum.min` for `Enum.max`).
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/unpriced_model_test.exs:85` (`cost_usd` is 6.0, not 24.0).
+  Fault-injection: the estimated turn is not marked `cost_estimated`.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/unpriced_model_test.exs:85` (`cost_estimated` is `nil`).
 - [ ] 2.2 Write the run-bound test first, red on `main` (the second call is made). Then check that the estimate reaches the run's spending bound through `total_cost_usd`. Verify `model-access/FR-070/S3`. Oracle: adding the estimate to the emitted turn but not to `state.cost` passes S2 and fails S3.
 
 ## 3. Gates

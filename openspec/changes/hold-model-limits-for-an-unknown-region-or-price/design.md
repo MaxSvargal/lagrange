@@ -46,6 +46,19 @@ with jurisdiction `:unknown`; the residency filter keeps only candidates
 whose jurisdiction an allowed list holds, so `:unknown` never passes it.
 When the boot also fails, the error names the unmapped regions too.
 
+### D4. What counts as unpriced, and how a price is read
+
+A model is unpriced when the catalog's `@models` does not hold it under
+its id or a provider's id: the adapter's model, whose replies carry the
+endpoint's own model name, and any other name a provider answers with.
+`Catalog.price/2` answers `{:ok, price}` or `{:estimated, price}` in
+place of `Decimal | nil`, so no caller can drop the price by reading
+`nil` as zero. `Config.unpriced_usd_per_mtok/0` reads the variable
+through `Lagrange.Env`; a value that is not two non-negative numbers
+reads as unset, so the call is estimated at the ceiling rather than
+priced at zero. The metering row of an estimated call says so in its
+`measurement_detail`.
+
 ## Reuse record
 
 - `Lagrange.ModelAccess.Providers.jurisdiction/2` and `check_regions/1`.
