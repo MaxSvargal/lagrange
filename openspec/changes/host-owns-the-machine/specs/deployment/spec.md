@@ -83,17 +83,18 @@ allocation that lands on a machine reserved port, naming both claimants.
 The host's converge SHALL render `/etc/caddy/sites/<tenant>.caddy` from the
 tenant's domains and allocated slots with literal values: each domain,
 `reverse_proxy` to both slots' port bases with `lb_policy first` and the
-platform's serving path as `health_uri`, compression, and `/store/*` to the
-machine's object store. The host's Caddyfile SHALL import each tenant's
-site, and the host SHALL validate the whole configuration before any
-reload. A tenant's converge SHALL NOT write under `/etc/caddy` or reload
-Caddy. The hosting extension's edge variables SHALL be rendered for the
-tenant whose row names that extension.
+platform's serving path as `health_uri`, compression, and the handles of
+the edge parts its row's extensions name (`deployment/FR-236`), and no
+other route. The host's Caddyfile SHALL import each rendered file, and the
+host SHALL validate the whole configuration before any reload. A tenant's
+converge SHALL NOT write under `/etc/caddy` or reload Caddy. Each edge
+part's environment SHALL be rendered from the row that names its
+extension.
 
 #### Scenario: a site is rendered from the row {#deployment/FR-229/S1}
 
-- **WHEN** `shop` declares `shop.example` and `www.shop.example` at index 1
-- **THEN** `shop.caddy` names both domains, upstreams `127.0.0.1:4200` and `127.0.0.1:4300`, the serving path and `127.0.0.1:9000` for `/store/*`, and holds no environment placeholder
+- **WHEN** `shop` declares `shop.example` and `www.shop.example` at index 1 and its extensions name no edge part
+- **THEN** `shop.caddy` names both domains, upstreams `127.0.0.1:4200` and `127.0.0.1:4300` and the serving path, holds no `/store/*` route, and holds no environment placeholder
 
 #### Scenario: a site the edge cannot load reaches no reload {#deployment/FR-229/S2}
 
@@ -184,6 +185,103 @@ naming each line it cannot write.
 
 - **WHEN** `demo` and `shop` each move their pin and converge as tenants
 - **THEN** each slot's environment file is byte for byte as before, and every slot, Postgres, Caddy and Garage keep their process ids
+
+### Requirement: `deployment/FR-236` — an extension owns its part of the edge
+
+An extension SHALL declare its edge part in its role manifest, with a site
+or handle template, an environment template, the settings it reads with
+their types, whether it is exclusive or a catch-all, and the contract it
+relies on from the tenant's release. The host's converge SHALL render each
+part, with the host's Lagrange pin, for every row whose `extensions` names
+the extension, from the row's allocation and the row's `edge` settings. A
+setting the part does not declare, a value of the wrong type, a missing
+required setting or a row key no requirement declares SHALL be refused
+before any change, naming the row and the key. A second row naming an
+exclusive part SHALL be refused before any change, naming both rows. A
+catch-all part's file SHALL be the last import, and its row SHALL render
+no site of its own. The `/store/*` upload route SHALL be `lagrange_storage`'s
+handle and SHALL appear only in the sites of rows that name it. The
+machine Caddyfile SHALL hold global options only, and no row, tenant
+inventory or product SHALL carry Caddy text. A tenant's converge SHALL
+refuse before any change when the contract its pin declares for a part
+differs from the one in its ledger row.
+
+#### Scenario: each part renders for the row that names it {#deployment/FR-236/S1}
+
+- **WHEN** `demo`'s extensions name `lagrange_hosting` with `base_domain` `demo.example`, and `shop`'s do not
+- **THEN** `demo-lagrange_hosting.caddy` holds the ask site and the catch-all with `demo`'s slot ports and `demo.example`, no `demo.caddy` is rendered, and `shop.caddy` holds no sandbox route
+
+#### Scenario: an exclusive part held twice is refused {#deployment/FR-236/S2}
+
+- **WHEN** `demo`'s and `shop`'s extensions both name `lagrange_hosting`
+- **THEN** `mix lagrange.host.playbook` writes nothing and `mix host.converge` stops before any change, each naming `demo`, `shop` and `lagrange_hosting`
+
+#### Scenario: a setting outside its type is refused {#deployment/FR-236/S3}
+
+- **WHEN** `demo`'s `edge` sets `base_domain` to `demo.example { respond 200 }`, sets a setting the part does not declare, or leaves `base_domain` out
+- **THEN** `mix lagrange.host.playbook` writes nothing and names `demo`, the setting and its type
+
+#### Scenario: the catch-all is the last route {#deployment/FR-236/S4}
+
+- **WHEN** the host renders `demo`'s catch-all and `shop`'s site
+- **THEN** the catch-all is the last import, and `caddy adapt` places its route after `shop`'s on their server
+
+#### Scenario: the upload route belongs to the storage part {#deployment/FR-236/S5}
+
+- **WHEN** `shop`'s extensions name `lagrange_storage` and `demo`'s do not
+- **THEN** only `shop`'s site holds `/store/*`, it proxies to `127.0.0.1:9000` with the upstream's Host, and a `GET` there answers 405
+
+#### Scenario: no product carries Caddy text {#deployment/FR-236/S6}
+
+- **WHEN** a row sets a key no requirement declares, such as `caddy_snippet`, a tenant's inventory sets `lagrange_caddy_src`, or the machine Caddyfile defines a site
+- **THEN** the converge stops before any change and names the key or the file
+
+#### Scenario: a tenant whose pin breaks a part's contract refuses {#deployment/FR-236/S7}
+
+- **WHEN** `demo`'s pin declares `lagrange_hosting`'s ask port as `4010` and its ledger row holds `4009`
+- **THEN** `demo`'s converge stops before any change and names `lagrange_hosting`, `ask_port` and both values
+
+### Requirement: `deployment/FR-237` — a release writes runtime routes only in its tenant's namespace
+
+An edge part MAY declare runtime routes on a named Caddy server, and only
+an exclusive part SHALL. The release of the tenant holding it SHALL write
+through the admin socket only routes and error routes whose `@id` starts
+with the tenant's name and `-`, and each write SHALL leave every route and
+error route outside that namespace in content and order. Only that
+tenant's release account SHALL be in the `caddy` group. The host's drift
+SHALL compare the live configuration with `caddy adapt` of `/etc/caddy`
+after removing the routes in each declared namespace, and SHALL report any
+other difference naming its path. A tenant name SHALL hold no `-`.
+
+#### Scenario: a runtime write keeps every other route {#deployment/FR-237/S1}
+
+- **WHEN** `demo`'s release replaces its routes on a server holding the catch-all, `shop`'s site and an error route of the host
+- **THEN** every route and error route outside `demo-` is byte for byte as before and in the same order, and `demo`'s routes precede the catch-all
+
+#### Scenario: drift ignores the namespace {#deployment/FR-237/S2}
+
+- **WHEN** `demo`'s release has written `demo-route-*` routes and nothing else changed
+- **THEN** the host's drift reports no edge difference
+
+#### Scenario: drift reports a write outside the namespace {#deployment/FR-237/S3}
+
+- **WHEN** a route without the `demo-` prefix is added at runtime, or a rendered route is changed
+- **THEN** the host's drift reports it and names the first differing path
+
+#### Scenario: runtime routes need an exclusive part {#deployment/FR-237/S4}
+
+- **WHEN** an extension's edge part declares runtime routes and is not exclusive
+- **THEN** `mix lagrange.host.playbook` writes nothing and names the extension
+
+#### Scenario: only the writer reaches the admin socket {#deployment/FR-237/S5}
+
+- **WHEN** `demo`'s row holds `lagrange_hosting` and `shop`'s does not
+- **THEN** `demo`'s release account is in the `caddy` group and no account of `shop` is
+
+#### Scenario: a tenant name with a hyphen is refused {#deployment/FR-237/S6}
+
+- **WHEN** a row is named `demo-two`
+- **THEN** `mix lagrange.host.playbook` writes nothing and names the row
 
 ## MODIFIED Requirements
 
@@ -309,7 +407,7 @@ The host's converge SHALL write every per-machine file and, as its last step, at
 
 ### Requirement: `deployment/FR-203` — the host alone writes and reloads the edge
 
-The host's converge SHALL write every tenant's site file from the tenant's row and SHALL validate the result before it reloads Caddy. A tenant SHALL NOT write under `/etc/caddy` or reload Caddy, and its accounts SHALL NOT join the `caddy` group. No tenant's readiness SHALL delay, stop or prevent Caddy's start or reload.
+The host's converge SHALL write every tenant's site file from the tenant's row and SHALL validate the result before it reloads Caddy. A tenant SHALL NOT write under `/etc/caddy` or reload Caddy, and its accounts SHALL NOT join the `caddy` group, except the release account of the one tenant whose row holds an edge part with runtime routes (`deployment/FR-237`). No tenant's readiness SHALL delay, stop or prevent Caddy's start or reload.
 
 #### Scenario: a tenant's site loads without a restart {#deployment/FR-203/S1}
 
