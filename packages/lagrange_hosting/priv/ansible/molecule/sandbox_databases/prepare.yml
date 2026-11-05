@@ -1,0 +1,73 @@
+- name: A host whose provisioner and lookup roles hold their secret files' newline
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The packages
+      ansible.builtin.apt:
+        name: [postgresql, pgbouncer, python3-psycopg2, acl]
+        state: present
+        update_cache: true
+
+    - name: The product's account, which owns the sandbox socket directory's group
+      ansible.builtin.user:
+        name: "{{ lagrange_product }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: The tenant cluster beside the platform cluster
+      ansible.builtin.shell: |
+        pg_lsclusters -h | awk '{print $3}' | grep -qx {{ lagrange_tenant_pool_port }} && exit 0
+        pg_createcluster "$(ls /usr/lib/postgresql | sort -n | tail -1)" tenant -p {{ lagrange_tenant_pool_port }} --start
+      changed_when: true
+
+    - name: The secrets directory
+      ansible.builtin.file:
+        path: "{{ lagrange_secrets_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: The secret files, each written with a trailing newline
+      ansible.builtin.copy:
+        dest: "{{ lagrange_secrets_dir }}/{{ item.file }}"
+        content: "{{ item.value }}\n"
+        mode: "0600"
+      loop:
+        - {file: tenant_provisioner.password, value: "{{ lagrange_molecule_provisioner_value }}"}
+        - {file: pgbouncer_lookup.password, value: "{{ lagrange_molecule_lookup_value }}"}
+      loop_control:
+        label: "{{ item.file }}"
+      no_log: true
+
+    - name: The roles, holding the untrimmed value
+      community.postgresql.postgresql_user:
+        name: "{{ item.name }}"
+        password: "{{ item.value }}"
+        role_attr_flags: "{{ item.flags }}"
+        login_unix_socket: "{{ lagrange_db_socket }}"
+        port: "{{ lagrange_tenant_pool_port }}"
+        db: postgres
+      become_user: postgres
+      loop:
+        - {name: lagrange_provisioner, value: "{{ lagrange_molecule_provisioner_value }}\n", flags: "LOGIN,CREATEDB,CREATEROLE"}
+        - {name: lagrange_pgbouncer_lookup, value: "{{ lagrange_molecule_lookup_value }}\n", flags: LOGIN}
+        - {name: "{{ lagrange_molecule_sandbox_role }}", value: "{{ lagrange_molecule_sandbox_value }}", flags: LOGIN}
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: The provisioner's login with the trimmed value, before the converge
+      community.postgresql.postgresql_ping:
+        login_user: lagrange_provisioner
+        login_password: "{{ lagrange_molecule_provisioner_value }}"
+        login_host: 127.0.0.1
+        port: "{{ lagrange_tenant_pool_port }}"
+        db: postgres
+      register: lagrange_molecule_before
+      no_log: true
+
+    - name: Read-back, the provisioner cannot log in with what pgbouncer presents
+      ansible.builtin.assert:
+        that: not lagrange_molecule_before.is_available
+        quiet: true

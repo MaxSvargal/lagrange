@@ -1,0 +1,30 @@
+- name: Verify the provisioner and the lookup role log in with what pgbouncer presents
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Each login, directly and through pgbouncer
+      community.postgresql.postgresql_ping:
+        login_user: "{{ item.user }}"
+        login_password: "{{ item.value }}"
+        login_host: 127.0.0.1
+        port: "{{ item.port }}"
+        db: postgres
+      loop:
+        - {user: lagrange_provisioner, value: "{{ lagrange_molecule_provisioner_value }}", port: "{{ lagrange_tenant_pool_port }}"}
+        - {user: lagrange_provisioner, value: "{{ lagrange_molecule_provisioner_value }}", port: 6432}
+        - {user: lagrange_pgbouncer_lookup, value: "{{ lagrange_molecule_lookup_value }}", port: "{{ lagrange_tenant_pool_port }}"}
+        - {user: "{{ lagrange_molecule_sandbox_role }}", value: "{{ lagrange_molecule_sandbox_value }}", port: 6432}
+      loop_control:
+        label: "{{ item.user }}@{{ item.port }}"
+      register: lagrange_molecule_logins
+      no_log: true
+
+    - name: Read-back, every login succeeds (deployment/FR-218/S1)
+      ansible.builtin.assert:
+        that: item.is_available
+        fail_msg: "{{ item.item.user }} cannot log in at 127.0.0.1:{{ item.item.port }}"
+        quiet: true
+      loop: "{{ lagrange_molecule_logins.results }}"
+      loop_control:
+        label: "{{ item.item.user }}@{{ item.item.port }}"

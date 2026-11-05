@@ -2,7 +2,8 @@
 
 - [x] 1.1 Change `attempt/2` and the ledger to the four outcomes, and make the canary and report-only steps return `warned`; verify `testing/FR-923/S1`; oracle: replaying the recorded `openspec.ash.sync` failure writes `warned`, and the push still passes.
 - [x] 1.2 Reproduce the stale answer on the current code, then add the product commit to the canary's hash; verify `testing/FR-923/S2`; oracle: the same test fails on the code before this task.
-- [ ] 1.3 Pass a full run from the canary; verify `testing/FR-923/S3`; oracle: the canary's summary lists no `unaffected` step.
+- [x] 1.3 Pass a full run from the canary; verify `testing/FR-923/S3`; oracle: the canary's summary lists no `unaffected` step.
+  Verified on the 9866e187 landing: a full run (1050 of 1050 files) whose canary summary lists no `unaffected` step.
 
 ## 2. Dead checks
 
