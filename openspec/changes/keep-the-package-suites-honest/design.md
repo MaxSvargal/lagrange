@@ -218,6 +218,33 @@ writes (three files per archived change). Under the load that timed out
 the delta spec the column it checks reads: 2.7 s to 0.9 s alone. A
 fault that keeps one added id per row still fails it on its second run.
 
+### D14. Causes of the kernel flakes
+
+- `SlugTest`, `PasskeyTest` and `VerifyEmailDomainTest` name products
+  through `Lagrange.Platform.Test.NamedProduct.named/1`, which defines a
+  module under a `:global` lock. The lock id was `{module, name}`, and
+  `:global` reads the second element as the requester: every caller
+  with that name shared the lock, so two async tests defining "Acme" at
+  once both entered, and the second failed with "currently being
+  defined" (seed 776331). The requester is now the calling process. A
+  test with 16 concurrent callers fails on the old id every run.
+- `HttpTest`'s never-answering service accepted in a spawned process
+  and the test asserted the accept had already arrived when the request
+  returned; under load the acceptor had not yet run. The test now
+  accepts nothing during the request and counts the queued connections
+  after it, which is exact: the kernel queues each connection either
+  way. Its 5 s wall-clock bound moved to the `:benchmark` tier (D4),
+  and the kernel joined the benchmark lane of `mix test.live`.
+- `TemplateTest` S2 builds two templates under the shared server's
+  role lock, which every run's template build on the machine takes for
+  its whole migration. Behind another suite's build the wait passed the
+  60 s test timeout (seed 509640). The test names that lock and waits
+  up to 10 minutes; nothing it asserts depends on the wait.
+- `ListActiveTenantsTest` read a `.beam` that was not there (seed
+  776331) while `mix precommit` compiled the same package's test build
+  in the same checkout. That is two builds sharing one `_build`, not a
+  test defect; the repeat runs ran with nothing else building there.
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.

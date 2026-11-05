@@ -38,7 +38,8 @@ defmodule Ops.Tiers do
       [
         tag: :benchmark,
         runs_in: "`mix test.live` on request",
-        lane: {:live, ["packages/gatehouse", "packages/lagrange_engine"]}
+        lane:
+          {:live, ["packages/gatehouse", "packages/lagrange_engine", "packages/lagrange_kernel"]}
       ],
       [
         tag: :quarantine,
