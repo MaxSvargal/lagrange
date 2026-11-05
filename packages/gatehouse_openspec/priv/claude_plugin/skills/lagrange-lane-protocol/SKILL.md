@@ -88,7 +88,8 @@ where they say more, follow them too.
   with a partial note. Never start a task you cannot finish inside the
   budget.
 - Do not explore beyond your tasks. Read what the change and your
-  brief name first.
+  brief name first; `mix gatehouse.brief --change <id>` prints the
+  brief when your prompt carries none.
 
 ## Stop and escalate
 

@@ -389,20 +389,39 @@ defmodule Gatehouse.Brief do
   defp list(items), do: Enum.join(items, ", ")
 
   @doc """
-  Prints the brief `argv` names (`<Context> [--json]`) for the project under
-  `root`, or raises with the declared names.
+  Prints the brief `argv` names (`<Context> [--json]`, or `--change <id>` for
+  the contexts a change names, by `Gatehouse.Brief.Change`) for the project
+  under `root`, or raises with the declared names or the open changes.
+  `overrides` replace settings, as `brief/2`'s `opts` do.
   """
-  @spec main([String.t()], Path.t()) :: :ok
-  def main(argv, root \\ Gatehouse.Config.root()) do
-    {opts, args} = OptionParser.parse!(argv, strict: [json: :boolean])
+  @spec main([String.t()], Path.t(), keyword()) :: :ok
+  def main(argv, root \\ Gatehouse.Config.root(), overrides \\ []) do
+    {opts, args} = OptionParser.parse!(argv, strict: [json: :boolean, change: :string])
 
-    with [name] <- args,
-         {:ok, settings} <- settings(root),
+    case {args, opts[:change], opts[:json]} do
+      {[], id, nil} when is_binary(id) -> change(id, root, overrides)
+      {[name], nil, _json} -> context(name, opts, root, overrides)
+      _ -> Mix.raise("usage: mix gatehouse.brief <Context> [--json] | --change <id>")
+    end
+  end
+
+  defp context(name, opts, root, overrides) do
+    with {:ok, settings} <- settings(root),
+         settings = Keyword.merge(settings, overrides),
          {:ok, brief} <- brief(name, settings) do
       Mix.shell().info(if opts[:json], do: to_json(brief), else: to_text(brief, settings))
     else
       {:error, names} -> Mix.raise(error(names, root))
-      _args -> Mix.raise("usage: mix gatehouse.brief <Context> [--json]")
+    end
+  end
+
+  defp change(id, root, overrides) do
+    with {:ok, settings} <- settings(root),
+         {:ok, text} <- Gatehouse.Brief.Change.text(id, Keyword.merge(settings, overrides)) do
+      Mix.shell().info(text)
+    else
+      {:error, message} when is_binary(message) -> Mix.raise(message)
+      {:error, names} -> Mix.raise(error(names, root))
     end
   end
 

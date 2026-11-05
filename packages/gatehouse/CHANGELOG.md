@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `mix gatehouse.brief --change <id>` prints a lane's brief
+  (`testing/FR-1036`): the brief of each context whose files the change's
+  `tasks.md` and the Impact section of its proposal name, the rule
+  paragraphs of the docs whose front matter `paths:` globs hold those
+  files, and the gate verdict format, and nothing about other contexts.
+  `Gatehouse.Brief.main/3` takes setting overrides.
 - `mix gatehouse.step readonly` and `mix gatehouse.step test_integrity`
   run the shipped guard steps when no gate lists them, so the plugin's
   commit hook can run them in front of every agent commit

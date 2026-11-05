@@ -46,6 +46,10 @@
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
   under either section is a file or the declaration itself.
+  `mix gatehouse.brief --change <id>` starts a lane: the briefs of the
+  contexts the change's `tasks.md` and proposal Impact name, the rule
+  paragraphs of the docs whose front matter `paths:` hold their files, and
+  the gate verdict format (`Gatehouse.Brief.Change.text/2`).
 - `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
   and dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;

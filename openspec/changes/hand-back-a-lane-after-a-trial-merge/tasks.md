@@ -39,5 +39,10 @@
 
 ## 4. Brief
 
-- [ ] 4.1 Write `packages/gatehouse/test/gatehouse/brief_change_test.exs` for `testing/FR-1036/S1` first, then add `--change` by D5. Verify it, and record the brief's bytes for one open change as `MEASURED`.
+- [x] 4.1 Write `packages/gatehouse/test/gatehouse/brief_change_test.exs` for `testing/FR-1036/S1` first, then add `--change` by D5. Verify it, and record the brief's bytes for one open change as `MEASURED`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/brief/change.ex -- the whole proposal read instead of its Impact section, so a path its Why names brings in another context
+  Caught-by: packages/gatehouse/test/gatehouse/brief_change_test.exs -- "testing/FR-1036/S1 a one-context change prints that context's brief and no other's"
+  Fault-injection: packages/gatehouse/lib/gatehouse/brief/change.ex -- a doc's rules printed whatever its `paths:` front matter holds
+  Caught-by: packages/gatehouse/test/gatehouse/brief_change_test.exs -- "testing/FR-1036/S1 a one-context change prints that context's brief and no other's"
+  Red before the module: all 3 failed on the undefined `Gatehouse.Brief.main/3`. `Gatehouse.Brief.Change` maps each path to the context whose lib or test directory holds it and prints `Gatehouse.Brief.to_text/2` for each. A doc rule is printed when the doc's front matter `paths:` globs match a file of those contexts. Lagrange's `.gatehouse.exs` declares no `brief:` section, so `docs/agents/measurements.md` measures 4511 bytes for this change under a throwaway declaration of `packages/gatehouse`.
 - [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate hand-back-a-lane-after-a-trial-merge --strict`.
