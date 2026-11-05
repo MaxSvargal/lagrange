@@ -12,7 +12,7 @@
 
 ## 3. Full-run triggers (`testing/FR-001`)
 
-- [ ] 3.1 Add `ops/lib/lanes.ex`, `ops/lib/tier_lanes.ex` and `ops/tiers.exs` to `.gatehouse.exs` `tests: [globals:]`, and hash the evaluated `tests:` keyword into every key as one entry. Done when `packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs` grades `testing/FR-001/S5` and `S6` green.
+- [x] 3.1 Add `ops/lib/lanes.ex`, `ops/lib/tier_lanes.ex` and `ops/tiers.exs` to `.gatehouse.exs` `tests: [globals:]`, and hash the evaluated `tests:` keyword into every key as one entry. Done when `packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs` grades `testing/FR-001/S5` and `S6` green.
 - [ ] 3.2 Scan each app's `test/test_helper.exs` for references and reach from it in `closure_in/2`. Done when `closure_triggers_test.exs` grades `testing/FR-001/S4` green, and `mix test.affected --dry-run --since HEAD~1` after touching a test kit module the `lagrange_host` helper does not call selects no `lagrange_host` file.
 
 ## 4. Template build seed (`testing/FR-1042`)
