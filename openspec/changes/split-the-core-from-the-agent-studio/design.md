@@ -175,6 +175,24 @@ staying keeps them valid. The decision point is a row in
 `ops/moved.tsv` with status `review 2027-02-05`, so the check of
 `platform/FR-143` lists it until it is settled.
 
+The four drafts, checked against this decision on 2026-11-05 (amended):
+
+| Change | Status | What it edits in `lagrange_hosting` | Order | At the decision point, if hosting leaves |
+|---|---|---|---|---|
+| `host-two-products-on-one-machine` | in progress | one after-reload hook in the hosting extension | first; its open tasks are host checks in `lagrange_host` | nothing open in hosting moves |
+| `harden-the-shared-host` | in progress | the same after-reload hook (its task 3.1) | after the first, which it builds on | task 3.1 moves if still open |
+| `host-clean-by-construction` | draft | `OutageNotice`, `StrandedSandboxes`, `Reconcile`, the unlisted-sandbox rule (its D8) | any time before the decision point; its task 1.3 before this change's task 3.1 (its D7) | its open hosting tasks move; `lagrange_host`, observability and engine tasks stay |
+| `hand-running-sandboxes-to-a-new-gateway` | draft | `Extension.adopt_gateway/1` (its task 2.1) | after `keep-the-gateway-and-product-compatible` | task 2.1 moves if still open; the `lagrange_host` alert and `gateway.sh` stay |
+
+So the four are consistent with staying: none moves a hosting module, and
+none depends on a module this change moves. The parts each would retarget
+are named, so the move change copies the open hosting tasks into Axonn's
+tree with their requirement ids instead of rediscovering them. A
+`lagrange_host` part never moves: the host tooling serves every product.
+`host-clean-by-construction`'s `web-shell/FR-412` is the one requirement
+of the four that touches a module this change moves; its D7 lands it
+before task 3.1.
+
 ## Reuse record
 
 - Mix optional dependencies and `Code.ensure_loaded?/1` for D3.

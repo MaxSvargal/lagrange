@@ -141,6 +141,22 @@ the figures.
   `drive-a-loop-from-a-chat-within-limits` deferred. That draft keeps
   `coding-loop/FR-012/S2` reserved; this change adds its scenarios under
   its own ids and edits no other draft.
+- **The batched-session knobs take the names
+  `run-a-change-through-a-coding-loop` gives them** (debt 70 of the
+  2026-11-05 register): batch size is `loop: [batch_tasks:]`
+  (`coding-loop/FR-051`, default 6) and the session budget is
+  `loop: [session_tokens:]` (`coding-loop/FR-052`, default 220000).
+  `tune: [batch_tasks:, session_tokens:]` are their bounds, and the
+  configured values are the ceilings the controller never passes. One
+  name per knob keeps a person's setting, the controller's step and the
+  run event pointing at the same thing; a second name here would be a
+  setting that silently did nothing.
+- **A plan-usage reading is fixed by a recording** (`coding-loop/FR-061/S9`,
+  task 1.2). The fit's best source is a field the agent CLI may or may
+  not emit, so the reader is written against a recorded real transcript
+  that names its CLI version, matched by event type. If no version emits
+  it, the readings source is left out by an SCR rather than kept as
+  dead code; the setting and the weekly refusal still calibrate.
 
 ## Alternatives rejected
 
@@ -207,10 +223,6 @@ streams with a fixed clock; no scenario calls a model.
 
 ## Assumptions
 
-- The batched-session knobs are named as the concurrent lane settles
-  them in `run-a-change-through-a-coding-loop`; this draft calls them
-  batch size and `loop: [session_tokens:]`. A rename there is a rename
-  here, not a new decision.
 - The agent CLI reports a weekly plan-usage share and its reset in its
   event stream on some versions. Where it does not, the loop calibrates
   from a person's setting or the first weekly refusal, and runs

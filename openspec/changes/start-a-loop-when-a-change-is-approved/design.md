@@ -212,7 +212,23 @@ updates to a running change to its next task boundary.
   like an approval, with a trailer naming who set it. Alternative: a
   priority row in the loop's database (rejected: the base would then
   disagree with what the watch does, and `roadmap` would show the wrong
-  order).
+  order). The commit goes through the product's hooks like any other
+  (`coding-loop/FR-055/S3`): a lane reported that a priority commit may
+  meet a metadata guard, and the honest answer is a commit that passes
+  the guards (it changes one line) or reports the guard's finding, never
+  one that skips them.
+- **The plan lands through the library, not the command**
+  (`coding-loop/FR-027/S5`, debt register 44). The approve command
+  refuses `GATEHOUSE_ACTOR=runner` so that no agent can reach it through
+  a runner-shaped environment; the plan landing needs the same contract
+  move and trailers. `keep-people-on-the-specs-and-agents-on-the-code`
+  already shipped the library entry `Gatehouse.OpenSpec.Approve.approve/3`,
+  which accepts a runner only with `by: {:rule, rule}`. The runner calls
+  it, and the trailers are the library's (`Approved-By: runner`,
+  `Approval-Rule:`, `Person:`), replacing the `Approved-By-Rule:` this
+  draft named before, so one vocabulary reads every approval.
+  Alternative: let the command accept a runner with a `--rule` flag
+  (rejected: a flag is reachable from any shell an agent holds).
 - **The roadmap is passed through.** `roadmap` prints what
   `mix gatehouse.openspec.roadmap --json` prints, so a chat sees waves
   without a second MCP server and the loop holds no copy of the rule.

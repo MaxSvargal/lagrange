@@ -7,7 +7,7 @@
     {
       "name": "gatehouse-openspec",
       "source": "./packages/gatehouse_openspec",
-      "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills and a pawl loop template."
+      "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills, the Lagrange loop orchestrator skill and a pawl loop template."
     }
   ],
   "metadata": {

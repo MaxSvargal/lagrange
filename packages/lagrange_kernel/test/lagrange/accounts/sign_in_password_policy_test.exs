@@ -81,7 +81,7 @@ defmodule Lagrange.Accounts.SignInPasswordPolicyTest do
     assert signs_in?(ctx.person, "twelve chars!")
   end
 
-  @tag subject: "Lagrange.Accounts.SignInPasswordPolicy/reset-judged-by-same-organizations"
+  @tag subject: "Lagrange.Accounts.User.Changes.JudgePassword/reset-judged-by-same-organizations"
   test "a reset is judged by the same organizations", ctx do
     Authority.sign_in(ctx.first.id, :judge_password, 12)
 
@@ -92,7 +92,8 @@ defmodule Lagrange.Accounts.SignInPasswordPolicyTest do
     assert signs_in?(ctx.person, "twelve chars!")
   end
 
-  @tag subject: "Lagrange.Accounts.SignInPasswordPolicy/another-organization-rule-stays-inside"
+  @tag subject:
+         "Lagrange.Accounts.User.Changes.JudgePassword/another-organization-rule-stays-inside"
   test "another organization's rule does not reach a person outside it", ctx do
     other = Generators.Tenancy.active_tenant()
     Authority.sign_in(other.id, :judge_password, 40)

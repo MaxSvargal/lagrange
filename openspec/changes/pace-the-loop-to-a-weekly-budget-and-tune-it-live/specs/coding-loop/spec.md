@@ -41,7 +41,9 @@ one percent of the plan's weekly allowance, from the first source that
 gives one: `budget: [weekly_tokens: [MODEL: N]]`, N weighted tokens of
 that model using the whole allowance on the configured plan; a fit over
 the plan-usage share readings the agent CLI reported in the last four
-weeks; a weekly `:quota` refusal (`model-access/FR-066`), read as a
+weeks, each the share and reset carried by the CLI's plan-usage
+event, matched by the event's type and not its text, a stream without
+that event giving no reading; a weekly `:quota` refusal (`model-access/FR-066`), read as a
 share of 100 at its time. The fit SHALL take each interval between two
 consecutive readings of one week in which the share rose, solve the
 interval's share rise as the sum of each model's weighted tokens divided
@@ -96,6 +98,11 @@ what would calibrate it, and pacing (`coding-loop/FR-062` to
 - **GIVEN** no `weekly_tokens:`, no share reading and no weekly refusal
 - **WHEN** a person runs `status`
 - **THEN** it shows the budget as uncalibrated, names `weekly_tokens:` and the CLI's share report as the sources, and the watch defers and refuses no start for the budget
+
+#### Scenario: a plan-usage reading from a recorded stream {#coding-loop/FR-061/S9}
+- **GIVEN** a `stream-json` transcript recorded from the agent CLI that holds one plan-usage event, and a second recorded transcript with no plan-usage event whose `result` text mentions a percentage
+- **WHEN** the runner reads both
+- **THEN** the first gives one reading with the event's share and reset time, and the second gives none
 
 ### Requirement: `coding-loop/FR-062` - the loop forecasts the week and `status` shows it
 
@@ -207,8 +214,10 @@ When `loop: [tune: [enabled:]]` is true (the default), a controller in
 the runner, with no model call, SHALL decide at each watch read and
 each closed task whether to adjust one knob: lanes (coder turns at once,
 never above the machine's limit of `coding-loop/FR-012`), batch size
-(tasks per batched coder session), session budget (`loop:
-[session_tokens:]`, never above its configured value), the model per
+(`loop: [batch_tasks:]`, the tasks per batched coder session of
+`coding-loop/FR-051`, never above its configured value), session budget
+(`loop: [session_tokens:]` of `coding-loop/FR-052`, never above its
+configured value), the model per
 blast radius (a position in `tune: [tiers: [RADIUS: [MODELS]]]`, cheapest
 first, default the single model `coding-loop/FR-022` configures), and
 the start order among equal priorities (one of `tune: [orders:]`,

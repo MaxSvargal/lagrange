@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [give-every-ratchet-an-owner-and-an-end, version-the-public-surface]
+blast_radius: coupled
+autonomy: attended
+stream: gates

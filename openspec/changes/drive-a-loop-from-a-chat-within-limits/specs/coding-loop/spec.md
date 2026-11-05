@@ -215,7 +215,13 @@ contract entry its proposal does not name, and a planned draft that
 `approve --by orchestrator` refuses (`verification/FR-1008`); a landed change's `accept`
 or `reject` and a `critical` change waiting for a person's `accept`
 (`coding-loop/FR-043`); a held change-request breaker
-(`coding-loop/FR-036`); and an item the orchestrator escalated. Where
+(`coding-loop/FR-036`); a deploy to production or a push to a remote
+that any role asks for; a start that would spend over the weekly budget
+and a `budget` hold of the machine, whose lifting is the person's
+(`coding-loop/FR-064`); and an item the orchestrator escalated. A
+staging deploy, a staging deploy's failure and a staging pause SHALL NOT
+be escalation items: each SHALL be an item or a notice for the
+orchestrator. Where
 another requirement says that a run waits on a person or parks with an
 ask, the item SHALL be routed by this requirement. An item for the
 person SHALL run `on_wait` (`coding-loop/FR-010`). An item for the
@@ -233,8 +239,8 @@ present.
 
 #### Scenario: a parked task asks the orchestrator {#coding-loop/FR-054/S1}
 - **GIVEN** `on_wait` set to a command that keeps its input, and a chat connected to `mix lagrange.loop mcp`
-- **WHEN** task 1.2 of a `contained` change parks on a spent bound
-- **THEN** `inbox --for orchestrator` lists the park with its findings, and `on_wait` did not run
+- **WHEN** task 1.2 of a `contained` change parks on a spent bound, and the staging deploy of another landed change fails
+- **THEN** `inbox --for orchestrator` lists the park with its findings and the staging failure, and `on_wait` did not run
 
 #### Scenario: an escalation item {#coding-loop/FR-054/S2}
 - **GIVEN** `on_wait` set to a command that keeps its input
