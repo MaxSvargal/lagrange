@@ -6,6 +6,12 @@ temporary allowlist entries naming this change. Gettext compiles
 catalogues into the backend module at compile time from the backend's own
 `priv`, so a dependency cannot add messages to a Lagrange backend.
 
+The owner decided on 2026-11-05 that the Russian text lives "in each
+product" (SCR-001): Lagrange ships `.pot` templates only, and Axonn,
+Reelsberry and RESHER each carry their own `ru` translations. An
+earlier draft of this change put them in a shared `lagrange_locale_ru`
+repository; D2, D3, D5 and D6 now read for the product's own backend.
+
 ## Decisions
 
 ### D1. Fall back through `handle_missing_translation`
@@ -19,24 +25,31 @@ the English msgid, interpolated. The package prefix keeps two packages'
 `mail` domains apart in one locale backend. `LagrangeWeb.Gettext.translate/2`
 already falls back to a product backend the same way; this generalizes it.
 
-Rejected: Gettext's `priv:` pointing at the locale package (compile-time,
-one directory per backend, and a dependency would reach into a product's
-deps path); a runtime `.po` loader (no Gettext support, and a parse per
-boot).
+Rejected: Gettext's `priv:` pointing at a product's directory
+(compile-time, one directory per backend, and a Lagrange package would
+reach into the product's tree); a runtime `.po` loader (no Gettext
+support, and a parse per boot).
 
-### D2. The locale package's layout
+### D2. The product's layout
 
-`lagrange_locale_ru/priv/gettext/ru/LC_MESSAGES/<lagrange package>/<domain>.po`
-compiled by one backend, `LagrangeLocaleRu.Gettext`, which the product
-lists. Its version follows Lagrange's minor version; its `mix.exs` names
-the Lagrange range it translates.
+`<product>/priv/gettext/ru/LC_MESSAGES/<lagrange package>/<domain>.po`,
+compiled by a backend of the product (its existing one, or one kept for
+Lagrange's messages), which the product lists under `locales:`. The
+product's own messages stay in its own domains; the package prefix keeps
+Lagrange's apart. The Lagrange version it translates is the one in the
+product's `mix.lock`; no separate range is declared.
+
+Rejected: a shared `lagrange_locale_ru` repository (the owner's decision,
+SCR-001; it would also tie three products' releases to a fourth
+repository with no owner).
 
 ### D3. The check against Lagrange's templates
 
-A gatehouse task, run in the locale package's CI, reads the `.pot`
-templates of the Lagrange packages it depends on (from its deps path) and
-runs `gettext.merge` in memory: an obsolete msgid fails, an untranslated
-one is reported with a count. Lagrange's side is the existing `gettext`
+A gatehouse task, run in each product's gate, reads the `.pot`
+templates of the Lagrange packages in the product's deps path and runs
+`gettext.merge` in memory against the product's catalogues for those
+packages: an obsolete msgid fails, an untranslated one is reported with
+a count. Lagrange's side is the existing `gettext`
 gate step: a committed `.pot` is what a fresh extract writes.
 
 ### D4. Prompt examples
@@ -52,25 +65,27 @@ progress questions keeps reading them.
 
 ### D5. Order
 
-1. The fallback and the engine domain in Lagrange, with the `ru`
-   catalogues still in place (nothing changes for a reader).
-2. The locale package, filled from the current `ru` catalogues and the
-   Russian example phrases, checked by D3.
-3. The three products add the dependency.
-4. Lagrange deletes `priv/gettext/ru/**` and the Russian examples, and a
-   person drops the two allowlist entries.
+1. The fallback, the engine domain and the check task in Lagrange,
+   with the `ru` catalogues still in place (nothing changes for a
+   reader).
+2. Each product copies the current `ru` catalogues and the Russian
+   example phrases into its own `priv/gettext` (D2), lists its backend
+   under `locales:`, and runs the check of D3. These are product tasks
+   (tasks.md, "Handoff to the products"), not Lagrange's.
+3. Lagrange deletes `priv/gettext/ru/**` and the Russian examples, and a
+   person drops the two allowlist entries in the same commit.
 
 ### D6. A language's name and the languages offered
 
 `Lagrange.Accounts.Locale.label/1` renders `dgettext("language",
 "Russian")` inside the language's own locale, so the endonym in the
 picker is a translation in `lagrange_kernel`'s `ru` catalogue today.
-After step 4 of D5 it comes from the locale package through D1's
-fallback, keyed `lagrange_kernel` / `language` / `Russian`; the locale
-package SHALL carry it, and the check of D3 reports it like any other
-msgid. The picker (`LagrangeWeb.LocaleHook`, `assign(:locales,
+After step 3 of D5 it comes from the product's own catalogue through
+D1's fallback, keyed `lagrange_kernel` / `language` / `Russian`; the
+product's catalogue SHALL carry it, and the check of D3 reports it like
+any other msgid. The picker (`LagrangeWeb.LocaleHook`, `assign(:locales,
 Locale.values())`) offers `en` and each locale a listed backend
-translates, so a product without the locale package does not offer a
+translates, so a product without its own `ru` catalogue does not offer a
 language it would render in English. A person whose stored locale is
 not offered keeps it, reads English (`platform/FR-210/S2`) and sees
 `en` selected. The number separators in `LagrangeWeb.Format`
@@ -88,7 +103,9 @@ hold no Cyrillic.
 
 ## Risks
 
-- Products must add the dependency before step 4, or their Russian
-  readers see English. Step 4 waits for all three.
-- A msgid changed in Lagrange shows English in Russian products until the
-  locale package catches up; D3 reports it.
+- Products must copy their catalogues before step 3 of D5, or their
+  Russian readers see English. Step 3 waits for all three products.
+- A msgid changed in Lagrange shows English in a Russian product until
+  that product translates it; D3 reports it on the product's upgrade.
+- Three copies of the same Russian text drift apart over time. Accepted
+  by the owner's decision: each product words its interface its own way.

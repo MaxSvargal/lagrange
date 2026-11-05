@@ -21,6 +21,7 @@
   Caught-by: `packages/lagrange_kernel/test/lagrange/product/igniter_rename_function_test.exs:28` (fails with the message of design D3).
 - [ ] 2.4 Attended (person): report the `rename_function` defect to Igniter with the fixture of 2.3 and record the issue link in `Upgrade.rename_call/3`'s doc.
   Deferred: attended, a person reports upstream.
+  Draft for the owner to post: `upstream/igniter-rename-function-after-include-all.md` (reproduction run on 2026-11-05 against igniter 0.8.5, the latest release; `main` is unchanged). Revisit date of the workaround: `ops/baselines/upstream_workarounds.tsv`, row `Lagrange.Product.Upgrade.rename_call/3`, until 2027-02-05.
   Recommended: file the Igniter report with the 2.3 fixture; the workaround and its characterization test stay until a fixed release.
 
 ## 3. Gates
