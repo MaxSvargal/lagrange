@@ -52,6 +52,20 @@ loop stop that rule when its record turns bad.
   not only in the idle digest, and `seen` marks everything up to its run,
   so "nobody is watching" is a number a person can clear.
 
+- **The plan rule reuses this audit shape, and is built first.** The
+  owner's decision of 2026-11-05 made `loop: [plan_approval: :auto]` a
+  standing rule a person writes once (`coding-loop/FR-027` in
+  `start-a-loop-when-a-change-is-approved`): a plan lands with the
+  person's approval of the proposal and specs when the reviewer finds
+  nothing. Its landing commit names the rule, the commit that last
+  changed `.gatehouse.exs` and its author, the same trailers this draft
+  defines for a rule's approval commit. So the trailers and their reader
+  are built with FR-027, and this draft, when it is built, reuses them
+  instead of defining its own. The plan rule needs no breakers of its
+  own: it never approves a proposal or specs, and every plan it lands
+  is reviewed again as code (`coding-loop/FR-019`) and as a result
+  (`coding-loop/FR-043`).
+
 ## Reuse record
 
 - The approve command, the actors and "maintenance draft"
