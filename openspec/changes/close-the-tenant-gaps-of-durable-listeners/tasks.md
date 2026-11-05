@@ -24,4 +24,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate close-the-tenant-gaps-of-durable-listeners --strict`.
+- [x] 4.1 Run `mix precommit` and `openspec validate close-the-tenant-gaps-of-durable-listeners --strict`.

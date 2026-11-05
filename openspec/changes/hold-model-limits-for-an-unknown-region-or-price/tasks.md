@@ -22,4 +22,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate hold-model-limits-for-an-unknown-region-or-price --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate hold-model-limits-for-an-unknown-region-or-price --strict`.

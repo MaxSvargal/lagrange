@@ -23,4 +23,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate tell-a-caller-when-its-signal-missed-the-run --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate tell-a-caller-when-its-signal-missed-the-run --strict`.
