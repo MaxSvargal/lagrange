@@ -4,7 +4,10 @@
   Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_test.exs` 25 of 25. The shipped skill already meets FR-146 and design D2: `name: lagrange-reviewer`, a description with "review a hand-back" and "review this lane", 134 lines, no Cyrillic, and the three `references/` files it names exist; it needed no edit.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-reviewer/references/landing.md -- renamed to land.md
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:183 -- "coding-loop/FR-146/S1 ships named, short, in English, with every reference it names"
-- [ ] 1.2 Review the shipped `lagrange-lane-protocol` against `coding-loop/FR-147` and add its rule-marker assertions to `test/claude_plugin_test.exs`; verify `coding-loop/FR-147/S1` passes; oracle: deleting the `git stash` rule from a copy of `SKILL.md` fails S1 naming `git stash`.
+- [x] 1.2 Review the shipped `lagrange-lane-protocol` against `coding-loop/FR-147` and add its rule-marker assertions to `test/claude_plugin_test.exs`; verify `coding-loop/FR-147/S1` passes; oracle: deleting the `git stash` rule from a copy of `SKILL.md` fails S1 naming `git stash`.
+  Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_test.exs` 27 of 27. The shipped skill already meets FR-147: it names `git -C`, `--no-verify`, `git stash`, `mix gatehouse.openspec.task_commit`, English-only text, the soft share and a `## Hand-back` section, holds no Cyrillic and runs under 200 lines; it needed no edit.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md -- the `git stash` rule deleted
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:214 -- "coding-loop/FR-147/S1 ships named, short, in English, with each rule's marker"
 
 ## 2. One task commit shape
 

@@ -196,6 +196,40 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     end
   end
 
+  describe "the lane protocol skill" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+    @protocol [
+      markers: [
+        "-C",
+        "--no-verify",
+        "git stash",
+        "task_commit",
+        "English",
+        "soft share",
+        "## Hand-back"
+      ]
+    ]
+
+    @tag scenario: "coding-loop/FR-147/S1"
+    test "ships named, short, in English, with each rule's marker" do
+      assert skill_failures(@skills, "lagrange-lane-protocol", @protocol) == []
+    end
+
+    @tag :tmp_dir
+    test "a copy without the stash rule fails naming `git stash`", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-lane-protocol/SKILL.md")
+      text = File.read!(file)
+      without = Regex.replace(~r/^- \*\*Never a bare `git stash`\.\*\*.*?(?=^- )/ms, text, "")
+      refute without == text
+      File.write!(file, without)
+
+      assert skill_failures(dir, "lagrange-lane-protocol", @protocol) == [
+               "lagrange-lane-protocol: no marker `git stash`"
+             ]
+    end
+  end
+
   describe "graded prompts" do
     @skills Path.join(@package, "priv/claude_plugin/skills")
 
@@ -245,7 +279,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     end
   end
 
-  # `coding-loop/FR-146`: a shipped skill's `name` is its
+  # `coding-loop/FR-146` and `FR-147`: a shipped skill's `name` is its
   # directory, its description holds each of `phrases`, its SKILL.md runs
   # under 200 lines and holds each of `markers`, none of its files holds
   # Cyrillic, and each `references/` file it names exists.
