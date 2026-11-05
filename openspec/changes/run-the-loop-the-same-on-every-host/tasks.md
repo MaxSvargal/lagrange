@@ -13,7 +13,12 @@
 
 ## 2. Service unit
 
-- [ ] 2.1 Write `coding-loop/FR-141/S1` and `S2` first in `test/service_unit_test.exs` with a temporary home directory, then make `mix lagrange.loop setup` write the `launchd` plist or the `systemd` user unit from the profile, or nothing on `none`, and print the unit's path and the enabling command without running it; verify S1 and S2; oracle: adding `--detach` to the unit's command fails S1 on the command, and calling `systemctl` from `setup` fails S1 on the stub's record of service-manager calls.
+- [x] 2.1 Write `coding-loop/FR-141/S1` and `S2` first in `test/service_unit_test.exs` with a temporary home directory, then make `mix lagrange.loop setup` write the `launchd` plist or the `systemd` user unit from the profile, or nothing on `none`, and print the unit's path and the enabling command without running it; verify S1 and S2; oracle: adding `--detach` to the unit's command fails S1 on the command, and calling `systemctl` from `setup` fails S1 on the stub's record of service-manager calls.
+  Verify: `cd packages/lagrange_loop && mix test test/service_unit_test.exs`; S1 at :51 runs `mix lagrange.loop setup` on a `systemd` profile with a temporary home and recording `systemctl`, `launchctl` and `loginctl` stubs first on `PATH`; a `launchd` test at :107 reads the plist; S2 at :142 on `none`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/service_unit.ex -- the unit's command gains `--detach`
+  Caught-by: packages/lagrange_loop/test/service_unit_test.exs:75 -- "on a systemd host, setup writes one user unit running watch and enables nothing"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/service_unit.ex -- write/2 runs `systemctl --user daemon-reload` from the unit's `PATH` after writing the unit
+  Caught-by: packages/lagrange_loop/test/service_unit_test.exs:104 -- "on a systemd host, setup writes one user unit running watch and enables nothing"
 
 ## 3. Thin prompts and role skills
 

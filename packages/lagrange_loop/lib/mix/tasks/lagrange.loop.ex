@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @moduledoc """
   Runs a product's OpenSpec change through the coding loop.
 
-      mix lagrange.loop setup                     # creates and migrates the loop's database
+      mix lagrange.loop setup                     # the loop's database and the profile's OS service unit
       mix lagrange.loop run CHANGE [CHANGE ...]   # one line of changes, in order
       mix lagrange.loop run CHANGE --dry-run      # the plan and the first prompt, no agent
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
@@ -22,10 +22,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
   and refuses on a key a host may not set. The database is the profile's
   `database`, else `LAGRANGE_LOOP_DATABASE_URL`, else
   `ecto://localhost/lagrange_loop`.
+
+  `setup` creates and migrates the database, then writes the OS service
+  unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
+  user agent, a `systemd` user unit, or nothing for `none`. The unit
+  runs `mix lagrange.loop watch` in this checkout. `setup` prints the
+  unit's path and the command that enables it, and never enables it.
   """
   use Mix.Task
 
-  alias Lagrange.Loop.{HostProfile, Log, Runner, Status}
+  alias Lagrange.Loop.{HostProfile, Log, Runner, ServiceUnit, Status}
 
   @switches [
     base: :string,
@@ -45,7 +51,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     case rest do
       ["setup"] ->
-        setup()
+        setup(profile)
 
       ["run" | [_ | _] = changes] ->
         if opts[:dry_run], do: dry_run(changes, opts), else: loop(changes, opts, profile)
@@ -66,7 +72,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp setup do
+  defp setup(profile) do
     repo = Lagrange.Loop.Repo
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
 
@@ -79,6 +85,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, path, :up, all: true))
     Mix.shell().info("the loop's database is ready")
+
+    case ServiceUnit.write(profile, HostProfile.os_env()) do
+      {:ok, _unit, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+      {:error, reason} -> Mix.raise(reason)
+    end
   end
 
   defp with_repo(fun) do

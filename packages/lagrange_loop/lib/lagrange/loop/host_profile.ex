@@ -18,7 +18,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   @doc "The path the profile is read from under `env`."
   @spec path(map()) :: Path.t()
-  def path(env \\ env()) do
+  def path(env \\ os_env()) do
     case env["LAGRANGE_LOOP_HOST"] do
       path when is_binary(path) and path != "" ->
         Path.expand(path)
@@ -36,7 +36,7 @@ defmodule Lagrange.Loop.HostProfile do
   filled in, or `{:error, reason}` naming the file and what it may not hold.
   """
   @spec load(Path.t(), map()) :: {:ok, t()} | {:error, String.t()}
-  def load(checkout, env \\ env()) do
+  def load(checkout, env \\ os_env()) do
     path = path(env)
 
     with {:ok, terms} <- read(path) do
@@ -46,7 +46,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   @doc "As `load/2`, raising `Mix.Error` with the reason."
   @spec load!(Path.t(), map()) :: t()
-  def load!(checkout, env \\ env()) do
+  def load!(checkout, env \\ os_env()) do
     case load(checkout, env) do
       {:ok, profile} -> profile
       {:error, reason} -> Mix.raise("the loop refused to start: " <> reason)
@@ -269,8 +269,13 @@ defmodule Lagrange.Loop.HostProfile do
     end
   end
 
+  @doc """
+  The OS environment the loop reads its profile, home and `PATH` from:
+  under test, the variables the test declared over the node's.
+  """
+  @spec os_env() :: %{String.t() => String.t()}
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Env) do
-    defp env do
+    def os_env do
       LagrangeTestKit.Env.overrides()
       |> Enum.reduce(System.get_env(), fn
         {name, value}, env when is_binary(value) -> Map.put(env, name, value)
@@ -278,6 +283,6 @@ defmodule Lagrange.Loop.HostProfile do
       end)
     end
   else
-    defp env, do: System.get_env()
+    def os_env, do: System.get_env()
   end
 end
