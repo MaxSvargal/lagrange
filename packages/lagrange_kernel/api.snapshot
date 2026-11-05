@@ -254,6 +254,7 @@ fun Lagrange.Operators.studio_account/1
 fun Lagrange.Operators.studio_handoff/2
 fun Lagrange.Outbox.Run.prune_cutoff/0
 fun Lagrange.Outbox.enqueue/2
+fun Lagrange.Outbox.recorded?/3
 fun Lagrange.Platform.Drain.begin/0
 fun Lagrange.Platform.Drain.child_spec/1
 fun Lagrange.Platform.Drain.start_link/1

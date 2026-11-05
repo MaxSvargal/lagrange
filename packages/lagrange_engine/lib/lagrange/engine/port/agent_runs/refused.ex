@@ -17,6 +17,7 @@ defmodule Lagrange.Engine.Port.AgentRuns.Refused do
   def from(%__MODULE__{} = refused), do: refused
   def from(%Lagrange.Engine.Run.Request.Refused{reason: reason}), do: from(reason)
   def from(reason) when is_atom(reason), do: exception(reason: reason)
+  def from({:run_finished, state}), do: exception(reason: :run_finished, detail: state)
 
   def from(detail) when is_tuple(detail) and is_atom(elem(detail, 0)),
     do: exception(reason: elem(detail, 0), detail: detail)

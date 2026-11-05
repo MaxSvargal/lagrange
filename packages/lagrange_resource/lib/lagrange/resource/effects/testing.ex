@@ -13,22 +13,36 @@ defmodule Lagrange.Resource.Effects.Testing do
     defexception [:message]
   end
 
-  @doc "Asserts a run of `name` exists for `key:`."
+  @doc """
+  Asserts a run of `name` exists for `key:` in `tenant:`, which a tenant
+  effect needs (`platform/FR-140`).
+  """
   @spec assert_effect(atom(), keyword()) :: true
   def assert_effect(name, opts) do
     key = opts |> Keyword.fetch!(:key) |> to_string()
 
-    Effects.outbox().recorded?(name, key) ||
+    recorded?(name, key, opts) ||
       raise Failed, "expected effect #{inspect(name)} recorded for key #{key}"
   end
 
-  @doc "Refutes a run of `name` for `key:`."
+  @doc "Refutes a run of `name` for `key:` in `tenant:`."
   @spec refute_effect(atom(), keyword()) :: false
   def refute_effect(name, opts) do
     key = opts |> Keyword.fetch!(:key) |> to_string()
 
-    Effects.outbox().recorded?(name, key) &&
+    recorded?(name, key, opts) &&
       raise Failed, "expected no effect #{inspect(name)} recorded for key #{key}"
+  end
+
+  defp recorded?(name, key, opts) do
+    tenant =
+      case opts[:tenant] do
+        %{id: id} -> to_string(id)
+        nil -> nil
+        id -> to_string(id)
+      end
+
+    Effects.outbox().recorded?(name, key, tenant)
   end
 
   @doc "Makes one attempt at each due run, in the calling process."

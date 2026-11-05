@@ -354,7 +354,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp replied(state, reply) do
     usage = Map.merge(%{cache_read_input_tokens: 0, cache_creation_input_tokens: 0}, reply.usage)
-    price = Catalog.price(reply.model || state.model, usage)
+    {priced, price} = Catalog.price(reply.model || state.model, usage)
     content = reply.content
 
     state
@@ -362,27 +362,29 @@ defmodule Lagrange.ModelAccess.Api do
       "type" => "assistant",
       "session_id" => state.session_id,
       "uuid" => uuid(),
-      "message" => %{
-        "id" => reply.id,
-        "role" => "assistant",
-        "model" => reply.model || state.model,
-        "content" => content,
-        "stop_reason" => reply.stop_reason,
-        "usage" => %{
-          "input_tokens" => usage.input_tokens,
-          "output_tokens" => usage.output_tokens,
-          "cache_read_input_tokens" => usage.cache_read_input_tokens,
-          "cache_creation_input_tokens" => usage.cache_creation_input_tokens
-        },
-        "cost_usd" => price && Decimal.to_float(price)
-      }
+      "message" =>
+        %{
+          "id" => reply.id,
+          "role" => "assistant",
+          "model" => reply.model || state.model,
+          "content" => content,
+          "stop_reason" => reply.stop_reason,
+          "usage" => %{
+            "input_tokens" => usage.input_tokens,
+            "output_tokens" => usage.output_tokens,
+            "cache_read_input_tokens" => usage.cache_read_input_tokens,
+            "cache_creation_input_tokens" => usage.cache_creation_input_tokens
+          },
+          "cost_usd" => Decimal.to_float(price)
+        }
+        |> estimated(priced)
     })
     |> Map.merge(%{
       turns: state.turns + 1,
       text: reply.text,
       stop_reason: reply.stop_reason,
       messages: state.messages ++ [%{"role" => "assistant", "content" => content}],
-      cost: Decimal.add(state.cost, price || Decimal.new(0)),
+      cost: Decimal.add(state.cost, price),
       usage: %{
         input: state.usage.input + usage.input_tokens,
         output: state.usage.output + usage.output_tokens,
@@ -392,6 +394,10 @@ defmodule Lagrange.ModelAccess.Api do
     })
     |> save()
   end
+
+  # `model-access/FR-070`: a price taken at the catalog's highest is a ceiling.
+  defp estimated(message, :estimated), do: Map.put(message, "cost_estimated", true)
+  defp estimated(message, :ok), do: message
 
   defp finish(state, subtype, failure) do
     usage = state.usage

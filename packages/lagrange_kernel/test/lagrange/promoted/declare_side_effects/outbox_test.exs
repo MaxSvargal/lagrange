@@ -53,7 +53,7 @@ defmodule Lagrange.Promoted.DeclareSideEffects.OutboxTest do
              end)
 
     assert_received {:invited, id}
-    Testing.refute_effect(:send_invitation, key: id)
+    Testing.refute_effect(:send_invitation, key: id, tenant: ctx.tenant)
     assert runs("send_invitation", id) == []
 
     Testing.run_effects()

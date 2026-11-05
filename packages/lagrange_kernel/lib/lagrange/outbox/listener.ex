@@ -32,9 +32,17 @@ defmodule Lagrange.Outbox.Listener do
   tenant and actor. The body takes effect once per signal as long as it
   writes only to the platform repo; a call outside it is a declared effect
   (`platform/FR-023`).
+
+  A job that runs under a tenant acts for its stored person only while that
+  person is a member of the tenant (`engine/FR-570`); otherwise the job is
+  cancelled with `:actor_unavailable` and `listen/3` does not run.
   """
   @moduledoc tier: :extension
 
+  require Logger
+
+  alias Lagrange.Accounts.Binding
+  alias Lagrange.Accounts.User
   alias Lagrange.Outbox.SignalReceipt
 
   @doc "Runs the listener's body for `input.arguments.signal`."
@@ -63,6 +71,30 @@ defmodule Lagrange.Outbox.Listener do
           Ash.Resource.Actions.Implementation.Context.t()
         ) :: :ok | {:ok, term()} | {:error, term()}
   def run(module, input, opts, context) do
+    if acting_for_member?(context) do
+      receive_once(module, input, opts, context)
+    else
+      actor_unavailable(input, context)
+    end
+  end
+
+  defp acting_for_member?(%{tenant: tenant, actor: %User{} = user}) when is_binary(tenant),
+    do: Binding.member?(user, tenant)
+
+  defp acting_for_member?(_context), do: true
+
+  defp actor_unavailable(input, context) do
+    job = input.context[:ash_oban][:job]
+
+    Logger.warning(
+      "durable listener #{inspect(input.resource)}.#{input.action.name} cancelled job " <>
+        "#{job && job.id} in tenant #{context.tenant}: actor_unavailable"
+    )
+
+    {:error, AshOban.Errors.CancelJob.exception(reason: :actor_unavailable)}
+  end
+
+  defp receive_once(module, input, opts, context) do
     %{signal_id: signal_id} = input.arguments.signal
     listener = "#{inspect(input.resource)}.#{input.action.name}"
     repo = AshPostgres.DataLayer.Info.repo(SignalReceipt, :mutate)

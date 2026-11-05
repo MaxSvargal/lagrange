@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `Lagrange.ModelAccess.Cli.Launch.confine/3` confines a host program to one directory with no network (`platform/FR-133/S4`). The extension's rows carry `SANDBOX_CREDENTIAL_KEY`, required of a release, and its `suite/0` sets the suite's credential key; a product drops its `config :ash_sandbox` lines.
+- A call to a model the catalog does not price is priced from `OPENAI_COMPATIBLE_USD_PER_MTOK` (input and output USD per million tokens, `"0.5,1.5"`), or else at the catalog's highest input and output prices with the turn marked `cost_estimated`. The price counts toward `max_budget_usd` and the run's budget. `Catalog.price/2` now answers `{:ok, price}` or `{:estimated, price}`, never `nil` (`model-access/FR-070`).
+- A Bedrock or Vertex region outside the region map no longer stops the boot: the binding's jurisdiction is `:unknown`, the boot logs one warning naming the region, `mix lagrange.doctor` lists it, and no residency ever resolves to it. A misspelled `OPENAI_COMPATIBLE_JURISDICTION` still stops the boot (`model-access/FR-063`).
 - A `credential_key` boot check fails the doctor on a `SANDBOX_CREDENTIAL_KEY` the boot would refuse, with the boot's own rule and no part of the value (`platform/FR-073`).
 - The extension's `suite/0` names the suite's fakes, and its defaults sit in the package (`platform/FR-079`).
 - The MCP server is named after the product (`model-access/FR-059`); stored `mcp__axonn__say` events still read as narration.

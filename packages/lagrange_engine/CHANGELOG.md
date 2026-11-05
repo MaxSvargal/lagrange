@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.signal/4` answers `{:error, {:run_finished, state}}` for a run it finds over under the run's lock, in place of `:ok`, and `Lagrange.Engine.Port.AgentRuns.signal/4` refuses it with `%Refused{reason: :run_finished, detail: state}` also when the run ended between its read and the lock (`engine/FR-572`).
+- A flow run whose person left fails without undoing its finished steps, and its failure detail names those with a compensation under `"compensation_pending"`. `Lagrange.Engine.compensate_run/2` runs them once as a member of the run's tenant whom the run's policies permit, and answers the detail with the results under `"compensated"` and `"compensation_failed"` (`engine/FR-571`).
 - `Flow.status/2` answers `settings`, the run's pinned settings cast through its flow's schema, and `settings_version`, the row version they came from (`engine/FR-553`).
 - A flow run pins its settings at admission: `Run.settings` holds its flow's code defaults under the tenant's current row and `Run.settings_version` that row's version, `nil` with no row; a step reads them as `Flow.Context.settings`, cast through the flow's schema, whatever the row says later (`engine/FR-553`).
 - A settings write with an unknown key, a value of the wrong type or a choice outside its values is refused with one error on `values` per key, its `path` the key, and inserts nothing (`engine/FR-552`).

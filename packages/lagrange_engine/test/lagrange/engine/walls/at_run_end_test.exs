@@ -154,7 +154,7 @@ defmodule Lagrange.Engine.Walls.AtRunEndTest do
                  {:error, :undone}
                end)
 
-      Testing.refute_effect(:record_terminal_wall, key: ctx.run.id)
+      Testing.refute_effect(:record_terminal_wall, key: ctx.run.id, tenant: ctx.run.tenant_id)
       assert codes(ctx) == []
     end
 
@@ -179,13 +179,13 @@ defmodule Lagrange.Engine.Walls.AtRunEndTest do
                      scope: ctx.scope
                    )
 
-                 Testing.assert_effect(:record_rerun, key: again.id)
+                 Testing.assert_effect(:record_rerun, key: again.id, tenant: again.tenant_id)
                  send(me, {:again, again.id})
                  {:error, :undone}
                end)
 
       assert_received {:again, again_id}
-      Testing.refute_effect(:record_rerun, key: again_id)
+      Testing.refute_effect(:record_rerun, key: again_id, tenant: ctx.run.tenant_id)
     end
   end
 end

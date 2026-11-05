@@ -87,6 +87,46 @@ defmodule Lagrange.ModelAccess.ResidentBindingTest do
     end
   end
 
+  describe "model-access/FR-063/S3: an unmapped region under a residency" do
+    @tag scenario: "model-access/FR-063/S3"
+    test "a step resolves to the :eu binding, never to the one in ap-northeast-1" do
+      LagrangeTestKit.Env.with_env(%{
+        "AWS_REGION" => "ap-northeast-1",
+        "AWS_BEARER_TOKEN_BEDROCK" => "t",
+        "ANTHROPIC_VERTEX_PROJECT_ID" => "p",
+        "CLOUD_ML_REGION" => "europe-west1"
+      })
+
+      with_config(:lagrange_model_access, %{residency: [personal: [:eu], public: [:eu]]})
+
+      binding = %{
+        model: "claude-sonnet-5-5",
+        provider: :bedrock,
+        backend: :delegated_cli,
+        version: nil
+      }
+
+      tiers = %{fast: binding, balanced: binding, reasoning: binding}
+      candidates = Map.new(tiers, fn {tier, b} -> {tier, EngineModels.candidates(b)} end)
+
+      assert Enum.any?(candidates.balanced, &(&1.provider == :bedrock)),
+             "the unmapped binding is a candidate, so the residency is what keeps it out"
+
+      context = %Profiles.Context{
+        tiers: tiers,
+        sends: [:personal],
+        residency: EngineModels.residency(),
+        candidates: candidates
+      }
+
+      for subject <- [@reader, "shout.execute"] do
+        resolved = Profiles.resolve(subject, context)
+        assert resolved.provider == :vertex
+        assert resolved.refusal == nil
+      end
+    end
+  end
+
   describe "model-access/FR-064/S2: no resident binding, no call" do
     @tag subject: "model-access/FR-064/S2"
     test "only a :us binding: the step fails with :no_resident_provider and sends nothing" do

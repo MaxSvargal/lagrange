@@ -36,6 +36,42 @@ highest input and output prices in the catalog and marked
 high: a budget that trips early is a recoverable annoyance, and a
 budget that never trips is an unbounded charge.
 
+### D3. The warning is the boot check's `:warn`
+
+`check_regions/1` answers `{:warn, message}`, the outcome the platform's
+boot checks already log through `Logger.warning/1` at `verify!/0` and
+show as `:warn` in `mix lagrange.doctor`, so one check feeds both. The
+binding of an unmapped region stays among the resolver's candidates
+with jurisdiction `:unknown`; the residency filter keeps only candidates
+whose jurisdiction an allowed list holds, so `:unknown` never passes it.
+When the boot also fails, the error names the unmapped regions too.
+
+### D4. What counts as unpriced, and how a price is read
+
+A model is unpriced when the catalog's `@models` does not hold it under
+its id or a provider's id: the adapter's model, whose replies carry the
+endpoint's own model name, and any other name a provider answers with.
+`Catalog.price/2` answers `{:ok, price}` or `{:estimated, price}` in
+place of `Decimal | nil`, so no caller can drop the price by reading
+`nil` as zero. `Config.unpriced_usd_per_mtok/0` reads the variable
+through `Lagrange.Env`; a value that is not two non-negative numbers
+reads as unset, so the call is estimated at the ceiling rather than
+priced at zero. The metering row of an estimated call says so in its
+`measurement_detail`.
+
+### D5. Where the budget test lives
+
+The contract draft places `model-access/FR-070/S3` in `lagrange_engine`
+at `test/lagrange/engine/flow/unpriced_spend_test.exs`. The engine
+package does not depend on `lagrange_model_access`, so a test there
+cannot run the `:api` loop whose cost the scenario is about, and a fake
+harness would supply the very figure under test. The test sits at the
+same relative path in `lagrange_model_access`, whose suite already runs
+engine code, and drives each call the way the model role does:
+`Budget.open_call/2`, the loop under that reservation, and
+`Budget.settle/4` with the result's `total_cost_usd`. The contract
+should name `app: lagrange_model_access` for S3.
+
 ## Reuse record
 
 - `Lagrange.ModelAccess.Providers.jurisdiction/2` and `check_regions/1`.

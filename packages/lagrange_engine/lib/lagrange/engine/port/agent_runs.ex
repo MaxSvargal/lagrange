@@ -233,7 +233,8 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   @doc """
   Sends the run `run_id` the signal `name` with `payload` (`engine/FR-547`).
   A run already over refuses it with `:run_finished` and its state
-  (`engine/FR-547`).
+  (`engine/FR-547`), also when it ended between this read and the
+  engine's lock: `:ok` means the signal was written (`engine/FR-572`).
   """
   @spec signal(String.t(), atom(), map(), opts()) :: :ok | {:error, Refused.t()}
   def signal(run_id, name, payload, opts) do

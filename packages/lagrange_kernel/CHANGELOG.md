@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix lagrange_kernel.upgrade` prints one notice per call it moves from `Lagrange.Engine.signal/4` to `Lagrange.Engine.Port.AgentRuns.signal/4`, naming the file, the line and the new `{:error, %Refused{reason: :run_finished}}` answer (`platform/FR-141`).
+- `Lagrange.Outbox.recorded?/3` answers for one tenant: a key recorded in another tenant is not recorded, and an effect the outbox holds per tenant, asked about without one, raises naming it (`platform/FR-140`). `recorded?/2` asks about a platform effect. The upgrade prints a notice naming each file and line that calls `recorded?/2`.
 - The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Port.AgentRuns.signal/4`, touching only the files that make one (`engine/FR-547`). A signal to a run already over now answers `{:error, %Refused{reason: :run_finished}}` where it answered `:ok`.
 - The `lagrange_fonts` package is gone. `lagrange_platform` holds no code or tests and only depends on the four packages below; it goes once no product names it. The upgrade replaces a product's `lagrange_platform` dependency with `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_resource`, each it does not list yet, in the line's own options and path style (`platform/FR-125`). A product that bumps its pin by hand makes that edit itself.
 - `ash_authentication` is 4.15.1, closing EEF-CVE-2026-110826: a password change through `change_password`, or any other non-atomic update, now ends every session the account held, the caller's among them (`accounts/FR-026`). A reset already did.

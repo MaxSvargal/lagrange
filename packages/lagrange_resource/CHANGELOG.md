@@ -8,6 +8,10 @@
 
 ### Breaking
 
+- `Lagrange.Resource.Effects.Outbox.recorded?/2` is now `recorded?/3`,
+  taking the tenant the effect ran under, `nil` for a platform effect.
+  `Effects.Testing.assert_effect/3` and `refute_effect/3` take `tenant:`
+  (`platform/FR-140`).
 - `lagrange_resource/*`: a module whose text moduledoc carries no `tier:` tag is
   internal now (`platform/FR-088`, change `state-the-public-surface`), so its
   rows leave `api.snapshot`. A module a product needs is tagged

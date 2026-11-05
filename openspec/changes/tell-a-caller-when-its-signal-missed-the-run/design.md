@@ -41,6 +41,33 @@ renames after include-all now: drop `Upgrade.rename_call/3` and use
 `Igniter.Code.Module.rename_function`". Reporting upstream is a
 person's act (outward-facing), so it is an attended task.
 
+### D4. The seam is Ash's own read event
+
+The race test needs no hook in the engine. Ash ends every read with
+`[:ash, <domain>, :read, :stop]`; the test arms a one-shot handler in
+its own process that completes the run on the first read of a `Run`
+after arming, which is the facade's read. The engine's lock comes
+after it, so the race is placed, not timed. The oracle's variant of
+re-reading the run after the engine call also answers `:run_finished`
+in this window; its own defect, a false refusal for a signal written
+just before the run ended, lies after the lock and is outside
+`engine/FR-572`'s scenarios. The test injected the code on `main`
+instead.
+
+`Signals.child_finished/1` and the media job's signal ignore the
+answer, so a parent or run already over still takes nothing quietly.
+
+### D5. Both fixtures, two files and one file
+
+`platform/FR-141/S1` names two files with one call each; task 2.1's
+oracle puts both calls in one file. The test keeps the scenario as
+written and adds a second case with two calls in one file, so a notice
+per file fails one of them. `rename_call/4` takes the answers as an
+optional fourth argument and reuses `call_sites/2` of `notice_calls/3`;
+the notice reads `<file>:<line> now calls <new>/<arity> in place of
+<old>/<arity>: <answers>`. Two calls on one line share one notice,
+since the notice names the line.
+
 ## Reuse record
 
 - `Lagrange.Engine.Flow.Signals.deliver/3` and its lock (`locked/1`).

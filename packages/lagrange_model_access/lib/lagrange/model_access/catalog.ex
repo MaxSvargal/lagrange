@@ -14,7 +14,7 @@ defmodule Lagrange.ModelAccess.Catalog do
 
   The OpenAI-compatible adapter's model (`model-access/FR-065`) is held
   apart from these: no tier binds to it, it does not support tool use and
-  it is not priced. Only `candidates/1` offers it.
+  the catalog does not price it. Only `candidates/1` offers it.
 
   Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
@@ -104,30 +104,48 @@ defmodule Lagrange.ModelAccess.Catalog do
   def usd_per_token(tier) when tier in @tiers,
     do: Decimal.div(Decimal.new(Map.fetch!(@usd_per_mtok, tier)), 1_000_000)
 
+  # The dearest input and output prices in the catalog: what a call to a
+  # model it does not price costs when the deployment sets no price
+  # (`model-access/FR-070`).
+  @highest_usd_per_mtok %{
+    input: @models |> Map.values() |> Enum.map(& &1.usd_per_mtok.input) |> Enum.max(),
+    output: @models |> Map.values() |> Enum.map(& &1.usd_per_mtok.output) |> Enum.max()
+  }
+
   @doc """
-  The list price in USD of one call to `model` that consumed `usage`, or
-  `nil` for a model the catalog does not price. Cache reads cost a tenth of
-  an input token and cache writes a quarter more.
+  The price in USD of one call to `model` that consumed `usage`: `{:ok,
+  price}` at the catalog's list price, or at the deployment's
+  `OPENAI_COMPATIBLE_USD_PER_MTOK` for a model the catalog does not price,
+  and `{:estimated, price}` at the catalog's highest input and output prices
+  when the deployment sets none (`model-access/FR-070`). Cache reads cost a
+  tenth of an input token and cache writes a quarter more.
   """
-  @spec price(model(), map()) :: Decimal.t() | nil
+  @spec price(model(), map()) :: {:ok | :estimated, Decimal.t()}
   def price(model, usage) do
     case Enum.find(@models, fn {id, entry} -> model in [id | Map.values(entry.providers)] end) do
-      {_id, %{usd_per_mtok: %{input: input, output: output}}} ->
-        [
-          {usage[:input_tokens], input, "1"},
-          {usage[:output_tokens], output, "1"},
-          {usage[:cache_read_input_tokens], input, "0.1"},
-          {usage[:cache_creation_input_tokens], input, "1.25"}
-        ]
-        |> Enum.reduce(Decimal.new(0), fn {tokens, rate, factor}, total ->
-          tokens = tokens || 0
-          Decimal.add(total, Decimal.mult(Decimal.new(tokens * rate), Decimal.new(factor)))
-        end)
-        |> Decimal.div(1_000_000)
+      {_id, %{usd_per_mtok: rates}} ->
+        {:ok, priced(usage, rates)}
 
-      _unpriced ->
-        nil
+      nil ->
+        case Lagrange.ModelAccess.Config.unpriced_usd_per_mtok() do
+          nil -> {:estimated, priced(usage, @highest_usd_per_mtok)}
+          rates -> {:ok, priced(usage, rates)}
+        end
     end
+  end
+
+  defp priced(usage, %{input: input, output: output}) do
+    [
+      {usage[:input_tokens], input, "1"},
+      {usage[:output_tokens], output, "1"},
+      {usage[:cache_read_input_tokens], input, "0.1"},
+      {usage[:cache_creation_input_tokens], input, "1.25"}
+    ]
+    |> Enum.reduce(Decimal.new(0), fn {tokens, rate, factor}, total ->
+      tokens = Decimal.mult(Decimal.new(tokens || 0), Decimal.new(rate))
+      Decimal.add(total, Decimal.mult(tokens, Decimal.new(factor)))
+    end)
+    |> Decimal.div(1_000_000)
   end
 
   @doc "Every model the catalog holds, by its canonical id."
