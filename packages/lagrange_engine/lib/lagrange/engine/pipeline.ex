@@ -464,6 +464,7 @@ defmodule Lagrange.Engine.Pipeline do
     |> Map.merge(design_issues(stage))
     |> Map.merge(healed_round_trips(stage))
     |> Map.merge(carried_escalated_rounds(stage))
+    |> Map.merge(carried_forgiven_rounds(stage))
     |> Map.merge(direction(stage))
     |> Map.merge(consumed_artifacts(run, stage))
     |> Enum.into(%{
@@ -642,9 +643,10 @@ defmodule Lagrange.Engine.Pipeline do
   def repair(run, %Engine.Stage{} = stage, {role, _pass}, carried, failures) do
     healed = healed(run, stage)
     escalated = escalated_rounds(stage)
+    forgiven = forgiven_rounds(stage)
 
     case verification_bound() do
-      {:ok, bound} when stage.attempt - healed - escalated < bound ->
+      {:ok, bound} when stage.attempt - healed - escalated - forgiven < bound ->
         input =
           run
           |> repair_input(stage)
@@ -654,19 +656,79 @@ defmodule Lagrange.Engine.Pipeline do
           |> put_sent_back(failures)
 
         {role, input} =
-          send_back_to(run, stage, stage.attempt - healed - escalated, role, carried, input)
+          send_back_to(
+            run,
+            stage,
+            stage.attempt - healed - escalated - forgiven,
+            role,
+            carried,
+            input
+          )
 
         {:handoff, role, input, stage.attempt + 1}
 
       {:ok, bound} ->
-        {:fail, :verification_exhausted,
-         %{round_trips: stage.attempt - healed, bound: bound, failures: failures}}
+        spent(run, stage, %{
+          round_trips: stage.attempt - healed,
+          bound: bound,
+          failures: failures,
+          verdict: carried,
+          forgiven: stage.attempt - healed - escalated
+        })
 
       {:error, reason} ->
         # A platform misconfiguration, not a judgment about the artifact. The
         # run must not be recorded as having failed verification when what
         # actually happened is that nobody said how many attempts it gets.
         {:fail, :unexpected_fault, %{reason: reason, owner: "008-FR-030"}}
+    end
+  end
+
+  # `engine/FR-561`: a spent bound fails the run, or parks it on a
+  # `:bound_spent` gate carrying the last verdict when the flow declares
+  # `on_bound: :park`. `"forgiven_rounds"` is every round counted so far, so
+  # the step the gate reruns starts a fresh bound.
+  defp spent(run, stage, spent) do
+    case Lagrange.Engine.Pipeline.Info.on_bound(Pipelines.for_run(run)) do
+      :park ->
+        {:gate, :bound_spent,
+         [
+           awaited: %{
+             "stage_id" => stage.id,
+             "verdict" => spent.verdict,
+             "failures" => Enum.map(spent.failures, &failure_text/1),
+             "round_trips" => spent.round_trips,
+             "bound" => spent.bound,
+             "forgiven_rounds" => spent.forgiven
+           }
+         ]}
+
+      :fail ->
+        {:fail, :verification_exhausted, Map.take(spent, [:round_trips, :bound, :failures])}
+    end
+  end
+
+  # `input` with the rounds a `:bound_spent` gate forgave (`engine/FR-561`),
+  # so the step its decision reruns starts a fresh bound; unchanged for any
+  # other gate.
+  @doc false
+  @spec fresh_bound(map(), Lagrange.Engine.Gate.t()) :: map()
+  def fresh_bound(input, %{kind: :bound_spent, awaited: %{"forgiven_rounds" => rounds}})
+      when is_integer(rounds),
+      do: Map.put(input, "forgiven_rounds", rounds)
+
+  def fresh_bound(input, _gate), do: input
+
+  defp forgiven_rounds(%Engine.Stage{input: %{"forgiven_rounds" => rounds}})
+       when is_integer(rounds),
+       do: rounds
+
+  defp forgiven_rounds(%Engine.Stage{}), do: 0
+
+  defp carried_forgiven_rounds(stage) do
+    case forgiven_rounds(stage) do
+      0 -> %{}
+      rounds -> %{"forgiven_rounds" => rounds}
     end
   end
 

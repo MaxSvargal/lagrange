@@ -1,0 +1,171 @@
+defmodule Gatehouse.OpenSpec.TaskLedger do
+  @moduledoc """
+  A change's task list keeps its tasks (`verification/FR-1004`). Each
+  `tasks.md` under `<root>/changes/` that the diff against the base
+  (`Gatehouse.Base`) touches is read twice: where HEAD left the base, and
+  as the working tree holds it. A task is a `- [ ]` or `- [x]` line; its
+  key is the number it starts with, else its whole text, and the indented
+  lines under it are its notes.
+
+  A finding is a task the base holds and the working tree lost, a task
+  whose line changed, or a task the diff ticks without a note starting
+  with each line `openspec: [tick_requires: [...]]` names. Notes may grow
+  freely. A change moved under `changes/archive/` is read at its new path.
+  An agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
+  On the base it ends `skipped`.
+  """
+  @moduledoc tier: :public
+
+  alias Gatehouse.{Actor, Base, Config}
+
+  @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
+  @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
+
+  @doc "The `task_ledger` gate step over the project root."
+  @spec step() :: Gatehouse.Step.t()
+  def step do
+    %Gatehouse.Step{
+      name: "task_ledger",
+      checks:
+        "an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`)",
+      command: "Gatehouse.OpenSpec.TaskLedger.run/2",
+      run: fn _argv -> run(Config.root()) end,
+      guards: :security,
+      fix:
+        {:edit,
+         "the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite"}
+    }
+  end
+
+  @doc false
+  # The step's outcome over `root`. `actor:`, `base:`, `openspec_root:` and
+  # `tick_requires:` default to the environment, the resolved base and the
+  # `openspec:` settings.
+  @spec run(Path.t(), keyword()) :: :ok | {:error, String.t()} | {:warned | :skipped, String.t()}
+  def run(root \\ Config.root(), opts \\ []) do
+    base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
+
+    with nil <- Base.skip(root, base),
+         {:ok, changes} <- Base.changes(root, base) do
+      setting = fn key -> Keyword.get_lazy(opts, key, fn -> setting(root, key) end) end
+      prefix = Path.split(setting.(:openspec_root)) ++ ["changes"]
+      findings = findings(root, base, changes, prefix, setting.(:tick_requires))
+      Actor.outcome("task_ledger", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
+    else
+      reason when is_binary(reason) -> {:skipped, reason}
+      {:error, message} -> {:error, message}
+    end
+  end
+
+  defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
+  defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
+
+  defp findings(root, base, changes, prefix, requires) do
+    placed =
+      for {kind, path} <- changes,
+          place = place(path, prefix),
+          place != nil,
+          do: {kind, path, place}
+
+    archived = for {:added, path, {:archived, dir}} <- placed, do: {dir, path}
+
+    for {kind, path, {:live, name}} <- placed,
+        finding <- judge(root, base, {kind, path, name}, archived, requires),
+        do: finding
+  end
+
+  defp place(path, prefix) do
+    case Enum.split(Path.split(path), length(prefix)) do
+      {^prefix, ["archive", dir, "tasks.md"]} -> {:archived, dir}
+      {^prefix, [name, "tasks.md"]} -> {:live, name}
+      _other -> nil
+    end
+  end
+
+  defp judge(root, base, {kind, path, name}, archived, requires) do
+    held =
+      case Base.show(root, base, path) do
+        {:ok, text} -> parse(text)
+        :error -> []
+      end
+
+    now = parse(current(root, kind, path, name, archived))
+    found = Map.new(now, &{&1.key, &1})
+    ticked = MapSet.new(for task <- held, task.ticked?, do: task.key)
+
+    kept =
+      for task <- held,
+          message <- kept(task, Map.get(found, task.key), name, base),
+          do: "#{path}: #{message}"
+
+    evidenced =
+      for task <- now,
+          task.ticked?,
+          not MapSet.member?(ticked, task.key),
+          line <- requires,
+          not Enum.any?(task.notes, &String.starts_with?(&1, line)),
+          do: "#{path}: task #{label(task)} is ticked without a `#{line}` line"
+
+    kept ++ evidenced
+  end
+
+  defp current(root, :deleted, _path, name, archived) do
+    case Enum.find(archived, fn {dir, _path} -> String.ends_with?(dir, "-" <> name) end) do
+      {_dir, moved} -> File.read!(Path.join(root, moved))
+      nil -> ""
+    end
+  end
+
+  defp current(root, _kind, path, _name, _archived), do: File.read!(Path.join(root, path))
+
+  defp kept(task, nil, name, base),
+    do: ["change #{name} lost task #{label(task)} since #{base}"]
+
+  defp kept(%{text: text}, %{text: text}, _name, _base), do: []
+
+  defp kept(task, now, name, base),
+    do: [
+      "change #{name} changed the text of task #{label(task)} since #{base}: #{inspect(task.text)} is now #{inspect(now.text)}"
+    ]
+
+  defp label(%{key: key, text: key}), do: inspect(key)
+  defp label(%{key: key}), do: key
+
+  defp parse(body) do
+    body
+    |> String.split("\n")
+    |> Enum.reduce({[], false}, fn line, {tasks, open?} ->
+      case Regex.named_captures(@task, line) do
+        %{"box" => box, "text" => text} ->
+          {[%{key: key(text), text: text, ticked?: box != " ", notes: []} | tasks], true}
+
+        nil ->
+          note(line, tasks, open?)
+      end
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+  end
+
+  defp note(line, [task | rest] = tasks, true) do
+    cond do
+      String.match?(line, ~r/^\s+\S/) ->
+        {[%{task | notes: [String.trim(line) | task.notes]} | rest], true}
+
+      String.trim(line) == "" ->
+        {tasks, true}
+
+      true ->
+        {tasks, false}
+    end
+  end
+
+  defp note(_line, tasks, _open?), do: {tasks, false}
+
+  defp key(text) do
+    case Regex.run(@id, text) do
+      [id] -> id
+      nil -> text
+    end
+  end
+end

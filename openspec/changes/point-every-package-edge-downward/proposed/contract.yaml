@@ -1,0 +1,24 @@
+status: draft
+level: structure
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-154/S1
+    test: test/release_without_tools_test.exs
+    app: lagrange_devtools
+  - id: platform/FR-154/S2
+    test: test/release_without_tools_test.exs
+    app: lagrange_devtools
+  - id: platform/FR-155/S1
+    test: test/gatehouse/graph/layer_edges_test.exs
+    app: gatehouse
+  - id: platform/FR-155/S2
+    test: test/gatehouse/graph/layer_edges_test.exs
+    app: gatehouse
+  - id: platform/FR-155/S3
+    test: test/mix/tasks/install_composes_test.exs
+    app: lagrange_payments

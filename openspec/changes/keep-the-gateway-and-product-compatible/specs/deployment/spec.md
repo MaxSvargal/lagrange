@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-222` - a cutover waits for a gateway that speaks the release's wire version
 
-The build SHALL record the gateway wire version of the product release it builds and the versions of the gateway release it builds. Before activate or rollback switches a slot while the gateway unit is active, the deploy SHALL compare the release's version with the running gateway's. When the gateway does not speak it, the deploy SHALL switch nothing and SHALL exit naming both versions and the gateway step. The gateway step SHALL NOT restart onto a gateway that does not speak the serving release's version. A release that records no version SHALL be read as speaking versions 2 and 1.
+The build SHALL record the gateway wire version of the product release it builds and the versions of the gateway release it builds. Before activate or rollback switches a slot while the gateway unit is active, the deploy SHALL compare the release's version with the running gateway's. When the gateway does not speak it, the deploy SHALL switch nothing and SHALL exit naming both versions and the gateway step. The platform's gateway step (`mix host.gateway`) SHALL NOT restart onto a gateway that does not speak the serving release's version. A release that records no version SHALL be read as speaking versions 2 and 1.
 
 #### Scenario: a release ahead of the gateway {#deployment/FR-222/S1}
 - **GIVEN** a running gateway that speaks versions 2 and 1

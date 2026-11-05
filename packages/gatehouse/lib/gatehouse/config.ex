@@ -9,6 +9,8 @@ defmodule Gatehouse.Config do
 
   @file_name ".gatehouse.exs"
   @keys [
+    :base,
+    :readonly,
     :gates,
     :planner,
     :table,

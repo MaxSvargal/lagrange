@@ -16,19 +16,23 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
 
   describe "the tree" do
     test "reads changes, specs and archived deltas relative to the root", %{tmp_dir: root} do
-      change(root, "real", %{"tasks.md" => "- [ ] 1.1 x\n", "specs/shop/spec.md" => "delta"})
-      put(root, "openspec/specs/shop/spec.md", "spec")
-      put(root, "openspec/changes/archive/2026-01-01-old/specs/shop/spec.md", "old")
+      change(root, "real", %{
+        "tasks.md" => "- [ ] 1.1 x\n",
+        "specs/fixture-shop/spec.md" => "delta"
+      })
+
+      put(root, "openspec/specs/fixture-shop/spec.md", "spec")
+      put(root, "openspec/changes/archive/2026-01-01-old/specs/fixture-shop/spec.md", "old")
       File.mkdir_p!(Path.join(root, "openspec/changes/stray"))
 
       tree = Tree.load(root)
 
       assert tree.entries == ["real", "stray"]
 
-      assert [%{id: "real", tasks: "- [ ] 1.1 x\n", deltas: [{"shop", _, "delta"}]}] =
+      assert [%{id: "real", tasks: "- [ ] 1.1 x\n", deltas: [{"fixture-shop", _, "delta"}]}] =
                tree.changes
 
-      assert tree.specs == [{"shop", "openspec/specs/shop/spec.md", "spec"}]
+      assert tree.specs == [{"fixture-shop", "openspec/specs/fixture-shop/spec.md", "spec"}]
       assert [{"2026-01-01-old", _, "old"}] = tree.archived_deltas
     end
 
@@ -78,7 +82,7 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
     setup %{tmp_dir: root} do
       put(root, "#{@archived}/contract.yaml", """
       scenarios:
-        - id: shop/FR-001/S1
+        - id: fixture-shop/FR-001/S1
           test: contract/a_test.exs
       """)
 

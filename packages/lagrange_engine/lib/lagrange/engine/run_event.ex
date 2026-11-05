@@ -97,8 +97,8 @@ defmodule Lagrange.Engine.RunEvent do
   # `:run_restored` says what restoring a failed run did (`agents/FR-335`):
   # `outcome` (`restored` or `left`), `ref`, and `commit` or `reason` and `paths`.
 
-  # `:stage_skipped` was written by the retired planner switch
-  # (`agents/FR-272`); older runs keep their rows, and nothing reads them.
+  # `:stage_skipped` was written by the retired planner switch; older runs
+  # keep their rows, and nothing reads them.
 
   # `:tool_withheld` says a launch went without a tool its profile granted
   # (`model-access/FR-030`): `tool` and `reason`. Not a `tool_refused` wall:
@@ -396,6 +396,9 @@ defmodule Lagrange.Engine.RunEvent do
       # ⚠️ Asks whether the run may still have events at all: an invocation can
       # outlive its run's terminal event and keep writing transcript rows.
       validate(Lagrange.Engine.RunEvent.Validations.RunIsLive)
+
+      # On the action so every emitter of a flow run names its step (`engine/FR-563`).
+      change(Lagrange.Engine.RunEvent.Changes.FlowWords)
 
       change(Lagrange.Engine.Changes.EmitRunEvent)
     end

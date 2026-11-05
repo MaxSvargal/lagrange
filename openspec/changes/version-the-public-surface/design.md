@@ -63,3 +63,59 @@ Snapshots gain rows in one commit. The window applies from landing onward. Rollb
 ## Open Questions
 
 None that change what gets built.
+
+## Implementation notes
+
+- D5: the adding commit is the newest commit `git log -S` lists for the
+  `<package>/*` text on the package's `CHANGELOG.md` whose changelog still
+  holds the text. While the entry is not committed yet, the commit being
+  made is the adding commit, so every row it drops passes. A row the
+  parent's snapshot held and the adding commit's snapshot lacks is covered;
+  no other row is.
+- `covers:` (D2) is a third element of an upgrade step,
+  `{commit, step, covers: ["fun M.f/2", ...]}`, which
+  `Lagrange.Product.Upgrade.run/5` ignores. The gate reads it from source:
+  every `covers:` list of string literals in a `lib/mix/tasks/*.upgrade.ex`
+  of any package beside the checked one. Literals only, so the gate needs
+  no compile; a computed list is not read.
+- The window (D3) reads the deprecation's age from git, not from its
+  `Removed after` date: a row may go when the package source at the last
+  commit at least 30 days before today deprecates it (`@deprecated`,
+  `@doc deprecated:` or `@moduledoc deprecated:`). That is the requirement's
+  "carried a deprecation for at least 30 days" measured directly; the
+  removal date stays `testing/FR-300`'s concern. `callback`, `dsl`, `event`
+  and `task` rows have no deprecation attribute, so only an upgrader opens
+  their window.
+- The window and the `### Breaking` entry are separate findings: a dropped
+  row needs both. A row a `<package>/*` flip entry covers (D5) or that
+  moved to another package needs neither.
+- Event rows (D1) come from `def events` (no arguments) of a public or
+  extension module, read from source by a small interpreter that knows
+  atoms, lists, `++`, module attributes, `var = ...`, `for` over lists and
+  `Enum.map`/`flat_map` with `fn` or `&`. A body that uses anything else
+  (the observability catalog's `entries()`) yields no row. The gate never
+  runs package code: `Code.eval_quoted` would be a data read
+  `package_surface` refuses. 47 events across engine, hosting, kernel and web kit
+  hold rows now.
+- Task rows (D1): the tag is the module tier. A `Mix.Tasks.*` module with
+  `@shortdoc` and `tier: :public` or `:extension` gets `task <name>`. Ten
+  tasks a product runs are tagged: `lagrange.upgrade`, `lagrange.doctor`,
+  `lagrange.migrate`, `lagrange.rls`, `lagrange.host.playbook`,
+  `lagrange.gen.extension`, `lagrange.maintain`,
+  `lagrange.billing.seed_plans`, `lagrange_ai.install.chat` and
+  `lagrange_ai.install.assistant`. `lagrange_host`'s `host.*` tasks are
+  left to `declare-the-public-surface-in-one-place` (FR-146), which tags
+  that package's entry points; tagging them then adds their task rows.
+- Event and task rows have no deprecation attribute, so under FR-101 only
+  an upgrader's `covers:` opens their window.
+- The dry run's impact (FR-100) is `LagrangeGen.UpgradeImpact`: rows the
+  packages' snapshots drop between the ref the product was last upgraded
+  from and the target, kept when a product file (`mix.exs` and
+  `lib`, `test`, `config`, `priv` under the root and each umbrella app)
+  names them by text. A module by its full name, a function by
+  `Module.name`, a callback by its module and a `def` of its name, an event
+  by its list, a task by its name, a DSL row by its extension and its last
+  word. No compile: an alias hides a name, which the gate's own `### Breaking`
+  entry still tells the owner about. `covers:` is read from every package's
+  upgrader at the target ref. The step is left out when nothing is listed,
+  so a bump with no impact prints as before.

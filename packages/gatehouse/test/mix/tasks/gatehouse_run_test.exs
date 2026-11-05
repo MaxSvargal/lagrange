@@ -1,0 +1,78 @@
+defmodule Mix.Tasks.Gatehouse.RunTest do
+  @moduledoc "`mix gatehouse.run` names its base and prints its results (`verification/FR-1005`)."
+  # guards: Mix.Tasks.Gatehouse.Run
+  # Sync: cwd -- the task reads `.gatehouse.exs` from the working directory.
+  use ExUnit.Case, async: false
+
+  import Gatehouse.GitFixture
+
+  @moduletag :tmp_dir
+
+  # The task's JSON lines over `args`, run from `dir`; a gate that fails still prints them.
+  defp json(dir, args) do
+    File.cd!(dir, fn ->
+      try do
+        Mix.Tasks.Gatehouse.Run.run(args)
+      rescue
+        Mix.Error -> :failed
+      end
+    end)
+
+    for line <- lines(), into: %{} do
+      result = JSON.decode!(line)
+      {result["name"], result}
+    end
+  end
+
+  defp lines do
+    receive do
+      {:mix_shell, :info, ["{" <> _ = line]} -> [line | lines()]
+      {:mix_shell, _kind, _message} -> lines()
+    after
+      0 -> []
+    end
+  end
+
+  @tag scenario: "verification/FR-1005/S1"
+  test "--base names the ref the read-only step compares against", %{tmp_dir: dir} do
+    config = ~s([base: "develop", readonly: ["guarded.txt"], gates: [precommit: [:readonly]]]\n)
+    repo!(dir, %{".gatehouse.exs" => config, "guarded.txt" => "a\n"})
+    git!(dir, ["branch", "release"])
+    git!(dir, ["checkout", "-q", "-b", "develop"])
+    put!(dir, "guarded.txt", "b\n")
+    commit!(dir, "develop moves the guarded file")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+
+    assert %{"status" => "ok", "findings" => []} = json(dir, ["precommit", "--json"])["readonly"]
+
+    named = json(dir, ["precommit", "--base", "release", "--json"])["readonly"]
+    assert named["status"] in ["warned", "failed"]
+    assert [%{"message" => message}] = named["findings"]
+    assert message =~ "against release"
+  end
+
+  @tag scenario: "verification/FR-1005/S2"
+  test "--json prints a failed format step with each finding and the step's fix",
+       %{tmp_dir: dir} do
+    repo!(dir, %{
+      ".gatehouse.exs" => "[gates: [precommit: [:format]]]\n",
+      ".formatter.exs" => ~s([inputs: ["lib/**/*.ex"]]\n),
+      "lib/a.ex" => "defmodule A do\nend\n"
+    })
+
+    put!(dir, "lib/a.ex", "defmodule  A   do\nend\n")
+    Mix.Task.reenable("format")
+
+    assert %{"status" => "failed", "findings" => findings, "fix" => fix} =
+             json(dir, ["precommit", "--json"])["format"]
+
+    assert [%{"file" => "lib/a.ex", "line" => nil, "message" => "not formatted"}] = findings
+    assert fix == "run `mix format`"
+  end
+
+  test "an unknown switch names the usage" do
+    assert_raise Mix.Error, ~r/usage: mix gatehouse.run GATE/, fn ->
+      Mix.Tasks.Gatehouse.Run.run(["precommit", "--nope"])
+    end
+  end
+end

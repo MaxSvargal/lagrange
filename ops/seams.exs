@@ -12,6 +12,14 @@
   "one_webauthn_seam" => [
     "packages/lagrange_kernel/lib/lagrange/passkeys.ex"
   ],
+  "async_commit" => %{
+    "packages/lagrange_kernel/test/promoted/run_the_serial_tests_async/committing_tenant_test.exs" =>
+      "proves testing/FR-083: a committing test beside async sandboxed tests",
+    "packages/lagrange_test_kit/test/examples/committing_jobs_test.exs" =>
+      "the kit's example of testing/FR-083, async like every example; nothing in its repo reads across tenants",
+    "packages/lagrange_test_kit/test/examples/committing_tenant_test.exs" =>
+      "the kit's example of testing/FR-083, async like every example; nothing in its repo reads across tenants"
+  },
   "http_seam" => %{
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>
@@ -377,6 +385,8 @@
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_backup_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
+    "packages/lagrange_host/test/release_gateway_wire_test.exs" =>
+      "links a host's slots and gateway release to sibling directories, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/serving_link_test.exs" =>
@@ -413,6 +423,10 @@
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
+  },
+  "internet_host" => %{
+    "packages/lagrange_hosting/test/support/gateway_wire_peer.ex" =>
+      "fetches each ex_sandbox ref the gateway_wire baseline names, the `gateway_wire` tier's one need; plain runs never build it"
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>

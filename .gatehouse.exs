@@ -160,12 +160,14 @@
       Gatehouse.SourceRules.OutsideCalls,
       Gatehouse.SourceRules.StageKills,
       Gatehouse.SourceRules.TestHygiene,
+      Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
+      Ops.Gates.SourceRules.AsyncCommit,
       Ops.Gates.SourceRules.DockerVolumes
     ],
     exclude: [
@@ -216,6 +218,7 @@
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
-    cited: "ops/baselines/cited_ids.tsv"
+    cited: "ops/baselines/cited_ids.tsv",
+    proposed_contract: "proposed/contract.yaml"
   ]
 ]

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ex_sandbox moves to `56441af`, gateway wire version 3. A sandbox crosses the gateway socket as a string-keyed map, so a field added to `%ExSandbox.Sandbox{}` no longer breaks a mixed client and gateway. The client offers only 3 and the gateway speaks 3 and 2. A client whose gateway speaks only 2 and 1 answers `{:error, {:gateway_version, %{client: 3, gateway: [2, 1]}}}` at once and logs the refusal once. Switch the gateway first. The `gateway_wire` tier proves the pin against each ref in `ops/baselines/gateway_wire.tsv` in both directions (`hosting/FR-002`).
 - A `site.back: <host>` alert resolves 10 minutes after it fires, once its mail and chat post have gone out. It stayed firing until the site's next outage began. Each minute's `CheckApplications` run resolves it, so a host's back alerts left firing by an older release resolve at that run too.
 - ex_sandbox moves to `1bd2998`. A sandbox node starts under `LANG=C.UTF-8`, so Elixir no longer warns about a latin1 name encoding on each launch. Docker lists only the containers its owner created, and `listed: false` keeps a sandbox out of `list_running/0`. The gateway release is named from the locked ref, so a product's next release builds `1.10.0-1bd299832fe3` beside the old one.
 - The `sandboxes.stranded:` alert counts a `failed` sandbox only when its `failure_reason` is a host cause, one of `ColdStartWorker.host_causes/0` (`sandbox/FR-305`). A sandbox the tenant's application failed, `:application_failed`, kept the alert firing and mailed the operators until the tenant fixed it.

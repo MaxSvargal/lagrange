@@ -42,18 +42,18 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
 
     put(root, "unlinked.baseline", "")
 
-    put(root, "openspec/specs/shop/spec.md", """
+    put(root, "openspec/specs/fixture-shop/spec.md", """
     ## Requirements
 
-    ### Requirement: `shop/FR-001` — a basket holds items
+    ### Requirement: `fixture-shop/FR-001` — a basket holds items
 
     The basket SHALL hold items.
 
-    #### Scenario: unlinked {#shop/FR-001/S1}
+    #### Scenario: unlinked {#fixture-shop/FR-001/S1}
     - **WHEN** nothing
     - **THEN** nothing
 
-    #### Scenario: linked {#shop/FR-001/S2}
+    #### Scenario: linked {#fixture-shop/FR-001/S2}
     - **WHEN** nothing
     - **THEN** nothing
     """)
@@ -62,14 +62,14 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
     defmodule Shop.BasketTest do
       use ExUnit.Case, async: true
 
-      @tag scenario: "shop/FR-001/S2"
+      @tag scenario: "fixture-shop/FR-001/S2"
       test "linked", do: assert(true)
     end
     """)
 
     messages = for f <- ScenarioLinks.findings(root), do: f.message
 
-    assert Enum.count(messages, &(&1 =~ "shop/FR-001/S1")) == 1
-    refute Enum.any?(messages, &(&1 =~ "shop/FR-001/S2"))
+    assert Enum.count(messages, &(&1 =~ "fixture-shop/FR-001/S1")) == 1
+    refute Enum.any?(messages, &(&1 =~ "fixture-shop/FR-001/S2"))
   end
 end

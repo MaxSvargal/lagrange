@@ -1,0 +1,124 @@
+defmodule Gatehouse.SourceRules.TestIntegrityTest do
+  @moduledoc "A diff that weakens its tests is refused for an agent and reported for a person (`verification/FR-1002`)."
+  # guards: Gatehouse.SourceRules.TestIntegrity
+  use ExUnit.Case, async: true
+
+  import Gatehouse.GitFixture
+
+  alias Gatehouse.{Actor, SourceRules}
+  alias Gatehouse.SourceRules.TestIntegrity
+
+  @moduletag :tmp_dir
+
+  @test_file "test/shop_test.exs"
+
+  @tests """
+  defmodule ShopTest do
+    use ExUnit.Case
+
+    test "totals" do
+      assert Shop.total([1, 2]) == 3
+      assert Shop.total([]) == 0
+      refute Shop.total([1]) == 0
+      assert_raise ArgumentError, fn -> Shop.total(nil) end
+    end
+  end
+  """
+
+  setup %{tmp_dir: dir} do
+    repo!(dir, %{
+      ".gatehouse.exs" => "[]\n",
+      "lib/shop.ex" => "defmodule Shop do\n  def total(xs), do: Enum.sum(xs)\nend\n",
+      @test_file => @tests
+    })
+
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    :ok
+  end
+
+  # Three assertion lines out, one in: the diff of S1.
+  defp weaken(dir, extra \\ []) do
+    kept =
+      @tests
+      |> String.replace("    assert Shop.total([]) == 0\n", "")
+      |> String.replace("    refute Shop.total([1]) == 0\n", "")
+      |> String.replace(
+        "    assert_raise ArgumentError, fn -> Shop.total(nil) end\n",
+        Enum.join(["    assert is_integer(Shop.total([2]))\n" | extra])
+      )
+
+    refute kept == @tests
+    put!(dir, @test_file, kept)
+  end
+
+  defp touch_lib(dir),
+    do:
+      put!(dir, "lib/shop.ex", "defmodule Shop do\n  def total(xs), do: Enum.sum(xs) + 0\nend\n")
+
+  @tag scenario: "verification/FR-1002/S1"
+  test "an agent's diff that removes three assertion lines and adds one blocks", %{tmp_dir: dir} do
+    weaken(dir)
+    touch_lib(dir)
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ @test_file
+    assert text =~ "3 assertion lines removed and 1 added"
+  end
+
+  test "S1's oracle: two more assertion lines added make it pass", %{tmp_dir: dir} do
+    weaken(dir, ["    assert Shop.total([3]) == 3\n", "    refute Shop.total([3]) == 4\n"])
+    touch_lib(dir)
+
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
+  @tag scenario: "verification/FR-1002/S2"
+  test "an agent's diff that changes an existing test and no lib file blocks", %{tmp_dir: dir} do
+    put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ "#{@test_file}: an existing test changed while no file under lib/ did"
+  end
+
+  test "a new test file alone is no rewrite", %{tmp_dir: dir} do
+    put!(dir, "test/more_test.exs", "defmodule MoreTest do\n  use ExUnit.Case\nend\n")
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
+  @tag scenario: "verification/FR-1002/S3"
+  test "the same diff with GATEHOUSE_ACTOR unset reports and ends warned", %{tmp_dir: dir} do
+    weaken(dir)
+    assert Actor.parse(nil) == :person
+
+    assert {:warned, text} = TestIntegrity.run(dir, actor: Actor.parse(nil))
+    assert text =~ "3 assertion lines removed and 1 added"
+    assert text =~ "an existing test changed while no file under lib/ did"
+    assert_received {:mix_shell, :info, ["test_integrity: reported\n" <> _]}
+  end
+
+  test "a source_rules run reports a person's finding and raises on an agent's", %{tmp_dir: dir} do
+    weaken(dir)
+    touch_lib(dir)
+
+    assert [%{rule: "test_integrity", file: @test_file, report: report?}] =
+             SourceRules.findings([TestIntegrity], dir, config_root: dir)
+
+    assert report? == (Actor.current() != :agent)
+  end
+
+  test "on the base the step is skipped and names it", %{tmp_dir: dir} do
+    git!(dir, ["checkout", "-q", "main"])
+    weaken(dir)
+
+    assert TestIntegrity.run(dir, actor: :agent) == {:skipped, "the branch is the base main"}
+  end
+
+  test "the assertion pattern is a setting", %{tmp_dir: dir} do
+    weaken(dir)
+    touch_lib(dir)
+    config = [integrity: [assertions: ~r/\bassert_raise\b/]]
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent, config: config)
+    assert text =~ "1 assertion lines removed and 0 added"
+  end
+end

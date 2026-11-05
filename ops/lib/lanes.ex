@@ -107,8 +107,10 @@ defmodule Ops.Lanes do
   graph from a sibling package's, else from the main checkout's when `root`
   is a linked worktree, by copy-on-write clone where the disk has it, so the
   packages and worktrees compile each shared dependency once. A source counts
-  only when its graph holds the same optional dependencies of that
-  dependency, which its build compiled against. A dependency a package's
+  only when it is finished, holding the `.app` a build writes last, and its
+  graph holds the same optional dependencies of that dependency, which its
+  build compiled against. A copy lands whole or not at all, and a package left
+  without one compiles its own. A dependency a package's
   `config/` configures, and a path dependency, is never seeded: a path
   dependency's optional modules follow the package that built it.
   """
@@ -134,7 +136,7 @@ defmodule Ops.Lanes do
           {:ok, deps} <- [File.ls(lib)],
           dep <- deps,
           graph[dep] == :hex,
-          File.dir?(Path.join([lib, dep, "ebin"])),
+          File.exists?(Path.join([lib, dep, "ebin", dep <> ".app"])),
           key = {dep, held(optional, dep, graph)},
           reduce: %{} do
         acc -> Map.put_new(acc, key, Path.join(lib, dep))
@@ -285,9 +287,22 @@ defmodule Ops.Lanes do
   end
 
   defp clone(source, target) do
+    partial =
+      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+
+    File.rm_rf!(partial)
+    with :ok <- copy(source, partial), do: File.rename(partial, target)
+    File.rm_rf!(partial)
+  end
+
+  defp copy(source, target) do
     case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      _ -> File.cp_r!(source, target)
+      {_, 0} ->
+        :ok
+
+      _ ->
+        File.rm_rf!(target)
+        with {:ok, _} <- File.cp_r(source, target), do: :ok
     end
   end
 

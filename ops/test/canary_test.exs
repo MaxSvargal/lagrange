@@ -164,7 +164,7 @@ defmodule Ops.CanaryTest do
        %{tmp_dir: tmp} do
     {lagrange, commit} = lagrange(tmp, %{})
 
-    assert {:warned, "fail fixture compile (lagrange " <> _} = Ops.Canary.report(lagrange)
+    assert {:warned, "fail fixture compile (lagrange " <> _} = Ops.Canary.report(lagrange, nil)
     assert_received {:mix_shell, :info, [report]}
     assert report =~ "canary: fail fixture compile (lagrange #{commit})"
     assert report =~ "marker"
@@ -176,7 +176,7 @@ defmodule Ops.CanaryTest do
   } do
     {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_precommit)
 
-    assert Ops.Canary.report(lagrange) ==
+    assert Ops.Canary.report(lagrange, nil) ==
              {:warned, "fail fixture precommit: openspec.ash.sync (lagrange #{commit})"}
   end
 
@@ -187,7 +187,7 @@ defmodule Ops.CanaryTest do
     commit = repo(lagrange, %{"ops/canary.exs" => canary, ".gitignore" => "/tmp/\n"})
 
     assert {:skipped, "skipped fixture fetch (lagrange " <> ^commit <> ")"} =
-             Ops.Canary.report(lagrange)
+             Ops.Canary.report(lagrange, nil)
 
     assert Ops.Canary.stamp(lagrange) == nil
   end

@@ -98,7 +98,7 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
 
   describe "cgroup scoping (T042) (015-FR-011)" do
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/group-flag-emitted-exactly-host"
-    test "the --group flag is emitted exactly when the host has cgroups", ctx do
+    test "the --group flag is emitted exactly when a cgroup base is usable", ctx do
       args =
         Launch.port_options("/bin/echo", ["hi"], with_storage([], ctx))
         |> Keyword.fetch!(:args)
@@ -107,8 +107,8 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
       # Hard-coding "no --group" would make this test a macOS-only assertion
       # that silently stops meaning anything on the Linux host where FR-011 is
       # actually enforceable -- which is the one place it matters.
-      assert "--group" in args == Launch.cgroups_available?(),
-             "--group must be present iff cgroups are available; " <>
+      assert "--group" in args == (Launch.cgroup_base() != nil),
+             "--group must be present iff the host delegates cgroup controllers; " <>
                "without it `cleanup_all_children()` is skipped (muontrap.c:1168-1171)"
     end
 
@@ -229,13 +229,19 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
   # Exact whole-command match, matching T038's anchoring: a loose pattern is
   # what makes a leak test report a leak that is not there.
   defp pids(duration) do
-    {out, _} = System.cmd("sh", ["-c", "pgrep -f '^/bin/sleep #{duration}$' || true"])
+    {out, _} = System.cmd("sh", ["-c", "pgrep -f '#{probe_pattern(duration)}' || true"])
     String.split(out, "\n", trim: true)
   end
 
   defp reap(duration) do
-    System.cmd("sh", ["-c", "pkill -f '^/bin/sleep #{duration}$' || true"])
+    System.cmd("sh", ["-c", "pkill -f '#{probe_pattern(duration)}' || true"])
     :ok
+  end
+
+  # A confined launch carries the file the kernel executes, and Debian's `/bin` is
+  # a link to `/usr/bin`, so the probe's argv there reads `/usr/bin/sleep`.
+  defp probe_pattern(duration) do
+    "^(/bin/sleep|#{Launch.resolve_command("/bin/sleep")}) #{duration}$"
   end
 
   defp unique_duration, do: @sleep_seconds + System.unique_integer([:positive])

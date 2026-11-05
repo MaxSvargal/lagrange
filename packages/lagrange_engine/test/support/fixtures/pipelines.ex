@@ -22,6 +22,7 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.Flows.PlainFive,
       Lagrange.Engine.Test.Flows.Act,
       Lagrange.Engine.Test.Flows.Branches,
+      Lagrange.Engine.Test.SettingsFlows.Approval,
       Lagrange.Engine.Test.Flows.Child,
       Lagrange.Engine.Test.Flows.Parent,
       Lagrange.Engine.Test.Flows.DetachedParent,
@@ -37,7 +38,11 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.AskFlows.Variants,
       Lagrange.Engine.Test.AskFlows.Jobs,
       Lagrange.Engine.Test.StartFlows.Reel,
-      Lagrange.Engine.Test.StartFlows.Clip
+      Lagrange.Engine.Test.StartFlows.Clip,
+      Lagrange.Engine.Test.DeadlineFlows.MonthClose,
+      Lagrange.Engine.Test.DeadlineFlows.NoMoment,
+      Lagrange.Engine.Test.BoundFlows.Park,
+      Lagrange.Engine.Test.BoundFlows.Fail
     ],
     retired: []
 end

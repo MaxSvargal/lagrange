@@ -15,7 +15,7 @@
 - At archive, each contract test becomes a row of `<root>/promoted.tsv`
   (`change<TAB>test<TAB>live`) naming the live test that grades its
   behaviour, and the change's `contract/` directory is deleted.
-- Key a test by its scenario id (`@tag scenario: "cap/FR-001/S1"`) or give
+- Key a test by its scenario id (`@tag scenario: "<cap>/FR-<n>/S<k>"`) or give
   the scenario a row in the `unlinked:` baseline.
 - Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
   `Gatehouse.OpenSpec.Roadmap.maintenance?/3` whether a draft is planned or

@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-574/S1
+    test: test/lagrange/engine/flow/entry_test.exs
+    app: lagrange_engine
+  - id: engine/FR-574/S2
+    test: test/lagrange/engine/api_signal_test.exs
+    app: lagrange_engine
+  - id: engine/FR-574/S3
+    test: test/lagrange/product/upgrade/engine_entry_test.exs
+    app: lagrange_kernel
+  - id: engine/FR-575/S1
+    test: test/lagrange/engine/domain_surface_test.exs
+    app: lagrange_engine
+  - id: engine/FR-575/S2
+    test: test/lagrange/engine/domain_surface_test.exs
+    app: lagrange_engine
+  - id: engine/FR-576/S1
+    test: test/lagrange/engine/flow/reactor_step_test.exs
+    app: lagrange_engine
+  - id: engine/FR-576/S2
+    test: test/lagrange/engine/flow/reactor_step_test.exs
+    app: lagrange_engine

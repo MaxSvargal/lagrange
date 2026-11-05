@@ -325,3 +325,5 @@ module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Text
+module Mix.Tasks.Lagrange.Maintain
+task lagrange.maintain
