@@ -160,13 +160,11 @@ packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	AxonnKit\.Extensions
 packages/lagrange_gen/test/lagrange_gen/extensions_test.exs	axonn_extensions	test fixture: a neutral name when the file is next touched
 packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form\.fields|AxonnKit\.Probe\.findings|AxonnKit\.Samples\.text|vendor/axonn_kit|axonn_kit|AxonnKit	test fixture: a neutral name when the file is next touched
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	Axonn\.Design\.Materializer|Axonn\.Design\.Backend\.Seed	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/priv/ansible/roles/drift/tasks/host.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
-packages/lagrange_host/priv/ansible/roles/platform/tasks/status_reader.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes; owner: port-the-products-to-the-standard-connection
+packages/lagrange_host/priv/ansible/roles/drift/tasks/host.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_host/priv/ansible/roles/platform/tasks/status_reader.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/molecule/names/prepare.yml	axonn\-drift\.service|axonn\-drift\.timer|axonn\-status|axonn\-as	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/molecule/names/verify.yml	/usr/local/bin/axonn\-|axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/drift/tasks/units.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/platform/tasks/status.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/roles/toolchain/tasks/as.yml	/usr/local/bin/axonn\-as	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/test/host_logs_test.exs	axonn\.service	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/host_products_molecule_test.exs	axonn	test fixture: a neutral name when the file is next touched
