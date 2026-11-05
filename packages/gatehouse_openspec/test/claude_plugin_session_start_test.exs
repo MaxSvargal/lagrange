@@ -1,8 +1,9 @@
 defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @moduledoc """
   The plugin's `SessionStart` hook prepares the checkout it opens in once per
-  `mix.lock`, in the gates' env (`testing/FR-1003`). The `mix` stub logs each
-  command's checkout, env and arguments.
+  `mix.lock`, in the gates' env, without holding the session
+  (`testing/FR-1003`). The `mix` stub logs each command's checkout, env and
+  arguments; `STUB_HOLD` holds `mix compile` until a line arrives.
   """
   use ExUnit.Case, async: true
 
@@ -25,6 +26,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     if [ "$1" = deps.get ]; then
       [ "${STUB_FAIL:-}" = deps.get ] && { echo 'could not reach hex.pm'; exit 1; }
       mkdir -p deps/dep_a
+    fi
+    if [ "$1" = compile ] && [ -n "${STUB_HOLD:-}" ]; then
+      # Opened read-write and bounded, so a hook that waits on compile ends.
+      exec 3<>"$STUB_HOLD"
+      read -t 30 -r _ <&3
     fi
     exit 0
     """)
@@ -71,6 +77,18 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(Path.join(checkout, "_build/gatehouse_prepared"), text)
   end
 
+  defp fifo!(path) do
+    {_, 0} = System.cmd("mkfifo", [path])
+    path
+  end
+
+  # A pipe opened read-write never blocks its opener, so neither call can hang the test.
+  defp send_line(fifo, line),
+    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; echo "$1" >&3), fifo, line])
+
+  defp receive_line(fifo),
+    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
+
   defp context(""), do: nil
   defp context(out), do: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
 
@@ -115,6 +133,26 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert [%{"hooks" => [entry]}] = hooks["SessionStart"]
     assert entry["command"] == "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/session-start.sh"
     assert entry["timeout"] == 300
+  end
+
+  test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
+       ctx do
+    hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
+
+    assert {out, 0} = session(ctx, ctx.worktree, env)
+
+    text = context(out)
+    assert text =~ ctx.worktree
+    assert text =~ "mix compile"
+    assert text =~ Path.join(ctx.worktree, "_build/gatehouse_prepare.log")
+    refute File.exists?(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+
+    # The stamp is a pipe, so the read below waits for the background step's write.
+    stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    send_line(hold, "go")
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 
   test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do

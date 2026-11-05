@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
-# the gates' env; the stamp _build/gatehouse_prepared holds the lock's hash
-# and the env once all three pass, and a matching stamp runs only
-# gatehouse.githooks. A failed step goes to the agent as context and never
-# blocks the session.
+# the gates' env in a background subshell logging to _build/; the stamp
+# _build/gatehouse_prepared holds the lock's hash and the env once all three
+# pass, and a matching stamp runs only gatehouse.githooks. The hook waits
+# GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
+# blocks the session: a failed or still-running step goes to the agent as
+# context.
 set -u
 
 dir=$(jq -r '.cwd // ""' <<<"$(cat)")
@@ -15,24 +17,44 @@ cd "$dir" || exit 0
 
 export MIX_ENV=${MIX_ENV:-test}
 stamp=_build/gatehouse_prepared
+log=_build/gatehouse_prepare.log
+step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
 want="$lock $MIX_ENV"
 
-failed() {
-  jq -n --arg text "gatehouse could not prepare $dir: \`mix $1\` failed. Run it there before \`mix precommit\`, which fails until it passes. Its output ends:
-$(tail -n 20 <<<"$2")" \
-    '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
+context() {
+  jq -n --arg text "$1" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
 }
 
-steps="deps.get compile gatehouse.githooks"
-[ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ] && steps=gatehouse.githooks
+failed() {
+  context "gatehouse could not prepare $dir: \`mix $1\` failed. Run it there before \`mix precommit\`, which fails until it passes. Its output ends:
+$(tail -n 20 <<<"$2")"
+}
 
-for step in $steps; do
-  if ! output=$(mix "$step" 2>&1); then
-    failed "$step" "$output"
-    exit 0
-  fi
-done
+if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
+  output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
+  exit 0
+fi
 
-[ "$steps" = gatehouse.githooks ] || { mkdir -p _build && echo "$want" >"$stamp"; }
+mkdir -p _build
+: >"$log"
+(
+  trap '' HUP
+  for step in deps.get compile gatehouse.githooks; do
+    echo "$step" >"$step_file"
+    echo "== mix $step" >>"$log"
+    mix "$step" >>"$log" 2>&1 || exit 1
+  done
+  echo "$want" >"$stamp"
+) </dev/null >/dev/null 2>&1 &
+pid=$!
+
+deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))
+while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+
+if kill -0 "$pid" 2>/dev/null; then
+  context "gatehouse is still preparing $dir: \`mix $(cat "$step_file")\` runs in the background, writing to $dir/$log. \`mix precommit\` waits on Mix's build lock until it ends; $dir/$stamp appears once every step has passed."
+elif ! wait "$pid"; then
+  failed "$(cat "$step_file")" "$(cat "$log")"
+fi
 exit 0

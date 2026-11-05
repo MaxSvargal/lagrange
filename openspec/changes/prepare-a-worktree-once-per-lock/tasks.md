@@ -3,7 +3,9 @@
 - [x] 1.1 Write `testing/FR-1003/S5`, `S6` and `S7` first in `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs`, reading the `mix` stub's log, which also records `MIX_ENV`. S5 and S7 are red on `main`, where every step runs with no env. Then add the stamp and the test env to `session-start.sh`. Verify S1, S2, S5, S6 and S7. Oracle: a stamp written before the steps pass makes S2's next session skip `deps.get`, so S2 opens a second session after the failure and expects `deps.get` in the log again.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- wrote the stamp before the steps ran
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "testing/FR-1003/S2 a failed deps.get starts the session and names it"
-- [ ] 1.2 Write `testing/FR-1003/S4` with a stub `mix compile` that sleeps past a wait shortened by `GATEHOUSE_PREPARE_WAIT` for the test, red on `main`. Then add the background subshell, the log and the named step. Verify S4. Oracle: a hook that kills the background step when it stops waiting passes the context check and leaves no stamp, so S4 waits for the stamp.
+- [x] 1.2 Write `testing/FR-1003/S4` with a stub `mix compile` that sleeps past a wait shortened by `GATEHOUSE_PREPARE_WAIT` for the test, red on `main`. Then add the background subshell, the log and the named step. Verify S4. Oracle: a hook that kills the background step when it stops waiting passes the context check and leaves no stamp, so S4 waits for the stamp.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- killed the background step and its children (`pkill -P "$pid"; kill "$pid"`) when the wait ended
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it"
 
 ## 2. Lane worktrees
 
