@@ -7,10 +7,15 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `Gatehouse.OpenSpec.Approve` does (`verification/FR-1008`). A change that
   fails is named with its reason and stays as it was; the others are
   approved. It refuses to run when `GATEHOUSE_ACTOR` is `agent` or
-  `runner`.
+  `runner`. `--by orchestrator` marks an approval the orchestrator makes
+  without asking the person, and leaves to the person, naming the reason,
+  a change that edits the principles or the OpenSpec settings, a
+  `critical` change, and a proposed contract naming a resource or app its
+  proposal does not.
 
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
+      mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
   """
   use Mix.Task
 
@@ -18,7 +23,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, names} = OptionParser.parse!(argv, strict: [commit: :boolean])
+    {opts, names} = OptionParser.parse!(argv, strict: [commit: :boolean, by: :string])
 
     actor = Gatehouse.Actor.current()
 
@@ -27,8 +32,15 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
     if names == [], do: Mix.raise("openspec approve: name the changes to approve")
 
+    by =
+      case opts[:by] || "person" do
+        "person" -> :person
+        "orchestrator" -> :orchestrator
+        other -> Mix.raise("openspec approve: --by is person or orchestrator, not #{other}")
+      end
+
     case Approve.approve(Gatehouse.Config.root(), names,
-           by: :person,
+           by: by,
            actor: actor,
            commit: opts[:commit] || false
          ) do

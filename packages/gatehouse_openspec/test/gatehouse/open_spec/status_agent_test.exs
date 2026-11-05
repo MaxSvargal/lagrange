@@ -56,7 +56,7 @@ defmodule Gatehouse.OpenSpec.StatusAgentTest do
 
   defp status_task(root, actor) do
     run =
-      ~s|Application.put_env(:gatehouse, :root, System.fetch_env!("FIXTURE_ROOT")); | <>
+      ~s|File.cd!(System.fetch_env!("FIXTURE_ROOT")); | <>
         ~s|Mix.Task.run("gatehouse.openspec.status", [])|
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],

@@ -8,7 +8,9 @@ defmodule Gatehouse.OpenSpec.Approve do
   rest are approved. With `commit: true` the run is one commit whose
   trailers name who approved, under which rule, and the person.
 
-  `by:` says who approves: `:person` (by name), or `{:rule, rule}` for
+  `by:` says who approves: `:person` (by name), `:orchestrator`, which
+  leaves to the person what `Gatehouse.OpenSpec.Escalation` names, or
+  `{:rule, rule}` for
   the runner landing a plan under a person's written rule
   (`coding-loop/FR-027`), which also takes `person:`, the person whose
   approval the plan carries. An `:agent` actor is always refused, and a
@@ -25,9 +27,9 @@ defmodule Gatehouse.OpenSpec.Approve do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Metadata, ProposedContract, Status, Tree, Validity}
+  alias Gatehouse.OpenSpec.{Escalation, Metadata, ProposedContract, Status, Tree, Validity}
 
-  @type by :: :person | {:rule, String.t()}
+  @type by :: :person | :orchestrator | {:rule, String.t()}
   @type result :: %{
           approved: [String.t()],
           refused: [{String.t(), String.t()}],
@@ -50,7 +52,7 @@ defmodule Gatehouse.OpenSpec.Approve do
       {approved, refused} =
         names
         |> Enum.uniq()
-        |> Enum.map(&{&1, refusal(root, settings, changes[&1], rows[&1], &1)})
+        |> Enum.map(&{&1, refusal(root, settings, by, changes[&1], rows[&1], &1)})
         |> Enum.split_with(fn {_name, reason} -> reason == nil end)
 
       approved = for {name, nil} <- approved, do: changes[name]
@@ -73,11 +75,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp allowed(:runner, _by),
     do: {:error, "GATEHOUSE_ACTOR is runner: the runner approves only by a person's written rule"}
 
-  defp allowed(_actor, by) when by == :person, do: :ok
+  defp allowed(_actor, by) when by in [:person, :orchestrator], do: :ok
   defp allowed(_actor, {:rule, rule}) when is_binary(rule) and rule != "", do: :ok
 
   defp allowed(_actor, by),
-    do: {:error, "#{inspect(by)} is not :person or {:rule, rule}"}
+    do: {:error, "#{inspect(by)} is not :person, :orchestrator or {:rule, rule}"}
 
   defp person(_root, {:rule, rule}, nil),
     do:
@@ -99,9 +101,9 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp refusal(_root, _settings, nil, _row, name), do: "no open change named #{name}"
+  defp refusal(_root, _settings, _by, nil, _row, name), do: "no open change named #{name}"
 
-  defp refusal(root, settings, change, row, _name) do
+  defp refusal(root, settings, by, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
 
     cond do
@@ -113,8 +115,11 @@ defmodule Gatehouse.OpenSpec.Approve do
 
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
-          :ok -> proposed_refusal(root, settings, change)
-          {:error, reason} -> "openspec validate --strict: " <> reason
+          :ok ->
+            proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
+
+          {:error, reason} ->
+            "openspec validate --strict: " <> reason
         end
     end
   end
@@ -125,6 +130,15 @@ defmodule Gatehouse.OpenSpec.Approve do
       findings -> "proposed contract: " <> Enum.map_join(findings, "; ", & &1.message)
     end
   end
+
+  defp escalation(root, settings, :orchestrator, change) do
+    case Escalation.reasons(root, settings, change) do
+      [] -> nil
+      reasons -> "the person's to decide: it " <> Enum.join(reasons, "; it ")
+    end
+  end
+
+  defp escalation(_root, _settings, _by, _change), do: nil
 
   defp write(root, settings, change) do
     status =
@@ -173,6 +187,13 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp trailers(:person, person),
     do: [{"Approved-By", "person"}, {"Approval-Rule", "by-name"}, {"Person", person}]
+
+  defp trailers(:orchestrator, person),
+    do: [
+      {"Approved-By", "orchestrator"},
+      {"Approval-Rule", "outside-the-escalation-list"},
+      {"Person", person}
+    ]
 
   defp trailers({:rule, rule}, person),
     do: [{"Approved-By", "runner"}, {"Approval-Rule", rule}, {"Person", person}]

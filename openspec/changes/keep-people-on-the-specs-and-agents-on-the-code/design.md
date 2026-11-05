@@ -189,8 +189,22 @@ approval of intent stays with a person.
   pass `Gatehouse.OpenSpec.ProposedContract`; a failing change is named
   and left. `--commit` stages the approved change folders whole, so what
   was validated is what is committed.
-- `--by orchestrator` (task 1.4) is not accepted yet, so no orchestrator
-  path exists without its refusals.
+- `--by orchestrator` (task 1.4) is `by: :orchestrator`, and
+  `Gatehouse.OpenSpec.Escalation` reads the escalation list from the
+  change's files only: a patch target or a `tasks.md` line naming a
+  `principles.md`; a patch to `.gatehouse.exs` or `openspec/config.yaml`,
+  or a task line naming `openspec/config.yaml` or a backticked
+  `openspec:` key;
+  `blast_radius: critical`; a proposed contract resource whose module, or
+  whose last segment in backticks, the proposal does not name, and a
+  scenario app the proposal does not name as a word. The design and the
+  proposal are not scanned, since they discuss the principles without
+  editing them. Each test errs toward the person: a task that only reads
+  the principles is still refused. A refused change is named with every
+  reason, after the validity and proposed contract checks. The trailers
+  read `Approved-By: orchestrator`, `Approval-Rule:
+  outside-the-escalation-list` and `Person:` from git config, the person
+  the orchestrator acts for. The runner may not use it.
 - The agent rule of the status check compares each approved change with
   its status at the fork from the base (`Gatehouse.Base.fork/2`); a base
   HEAD shares no commit with finds nothing rather than failing every run.
