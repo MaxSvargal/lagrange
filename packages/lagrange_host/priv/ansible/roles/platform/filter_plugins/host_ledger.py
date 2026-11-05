@@ -27,17 +27,25 @@ def _numbers(row, keys):
     return ", ".join(parts)
 
 
-def lagrange_host_ledger_adopt(ledger, allocation, host, subuid, path):
+def lagrange_host_ledger_adopt(ledger, allocation, host, subuid, removed, path):
     """Why the ledger held here cannot become this allocation's, or an empty text.
 
     A host-form ledger must name this host and hold each tenant at its declared index. An
     owner-form ledger is adopted when every row it holds, and every tenant's line in
-    /etc/subuid, has the numbers that tenant's index allocates.
+    /etc/subuid, has the numbers that tenant's index allocates. A held tenant the declaration
+    drops must be retired through lagrange_products_removed, or its row would vanish while it serves.
     """
     if "tenants" in ledger and ledger["host"] != host:
         return f"{path} names the host {ledger['host']}, and this declaration is {host}: check the address"
 
     held = ledger.get("tenants", ledger.get("products", {}))
+    dropped = sorted(set(held) - {row["name"] for row in allocation} - set(removed))
+    if dropped:
+        name = dropped[0]
+        return (
+            f"{name} has a row in {path}, and this declaration does not list it: declare {name} again, "
+            f"or retire it by adding {name} to lagrange_products_removed"
+        )
     lines = _subids(subuid)
     for row in allocation:
         name = row["name"]

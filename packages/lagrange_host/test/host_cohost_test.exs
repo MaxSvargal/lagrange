@@ -352,6 +352,37 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-228/S3" do
+    @describetag scenario: "deployment/FR-228/S3"
+
+    @shop_alone Enum.filter(@tenants, &(&1["name"] == "shop"))
+
+    @tag subject: "deployment/FR-228/S3"
+    test "a held tenant the declaration drops without retiring it is named", %{tmp_dir: root} do
+      vars = host(root, %{"lagrange_host_allocation" => allocation(@shop_alone)})
+      out = refused(root, vars, ledger: @owner_form)
+
+      assert out =~ "demo has a row in #{root}/host.json, and this declaration does not list it"
+      assert out =~ "declare demo again, or retire it by adding demo to lagrange_products_removed"
+      assert JSON.decode!(ledger(root)) == @owner_form
+    end
+
+    @tag subject: "deployment/FR-228/S3"
+    test "a retired tenant's row goes and the other keeps its numbers", %{tmp_dir: root} do
+      vars =
+        host(root, %{
+          "lagrange_product" => "shop",
+          "lagrange_host_allocation" => allocation(@shop_alone),
+          "lagrange_products_removed" => ["demo"]
+        })
+
+      tasks = ledger_tasks(root) ++ [writer()]
+      passed(root, vars, ledger: host_form(), tasks: tasks, env: with_filters(root))
+
+      assert JSON.decode!(ledger(root))["tenants"] == Map.take(host_form()["tenants"], ["shop"])
+    end
+  end
+
   describe "deployment/FR-202/S2" do
     @describetag scenario: "deployment/FR-202/S2"
 

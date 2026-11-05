@@ -56,6 +56,7 @@
     lagrange_host_ledger_moved: >-
       {{ lagrange_host_ledger_held | lagrange_host_ledger_adopt(
            lagrange_host_allocation, lagrange_host_name,
-           lagrange_host_subuid_read.content | default('') | b64decode, lagrange_host_ledger) }}
+           lagrange_host_subuid_read.content | default('') | b64decode,
+           lagrange_products_removed, lagrange_host_ledger) }}
   ignore_errors: false
   when: lagrange_host_allocation is defined
