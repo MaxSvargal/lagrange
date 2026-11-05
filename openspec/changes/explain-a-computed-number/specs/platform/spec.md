@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `platform/FR-131` — an explained value returns the rows it was computed from
+### Requirement: `platform/FR-213` — an explained value returns the rows it was computed from
 
 A resource's aggregate or calculation SHALL be able to declare `explain`.
 For an aggregate the source rows SHALL be the rows of the aggregate's
@@ -11,7 +11,7 @@ scoped to the record, which the caller reads with its own actor and tenant
 and with the attributes it chooses to load; building it SHALL read
 nothing.
 
-#### Scenario: a balance explains itself as its movements {#platform/FR-131/S1}
+#### Scenario: a balance explains itself as its movements {#platform/FR-213/S1}
 - **GIVEN** an item with an aggregate `balance` summing `quantity` over its movements where `posted == true`, declared with `explain`
 - **WHEN** the explanation query of one item's balance is read
 - **THEN** the posted movements of that item are returned, and no unposted movement and no other item's movement is

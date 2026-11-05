@@ -7,7 +7,7 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-131/S1
+  - id: platform/FR-213/S1
     test: test/lagrange/resource/explain_test.exs
     app: lagrange_resource
   - id: platform/FR-111/S1

@@ -71,7 +71,7 @@ A step not listed is in an earlier table, run whole.
 | `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
 | `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
 | `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |
-| `canary` | the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`) | whole | `compile` |  | edit the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first |
+| `canary` | the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`) | whole | `compile` |  | edit the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first |
 
 `mix openspec.check`:
 

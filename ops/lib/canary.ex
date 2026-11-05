@@ -66,7 +66,7 @@ defmodule Ops.Canary do
   @doc """
   The prepush report: every product's line, then the step's outcome. A failed
   product is `{:warned, lines}`, naming each package the pushed range changed
-  with no Breaking entry in its CHANGELOG (`testing/FR-1027`); else an
+  with no Breaking entry in its CHANGELOG (`testing/FR-1044`); else an
   unfetched one is `{:skipped, lines}`; `LAGRANGE_CANARY=0` skips it. It fails the gate only with `removed/2`'s
   refusal, which runs first and under `LAGRANGE_CANARY=0` too.
   """
@@ -109,7 +109,7 @@ defmodule Ops.Canary do
 
   @doc """
   Refuses a pushed range that removes a package a product still names
-  (`testing/FR-1026`). The range runs from the merge base of `@{push}`, else
+  (`testing/FR-1043`). The range runs from the merge base of `@{push}`, else
   `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that
   no other package holds. Each product is fetched into `dir` and its tracked
   `mix.exs` files outside `test`, `priv` and `deps` are read as code, never
@@ -174,7 +174,7 @@ defmodule Ops.Canary do
   defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
 
   # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
-  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1027`).
+  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1044`).
   defp missing_breaking(root) do
     with base when is_binary(base) <- base(root),
          {out, 0} <-

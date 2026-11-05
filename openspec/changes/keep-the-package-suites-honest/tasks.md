@@ -5,7 +5,7 @@
 
 ## 2. Warnings in tests
 
-- [ ] 2.1 Write `test/gates/test_warnings_test.exs` first on a fixture package with an unused default, red on `main`. Then pass `--warnings-as-errors` in the gate's test lanes (`Ops.Lanes`, `Ops.PackageTests`) and drop the unused default at `packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs:43`. Verify `testing/FR-1025/S1` and `S2`. Oracle: adding the flag to `compile` only passes S2 and fails S1, because `mix compile` never compiles test files.
+- [ ] 2.1 Write `test/gates/test_warnings_test.exs` first on a fixture package with an unused default, red on `main`. Then pass `--warnings-as-errors` in the gate's test lanes (`Ops.Lanes`, `Ops.PackageTests`) and drop the unused default at `packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs:43`. Verify `testing/FR-1046/S1` and `S2`. Oracle: adding the flag to `compile` only passes S2 and fails S1, because `mix compile` never compiles test files.
 
 ## 3. Identity options
 

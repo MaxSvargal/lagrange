@@ -65,7 +65,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1025`.
+- `testing`: adds `testing/FR-1046`.
 - `engine`: adds `engine/FR-573`.
 
 ## Impact

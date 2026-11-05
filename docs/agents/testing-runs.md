@@ -68,7 +68,7 @@ endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
 **A lane worktree's `deps/` comes from the gates' preparation**
-(`testing/FR-1028`): before a package lane runs in a linked worktree,
+(`testing/FR-1045`): before a package lane runs in a linked worktree,
 `Ops.Lanes.prepare/2` clones each dependency the worktree lacks from the
 main checkout, runs `mix deps.get` and writes `_build/gatehouse_prepared`;
 a stamp that matches `mix.lock` fetches nothing. Do not copy `deps/` by

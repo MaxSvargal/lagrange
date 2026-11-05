@@ -1,5 +1,5 @@
 defmodule Ops.CanaryTest do
-  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1027`)."
+  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1044`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -139,7 +139,7 @@ defmodule Ops.CanaryTest do
     lagrange
   end
 
-  @tag scenario: "testing/FR-1027/S1"
+  @tag scenario: "testing/FR-1044/S1"
   test "a failing product names a changed package whose CHANGELOG gained no Breaking line",
        %{tmp_dir: tmp} do
     lagrange = breaking_range(tmp, "### Changes", "- `G.g/0` now returns 1.")
@@ -149,7 +149,7 @@ defmodule Ops.CanaryTest do
     assert warning =~ "no Breaking entry: gatehouse_openspec"
   end
 
-  @tag scenario: "testing/FR-1027/S2"
+  @tag scenario: "testing/FR-1044/S2"
   test "a failing product with the Breaking entry present is reported as before",
        %{tmp_dir: tmp} do
     lagrange = breaking_range(tmp, "### Breaking", "- `G.g/0` now returns 1.")

@@ -1,8 +1,8 @@
 ## 1. Budget and quiet output
 
-- [ ] 1.1 Write `packages/gatehouse/test/gatehouse/gates_budget_test.exs` first for `testing/FR-1029/S1` and `S2`. Verify red.
+- [ ] 1.1 Write `packages/gatehouse/test/gatehouse/gates_budget_test.exs` first for `testing/FR-1047/S1` and `S2`. Verify red.
 - [ ] 1.2 Add `budget:` to the gate configuration and the count to `mix gates.check` by D1. The budget is today's step count, plus the steps open in lanes (`pubsub_check` and `signal_listeners` from `route-effects-by-commit-point`, `readonly` and `test_integrity` from `grade-what-an-agent-changed`), plus a stated headroom; record the sum in `design.md` D1. Verify 1.1.
-- [ ] 1.3 Write `test/gatehouse/quiet_output_test.exs` for `testing/FR-1030/S1`, `S2` and `S3` first. Verify red: S1's output holds the finding.
+- [ ] 1.3 Write `test/gatehouse/quiet_output_test.exs` for `testing/FR-1048/S1`, `S2` and `S3` first. Verify red: S1's output holds the finding.
 - [ ] 1.4 Print only changes by D3 and write the full log per step. Verify 1.3 and record a passing precommit's output bytes as `MEASURED`. Oracle: printing nothing for every `warned` step passes S1 and must still fail S2, so S2 asserts the format failure is printed; S3 checks that `--json` still prints every finding.
 
 ## 2. Fold steps

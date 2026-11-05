@@ -104,7 +104,7 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`)",
+          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,

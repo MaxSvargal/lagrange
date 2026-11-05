@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1029/S1
+  - id: testing/FR-1047/S1
     test: test/gatehouse/gates_budget_test.exs
     app: gatehouse
-  - id: testing/FR-1029/S2
+  - id: testing/FR-1047/S2
     test: test/gatehouse/gates_budget_test.exs
     app: gatehouse
-  - id: testing/FR-1030/S1
+  - id: testing/FR-1048/S1
     test: test/gatehouse/quiet_output_test.exs
     app: gatehouse
-  - id: testing/FR-1030/S2
+  - id: testing/FR-1048/S2
     test: test/gatehouse/quiet_output_test.exs
     app: gatehouse
   - id: testing/FR-1031/S1

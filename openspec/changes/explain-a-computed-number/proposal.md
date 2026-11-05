@@ -51,7 +51,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-131` (an explained value returns the
+- `platform`: adds `platform/FR-213` (an explained value returns the
   query of its source rows) and `platform/FR-111` (hidden rows are
   counted, never shown).
 - `testing`: adds `testing/FR-1014` (the rows add up to the value).

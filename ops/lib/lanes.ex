@@ -35,7 +35,7 @@ defmodule Ops.Lanes do
 
   @doc """
   Brings a linked worktree's `deps/` to its `mix.lock` once per lock
-  (`testing/FR-1028`): clones each dependency directory the worktree lacks
+  (`testing/FR-1045`): clones each dependency directory the worktree lacks
   from the main checkout, copy-on-write where the disk has it, then runs
   `mix deps.get` in the gates' env, which fetches what is missing and
   replaces what does not match the lock. It writes the stamp of

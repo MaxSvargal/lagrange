@@ -66,7 +66,7 @@ saves fetches; it never decides what is right.
 
 - `testing/FR-1003/S5` and `S7` read the stub's command log, so a hook
   that runs an extra step or env fails.
-- `testing/FR-1028/S1` runs a real `mix deps.get` against a fixture
+- `testing/FR-1045/S1` runs a real `mix deps.get` against a fixture
   worktree whose lock names `elixir_make`.
 - `docs/agents/testing-runs.md` drops the hand-copy recipe, so no page
   tells an agent to copy `deps/`.

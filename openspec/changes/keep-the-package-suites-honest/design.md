@@ -50,7 +50,7 @@ any read of `conversation` or `capacity` options through
 
 ## Enforcement
 
-- The test lanes fail on a warning in a test file (`testing/FR-1025`).
+- The test lanes fail on a warning in a test file (`testing/FR-1046`).
 - The source rule fails the gate on a bypassing read
   (`engine/FR-573/S2`).
 - Each flake fix carries the failing seed and the repeat run in its
