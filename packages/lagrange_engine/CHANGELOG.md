@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A settings write with an unknown key, a value of the wrong type or a choice outside its values is refused with one error on `values` per key, its `path` the key, and inserts nothing (`engine/FR-552`).
 - `Lagrange.Engine.write_flow_settings/3` writes a tenant's next settings row for a flow, its values cast through the flow's `settings` schema and authorized by the flow's `policy` check; `current_flow_settings/2` and `flow_settings_history/2` read them (`engine/FR-552`).
 - `Profiles.Changes.Version` numbers a multitenant row under the write's tenant (`engine/FR-552`).
 - A flow's `settings` section declares the typed keys (`setting`, an Ash type with a default) and choices (`choice`, its values and a default) a tenant may set, and the `policy` check its row is written through; a choice without a default among its values fails compilation naming the flow and the choice (`engine/FR-552`).
