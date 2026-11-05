@@ -24,6 +24,11 @@ and behaviours, and the engine that runs them.
 - A model option (`subjects`, `grants`, `sections`, ...) is declared in the
   `model` section's `role_options` under its concern (`tools:`,
   `escalation:`, `prompt:`, `watch:`), never flat and never on the role.
+- A spent verification bound fails the run `:verification_exhausted`.
+  Declare `on_bound(:park)` when a person should decide instead: the run
+  waits on the engine's `:bound_spent` gate with the last verdict, and
+  `:try_again` reruns the step with a fresh bound. Never catch the failure
+  and start a new run: it loses the step's session and the verdict.
 - Hook modules must not read the pipeline at compile time: the verifiers
   load them.
 - Never delete a role, stage or artifact type that runs have recorded:

@@ -130,3 +130,5 @@ flow_month_close	close
 flow_month_close	remind
 flow_no_moment	settlement
 flow_no_moment	nudge
+bound_park	park_tries
+bound_fail	fail_tries

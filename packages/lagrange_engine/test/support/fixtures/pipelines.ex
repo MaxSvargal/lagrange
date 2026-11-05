@@ -39,7 +39,9 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.StartFlows.Reel,
       Lagrange.Engine.Test.StartFlows.Clip,
       Lagrange.Engine.Test.DeadlineFlows.MonthClose,
-      Lagrange.Engine.Test.DeadlineFlows.NoMoment
+      Lagrange.Engine.Test.DeadlineFlows.NoMoment,
+      Lagrange.Engine.Test.BoundFlows.Park,
+      Lagrange.Engine.Test.BoundFlows.Fail
     ],
     retired: []
 end

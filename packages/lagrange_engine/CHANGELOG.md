@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A flow declaring `on_bound(:park)` waits on the engine's `:bound_spent` gate when a step spends its verification bound, in place of failing `:verification_exhausted`; the gate carries the last verdict, does not expire, and `:try_again` reruns the step with a fresh bound (`engine/FR-561`).
 - A run emits its end signal from `Lagrange.Engine.Signals` in the transaction of `complete`, `fail`, `strand`, `cancel`, `reroute` or `expire`, under the run's tenant; an expiry after a gate's expiry emits from the run's own `expire`, and a listener's failure fails the move (`engine/FR-559`).
 - `Lagrange.Engine.Signals` declares `run_completed`, `run_failed`, `run_cancelled` and `run_expired`, each carrying `run_id`, `pipeline`, `step`, `subject_resource`, `subject_id`, `outcome` and `tenant_id` (`engine/FR-559`).
 - `deadline` on a `wait` and on a job step takes `{module, function}`, called once as `(state, context)` when the wait or step begins; its `DateTime` is stored as the stage's `deadline_at`, and any other answer fails the step with `{:deadline_not_a_moment, {module, function}}` (`engine/FR-558`).

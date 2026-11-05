@@ -393,6 +393,7 @@ dsl Lagrange.Engine.Pipeline.Dsl.Extension option gates.gate.shared?
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.capacity
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.conversation
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.default_run_kind
+dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.on_bound
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option identity.pipeline_name
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.invariants
 dsl Lagrange.Engine.Pipeline.Dsl.Extension option lifecycle.module
