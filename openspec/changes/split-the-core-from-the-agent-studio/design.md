@@ -49,6 +49,24 @@ diff is mechanical. Keeping `LagrangeWeb.Shell.*` in a second package was
 rejected: two packages defining one namespace is the confusion the gate
 exists to stop.
 
+### D4a. The live agent feed moves with the studio
+
+`LagrangeAdminWeb.AtlasLive.Feed` is the GenServer behind `/agents/live`
+(`admin-console/FR-027`); a product starts it as a child (Axonn's admin
+application does). It reads the engine's live work, so it is a studio
+module: it moves to `LagrangeStudio.AtlasLive.Feed` with `atlas_live/`,
+and the upgrader's rename step rewrites the child in the product's
+application. A product without the studio starts no feed.
+
+### D4b. A `studio` capability
+
+The studio gets its own capability, `studio`, with `studio/FR-001`
+stating that it is one package a product adds or leaves out. The
+config rule "name affected capabilities from openspec/specs/" is kept
+in spirit: the capability is new because the package is new, as
+`coding-loop` was for the loop. `generate-a-product-that-boots-from-its-declaration`
+reads it to decide whether a generated product lists the studio.
+
 ### D5. Agent pages register like a product's page
 
 `lagrange_admin_kit` already takes pages from a product through its page
@@ -74,6 +92,8 @@ pages the same way, so the admin kit needs no studio-specific code.
 - `platform/FR-142` is a fixture product test: it compiles a product that
   lists only web_kit and asserts no engine, billing or storage beam is in
   its build.
+- `studio/FR-001` is a pair of fixture products, with and without the
+  studio, in the studio's suite.
 - `platform/FR-143` is the `layers` gate with `lagrange_studio` placed
   above the core in `ops/layers.exs`; a core file naming a studio module
   fails it.
@@ -91,7 +111,10 @@ pages the same way, so the admin kit needs no studio-specific code.
 
 ## Migration Plan
 
-Create the package, move modules by the D2 list, run the upgrader on
+This change lands after `remove-confusing-names` (the namespace gate
+D4 leans on) and `point-every-package-edge-downward` (which settles the
+package edges the studio sits above), in that order. Create the
+package, move modules by the D2 list, run the upgrader on
 Reelsberry then Axonn, and drop the web kit's runtime engine edge last.
 Rollback is the revert of the move commit; no data moves.
 

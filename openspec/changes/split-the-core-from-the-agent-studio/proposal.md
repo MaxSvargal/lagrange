@@ -37,8 +37,9 @@ single-consumer code does not belong on the core path.
 
 - **A new package, `lagrange_studio`,** above the core. It holds the chat
   shell (composer, transcript, rail, plan, wording, run feed and the
-  rest of `LagrangeWeb.Shell` that names the engine) and the admin
-  kit's agent pages, under `LagrangeStudio.*`. **BREAKING** for Axonn,
+  rest of `LagrangeWeb.Shell` that names the engine), the admin kit's
+  agent pages and the live agent feed `LagrangeAdminWeb.AtlasLive.Feed`
+  (a supervision child Axonn starts), under `LagrangeStudio.*`. **BREAKING** for Axonn,
   with an upgrader that rewrites each moved name.
 - **`lagrange_web_kit` keeps sign-in, organizations, the shell's router
   and core components, `LagrangeWeb.Screen`, plugs and live hooks,** and
@@ -78,7 +79,10 @@ single-consumer code does not belong on the core path.
 
 ### New Capabilities
 
-None.
+- `studio`: `studio/FR-001`, the studio as one package a product adds or
+  leaves out. `generate-a-product-that-boots-from-its-declaration`
+  reads this capability to decide whether a generated product carries
+  the studio.
 
 ### Modified Capabilities
 
@@ -88,10 +92,12 @@ None.
 
 - `packages/lagrange_web_kit`: `lib/lagrange_web/shell/**` minus router,
   core components and layout; `mix.exs` deps.
-- `packages/lagrange_admin_kit`: agent pages leave `live/`.
+- `packages/lagrange_admin_kit`: agent pages and `atlas_live/` (with
+  `AtlasLive.Feed`) leave `live/`.
 - `packages/lagrange_test_kit_web`: the engine edge and studio journeys.
 - New `packages/lagrange_studio`, `ops/layers.exs`, `ops/contexts.exs`,
   `docs/agents/codemap.md` (generated).
 - `Lagrange.Product.Upgrade`: one step listing the moved names.
-- Axonn: about 55 `LagrangeWeb.Shell.*` names and its agent admin pages,
-  rewritten by the upgrader. Reelsberry: one config key.
+- Axonn: about 55 `LagrangeWeb.Shell.*` names, its agent admin pages
+  and the `AtlasLive.Feed` child in its admin application, rewritten by
+  the upgrader. Reelsberry: one config key.
