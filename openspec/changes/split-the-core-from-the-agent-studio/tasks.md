@@ -1,19 +1,27 @@
 ## 1. Measure and list
 
 - [ ] 1.1 Write `packages/lagrange_web_kit/test/lagrange_web/core_only_fixture_test.exs` first: it builds a fixture product that lists only `lagrange_web_kit` and asserts `platform/FR-142/S1`. It is red on `main` because the build holds `Lagrange.Engine` beams. Record the closure (143,722 lines) and the fixture's compile time as `MEASURED` in `docs/agents/measurements.md`. Verify the test fails for that reason only.
-- [ ] 1.2 Print the D2 move list from `Gatehouse.Graph` references: each web_kit and admin_kit module that names `Lagrange.Engine`, `Lagrange.Billing` or `Lagrange.Storage`, or is named only by such modules. Save it in this change as `moves.tsv` and verify that every one of the 15 engine-naming shell files is on it and `Shell.Router` is not.
+- [ ] 1.2 Print the move list by D2 from `Gatehouse.Graph` references: each web_kit, admin_kit and test_kit_web module and each `priv` file the placement table moves, with its consumers, destination (Axonn's repository or `lagrange_engine_admin`), line count and, for a module that stays, its reason (`second-consumer`, `core`). Add the hosting row of D7 with status `review 2027-02-05`. Commit it as `ops/moved.tsv`. Verify that every one of the 15 engine-naming shell files is on it, that `Shell.Router` and `Shell.CapabilityTier` are not, that no `lagrange_engine` module is, and that every row of the placement table in design.md agrees with the list; correct the table where it does not.
+- [ ] 1.3 Write the REMOVED deltas of D4b into this change: for each capability, each requirement whose holding tests in `openspec/specs/obligations.lock` all move to Axonn. Verify `openspec validate split-the-core-from-the-agent-studio --strict` and that no REMOVED requirement keeps a holding test on the stay side.
 
-## 2. Move
+## 2. Inside Lagrange
 
-- [ ] 2.1 Create `packages/lagrange_studio` with `mix.exs`, a layer above the core in `ops/layers.exs` and a `contexts.exs` entry, and write `test/gates/studio_layer_test.exs` first for `platform/FR-143/S1` and `S2`. Verify both pass and a fixture web_kit file naming `LagrangeStudio.X` fails the `layers` gate. Oracle: placing the studio at the web kit's rank passes S2 and fails S1 silently, so S1 asserts the failure names the file.
-- [ ] 2.2 Move the listed shell modules to `LagrangeStudio.*` with their tests and journeys, and add one upgrader step listing every old and new name. Verify `mix test` in both packages and the upgrader's dry run on a copy of Axonn naming each moved name.
-- [ ] 2.3 Write the studio's fixture-product test for `studio/FR-001/S1` and `S2` first. Move the agent pages and `atlas_live/` with `AtlasLive.Feed` from `lagrange_admin_kit/lib/lagrange_admin_web/live/` to the studio, add the feed's rename to the upgrader step, and register the pages through the admin kit's page declaration. Verify `studio/FR-001`. Verify the admin kit's suite and the studio's page tests, and that the admin kit no longer names `Lagrange.Engine.Roles` or `Lagrange.Engine.Profiles`.
-- [ ] 2.4 Make `lagrange_billing` and `lagrange_storage` optional in the web kit by D3 and drop the runtime engine edges of `lagrange_web_kit` and `lagrange_test_kit_web`. Verify 1.1 passes, and `platform/FR-142/S2`. Oracle: guarding the controller but not its route passes S1's compile and fails its request with a missing module, so S1 requests the sign-in page.
+- [ ] 2.1 Write `test/gates/moved_test.exs` first for `platform/FR-143/S1` and `S2`, then the check over `ops/moved.tsv`. Verify both pass and a fixture web_kit file defining a listed module fails naming the file, the module and Axonn. Oracle: a check that reads module names without the destination column passes S1's failure but names no product, so S1 asserts the product.
+- [ ] 2.2 Make `lagrange_billing` and `lagrange_storage` optional in the web kit by D3. Verify `platform/FR-142/S2`. Oracle: guarding the controller but not its route passes the compile and fails the request with a missing module, so S2 requests the route.
+- [ ] 2.3 Write the fixture-product test for `admin-console/FR-063/S1` and `S2` first. Create `packages/lagrange_engine_admin` by D4a with its layer in `ops/layers.exs` and a `contexts.exs` entry, move the agent pages and `atlas_live/` with `AtlasLive.Feed` into it as `LagrangeEngineAdmin.*`, register the pages through the admin kit's page declaration (D5), return the feed from its extension's children, and drop the admin kit's runtime engine edge. Verify `admin-console/FR-063`, the admin kit's suite, and that the admin kit names no `Lagrange.Engine` module.
+- [ ] 2.4 Remove the Russian example sentences from `packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md` by D6a, keeping its English examples. Verify the engine's prompt tests and that no file under `packages/lagrange_engine/lib` holds Cyrillic.
+- [ ] 2.5 Add one upgrader step by D4 listing every moved name from `ops/moved.tsv` and its new name (`AxonnStudio.*` for the chat studio by default, `LagrangeEngineAdmin.*` for the agent pages), the `AtlasLive.Feed` child included. Verify the step's dry run on a fixture product that names a sample of each.
 
-## 3. Products
+## 3. Move into Axonn's repository (permitted by the owner on 2026-11-05)
 
-- [ ] 3.1 Take the pin in Reelsberry, then Axonn, through the upgrader. Verify `mix prepush` in each. Axonn's production deploy waits for its owner.
-- [ ] 3.2 Record the after numbers: closure lines, engine dependents and fixture compile time, as `MEASURED` rows. Verify the closure is 60,000 lines or fewer.
+The owner permitted, on 2026-11-05, the move of the parts the placement
+table sends to Axonn into Axonn's repository. The permission covers
+those parts only: the agent engine, `lagrange_engine_admin` and
+`lagrange_hosting` stay in Lagrange, and any other edit in Axonn,
+Reelsberry or RESHER still needs its own permission.
+
+- [ ] 3.1 Create the package in Axonn's repository by D1 as a path dependency; move the chat studio modules, their journeys and the `studio` messages only they use (D6a) by `ops/moved.tsv`; run the upgrader step of 2.5 on Axonn, which also points Axonn at `lagrange_engine_admin`; delete the moved files from Lagrange and drop the runtime engine edges of `lagrange_web_kit` and `lagrange_test_kit_web`, in paired commits. Verify 1.1 passes, `platform/FR-143`, and `mix prepush` in Lagrange and in Axonn. Axonn's production deploy waits for its owner.
+- [ ] 3.2 Record the after numbers: closure lines, engine dependents, single-consumer `lib` lines left in Lagrange and fixture compile time, as `MEASURED` rows. Verify the closure is 60,000 lines or fewer and the engine dependents are `hosting`, `model_access`, `observability` and `engine_admin`.
 
 ## 4. Gates
 

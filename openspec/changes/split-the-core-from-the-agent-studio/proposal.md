@@ -23,55 +23,87 @@ depend on the engine at runtime: admin_kit, hosting, model_access,
 observability, test_kit_web and web_kit.
 
 Only Axonn uses the studio: it names up to 55 `LagrangeWeb.Shell.*`
-modules from `lib`, Reelsberry names one config key
-(`LagrangeWeb.Shell.CapabilityTier`, its `config/config.exs:54`), and
-RESHER's move plan names `lagrange_engine` once against `gatehouse` 40
-times (RESHER `openspec/changes/151-move-onto-lagrange-platform/`).
-RESHER, an ERP with AI off, would compile about 66k lines of engine and
-billing that do nothing for it. Principle XIII ("second consumer", "deep,
-not wide",
+modules from `lib`, Reelsberry names one module
+(`LagrangeWeb.Shell.CapabilityTier`, as a telemetry module in its
+`config/config.exs:54`), and RESHER's move plan names `lagrange_engine`
+for the flow runtime only (RESHER
+`openspec/changes/151-move-onto-lagrange-platform/`). RESHER, an ERP with
+AI off, would compile about 66k lines of engine and billing that do
+nothing for it. Principle XIII ("second consumer", "deep, not wide",
 `packages/gatehouse_openspec/priv/openspec/principles.md:317-360`) says
 single-consumer code does not belong on the core path.
 
+The owner set a stronger target on 2026-11-05: product-only code leaves
+the Lagrange repository. Code with exactly one consumer and no planned
+second becomes a package inside that product's repository, as a path
+dependency; it becomes a separately published package, with its own
+repository and versions, only when a second product consumes it. The
+agent engine is not such code: agents will run in Reelsberry and RESHER
+too, so it stays a Lagrange package a product opts into. Lagrange keeps
+no Russian text: product language goes with the code that leaves. The
+owner permitted the move into Axonn's repository on 2026-11-05.
+
 ## What Changes
 
-- **A new package, `lagrange_studio`,** above the core. It holds the chat
-  shell (composer, transcript, rail, plan, wording, run feed and the
-  rest of `LagrangeWeb.Shell` that names the engine), the admin kit's
-  agent pages and the live agent feed `LagrangeAdminWeb.AtlasLive.Feed`
-  (a supervision child Axonn starts), under `LagrangeStudio.*`. **BREAKING** for Axonn,
-  with an upgrader that rewrites each moved name.
-- **`lagrange_web_kit` keeps sign-in, organizations, the shell's router
-  and core components, `LagrangeWeb.Screen`, plugs and live hooks,** and
-  depends at runtime on `lagrange_resource`, `lagrange_kernel` and
-  `live_optimistic` only.
+- **The web kit sheds the studio.** `lagrange_web_kit` keeps sign-in,
+  organizations, the shell's router and core components,
+  `LagrangeWeb.Screen`, plugs, live hooks and every module a second
+  product names, and depends at runtime on `lagrange_resource`,
+  `lagrange_kernel` and `live_optimistic` only.
 - **The billing and asset controllers compile only when their package
   is present.** `lagrange_billing` and `lagrange_storage` become optional
   dependencies of the web kit.
-- **The admin kit's agent pages register through the admin kit's page
-  declaration** from `lagrange_studio`, as a product adds a page today.
-- **`lagrange_test_kit_web` loses its runtime engine edge;** the studio's
-  journeys move with the studio.
+- **Axonn's chat studio leaves the Lagrange repository for Axonn's,** by
+  the placement table in design.md: the parts of `LagrangeWeb.Shell` that
+  name the engine (composer, transcript, rail, plan, wording, run feed and
+  the rest), their journeys in `lagrange_test_kit_web` and the `studio`
+  translations only they use. In Axonn they form a package Axonn's
+  repository holds as a path dependency. **BREAKING** for Axonn, with one
+  upgrader step that rewrites each moved name. The owner permitted this
+  move on 2026-11-05.
+- **The agent admin pages become an optional Lagrange package,
+  `lagrange_engine_admin`.** The admin kit's agent pages and the live
+  agent feed `LagrangeAdminWeb.AtlasLive.Feed` move there under
+  `LagrangeEngineAdmin.*`; it depends on the admin kit and the engine and
+  registers its pages through the admin kit's page declaration. A product
+  that runs agents lists it; the admin kit loses its engine edge.
+- **The engine stays an optional Lagrange package,** compiled only into
+  a product that lists it. Its shipped prompts keep no Russian text: the
+  Russian examples in `prompt/shipped/reader.progress.md` leave the
+  template (D6a).
+- **`lagrange_hosting` stays an optional Lagrange package for now,** with
+  a recorded decision point (D7): it leaves for Axonn's repository if no
+  second product lists it by 2027-02-05.
+- **The living requirements of the leaving code leave with it,** as
+  REMOVED deltas in this change; Axonn's repository takes them into its
+  own specs at the move.
 
 ## Non-Goals
 
-- Moving the engine's agent words. `split-the-flow-runtime-from-agent-words`
-  does that inside the engine.
-- Moving the studio back into Axonn. The loop (`run-a-change-through-a-coding-loop`)
-  is the studio's planned second consumer, so it stays in the framework
-  repo, above the core.
-- Splitting `lagrange_hosting`. No other package depends on it, so a
-  product that does not list it already compiles none of it.
+- Moving any part of the engine out of Lagrange. Axonn, Reelsberry and
+  the loop use its flow runtime, RESHER plans to, and agents will run in
+  Reelsberry and RESHER. `split-the-flow-runtime-from-agent-words`
+  splits its words inside the engine.
+- A published studio package. The chat studio has one consumer; it
+  becomes published only when a second product consumes it.
+- The framework's own Russian translations (`default.po`, `errors.po`,
+  `vocabulary.po`, and `studio` messages a staying module uses). The
+  draft `ship-russian-translations-as-a-locale-package` (another lane)
+  moves them into a locale package; this change moves only the language
+  of the code that leaves.
 - Renaming `LagrangeWeb` or `lagrange_web_kit`.
 
 ## Metric
 
 - `lib` lines in the runtime closure of a product that lists only
   `lagrange_web_kit`: 143,722 today; target 60,000 or fewer.
-- Core packages depending on `lagrange_engine` at runtime: 6 today
+- Lagrange packages depending on `lagrange_engine` at runtime: 6 today
   (admin_kit, hosting, model_access, observability, test_kit_web,
-  web_kit); target 3 (hosting, model_access, observability), plus
-  `lagrange_studio`.
+  web_kit); target 4 (hosting, model_access, observability,
+  engine_admin), none of them on a product's path unless it lists them.
+- Lines of Lagrange `lib` code with exactly one consumer and no planned
+  second, by the placement table: counted by task 1.2; target 0 after the
+  move, except `lagrange_hosting` until its decision point.
 - Compile time of a fresh web_kit-only fixture product, before and after,
   recorded as `MEASURED` in `docs/agents/measurements.md`.
 
@@ -79,25 +111,34 @@ single-consumer code does not belong on the core path.
 
 ### New Capabilities
 
-- `studio`: `studio/FR-001`, the studio as one package a product adds or
-  leaves out. `generate-a-product-that-boots-from-its-declaration`
-  reads this capability to decide whether a generated product carries
-  the studio.
+None. The chat studio leaves the framework, so the framework specifies
+no studio capability.
 
 ### Modified Capabilities
 
 - `platform`: adds `platform/FR-142` and `platform/FR-143`.
+- `admin-console`: adds `admin-console/FR-063`, the agent pages as an
+  optional package.
+- `web-shell` and any other capability whose holding tests all leave
+  with the chat studio: REMOVED deltas, listed by task 1.3.
 
 ## Impact
 
 - `packages/lagrange_web_kit`: `lib/lagrange_web/shell/**` minus router,
-  core components and layout; `mix.exs` deps.
+  core components, layout and modules a second product names; the
+  `studio` messages only moved modules use; `mix.exs` deps.
 - `packages/lagrange_admin_kit`: agent pages and `atlas_live/` (with
-  `AtlasLive.Feed`) leave `live/`.
-- `packages/lagrange_test_kit_web`: the engine edge and studio journeys.
-- New `packages/lagrange_studio`, `ops/layers.exs`, `ops/contexts.exs`,
+  `AtlasLive.Feed`) leave `live/` for the new
+  `packages/lagrange_engine_admin`.
+- `packages/lagrange_engine`: the Russian examples of
+  `prompt/shipped/reader.progress.md`; nothing else moves.
+- `packages/lagrange_test_kit_web`: the engine edge and the chat studio's
+  journeys.
+- `packages/lagrange_hosting`: unchanged; D7 records its decision point.
+- `ops/layers.exs`, `ops/contexts.exs`, `ops/moved.tsv`,
   `docs/agents/codemap.md` (generated).
 - `Lagrange.Product.Upgrade`: one step listing the moved names.
-- Axonn: about 55 `LagrangeWeb.Shell.*` names, its agent admin pages
-  and the `AtlasLive.Feed` child in its admin application, rewritten by
-  the upgrader. Reelsberry: one config key.
+- Axonn: a new package in its repository holding the chat studio, about
+  55 `LagrangeWeb.Shell.*` names, its agent admin pages renamed to
+  `LagrangeEngineAdmin.*` and the `AtlasLive.Feed` child, rewritten by
+  the upgrader. Reelsberry: none, since the one module it names stays.
