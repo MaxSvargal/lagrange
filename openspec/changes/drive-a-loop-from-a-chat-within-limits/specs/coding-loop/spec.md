@@ -26,7 +26,14 @@ nothing of a run SHALL live on the machine a person drives it from.
 and output, so a person's agent chat can start it over SSH without an
 open port. Its tools SHALL be every `mix lagrange.loop` subcommand except
 `mcp` and `setup`, each doing what the command line does. A coder's
-session SHALL NOT reach this server.
+session SHALL NOT reach this server. A command that decides (`answer`,
+`approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`, `accept`,
+`reject`) SHALL take `--by orchestrator` when the chat acts without the
+person's words, and its run event SHALL name the actor, `person` or
+`orchestrator`. Each running `mcp` server SHALL hold a row in the loop's
+database for as long as its process lives; while one does, an
+orchestrator is present (`coding-loop/FR-054`), and `status` SHALL say
+so.
 
 #### Scenario: a chat answers an ask {#coding-loop/FR-009/S1}
 - **GIVEN** a run waiting on an ask, and a chat connected to `mix lagrange.loop mcp` through SSH
@@ -38,21 +45,28 @@ session SHALL NOT reach this server.
 - **WHEN** the loop starts a coder in that product's worktree
 - **THEN** the coder's session lists none of the loop's tools
 
-### Requirement: `coding-loop/FR-010` — a run that waits on a person tells them
+#### Scenario: the orchestrator's presence and acts {#coding-loop/FR-009/S3}
+- **GIVEN** a chat connected to `mix lagrange.loop mcp`
+- **WHEN** it calls `pause` for loop L with `--by orchestrator`, and its connection then closes
+- **THEN** `log` names the pause's actor `orchestrator`, `status` showed an orchestrator present before the close and none after it
 
-When a run starts waiting on a person, the loop SHALL run the product's
-configured `on_wait` command with the run, the task, the ask and the
-path of any change request as JSON on its standard input. A failing or
-missing command SHALL be a run event and SHALL NOT stop the loop.
+### Requirement: `coding-loop/FR-010` — an item for the person tells them
+
+When an item addressed to the person (`coding-loop/FR-054`) opens, the
+loop SHALL run the product's configured `on_wait` command with the run,
+the task, the ask, the reason it is the person's and the path of any
+change request as JSON on its standard input. An item addressed to the
+orchestrator SHALL NOT run `on_wait`. A failing or missing command SHALL
+be a run event and SHALL NOT stop the loop.
 
 #### Scenario: a change request reaches the person {#coding-loop/FR-010/S1}
 - **GIVEN** `on_wait` set to a command that keeps its input
-- **WHEN** the coder of task 2.1 files a change request
-- **THEN** the command received the run, task 2.1, the ask and the request's path, and task 2.2's run started
+- **WHEN** the coder of task 2.1 files a change request naming a requirement already archived under `openspec/specs/`
+- **THEN** the command received the run, task 2.1, the ask, the archived requirement as the reason and the request's path, and task 2.2's run started
 
 #### Scenario: a broken notifier does not stop the loop {#coding-loop/FR-010/S2}
 - **GIVEN** `on_wait` set to a command that exits non-zero
-- **WHEN** a task parks on a spent bound
+- **WHEN** a change request naming a file outside its change opens an item for the person
 - **THEN** the log holds the failure as a run event, and the next open task's run starts
 
 ### Requirement: `coding-loop/FR-011` — a paused loop finishes its turn and starts nothing
@@ -115,14 +129,15 @@ When a coder turn ends refused for `:rate_limit` or `:quota`
 (`model-access/FR-066`), the loop SHALL NOT count the turn against the
 task's repair bound and SHALL NOT end as harness fault. It SHALL hold
 every loop on the machine (`coding-loop/FR-011`) until the refusal's reset
-time, or for the configured `limit_wait` when the refusal names none, run `on_wait` with
-the reason and the time it resumes, and then resume the refused turn's
+time, or for the configured `limit_wait` when the refusal names none,
+open a notice for the orchestrator (`coding-loop/FR-054`) with the
+reason and the time it resumes, and then resume the refused turn's
 coder session.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
 - **GIVEN** a task whose first check failed
 - **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
-- **THEN** the loop waits until 18:00 with the task's repair count unchanged, `on_wait` received the reason and 18:00, and at 18:00 the repair resumes the same coder session
+- **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
 
 #### Scenario: the other loops on the machine {#coding-loop/FR-013/S2}
 - **GIVEN** two loops on one machine
@@ -155,24 +170,87 @@ command line or the MCP server.
 - **WHEN** another chat starts change C
 - **THEN** the start is refused naming the live loop, and no second worktree exists
 
-### Requirement: `coding-loop/FR-037` — `status` shows what waits on a person
+### Requirement: `coding-loop/FR-037` — `status` shows what waits, and on whom
 
-`status` SHALL show an inbox: each run that waits on a person, oldest
-first, with its reason (an ask, a spent bound, a change request and the
-exception that sent it to a person, or a held breaker) and a path to its
-evidence (the change request's file, the open findings, or the run's
-`log`). An item SHALL leave the inbox when its run stops waiting. The
-`on_wait` input (`coding-loop/FR-010`) SHALL carry the same reason and
-evidence as the item. The loop's agents SHALL get none of the loop's
+`status` SHALL show an inbox: each item that waits on a decision, oldest
+first, with its addressee (`coding-loop/FR-054`), its reason (an ask, a
+spent bound, a change request and the exception that sent it, or a held
+breaker), and a path to its evidence (the change request's file, the
+open findings, or the run's `log`). `inbox` SHALL list the same items,
+`--for person` or `--for orchestrator` only the items addressed to one,
+and `--wait SECONDS` SHALL return as soon as an item opens or the
+seconds pass. An item SHALL leave the inbox when its run stops waiting.
+The `on_wait` input (`coding-loop/FR-010`) SHALL carry the same reason
+and evidence as the item. The loop's agents SHALL get none of the loop's
 tools (`coding-loop/FR-009/S2`): they hand results back as files and
 their sessions' final answers.
 
 #### Scenario: an escalated change request {#coding-loop/FR-037/S1}
-- **GIVEN** a change request a reviewer rejected twice
+- **GIVEN** a change request filed in a `critical` change
 - **WHEN** a person's chat calls `status`
-- **THEN** the inbox lists the run with the reason "rejected twice" and the request's file, and `on_wait` received the same reason and file
+- **THEN** the inbox lists the run addressed to the person with the reason "critical" and the request's file, and `on_wait` received the same reason and file
+
+#### Scenario: an item for the orchestrator {#coding-loop/FR-037/S3}
+- **GIVEN** a change request of a `contained` change that a reviewer rejected twice
+- **WHEN** a chat calls `inbox --for orchestrator`
+- **THEN** it lists the run with the reason "rejected twice" and the request's file, and `on_wait` did not run
 
 #### Scenario: an answered item {#coding-loop/FR-037/S2}
 - **GIVEN** an inbox holding one ask
 - **WHEN** a person answers it
 - **THEN** the next `status` shows an empty inbox
+
+### Requirement: `coding-loop/FR-054` — the loop's questions go to the orchestrator first
+
+Every item the loop opens for a decision SHALL carry an addressee the
+runner computes from the item alone: `person` for an item on the
+escalation list, `orchestrator` for every other. The escalation items
+SHALL be: a change request that names a file outside its change, a
+requirement already archived under `openspec/specs/`, the principles or
+the product's `openspec:` settings, that its reviewer marks as touching
+tenant isolation, money, security or lost data or as contradicting
+another specification, or that belongs to a `critical` change
+(`coding-loop/FR-035`); a plan returned by `coding-loop/FR-027` for a
+contract entry its proposal does not name; a landed change's `accept`
+or `reject` and a `critical` change waiting for a person's `accept`
+(`coding-loop/FR-043`); a held change-request breaker
+(`coding-loop/FR-036`); and an item the orchestrator escalated. Where
+another requirement says that a run waits on a person or parks with an
+ask, the item SHALL be routed by this requirement. An item for the
+person SHALL run `on_wait` (`coding-loop/FR-010`). An item for the
+orchestrator SHALL be queued, listed by `inbox --for orchestrator`
+(`coding-loop/FR-037`), and decided through the loop's commands with
+`--by orchestrator` (`coding-loop/FR-009`); `escalate ITEM --reason
+TEXT` SHALL re-address it to the person with that reason and run
+`on_wait`. A notice is an item that asks no decision; it SHALL leave the
+inbox once listed. A command with `--by orchestrator` that decides an
+item for the person SHALL be refused, naming the escalation entry. When
+no orchestrator is present, its items SHALL stay queued, each holding
+only the run or change it names, and the loop SHALL go on with every
+other change; no step of the loop SHALL wait on an orchestrator being
+present.
+
+#### Scenario: a parked task asks the orchestrator {#coding-loop/FR-054/S1}
+- **GIVEN** `on_wait` set to a command that keeps its input, and a chat connected to `mix lagrange.loop mcp`
+- **WHEN** task 1.2 of a `contained` change parks on a spent bound
+- **THEN** `inbox --for orchestrator` lists the park with its findings, and `on_wait` did not run
+
+#### Scenario: an escalation item {#coding-loop/FR-054/S2}
+- **GIVEN** `on_wait` set to a command that keeps its input
+- **WHEN** a coder files a change request naming a file outside its change
+- **THEN** the item is addressed to the person, `on_wait` received it with that reason, and `inbox --for orchestrator` does not list it
+
+#### Scenario: the orchestrator cannot decide the person's item {#coding-loop/FR-054/S3}
+- **GIVEN** a `critical` change waiting for a person's `accept`
+- **WHEN** a chat calls `accept` for it with `--by orchestrator`
+- **THEN** the call is refused naming the escalation entry, and the change still waits
+
+#### Scenario: the orchestrator escalates {#coding-loop/FR-054/S4}
+- **GIVEN** an item for the orchestrator naming a park of task 2.1
+- **WHEN** the chat calls `escalate` for it with the reason "the spec is ambiguous"
+- **THEN** `on_wait` received the park with that reason, and `inbox --for person` lists it
+
+#### Scenario: no orchestrator present {#coding-loop/FR-054/S5}
+- **GIVEN** no `mcp` server running, and live loops on changes C and D
+- **WHEN** a task of C parks on a spent bound
+- **THEN** `on_wait` did not run, D's next task starts, and a chat that connects later finds the park in `inbox --for orchestrator`
