@@ -10,8 +10,9 @@
 - [x] 2.2 Name the hook in `docs/agents/gates.md` beside `commit-msg`, with its rule that a partly staged file is refused, not formatted. Verify `mix docs.rules` passes.
   {no-behavior: documentation}
   Verify: `docs/agents/gates.md` names the `pre-commit` hook beside `commit-msg` under Commit, with `verification/FR-1101` as its check; `mix docs.rules` exits 0 (53 rules, 38 unenforced, ceiling 38). The page was over its byte row on the base and stays a `reported:` line.
-- [ ] 2.3 Measure the hook's added commit time on a warm build, 3 runs with one staged `.ex` file and 3 with none, and write the medians into the design's Risks as `MEASURED <date>`. Target: under 3 s with one file, under 0.1 s with none.
+- [x] 2.3 Measure the hook's added commit time on a warm build, 3 runs with one staged `.ex` file and 3 with none, and write the medians into the design's Risks as `MEASURED <date>`. Target: under 3 s with one file, under 0.1 s with none.
   {no-behavior: measurement only}
+  Verify: 3 runs each on a warm build, load average 4 to 6, the hook run from the top level with a comment line added to `packages/gatehouse/lib/gatehouse/githooks.ex` and staged, then restored: one file 2.12, 1.65, 1.78 s (median 1.78 s, under 3 s); none 0.02, 0.03, 0.02 s (median 0.02 s, under 0.1 s). Written into the design's Risks and `docs/agents/measurements.md` as MEASURED 2026-11-06.
 
 ## 3. Fix lines and re-approval
 
