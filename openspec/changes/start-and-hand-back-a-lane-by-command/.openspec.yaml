@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: process
+depends_on: [hand-back-a-lane-after-a-trial-merge, keep-lanes-from-filling-the-disk, prepare-a-worktree-once-per-lock, reserve-requirement-ids-for-each-lane, give-each-loop-role-a-versioned-skill]
+blast_radius: coupled
+autonomy: attended
+stream: gates
