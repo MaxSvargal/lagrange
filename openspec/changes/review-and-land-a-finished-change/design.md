@@ -20,7 +20,8 @@ by agents and people, after landing for most changes and before it for
   approved to archived in one merge commit. What is running now is the
   loop's `status`, not a field a person or agent edits.
 - **The reviewer is one role with three inputs.** It is a fresh session
-  per verdict, on the fallback model, with `--tools "Read,Grep,Glob"`
+  per verdict, on the `reviewer:` model of the change's radius (by
+  default the fallback model, `coding-loop/FR-022`), with `--tools "Read,Grep,Glob"`
   (`cli/args.ex:197-210`) and a final JSON verdict validated against a
   schema (`--json-schema`, `structured_output`, `cli/args.ex:306`). It
   judges a finished diff (`coding-loop/FR-019`), a change request
@@ -30,10 +31,13 @@ by agents and people, after landing for most changes and before it for
   (Panickssery et al., arXiv 2404.13076), and judges of code are
   unreliable when they share the author's blind spots (CodeJudgeBench,
   arXiv 2507.10535), so the reviewer always runs on the other model, for
-  every change, and the start refuses one model for both roles
-  (`coding-loop/FR-019/S3`). The earlier draft asked for that only for
-  `critical`; the fallback model is already pinned for the restart, so
-  the rule costs a product nothing.
+  every change, and the start refuses one model for both roles at any
+  radius (`coding-loop/FR-019/S3`). The earlier draft asked for that only
+  for `critical`; the fallback model is already pinned for the restart,
+  so the rule costs a product nothing. A model per radius
+  (`coding-loop/FR-022`) lets a product put its strongest reviewer on
+  `critical` and a cheaper one on `contained` without giving up the
+  other-model rule at either.
 - **For a change request, the other model is the one that did not write
   it.** A request the restart filed was written on the fallback model, so
   its reviewer runs on the coder's model (`coding-loop/FR-035/S5`).
@@ -46,18 +50,25 @@ by agents and people, after landing for most changes and before it for
   replacement) reject it before a session starts. The reviewer is told to
   skip style: the gates own it.
 - **`unknown` is a verdict.** A reviewer that cannot decide says so; one
-  more fresh session, then a person. A forced `pass` or `block` is a
+  more fresh session, then the orchestrator, which may escalate. A forced `pass` or `block` is a
   guess the loop would act on.
 - **The reviewer decides a change request within limits.** A person is the
   last step of the ladder (repairs, one restart, a request, the
   reviewer), not the first. An accepted request is applied as text: the
   template's current text is replaced by its proposed replacement in the
   named file, in one runner commit with `Reviewed-by:`, so what was
-  judged is exactly what lands. Exceptions go to a person, each decidable
-  from the files or the verdict: two non-accepting verdicts or a second
-  `unknown`; a file outside the change or a requirement already archived
-  under `openspec/specs/`; a `critical` change; the reviewer marking
-  tenant isolation, money, security or lost data; a breaker. The owner
+  judged is exactly what lands. Exceptions leave the reviewer, each
+  decidable from the files or the verdict, and the owner's role decision
+  of 2026-11-05 splits them by addressee (`coding-loop/FR-054`). To the
+  person, as the escalation list says: a file outside the change, a
+  requirement already archived under `openspec/specs/`, the principles
+  or the `openspec:` settings; a `critical` change; the reviewer marking
+  tenant isolation, money, security, lost data or a contradiction
+  between specifications. To the orchestrator first: two non-accepting
+  verdicts or a second `unknown`, and every request while a breaker
+  holds. Those are disagreements about how to meet a specification the
+  person already approved, which the orchestrator can settle by reading
+  the evidence, by a `plan --note`, or by escalating. The owner
   asked for "an archived requirement of another capability"; which
   capability a requirement serves is not decidable from a request, so any
   archived requirement goes to a person, the stricter reading.
@@ -66,10 +77,17 @@ by agents and people, after landing for most changes and before it for
   score of the base is stored, so the decidable form is used: the finish
   runs `mix gatehouse.mutate` on the change's diff and a mutant surviving
   on a changed line goes to a repair.
-- **Breakers make a person the default again.** More than `scr_daily`
+- **Breakers take requests from the reviewer.** More than `scr_daily`
   accepted requests in a day, or 2 of the last 10 reverted by a person,
-  hold the reviewer's request decisions until `resume --scr`; `scr
-  revert` refuses an agent actor (`verification/FR-1003`).
+  hold the reviewer's request decisions until `resume --scr`. While it
+  holds, requests go to the orchestrator first and their escalation
+  items to the person; the held breaker is itself a person's item, since
+  it says the reviewer's judgment is in doubt, and only the person lifts
+  it (`resume --scr` refuses `--by orchestrator`). `scr revert` refuses
+  an agent actor (`verification/FR-1003`). Alternative: send every
+  request to the person while the breaker holds (the earlier draft;
+  rejected by the owner's role split: the breaker distrusts the
+  reviewer, not the orchestrator).
 - **The finish is the runner's, through the same gate.** Archive and lock
   are one commit; the rebase is graded again before the base moves, so a
   base that moved under the run never turns red. Push stays off unless the
@@ -110,9 +128,9 @@ by agents and people, after landing for most changes and before it for
   sees the verdict and every decision beside the commit. A note, not a
   file in the archive: the archive lands in M, so a file there could not
   hold decisions made after M without another commit on the base.
-  Reviewers are agents and people; an agent may comment, and only a
-  person accepts or rejects, as only a person approves
-  (`verification/FR-1009`).
+  Reviewers are agents and people; an agent and the orchestrator may
+  comment, and only a person accepts or rejects (`coding-loop/FR-043/S5`),
+  the owner's role split: the person accepts or rejects results.
 - **Review after landing, except for `critical`.** A `contained` or
   `coupled` change has passed the gates, the radius's finish and the
   reviewer on the other model; holding it for a person would stall every

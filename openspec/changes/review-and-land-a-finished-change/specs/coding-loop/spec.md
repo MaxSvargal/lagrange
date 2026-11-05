@@ -5,8 +5,9 @@
 When every task of a change has converged and the radius's `finish:`
 commands have passed (`coding-loop/FR-020`), the loop SHALL start a
 reviewer: a fresh
-agent session, not a coder's, on the model `loop: [models: [fallback:]]`
-names, whose tools are only Read, Grep and Glob, and whose prompt holds
+agent session, not a coder's, on the model `loop: [models: [reviewer:]]`
+pins for the change's radius (`coding-loop/FR-022`, by default the
+`fallback:` model), whose tools are only Read, Grep and Glob, and whose prompt holds
 the change's proposal and tasks, the specifications and contract it
 has, the per-diff report of `verification/FR-906` and the diff against
 the base, and not the coder's sessions. The reviewer SHALL skip style
@@ -20,8 +21,8 @@ as any task, and the reviewer SHALL judge again in a fresh session. Past
 open findings. An `unknown` verdict SHALL get one more fresh reviewer
 session, and a second `unknown` SHALL park with an ask. The loop SHALL
 refuse to start when the product's settings name the same model for
-`coder:` and `fallback:`. The reviewer's model and effort SHALL be pinned
-as the coder's are (`coding-loop/FR-022`). Over the last 20 reviewed
+`coder:` and `reviewer:` at any radius (`coding-loop/FR-022`). The
+reviewer's model and effort SHALL be pinned as the coder's are. Over the last 20 reviewed
 changes, `status` SHALL show the reviewer's blocking findings and the
 share of them whose named file the repair run that held them changed,
 and SHALL name the removal rule "reviewer rarely acted on" when that
@@ -37,7 +38,7 @@ share is under 10%.
 - **THEN** the tool call is denied, the worktree is unchanged, and the denial is a run event
 
 #### Scenario: one model for both {#coding-loop/FR-019/S3}
-- **GIVEN** settings naming the same model for `coder:` and `fallback:`
+- **GIVEN** settings naming the same model for `coder:` and `reviewer:` at `contained`, and no `reviewer:` entry for the other radii
 - **WHEN** the loop starts any change
 - **THEN** it refuses naming both settings, and no coder turn ran
 
@@ -156,7 +157,9 @@ requirement. A failed check SHALL reject the request with its findings.
 Then a reviewer (`coding-loop/FR-019`), on the model of the two that did
 not write the request, SHALL hold the request, its evidence, the change
 and the base's specifications, and answer `accept`, `reject`, `revise`
-or `unknown` with reasons. On `accept` the runner SHALL apply the
+or `unknown` with reasons, and SHALL mark a request that touches tenant
+isolation, money, security or lost data, or that contradicts another
+specification. On `accept` the runner SHALL apply the
 replacement in one commit on the run's branch made with
 `GATEHOUSE_ACTOR=runner`, whose body names the request and its evidence
 and whose trailer `Reviewed-by:` names the reviewer's session and model,
@@ -165,13 +168,15 @@ and resume the waiting coder session with that commit. On `reject` or
 which works to the specification as written or files a revised request.
 A change with an accepted request SHALL run `mix gatehouse.mutate` on
 its diff in the finish whatever its radius, and a mutant surviving on a
-line it changed SHALL be a finding for a repair. The ask SHALL go to a
-person, with the reason, when: the second non-accepting verdict on the
-task's requests lands, or a second `unknown`; the request names a file
-outside the change or a requirement already archived under
-`openspec/specs/`; the change's `blast_radius` is `critical`; the
-reviewer marks it as touching tenant isolation, money, security or lost
-data; or a breaker holds (`coding-loop/FR-036`).
+line it changed SHALL be a finding for a repair. The ask SHALL go to
+the person (`coding-loop/FR-054`), with the reason, when: the request
+names a file outside the change, a requirement already archived under
+`openspec/specs/`, the principles or the product's `openspec:` settings;
+the change's `blast_radius` is `critical`; or the reviewer marks it. The
+ask SHALL go to the orchestrator first, with the reason, when the second
+non-accepting verdict on the task's requests lands, a second `unknown`
+lands, or a breaker holds (`coding-loop/FR-036`). In the first case no
+reviewer session SHALL run before the ask.
 
 #### Scenario: an accepted request {#coding-loop/FR-035/S1}
 - **GIVEN** a contained change whose coder filed a request whose checks pass
@@ -184,26 +189,30 @@ data; or a breaker holds (`coding-loop/FR-036`).
 - **THEN** it is rejected naming the scenario id, and no reviewer session ran
 
 #### Scenario: rejected twice {#coding-loop/FR-035/S3}
+- **GIVEN** a `contained` change
 - **WHEN** the reviewer rejects a task's request and then its revised request
-- **THEN** the task waits on a person with an ask naming both verdicts
+- **THEN** the task waits with an ask naming both verdicts, addressed to the orchestrator, and `on_wait` did not run
 
 #### Scenario: an exception {#coding-loop/FR-035/S4}
 - **GIVEN** a `critical` change whose coder filed a request
 - **WHEN** the loop handles the request
-- **THEN** no reviewer session ran, and the ask names the radius as the reason
+- **THEN** no reviewer session ran, and the ask is addressed to the person, names the radius as the reason, and reached `on_wait`
 
 #### Scenario: the reviewer is the other model {#coding-loop/FR-035/S5}
 - **GIVEN** a request filed by the restart's session on the fallback model
 - **WHEN** the reviewer decides it
 - **THEN** the reviewer's session ran on the coder's model
 
-### Requirement: `coding-loop/FR-036` — breakers send every change request to a person
+### Requirement: `coding-loop/FR-036` — breakers take change requests from the reviewer
 
-The loop SHALL hold the reviewer's decisions on change requests, and
-send every request's ask to a person, when more than `loop: [scr_daily:]`
-(default 5) requests were accepted in the repository that day, or when a
-person reverted 2 of the last 10 accepted ones, until a person runs
-`mix lagrange.loop resume --scr`. `mix lagrange.loop scr list` SHALL list
+The loop SHALL hold the reviewer's decisions on change requests when
+more than `loop: [scr_daily:]` (default 5) requests were accepted in the
+repository that day, or when a person reverted 2 of the last 10 accepted
+ones, until a person runs `mix lagrange.loop resume --scr`. While the
+breaker holds, each request's ask SHALL go to the orchestrator first,
+and to the person when it is an escalation item (`coding-loop/FR-035`,
+`coding-loop/FR-054`); the held breaker itself SHALL be an item for the
+person, and `resume --scr` SHALL refuse `--by orchestrator`. `mix lagrange.loop scr list` SHALL list
 each request with its state (open, accepted, rejected, escalated or
 reverted), its verdict and its evidence. `mix lagrange.loop scr revert ID
 --note TEXT` SHALL revert an accepted request's commit in one commit
@@ -212,9 +221,9 @@ breaker. `status` SHALL show the counts of accepted, rejected, escalated
 and reverted requests.
 
 #### Scenario: the daily breaker {#coding-loop/FR-036/S1}
-- **GIVEN** `scr_daily: 5` and five requests accepted today
+- **GIVEN** `scr_daily: 5`, five requests accepted today, and a `contained` change
 - **WHEN** a sixth request passes its checks
-- **THEN** no reviewer session ran, the ask names the breaker, and `status` shows it held
+- **THEN** no reviewer session ran, the ask names the breaker and is addressed to the orchestrator, `on_wait` received the held breaker once, and `status` shows it held
 
 #### Scenario: reverts trip the breaker {#coding-loop/FR-036/S2}
 - **GIVEN** ten accepted requests, one of them already reverted
@@ -224,6 +233,11 @@ and reverted requests.
 #### Scenario: an agent cannot revert {#coding-loop/FR-036/S3}
 - **WHEN** `scr revert` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** it is refused, and no commit is made
+
+#### Scenario: the orchestrator cannot lift the breaker {#coding-loop/FR-036/S4}
+- **GIVEN** a held breaker
+- **WHEN** a chat calls `resume --scr --by orchestrator`
+- **THEN** it is refused naming the escalation entry, and the breaker still holds
 
 ### Requirement: `coding-loop/FR-043` - each landed change has one review record, read and written from a chat, the command line or git
 
@@ -239,8 +253,10 @@ list landed changes with their state (`unreviewed`, `accepted`,
 `rejected`) and the inbox (`coding-loop/FR-037`) SHALL list the
 unreviewed ones. `accept CHANGE`, `reject CHANGE --reason TEXT` and
 `comment CHANGE TEXT` SHALL add to the record, through the command line
-or the loop's MCP server (`coding-loop/FR-009`); an agent may comment,
-and `accept` and `reject` SHALL refuse `GATEHOUSE_ACTOR=agent`. A
+or the loop's MCP server (`coding-loop/FR-009`); an agent and the
+orchestrator may comment, and `accept` and `reject` SHALL refuse
+`GATEHOUSE_ACTOR=agent` and `--by orchestrator`, since accepting or
+rejecting a result is the person's (`coding-loop/FR-054`). A
 `contained` or `coupled` change SHALL land after its reviewer passes and
 be reviewed after landing. A `critical` change SHALL wait, after its
 reviewer passes and before its swap, with an ask for a person's
@@ -261,6 +277,11 @@ finding. A comment SHALL become a follow-up draft through the writer of
 #### Scenario: an agent cannot accept {#coding-loop/FR-043/S3}
 - **WHEN** `accept` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** it refuses and the record is unchanged
+
+#### Scenario: the orchestrator cannot accept {#coding-loop/FR-043/S5}
+- **GIVEN** a landed `contained` change C
+- **WHEN** a chat calls `accept C --by orchestrator`
+- **THEN** it refuses naming the escalation entry, `results` still shows C `unreviewed`, and a `comment` from the same chat is recorded with the actor `orchestrator`
 
 #### Scenario: a comment becomes a draft {#coding-loop/FR-043/S4}
 - **WHEN** a person comments on landed change C
