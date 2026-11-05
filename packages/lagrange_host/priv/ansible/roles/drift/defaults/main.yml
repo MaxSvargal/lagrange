@@ -3,8 +3,8 @@ lagrange_accounts:
   serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
-lagrange_drift_unit: "{{ (lagrange_product ~ '-drift') if lagrange_host_guest | bool else 'lagrange-drift' }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_drift_unit: "{{ (lagrange_product ~ '-drift') if lagrange_host_tenant | bool else 'lagrange-drift' }}"
 lagrange_drift_runner: /usr/local/bin/ansible-playbook
 lagrange_drift_tree: "/opt/{{ lagrange_product }}/build"
 lagrange_drift_playbook: ops/ansible/site.yml

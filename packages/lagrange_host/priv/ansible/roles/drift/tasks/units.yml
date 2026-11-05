@@ -17,7 +17,7 @@
   check_mode: false
 
 - name: The old drift units, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
     - name: The old drift timer, stopped and disabled
       ansible.builtin.systemd_service:

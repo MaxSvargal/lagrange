@@ -71,5 +71,5 @@
     quiet: true
   when:
     - not ansible_check_mode
-    - not lagrange_host_guest | bool
+    - not lagrange_host_tenant | bool
   tags: [drift]
