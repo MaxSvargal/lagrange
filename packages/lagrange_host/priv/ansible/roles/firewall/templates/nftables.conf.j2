@@ -84,7 +84,7 @@ table inet filter {
 		# deployment/FR-021, FR-071: epmd and the release slots' distribution
 		# ports (one per slot) on loopback, for the release account
 		# only. A drop here fails the sender's connect with a permission error.
-{% set rows = lagrange_host_allocation %}
+{% set rows = lagrange_host_rows %}
 {% if rows | length == 1 %}
 		oif lo tcp dport { {{ rows[0].epmd_port }}{% for slot, row in rows[0].slots | dictsort %}, {{ row.dist_port }}{% endfor %} } meta skuid != "{{ rows[0].name }}" drop
 {% else %}

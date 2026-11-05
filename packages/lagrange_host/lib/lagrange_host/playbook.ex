@@ -43,8 +43,10 @@ defmodule LagrangeHost.Playbook do
   the name table's rows (`deployment/FR-122`), handed over as data because this package does
   not depend on the kernel. `named` holds the variables whose value the table decides
   (`deployment/FR-199`): it replaces a manifest's value and turns on no variable a registered
-  manifest leaves out. With the host play, the files hold `group_vars/all/allocation.yml`,
-  and a declaration `LagrangeHost.Allocation.rows/1` refuses raises, so nothing is written.
+  manifest leaves out. When the inventory lists `lagrange_tenants`, the files hold
+  `group_vars/all/allocation.yml`, and a declaration `LagrangeHost.Allocation.rows/1` refuses
+  raises, so nothing is written. Without it nothing is allocated yet, and the roles read the
+  rows the owner's inventory names.
   """
   @spec derive(
           LagrangeHost.config(),
@@ -69,12 +71,15 @@ defmodule LagrangeHost.Playbook do
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
 
     files(sources, plays, pins, variables, named)
-    |> Map.merge(if :host in plays, do: %{@allocation => allocation!(config, root)}, else: %{})
+    |> Map.merge(
+      case allocation!(config, root) do
+        [] -> %{}
+        rows -> %{@allocation => allocation(rows)}
+      end
+    )
   end
 
   # `allocation.yml`, the allocated rows ordered by index (`deployment/FR-228`).
-  defp allocation([]), do: @header <> "lagrange_host_allocation: []\n"
-
   defp allocation(rows) do
     @header <>
       "lagrange_host_allocation:\n" <>
@@ -84,17 +89,17 @@ defmodule LagrangeHost.Playbook do
       end)
   end
 
-  # `:ok`, or the refusal `mix host.converge` stops on: a generated playbook whose host play
-  # reads an `allocation.yml` that is missing or differs from the rows (`deployment/FR-228/S5`).
+  # `:ok`, or the refusal `mix host.converge` stops on: a generated playbook whose inventory
+  # lists tenants and whose `allocation.yml` is missing or differs from the rows
+  # (`deployment/FR-228/S5`).
   @doc false
   @spec allocation_current(LagrangeHost.config(), Path.t(), [LagrangeHost.Allocation.row()]) ::
           :ok | {:error, String.t()}
   def allocation_current(config, root, rows) do
-    {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
     path = Path.join(dir(config, root), @allocation)
 
     cond do
-      :host not in plays or not generated?(config, root) ->
+      rows == [] or not generated?(config, root) ->
         :ok
 
       File.read(path) == {:ok, allocation(rows)} ->
@@ -118,7 +123,7 @@ defmodule LagrangeHost.Playbook do
   defp allocation!(config, root) do
     case LagrangeHost.Inventory.allocation(config, root) do
       {:ok, rows} ->
-        allocation(rows)
+        rows
 
       {:error, message} ->
         raise ArgumentError, "lagrange.host.playbook writes nothing: #{message}"

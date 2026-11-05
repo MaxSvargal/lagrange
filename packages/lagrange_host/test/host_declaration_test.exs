@@ -181,8 +181,7 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert YamlElixir.read_from_string!(allocation)["lagrange_host_allocation"] == rows
       assert Enum.map(rows, & &1["epmd_port"]) == [4369, 4371]
 
-      assert derive(copy("demo", root))["group_vars/all/allocation.yml"] =~
-               "lagrange_host_allocation: []\n"
+      refute Map.has_key?(derive(copy("demo", root)), "group_vars/all/allocation.yml")
     end
 
     @tag subject: "deployment/FR-228/S5"

@@ -1,7 +1,8 @@
 defmodule LagrangeHost.HostTenantProvisioningTest do
   @moduledoc """
   `deployment/FR-202/S1`, `deployment/FR-206/S3`: the host provisions every allocated tenant's
-  accounts, subordinate ids, drop-ins and firewall rows from `lagrange_host_allocation`.
+  accounts, subordinate ids, drop-ins and firewall rows from `lagrange_host_rows`: the
+  generated `lagrange_host_allocation`, or the owner's rows until it is generated.
 
   The rulesets under `test/fixtures/nftables` are the template's renders before it read
   allocated rows: a product alone with the default slot table, and an owner with one guest
@@ -59,7 +60,7 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
           src,
           dest,
           "lagrange_product=demo",
-          JSON.encode!(%{lagrange_host_allocation: rows})
+          JSON.encode!(%{lagrange_host_rows: rows})
         ],
         env: [{"LAGRANGE_PRODUCT", nil}],
         stderr_to_stdout: true
@@ -122,6 +123,17 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
         },
         extra
       )
+    end
+
+    test "only allocation.yml sets the allocation the ledger and the edge read" do
+      defaults =
+        for file <- Path.wildcard(Path.join(@roles, "*/defaults/main.yml")),
+            do: {file, YamlElixir.read_from_file!(file) || %{}}
+
+      for {file, vars} <- defaults,
+          do: refute(Map.has_key?(vars, "lagrange_host_allocation"), file)
+
+      assert [_, _, _] = for({_, %{"lagrange_host_rows" => rows}} <- defaults, do: rows)
     end
 
     test "each tenant the inventory's products do not own gets its three accounts, once", %{
