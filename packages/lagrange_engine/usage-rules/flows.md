@@ -75,7 +75,8 @@ wins over either.
   one child per item, joined once.
 - `wait name` with `until: {m, f}` called as `(state, context)`, or
   `on: {:signal, name} | {:timer, ms}`; `every` (ms, default 60 000),
-  `deadline` (ms) and `on_deadline: step`.
+  `deadline` (ms, or `{m, f}` answering a `DateTime` once when the wait
+  begins) and `on_deadline: step`. A job step's `deadline` takes the same.
 - `branch name, when: [step: {m, f}], else: step`: the first arm that
   holds wins.
 - `flow name, Module` starts a child run on this run's input;

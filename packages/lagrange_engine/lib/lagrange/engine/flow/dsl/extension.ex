@@ -90,7 +90,11 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
                    default: 60_000,
                    doc: "Milliseconds between polls of a submitted job."
                  ],
-                 deadline: [type: :pos_integer, doc: "Milliseconds a submitted job may take."],
+                 deadline: [
+                   type: {:or, [:pos_integer, {:tuple, [:module, :atom]}]},
+                   doc:
+                     "Milliseconds a submitted job may take, or `{module, function}` answering the moment it must end by (`engine/FR-558`)."
+                 ],
                  queue: [
                    type: :atom,
                    doc: "The Oban queue the step's job runs on; the stage worker's when unset."
@@ -139,7 +143,11 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
         until: [type: :any, doc: "`{module, function}` called as `(state, context)`."],
         on: [type: :any, doc: "`{:signal, name}` or `{:timer, ms}`."],
         every: [type: :pos_integer, default: 60_000, doc: "Milliseconds between checks."],
-        deadline: [type: :pos_integer, doc: "Milliseconds after the wait began."],
+        deadline: [
+          type: {:or, [:pos_integer, {:tuple, [:module, :atom]}]},
+          doc:
+            "Milliseconds after the wait began, or `{module, function}` answering the moment (`engine/FR-558`)."
+        ],
         on_deadline: [type: :atom, doc: "The step a run past the deadline continues at."],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]

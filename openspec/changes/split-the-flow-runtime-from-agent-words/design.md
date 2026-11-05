@@ -229,3 +229,8 @@ Settled while building:
   resource, a missing record and a refused read all refuse admission with
   the same message, `cannot be read in this scope: <Resource> <id>`, so a
   caller cannot tell another tenant's record from no record.
+- A step's function deadline is asked when the step begins, before its
+  body runs, so a wrong answer fails the step before any side effect; a
+  synchronous step asks it too, though only a submitted job uses it. The
+  test fixture holds the tenant's zone as the fixed offset +04:00: the
+  engine ships no time zone database.

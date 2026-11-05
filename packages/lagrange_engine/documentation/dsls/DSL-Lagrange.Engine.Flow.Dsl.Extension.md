@@ -61,7 +61,7 @@ A step that runs its executor once and records its result.
 | [`untested`](#flow-step-untested){: #flow-step-untested } | `String.t` |  | Why the step has no examples. |
 | [`variants`](#flow-step-variants){: #flow-step-variants } | `pos_integer` |  | Runs the step this many times on distinct seeds and asks which to keep. |
 | [`every`](#flow-step-every){: #flow-step-every } | `pos_integer` | `60000` | Milliseconds between polls of a submitted job. |
-| [`deadline`](#flow-step-deadline){: #flow-step-deadline } | `pos_integer` |  | Milliseconds a submitted job may take. |
+| [`deadline`](#flow-step-deadline){: #flow-step-deadline } | `pos_integer \| {module, atom}` |  | Milliseconds a submitted job may take, or `{module, function}` answering the moment it must end by (`engine/FR-558`). |
 | [`queue`](#flow-step-queue){: #flow-step-queue } | `atom` |  | The Oban queue the step's job runs on; the stage worker's when unset. |
 | [`ask`](#flow-step-ask){: #flow-step-ask } | `atom` |  | A gate of the `gates` section the step parks on once it finishes (`agents/FR-476`). |
 | [`inputs`](#flow-step-inputs){: #flow-step-inputs } | `list(atom)` |  | The earlier steps whose results the step reads; every earlier step when absent. |
@@ -159,7 +159,7 @@ A step that runs its executor once and records its result.
 | [`untested`](#flow-map-step-untested){: #flow-map-step-untested } | `String.t` |  | Why the step has no examples. |
 | [`variants`](#flow-map-step-variants){: #flow-map-step-variants } | `pos_integer` |  | Runs the step this many times on distinct seeds and asks which to keep. |
 | [`every`](#flow-map-step-every){: #flow-map-step-every } | `pos_integer` | `60000` | Milliseconds between polls of a submitted job. |
-| [`deadline`](#flow-map-step-deadline){: #flow-map-step-deadline } | `pos_integer` |  | Milliseconds a submitted job may take. |
+| [`deadline`](#flow-map-step-deadline){: #flow-map-step-deadline } | `pos_integer \| {module, atom}` |  | Milliseconds a submitted job may take, or `{module, function}` answering the moment it must end by (`engine/FR-558`). |
 | [`queue`](#flow-map-step-queue){: #flow-map-step-queue } | `atom` |  | The Oban queue the step's job runs on; the stage worker's when unset. |
 | [`ask`](#flow-map-step-ask){: #flow-map-step-ask } | `atom` |  | A gate of the `gates` section the step parks on once it finishes (`agents/FR-476`). |
 | [`inputs`](#flow-map-step-inputs){: #flow-map-step-inputs } | `list(atom)` |  | The earlier steps whose results the step reads; every earlier step when absent. |
@@ -218,7 +218,7 @@ Waits for a condition, a signal or a timer, checked by the engine's clock.
 | [`until`](#flow-wait-until){: #flow-wait-until } | `any` |  | `{module, function}` called as `(state, context)`. |
 | [`on`](#flow-wait-on){: #flow-wait-on } | `any` |  | `{:signal, name}` or `{:timer, ms}`. |
 | [`every`](#flow-wait-every){: #flow-wait-every } | `pos_integer` | `60000` | Milliseconds between checks. |
-| [`deadline`](#flow-wait-deadline){: #flow-wait-deadline } | `pos_integer` |  | Milliseconds after the wait began. |
+| [`deadline`](#flow-wait-deadline){: #flow-wait-deadline } | `pos_integer \| {module, atom}` |  | Milliseconds after the wait began, or `{module, function}` answering the moment (`engine/FR-558`). |
 | [`on_deadline`](#flow-wait-on_deadline){: #flow-wait-on_deadline } | `atom` |  | The step a run past the deadline continues at. |
 | [`attempts`](#flow-wait-attempts){: #flow-wait-attempts } | `pos_integer` | `3` |  |
 | [`next`](#flow-wait-next){: #flow-wait-next } | `atom` |  |  |

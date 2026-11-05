@@ -125,3 +125,8 @@ fact_probe	noter
 flow_actor_approve	approve_payment
 flow_actor_notes	note_start
 flow_actor_notes	note_later
+flow_month_close	paid
+flow_month_close	close
+flow_month_close	remind
+flow_no_moment	settlement
+flow_no_moment	nudge

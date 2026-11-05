@@ -428,6 +428,17 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp walk(ctx, %Step{kind: :step} = step, []) do
     started = Clock.now()
 
+    case deadline(ctx, step, nil, context(ctx, step, started)) do
+      {:ok, deadline} -> run_step(ctx, step, started, deadline)
+      {:error, reason} -> failed(ctx, step, {:error, reason})
+    end
+  end
+
+  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
+  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
+  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
+
+  defp run_step(ctx, step, started, deadline) do
     case reserve(ctx, step, started) do
       {:ok, open} ->
         case body(ctx, step, started) do
@@ -438,7 +449,7 @@ defmodule Lagrange.Engine.Flow.Runner do
             end)
 
           {:submitted, job_ref} when is_binary(job_ref) ->
-            submitted(ctx, step, open, job_ref, started)
+            submitted(ctx, step, open, job_ref, {started, deadline})
 
           failure ->
             release!(ctx, open)
@@ -449,10 +460,6 @@ defmodule Lagrange.Engine.Flow.Runner do
         :ok
     end
   end
-
-  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
-  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
-  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
 
   defp advance(ctx, :complete), do: complete!(ctx)
   defp advance(ctx, %Step{} = step), do: enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
@@ -547,8 +554,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp submitted(ctx, step, open, job_ref, started) do
-    deadline = step.deadline && DateTime.add(started, step.deadline, :millisecond)
+  defp submitted(ctx, step, open, job_ref, {started, deadline}) do
     due = earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
 
     transact(fn ->
@@ -970,8 +976,14 @@ defmodule Lagrange.Engine.Flow.Runner do
     now = Clock.now()
     started = (stage && stage.started_at) || now
     context = context(ctx, step, started)
-    deadline = deadline(step, stage, started)
 
+    case deadline(ctx, step, stage, context) do
+      {:ok, deadline} -> watch(ctx, step, stage, {started, now, context}, deadline)
+      {:error, reason} -> failed(ctx, step, {:error, reason})
+    end
+  end
+
+  defp watch(ctx, step, stage, {started, now, context}, deadline) do
     case condition(ctx, step, stage, context) do
       {:met, output, input} ->
         waited(ctx, step, started, now)
@@ -1021,12 +1033,21 @@ defmodule Lagrange.Engine.Flow.Runner do
     )
   end
 
-  defp deadline(_step, %Stage{deadline_at: %DateTime{} = at}, _started), do: at
+  # The moment a wait or a job must end by: stored on its stage once it
+  # began, so a function deadline is asked once (`engine/FR-558`).
+  defp deadline(_ctx, _step, %Stage{deadline_at: %DateTime{} = at}, _context), do: {:ok, at}
 
-  defp deadline(%Step{deadline: ms}, _stage, started) when is_integer(ms),
-    do: DateTime.add(started, ms, :millisecond)
+  defp deadline(_ctx, %Step{deadline: ms}, _stage, context) when is_integer(ms),
+    do: {:ok, DateTime.add(context.started_at, ms, :millisecond)}
 
-  defp deadline(_step, _stage, _started), do: nil
+  defp deadline(ctx, %Step{deadline: {module, function}}, nil, context) do
+    case apply(module, function, [ctx.state, context]) do
+      %DateTime{} = at -> {:ok, at}
+      _not_a_moment -> {:error, {:deadline_not_a_moment, {module, function}}}
+    end
+  end
+
+  defp deadline(_ctx, _step, _stage, _context), do: {:ok, nil}
 
   defp condition(ctx, %Step{kind: :wait, until: {module, function}}, _stage, context) do
     if apply(module, function, [ctx.state, context]), do: {:met, %{}, nil}, else: :unmet

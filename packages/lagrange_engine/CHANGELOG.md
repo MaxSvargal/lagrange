@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deadline` on a `wait` and on a job step takes `{module, function}`, called once as `(state, context)` when the wait or step begins; its `DateTime` is stored as the stage's `deadline_at`, and any other answer fails the step with `{:deadline_not_a_moment, {module, function}}` (`engine/FR-558`).
 - `Runner.start/3` takes `subject: {resource, primary_key}`, read as the caller before admission; `Flow.runs_for/2` answers a record's runs newest first, and each event of such a run carries `subject_resource` and `subject_id` (`engine/FR-557`).
 - Every event a flow run publishes, stored and on PubSub, names its step under `step`, beside `stage` and `role` with the same value; `stage` and `role` leave flow-run payloads in the first minor release after this one (`engine/FR-563`).
 - A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).

@@ -31,10 +31,12 @@
 
 ## 4. Deadline as a moment
 
-- [ ] 4.1 Accept `{module, function}` for `deadline` on `wait` and `step`, call it as `(state, context)` when the wait or step begins and store the answer in `Stage.deadline_at`; verify `engine/FR-558/S1`; oracle: calling the function on every check moves S1's moment when the test clock's tenant zone changes between checks.
-  Deferred: time.
-- [ ] 4.2 Fail the step with `{:deadline_not_a_moment, {module, function}}` when the answer is not a `DateTime`; verify `engine/FR-558/S2`; oracle: treating `nil` as no deadline leaves S2's run waiting.
-  Deferred: time.
+- [x] 4.1 Accept `{module, function}` for `deadline` on `wait` and `step`, call it as `(state, context)` when the wait or step begins and store the answer in `Stage.deadline_at`; verify `engine/FR-558/S1`; oracle: calling the function on every check moves S1's moment when the test clock's tenant zone changes between checks.
+  Fault-injection: the runner asked the deadline function on every check, past the stored `deadline_at`.
+  Caught-by: `test/lagrange/engine/flow/deadline_moment_test.exs` S1 (0 of 2 passed).
+- [x] 4.2 Fail the step with `{:deadline_not_a_moment, {module, function}}` when the answer is not a `DateTime`; verify `engine/FR-558/S2`; oracle: treating `nil` as no deadline leaves S2's run waiting.
+  Fault-injection: an answer that is not a `DateTime` read as no deadline.
+  Caught-by: `test/lagrange/engine/flow/deadline_moment_test.exs` S2 (1 of 2 passed).
 
 ## 5. Transition signals
 
