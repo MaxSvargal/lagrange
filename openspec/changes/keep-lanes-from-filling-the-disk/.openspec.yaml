@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: process
 depends_on: [hand-back-a-lane-after-a-trial-merge, prepare-a-worktree-once-per-lock, run-fewer-quieter-gates-within-a-budget]
 blast_radius: coupled
