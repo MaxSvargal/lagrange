@@ -19,7 +19,10 @@
   `Gatehouse.OpenSpec.TaskLedger.step/0` is the `task_ledger` gate step, which `Ops.Gates` runs in `precommit` after `readonly`; the oracle is its own test. `verification/FR-1003/S5` is tagged here: the read-only, task-ledger and test-integrity steps all end `skipped` on `develop` with `base: "develop"`. This repository sets no `tick_requires:` (design.md).
   Fault-injection: the ledger judging every ticked task, not only those the diff ticks; S2 and both base-tick tests fail. Also a changed line read as kept; the changed-text test fails.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_test.exs`.
-- [ ] 2.4 Export `GATEHOUSE_ACTOR=agent` from the plugin's `precommit.sh`; verify the plugin test sees it in the step's environment.
+- [x] 2.4 Export `GATEHOUSE_ACTOR=agent` from the plugin's `precommit.sh`; verify the plugin test sees it in the step's environment.
+  The test's caller sets `GATEHOUSE_ACTOR=person`, so only the script's own export reads `agent`.
+  Fault-injection: the export removed; the actor test reads `person`.
+  Caught-by: `packages/gatehouse_openspec/test/claude_plugin_test.exs`.
 
 ## 3. The gate run
 

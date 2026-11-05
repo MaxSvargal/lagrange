@@ -15,6 +15,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s\\n' "$*" >> "#{dir}/mix.log"
+    printf '%s\\n' "${GATEHOUSE_ACTOR:-unset}" >> "#{dir}/actor.log"
     printf 'lib/broken.ex: fix: run mix format\\n'
     exit "${STUB_STATUS:-0}"
     """)
@@ -32,7 +33,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     File.write!(input_file, JSON.encode!(input))
 
     System.shell("#{Path.join(@scripts, script)} < #{input_file} 2>&1",
-      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"STUB_STATUS", status}]
+      env: [
+        {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+        {"STUB_STATUS", status},
+        {"GATEHOUSE_ACTOR", "person"}
+      ]
     )
   end
 
@@ -48,6 +53,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
 
   test "a commit passes when precommit does", ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+  end
+
+  test "the gate an agent's commit runs names the agent as its actor", ctx do
+    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
