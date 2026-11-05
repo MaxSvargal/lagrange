@@ -228,6 +228,9 @@ packages/lagrange_kernel	lib/lagrange/accounts/membership.ex	lib/lagrange/accoun
 packages/lagrange_kernel	lib/lagrange/accounts/passkey.ex	lib/lagrange/accounts/checks/actor_is_customer.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): an Ash attribute's type is a compile-time
+# reference; Locale is an Ash.Type.Enum using a Gettext backend. From main.
+packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/locale.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/metering/metering.ex	lib/lagrange/metering/consumption_record.ex  # owner: @maxsvargal until: 2027-01-27
@@ -289,6 +292,10 @@ packages/lagrange_web_kit	lib/lagrange_web/controllers/billing_notification_cont
 packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/error_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): `use LagrangeWeb, :controller` and `:html` are
+# compile-time, as for the other controllers and views above.
+packages/lagrange_web_kit	lib/lagrange_web/controllers/export_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
+packages/lagrange_web_kit	lib/lagrange_web/controllers/export_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
@@ -307,6 +314,9 @@ packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web/sh
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/locale_hook.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/membership_hook.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/new_version_hook.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): the `@stages` attribute names each hook at
+# compile time, as for the other hooks.
+packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/session_hook.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/passkey_offer.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/sandbox_hook.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/scope_hook.ex  # owner: @maxsvargal until: 2027-01-27
