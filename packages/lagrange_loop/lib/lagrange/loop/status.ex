@@ -1,0 +1,291 @@
+defmodule Lagrange.Loop.Status do
+  @moduledoc """
+  What `mix lagrange.loop status` shows for one repository
+  (`coding-loop/FR-034`, `coding-loop/FR-052`, `coding-loop/FR-053`): its
+  runs, per change and loop the tokens, cost and wall time per closed
+  task, per coder session its ramp-up, cache-read share, tokens per
+  closed task, peak and budget, and over the last 20 closed tasks the
+  figures that say whether the restart and batching pay, per tier, and
+  the overflows. Figures from turns that reported no usage are marked
+  incomplete.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+  @window 20
+
+  @doc "The status report of the repository at `root`."
+  @spec report(Path.t()) :: String.t()
+  def report(root) do
+    root = Path.expand(root)
+    loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    runs = TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    events = Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    format(loops, runs, metrics(events))
+  end
+
+  @doc "The figures of `events` (`kind`, `data`, `loop_id`, `change`), in order."
+  @spec metrics([map()]) :: map()
+  def metrics(events) do
+    turns = Enum.filter(events, &(&1.kind == "turn"))
+    closed = Enum.filter(events, &(&1.kind == "closed"))
+    sessions = sessions(turns, closed)
+    recent = Enum.take(closed, -@window)
+    recent_sessions = recent |> Enum.map(& &1.data["session"]) |> Enum.uniq()
+    in_recent = Enum.filter(sessions, &(&1.id in recent_sessions))
+    {one, more} = Enum.split_with(in_recent, &(&1.closed == 1))
+
+    ended =
+      events
+      |> Enum.filter(
+        &(&1.kind == "closed" or (&1.kind == "verdict" and &1.data["verdict"] != "waiting") or
+            parked?(&1))
+      )
+      |> Enum.take(-@window)
+      |> MapSet.new(&{&1.loop_id, &1.change, &1.data["task"]})
+
+    restarts =
+      Enum.filter(
+        events,
+        &(&1.kind == "restart" and MapSet.member?(ended, {&1.loop_id, &1.change, &1.data["task"]}))
+      )
+
+    overflows =
+      events
+      |> Enum.filter(&(&1.kind == "overflow"))
+      |> Enum.take(-@window)
+
+    %{
+      changes: per_change(closed, sessions),
+      sessions: sessions,
+      recent: %{
+        tasks: length(recent),
+        first_pass: share(recent, & &1.data["first_pass"]),
+        repairs: mean(Enum.map(recent, & &1.data["repairs"])),
+        restarts_ran: length(restarts),
+        restarts_converged: Enum.count(recent, & &1.data["restarted"]),
+        one: kind_figures(one, recent),
+        more: kind_figures(more, recent),
+        tiers: tiers(recent),
+        complete: Enum.all?(recent, &(&1.data["complete"] != false))
+      },
+      overflows: Enum.map(overflows, & &1.data),
+      outcomes: outcome_counts(overflows, closed)
+    }
+    |> rules()
+  end
+
+  defp parked?(%{kind: "verdict", data: %{"verdict" => "waiting"}}), do: true
+  defp parked?(_), do: false
+
+  defp sessions(turns, closed) do
+    turns
+    |> Enum.group_by(& &1.data["session"])
+    |> Enum.map(fn {id, turns} ->
+      done = Enum.filter(closed, &(&1.data["session"] == id))
+      {before, rest} = Enum.split_while(turns, &(not &1.data["edited"]))
+      first_edit = List.first(rest)
+
+      ramp =
+        Enum.sum(Enum.map(before, &(&1.data["before_first_edit"] || 0))) +
+          if(first_edit, do: first_edit.data["before_first_edit"] || 0, else: 0)
+
+      sum = fn key -> turns |> Enum.map(&(&1.data[key] || 0)) |> Enum.sum() end
+      held = sum.("input") + sum.("cache_creation") + sum.("cache_read")
+      tokens = held + sum.("output")
+      last = List.last(turns)
+
+      %{
+        id: id,
+        loop_id: hd(turns).loop_id,
+        change: hd(turns).change,
+        closed: length(done),
+        tasks: Enum.map(done, & &1.data["task"]),
+        ramp: ramp,
+        tokens: tokens,
+        cache_read_share: if(held > 0, do: sum.("cache_read") / held, else: 0.0),
+        tokens_per_task: if(done != [], do: div(tokens, length(done))),
+        peak: last.data["peak"] || 0,
+        budget: last.data["budget"] || Enum.find_value(done, & &1.data["budget"]),
+        first_pass: share(done, & &1.data["first_pass"]),
+        complete: Enum.all?(turns, & &1.data["usage_reported"])
+      }
+    end)
+  end
+
+  defp per_change(closed, sessions) do
+    closed
+    |> Enum.group_by(&{&1.loop_id, &1.change})
+    |> Enum.map(fn {{loop, change}, done} ->
+      n = length(done)
+      per = fn key -> div(done |> Enum.map(&(&1.data[key] || 0)) |> Enum.sum(), n) end
+      own = Enum.filter(sessions, &(&1.loop_id == loop and &1.change == change and &1.closed > 0))
+
+      %{
+        loop_id: loop,
+        change: change,
+        closed: n,
+        tokens: per.("tokens"),
+        input: per.("input"),
+        cache_creation: per.("cache_creation"),
+        cache_read: per.("cache_read"),
+        output: per.("output"),
+        cost_usd:
+          Float.round((done |> Enum.map(&(&1.data["cost_usd"] || 0)) |> Enum.sum()) / n, 4),
+        wall_ms: per.("wall_ms"),
+        ramp: div(own |> Enum.map(& &1.ramp) |> Enum.sum(), n),
+        complete: Enum.all?(done, &(&1.data["complete"] != false))
+      }
+    end)
+  end
+
+  defp kind_figures(sessions, recent) do
+    ids = Enum.map(sessions, & &1.id)
+    tasks = Enum.filter(recent, &(&1.data["session"] in ids))
+    closed = Enum.sum(Enum.map(sessions, & &1.closed))
+
+    %{
+      sessions: length(sessions),
+      tokens_per_task: if(closed > 0, do: div(Enum.sum(Enum.map(sessions, & &1.tokens)), closed)),
+      ramp_per_task: if(closed > 0, do: div(Enum.sum(Enum.map(sessions, & &1.ramp)), closed)),
+      first_pass: share(tasks, & &1.data["first_pass"])
+    }
+  end
+
+  defp tiers(recent) do
+    recent
+    |> Enum.group_by(&{&1.data["role"], &1.data["radius"], &1.data["model"]})
+    |> Enum.map(fn {{role, radius, model}, done} ->
+      %{
+        role: role,
+        radius: radius,
+        model: model,
+        tasks: length(done),
+        cost_per_task:
+          Float.round(
+            (done |> Enum.map(&(&1.data["cost_usd"] || 0)) |> Enum.sum()) / length(done),
+            4
+          ),
+        first_pass: share(done, & &1.data["first_pass"]),
+        repairs: mean(Enum.map(done, & &1.data["repairs"])),
+        reviewer_findings: mean(Enum.map(done, &(&1.data["reviewer_findings"] || 0)))
+      }
+    end)
+  end
+
+  defp outcome_counts(overflows, closed) do
+    overflows
+    |> Enum.group_by(&(&1.data["apps"] |> List.wrap() |> Enum.sort() |> Enum.join(",")))
+    |> Enum.map(fn {kind, list} ->
+      spent =
+        for o <- list,
+            c <- closed,
+            c.data["task"] == o.data["task"] and c.change == o.change,
+            do: c.data["tokens"] || 0
+
+      %{
+        kind: if(kind == "", do: "(no app)", else: kind),
+        continue: Enum.count(list, &(&1.data["outcome"] == "continue")),
+        split: Enum.count(list, &(&1.data["outcome"] == "split")),
+        rewrite: Enum.count(list, &(&1.data["outcome"] == "rewrite")),
+        kept_tokens: list |> Enum.map(&(&1.data["kept_tokens"] || 0)) |> Enum.sum(),
+        spent_tokens: Enum.sum(spent)
+      }
+    end)
+  end
+
+  defp rules(m) do
+    r = m.recent
+    rules = []
+
+    rules =
+      if r.restarts_ran > 0 and
+           r.restarts_converged / r.restarts_ran < 0.2,
+         do: [
+           "restart rarely pays: #{r.restarts_converged} of #{r.restarts_ran} restarts converged"
+           | rules
+         ],
+         else: rules
+
+    rules =
+      if r.one.sessions >= 5 and r.more.sessions >= 5 and
+           ((r.more.tokens_per_task || 0) > (r.one.tokens_per_task || 0) or
+              (r.one.first_pass || 0) - (r.more.first_pass || 0) > 0.10),
+         do: [
+           "batching does not pay: #{r.more.tokens_per_task} tokens per closed task in multi-task sessions against #{r.one.tokens_per_task} in one-task sessions, first-pass #{pct(r.more.first_pass)} against #{pct(r.one.first_pass)}"
+           | rules
+         ],
+         else: rules
+
+    Map.put(m, :rules, Enum.reverse(rules))
+  end
+
+  defp share([], _fun), do: nil
+  defp share(list, fun), do: Enum.count(list, fun) / length(list)
+
+  defp mean([]), do: nil
+  defp mean(list), do: Enum.sum(Enum.map(list, &(&1 || 0))) / length(list)
+
+  defp pct(nil), do: "n/a"
+  defp pct(x), do: "#{round(x * 100)}%"
+
+  defp mark(true), do: ""
+  defp mark(_), do: " (incomplete)"
+
+  @doc "The report's text."
+  @spec format([struct()], [struct()], map()) :: String.t()
+  def format(loops, runs, m) do
+    r = m.recent
+
+    lines =
+      ["Runs:"] ++
+        Enum.flat_map(loops, fn loop ->
+          [
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}"
+          ] ++
+            for run <- runs, run.loop_id == loop.id do
+              ask = if run.ask, do: " - #{run.ask}", else: ""
+              "    run #{short(run.id)} #{run.change} #{run.task}: #{run.state}#{ask}"
+            end
+        end) ++
+        ["", "Per change (per closed task):"] ++
+        Enum.map(m.changes, fn c ->
+          "  #{c.change} (loop #{short(c.loop_id)}): #{c.closed} closed, #{c.tokens} tokens (input #{c.input}, cache-creation #{c.cache_creation}, cache-read #{c.cache_read}, output #{c.output}), $#{c.cost_usd}, #{c.wall_ms} ms, ramp-up #{c.ramp}#{mark(c.complete)}"
+        end) ++
+        ["", "Coder sessions:"] ++
+        Enum.map(m.sessions, fn s ->
+          left = if s.budget, do: ", budget #{s.budget}, #{s.budget - s.peak} left", else: ""
+
+          "  #{s.id}: #{s.closed} closed #{inspect(s.tasks)}, ramp-up #{s.ramp}, cache-read #{pct(s.cache_read_share)}, #{s.tokens_per_task || "n/a"} tokens per closed task, peak #{s.peak}#{left}#{mark(s.complete)}"
+        end) ++
+        [
+          "",
+          "Last #{r.tasks} closed tasks#{mark(r.complete)}:",
+          "  first check passed: #{pct(r.first_pass)}; repair rounds per task: #{fmt(r.repairs)}; restarts: #{r.restarts_ran} ran, #{r.restarts_converged} converged",
+          "  one-task sessions: #{r.one.sessions}, #{r.one.tokens_per_task || "n/a"} tokens and #{r.one.ramp_per_task || "n/a"} ramp-up per closed task, first-pass #{pct(r.one.first_pass)}",
+          "  multi-task sessions: #{r.more.sessions}, #{r.more.tokens_per_task || "n/a"} tokens and #{r.more.ramp_per_task || "n/a"} ramp-up per closed task, first-pass #{pct(r.more.first_pass)}"
+        ] ++
+        Enum.map(m.recent.tiers, fn t ->
+          "  tier #{t.role} #{t.radius} #{t.model}: $#{t.cost_per_task} per closed task, first-pass #{pct(t.first_pass)}, repair rounds #{fmt(t.repairs)}, reviewer findings #{fmt(t.reviewer_findings)}"
+        end) ++
+        ["", "Overflows:"] ++
+        Enum.map(m.overflows, fn o ->
+          "  #{o["task"]}: #{o["kind"]}, estimate #{o["estimate"] || "none"}, actual #{o["size"]}, #{o["outcome"]}"
+        end) ++
+        Enum.map(m.outcomes, fn o ->
+          "  #{o.kind}: #{o.continue} continue, #{o.split} split, #{o.rewrite} rewrite; kept #{o.kept_tokens} tokens, spent #{o.spent_tokens} until closed"
+        end) ++
+        if(m.rules == [],
+          do: [],
+          else: ["", "Removal rules tripped:" | Enum.map(m.rules, &"  #{&1}")]
+        )
+
+    Enum.join(lines, "\n") <> "\n"
+  end
+
+  defp fmt(nil), do: "n/a"
+  defp fmt(x), do: :erlang.float_to_binary(x / 1, decimals: 2)
+
+  defp short(id), do: String.slice(id, 0, 8)
+end

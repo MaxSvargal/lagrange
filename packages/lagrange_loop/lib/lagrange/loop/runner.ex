@@ -1,0 +1,976 @@
+defmodule Lagrange.Loop.Runner do
+  @moduledoc """
+  Runs a line of changes through the coding loop: a worktree and a branch
+  per change (`coding-loop/FR-001`), a run per open task
+  (`coding-loop/FR-002`), batches in one coder session
+  (`coding-loop/FR-051`) rotated by budget (`coding-loop/FR-052`), the
+  check after every turn (`coding-loop/FR-003`), repairs, one restart and
+  a park (`coding-loop/FR-004`), change requests (`coding-loop/FR-005`),
+  overflows (`coding-loop/FR-053`) and a named outcome
+  (`coding-loop/FR-006`).
+
+  Options: `:base`, `:from` (a loop id or its prefix), `:model`, `:agent`
+  (an `Lagrange.Loop.Agent`, default `Lagrange.Loop.Agent.Cli`),
+  `:agent_opts`, `:check` (`fn dir, gate, base -> check end`, default
+  `Lagrange.Loop.Gate.check/3`), `:worktrees` (where worktrees go),
+  `:prepare` (default true), `:preflight` (options of
+  `Lagrange.Loop.Preflight.run/2`, or `false`) and `:env` (the
+  environment the coder inherits, for the preflight).
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Batch, Config, Gate, Git, Handoff, Preflight, Prompt, Tasks, Worktree}
+  alias Lagrange.Loop.Agent.Stream
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+  @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
+  @rank [:failed, :refused, :stalled, :waiting, :converged]
+
+  @doc "The exit code of a loop's outcome."
+  @spec exit_code(atom()) :: non_neg_integer()
+  def exit_code(outcome), do: Map.fetch!(@codes, outcome)
+
+  @doc """
+  Runs `changes` (one line, in order) of the repository at `root`.
+  `{:ok, outcome, loop}`, or `{:refused, reasons}` when the loop refused to
+  start and spent no coder turn.
+  """
+  @spec run(Path.t(), [String.t()], keyword()) ::
+          {:ok, atom(), struct()} | {:refused, [String.t()]}
+  def run(root, changes, opts \\ []) do
+    root = Path.expand(root)
+
+    with {:ok, config} <- config(root),
+         {:ok, coder} <- override(config, opts[:model]) do
+      base = opts[:base] || Gatehouse.Base.ref(root)
+      check = Keyword.get(opts, :check, &Gate.check/3)
+
+      reasons =
+        case Keyword.get(opts, :preflight, []) do
+          false ->
+            []
+
+          preflight ->
+            Preflight.run(
+              %{
+                root: root,
+                changes: changes,
+                base: base,
+                config: config,
+                env: opts[:env] || System.get_env()
+              },
+              Keyword.put_new(preflight, :finish, fn dir ->
+                check.(dir, config[:finish_gate], base)
+              end)
+            )
+        end
+
+      if reasons == [] do
+        start(root, changes, base, config, coder, check, opts)
+      else
+        refuse(root, changes, base, reasons)
+      end
+    else
+      {:refused, reasons} -> refuse(root, changes, nil, reasons)
+    end
+  end
+
+  defp config(root) do
+    config = Config.load(root)
+
+    if config[:tier] == :delegated_cli,
+      do: {:ok, config},
+      else:
+        {:refused,
+         [
+           "loop: [tier: #{inspect(config[:tier])}] names a tier the loop does not run on; it runs the coder only through :delegated_cli"
+         ]}
+  rescue
+    e in ArgumentError -> {:refused, [Exception.message(e)]}
+  end
+
+  defp override(_config, nil), do: {:ok, nil}
+
+  defp override(config, model) do
+    if Config.named_model?(config, model),
+      do: {:ok, model},
+      else:
+        {:refused,
+         [
+           "--model #{model} names a model loop: [models:] does not; name it in the settings first"
+         ]}
+  end
+
+  defp refuse(root, changes, base, reasons) do
+    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+    record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
+    Ash.update!(loop, %{outcome: :refused}, action: :finish)
+    {:refused, reasons}
+  end
+
+  defp start(root, changes, base, config, coder, check, opts) do
+    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+    run = String.slice(loop.id, 0, 8)
+
+    worktree =
+      Path.join(
+        opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop"),
+        run
+      )
+
+    from = from(root, opts[:from], changes)
+    branches = Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    [first | rest] = changes
+
+    :ok =
+      Worktree.create(root, worktree, branches[first], from[first] || base,
+        prepare: Keyword.get(opts, :prepare, true)
+      )
+
+    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || base)))
+    loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
+
+    st = %{
+      loop: loop,
+      root: root,
+      run: run,
+      worktree: worktree,
+      base: base,
+      config: config,
+      coder: coder,
+      check: check,
+      agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
+      agent_opts: Keyword.get(opts, :agent_opts, []),
+      branches: branches,
+      change: first,
+      radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
+      session: nil,
+      last_check: nil,
+      last_note: nil,
+      soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}")
+    }
+
+    record(st, nil, nil, "loop_started", %{
+      "worktree" => worktree,
+      "base" => base,
+      "branches" => branches
+    })
+
+    tasks = Enum.flat_map(changes, &Tasks.open(worktree, &1))
+    {st, outcomes} = run_tasks(st, tasks, [])
+    {st, outcomes} = finish(st, changes, outcomes)
+    outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
+    outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
+    loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
+    {:ok, outcome, loop}
+  end
+
+  defp from(_root, nil, _changes), do: %{}
+
+  defp from(root, prefix, changes) do
+    loop =
+      case Loop
+           |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})
+           |> Ash.read!() do
+        [loop | _] -> loop
+        [] -> raise ArgumentError, "--from #{prefix} names no loop of #{root}"
+      end
+
+    run = String.slice(loop.id, 0, 8)
+    Map.new(changes, &{&1, Worktree.branch(&1, run)})
+  end
+
+  defp run_tasks(st, [], outcomes), do: {st, Enum.reverse(outcomes)}
+
+  defp run_tasks(st, [task | rest], outcomes) do
+    {st, outcome} = run_task(st, task)
+
+    if outcome in [:refused, :failed],
+      do: {st, Enum.reverse([outcome | outcomes])},
+      else: run_tasks(st, rest, [outcome | outcomes])
+  end
+
+  defp finish(st, changes, outcomes) do
+    if outcomes != [] and Enum.all?(outcomes, &(&1 == :converged)) do
+      Enum.reduce(changes, {st, outcomes}, fn change, {st, outcomes} ->
+        st = switch(st, change) |> elem(0)
+        check = st.check.(st.worktree, st.config[:finish_gate], st.base)
+        record(st, nil, change, "finish_gate", check_data(check))
+        if check.passed, do: {st, outcomes}, else: {st, outcomes ++ [:waiting]}
+      end)
+    else
+      {st, outcomes}
+    end
+  end
+
+  defp run_task(st, task) do
+    {st, switched} = switch(st, task.change)
+    {st, start_check} = start_check(st, task)
+    entry = coder_entry(st, task.change)
+    {st, mode} = session_for(st, task, entry)
+    radius = st.radius[task.change]
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: st.loop.id,
+          repo_root: st.root,
+          change: task.change,
+          task: task.id,
+          branch: st.branches[task.change],
+          model: entry[:model],
+          radius: radius,
+          session_id: st.session.id
+        },
+        action: :start
+      )
+
+    skill = skill(st, run, task)
+
+    record(st, run, task.change, "task_started", %{
+      "task" => task.id,
+      "estimate" => task.estimate,
+      "session" => if(mode == :same, do: st.session.id),
+      "peak" => st.session.peak
+    })
+
+    ctx = context(st, task, start_check, skill, switched)
+    prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
+
+    attempt(st, run, task, %{
+      prompt: prompt,
+      resume: if(mode == :same, do: st.session.id),
+      role: :coder,
+      repairs: 0,
+      restarted: false,
+      continues: 0,
+      failures: %{},
+      start_peak: st.session.peak,
+      first_pass: nil,
+      turns: [],
+      scrs: scrs(st.worktree, task.change),
+      ctx: ctx
+    })
+  end
+
+  defp switch(%{change: change} = st, change), do: {st, nil}
+
+  defp switch(st, change) do
+    from = st.branches[st.change]
+    to = st.branches[change]
+    :ok = Worktree.switch(st.worktree, to)
+    files = Worktree.differing(st.worktree, from, to)
+    {%{st | change: change, last_check: nil}, %{change: change, branch: to, files: files}}
+  end
+
+  defp start_check(st, task) do
+    tree = Worktree.snapshot_tree(st.worktree)
+
+    case st.last_check do
+      %{tree: ^tree} = check ->
+        record(st, nil, task.change, "check_reused", %{"task" => task.id, "tree" => tree})
+        {st, check}
+
+      _ ->
+        check = run_check(st)
+        record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
+        {%{st | last_check: check}, check}
+    end
+  end
+
+  defp run_check(st) do
+    check = st.check.(st.worktree, st.config[:gate], st.base)
+    Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
+  end
+
+  defp coder_entry(st, change) do
+    entry = Config.model(st.config, :coder, st.radius[change])
+
+    case st.coder do
+      nil -> entry
+      name -> Keyword.put(entry, :model, name)
+    end
+  end
+
+  defp session_for(st, task, entry) do
+    reason =
+      case st.session do
+        nil ->
+          "no session"
+
+        %{ended: reason} when is_binary(reason) ->
+          reason
+
+        session ->
+          Batch.refusal(session.batch, task, entry[:model], :line, st.config[:batch_tasks]) ||
+            Batch.over_budget(
+              session.peak,
+              task.estimate || mean(session),
+              st.config[:session_tokens]
+            )
+      end
+
+    cond do
+      st.session && is_nil(reason) ->
+        {%{st | session: %{st.session | batch: Batch.add(st.session.batch, task)}}, :same}
+
+      true ->
+        if st.session,
+          do: record(st, nil, task.change, "rotated", %{"task" => task.id, "reason" => reason})
+
+        session = %{
+          id: nil,
+          model: entry,
+          batch: Batch.new(task, entry[:model], :line),
+          peak: 0,
+          sizes: [],
+          ended: nil
+        }
+
+        {%{st | session: session}, :new}
+    end
+  end
+
+  defp mean(%{sizes: []}), do: nil
+  defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
+
+  defp skill(st, run, task) do
+    name = st.config[:skills][:code]
+
+    if File.regular?(Path.join([st.worktree, ".claude", "skills", name, "SKILL.md"])) do
+      name
+    else
+      record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
+      nil
+    end
+  end
+
+  defp context(st, task, check, skill, switched) do
+    peak = st.session.peak
+
+    %{
+      task: task,
+      skill: skill,
+      fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], peak),
+      findings: check.findings,
+      handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
+      brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
+      switch: switched
+    }
+  end
+
+  defp attempt(st, run, task, a) do
+    before = Worktree.snapshot_tree(st.worktree)
+    File.rm(st.soft)
+
+    case turn(st, a) do
+      {:error, reason} ->
+        record(st, run, task.change, "harness_fault", %{"reason" => inspect(reason)})
+        Ash.update!(run, %{ask: "harness fault: #{inspect(reason, limit: 5)}"}, action: :fault)
+        {%{st | session: nil}, :failed}
+
+      {:ok, turn} ->
+        figures = Stream.figures(turn.events)
+        session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
+        st = %{st | session: session}
+        record_turn(st, run, task, a, turn, figures)
+        a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
+        check = run_check(st)
+        st = %{st | last_check: check}
+
+        record(
+          st,
+          run,
+          task.change,
+          "check",
+          check_data(check) |> Map.put("attempt", length(a.turns))
+        )
+
+        a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
+        judge(st, run, task, a, turn, figures, check, before)
+    end
+  end
+
+  defp turn(st, a) do
+    entry =
+      if a.role == :fallback,
+        do: Config.model(st.config, :fallback, st.radius[st.change]),
+        else: st.session.model
+
+    budget = st.config[:session_tokens]
+    soft = round(budget * st.config[:soft_share])
+    soft_file = st.soft
+
+    on_call = fn context ->
+      cond do
+        context >= budget ->
+          :halt
+
+        context >= soft ->
+          unless File.exists?(soft_file), do: File.write!(soft_file, Prompt.soft_output())
+          :cont
+
+        true ->
+          :cont
+      end
+    end
+
+    st.agent.turn(
+      %{
+        prompt: a.prompt,
+        system: Prompt.system(),
+        settings: Prompt.settings(),
+        cwd: st.worktree,
+        model: entry,
+        resume: a.resume,
+        schema: Prompt.note_schema(),
+        env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
+        on_call: on_call
+      },
+      st.agent_opts
+    )
+  end
+
+  defp record_turn(st, run, task, a, turn, figures) do
+    entry =
+      if a.role == :fallback,
+        do: Config.model(st.config, :fallback, st.radius[st.change]),
+        else: st.session.model
+
+    record(st, run, task.change, "turn", %{
+      "task" => task.id,
+      "role" => Atom.to_string(a.role),
+      "radius" => Atom.to_string(st.radius[task.change]),
+      "model" => entry[:model],
+      "effort" => entry[:effort],
+      "session" => turn.session_id,
+      "new_session" => is_nil(a.resume),
+      "input" => figures.input,
+      "cache_creation" => figures.cache_creation,
+      "cache_read" => figures.cache_read,
+      "output" => figures.output,
+      "turn_peak" => figures.peak,
+      "peak" => st.session.peak,
+      "budget" => st.config[:session_tokens],
+      "cost_usd" => figures.cost_usd,
+      "wall_ms" => turn.wall_ms,
+      "tool_calls" => figures.tool_calls,
+      "before_first_edit" => figures.before_first_edit,
+      "edited" => figures.edited,
+      "compacted" => figures.compacted,
+      "usage_reported" => figures.usage_reported,
+      "halted" => turn.halted
+    })
+  end
+
+  defp judge(st, run, task, a, turn, figures, check, before) do
+    note = valid_note(turn.note)
+    overflow = overflow(turn, figures, note)
+    scr = scrs(st.worktree, task.change) -- a.scrs
+
+    cond do
+      check.gaming ->
+        record(st, run, task.change, "verdict", %{
+          "task" => task.id,
+          "verdict" => "refused",
+          "reason" => "gaming"
+        })
+
+        Ash.update!(run, %{ask: "refused for gaming: #{Enum.join(check.failing, ", ")}"},
+          action: :refuse
+        )
+
+        {%{st | session: nil}, :refused}
+
+      scr != [] ->
+        file = hd(scr)
+
+        park(
+          st,
+          run,
+          task,
+          "change request filed: #{file}; answer with mix lagrange.loop answer",
+          %{"scr" => file}
+        )
+
+      overflow && not (note && not partial?(note) && check.passed) ->
+        overflowed(st, run, task, a, overflow, note, check)
+
+      check.passed and note != nil ->
+        close(st, run, task, a, note, overflow)
+
+      true ->
+        findings =
+          if check.passed,
+            do: [
+              %{
+                step: "closing_note",
+                file: nil,
+                line: nil,
+                message: "the turn ended without a valid closing note",
+                fix: "end the turn with the closing note the schema asks for"
+              }
+            ],
+            else: check.findings
+
+        ladder(st, run, task, a, turn, findings, check, before)
+    end
+  end
+
+  defp valid_note(%{"done" => d, "fragile" => f, "next" => n} = note)
+       when is_binary(d) and is_binary(f) and is_binary(n),
+       do: note
+
+  defp valid_note(_), do: nil
+
+  defp partial?(note), do: note["partial"] == true
+
+  defp overflow(turn, figures, note) do
+    cond do
+      turn.halted -> "hard"
+      note && partial?(note) -> "soft"
+      figures.compacted -> "compacted"
+      true -> nil
+    end
+  end
+
+  defp ladder(st, run, task, a, turn, findings, check, before) do
+    failures =
+      Enum.reduce(findings, a.failures, fn f, acc ->
+        Map.update(acc, {f.file, f.message}, 1, &(&1 + 1))
+      end)
+
+    a = %{a | failures: failures}
+    moved? = Worktree.snapshot_tree(st.worktree) != before
+    thrice = Enum.find(failures, fn {_k, n} -> n >= 3 end)
+
+    cond do
+      not moved? ->
+        stall(st, run, task, "the turn moved no line")
+
+      thrice ->
+        stall(st, run, task, "one finding failed three times: #{inspect(elem(thrice, 0))}")
+
+      a.repairs < st.config[:repairs] ->
+        repair(st, run, task, a, turn, findings)
+
+      not a.restarted ->
+        restart(st, run, task, a, findings, check)
+
+      true ->
+        park(st, run, task, "the check failed after #{a.repairs} repairs and the restart", %{})
+    end
+  end
+
+  defp repair(st, run, task, a, turn, findings) do
+    record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
+    fixed = Prompt.fixed(st.worktree, st.config[:session_tokens], st.session.peak)
+
+    attempt(st, run, task, %{
+      a
+      | prompt: Prompt.repair(fixed, findings, turn.text),
+        resume: st.session.id,
+        repairs: a.repairs + 1
+    })
+  end
+
+  defp restart(st, run, task, a, findings, check) do
+    entry = Config.model(st.config, :fallback, st.radius[task.change])
+    record(st, run, task.change, "restart", %{"task" => task.id, "model" => entry[:model]})
+    files = Git.changed(st.worktree)
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the restart ran"
+    }
+
+    st = %{st | session: session}
+    ctx = %{a.ctx | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0)}
+    prompt = Prompt.restart(ctx, %{findings: findings, files: files, failing: check.failing})
+    attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
+  end
+
+  defp stall(st, run, task, reason) do
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "stalled",
+      "reason" => reason
+    })
+
+    {:ok, _} = keep(st, run, task)
+    Ash.update!(run, %{ask: reason}, action: :stall)
+    {%{st | session: nil}, :stalled}
+  end
+
+  defp park(st, run, task, ask, data) do
+    {:ok, ref} = keep(st, run, task)
+
+    record(
+      st,
+      run,
+      task.change,
+      "verdict",
+      Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
+    )
+
+    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  defp keep(st, run, task) do
+    ref = ref(run, task)
+    {:ok, _} = Worktree.keep(st.worktree, ref)
+    {:ok, ref}
+  end
+
+  defp ref(run, task), do: "refs/loop/#{String.slice(run.id, 0, 8)}/#{task.id}"
+
+  defp close(st, run, task, a, note, overflow) do
+    :ok = Tasks.tick(st.worktree, task.change, task.id)
+    {:ok, sha} = Worktree.commit(st.worktree, "#{task.change}: task #{task.id}")
+    size = st.session.peak - a.start_peak
+    tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
+
+    record(st, run, task.change, "closed", %{
+      "task" => task.id,
+      "note" => note,
+      "commit" => sha,
+      "session" => st.session.id,
+      "role" => Atom.to_string(a.role),
+      "radius" => Atom.to_string(st.radius[task.change]),
+      "model" => st.session.model[:model],
+      "estimate" => task.estimate,
+      "size" => size,
+      "peak" => st.session.peak,
+      "budget" => st.config[:session_tokens],
+      "tokens" => tokens,
+      "input" => Enum.sum(for t <- a.turns, do: t.input),
+      "cache_creation" => Enum.sum(for t <- a.turns, do: t.cache_creation),
+      "cache_read" => Enum.sum(for t <- a.turns, do: t.cache_read),
+      "output" => Enum.sum(for t <- a.turns, do: t.output),
+      "cost_usd" => Enum.sum(for t <- a.turns, do: t.cost_usd || 0),
+      "wall_ms" => Enum.sum(for t <- a.turns, do: t.wall_ms),
+      "complete" => Enum.all?(a.turns, & &1.usage_reported),
+      "first_pass" => a.first_pass,
+      "repairs" => a.repairs,
+      "restarted" => a.restarted,
+      "overflow" => overflow,
+      "apps" => task.apps
+    })
+
+    Ash.update!(run, %{session_id: st.session.id}, action: :converge)
+    tree = Worktree.snapshot_tree(st.worktree)
+
+    session = %{
+      st.session
+      | sizes: st.session.sizes ++ [size],
+        ended: st.session.ended || if(overflow, do: "the task overflowed")
+    }
+
+    {%{st | session: session, last_note: note, last_check: %{st.last_check | tree: tree}},
+     :converged}
+  end
+
+  defp overflowed(st, run, task, a, kind, note, check) do
+    {:ok, ref} = keep(st, run, task)
+    stable = stable(st, task, note, ref)
+    rest = note && note["rest_tokens"]
+    handoff = div(byte_size(a.ctx.handoff), 4)
+    room = round(st.config[:soft_share] * st.config[:session_tokens]) - handoff
+    kept_ok = check.passed or length(check.findings) <= st.config[:repairs]
+
+    {outcome, reason} =
+      cond do
+        is_integer(rest) and rest <= room and kept_ok ->
+          {"continue",
+           "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
+
+        not is_integer(rest) or rest > room ->
+          {"split",
+           "the rest's estimate #{inspect(rest)} does not fit #{room} tokens of a new session"}
+
+        true ->
+          {"choose",
+           "the rest fits but the kept tree holds #{length(check.findings)} blocking findings; a planner or reviewer chooses continue, split or rewrite"}
+      end
+
+    record(st, run, task.change, "overflow", %{
+      "task" => task.id,
+      "kind" => kind,
+      "estimate" => task.estimate,
+      "size" => st.session.peak - a.start_peak,
+      "outcome" => outcome,
+      "reason" => reason,
+      "ref" => ref,
+      "stable" => stable,
+      "kept_tokens" => st.session.peak - a.start_peak,
+      "apps" => task.apps,
+      "note" => note
+    })
+
+    st = %{st | last_note: note || st.last_note}
+
+    outcome =
+      if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
+
+    case outcome do
+      "continue" ->
+        :ok = Worktree.restore(st.worktree, ref)
+        entry = st.session.model
+
+        session = %{
+          id: nil,
+          model: entry,
+          batch: Batch.new(task, entry[:model], :line),
+          peak: 0,
+          sizes: [],
+          ended: "the task overflowed"
+        }
+
+        st = %{st | session: session}
+
+        ctx = %{
+          a.ctx
+          | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0),
+            handoff:
+              Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note)
+        }
+
+        attempt(st, run, task, %{
+          a
+          | prompt: Prompt.continue(ctx, note || %{}),
+            resume: nil,
+            continues: a.continues + 1,
+            start_peak: 0
+        })
+
+      "split" ->
+        park_kept(
+          st,
+          run,
+          task,
+          "overflow: split the rest of task #{task.id} around what is done (#{reason})",
+          ref
+        )
+
+      _ ->
+        park_kept(
+          st,
+          run,
+          task,
+          "overflow: choose continue, split or rewrite for task #{task.id} (#{reason})",
+          ref
+        )
+    end
+  end
+
+  defp park_kept(st, run, task, ask, ref) do
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "waiting",
+      "ask" => ask,
+      "ref" => ref
+    })
+
+    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  defp stable(_st, _task, nil, _ref), do: nil
+
+  defp stable(st, task, note, ref) do
+    case note["stable_files"] do
+      [_ | _] = files ->
+        with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
+             %{passed: true} <- run_check(st) do
+          k = subtasks(st.worktree, task) + 1
+          id = "#{task.id}.#{k}"
+          :ok = add_subtask(st.worktree, task, id, files)
+
+          {:ok, sha} =
+            Worktree.commit(
+              st.worktree,
+              "#{task.change}: task #{id}, a stable part of #{task.id}"
+            )
+
+          %{"id" => id, "commit" => sha, "files" => files}
+        else
+          _ ->
+            Git.run!(st.worktree, ["reset", "-q", "--hard", "HEAD"])
+            Git.run!(st.worktree, ["clean", "-q", "-fd"])
+            nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp subtasks(worktree, task) do
+    prefix = task.id <> "."
+
+    worktree
+    |> Tasks.all(task.change)
+    |> Enum.count(&(is_binary(&1.id) and String.starts_with?(&1.id, prefix)))
+  end
+
+  defp add_subtask(worktree, task, id, files) do
+    path = Tasks.file(worktree, task.change)
+    lines = path |> File.read!() |> String.split("\n")
+    {before, after_} = Enum.split(lines, task.line)
+    {continued, rest} = Enum.split_while(after_, &String.match?(&1, ~r/^\s+\S/))
+    line = "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
+    File.write!(path, Enum.join(before ++ continued ++ [line] ++ rest, "\n"))
+  end
+
+  defp scrs(worktree, change),
+    do:
+      Path.wildcard(Path.join([worktree, "openspec", "changes", change, "scr", "*.md"]))
+      |> Enum.map(&Path.relative_to(&1, worktree))
+
+  defp check_data(check) do
+    %{
+      "passed" => check.passed,
+      "gaming" => check.gaming,
+      "failing" => check.failing,
+      "findings" =>
+        Enum.map(check.findings, &Map.new(&1, fn {k, v} -> {Atom.to_string(k), v} end)),
+      "tree" => check[:tree]
+    }
+  end
+
+  @doc false
+  def record(st, run, change, kind, data) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: st.loop.id,
+        task_run_id: run && run.id,
+        repo_root: st.root,
+        change: change,
+        task: data["task"],
+        kind: kind,
+        data: data
+      },
+      action: :record
+    )
+  end
+
+  @doc """
+  Answers a parked task's ask (`coding-loop/FR-005`): restores its kept
+  diff, resumes its coder's session with the answer and the request's
+  file, and runs its check and ladder as before. `{:ok, outcome}`.
+  """
+  @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, atom()} | {:error, String.t()}
+  def answer(root, prefix, text, opts \\ []) do
+    root = Path.expand(root)
+
+    with {:ok, run} <- parked(root, prefix) do
+      loop = Ash.get!(Loop, run.loop_id)
+      config = Config.load(root)
+      worktree = loop.worktree
+      :ok = Worktree.switch(worktree, run.branch)
+      if run.ref, do: :ok = Worktree.restore(worktree, run.ref)
+      run = Ash.update!(run, %{}, action: :resume)
+      [task] = worktree |> Tasks.all(run.change) |> Enum.filter(&(&1.id == run.task))
+      task = Map.put(task, :change, run.change)
+      radius = run.radius || :coupled
+      entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
+
+      st = %{
+        loop: loop,
+        root: root,
+        run: String.slice(loop.id, 0, 8),
+        worktree: worktree,
+        base: loop.base,
+        config: config,
+        coder: nil,
+        check: Keyword.get(opts, :check, &Gate.check/3),
+        agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
+        agent_opts: Keyword.get(opts, :agent_opts, []),
+        branches: %{run.change => run.branch},
+        change: run.change,
+        radius: %{run.change => radius},
+        session: %{
+          id: run.session_id,
+          model: entry,
+          batch: Batch.new(task, entry[:model], :line),
+          peak: 0,
+          sizes: [],
+          ended: "answered"
+        },
+        last_check: nil,
+        last_note: nil,
+        soft: Path.join(System.tmp_dir!(), "loop-soft-#{String.slice(run.id, 0, 8)}")
+      }
+
+      file = scr_of(run.ask)
+
+      record(st, run, run.change, "answered", %{
+        "task" => run.task,
+        "answer" => text,
+        "scr" => file
+      })
+
+      fixed = Prompt.fixed(worktree, config[:session_tokens], 0)
+
+      ctx = %{
+        task: task,
+        skill: nil,
+        fixed: fixed,
+        findings: [],
+        handoff: "",
+        brief: "",
+        switch: nil
+      }
+
+      {_st, outcome} =
+        attempt(st, run, task, %{
+          prompt: Prompt.answer(fixed, text, file),
+          resume: run.session_id,
+          role: :coder,
+          repairs: 0,
+          restarted: false,
+          continues: 0,
+          failures: %{},
+          start_peak: 0,
+          first_pass: nil,
+          turns: [],
+          scrs: scrs(worktree, run.change),
+          ctx: ctx
+        })
+
+      {:ok, outcome}
+    end
+  end
+
+  defp parked(root, prefix) do
+    runs =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})
+      |> Ash.read!()
+
+    case runs do
+      [%{state: :waiting} = run] -> {:ok, run}
+      [run] -> {:error, "run #{run.id} is #{run.state}, not waiting on a person"}
+      [] -> {:error, "no run of #{root} starts with #{prefix}"}
+      _ -> {:error, "#{prefix} names more than one run; give more of its id"}
+    end
+  end
+
+  defp scr_of(nil), do: nil
+
+  defp scr_of(ask) do
+    case Regex.run(~r/change request filed: (\S+);/, ask) do
+      [_, file] -> file
+      nil -> nil
+    end
+  end
+end

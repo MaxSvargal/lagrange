@@ -1,0 +1,16 @@
+# Lagrange.Loop usage rules
+
+- List `Lagrange.Loop.Config` under `extensions:` in `.gatehouse.exs`; the
+  `loop:` section sets the gate, the finish gate, repairs, batching, the
+  session budget, the soft share and the models per role and blast radius.
+- Run `mix lagrange.loop setup` once per machine; the database is
+  `LAGRANGE_LOOP_DATABASE_URL`.
+- Look at the plan before a run: `mix lagrange.loop run CHANGE --dry-run`.
+- The loop commits each task once its check passes; the coder makes no
+  commit of its own and never runs the gate as a command.
+- Only `tier: :delegated_cli` runs; the agent CLI is signed in by the person
+  who starts the loop.
+- Exit codes: 0 converged, 10 waiting on a person, 12 stalled, 16 refused
+  for gaming, 20 harness fault, 1 refused to start.
+- Answer a parked task with `mix lagrange.loop answer RUN TEXT`; read a run
+  with `mix lagrange.loop log` and the figures with `mix lagrange.loop status`.
