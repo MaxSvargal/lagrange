@@ -8,9 +8,13 @@ commit path.
 
 A commit in a gated checkout SHALL be made without waiting for the
 gate. The gate SHALL run on the new commit in the background and record
-a verdict keyed by the commit. A further commit on top of a commit whose
-verdict is red SHALL be refused, naming the red commit, its failed steps
-and the first finding of each.
+a verdict keyed by the commit's tree hash, in the one record the
+hand-back and the land step also read. A further commit on top of a
+commit whose verdict is red SHALL be refused, naming the red commit, its
+failed steps and the first finding of each. The `readonly`,
+`test_integrity` and contract guards SHALL still run before the commit
+with `GATEHOUSE_ACTOR` set. When the coding loop drives the session, the
+background gate SHALL NOT start, since the loop runs the gate itself.
 
 #### Scenario: a commit returns at once {#testing/FR-1033/S1}
 - **GIVEN** a fixture checkout with the plugin's hooks and a gate whose one step sleeps 30 s
@@ -22,13 +26,23 @@ and the first finding of each.
 - **WHEN** the agent runs `git commit` again
 - **THEN** the hook refuses it, naming the red commit, `format` and `lib/a.ex`
 
+#### Scenario: a guard still runs first {#testing/FR-1033/S3}
+- **GIVEN** the checkout of S1 and a staged edit to a file a `readonly` row protects
+- **WHEN** the agent runs `git commit`
+- **THEN** no commit is made, the refusal names the file and `readonly`, and the step saw `GATEHOUSE_ACTOR=agent`
+
+#### Scenario: the loop drives the session {#testing/FR-1033/S4}
+- **GIVEN** the checkout of S1 with `GATEHOUSE_LOOP` set in the session's environment
+- **WHEN** the agent runs `git commit`
+- **THEN** the commit is made, and no background gate starts for it
+
 ### Requirement: `testing/FR-1034` - a lane ends with a trial merge
 
 `mix gatehouse.handback` SHALL refuse a checkout with uncommitted or
 untracked work, naming the paths. Otherwise it SHALL merge the base
 branch into a throwaway worktree of the lane's head, run the whole-tree
-checks there, record the verdict on the lane's head and remove the
-throwaway worktree.
+checks there, record the verdict under the merged tree's hash in the
+verdict record and remove the throwaway worktree.
 
 #### Scenario: uncommitted work {#testing/FR-1034/S1}
 - **GIVEN** a lane worktree with a modified tracked file `lib/a.ex`
@@ -43,7 +57,7 @@ throwaway worktree.
 #### Scenario: a clean merge {#testing/FR-1034/S3}
 - **GIVEN** a lane whose merge with the base passes every whole-tree check
 - **WHEN** `mix gatehouse.handback` runs
-- **THEN** it exits 0, the verdict is recorded on the lane's head, and no throwaway worktree remains
+- **THEN** it exits 0, the verdict is recorded under the merged tree's hash, and no throwaway worktree remains
 
 ### Requirement: `testing/FR-1035` - a checkout runs its own agent hooks
 

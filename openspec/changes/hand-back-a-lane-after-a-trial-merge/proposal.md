@@ -28,9 +28,12 @@ already derives what one context needs.
 ## What Changes
 
 - **The commit gate runs in the background.** A commit is made at once;
-  the gate runs on it and records a verdict per commit. The agent reads
-  a short verdict (failed steps and the first finding). A commit on top
-  of a red verdict is refused, naming it.
+  the gate runs on it and records a verdict keyed by the commit's tree
+  hash. The agent reads a short verdict (failed steps and the first
+  finding). A commit on top of a red verdict is refused, naming it. The
+  `readonly`, `test_integrity` and contract guards still run before the
+  commit with `GATEHOUSE_ACTOR`, and the background run is skipped when
+  the coding loop drives the session, since the loop runs the gate.
 - **`mix gatehouse.handback`** is the one command that ends a lane. It
   refuses uncommitted work, merges the base into a throwaway worktree,
   renumbers the lane's colliding draft ids, and runs the whole-tree
@@ -51,7 +54,9 @@ already derives what one context needs.
 ## Non-Goals
 
 - Landing on `main`. `review-and-land-a-finished-change` lands a branch
-  with a compare-and-swap; it calls the same trial merge.
+  with a compare-and-swap; it calls the same trial merge and cites this
+  change's verdict record, keyed by tree hash, instead of keeping its
+  own.
 - Preparing deps and builds for a lane. `prepare-a-worktree-once-per-lock`
   owns that.
 - Changing RESHER's hooks (debt 37's RESHER side).
