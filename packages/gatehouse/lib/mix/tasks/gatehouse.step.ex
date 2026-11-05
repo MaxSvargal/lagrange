@@ -20,13 +20,20 @@ defmodule Mix.Tasks.Gatehouse.Step do
 
   @impl Mix.Task
   def run(argv) do
-    Gatehouse.Gates.in_gate_env("gatehouse.step", argv, fn ->
-      Gatehouse.Budget.export_child_env()
+    {opts, _args, _invalid} = OptionParser.parse(argv, strict: [format: :string])
 
-      case Gatehouse.StepRun.main(argv) do
-        0 -> :ok
-        status -> exit({:shutdown, status})
-      end
-    end)
+    Gatehouse.Gates.in_gate_env(
+      "gatehouse.step",
+      argv,
+      fn ->
+        Gatehouse.Budget.export_child_env()
+
+        case Gatehouse.StepRun.main(argv) do
+          0 -> :ok
+          status -> exit({:shutdown, status})
+        end
+      end,
+      result_line: opts[:format] == "json"
+    )
   end
 end

@@ -637,21 +637,38 @@ defmodule Gatehouse.Gates do
     if declared not in [nil, current], do: declared
   end
 
+  # `result_line: true` keeps stdout to the rerun's last line, its result; the
+  # rest, the gate environment's compile output included, goes to stderr.
   @doc false
-  @spec in_gate_env(String.t(), [String.t()], (-> term())) :: term()
-  def in_gate_env(task, args, run) do
+  @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
+  def in_gate_env(task, args, run, opts \\ []) do
     case gate_env(Mix.Project.get(), Mix.env()) do
       nil ->
         run.()
 
       env ->
-        command = Enum.join(["mix", task | args], " ")
+        env = [{"MIX_ENV", to_string(env)}]
 
         status =
-          Mix.shell().cmd(command, env: [{"MIX_ENV", to_string(env)}], stderr_to_stdout: false)
+          if opts[:result_line],
+            do: rerun_result_line(task, args, env),
+            else:
+              Mix.shell().cmd(Enum.join(["mix", task | args], " "),
+                env: env,
+                stderr_to_stdout: false
+              )
 
         if status != 0, do: exit({:shutdown, status})
     end
+  end
+
+  defp rerun_result_line(task, args, env) do
+    {output, status} = System.cmd("mix", [task | args], env: env)
+    {before, last} = output |> String.trim_trailing() |> String.split("\n") |> Enum.split(-1)
+
+    if before != [], do: IO.puts(:stderr, Enum.join(before, "\n"))
+    if last != [""], do: IO.puts(last)
+    status
   end
 
   @doc """
