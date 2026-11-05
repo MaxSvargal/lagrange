@@ -19,7 +19,10 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- the merge, the tree and the checks run in the lane's own worktree instead of the throwaway one
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "testing/FR-1034/S2 a break only the merge shows fails, naming the compile error"
   The oracle held: S2 still returned an error naming `A.gone/0` and failed only on the lane's snapshot (`M  lib/a.ex`). The checks are `mix gatehouse.run prepush --json` with the lane's `deps/` and a copy-on-write clone of its `_build/`; the verdict lands in `Gatehouse.Verdicts` (`<git-common-dir>/gatehouse/verdicts.jsonl`).
-- [ ] 2.3 Write `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` for `verification/FR-1031/S1` and `S2` first, then renumber drafts by D3 inside the hand-back. Verify both.
+- [x] 2.3 Write `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` for `verification/FR-1031/S1` and `S2` first, then renumber drafts by D3 inside the hand-back. Verify both.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/renumber.ex -- the draft-only check skipped, so an approved change's id is renumbered too
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs -- "verification/FR-1031/S2 an approved id taken fails naming it and both changes, renumbering nothing"
+  Red before the module: S1 and S2 failed, the hand-back passing with `platform/FR-200` unmoved. `Gatehouse.Handback` calls `Gatehouse.OpenSpec.Renumber.run/3` when it is loaded and runs the trial merge again after the commit.
 
 ## 3. Background gate
 

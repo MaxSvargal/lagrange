@@ -21,6 +21,11 @@
 
 ### Changes
 
+- `Gatehouse.OpenSpec.Renumber` renumbers a lane's draft ids the base has
+  since taken during `mix gatehouse.handback`'s trial merge, in the
+  change, the lane's tests and its contract draft, as one commit; an id
+  of a change past `draft` fails the hand-back naming both claimants
+  (`verification/FR-1031`).
 - `lagrange-orchestrator` runs lane mode only while no `lagrange-loop`
   server is connected and `Mix.Tasks.Lagrange.Loop` does not load;
   otherwise it runs `mix lagrange.loop` locally. Lanes get thin prompts
