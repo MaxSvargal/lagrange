@@ -87,7 +87,7 @@ None.
 
 - `packages/lagrange_engine/lib/lagrange/engine/engine.ex` (split),
   `flow.ex`, `flow/runner.ex`, `flow/step.ex`, `port/agent_runs.ex`.
-- `Lagrange.Product.Upgrade`: rename steps for the removed functions.
+- `lagrange_kernel`: `Lagrange.Product.Upgrade` gets rename steps for the removed functions (test `engine_entry_test.exs`, `engine/FR-574/S3`).
 - Engine `api.snapshot` and `surface.baseline`.
 
 ## Consumers
