@@ -234,3 +234,4 @@ module Lagrange.Verification.Recorder.Noop
 module Lagrange.Verification.Runtime
 module Lagrange.Verification.Violated
 module Mix.Tasks.Effects.Check
+module Mix.Tasks.Pubsub.Check
