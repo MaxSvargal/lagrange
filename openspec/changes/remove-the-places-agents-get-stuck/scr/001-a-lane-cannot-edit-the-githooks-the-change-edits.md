@@ -4,7 +4,7 @@
 
 Signature: contradiction
 Criterion: `verification/FR-1100` (S1 to S3), `verification/FR-1102/S2`,
-and the `.githooks` half of tasks 1.1 and 2.1
+and the `.githooks` half of tasks 1.1, 2.1 and 3.2
 Iterations affected: 1 (task 1.1)
 Cost to date on this criterion: $0.00
 
@@ -51,6 +51,13 @@ Everything else of the two tasks is built and tested:
   hooks are the ones gatehouse ships. A product gets the hook from
   `mix setup` today; only Lagrange's own `.githooks/pre-commit`, which
   calls it (`001-pre-commit-hook.patch`), is missing.
+- `verification/FR-1102/S2` (task 3.2) is in the same test file, one
+  `describe` per hook, each skipping with this SCR's number until its
+  hook is wired. Against both patches it passes 2 of 2, with every
+  `commit_msg.*` and `pre_commit.*` key of the table refused by a
+  commit or named as repaired first. Against the hook as it is, the
+  commit-msg half fails, and the task's oracle (the fix line printed
+  before each finding) fails both halves.
 
 ## Fault layer
 
@@ -67,7 +74,7 @@ done; the edit of two protected files is not the lane's to make.
 > `scr/001-commit-msg-hook.patch` (`git apply`) to `.githooks/commit-msg`,
 > and, after task 2.1, adds `.githooks/pre-commit` as given in
 > `scr/001-pre-commit-hook.patch`. The lane builds every other part of
-> tasks 1.1 and 2.1, and those tasks are ticked in the commit that
+> tasks 1.1, 2.1 and 3.2, and those tasks are ticked in the commit that
 > applies the patches, once the skipped scenarios run green.
 
 ## Behavior change?
@@ -86,9 +93,9 @@ Capabilities affected: verification
 
 - [ ] contract.yaml
 - [ ] specs/verification/spec.md
-- [x] tasks.md: a `Deferred:` line under 1.1 and 2.1 names this SCR
-- [ ] tests for `verification/FR-1100/S1` to `S3`: none; the module
-  skip lifts itself when the hook calls `commit-msg-repair`
+- [x] tasks.md: a `Deferred:` line under 1.1, 2.1 and 3.2 names this SCR
+- [ ] tests for `verification/FR-1100/S1` to `S3` and `FR-1102/S2`: none; each
+  `describe` skip lifts itself when its hook is wired
 
 ## Alternatives considered
 

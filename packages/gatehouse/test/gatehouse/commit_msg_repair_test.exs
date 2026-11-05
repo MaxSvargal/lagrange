@@ -1,5 +1,6 @@
 # protects: verification/FR-1100 - the commit-msg hook repairs a message's
-# layout in place and still refuses what needs judgment.
+# layout in place and still refuses what needs judgment; verification/FR-1102
+# - each refusal of the commit-msg and pre-commit hooks ends with its fix line.
 defmodule Gatehouse.CommitMsgRepairTest do
   use ExUnit.Case, async: true
 
@@ -9,25 +10,31 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   @repo Path.expand("../../../..", __DIR__)
   @hook Path.join(@repo, ".githooks/commit-msg")
+  @pre_commit Path.join(@repo, ".githooks/pre-commit")
   @priv Path.expand("../../priv", __DIR__)
-  @scripts ~w(commit-msg-repair commit-msg-text fix-line)
+  @scripts ~w(commit-msg-repair commit-msg-text fix-line pre-commit)
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
-  # The hook is protected from the lane: until a person wires the repair
-  # into it (SCR-001 of remove-the-places-agents-get-stuck), these
-  # scenarios cannot pass, so they wait rather than fail the suite.
+  # Both hooks are protected from the lane: until a person wires the repair
+  # into `.githooks/commit-msg` and adds `.githooks/pre-commit` (SCR-001 of
+  # remove-the-places-agents-get-stuck), the scenarios over them cannot
+  # pass, so they wait rather than fail the suite.
   @external_resource @hook
-  unless File.read!(@hook) =~ "commit-msg-repair" do
-    @moduletag skip: "SCR-001: .githooks/commit-msg does not call commit-msg-repair yet"
-  end
+  @external_resource @pre_commit
+  @commit_msg_wired File.read!(@hook) =~ "commit-msg-repair"
+  @pre_commit_wired File.exists?(@pre_commit)
 
   # A repository whose hooks are Lagrange's own, as `mix setup` installs
-  # them, with gatehouse's scripts at the path the hook calls.
+  # them, with gatehouse's scripts at the path the hooks call.
   defp fixture(root) do
+    File.mkdir_p!(root)
     git!(root, ["init", "-q", "-b", "main"])
-    put!(root, ".githooks/commit-msg", File.read!(@hook))
 
-    File.chmod!(Path.join(root, ".githooks/commit-msg"), 0o755)
+    for {hook, source} <- [{"commit-msg", @hook}, {"pre-commit", @pre_commit}],
+        File.exists?(source) do
+      put!(root, ".githooks/#{hook}", File.read!(source))
+      File.chmod!(Path.join(root, ".githooks/#{hook}"), 0o755)
+    end
 
     for script <- @scripts do
       rel = "packages/gatehouse/priv/githooks/#{script}"
@@ -49,17 +56,23 @@ defmodule Gatehouse.CommitMsgRepairTest do
     root
   end
 
-  defp commit(root, message) do
+  defp commit(root, message, flags \\ []) do
     put!(root, "file.txt", message)
     git!(root, ["add", "file.txt"])
     msg = Path.join(root, "MSG")
     File.write!(msg, message)
-    System.cmd("git", @author ++ ["commit", "-q", "-F", msg], cd: root, stderr_to_stdout: true)
+
+    System.cmd("git", @author ++ ["commit", "-q"] ++ flags ++ ["-F", msg],
+      cd: root,
+      stderr_to_stdout: true
+    )
   end
 
   defp head_message(root), do: git!(root, ["log", "-1", "--format=%B"])
 
   defp words(text), do: String.split(text)
+
+  defp last_line(out), do: out |> String.trim_trailing() |> String.split("\n") |> List.last()
 
   defp col(n, word \\ "word") do
     Stream.cycle([word])
@@ -70,55 +83,145 @@ defmodule Gatehouse.CommitMsgRepairTest do
     |> String.pad_trailing(n, "x")
   end
 
-  @tag subject: "verification/FR-1100/S1"
-  test "a lowercase subject with a period and a wide paragraph are repaired", %{tmp_dir: root} do
-    fixture(root)
-    paragraph = col(80) <> "\n" <> "and a second line that continues the paragraph"
-    typed = "fix the parser.\n\n" <> paragraph <> "\n"
+  describe "commit-msg" do
+    unless @commit_msg_wired do
+      @describetag skip: "SCR-001: .githooks/commit-msg does not call commit-msg-repair yet"
+    end
 
-    assert {out, 0} = commit(root, typed)
+    @tag subject: "verification/FR-1100/S1"
+    test "a lowercase subject with a period and a wide paragraph are repaired", %{
+      tmp_dir: root
+    } do
+      fixture(root)
+      paragraph = col(80) <> "\n" <> "and a second line that continues the paragraph"
+      typed = "fix the parser.\n\n" <> paragraph <> "\n"
 
-    message = head_message(root)
-    [subject | _] = String.split(message, "\n")
-    assert subject == "Fix the parser"
-    assert Enum.all?(String.split(message, "\n"), &(String.length(&1) <= 72))
-    assert words(message) == words("Fix the parser\n\n" <> paragraph)
-    assert out =~ "repaired: subject capitalised"
-    assert out =~ "repaired: final period dropped from the subject"
-    assert out =~ "repaired: body rewrapped at 72"
+      assert {out, 0} = commit(root, typed)
+
+      message = head_message(root)
+      [subject | _] = String.split(message, "\n")
+      assert subject == "Fix the parser"
+      assert Enum.all?(String.split(message, "\n"), &(String.length(&1) <= 72))
+      assert words(message) == words("Fix the parser\n\n" <> paragraph)
+      assert out =~ "repaired: subject capitalised"
+      assert out =~ "repaired: final period dropped from the subject"
+      assert out =~ "repaired: body rewrapped at 72"
+    end
+
+    @tag subject: "verification/FR-1100/S2"
+    test "trailers, indented lines and a URL line are kept as typed", %{tmp_dir: root} do
+      fixture(root)
+      trailer = "Reviewed-by: " <> col(67, "Name")
+      indented = "    " <> col(76, "code")
+      url = "see https://example.com/" <> String.duplicate("a", 70) <> " for it"
+      typed = "Keep the layout\n\nA short paragraph.\n\n#{indented}\n\n#{url}\n\n#{trailer}\n"
+
+      assert String.length(trailer) == 80
+      assert String.length(indented) == 80
+      assert {out, 0} = commit(root, typed)
+
+      lines = String.split(head_message(root), "\n")
+      assert trailer in lines
+      assert indented in lines
+      assert url in lines
+      refute out =~ "repaired"
+    end
+
+    @tag subject: "verification/FR-1100/S3"
+    test "a long subject and a past-tense subject are refused unchanged", %{tmp_dir: root} do
+      fixture(root)
+
+      for {typed, finding} <- [
+            {col(80, "Shorten") <> "\n", "subject is 80 characters"},
+            {"Added a thing\n", "subject opens with \"Added\""}
+          ] do
+        assert {out, 1} = commit(root, typed)
+        assert out =~ finding
+        assert File.read!(Path.join(root, ".git/COMMIT_EDITMSG")) == typed
+        assert last_line(out) =~ ~r/^fix: \S/
+      end
+    end
+
+    # The repair capitalises every subject the lowercase check would name
+    # and rewraps every body line the width check would name, so those two
+    # refusals are not reachable through a commit.
+    @repaired_first ~w(commit_msg.subject_lowercase commit_msg.body_wide)
+
+    @tag subject: "verification/FR-1102/S2"
+    test "each commit-msg refusal ends with the fix line of its key", %{tmp_dir: root} do
+      fixture(root)
+
+      cases = [
+        {"\n\n", ["--cleanup=verbatim"], "commit_msg.subject_empty"},
+        {col(80, "Shorten") <> "\n", [], "commit_msg.subject_long"},
+        {"Fix the parser..\n", [], "commit_msg.subject_period"},
+        {"Added a thing\n", [], "commit_msg.subject_past_tense"},
+        {"WIP on the parser\n", [], "commit_msg.subject_placeholder"},
+        {"Fix the parser\nsecond line\n", [], "commit_msg.line_two"},
+        {"Fix the parser\n\nName the \u{043F}\u{0430}\u{0440}\u{0441}\u{0435}\u{0440} here.\n",
+         [], "commit_msg.cyrillic"}
+      ]
+
+      for {typed, flags, key} <- cases do
+        assert {out, 1} = commit(root, typed, flags), "#{key} was not refused"
+        assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
+      end
+
+      table =
+        for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "commit_msg."), do: key
+
+      covered = Enum.map(cases, &elem(&1, 2)) ++ @repaired_first
+      assert Enum.sort(table) == Enum.sort(covered)
+    end
   end
 
-  @tag subject: "verification/FR-1100/S2"
-  test "trailers, indented lines and a URL line are kept as typed", %{tmp_dir: root} do
-    fixture(root)
-    trailer = "Reviewed-by: " <> col(67, "Name")
-    indented = "    " <> col(76, "code")
-    url = "see https://example.com/" <> String.duplicate("a", 70) <> " for it"
-    typed = "Keep the layout\n\nA short paragraph.\n\n#{indented}\n\n#{url}\n\n#{trailer}\n"
+  describe "pre-commit" do
+    unless @pre_commit_wired do
+      @describetag skip: "SCR-001: .githooks/pre-commit is not in the repository yet"
+    end
 
-    assert String.length(trailer) == 80
-    assert String.length(indented) == 80
-    assert {out, 0} = commit(root, typed)
+    # A `mix` first on the PATH that fails as a broken formatter would, so
+    # each branch of the hook refuses.
+    defp failing_mix(root) do
+      bin = Path.join(root, "bin")
+      put!(bin, "mix", "#!/bin/sh\necho \"mix: cannot format $*\" >&2\nexit 1\n")
+      File.chmod!(Path.join(bin, "mix"), 0o755)
+      [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+    end
 
-    lines = String.split(head_message(root), "\n")
-    assert trailer in lines
-    assert indented in lines
-    assert url in lines
-    refute out =~ "repaired"
-  end
+    defp commit_elixir(root, env) do
+      System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
+        cd: root,
+        env: env,
+        stderr_to_stdout: true
+      )
+    end
 
-  @tag subject: "verification/FR-1100/S3"
-  test "a long subject and a past-tense subject are refused unchanged", %{tmp_dir: root} do
-    fixture(root)
+    @tag subject: "verification/FR-1102/S2"
+    test "each pre-commit refusal ends with the fix line of its key", %{tmp_dir: root} do
+      env = failing_mix(root)
 
-    for {typed, finding} <- [
-          {col(80, "Shorten") <> "\n", "subject is 80 characters"},
-          {"Added a thing\n", "subject opens with \"Added\""}
-        ] do
-      assert {out, 1} = commit(root, typed)
-      assert out =~ finding
-      assert File.read!(Path.join(root, ".git/COMMIT_EDITMSG")) == typed
-      assert out |> String.trim_trailing() |> String.split("\n") |> List.last() =~ ~r/^fix: \S/
+      partly = fixture(Path.join(root, "partly"))
+      put!(partly, "lib/a.ex", "defmodule A do\nend\n")
+      git!(partly, ["add", "lib/a.ex"])
+      put!(partly, "lib/a.ex", "defmodule A do\n  def a, do: 1\nend\n")
+
+      clean = fixture(Path.join(root, "clean"))
+      put!(clean, "lib/b.ex", "defmodule B do\nend\n")
+      git!(clean, ["add", "lib/b.ex"])
+
+      for {repo, key} <- [
+            {partly, "pre_commit.partly_staged"},
+            {clean, "pre_commit.format_failed"}
+          ] do
+        assert {out, 1} = commit_elixir(repo, env), "#{key} was not refused"
+        assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
+      end
+
+      table =
+        for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "pre_commit."), do: key
+
+      assert Enum.sort(table) == ~w(pre_commit.format_failed pre_commit.partly_staged)
     end
   end
 end
