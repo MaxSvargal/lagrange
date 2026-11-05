@@ -1,7 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead LagrangeWeb.Journey.Runner.needs/1
 dead LagrangeWeb.Journey.Runner.placed/1
-own-package LagrangeWeb.Journey.files/0
 product LagrangeWeb.Journey.lint/1
 product LagrangeWeb.Journey.prepare/3
 product LagrangeWeb.Journey.ratchet/0
@@ -14,5 +13,6 @@ product LagrangeWeb.Surface.Test.Generators.ask/0
 product LagrangeWeb.Surface.Test.Generators.effects/0
 product LagrangeWeb.Surface.Test.Generators.input_types/0
 product LagrangeWeb.Surface.Test.Untranslated.english/2
-env lib/lagrange/test_kit/journey.ex 1
-env lib/lagrange/test_kit/surface/test.ex 1
+test-only LagrangeWeb.Journey.files/0
+env test_kit/lagrange/test_kit/journey.ex 1
+env test_kit/lagrange/test_kit/surface/test.ex 1

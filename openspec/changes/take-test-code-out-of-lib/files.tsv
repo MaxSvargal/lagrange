@@ -1,0 +1,74 @@
+file	modules	callers outside test
+packages/lagrange_engine/test_kit/lagrange/engine/port/fake.ex	Lagrange.Engine.Port.Fake	Lagrange.Engine.Port.Fake: packages/lagrange_web_kit/lib/lagrange_web/shell/plan.ex ; 
+packages/lagrange_engine/test_kit/lagrange/test_kit/case.ex	Lagrange.Engine.Test.Case	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/clock.ex	Lagrange.Test.Clock	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/flow.ex	Lagrange.Engine.Flow.Conformance MyApp.Flows.PublishVersionsTest	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/meter.ex	Lagrange.Engine.Meter.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/port.ex	Lagrange.Engine.Port.Conformance MyAdapterConformanceTest	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/port/driver.ex	Lagrange.Engine.Port.Conformance.Driver	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/port/fake_driver.ex	Lagrange.Engine.Port.Conformance.FakeDriver	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/port/helpers.ex	Lagrange.Engine.Port.Conformance.Helpers	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/port/live_driver.ex	Lagrange.Engine.Port.Conformance.LiveDriver	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/ports.ex	Lagrange.Ports.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/store.ex	Lagrange.Engine.Store.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/tenants.ex	Lagrange.Engine.Tenants.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/tool.ex	Lagrange.Engine.Tool.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/conformance/workspace.ex	Lagrange.Engine.Workspace.Conformance	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/coverage.ex	Lagrange.Engine.Test.Coverage	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/coverage_formatter.ex	Lagrange.Engine.Test.CoverageFormatter	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/eventually.ex	Lagrange.Test	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples.ex	Lagrange.Examples	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/coverage.ex	Lagrange.Examples.Coverage	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/derive.ex	Lagrange.Examples.Derive	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/domain.ex	Lagrange.Examples.Domain	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/fakes.ex	Lagrange.Examples.Fakes	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/formatter.ex	Lagrange.Examples.Formatter	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/generated.ex	Lagrange.Examples.Generated	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/generator.ex	Lagrange.Examples.Generator	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/given.ex	Lagrange.Examples.Given	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/hand_made.ex	Lagrange.Examples.HandMade	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/info.ex	Lagrange.Examples.Info	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/lint.ex	Lagrange.Examples.Lint	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/literal.ex	Lagrange.Examples.Literal	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/overlap.ex	Lagrange.Examples.Overlap	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/properties.ex	Lagrange.Examples.Properties	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/report.ex	Lagrange.Examples.Report	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/runner.ex	Lagrange.Examples.Runner	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/runs_lint.ex	Lagrange.Examples.RunsLint	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/sequence.ex	Lagrange.Examples.Sequence	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/step.ex	Lagrange.Examples.Step	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/steps.ex	Lagrange.Examples.Steps	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/tautology.ex	Lagrange.Examples.Tautology	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/examples/verifiers/paths.ex	Lagrange.Examples.Verifiers.Paths	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/fixture_product.ex	Lagrange.Engine.Test.FixtureProduct.Sections Lagrange.Engine.Test.FixtureProduct Lagrange.Engine.Test.FixtureProduct.Roles Lagrange.Engine.Test.FixtureProduct.ReportWritten Lagrange.Engine.Test.FixtureProduct.Writer Lagrange.Engine.Test.FixtureProduct.Signer Lagrange.Engine.Test.FixtureProduct.Pipelines	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	Lagrange.TestKit.GeneratedApp Lagrange.TestKit.GeneratedApp.Results	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app/deps_cache.ex	Lagrange.TestKit.GeneratedApp.DepsCache	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app/server.ex	Lagrange.TestKit.GeneratedApp.Server	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/generator_rows.ex	Lagrange.Engine.Test.GeneratorRows	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/generators.ex	Lagrange.Engine.Test.Generators	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/glue.ex	Lagrange.Engine.Test.Glue	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/race.ex	Lagrange.Engine.Test.Race	none
+packages/lagrange_engine/test_kit/lagrange/test_kit/report.ex	Lagrange.Engine.Test.Report	Lagrange.Engine.Test.Report: packages/lagrange_engine/lib/lagrange/engine/steps.ex ; 
+packages/lagrange_engine/test_kit/lagrange/test_kit/test.ex	Lagrange.Engine.Test	none
+packages/lagrange_hosting/test_kit/lagrange/test_kit/database_sweeper.ex	Lagrange.Hosting.Suite.DatabaseSweeper	Lagrange.Hosting.Suite.DatabaseSweeper: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex ; 
+packages/lagrange_hosting/test_kit/lagrange/test_kit/generators.ex	Lagrange.Hosting.Test.Generators	none
+packages/lagrange_hosting/test_kit/lagrange/test_kit/mechanism.ex	Lagrange.Hosting.Test.Mechanism	none
+packages/lagrange_hosting/test_kit/lagrange/test_kit/run_mark.ex	Lagrange.Hosting.Suite.RunMark	none
+packages/lagrange_hosting/test_kit/lagrange/test_kit/sandbox_reaper.ex	Lagrange.Hosting.Suite.SandboxReaper	Lagrange.Hosting.Suite.SandboxReaper: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex ; 
+packages/lagrange_kernel/test_kit/lagrange/test_kit/context.ex	Lagrange.TestKit.Context	none
+packages/lagrange_kernel/test_kit/lagrange/test_kit/generators/accounts.ex	Lagrange.Platform.TestSupport.Generators.Accounts	none
+packages/lagrange_kernel/test_kit/lagrange/test_kit/generators/tenancy.ex	Lagrange.Platform.TestSupport.Generators.Tenancy	none
+packages/lagrange_kernel/test_kit/lagrange/test_kit/test.ex	Lagrange.Platform.Test	none
+packages/lagrange_kernel/test_kit/lagrange/test_kit/test_support.ex	Lagrange.Platform.TestSupport	none
+packages/lagrange_resource/test_kit/lagrange/test_kit/pool_size.ex	Lagrange.TestKit.PoolSize	Lagrange.TestKit.PoolSize: packages/lagrange_kernel/lib/lagrange/platform_suite.ex packages/lagrange_kernel/lib/lagrange/product/upgrade/connection.ex ; 
+packages/lagrange_resource/test_kit/lagrange/test_kit/source.ex	Lagrange.TestKit.Source	none
+packages/lagrange_storage/test_kit/lagrange/storage/test_git_template.ex	Lagrange.Storage.TestGitTemplate	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/examples/routes.ex	Lagrange.Examples.Routes	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/journey.ex	LagrangeWeb.Journey	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/journey/run_host.ex	LagrangeWeb.Journey.RunHost	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/journey/runner.ex	LagrangeWeb.Journey.Runner	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/gate.ex	LagrangeWeb.Surface.Test.Gate	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/generators.ex	LagrangeWeb.Surface.Test.Generators	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/test.ex	LagrangeWeb.Surface.Test	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/untranslated.ex	LagrangeWeb.Surface.Test.Untranslated	none
+packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/words.ex	LagrangeWeb.Surface.Test.Words	none
