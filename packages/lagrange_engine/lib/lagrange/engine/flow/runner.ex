@@ -142,7 +142,8 @@ defmodule Lagrange.Engine.Flow.Runner do
                  pipeline: Pipelines.name(flow),
                  starting_stage: first.name,
                  input: input,
-                 scope_snapshot: snapshot
+                 scope_snapshot: snapshot,
+                 subject: opts[:subject]
                },
                scope: scope
              ),

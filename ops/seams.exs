@@ -196,6 +196,8 @@
         "the module at compile time, and a product's config may name another"
   },
   "no_runtime_atoms" => %{
+    "packages/lagrange_engine/lib/lagrange/engine/flow/dsl/transformers/process_defaults.ex" =>
+      "a DSL transformer: names a flow's pipeline after its module, at compile time",
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>

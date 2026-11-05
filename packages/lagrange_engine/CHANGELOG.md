@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A flow with no `:model` step and no `model` section runs with no conversation, takes no tenant model slot and is named after its module (`engine/FR-562`).
 - A host's `config :lagrange_engine, :readers` overrides only the options it names; every other option keeps the engine's reader (`engine/FR-470`).
 - `Lagrange.Engine.Explain` raises an `ArgumentError` naming the option and the role when an option has no reader, in place of a `MatchError`.
 - A repair carries the failed checks' `failures/1` as text under `"sent_back_failures"`, and a stage resuming its role's session after a send-back is sent them after the `fragment.resume.sent_back` note, whatever its method places outside the task block.

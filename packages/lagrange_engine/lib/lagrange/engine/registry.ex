@@ -64,17 +64,20 @@ defmodule Lagrange.Engine.Registry do
 
     for module <- pipelines, error <- Read.ladder_errors(module), do: raise(error)
 
-    tables =
-      Map.new(pipelines, fn module ->
+    named =
+      Enum.map(pipelines, fn module ->
         case Info.pipeline_name(module) do
           nil -> raise ArgumentError, "#{inspect(module)} declares no pipeline_name"
-          name -> {name, Read.table(module)}
+          name -> {name, module}
         end
       end)
 
-    if map_size(tables) != length(pipelines) do
-      raise ArgumentError, "two registered pipelines declare the same pipeline_name"
+    for {name, [first, second | _rest]} <- Enum.group_by(named, &elem(&1, 0), &elem(&1, 1)) do
+      raise ArgumentError,
+            "#{inspect(first)} and #{inspect(second)} both resolve to the pipeline_name #{inspect(name)}"
     end
+
+    tables = Map.new(named, fn {name, module} -> {name, Read.table(module)} end)
 
     by_module = Map.new(tables, fn {name, table} -> {table.module, name} end)
     names = Enum.map(pipelines, &Map.fetch!(by_module, &1))

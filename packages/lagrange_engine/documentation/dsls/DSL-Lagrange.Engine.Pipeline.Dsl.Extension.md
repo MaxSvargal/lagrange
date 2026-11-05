@@ -21,7 +21,7 @@ The name a run records for this pipeline (`agents/FR-393`).
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`pipeline_name`](#identity-pipeline_name){: #identity-pipeline_name } | `atom` |  | The name stored on every run of this pipeline. |
-| [`conversation`](#identity-conversation){: #identity-conversation } | `boolean` | `true` | Whether a run of this pipeline belongs to a thread (`agents/FR-398`). |
+| [`conversation`](#identity-conversation){: #identity-conversation } | `boolean` |  | Whether a run of this pipeline belongs to a thread (`agents/FR-398`); true, or false for a flow with no model step (`engine/FR-562`). |
 | [`default_run_kind`](#identity-default_run_kind){: #identity-default_run_kind } | `atom` |  | The kind of a run that reached no stage of a role declaring `run_kind`. |
 | [`capacity`](#identity-capacity){: #identity-capacity } | `keyword` | `[]` | The pipeline's stage slots and whether its runs take a tenant slot (`agents/FR-397`). |
 

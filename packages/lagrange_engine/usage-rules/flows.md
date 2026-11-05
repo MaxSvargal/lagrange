@@ -8,10 +8,6 @@ section. Each step's body is a module implementing
 defmodule MyApp.Fanout do
   use Lagrange.Engine.Flow
 
-  pipeline_name(:fanout)
-  conversation(false)
-  capacity(holds_tenant_slot?: false)
-
   flow do
     step(:items, run: MyApp.Steps.Items, pure: true)
 
@@ -32,6 +28,12 @@ defmodule MyApp.Steps.Double do
   def run(state, _context), do: {:ok, %{"value" => state["item"] * 2}}
 end
 ```
+
+A flow with no `:model` step and no `model` section runs with no
+conversation, takes no tenant model slot, and is named after its module
+(`:fanout` here). A flow with a model step keeps the agent defaults. An
+option the flow declares (`pipeline_name`, `conversation`, `capacity`)
+wins over either.
 
 ## Steps
 

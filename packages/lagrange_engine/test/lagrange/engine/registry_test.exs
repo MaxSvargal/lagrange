@@ -44,6 +44,38 @@ defmodule Lagrange.Engine.RegistryTest do
     assert error.message =~ "which is not registered"
   end
 
+  # guards: engine/FR-562 - two flows resolving to one pipeline name name
+  # both modules in the registry's error.
+  @tag subject: "Lagrange.Engine.Pipelines#duplicate_name"
+  test "two flows resolving to one pipeline_name refuse the registry, naming both modules" do
+    prefix = "Lagrange.Engine.RegistryTest.Dup#{System.unique_integer([:positive])}"
+
+    [a, b] =
+      for space <- ["A", "B"] do
+        [{module, _binary}] =
+          Code.compile_string("""
+          defmodule #{prefix}.#{space}.Capture do
+            use Lagrange.Engine.Flow
+
+            flow do
+              step :fetch, run: Lagrange.Engine.Test.Flows.Bodies.Mark
+            end
+          end
+          """)
+
+        module
+      end
+
+    error =
+      assert_raise ArgumentError, fn ->
+        compile(default: a, pipelines: [a, b], retired: [])
+      end
+
+    assert error.message =~ inspect(a)
+    assert error.message =~ inspect(b)
+    assert error.message =~ ":capture"
+  end
+
   @tag subject: "Lagrange.Engine.Pipelines#sound"
   test "a sound registry answers its tables" do
     [{module, _}] = compile(default: EchoPipeline, pipelines: [EchoPipeline], retired: [])

@@ -2,7 +2,7 @@ defmodule Lagrange.Engine.Flow.Signals do
   @moduledoc """
   Signals to a flow run (`agents/FR-465`, `agents/FR-468`): each is a
   `:signal_received` event written under the run's lock, and a run waiting
-  for one gets a check job. A `wait for: {:signal, name}` takes the oldest
+  for one gets a check job. A `wait on: {:signal, name}` takes the oldest
   signal of that name no earlier wait took.
   """
   @moduledoc tier: :internal

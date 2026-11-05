@@ -16,6 +16,9 @@ defmodule Lagrange.Engine.Run.Reads do
     custom_indexes do
       index([:tenant_id, :id], name: "engine_runs_tenant_id_id_index", concurrently: true)
 
+      # `engine/FR-557`: the runs of one subject, read by `Flow.runs_for/2`.
+      index([:tenant_id, :subject_resource, :subject_id], name: "engine_runs_subject_index")
+
       index([:thread_id],
         name: "engine_runs_one_active_per_thread",
         unique: true,
