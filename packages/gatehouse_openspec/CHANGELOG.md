@@ -21,6 +21,16 @@
 
 ### Changes
 
+- `mix gatehouse.openspec.task_commit CHANGE TASK` commits what is staged
+  as one task, with the message `Gatehouse.OpenSpec.TaskCommit.message/3`
+  builds: the subject `CHANGE TASK: TEXT`, then `Change:`, `Task:` and
+  any `--trailer` from `Test-Rewrite:`, `Ratchet-Raise:` and
+  `Co-Authored-By:` (`coding-loop/FR-145`). It reads the tick from the
+  staged `tasks.md` and refuses, naming the cause, on nothing staged, an
+  unknown or open task, or another trailer. The subject fails this
+  repository's commit-msg hook; SCR-001 of
+  `give-each-loop-role-a-versioned-skill` asks the owner for a subject
+  that passes.
 - The plugin registers a `SubagentStop` hook, `stop-on-running-job.sh`
   (`verification/FR-1104`): a subagent whose transcript shows a
   background shell with no completion or `TaskStop` after it is

@@ -11,7 +11,10 @@
 
 ## 2. One task commit shape
 
-- [ ] 2.1 Write `coding-loop/FR-145/S1` and `S2` first in `test/task_commit_test.exs` over a fixture git repository, then add `Gatehouse.OpenSpec.TaskCommit` (`message/3` and the commit) reading tasks through the package's task parser, and `mix gatehouse.openspec.task_commit`; verify S1 and S2; oracle: reading the tick from the working tree instead of the index passes S2's open task when the working tree ticks it, so S2's fixture ticks it unstaged and that build fails.
+- [x] 2.1 Write `coding-loop/FR-145/S1` and `S2` first in `test/task_commit_test.exs` over a fixture git repository, then add `Gatehouse.OpenSpec.TaskCommit` (`message/3` and the commit) reading tasks through the package's task parser, and `mix gatehouse.openspec.task_commit`; verify S1 and S2; oracle: reading the tick from the working tree instead of the index passes S2's open task when the working tree ticks it, so S2's fixture ticks it unstaged and that build fails.
+  Verify: `cd packages/gatehouse_openspec && mix test test/task_commit_test.exs` 5 of 5: S1 runs the mix task in a fixture repository and compares the commit's message with `message/3`; S2 refuses `Reviewed-by: someone` and a task the staged `tasks.md` leaves open while the working tree ticks it, and HEAD does not move; nothing staged and an unknown task are refused too. Built as written, the subject fails this repository's `.githooks/commit-msg` (lowercase change id, 123 characters for this task); SCR-001 puts that to the owner.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/task_commit.ex -- staged_tasks/3 reads tasks.md from the working tree instead of the index
+  Caught-by: packages/gatehouse_openspec/test/task_commit_test.exs:84 -- "a task the staged tasks.md leaves open is named even when the working tree ticks it"
 
 ## 3. Lane-mode landing
 
