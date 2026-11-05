@@ -162,9 +162,8 @@ defmodule Gatehouse.StepRun do
     end
   end
 
-  defp print("json", step, rows) do
-    Mix.shell().info(JSON.encode!(%{step: step.name, status: status(rows), findings: rows}))
-  end
+  defp print("json", step, rows),
+    do: IO.puts(JSON.encode!(%{step: step.name, status: status(rows), findings: rows}))
 
   defp print("text", step, rows) do
     lines =

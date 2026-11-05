@@ -234,12 +234,12 @@ defmodule Gatehouse.GatesTest do
     def cli, do: [preferred_envs: [precommit: :test]]
   end
 
-  @tag subject: "Gatehouse.Gates/fix-reruns-in-the-declared-env"
-  test "mix gatehouse.fix reruns in the environment the precommit alias declares" do
-    assert Gates.fix_env(Declared, :dev) == :test
-    assert Gates.fix_env(Declared, :test) == nil
-    assert Gates.fix_env(__MODULE__, :dev) == nil
-    assert Gates.fix_env(nil, :dev) == nil
+  @tag subject: "Gatehouse.Gates/gate-tasks-rerun-in-the-declared-env"
+  test "mix gatehouse.fix and gatehouse.step rerun in the environment the precommit alias declares" do
+    assert Gates.gate_env(Declared, :dev) == :test
+    assert Gates.gate_env(Declared, :test) == nil
+    assert Gates.gate_env(__MODULE__, :dev) == nil
+    assert Gates.gate_env(nil, :dev) == nil
   end
 
   @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"

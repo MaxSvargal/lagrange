@@ -12,16 +12,28 @@ defmodule Mix.Tasks.Gatehouse.Step do
   The JSON is `{"step", "status", "findings"}`: `status` is `passed`,
   `reported` or `blocked`, and each finding has `rule`, `file`, `line`,
   `message`, `fix` and `blocks`. Everything else the step prints goes to stderr.
+
+  It runs in the environment the project's `cli/0` prefers for `precommit`,
+  so a step answers alone as it does inside the gate.
   """
   use Mix.Task
 
   @impl Mix.Task
   def run(argv) do
-    Gatehouse.Budget.export_child_env()
+    {opts, _args, _invalid} = OptionParser.parse(argv, strict: [format: :string])
 
-    case Gatehouse.StepRun.main(argv) do
-      0 -> :ok
-      status -> exit({:shutdown, status})
-    end
+    Gatehouse.Gates.in_gate_env(
+      "gatehouse.step",
+      argv,
+      fn ->
+        Gatehouse.Budget.export_child_env()
+
+        case Gatehouse.StepRun.main(argv) do
+          0 -> :ok
+          status -> exit({:shutdown, status})
+        end
+      end,
+      result_line: opts[:format] == "json"
+    )
   end
 end

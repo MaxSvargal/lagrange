@@ -74,6 +74,12 @@ defmodule Gatehouse.StepRunTest do
     """)
   end
 
+  defp json(run) do
+    stdout = ExUnit.CaptureIO.capture_io(fn -> send(self(), {:status, run.()}) end)
+    assert_received {:status, status}
+    {status, JSON.decode!(stdout)}
+  end
+
   defp printed(last \\ nil) do
     receive do
       {:mix_shell, :info, [line]} -> printed(line)
@@ -87,22 +93,21 @@ defmodule Gatehouse.StepRunTest do
     test "a reported finding exits zero and prints blocks: false", %{tmp_dir: dir} do
       keyword(dir)
 
-      assert StepRun.main(["reported", "--format", "json"], dir) == 0
-
-      assert %{
-               "step" => "reported",
-               "status" => "reported",
-               "findings" => [
-                 %{
-                   "rule" => "style",
-                   "file" => "lib/a.ex",
-                   "line" => 3,
-                   "message" => "shorter, please",
-                   "fix" => "edit each file:line above",
-                   "blocks" => false
-                 }
-               ]
-             } = JSON.decode!(printed())
+      assert {0,
+              %{
+                "step" => "reported",
+                "status" => "reported",
+                "findings" => [
+                  %{
+                    "rule" => "style",
+                    "file" => "lib/a.ex",
+                    "line" => 3,
+                    "message" => "shorter, please",
+                    "fix" => "edit each file:line above",
+                    "blocks" => false
+                  }
+                ]
+              }} = json(fn -> StepRun.main(["reported", "--format", "json"], dir) end)
     end
 
     @tag subject: "verification/FR-082/S2"
@@ -119,27 +124,28 @@ defmodule Gatehouse.StepRunTest do
     test "the JSON of a blocking finding says it blocks", %{tmp_dir: dir} do
       keyword(dir)
 
-      assert StepRun.main(["blocking", "--format", "json"], dir) == 1
-
-      assert %{"status" => "blocked", "findings" => [%{"blocks" => true}]} =
-               JSON.decode!(printed())
+      assert {1, %{"status" => "blocked", "findings" => [%{"blocks" => true}]}} =
+               json(fn -> StepRun.main(["blocking", "--format", "json"], dir) end)
     end
   end
 
   test "an advising check with one blocking finding blocks on that finding", %{tmp_dir: dir} do
     keyword(dir)
 
-    assert StepRun.main(["one_blocks", "--format", "json"], dir) == 1
-
-    assert [%{"rule" => "a", "blocks" => false}, %{"rule" => "b", "blocks" => true}] =
-             JSON.decode!(printed())["findings"]
+    assert {1,
+            %{
+              "findings" => [
+                %{"rule" => "a", "blocks" => false},
+                %{"rule" => "b", "blocks" => true}
+              ]
+            }} = json(fn -> StepRun.main(["one_blocks", "--format", "json"], dir) end)
   end
 
   test "a clean check passes with no findings", %{tmp_dir: dir} do
     keyword(dir)
 
-    assert StepRun.main(["clean", "--format", "json"], dir) == 0
-    assert %{"status" => "passed", "findings" => []} = JSON.decode!(printed())
+    assert {0, %{"status" => "passed", "findings" => []}} =
+             json(fn -> StepRun.main(["clean", "--format", "json"], dir) end)
   end
 
   test "a failed step that is no check is one blocking finding with the step's fix", %{
@@ -147,10 +153,13 @@ defmodule Gatehouse.StepRunTest do
   } do
     project(dir, "[gates: #{inspect(Gate)}]")
 
-    assert StepRun.main(["broken", "--format", "json"], dir) == 1
-
-    assert [%{"rule" => "broken", "message" => "broken at lib/c.ex", "fix" => fix}] =
-             JSON.decode!(printed())["findings"]
+    assert {1,
+            %{
+              "findings" => [
+                %{"rule" => "broken", "message" => "broken at lib/c.ex", "fix" => fix}
+              ]
+            }} =
+             json(fn -> StepRun.main(["broken", "--format", "json"], dir) end)
 
     assert fix == "run `mix fix-broken`"
   end
@@ -186,10 +195,10 @@ defmodule Gatehouse.StepRunTest do
 
     stderr =
       ExUnit.CaptureIO.capture_io(:stderr, fn ->
-        assert StepRun.main(["noisy", "--format", "json"], dir) == 0
+        assert {0, %{"status" => "passed"}} =
+                 json(fn -> StepRun.main(["noisy", "--format", "json"], dir) end)
       end)
 
     assert stderr =~ "chatter"
-    assert %{"status" => "passed"} = JSON.decode!(printed())
   end
 end
