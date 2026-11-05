@@ -61,4 +61,6 @@ the commit message to `tmp/lagrange_upgrade_message.txt`.
 
 Agent and contributor guidance lives in [`CLAUDE.md`](CLAUDE.md). A
 package's suite runs from its directory with
-`MIX_DEPS_PATH=../../deps mix test`.
+`MIX_DEPS_PATH=$PWD/../../deps mix test`. The path is absolute on
+purpose: Mix resolves a relative one from each dependency's directory, so
+`packages/vendor/muontrap` would look for `elixir_make` in `packages/deps`.

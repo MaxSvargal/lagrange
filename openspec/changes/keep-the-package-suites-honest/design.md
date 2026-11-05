@@ -69,6 +69,18 @@ requires one file) runs `deps.loadpaths` with the group leader set to
 `:standard_error`, then the real task. The compile still shows, on
 stderr.
 
+### D8. A package suite needs an absolute `MIX_DEPS_PATH`
+
+`packages/lagrange_hosting`'s suite failed in a lane worktree with
+`Unchecked dependencies for environment test: * elixir_make (Hex
+package) the dependency is not available`. The cause is the documented
+`MIX_DEPS_PATH=../../deps`: Mix expands the variable from the directory
+of the project it is loading, and `muontrap` is the path dependency
+`packages/vendor/muontrap`, one level deeper than a package, so its
+`elixir_make` resolved to `packages/deps/elixir_make`. The gate's lanes
+already pass an absolute path (`Ops.Lanes.suite_env/1`); the README and
+`docs/agents/testing.md` now say `MIX_DEPS_PATH=$PWD/../../deps` and why.
+
 ## Reuse record
 
 - `mix test --repeat-until-failure` and `--warnings-as-errors`.
