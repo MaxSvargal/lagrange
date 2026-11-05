@@ -1,5 +1,10 @@
 # SCR-001: `verification/FR-1003` skips the checks on a new branch's first commit
 
+Recommended: accept the proposed text: a named branch at the base commit is checked; the code already follows it and S5 passes under both texts.
+
+Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -73,3 +78,13 @@ Capabilities affected: verification
   the base branch the diff is what is staged, and the person or loop
   merging there is the one S5 exempts. Emptiness does not tell a merge on
   the base apart from work on a branch.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). The text
+narrows to the design: the three steps skip on the base branch and on a
+detached HEAD at the base commit, and a named work branch at the base
+commit is checked. Applied to `specs/verification/spec.md`
+(`verification/FR-1003`'s base sentence). `Gatehouse.Base.skip/2`
+already behaves so (task 1.1), and `verification/FR-1003/S5` passes
+under both texts; no contract or task changes.

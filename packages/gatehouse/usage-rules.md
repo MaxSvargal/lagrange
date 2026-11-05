@@ -41,6 +41,10 @@
   them.
   Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
   answers with the project dirs to check; the default planner checks them all.
+- `:prompt_names` (`mix gatehouse.prompt_names` alone) fails when a
+  shipped prompt, usage rule or installer text names a mix task the
+  workspace does not define or a repository path that does not exist. A
+  person adds an exception under `prompt_names: [allow: [{name, reason}]]`.
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.

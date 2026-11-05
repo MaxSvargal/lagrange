@@ -138,6 +138,15 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     @tag scenario: "coding-loop/FR-120/S1"
     test "ships in the manifest's second skills directory" do
       assert File.regular?(Path.join(@orchestrator, "SKILL.md"))
+      manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
+      dirs = List.wrap(manifest["skills"])
+
+      assert "./usage-rules/skills/" in dirs
+
+      assert Enum.any?(
+               dirs,
+               &File.regular?(Path.join([@package, &1, "lagrange-orchestrator/SKILL.md"]))
+             )
     end
 
     @tag scenario: "coding-loop/FR-120/S2"
@@ -149,6 +158,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       [description] = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
       assert description =~ "orchestrate the loop"
       assert description =~ "run the lagrange loop"
+      assert description =~ "be the orchestrator"
+      assert description =~ "drive the loop"
       assert length(String.split(text, "\n")) < 300
     end
 
@@ -158,5 +169,88 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
         refute File.read!(file) =~ ~r/\p{Cyrillic}/u, Path.relative_to(file, @package)
       end
     end
+  end
+
+  describe "graded prompts" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+
+    @tag :tmp_dir
+    @tag scenario: "verification/FR-1061/S1"
+    test "a lagrange skill without evals fails naming it", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      File.rm_rf!(Path.join(dir, "lagrange-reviewer/evals"))
+
+      assert eval_failures(dir) == ["lagrange-reviewer: no evals/evals.json"]
+    end
+
+    @tag :tmp_dir
+    @tag scenario: "verification/FR-1061/S2"
+    test "a prompt without expectations fails naming the skill and the prompt", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-reviewer/evals/evals.json")
+      doc = JSON.decode!(File.read!(file))
+      evals = List.update_at(doc["evals"], 1, &Map.put(&1, "expectations", []))
+      File.write!(file, JSON.encode!(Map.put(doc, "evals", evals)))
+
+      assert eval_failures(dir) == [
+               "lagrange-reviewer: prompt 2 needs a prompt, an expected_output and expectations"
+             ]
+    end
+
+    @tag :tmp_dir
+    test "a skill with two prompts fails even when another has many", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-orchestrator/evals/evals.json")
+      doc = JSON.decode!(File.read!(file))
+      File.write!(file, JSON.encode!(Map.update!(doc, "evals", &Enum.take(&1, 2))))
+
+      assert eval_failures(dir) == ["lagrange-orchestrator: 2 prompts, fewer than three"]
+    end
+
+    test "the shipped lagrange skills pass" do
+      skills = for s <- File.ls!(@skills), String.starts_with?(s, "lagrange-"), do: s
+
+      assert Enum.sort(skills) == [
+               "lagrange-lane-protocol",
+               "lagrange-orchestrator",
+               "lagrange-reviewer"
+             ]
+
+      assert eval_failures(@skills) == []
+    end
+  end
+
+  # `verification/FR-1061`: each `lagrange-*` skill holds at least three
+  # graded prompts, each with a prompt, an expected output and expectations.
+  defp eval_failures(skills) do
+    for skill <- Enum.sort(File.ls!(skills)),
+        String.starts_with?(skill, "lagrange-"),
+        failure <- skill_eval_failures(skills, skill),
+        do: failure
+  end
+
+  defp skill_eval_failures(skills, skill) do
+    case File.read(Path.join([skills, skill, "evals/evals.json"])) do
+      {:error, _} ->
+        ["#{skill}: no evals/evals.json"]
+
+      {:ok, text} ->
+        evals = JSON.decode!(text)["evals"] || []
+
+        few =
+          if length(evals) < 3,
+            do: ["#{skill}: #{length(evals)} prompts, fewer than three"],
+            else: []
+
+        few ++
+          for eval <- evals, not graded?(eval) do
+            "#{skill}: prompt #{eval["id"]} needs a prompt, an expected_output and expectations"
+          end
+    end
+  end
+
+  defp graded?(eval) do
+    is_binary(eval["prompt"]) and is_binary(eval["expected_output"]) and
+      match?([_ | _], eval["expectations"])
   end
 end

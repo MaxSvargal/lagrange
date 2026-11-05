@@ -1,5 +1,10 @@
 # SCR-001: model-access/FR-070/S3 names an app that cannot run its test
 
+Recommended: accept: `model-access/FR-070/S3` names `lagrange_model_access` as its app, where the test can run.
+
+Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -66,3 +71,10 @@ engine), and the boundary gate refuses the cycle.
 Keep the test in the engine with a stub harness that reports 24 USD.
 Rejected: the stub supplies the estimate, so removing the estimate in
 `Catalog.price/2` would not fail the test.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). Applied to
+`proposed/contract.yaml`: `model-access/FR-070/S3` names
+`app: lagrange_model_access` at the same test path, and design D5 says
+so. The test already lives there (task 2.2).

@@ -1,5 +1,10 @@
 # SCR-001: the escalation paragraph names no addressee rule and no staging boundary
 
+Recommended: accept the proposed replacement: six roles, each with the rule that addresses it.
+
+Status: decided
+Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -114,3 +119,13 @@ the orchestrator applying this SCR.
   it here. Rejected: the approve command's refusals live in this change
   and cite the list; deleting it would leave `verification/FR-1008/S6`
   without its reason.
+
+## Decision
+
+Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): six roles,
+the runner computes each item's addressee per `coding-loop/FR-054`, a
+staging deploy is the orchestrator's, and a production deploy and a
+push are the person's. Applied to `design.md`: the decision "Three
+roles" is now "Six roles" and holds the proposed replacement word for
+word; the rest of that decision stays as written. No spec, contract or
+task changes.

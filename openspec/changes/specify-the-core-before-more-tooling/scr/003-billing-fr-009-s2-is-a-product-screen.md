@@ -1,5 +1,10 @@
 # SCR-003: `billing/FR-009/S2` describes a product's settings page, which the framework does not draw
 
+Recommended: B, move S2 and its page sentence to the product capability that owns the settings page; behaviour does not change.
+
+Status: decided
+Decision: option A (owner, 2026-11-05); see `## Decision`.
+
 ## Trigger
 
 Signature: contradiction
@@ -65,3 +70,13 @@ Until it is decided, `billing/FR-009/S2` keeps its row in
 
 - Link S2 to `upgrade_plans/1`. Rejected: it never marks a current plan
   or a downgrade, so the link would claim what it does not test.
+
+## Decision
+
+Decided 2026-11-05: option A (owner, 2026-11-05).
+`Lagrange.Billing.plan_choices/1` gives a tenant every plan in order,
+each marked `:current`, `:upgrade`, `:downgrade` or `:contact`, and
+S2's WHEN reads "a Pro tenant's plan choices are read". Applied to this
+change's `specs/billing/spec.md` (`billing/FR-009`, MODIFIED); task 6.5
+writes the function and its test; `proposed/contract.yaml` lists
+`billing/FR-009/S2`.

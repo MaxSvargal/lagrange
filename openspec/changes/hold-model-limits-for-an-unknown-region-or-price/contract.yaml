@@ -24,4 +24,4 @@ scenarios:
     app: lagrange_model_access
   - id: model-access/FR-070/S3
     test: test/lagrange/engine/flow/unpriced_spend_test.exs
-    app: lagrange_engine
+    app: lagrange_model_access

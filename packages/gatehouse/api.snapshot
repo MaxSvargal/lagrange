@@ -304,6 +304,7 @@ module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Planner
+module Gatehouse.PromptNames
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules

@@ -1,3 +1,5 @@
+Recommended: apply: the hook counts the subject in characters, so a non-Latin subject is not refused for its byte length, and calls the shared text helper.
+
 --- a/.githooks/commit-msg
 +++ b/.githooks/commit-msg
 @@ -28,7 +28,11 @@

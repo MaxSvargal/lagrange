@@ -145,6 +145,11 @@ defmodule Ops.Gates do
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
       ),
+      spec_check("proposed contract", Gatehouse.OpenSpec.ProposedContract,
+        fix:
+          {:edit,
+           "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
+      ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
       ),
@@ -217,6 +222,27 @@ defmodule Ops.Gates do
     ]
   end
 
+  # Reports, not blocks, while names an open change will ship (and the
+  # principles template's patch) remain: blocking waits on
+  # make-the-principles-template-product-neutral task 1.2.
+  defp prompt_names do
+    %{
+      Gatehouse.Steps.step(:prompt_names)
+      | checks:
+          "every mix task and path a shipped prompt names exists (report) (`platform/FR-213`)",
+        run: fn _argv ->
+          case Gatehouse.Gates.run_check(Gatehouse.PromptNames, @root) do
+            {:ok, ""} ->
+              Mix.shell().info("prompt_names: clean")
+
+            {_, text} ->
+              Mix.shell().info([:yellow, "prompt_names: reported\n", text])
+              {:warned, text}
+          end
+        end
+    }
+  end
+
   defp spec_check(name, check, fix: fix) do
     %Step{
       name: name,
@@ -276,6 +302,7 @@ defmodule Ops.Gates do
       },
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
+      prompt_names(),
       Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",

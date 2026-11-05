@@ -35,6 +35,7 @@ fails on a difference or a step with no fix.
 | `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
 | `text` | no Cyrillic outside the allowlist (`verification/FR-1040`) | whole |  |  | edit each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry |
 | `readonly` | an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`) | whole |  | security | edit nothing under the path above: undo the change, and ask a person to make it if it is needed |
+| `prompt_names` | every mix task and path a shipped prompt names exists (report) (`platform/FR-213`) | whole |  |  | edit each file:line above: name a task or path that exists; only a person adds a `prompt_names: [allow:]` entry |
 | `task_ledger` | an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`) | whole |  | security | edit the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite |
 | `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
 | `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
@@ -81,6 +82,7 @@ A step not listed is in an earlier table, run whole.
 | openspec validate | edit the change file and line `openspec validate --all` printed above |
 | openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
 | openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
+| proposed contract | edit each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios |
 | contract test location | edit each contract test printed above: move it to the path it names |
 | pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
 | scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline |

@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
+  `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
   for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
@@ -233,6 +233,15 @@ defmodule Gatehouse.Steps do
         fix:
           {:edit,
            "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
+    }
+  end
+
+  def step(:prompt_names) do
+    %{
+      step({:prompt_names, Gatehouse.PromptNames})
+      | fix:
+          {:edit,
+           "each file:line above: name a task or path that exists; only a person adds a `prompt_names: [allow:]` entry"}
     }
   end
 

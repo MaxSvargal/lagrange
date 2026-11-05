@@ -1,0 +1,6 @@
+15,16c
+- **WHEN** a flow declares `video` with the pattern `{product}-{format}` and a run with product "\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}" (Russian "teapot", in Cyrillic) produces videos for formats `wb` and `ozon`
+- **THEN** the deliverables are named `\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}-wb.mp4` (Russian "teapot", in Cyrillic) and `\u{0427}\u{0430}\u{0439}\u{043D}\u{0438}\u{043A}-ozon.mp4`
+.
+w
+q

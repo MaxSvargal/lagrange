@@ -52,6 +52,10 @@ if Code.ensure_loaded?(Igniter) do
     # and adds one notice per rewritten call naming its file and line, and
     # `answers`: what the new function answers that the old one did not, as the
     # step states it (`platform/FR-141`). No call, no rewrite and no notice.
+    #
+    # Igniter's own `rename_function` renames nothing after an include-all, which
+    # is why this exists; reported upstream as
+    # https://github.com/ash-project/igniter/issues/416.
     @doc false
     @spec rename_call(
             Igniter.t(),

@@ -178,15 +178,29 @@ defmodule Gatehouse.OpenSpec.Approve do
 
     message =
       Enum.join(
-        [
-          "Approve " <> Enum.map_join(changes, ", ", & &1.id),
-          Enum.map_join(trailers(by, person) ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)
-        ],
+        subject(Enum.map(changes, & &1.id)) ++
+          [Enum.map_join(trailers(by, person) ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
         "\n\n"
       )
 
     git!(root, ["commit", "-q", "-m", message, "--" | dirs])
     git!(root, ["rev-parse", "HEAD"]) |> String.trim()
+  end
+
+  # A commit subject holds at most 72 characters (docs/commit-conventions.md,
+  # enforced by the commit-msg hook). Ids that do not fit are counted in the
+  # subject and listed one per line in the body.
+  @subject_limit 72
+
+  defp subject(ids) do
+    named = "Approve " <> Enum.join(ids, ", ")
+
+    if String.length(named) <= @subject_limit do
+      [named]
+    else
+      count = if length(ids) == 1, do: "1 change", else: "#{length(ids)} changes"
+      ["Approve " <> count, Enum.map_join(ids, "\n", &("- " <> &1))]
+    end
   end
 
   defp trailers(:person, person),
