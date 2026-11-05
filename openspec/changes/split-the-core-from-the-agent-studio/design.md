@@ -30,7 +30,7 @@ package every product repository runs in development.
 | Chat studio: composer, transcript, rail, plan, wording, run feed, canvas, gate and the rest of `LagrangeWeb.Shell` that names the engine | `lagrange_web_kit/lib/lagrange_web/shell/` | Axonn (up to 55 names); none planned | Axonn's repository |
 | Chat studio journeys | `lagrange_test_kit_web` | Axonn | Axonn's repository |
 | `studio` messages only moved modules use | `lagrange_web_kit/priv/gettext/` (`studio.pot`, `ru/LC_MESSAGES/studio.po`) | Axonn | Axonn's repository |
-| `studio` messages a staying module uses (`shell/layout.ex` reads the domain) | same | every product on the web kit | stays; its `ru` text goes to the locale package |
+| `studio` messages a staying module uses (`shell/layout.ex` reads the domain) | same | every product on the web kit | stays; its `ru` text goes to each product's catalogues |
 | `LagrangeWeb.Shell.CapabilityTier` | `lagrange_web_kit/lib/lagrange_web/shell/` | Axonn; Reelsberry (`config/config.exs:54`, telemetry module) | stays in the web kit (two consumers, names no engine module) |
 | Shell router, core components, layout, UI, settings pages that name no engine module | same | every product on the web kit | stays |
 | Admin kit agent pages: agent profile, prompt, performance, model tier, image model, replay, experiment | `lagrange_admin_kit/lib/lagrange_admin_web/live/` | Axonn (Reelsberry, RESHER) | new optional Lagrange package `lagrange_engine_admin` |
@@ -147,9 +147,9 @@ web kit, admin kit, test kit web) depends on it. Nothing moves out of it;
 Lagrange keeps no Russian text. The chat studio's Russian leaves with
 it: the `studio` messages only moved modules use. The engine's
 `reader.progress` template carries Russian example sentences; they
-become translation data in the engine's `prompt` domain, provided by a
-locale package (`ship-russian-translations-as-a-locale-package`, its
-D4), and the template keeps its English examples. This change does not
+become translation data in the engine's `prompt` domain, provided by
+each product (`ship-russian-translations-as-a-locale-package`, its
+D4 and SCR-001), and the template keeps its English examples. This change does not
 edit the template. The framework's own `ru` translations,
 and the `studio` messages a staying module uses, are the subject of
 `ship-russian-translations-as-a-locale-package`, drafted in another lane;

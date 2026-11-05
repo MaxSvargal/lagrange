@@ -31,6 +31,7 @@
 
 - [ ] 4.1 (attended) Translate the Cyrillic examples in `openspec/specs/agents/spec.md` (the deliverable naming scenario: name the non-Latin product in prose, or write it as escapes) and `openspec/specs/assets/spec.md` (the download scenarios naming non-Latin file names), through an SCR or a change delta, with the archived copy in `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md`; then drop their two `text: [allow:]` entries.
   Deferred: `openspec/specs/**` is read-only to agents.
+  Carried by `translate-the-agents-and-assets-specs` (owner, 2026-11-05: one change translates the two specs and the archived copy with zero change in meaning). That change's archive commit applies its MODIFIED deltas, rewrites the archived copy and drops the two entries; tick this task in that commit (its task 2.3).
 - [ ] 4.2 (attended) A person adds `".gatehouse.exs"` to `readonly:` in `.gatehouse.exs`, so only a person changes `text: [allow:]` (design D5).
   Deferred: an agent's own diff edits `.gatehouse.exs`, so the `readonly` step would refuse it.
 
