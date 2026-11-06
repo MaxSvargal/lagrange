@@ -1,6 +1,6 @@
 # SCR-002: contract.yaml names a test file for platform/FR-122/S1 and S2 that was never created
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -65,3 +65,9 @@ Two rows of this change's `contract.yaml`. Nothing else names the path.
 Renaming the test file to the contract's name: rejected, because the file
 is the listing test the tasks' `Caught-by:` lines already name, and a
 rename would only move the mismatch.
+
+## Decision
+
+Accepted 2026-11-06 by the orchestrator under standing permission 1
+(behaviour-neutral: the contract now names the file where the FR-122
+scenarios already live, signal_listing_test.exs, tags S1 and S2).
