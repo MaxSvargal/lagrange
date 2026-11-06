@@ -88,14 +88,21 @@ change's owner: the account in the change's metadata key `owner:`, else
 the account in the `Person:` trailer of the commit that last approved
 the change when the persons file lists it, else every approver in the
 persons file. The `on_wait` input (`coding-loop/FR-10`) SHALL carry
-each owner's account, name and email and which of the three named them.
-`inbox --mine` SHALL list only the items, for either addressee, of
+`owner`, a list of each owner's `account`, `name` and `email` and the
+`source` that named them (`metadata`, `approver` or `approvers`), and
+`addressees`, the accounts to notify: the owners' accounts first, then
+the accounts of the capability owners `coding-loop/FR-175` adds as
+`capability_owners`, each account once. A capability owner is named by
+email in the product's repository and joined to an account through the
+rights row's `email` (`deployment/FR-244`), as `coding-loop/FR-175`
+states. With no capability owners, `addressees` SHALL be the owners'
+accounts. `inbox --mine` SHALL list only the items, for either addressee, of
 changes whose owner is the connected person.
 
 #### Scenario: the approver owns the change {#coding-loop/FR-183/S1}
 - **GIVEN** `on_wait` set to a command that keeps its input, and change C approved through the loop by `alice`
 - **WHEN** C's coder files a change request naming a requirement archived under `openspec/specs/`
-- **THEN** the input names `alice` with her name and email and the source `approver`
+- **THEN** the input's `owner` names `alice` with her name and email and the source `approver`, and its `addressees` are `["alice"]`
 
 #### Scenario: the metadata names the owner {#coding-loop/FR-183/S2}
 - **GIVEN** change C approved by `alice` and holding `owner: bob` in its metadata

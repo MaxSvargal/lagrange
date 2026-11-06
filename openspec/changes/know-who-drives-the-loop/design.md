@@ -32,6 +32,18 @@ protocol beside the MCP server the loop already serves.
   forced command, and a shell is a separate, explicit grant in the host
   repo, written in the person's rights row (D8). Reason: least
   privilege; a loop operator does not need a shell.
+- **`on_wait` names the change owner as `owner`, and the addressees are
+  merged.** Decided 2026-11-06 by the orchestrator: this change's key is
+  `owner`; `give-each-capability-an-owner` adds `capability_owners`; the
+  `addressees` are their union with duplicates removed, the change owner
+  first (D5). Neither key replaces the other. Reason: one input states
+  every person to notify, and nobody is notified twice.
+- **A capability owner's email joins to the rights row.** Decided
+  2026-11-06 by the orchestrator: products name capability owners by
+  email in `.gatehouse.exs`, and on a host the loop finds the account
+  through the rights row's `email` (D5, D7), as
+  `give-each-capability-an-owner` states in `coding-loop/FR-175`.
+  Reason: an email is the same on every host, an account is not.
 
 ## Decisions
 
@@ -144,9 +156,16 @@ An item for the person names the change's owner: the account in its
 that last approved it, when the persons file lists that account, else
 every approver of the tenant. The addressee rule of `coding-loop/FR-54`
 is unchanged: this decides which person, not whether an item is the
-person's. The `on_wait` input gains `person`, `name`, `email` and
-`owner_source` (`metadata`, `approver` or `approvers`), so the product's
-command picks the channel. `inbox --mine` lists the items of changes the
+person's. The `on_wait` input gains `owner`, a list of each owner's
+`account`, `name`, `email` and `source` (`metadata`, `approver` or
+`approvers`), and `addressees`, the accounts to notify, so the product's
+command picks the channel. `give-each-capability-an-owner` adds
+`capability_owners` beside `owner`, and `addressees` becomes the owners'
+accounts followed by the capability owners' accounts, each once
+(`coding-loop/FR-175`). A capability owner is an email in the product's
+repository; the loop joins it to the rights row whose `email` matches to
+find the account, and that join is stated in `coding-loop/FR-175`, with
+an unmatched email reported by `status` and left out of `addressees`. `inbox --mine` lists the items of changes the
 connected person owns, for both addressees, so a person's chat starts
 with its own changes.
 
@@ -173,6 +192,8 @@ installs the keys in these names:
 | Variable the loop reads | `LAGRANGE_LOOP_PERSON` | set only by the entry script |
 | Host profile key | `persons` | the rights file's path |
 | Metadata key | `owner:` | an account name |
+| `on_wait` input keys | `owner`, `addressees`; `capability_owners` from `give-each-capability-an-owner` | `owner`: `[{account, name, email, source}]`; `addressees`: accounts, change owners first, each once |
+| Capability owner on a host | an email in the product's `.gatehouse.exs`, joined to the rights row whose `email` matches, ignoring case | stated in `coding-loop/FR-175` |
 | Rights row | an entry of the tenant's `loop: persons:` in the host repo | `{account, name, email, approve, shell}`; `shell` absent means `false`, and is not written to the rights file |
 | Key options of a person's key line | `restrict,command="/usr/local/bin/lagrange-loop"` | with a shell grant, `restrict,pty` and no command (D8) |
 | Converge tag | `loop_access` | the tasks of `deployment/FR-244` |

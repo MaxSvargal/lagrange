@@ -36,8 +36,11 @@ an SSH login can.
   every act an orchestrator may take.
 - **`on_wait` reaches the person who owns the change**
   (`coding-loop/FR-183`): the person named in its metadata, else its
-  approver, else every approver of the tenant. `inbox --mine` lists the
-  items of one's own changes.
+  approver, else every approver of the tenant. The input carries them
+  as `owner` and lists `addressees`, which
+  `give-each-capability-an-owner` extends with the capability owners,
+  each person once. `inbox --mine` lists the items of one's own
+  changes.
 - **The host's converge writes the access** (`deployment/FR-244`): the
   wrapper, the sudoers lines and the persons file, from the host repo,
   and nothing in a person's home. It gives the key options that limit a
