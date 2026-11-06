@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: approved
+level: platform
+depends_on: [split-the-testing-capability]
+blast_radius: coupled
+autonomy: attended
+stream: gates
