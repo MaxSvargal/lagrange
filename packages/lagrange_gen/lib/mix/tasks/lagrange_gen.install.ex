@@ -77,6 +77,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       refused on the page, keeping what was typed.
     - `other_visitor`, `other_account`, `other_organization`: no one changes,
       deletes or reads another visitor's, person's or organization's rows.
+    - `not_probed`: a relation of a form could not be probed, because every
+      other owner's row is readable to the person; seed one they may not read.
     - `toggle`: a click on a toggle saves the flipped value, still set after a reload.
     - `delete`: a click on delete removes the row.
     - `role`: a person cannot run an operation their role does not allow.
