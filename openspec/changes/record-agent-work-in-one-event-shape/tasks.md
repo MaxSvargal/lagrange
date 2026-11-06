@@ -103,10 +103,14 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- context/2 left `GATEHOUSE_ACTOR=agent` unmapped, so the loop's gates read `unknown`
   Caught-by: packages/gatehouse/test/gatehouse/events_test.exs:178 -- "the diff-check actors name the envelope's"
 - [ ] 5.2 When `count-every-refusal-an-agent-meets` and `hand-back-a-lane-after-a-trial-merge` are on the base, call `Gatehouse.Events.append/4` from `Gatehouse.Friction` and `Gatehouse.Verdicts`, and extend `verification/FR-1128/S2`'s writer list with them. Oracle: S2 over the extended list.
+  Blocked: `count-every-refusal-an-agent-meets` (0 of 5 tasks) and `hand-back-a-lane-after-a-trial-merge` (0 of 9) are approved but not on the base; `Gatehouse.Friction` and `Gatehouse.Verdicts` do not exist yet.
 - [ ] 5.3 When `review-each-diff` is on the base, write `coding-loop/FR-171/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/review_findings_test.exs`, then add the events and `--mark` of design D7. Oracle: a disposition by the finding's message hash instead of its anchor confirms a reworded but unfixed finding and fails S2.
+  Blocked: `review-each-diff` (0 of 11 tasks) is approved but not on the base; there is no `mix gatehouse.review` to add the events to.
 - [ ] 5.4 When `start-and-hand-back-a-lane-by-command` and `land-every-lane-through-one-queue` are on the base, make `mix gatehouse.lane.start` write the lane context file of design D2 and append `lane_started`, `lane.report` append `lane_reported`, and the landing queue append `land` and `wait` events on `landing`, each with a test first in that command's test file. Oracle: a lane file written to the common git directory makes two fixture lanes read one context and fails the two-lane test.
+  Blocked: `start-and-hand-back-a-lane-by-command` and `land-every-lane-through-one-queue` are not in this repository yet; there is no `mix gatehouse.lane.start`, `lane.report` or landing queue.
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate record-agent-work-in-one-event-shape --strict`. Verify each exits 0.
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate record-agent-work-in-one-event-shape --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: `mix precommit` exits 0 (its warned rows are the baseline), `mix gatehouse.openspec.ids` reports 0 id collisions and `openspec validate record-agent-work-in-one-event-shape --strict` reports the change valid, on 2026-11-06. 5.2 to 5.4 stay open, blocked on changes not yet on the base.
