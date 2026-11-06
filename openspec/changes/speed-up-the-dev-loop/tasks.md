@@ -62,7 +62,9 @@ Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.
 
 The gain is unmeasured. Task 9.2 measures it.
 
-- [ ] 9.1 Make each lane take one of `System.schedulers_online/0` loopback ports beside the heavy-run ports before it starts, and honor `GATEHOUSE_MACHINE_SLOTS`. Done when `packages/gatehouse/test/gatehouse/budget_test.exs` grades `testing/FR-901/S5` and `S6` green with fake lanes on test ports; oracle: on `main` the S5 runners start 6 lanes at once.
+- [x] 9.1 Make each lane take one of `System.schedulers_online/0` loopback ports beside the heavy-run ports before it starts, and honor `GATEHOUSE_MACHINE_SLOTS`. Done when `packages/gatehouse/test/gatehouse/budget_test.exs` grades `testing/FR-901/S5` and `S6` green with fake lanes on test ports; oracle: on `main` the S5 runners start 6 lanes at once. `Gatehouse.HeavyRun.slot/2` takes the first free port after the two heavy-run ports, and marks the lane's process with `GATEHOUSE_MACHINE_SLOT`, so a lane run inside a lane takes no second slot and cannot deadlock on its parent.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- made `slot/2` treat every caller as seated (`System.get_env(@seat_env) || "none"`), so no lane takes a port
+  Caught-by: packages/gatehouse/test/gatehouse/budget_test.exs -- "two runners of 3 lanes on 4 slots run at most 4 lanes at once"
 - [ ] 9.2 With the orchestrator's go-ahead and no other heavy run, run Axonn's product and platform partitions side by side with the cap and with `GATEHOUSE_MACHINE_SLOTS` set high. Record both wall times and peak loads, and the decision, in design.md Decision 9. Done when design.md holds the numbers. Needs a heavy run.
 
 ## 10. Likely failures first (`testing/FR-1073`, `testing/FR-1074`, `testing/FR-1075`)

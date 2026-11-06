@@ -9,7 +9,16 @@ defmodule Gatehouse.HeavyRun do
   `hold/2` is a whole run, waiting for the port: its OS children are inside it
   and do not wait on it. `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
   the run's other scenarios on a second port, and alone it takes the machine's
-  port. `GATEHOUSE_HEAVY_PORT` moves both ports, for a test.
+  port. `GATEHOUSE_HEAVY_PORT` moves both ports and the slots after them, for a test.
+
+  `yield/1` is a light run's door: it waits while a heavy run holds the
+  machine's port and takes nothing, so two light runs never wait on each
+  other. A heavy run's children and `GATEHOUSE_HEAVY_YIELD=0` do not wait.
+
+  `slot/2` is a test lane's seat (`testing/FR-901`): one of the loopback ports
+  after the two above, one per scheduler or `GATEHOUSE_MACHINE_SLOTS`, so the
+  test lanes of every runner on the machine never outnumber its CPUs, and the
+  kernel frees a dead lane's seat. A lane's own children sit in its seat.
 
   Holding the machine's port, a run first reads the Docker VM's free disk
   and refuses below the floor (`Gatehouse.HeavyRun.DockerDisk`,
@@ -22,6 +31,9 @@ defmodule Gatehouse.HeavyRun do
   @port_env "GATEHOUSE_HEAVY_PORT"
   @inside_env "GATEHOUSE_HEAVY_RUN"
   @yield_env "GATEHOUSE_HEAVY_YIELD"
+  @slots_env "GATEHOUSE_MACHINE_SLOTS"
+  @seat_env "GATEHOUSE_MACHINE_SLOT"
+  @slot_retry_ms 200
   @retry_ms 1_000
   @note_every_ms 60_000
 
@@ -92,6 +104,64 @@ defmodule Gatehouse.HeavyRun do
 
       {:error, _refused} ->
         false
+    end
+  end
+
+  @doc """
+  Runs `fun` holding one of the machine's test lane slots, waiting while
+  every one is held (`testing/FR-901`). The slots are the loopback ports
+  after the heavy-run ports, one per `System.schedulers_online/0` unless
+  `GATEHOUSE_MACHINE_SLOTS` pins the count. `fun` gets the env its lane's
+  process takes, which marks the seat: a lane run inside a lane, as a test
+  of the runner does, takes no second slot and cannot wait on its parent.
+  """
+  @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
+  def slot(label, fun) do
+    if seat = System.get_env(@seat_env) do
+      fun.([{@seat_env, seat}])
+    else
+      first = port() + 2
+      {socket, port} = take_slot(Enum.to_list(first..(first + slots() - 1)), label, false)
+
+      try do
+        fun.([{@seat_env, Integer.to_string(port)}])
+      after
+        :gen_tcp.close(socket)
+      end
+    end
+  end
+
+  defp slots do
+    case Integer.parse(System.get_env(@slots_env, "")) do
+      {count, ""} when count > 0 -> count
+      _ -> System.schedulers_online()
+    end
+  end
+
+  defp take_slot(ports, label, noted?) do
+    case Enum.find_value(ports, &free_slot/1) do
+      nil ->
+        if not noted?,
+          do: IO.puts(:stderr, "machine slots: #{label} waits, all #{length(ports)} are held")
+
+        Process.sleep(@slot_retry_ms)
+        take_slot(ports, label, true)
+
+      taken ->
+        taken
+    end
+  end
+
+  defp free_slot(port) do
+    case listen(port) do
+      {:ok, socket} ->
+        {socket, port}
+
+      {:error, :eaddrinuse} ->
+        nil
+
+      {:error, reason} ->
+        raise "cannot take a machine slot on port #{port}: #{:inet.format_error(reason)}"
     end
   end
 

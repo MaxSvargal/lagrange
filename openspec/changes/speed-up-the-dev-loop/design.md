@@ -166,6 +166,8 @@ A lane takes a machine slot before it starts and gives it back when it ends. The
 
 The per-run budget of `testing/FR-901` still sizes a run's units and cases. The machine cap bounds the sum across runs. `GATEHOUSE_MACHINE_SLOTS` pins the count.
 
+A lane's process gets `GATEHOUSE_MACHINE_SLOT` naming its port, and a runner started under it takes no slot: the runner's own tests start lane runs inside a lane, and with every slot held they would wait on the lane that runs them.
+
 The gain is unmeasured. Task 9.2 measures Axonn's two partitions side by side with and without the cap, and records wall time and peak load here.
 
 Considered: one machine-wide budget server. Rejected, because a server outlives its owner, and ports do not.

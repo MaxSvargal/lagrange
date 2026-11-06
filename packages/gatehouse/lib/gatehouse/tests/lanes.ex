@@ -285,17 +285,19 @@ defmodule Gatehouse.Tests.Lanes do
               :slot -> :ok
             end
 
-            began = System.monotonic_time(:millisecond)
-
-            {status, peak, watched} =
-              Watch.cmd(
-                ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                [
-                  cd: Path.expand(app_dir, root),
-                  env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
-                ],
-                rss_cap
-              )
+            # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
+            {began, {status, peak, watched}} =
+              Gatehouse.HeavyRun.slot("lane #{name}", fn seat ->
+                {System.monotonic_time(:millisecond),
+                 Watch.cmd(
+                   ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                   [
+                     cd: Path.expand(app_dir, root),
+                     env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)]
+                   ],
+                   rss_cap
+                 )}
+              end)
 
             send(slots, {:give, self()})
             send(peaks, {:peak, name, peak, watched})
