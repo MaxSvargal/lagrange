@@ -36,6 +36,8 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:32 -- "threshold and window: a is flaky, b is not"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_rate.ex -- record_runs/3 wrote this run's count over the week's count instead of adding to it
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:55 -- "the recorder counts each test that ran, once per run, in its week"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake.ex -- file/2 hashed the basename instead of the path relative to the app, so a `~` key named no file
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:83 -- "a key whose path is hashed still prints its test's name"
 - [ ] 3.2 When `keep-main-clean-at-each-landing` is on the base, write `testing/FR-1085/S2` first in the same file, then add the `flake` lines to the `warnings` step and `--register`. Oracle: a row keyed by test name instead of the test key does not match and fails the second step run.
   Blocked: `keep-main-clean-at-each-landing` is not on the base (neither under `openspec/changes/` nor in its archive), and the task starts when it is. `testing/FR-1085/S2` stays unwritten until then; `mix gatehouse.flake.rate` of 3.1 already gives the flaky list the step will read.
 - [ ] 3.3 When `land-every-lane-through-one-queue` is on the base, write `testing/FR-1085/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`, then add design D5 and D8 to the landing run. Oracle: a check that accepts any flake event, including one after the lane's first commit, lands the second lane and fails S3.

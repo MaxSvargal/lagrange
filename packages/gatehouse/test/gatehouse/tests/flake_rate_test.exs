@@ -78,4 +78,20 @@ defmodule Gatehouse.Tests.FlakeRateTest do
              Flake.key(dir, file, :"test two") => 2
            }
   end
+
+  @tag subject: "testing/FR-1085/S1"
+  test "a key whose path is hashed still prints its test's name", %{tmp_dir: dir} do
+    path = "test/promoted/a_change_whose_name_is_long/a_scenario_whose_name_is_long_too_test.exs"
+    repo!(dir, %{"app/mix.exs" => "", ("app/" <> path) => suite("long")})
+
+    app = Path.join(dir, "app")
+    key = Flake.key(app, path, "test long flips")
+    assert key =~ ~r/\Aapp\/~[0-9a-f]{12}:[0-9a-f]{12}\z/
+
+    for days <- [3, 10], do: flake!(dir, key, days)
+
+    assert [%{test: ^key, events: 2}] = FlakeRate.main(dir, [], @today)
+    assert_received {:mix_shell, :info, ["flake: " <> line]}
+    assert line =~ "long flips"
+  end
 end

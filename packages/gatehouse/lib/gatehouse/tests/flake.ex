@@ -82,6 +82,29 @@ defmodule Gatehouse.Tests.Flake do
     end)
   end
 
+  @doc """
+  The file under the app directory `dir` that a key's path part names: the
+  path itself, or for `~<hash>` the tracked test file whose path relative
+  to `dir` hashes to it. `nil` when none does.
+  """
+  @spec file(Path.t(), String.t()) :: Path.t() | nil
+  def file(dir, "~" <> digest) do
+    case System.cmd("git", ["ls-files", "--", "*_test.exs"], cd: dir, stderr_to_stdout: true) do
+      {out, 0} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.find_value(&(hash(&1) == digest and Path.join(dir, &1)))
+
+      _ ->
+        nil
+    end
+  end
+
+  def file(dir, path) do
+    file = Path.join(dir, path)
+    if File.regular?(file), do: file
+  end
+
   defp app_dir(dir, root) do
     cond do
       File.regular?(Path.join(dir, "mix.exs")) -> dir
