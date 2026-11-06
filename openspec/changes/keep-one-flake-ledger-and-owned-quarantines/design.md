@@ -15,10 +15,19 @@ envelope and the no-text rule; this change only adds kinds.
 
 ### D1. The test key
 
-A test is keyed by `<app>/<path relative to the app>:<test name hash>`,
-the hash being the first 12 hex of SHA-256 over the full ExUnit test
-name. The name itself is text and stays out of the event; `mix
-gatehouse.flake.rate` prints names by reading the test files.
+A test key is `<app>/<path>:<name hash>`, at most 80 bytes with no
+whitespace, the path relative to the app and the name hash the first 12
+hex of SHA-256 over the full ExUnit test name. When that form is longer
+or holds whitespace, the path is replaced by `~` and the first 12 hex
+of SHA-256 over it; when the app name still makes the key too long or
+holds whitespace, the app name is replaced the same way
+(`~<hash>/~<hash>:<hash>`, 40 bytes). The event file refuses a key
+over 80 bytes or holding a space (`verification/FR-1128`), and cutting
+the key would merge tests that share a long prefix; a reader maps a
+hashed path back by hashing the app's tracked test files, and a hashed
+app by hashing each app directory's name (SCR-001). The name itself
+is text and stays out of the event; `mix gatehouse.flake.rate` prints
+names by reading the test files.
 
 ### D2. Writers of `flake`
 
@@ -130,11 +139,6 @@ state the test sets (a file the fixture test reads), never by timing.
   walking up no further than the run's root, and its basename names the
   app. A monorepo package and a single-app checkout then key alike
   (`gatehouse/test/...`), and the key needs no compile-time app list.
-- **A test key over 80 bytes** puts `~` and the first 12 hex of SHA-256
-  over the path in place of the path, keeping the app and the name hash.
-  The event file refuses a key over 80 bytes (`verification/FR-1128`),
-  and cutting the key would merge tests that share a long prefix; a
-  reader maps a hashed path back by hashing the app's test files.
 - **The recorder marks its flake events live** unless the root is below
   the system temporary directory. The default test mark is set whenever
   ExUnit runs in the VM, which is always true inside a suite, so the

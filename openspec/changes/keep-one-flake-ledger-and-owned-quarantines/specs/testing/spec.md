@@ -9,6 +9,13 @@ quarantine lane. A gate step that fails, then passes in the next run of
 that gate on the same tree, SHALL be a `step_flake` event. Recording
 SHALL NOT change an outcome.
 
+A test key SHALL be `<app>/<path>:<name hash>`, at most 80 bytes with
+no whitespace. When that form is longer or holds whitespace, the path
+SHALL be replaced by `~` and the first 12 hex of SHA-256 over it; when
+the app name still makes the key too long or holds whitespace, the app
+name SHALL be replaced the same way. Every reader that prints a test
+SHALL resolve either form to the test's file and name.
+
 #### Scenario: a flip under one key {#testing/FR-1083/S1}
 - **GIVEN** a fixture test that passes and is recorded, then fails with no file changed
 - **WHEN** the second run ends
@@ -23,6 +30,11 @@ SHALL NOT change an outcome.
 - **GIVEN** a fixture gate step that fails while an untracked flag file exists
 - **WHEN** it runs with the flag, then without it
 - **THEN** one `step_flake` names the gate and step; with a tracked file changed between the runs, none
+
+#### Scenario: a long key keeps its event {#testing/FR-1083/S4}
+- **GIVEN** a fixture test whose plain key is over 80 bytes, in an app directory whose name holds a space
+- **WHEN** it passes and is recorded, then fails with no file changed
+- **THEN** one `recorder` flake is written with a key of at most 80 bytes and no whitespace, and `mix gatehouse.flake.rate` prints its name
 
 #### Scenario: a failure under load {#testing/FR-1083/S5}
 - **GIVEN** a fixture test that fails when a 50 ms computation takes longer than 60 ms

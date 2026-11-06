@@ -110,8 +110,8 @@ defmodule Gatehouse.Tests.FlakeRate do
   end
 
   # The test's name: the app is a directory of a tracked `mix.exs`, or the
-  # checkout, the file the key's path or its `~` hash names, and the test
-  # the one whose full name gives the key.
+  # checkout, named or hashed, the file the key's path or its `~` hash
+  # names, and the test the one whose full name gives the key.
   defp name(root, key) do
     with [_, app, path] <- Regex.run(@key, key),
          {out, 0} <- System.cmd("git", ["ls-files", "--", "mix.exs", "*/mix.exs"], cd: root),
@@ -119,7 +119,7 @@ defmodule Gatehouse.Tests.FlakeRate do
          {dir, file} <-
            Enum.find_value(dirs, fn dir ->
              dir = Path.expand(dir, root)
-             file = Path.basename(dir) == app and Flake.file(dir, path)
+             file = Flake.app?(dir, app) and Flake.file(dir, path)
              file && {dir, file}
            end) do
       file

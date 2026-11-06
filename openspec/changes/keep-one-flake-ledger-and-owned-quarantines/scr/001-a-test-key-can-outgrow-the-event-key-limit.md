@@ -2,6 +2,9 @@
 
 Recommended: accept the replacement below; it states the hashed form the code already writes and closes the two cases it still drops.
 
+Status: accepted
+Decision: accepted as proposed (owner, 2026-11-06)
+
 ## Trigger
 
 Signature: contradiction
@@ -121,11 +124,11 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (the S4 row)
-- [ ] specs/testing/spec.md (`testing/FR-1083` body and S4)
-- [ ] design.md (D1)
-- [ ] tasks.md (task 1.4; regenerate, do not hand-patch)
-- [ ] tests for `testing/FR-1083/S4`
+- [ ] contract.yaml (the S4 row, in `proposed/contract.yaml` until reapproval)
+- [x] specs/testing/spec.md (`testing/FR-1083` body and S4)
+- [x] design.md (D1)
+- [x] tasks.md (task 1.4; regenerate, do not hand-patch)
+- [x] tests for `testing/FR-1083/S4`
 
 ## Alternatives considered
 
@@ -143,3 +146,19 @@ Capabilities affected: testing
   the requirement's first sentence is that every observed flake is one
   event, and a dropped row is exactly the silent miss the ledger exists
   to end.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed (owner, 2026-11-06, in the
+orchestrator's chat). Behavior changes as the SCR says: a test in an
+app whose directory name holds whitespace, or makes the hashed-path
+key too long, is now recorded under `~<hash>/~<hash>:<hash>` where it
+was dropped. Applied: the key's definition appended to
+`testing/FR-1083` and scenario S4 added in `specs/testing/spec.md`;
+D1 states the key and its two hashed forms, and the "A test key over
+80 bytes" implementation decision moved into it; task 1.4 added and
+done test-first, `Gatehouse.Tests.Flake.key/3` hashing the app name and
+`Gatehouse.Tests.FlakeRate` resolving it through `Flake.app?/2`. The S4
+contract row is in `proposed/contract.yaml` beside SCR-002's S5 row,
+and becomes the contract when the change is reapproved; the approved
+`contract.yaml` is unchanged.

@@ -104,4 +104,81 @@ defmodule Gatehouse.Tests.FlakeEventsTest do
     assert run(moved, String.duplicate("b", 64)) != 0
     assert flakes(moved) == []
   end
+
+  @long "test/promoted/a_change_whose_name_is_long/a_scenario_whose_name_is_long_too_test.exs"
+
+  @two """
+  defmodule LongTest do
+    use ExUnit.Case
+
+    test "a stays" do
+      assert true
+    end
+
+    test "b flips" do
+      flag = Path.expand("../../../flag", __DIR__)
+      seen? = File.exists?(flag)
+      File.write!(flag, "")
+      refute seen?
+    end
+  end
+  """
+
+  @tag subject: "testing/FR-1083/S4"
+  test "a long key keeps its event", %{tmp_dir: tmp} do
+    dir = app!(Path.join(tmp, "flaky app"))
+    File.rm!(Path.join(dir, "test/flip_test.exs"))
+    File.mkdir_p!(Path.dirname(Path.join(dir, @long)))
+    File.write!(Path.join(dir, @long), @two)
+    git!(dir, ["add", "-A"])
+    git!(dir, ["commit", "-qm", "long"])
+
+    file = Path.join(dir, @long)
+    assert byte_size("flaky app/#{@long}:" <> name_hash("test b flips")) > 80
+
+    assert run_file(dir, file) == 0
+    assert run_file(dir, file) != 0
+
+    assert [%{"source" => "recorder", "data" => %{"test" => key}}] = flakes(dir)
+    assert byte_size(key) <= 80
+    refute key =~ ~r/\s/u
+    assert key == Gatehouse.Tests.Flake.key(dir, file, "test b flips")
+
+    # A test is flaky at two events. Two live ones stand in for later
+    # flips, whether or not the recorder marked its own as a test.
+    for _ <- 1..2,
+        do: :ok = Events.append(dir, "flake", %{"test" => key}, source: "recorder", test: false)
+
+    assert [%{test: ^key}] = Gatehouse.Tests.FlakeRate.main(dir, [])
+    assert_received {:mix_shell, :info, ["flake: " <> line]}
+    assert line =~ ~s("b flips")
+  end
+
+  # `run/2` for a test file other than `test/flip_test.exs`.
+  defp run_file(dir, file) do
+    key = String.duplicate("c", 64)
+    run = Path.join([dir, "run", "#{key}.etf"])
+    File.mkdir_p!(Path.dirname(run))
+
+    info = %{
+      root: dir,
+      store: Path.join(dir, "passes"),
+      misses: Path.join(dir, "run/misses"),
+      keys: %{file => key}
+    }
+
+    File.write!(run, :erlang.term_to_binary(info))
+    ebin = Path.dirname(to_string(:code.which(Gatehouse.Tests.Recorder)))
+
+    env = [
+      {"MIX_ENV", "test"},
+      {"GATEHOUSE_TEST_PASSES", run},
+      {"GATEHOUSE_PATHS", ebin},
+      {"MIX_BUILD_PATH", nil},
+      {"MIX_DEPS_PATH", nil}
+    ]
+
+    {_out, status} = System.cmd("mix", ["test"], cd: dir, env: env, stderr_to_stdout: true)
+    status
+  end
 end

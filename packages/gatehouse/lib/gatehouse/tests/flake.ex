@@ -4,8 +4,11 @@ defmodule Gatehouse.Tests.Flake do
   and D2). A test is keyed `<app>/<path relative to the app>:<hash>`, the
   app being the directory of the nearest `mix.exs` and the hash the first
   12 hex of SHA-256 over the full ExUnit test name; the name stays out of
-  the event. A key over the 80 bytes an event key may hold puts the
-  path's own 12-hex hash after a `~` in place of the path.
+  the event. A key must fit the 80 bytes with no whitespace that an event
+  value may hold (`verification/FR-1128`): when it does not, the path
+  gives way to `~` and its own 12-hex hash, and when it still does not,
+  the app name gives way the same way. `app?/2` and `file/2` read both
+  forms back.
   """
   @moduledoc tier: :internal
 
@@ -21,12 +24,18 @@ defmodule Gatehouse.Tests.Flake do
     file = Path.expand(file, root)
     app = app_dir(Path.dirname(file), root)
     path = Path.relative_to(file, app)
-    key = "#{Path.basename(app)}/#{path}:#{hash(to_string(name))}"
+    {app, test} = {Path.basename(app), hash(to_string(name))}
 
-    if byte_size(key) > @max_key or String.match?(key, ~r/\s/u),
-      do: "#{Path.basename(app)}/~#{hash(path)}:#{hash(to_string(name))}",
-      else: key
+    Enum.find(["#{app}/#{path}:#{test}", "#{app}/~#{hash(path)}:#{test}"], &fits?/1) ||
+      "~#{hash(app)}/~#{hash(path)}:#{test}"
   end
+
+  defp fits?(key), do: byte_size(key) <= @max_key and not String.match?(key, ~r/\s/u)
+
+  @doc "Whether the app part of a key, a name or `~<hash>`, names the app directory `dir`."
+  @spec app?(Path.t(), String.t()) :: boolean()
+  def app?(dir, "~" <> digest), do: hash(Path.basename(dir)) == digest
+  def app?(dir, app), do: Path.basename(dir) == app
 
   @doc """
   Appends one `flake` event from `source` for each `{test key, data}` in

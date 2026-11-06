@@ -25,6 +25,11 @@
   test that fails in a file whose closure key has a recorded pass, keyed
   by the test key of `Gatehouse.Tests.Flake.key/3`, without changing the
   run's outcome (`testing/FR-1083`).
+- A test key that does not fit 80 bytes with no whitespace hashes its
+  path, then its app name (`~<hash>/~<hash>:<hash>`), so a test in an app
+  directory whose name holds a space keeps its `flake` event;
+  `mix gatehouse.flake.rate` names it through `Gatehouse.Tests.Flake.app?/2`
+  (`testing/FR-1083`, SCR-001).
 - `Gatehouse.HeavyRun.hold/3` takes `root:`, `clock:` and `sleep:` and,
   given a root, appends a `wait` event on `heavy_run` with the time from
   the first attempt to the lock taken and the holder's label
