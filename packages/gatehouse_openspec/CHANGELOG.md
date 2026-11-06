@@ -21,6 +21,10 @@
 
 ### Changes
 
+- `Gatehouse.OpenSpec.Approve.approve/3` is documented and public: the
+  coding loop's plan approval calls it with `by: {:rule, rule}`,
+  `person:` and `trailers:` (`coding-loop/FR-027`, change
+  `start-a-loop-when-a-change-is-approved`).
 - `mix gatehouse.openspec.approve CHANGE --reapprove` approves an
   `in-progress` change on the same conditions as a draft (strict
   validation, the status check, the proposed contract, escalation and
@@ -45,6 +49,9 @@
   repository's commit-msg hook; SCR-001 of
   `give-each-loop-role-a-versioned-skill` asks the owner for a subject
   that passes.
+- `Gatehouse.OpenSpec.TaskCommit.commit/5` takes `env:`, the environment
+  the commit runs under, so its hooks see the caller's actor; the loop's
+  runner passes `GATEHOUSE_ACTOR=runner` (`coding-loop/FR-145`).
 - The plugin registers a `SubagentStop` hook, `stop-on-running-job.sh`
   (`verification/FR-1104`): a subagent whose transcript shows a
   background shell with no completion or `TaskStop` after it is

@@ -54,7 +54,19 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
     if fun = step[:run], do: fun.(request)
 
-    for {path, content} <- Map.get(step, :write, %{}) do
+    read_only? =
+      is_binary(request[:tools]) and not String.contains?(request[:tools], ["Edit", "Write"])
+
+    denials =
+      if read_only?,
+        do:
+          for(
+            {path, _} <- Map.get(step, :write, %{}),
+            do: %{"tool_name" => "Write", "tool_input" => %{"file_path" => path}}
+          ),
+        else: []
+
+    for {path, content} <- Map.get(step, :write, %{}), not read_only? do
       file = Path.join(request.cwd, path)
       File.mkdir_p!(Path.dirname(file))
       File.write!(file, content)
@@ -128,7 +140,8 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       "session_id" => session,
       "result" => "turn done",
       "structured_output" => note,
-      "total_cost_usd" => Map.get(step, :cost, 0.01)
+      "total_cost_usd" => Map.get(step, :cost, 0.01),
+      "permission_denials" => denials
     }
 
     events =

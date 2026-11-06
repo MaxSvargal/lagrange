@@ -3,12 +3,18 @@ defmodule Lagrange.Loop.Config do
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
   `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
   at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
-  `fallback:`, each one model entry or one per blast radius.
+  `fallback:`, each one model entry or one per blast radius. `lanes:`,
+  `plan:` and `budget: [weekly_tokens:, reserve:]` are the machine
+  budgets a host profile may replace on its host (`coding-loop/FR-140`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
   `max_output:` (its output reserve, default 64000), `max_turns:` and
   `max_budget_usd:`.
+
+  `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
+  (default `openspec-apply-change`) and `review:` (default
+  `lagrange-reviewer`, from the gatehouse-openspec plugin).
   """
   @moduledoc tier: :extension
 
@@ -23,12 +29,34 @@ defmodule Lagrange.Loop.Config do
     repairs: 2,
     forbidden_env: [],
     tools: [],
+    lanes: nil,
+    plan: nil,
+    budget: [],
     tier: :delegated_cli,
     models: [coder: "opus", fallback: "sonnet"],
-    skills: [code: "openspec-apply-change"],
+    skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     session_tokens: 220_000,
-    soft_share: 0.8
+    soft_share: 0.8,
+    interval: 60,
+    plan_approval: :auto,
+    task_share: 0.25,
+    line_tasks: 12,
+    finish: [],
+    migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
+    followups_max: 10,
+    on_wait: nil,
+    review_rounds: 2,
+    finish_repairs: 1,
+    push: nil,
+    scr_daily: 3
+  ]
+
+  @skills [
+    code: "openspec-apply-change",
+    plan: "openspec-propose",
+    replan: "openspec-update-change",
+    review: "lagrange-reviewer"
   ]
 
   @impl true
@@ -42,7 +70,11 @@ defmodule Lagrange.Loop.Config do
 
     section
     |> Keyword.put(:models, models)
-    |> Keyword.update!(:skills, &Keyword.merge([code: "openspec-apply-change"], &1))
+    |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
+    |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
+    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
+    |> plan_approval!()
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
@@ -64,6 +96,16 @@ defmodule Lagrange.Loop.Config do
     Enum.any?(config[:models], fn {_role, by_radius} ->
       Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
     end)
+  end
+
+  defp plan_approval!(section) do
+    if section[:plan_approval] in [:auto, :human],
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [plan_approval: #{inspect(section[:plan_approval])}] is neither :auto nor :human"
+        )
   end
 
   defp models!(models) do
@@ -122,16 +164,24 @@ defmodule Lagrange.Loop.Config do
     do: raise(ArgumentError, "loop: [models: [#{role}:]] is not a model entry: #{inspect(other)}")
 
   defp independent!(models, radius) do
-    coder = get_in(models, [:coder, radius, :model])
-    planner = get_in(models, [:planner, radius, :model])
-
-    for {role, against} <- [reviewer: coder, fallback: coder, reviewer: planner],
-        get_in(models, [role, radius, :model]) == against do
+    for {role, checked} <- [reviewer: :coder, fallback: :coder, reviewer: :planner],
+        model = get_in(models, [role, radius, :model]),
+        model == get_in(models, [checked, radius, :model]) do
       raise ArgumentError,
-            "loop: [models: [#{role}:]] runs on #{against} for the radius #{radius}, " <>
-              "the model of the role it checks; name another model"
+            "loop: [models: [#{role}:]] and [models: [#{checked}:]] both run on #{model} for the radius #{radius}; " <>
+              "the #{role} must run on another model than the role it checks"
     end
   end
+
+  defp lanes!(nil), do: nil
+  defp lanes!(n) when is_integer(n) and n > 0, do: n
+
+  defp lanes!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
+      )
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

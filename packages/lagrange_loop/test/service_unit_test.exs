@@ -1,0 +1,153 @@
+defmodule Lagrange.Loop.ServiceUnitTest do
+  # protects: the OS service runs the command a person runs: `setup`
+  # writes one unit whose command is `mix lagrange.loop watch` in the
+  # checkout with only MIX_ENV, PATH, LAGRANGE_LOOP_HOST and the
+  # credentials file, prints how to enable it and never enables it; on
+  # `none` it writes nothing and names `watch --detach`.
+  use Lagrange.Loop.Case, async: false
+
+  import LagrangeTestKit.Env, only: [with_env: 1]
+
+  defp mix_loop(root, args) do
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
+  end
+
+  defp printed do
+    receive do
+      {:mix_shell, :info, [line]} -> [line | printed()]
+    after
+      0 -> []
+    end
+  end
+
+  # A host whose PATH starts with service-manager stubs that record every
+  # call, so a `setup` that enabled its unit leaves a record.
+  defp host!(dir, service) do
+    home = Path.join(dir, "home")
+    bin = Path.join(dir, "bin")
+    calls = Path.join(dir, "service_manager_calls")
+    File.mkdir_p!(home)
+    File.mkdir_p!(bin)
+
+    for manager <- ~w(systemctl launchctl loginctl) do
+      stub = Path.join(bin, manager)
+      File.write!(stub, "#!/bin/sh\necho \"#{manager} $*\" >> #{calls}\n")
+      File.chmod!(stub, 0o755)
+    end
+
+    profile = Path.join(dir, "loop_host.exs")
+    File.write!(profile, "[name: \"staging\", service: :#{service}]")
+    path = bin <> ":" <> System.get_env("PATH")
+    with_env(%{"LAGRANGE_LOOP_HOST" => profile, "HOME" => home, "PATH" => path})
+    %{home: home, calls: calls, profile: profile, path: path}
+  end
+
+  defp files(dir),
+    do: dir |> Path.join("**") |> Path.wildcard(match_dot: true) |> Enum.filter(&File.regular?/1)
+
+  @tag scenario: "coding-loop/FR-141/S1"
+  test "on a systemd host, setup writes one user unit running watch and enables nothing", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+    host = host!(dir, :systemd)
+
+    mix_loop(root, ["setup"])
+    lines = printed()
+
+    assert [unit] = files(host.home)
+
+    assert unit ==
+             Path.join([host.home, ".config", "systemd", "user", "lagrange-loop-product.service"])
+
+    body = File.read!(unit)
+
+    directives =
+      for line <- String.split(body, "\n"),
+          [k, v] <- [String.split(line, "=", parts: 2)],
+          do: {k, v}
+
+    [exec] = for {"ExecStart", v} <- directives, do: v
+    [mix | args] = String.split(exec, " ")
+    assert Path.basename(mix) == "mix"
+    assert args == ["lagrange.loop", "watch"]
+
+    assert [root] == for({"WorkingDirectory", v} <- directives, do: v)
+
+    env =
+      for {"Environment", v} <- directives,
+          do: v |> String.trim("\"") |> String.split("=", parts: 2) |> hd()
+
+    assert env == ["MIX_ENV", "PATH", "LAGRANGE_LOOP_HOST"]
+    assert "Environment=\"LAGRANGE_LOOP_HOST=#{host.profile}\"" in String.split(body, "\n")
+
+    assert [Path.join([host.home, ".config", "lagrange", "loop.env"])] ==
+             for({"EnvironmentFile", v} <- directives, do: v)
+
+    other_env =
+      for {k, _} <- directives,
+          String.contains?(k, "Environment"),
+          k not in ["Environment", "EnvironmentFile"],
+          do: k
+
+    assert other_env == []
+
+    assert Enum.any?(lines, &(&1 =~ unit))
+
+    assert Enum.any?(
+             lines,
+             &(&1 =~ "systemctl --user enable --now lagrange-loop-product.service")
+           )
+
+    refute File.exists?(host.calls)
+  end
+
+  test "on a launchd host, setup writes one user agent running watch", %{dir: dir} do
+    root = repo!(dir, %{})
+    host = host!(dir, :launchd)
+
+    mix_loop(root, ["setup"])
+    lines = printed()
+
+    assert [plist] = files(Path.join(host.home, "Library/LaunchAgents"))
+    body = File.read!(plist)
+
+    [args] =
+      Regex.run(~r{<key>ProgramArguments</key>\s*<array>(.*?)</array>}s, body,
+        capture: :all_but_first
+      )
+
+    [mix | rest] =
+      Regex.scan(~r{<string>(.*?)</string>}, args, capture: :all_but_first) |> List.flatten()
+
+    assert Path.basename(mix) == "mix"
+    assert rest == ["lagrange.loop", "watch"]
+
+    [vars] =
+      Regex.run(~r{<key>EnvironmentVariables</key>\s*<dict>(.*?)</dict>}s, body,
+        capture: :all_but_first
+      )
+
+    assert Regex.scan(~r{<key>(.*?)</key>}, vars, capture: :all_but_first) |> List.flatten() ==
+             ["MIX_ENV", "PATH", "LAGRANGE_LOOP_HOST"]
+
+    assert body =~ "<key>WorkingDirectory</key>\n  <string>#{root}</string>"
+    assert Enum.any?(lines, &(&1 =~ "launchctl bootstrap gui/$(id -u) #{plist}"))
+    refute File.exists?(host.calls)
+  end
+
+  @tag scenario: "coding-loop/FR-141/S2"
+  test "with no service manager, setup writes nothing and names watch --detach", %{dir: dir} do
+    root = repo!(dir, %{})
+    host = host!(dir, :none)
+
+    mix_loop(root, ["setup"])
+    lines = printed()
+
+    assert files(host.home) == []
+    assert Enum.any?(lines, &(&1 =~ "mix lagrange.loop watch --detach"))
+    refute File.exists?(host.calls)
+  end
+end

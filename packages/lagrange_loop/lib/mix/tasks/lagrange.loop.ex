@@ -4,56 +4,252 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @moduledoc """
   Runs a product's OpenSpec change through the coding loop.
 
-      mix lagrange.loop setup                     # creates and migrates the loop's database
+      mix lagrange.loop setup                     # the loop's database and the profile's OS service unit
       mix lagrange.loop run CHANGE [CHANGE ...]   # one line of changes, in order
       mix lagrange.loop run CHANGE --dry-run      # the plan and the first prompt, no agent
-      mix lagrange.loop status                    # this repository's runs and figures
+      mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop answer RUN TEXT           # answers a parked task's ask
+      mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
+      mix lagrange.loop plan CHANGE [--note TEXT] # runs a plan run of CHANGE now
+      mix lagrange.loop roadmap [--json]          # the roadmap gatehouse.openspec.roadmap prints
+      mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
+      mix lagrange.loop priority CHANGE N|none [--by orchestrator]
+      mix lagrange.loop inbox                     # what waits on a decision, and on whom
+      mix lagrange.loop pause [--reason TEXT]     # holds every start
+      mix lagrange.loop resume                    # lifts the hold
+      mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
+      mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
 
+  `watch` reads the base every `loop: [interval:]` seconds (`--interval`
+  overrides); `--once` reads it once and runs what it starts to the end.
   `run` takes `--base REF`, `--from LOOP` (continue on that loop's
   branches), `--model NAME` (a model the settings name) and `--agent-cli
   PATH` (the agent CLI, default `claude`). It exits 0 converged, 10
   waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
-  fault, and 1 when it refuses to start. The database is
-  `LAGRANGE_LOOP_DATABASE_URL`, default `ecto://localhost/lagrange_loop`.
+  fault, and 1 when it refuses to start.
+
+  Every command first reads the host profile (`coding-loop/FR-140`), the
+  file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
+  and refuses on a key a host may not set. The database is the profile's
+  `database`, else `LAGRANGE_LOOP_DATABASE_URL`, else
+  `ecto://localhost/lagrange_loop`.
+
+  `setup` creates and migrates the database, then writes the OS service
+  unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
+  user agent, a `systemd` user unit, or nothing for `none`. The unit
+  runs `mix lagrange.loop watch` in this checkout. `setup` prints the
+  unit's path and the command that enables it, and never enables it.
   """
   use Mix.Task
 
-  alias Lagrange.Loop.{Log, Runner, Status}
+  require Ash.Query
 
-  @switches [base: :string, from: :string, model: :string, agent_cli: :string, dry_run: :boolean]
+  alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+
+  @switches [
+    base: :string,
+    from: :string,
+    model: :string,
+    agent_cli: :string,
+    dry_run: :boolean,
+    once: :boolean,
+    interval: :integer,
+    note: :string,
+    by: :string,
+    reason: :string,
+    turns: :string,
+    json: :boolean
+  ]
 
   @impl Mix.Task
   def run(args) do
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
     Mix.Task.run("app.config")
+    profile = HostProfile.load!(File.cwd!())
 
     case rest do
       ["setup"] ->
-        setup()
+        setup(profile)
 
       ["run" | [_ | _] = changes] ->
-        if opts[:dry_run], do: dry_run(changes, opts), else: loop(changes, opts)
+        if opts[:dry_run], do: dry_run(changes, opts), else: loop(changes, opts, profile)
 
       ["status"] ->
-        with_repo(fn -> Mix.shell().info(Status.report(File.cwd!())) end)
+        with_repo(fn -> status(profile, opts) end)
 
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
 
       ["answer", run, text] ->
-        with_repo(fn -> answer(run, text, opts) end)
+        with_repo(fn -> answer(run, text, opts, profile) end)
+
+      ["watch"] ->
+        with_repo(fn -> watch(opts, profile) end)
+
+      ["plan", change] ->
+        with_repo(fn -> plan(change, opts, profile) end)
+
+      ["roadmap"] ->
+        Mix.Task.rerun("gatehouse.openspec.roadmap", if(opts[:json], do: ["--json"], else: []))
+
+      ["approve" | [_ | _] = names] ->
+        by = if b = opts[:by], do: ["--by", b], else: []
+        Mix.Task.rerun("gatehouse.openspec.approve", names ++ by ++ ["--commit"])
+
+      ["priority", change, value] ->
+        priority(change, value, opts)
+
+      ["inbox"] ->
+        with_repo(fn -> inbox() end)
+
+      ["pause"] ->
+        with_repo(fn -> pause(opts) end)
+
+      ["resume"] ->
+        with_repo(fn -> resume() end)
+
+      ["limits"] ->
+        with_repo(fn -> limits(opts) end)
+
+      ["gc"] ->
+        with_repo(fn -> gc(opts) end)
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP] | answer RUN TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause | resume | limits | gc [--dry-run]"
         )
     end
   end
 
-  defp setup do
+  defp watch(opts, profile) do
+    root = File.cwd!()
+    System.put_env("GATEHOUSE_ACTOR", "runner")
+    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+    tick_opts = Keyword.take(opts, [:base]) ++ [agent_opts: agent_opts, profile: profile]
+
+    if opts[:once] do
+      decision =
+        Watch.tick(
+          root,
+          tick_opts ++ [start: fn kind, changes, o -> Watch.run(root, kind, changes, o) end]
+        )
+
+      Mix.shell().info(Watch.summary(decision))
+    else
+      interval = opts[:interval] || Lagrange.Loop.Config.load(root)[:interval]
+
+      Stream.repeatedly(fn ->
+        Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
+        Process.sleep(interval * 1000)
+      end)
+      |> Stream.run()
+    end
+  end
+
+  defp plan(change, opts, profile) do
+    System.put_env("GATEHOUSE_ACTOR", "runner")
+    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+    notes = List.wrap(opts[:note])
+
+    case Lagrange.Loop.PlanRun.run(
+           File.cwd!(),
+           change,
+           Keyword.take(opts, [:base, :model]) ++
+             [agent_opts: agent_opts, notes: notes, profile: profile]
+         ) do
+      {:refused, reasons} ->
+        Mix.raise("the plan run refused to start:\n" <> Enum.map_join(reasons, "\n", &"- #{&1}"))
+
+      {:ok, outcome, loop} ->
+        Mix.shell().info("plan run #{String.slice(loop.id, 0, 8)} of #{change}: #{outcome}")
+        code = Runner.exit_code(outcome)
+        if code != 0, do: exit({:shutdown, code})
+    end
+  end
+
+  defp priority(change, value, opts) do
+    by = if opts[:by] == "orchestrator", do: :orchestrator, else: :person
+
+    with {:ok, value} <- Lagrange.Loop.Priority.parse(value),
+         {:ok, sha} <- Lagrange.Loop.Priority.set(File.cwd!(), change, value, by: by) do
+      Mix.shell().info("#{change}: priority #{value} in #{String.slice(sha, 0, 12)}")
+    else
+      :error -> Mix.raise("priority takes a non-negative integer or none")
+      {:error, reason} -> Mix.raise(reason)
+    end
+  end
+
+  defp inbox do
+    root = File.cwd!()
+    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
+    rows = Watch.read(view, Gatehouse.OpenSpec.settings(view))
+
+    case Lagrange.Loop.Inbox.entries(root, rows) do
+      [] ->
+        Mix.shell().info("nothing waits on a decision")
+
+      entries ->
+        for e <- entries do
+          at = Enum.join(Enum.reject([e.change, e.task], &is_nil/1), " ")
+          Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
+        end
+    end
+  end
+
+  defp pause(opts) do
+    Ash.create!(
+      Lagrange.Loop.Store.Hold,
+      %{repo_root: File.cwd!(), target: "all", reason: opts[:reason] || "paused", by: "person"},
+      action: :place
+    )
+
+    Mix.shell().info("every start is held until mix lagrange.loop resume")
+  end
+
+  defp resume do
+    holds =
+      Lagrange.Loop.Store.Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == "all" and repo_root == ^File.cwd!())
+      |> Ash.read!()
+
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: "person"}, action: :lift))
+    Mix.shell().info("lifted #{length(holds)} hold(s)")
+  end
+
+  defp limits(opts) do
+    case opts[:turns] do
+      nil -> :ok
+      "none" -> Lagrange.Loop.Limits.set_turns(nil)
+      n -> Lagrange.Loop.Limits.set_turns(String.to_integer(n))
+    end
+
+    Mix.shell().info("turns: #{inspect(Lagrange.Loop.Limits.turns())}")
+  end
+
+  defp gc(opts) do
+    root = File.cwd!()
+    base = Lagrange.Loop.Land.branch_of(root, opts[:base] || Gatehouse.Base.ref(root))
+    actions = Lagrange.Loop.Gc.plan(root, base)
+    if !opts[:dry_run], do: Lagrange.Loop.Gc.apply(root, actions)
+    verb = if opts[:dry_run], do: "would remove", else: "removed"
+
+    for action <- actions do
+      Mix.shell().info(
+        case action do
+          {:worktree, path} -> "#{verb} worktree #{path}"
+          {:branch, b} -> "#{verb} branch #{b}"
+          {:interrupted, id} -> "interrupted: loop #{id} (its runner is gone; kept)"
+        end
+      )
+    end
+
+    if actions == [], do: Mix.shell().info("nothing to remove")
+  end
+
+  defp setup(profile) do
     repo = Lagrange.Loop.Repo
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
 
@@ -66,6 +262,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, path, :up, all: true))
     Mix.shell().info("the loop's database is ready")
+
+    case ServiceUnit.write(profile, HostProfile.os_env()) do
+      {:ok, _unit, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+      {:error, reason} -> Mix.raise(reason)
+    end
   end
 
   defp with_repo(fun) do
@@ -78,14 +279,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
     fun.()
   end
 
-  defp loop(changes, opts) do
+  defp status(profile, opts) do
+    root = File.cwd!()
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(Status.json(root, profile))),
+      else: Mix.shell().info(Status.report(root, profile))
+  end
+
+  defp loop(changes, opts, profile) do
     with_repo(fn ->
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
       case Runner.run(
              File.cwd!(),
              changes,
-             Keyword.take(opts, [:base, :from, :model]) ++ [agent_opts: agent_opts]
+             Keyword.take(opts, [:base, :from, :model]) ++
+               [agent_opts: agent_opts, profile: profile]
            ) do
         {:refused, reasons} ->
           Mix.raise("the loop refused to start:\n" <> Enum.map_join(reasons, "\n", &"- #{&1}"))
@@ -115,10 +325,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp answer(run, text, opts) do
+  defp answer(run, text, opts, profile) do
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
-    case Runner.answer(File.cwd!(), run, text, agent_opts: agent_opts) do
+    case Runner.answer(File.cwd!(), run, text, agent_opts: agent_opts, profile: profile) do
       {:ok, outcome} ->
         Mix.shell().info("run #{run}: #{outcome}")
         code = Runner.exit_code(outcome)

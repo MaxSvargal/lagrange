@@ -4,8 +4,10 @@ defmodule Lagrange.Loop.Preflight do
   each change validates strictly, the base ref exists, the tools the
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
-  answers, and the finish gate passes on the base head in a scratch
-  worktree. Each failed check is one reason.
+  answers, the checkout provides `lagrange-lane-protocol`
+  (`coding-loop/FR-144`), a `critical` change has a `finish: [critical:]`
+  command running `mix gatehouse.mutate`, and the finish gate passes on
+  the base head in a scratch worktree. Each failed check is one reason.
 
   Options replace a check for a test: `:validate` (`fn root, change ->
   :ok | {:error, text} end`), `:database` (`fn -> :ok | {:error, text}
@@ -13,7 +15,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Prompt, Worktree}
+  alias Lagrange.Loop.{Git, Prompt, Skills, Tasks, Worktree}
 
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
@@ -32,12 +34,38 @@ defmodule Lagrange.Loop.Preflight do
       ),
       forbidden(start.env, start.config[:forbidden_env]),
       error(database.()),
+      protocol(start.root),
+      mutants(start),
       if(base?, do: red_base(start, opts), else: [])
     ])
   end
 
+  defp mutants(start) do
+    mutate? =
+      Enum.any?(List.wrap((start.config[:finish] || [])[:critical]), &(&1 =~ "gatehouse.mutate"))
+
+    for change <- start.changes,
+        !mutate?,
+        Tasks.radius(start.root, change) == :critical,
+        do:
+          "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"
+  end
+
   defp error(:ok), do: []
   defp error({:error, text}), do: [text]
+
+  defp protocol(root) do
+    case Skills.find(root, "lagrange-lane-protocol") do
+      {:ok, _} ->
+        []
+
+      :error ->
+        [
+          "no skill `lagrange-lane-protocol` under .claude/skills/ or in a plugin the project " <>
+            "settings enable; every session follows it"
+        ]
+    end
+  end
 
   defp validate(root, change) do
     case System.find_executable("openspec") do

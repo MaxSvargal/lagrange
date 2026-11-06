@@ -27,6 +27,7 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     )
 
     put(main, "openspec/changes/.keep", "")
+    put(main, ".gatehouse.exs", "[extensions: [Gatehouse.OpenSpec]]\n")
     git_init(main)
     commit(main, "base")
 

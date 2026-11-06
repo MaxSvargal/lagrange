@@ -1,0 +1,490 @@
+defmodule Lagrange.Loop.Watch do
+  @moduledoc """
+  The watch (`coding-loop/FR-015`, `coding-loop/FR-016`,
+  `coding-loop/FR-017`, `coding-loop/FR-038`): each tick fetches the
+  base, reads the change metadata at its commit through the product's
+  dialect, and starts a loop for each approved, planned change whose
+  dependencies are archived and whose locks are free, and a plan run for
+  each change that needs a plan. `decide/2` is the start rule, a pure
+  function of the base's changes, the live loops and the holds; blast
+  radius is not in it.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
+  alias Lagrange.Loop.{Config, Git, Inbox, Locks, Tasks}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop}
+
+  @type row :: %{
+          id: String.t(),
+          status: String.t() | nil,
+          planned: boolean(),
+          plan_ready: boolean(),
+          open: [String.t()],
+          dangling: [String.t()],
+          priority: integer() | nil,
+          locks: [String.t()],
+          apps: [String.t()],
+          tasks: non_neg_integer(),
+          specs: boolean(),
+          state: atom(),
+          person: [String.t()],
+          radius: String.t() | nil
+        }
+
+  @doc """
+  One read of the base: fetches it, reads its changes, starts what the
+  start rule allows and records what waits. Options: `:base`, `:start`
+  (`fn kind, changes, opts -> any end`, run for each loop the tick
+  creates; the default runs it in a task), `:worktrees`, and the runner
+  options passed through. Returns the decision with the commit read.
+  """
+  @spec tick(Path.t(), keyword()) :: map()
+  def tick(root, opts \\ []) do
+    root = Path.expand(root)
+    config = Config.load(root)
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    fetch(root, base)
+    commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
+    view = view(root, commit, opts)
+    settings = Gatehouse.OpenSpec.settings(view)
+    rows = read(view, settings)
+    orphans(root)
+    live = live(root)
+
+    ctx = %{
+      paused: paused(root),
+      limit: Lagrange.Loop.Limits.turns(),
+      plan_approval: config[:plan_approval],
+      line_tasks: config[:line_tasks],
+      followups: Lagrange.Loop.Followup.open(root, rows),
+      followups_max: config[:followups_max],
+      ran: ran(root),
+      planning: planning(root)
+    }
+
+    decision = decide(rows, Map.put(ctx, :live, live))
+    started = Enum.map(decision.start, &launch(root, "code", &1, rows, commit, base, opts))
+    planned = Enum.map(decision.plan, &launch(root, "plan", [&1], rows, commit, base, opts))
+    Inbox.waits(root, decision.waiting)
+
+    decision =
+      Map.merge(decision, %{commit: commit, loops: started ++ planned, rows: rows, view: view})
+
+    if decision.start == [] and decision.plan == [] and live == [],
+      do: Inbox.digest(root, commit, rows, config)
+
+    decision
+  end
+
+  @doc """
+  The start rule over the base's `rows` and `ctx` (`:live` loops as
+  `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
+  `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`).
+  Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
+  each line a list of changes in run order.
+  """
+  @spec decide([row()], map()) :: map()
+  def decide(rows, ctx) do
+    by_id = Map.new(rows, &{&1.id, &1})
+
+    drafts =
+      Enum.count(rows, &(MapSet.member?(ctx.followups, &1.id) and &1.status in [nil, "draft"]))
+
+    backlog = drafts > ctx.followups_max
+    held = for l <- ctx.live, l.kind == "code", do: {holder(l.changes), l.locks}
+    room = room(ctx)
+
+    approved =
+      rows
+      |> Enum.filter(&(&1.status == "approved" and &1.planned))
+      |> Enum.reject(&MapSet.member?(ctx.ran, &1.id))
+      |> Enum.sort_by(&order/1)
+
+    {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
+
+    waiting =
+      for r <- blocked do
+        {r.id, dependency_reason(r)}
+      end
+
+    {starts, waiting, _held} =
+      Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
+        cond do
+          ctx.paused ->
+            {starts, [{r.id, ctx.paused} | waiting], held}
+
+          backlog and not MapSet.member?(ctx.followups, r.id) ->
+            {starts,
+             [
+               {r.id,
+                "the follow-up backlog of #{drafts} drafts is over followups_max #{ctx.followups_max}"}
+               | waiting
+             ], held}
+
+          length(starts) >= room ->
+            {starts, [{r.id, "the machine's limit of #{ctx.limit} loops at once"} | waiting],
+             held}
+
+          exclusive = behind_exclusive(r, starts, waiting, by_id) ->
+            {starts, [{r.id, "waiting behind exclusive change #{exclusive}"} | waiting], held}
+
+          conflict = Locks.conflict(r.locks, held) ->
+            {lock, holder} = conflict
+
+            {starts, [{r.id, "waiting on #{Locks.describe(lock)} held by #{holder}"} | waiting],
+             held}
+
+          true ->
+            {starts ++ [r], waiting, held ++ [{holder([r.id]), r.locks}]}
+        end
+      end)
+
+    {lines, waiting} = lines(starts, waiting, by_id, ctx)
+
+    plans =
+      if ctx.paused,
+        do: [],
+        else:
+          rows
+          |> Enum.filter(&plan?(&1, ctx))
+          |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
+          |> Enum.sort_by(&order/1)
+          |> Enum.map(& &1.id)
+          |> then(fn ids ->
+            if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
+          end)
+
+    %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
+  end
+
+  defp room(%{limit: nil}), do: :infinity
+  defp room(%{limit: n, live: live}), do: max(n - length(live), 0)
+
+  defp order(r), do: {r.priority || :infinity, r.id}
+
+  defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
+
+  defp dependency_reason(%{open: open, dangling: dangling}) do
+    named = Enum.map(dangling, &"#{&1}, which names no change")
+    "waiting on " <> Enum.join(open ++ named, ", ")
+  end
+
+  defp behind_exclusive(r, starts, waiting, by_id) do
+    if starts == [] do
+      Enum.find_value(waiting, fn {id, _reason} ->
+        e = by_id[id]
+
+        if e && id != r.id && "exclusive" in e.locks && e.open == [] && order(e) < order(r),
+          do: id
+      end)
+    end
+  end
+
+  defp plan?(r, ctx) do
+    cond do
+      MapSet.member?(ctx.planning, r.id) -> false
+      r.plan_ready -> true
+      r.planned or not r.specs -> false
+      ctx.plan_approval == :auto -> r.status == "approved"
+      true -> r.status in [nil, "draft"]
+    end
+  end
+
+  defp lines(starts, waiting, _by_id, %{line_tasks: n}) when n in [0, nil],
+    do: {Enum.map(starts, &[&1.id]), waiting}
+
+  defp lines(starts, waiting, by_id, ctx) do
+    {lines, _taken} =
+      Enum.reduce(starts, {[], MapSet.new()}, fn r, {lines, taken} ->
+        if MapSet.member?(taken, r.id) or r.apps == [] do
+          if MapSet.member?(taken, r.id),
+            do: {lines, taken},
+            else: {lines ++ [[r]], MapSet.put(taken, r.id)}
+        else
+          members =
+            Enum.reduce(starts, [r], fn t, acc ->
+              if t.id != r.id and not MapSet.member?(taken, t.id) and t.apps == r.apps and
+                   tasks(acc) + t.tasks <= ctx.line_tasks,
+                 do: acc ++ [t],
+                 else: acc
+            end)
+
+          {lines ++ [members], Enum.reduce(members, taken, &MapSet.put(&2, &1.id))}
+        end
+      end)
+
+    {lines, waiting} =
+      Enum.map_reduce(lines, waiting, fn line, waiting ->
+        join(line, waiting, by_id, ctx)
+      end)
+
+    {Enum.map(lines, fn line -> line |> run_order() |> Enum.map(& &1.id) end), waiting}
+  end
+
+  defp join([%{apps: []} | _] = line, waiting, _by_id, _ctx), do: {line, waiting}
+
+  defp join([first | _] = line, waiting, by_id, ctx) do
+    ids = MapSet.new(line, & &1.id)
+
+    joiners =
+      for {id, "waiting on " <> _} <- waiting,
+          r = by_id[id],
+          r.open != [] and r.dangling == [] and Enum.all?(r.open, &MapSet.member?(ids, &1)),
+          r.apps == first.apps,
+          do: r
+
+    Enum.reduce(joiners, {line, waiting}, fn r, {line, waiting} ->
+      if tasks(line) + r.tasks <= ctx.line_tasks and
+           Enum.all?(r.open, fn dep -> Enum.any?(line, &(&1.id == dep)) end),
+         do: {line ++ [r], List.keydelete(waiting, r.id, 0)},
+         else: {line, waiting}
+    end)
+  end
+
+  defp tasks(line), do: Enum.sum(Enum.map(line, & &1.tasks))
+
+  defp run_order(line) do
+    ids = MapSet.new(line, & &1.id)
+    visit(Enum.sort_by(line, & &1.id), ids, [], MapSet.new())
+  end
+
+  defp visit([], _ids, acc, _seen), do: acc
+
+  defp visit([r | rest], ids, acc, seen) do
+    if MapSet.member?(seen, r.id) do
+      visit(rest, ids, acc, seen)
+    else
+      deps = for d <- r.open, MapSet.member?(ids, d), not MapSet.member?(seen, d), do: d
+      {before, others} = Enum.split_with(rest, &(&1.id in deps))
+      acc = visit(before, ids, acc, seen)
+      seen = Enum.reduce(acc, seen, &MapSet.put(&2, &1.id))
+      visit(others, ids, acc ++ [r], MapSet.put(seen, r.id))
+    end
+  end
+
+  @doc "One line per tick: the commit read, what started and what waits."
+  @spec summary(map()) :: String.t()
+  def summary(decision) do
+    waiting = Enum.map(decision.waiting, fn {id, reason} -> "\n  #{id}: #{reason}" end)
+
+    "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
+      Enum.join(waiting)
+  end
+
+  @doc "The changes on the base under `view`, as rows of the start rule."
+  @spec read(Path.t(), keyword()) :: [row()]
+  def read(view, settings) do
+    roadmap = Roadmap.build(view, settings)
+    tree = Tree.load(view, settings)
+    by_id = Map.new(tree.changes, &{&1.id, &1})
+    dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
+
+    for row <- roadmap.changes, change = by_id[row.id] do
+      keys = Locks.contract_keys(view, change.dir, settings)
+
+      %{
+        id: row.id,
+        status: row.status,
+        planned: Roadmap.planned?(view, change, settings),
+        plan_ready: Metadata.text(change.metadata, "plan") == "ready",
+        open: row.open_dependencies,
+        dangling: Map.get(dangling, row.id, []),
+        priority: priority(Metadata.text(change.metadata, "priority")),
+        locks: Locks.of(keys, row.exclusive),
+        apps: apps(keys),
+        tasks: length(Tasks.open(view, row.id)),
+        specs: File.dir?(Path.join([view, change.dir, "specs"])),
+        state: row.state,
+        person: Escalation.reasons(view, settings, change),
+        radius: row.radius,
+        origin: row.origin
+      }
+    end
+  end
+
+  defp priority(nil), do: nil
+
+  defp priority(text) do
+    case Integer.parse(text) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
+
+  defp apps(nil), do: []
+
+  defp apps(keys) do
+    case Gatehouse.OpenSpec.Contract.parse(JSON.encode!(keys)) do
+      {:ok, %{scenarios: scenarios}} ->
+        scenarios |> Enum.map(& &1.app) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Enum.sort()
+
+      _ ->
+        []
+    end
+  end
+
+  @doc """
+  A detached checkout of `commit` beside the loop's worktrees, made once
+  and moved on each read, where the dialect reads the base.
+  """
+  @spec view(Path.t(), String.t(), keyword()) :: Path.t()
+  def view(root, commit, opts) do
+    dir =
+      Path.join(
+        opts[:worktrees] || worktrees_dir(root, opts[:profile]),
+        "watch"
+      )
+
+    if File.dir?(Path.join(dir, ".git")) or File.regular?(Path.join(dir, ".git")) do
+      Git.run!(dir, ["checkout", "-q", "--detach", "--force", commit])
+      Git.run!(dir, ["clean", "-q", "-fdx"])
+    else
+      File.mkdir_p!(Path.dirname(dir))
+      Git.run!(root, ["worktree", "add", "-q", "--detach", dir, commit])
+    end
+
+    dir
+  end
+
+  defp fetch(root, base) do
+    with [remote, _branch] <- String.split(base, "/", parts: 2),
+         {:ok, remotes} <- Git.run(root, ["remote"]),
+         true <- remote in String.split(remotes, "\n", trim: true) do
+      Git.run(root, ["fetch", "-q", remote])
+    end
+  end
+
+  @doc "The live loops of `root`: `%{loop, changes, locks, kind}`."
+  @spec live(Path.t()) :: [map()]
+  def live(root) do
+    Loop
+    |> Ash.Query.for_read(:live, %{repo_root: root})
+    |> Ash.read!()
+    |> Enum.map(&%{loop: &1, changes: &1.changes, locks: &1.locks, kind: &1.kind})
+  end
+
+  defp ran(root) do
+    Loop
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "code")
+    |> Ash.read!()
+    |> Enum.flat_map(& &1.changes)
+    |> MapSet.new()
+  end
+
+  defp planning(root) do
+    root
+    |> live()
+    |> Enum.filter(&(&1.kind == "plan"))
+    |> Enum.flat_map(& &1.changes)
+    |> MapSet.new()
+  end
+
+  defp orphans(root) do
+    for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner) do
+      Ash.create!(
+        Event,
+        %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => loop.owner}},
+        action: :record
+      )
+
+      Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    end
+  end
+
+  defp alive?(owner) do
+    if owner == System.pid(),
+      do: true,
+      else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
+  end
+
+  @doc "The reason starts are held in `root`, or `nil`: a pause of every loop or of this repository."
+  @spec paused(Path.t()) :: String.t() | nil
+  def paused(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.read!()
+    |> Enum.find_value(fn h ->
+      if h.target == "all" and (is_nil(h.repo_root) or h.repo_root == root),
+        do: "paused by #{h.by}: #{h.reason}"
+    end)
+  end
+
+  defp launch(root, kind, changes, rows, commit, base, opts) do
+    locks =
+      rows |> Enum.filter(&(&1.id in changes)) |> Enum.flat_map(& &1.locks) |> Enum.uniq()
+
+    locks = if kind == "plan", do: [], else: locks
+
+    loop =
+      Ash.create!(
+        Loop,
+        %{
+          repo_root: root,
+          changes: changes,
+          base: base,
+          kind: kind,
+          commit: commit,
+          locks: locks,
+          owner: System.pid()
+        },
+        action: :start
+      )
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: hd(changes),
+        kind: "watch_started",
+        data: %{"commit" => commit, "kind" => kind, "changes" => changes, "locks" => locks}
+      },
+      action: :record
+    )
+
+    depends = Map.new(rows, &{&1.id, Enum.filter(&1.open, fn d -> d in changes end)})
+
+    case Keyword.get(opts, :start, :task) do
+      :task ->
+        runner_opts = Keyword.merge(opts, loop: loop, base: base, depends: depends)
+        Task.start(fn -> guarded(root, kind, changes, loop, runner_opts) end)
+
+      fun when is_function(fun, 3) ->
+        fun.(kind, changes, Keyword.merge(opts, loop: loop, base: base, depends: depends))
+    end
+
+    loop
+  end
+
+  defp guarded(root, kind, changes, loop, opts) do
+    run(root, kind, changes, opts)
+  rescue
+    e ->
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: hd(changes),
+          kind: "crashed",
+          data: %{"error" => Exception.format(:error, e, __STACKTRACE__)}
+        },
+        action: :record
+      )
+
+      Ash.update!(Ash.get!(Loop, loop.id), %{outcome: :failed}, action: :finish)
+  end
+
+  @doc "Runs a loop the watch started: a coding loop, or a plan run."
+  @spec run(Path.t(), String.t(), [String.t()], keyword()) :: term()
+  def run(root, "code", changes, opts), do: Lagrange.Loop.Runner.run(root, changes, opts)
+  def run(root, "plan", [change], opts), do: Lagrange.Loop.PlanRun.run(root, change, opts)
+
+  # The profile's worktrees directory (`coding-loop/FR-140`), else beside the checkout.
+  defp worktrees_dir(root, nil), do: Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
+  defp worktrees_dir(_root, profile), do: Lagrange.Loop.HostProfile.worktrees_dir(profile)
+end

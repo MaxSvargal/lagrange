@@ -69,7 +69,7 @@ defmodule Mix.Tasks.Gatehouse.PromptNamesTest do
       """
     })
 
-    assert described(root) == []
+    assert described(root, products: ~w(Axonn RESHER)) == []
   end
 
   @tag subject: "Gatehouse.PromptNames.check/2/product-name-mid-line-still-checked"
@@ -77,6 +77,16 @@ defmodule Mix.Tasks.Gatehouse.PromptNamesTest do
     project(root, %{
       "packages/kit/usage-rules.md" => "Like Axonn, run `mix openspec.hygiene`.\n"
     })
+
+    assert [finding] = described(root, products: ~w(Axonn))
+    assert finding =~ "`mix openspec.hygiene`"
+  end
+
+  @tag subject: "Gatehouse.PromptNames.check/2/no-products-skips-no-line"
+  test "with no products declared, a line that starts with a name is checked", %{
+    tmp_dir: root
+  } do
+    project(root, %{"packages/kit/usage-rules.md" => "Axonn: run `mix openspec.hygiene`.\n"})
 
     assert [finding] = described(root)
     assert finding =~ "`mix openspec.hygiene`"

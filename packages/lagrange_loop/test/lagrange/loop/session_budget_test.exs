@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.SessionBudgetTest do
       ])
 
     [first, second] = ScriptedAgent.requests(script)
-    assert first.prompt =~ "session_tokens 220000, 220000 left"
-    assert second.prompt =~ "session_tokens 220000, 130000 left"
+    assert first.prompt =~ "session_tokens 220000, soft share at 176000, 220000 left"
+    assert second.prompt =~ "session_tokens 220000, soft share at 176000, 130000 left"
   end
 end

@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Repo do
   @moduledoc """
   The loop's own database, one per machine (`coding-loop/FR-001`): runs of
   every repository on the machine, keyed by repository root and change.
-  Its URL is `LAGRANGE_LOOP_DATABASE_URL`, else `ecto://localhost/lagrange_loop`.
+  Its URL is the host profile's `database` (`coding-loop/FR-140`), else
+  `LAGRANGE_LOOP_DATABASE_URL`, else `ecto://localhost/lagrange_loop`.
   """
   @moduledoc tier: :internal
   use AshPostgres.Repo, otp_app: :lagrange_loop, warn_on_missing_ash_functions?: false
@@ -15,7 +16,15 @@ defmodule Lagrange.Loop.Repo do
 
   @impl Ecto.Repo
   def init(_type, config) do
-    url = System.get_env("LAGRANGE_LOOP_DATABASE_URL", "ecto://localhost/lagrange_loop")
+    url =
+      case Lagrange.Loop.HostProfile.load(File.cwd!()) do
+        {:ok, profile} ->
+          profile.database
+
+        {:error, _} ->
+          System.get_env("LAGRANGE_LOOP_DATABASE_URL", "ecto://localhost/lagrange_loop")
+      end
+
     {:ok, Keyword.merge([url: url, pool_size: 4, log: false], config)}
   end
 end
