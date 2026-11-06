@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: platform
 depends_on: [drive-a-loop-from-a-chat-within-limits, start-a-loop-when-a-change-is-approved, run-the-loop-the-same-on-every-host, host-owns-the-machine, keep-people-on-the-specs-and-agents-on-the-code]
 blast_radius: critical
