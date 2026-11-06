@@ -23,9 +23,16 @@ defmodule Gatehouse.Tests.TmpDir do
   defp start(leaf) do
     :persistent_term.put(__MODULE__, leaf)
     ExUnit.after_suite(fn _result -> remove(leaf) end)
-
-    for dead <- leaves() -- [leaf], not alive?(dead), do: remove(dead)
+    sweep(leaf)
     leaf
+  end
+
+  # Removes the folders of every run but `leaf` whose OS process is gone.
+  @doc false
+  @spec sweep(String.t()) :: :ok
+  def sweep(leaf) do
+    for gone <- leaves() -- [leaf], not alive?(gone), do: remove(gone)
+    :ok
   end
 
   defp leaves do
