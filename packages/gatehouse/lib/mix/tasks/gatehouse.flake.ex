@@ -5,11 +5,12 @@ defmodule Mix.Tasks.Gatehouse.Flake do
   Reproduces a flake under load (`testing/FR-1047`): runs the test file, the
   test at a line or a test directory `--repeat` times (default 20) in the
   package it belongs to, each run under a fresh seed, beside `--load` busy
-  OS processes per online scheduler (default 2). Prints each run's seed and
+  OS processes per online scheduler (default 2; a fraction such as 0.5 is
+  rounded to whole processes, so a shared machine can take less). Prints each run's seed and
   its first failure, then a summary, and fails when any run failed.
 
       mix gatehouse.flake packages/gatehouse/test/gatehouse/report_test.exs
-      mix gatehouse.flake packages/lagrange_engine/test/x_test.exs:73 --repeat 20 --load 2
+      mix gatehouse.flake packages/lagrange_engine/test/x_test.exs:73 --repeat 20 --load 0.5
   """
   use Mix.Task
 
@@ -19,7 +20,7 @@ defmodule Mix.Tasks.Gatehouse.Flake do
 
   @impl Mix.Task
   def run(args) do
-    case OptionParser.parse(args, strict: [repeat: :integer, load: :integer]) do
+    case OptionParser.parse(args, strict: [repeat: :integer, load: :float]) do
       {opts, [path], []} ->
         repeat = Keyword.get(opts, :repeat, 20)
         load = Keyword.get(opts, :load, 2)
@@ -43,7 +44,7 @@ defmodule Mix.Tasks.Gatehouse.Flake do
             schedulers = System.schedulers_online()
 
             shell.info(
-              "#{path}: #{repeat} runs beside #{load * schedulers} load processes " <>
+              "#{path}: #{repeat} runs beside #{Load.count(load)} load processes " <>
                 "(#{load} x #{schedulers} schedulers)"
             )
 

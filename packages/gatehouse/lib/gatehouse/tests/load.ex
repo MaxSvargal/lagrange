@@ -28,7 +28,7 @@ defmodule Gatehouse.Tests.Load do
   @doc """
   Runs `path` (a test file, `file:line` or a test directory) `:repeat` times
   in the package it belongs to, beside `:load` busy processes per online
-  scheduler, and returns:
+  scheduler (`count/1`), and returns:
 
     * `:dir` - the package directory, the nearest one above `path` with a `mix.exs`;
     * `:load` - the number of load processes;
@@ -49,7 +49,7 @@ defmodule Gatehouse.Tests.Load do
         }
   def run(path, opts) do
     repeat = Keyword.fetch!(opts, :repeat)
-    count = Keyword.fetch!(opts, :load) * System.schedulers_online()
+    count = count(Keyword.fetch!(opts, :load))
     progress = Keyword.get(opts, :progress, fn _event -> :ok end)
     {file, line} = split_line(path)
     dir = package_dir!(file)
@@ -74,6 +74,10 @@ defmodule Gatehouse.Tests.Load do
       stop_load(load)
     end
   end
+
+  @doc "The load processes `load` per online scheduler starts, rounded to whole processes."
+  @spec count(number()) :: non_neg_integer()
+  def count(load), do: round(load * System.schedulers_online())
 
   @doc "Whether a run failed: a non-zero exit or a failed test."
   @spec failed?(run()) :: boolean()

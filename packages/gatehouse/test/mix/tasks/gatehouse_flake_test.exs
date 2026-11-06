@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
 
   alias Gatehouse.Tests.Load
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   defp package!(dir, test_body) do
@@ -109,9 +109,11 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
   test "a steady test passes every run, each under its own seed", %{tmp_dir: dir} do
     path = package!(dir, steady())
 
-    Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", "4"])
+    Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", "0.5"])
 
     lines = shell_lines()
+    spinners = round(System.schedulers_online() * 0.5)
+    assert Enum.any?(lines, &(&1 =~ "beside #{spinners} load processes"))
     assert Enum.any?(lines, &(&1 =~ "5 runs, 0 failures"))
 
     seeds =
