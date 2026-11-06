@@ -25,6 +25,14 @@ reaching the person who owns the change.
 **Non-Goals:** see the proposal. At design level: no daemon, socket or
 protocol beside the MCP server the loop already serves.
 
+## Decided
+
+- **A person's key reaches only the wrapper by default.** Decided
+  2026-11-06 by the orchestrator: each key line is `restrict` plus the
+  forced command, and a shell is a separate, explicit grant in the host
+  repo, written in the person's rights row (D8). Reason: least
+  privilege; a loop operator does not need a shell.
+
 ## Decisions
 
 ### D1. The SSH login is the identity, and `sudo` carries it
@@ -53,13 +61,10 @@ command, as today on a developer's machine.
 Alternatives:
 
 - A `--person` flag. Rejected: it is the caller's word, the gap itself.
-- A forced command in the person's `authorized_keys`. Rejected as the
-  identity: by default the file is the person's to edit. A key line the
-  host writes into a key file it owns (`restrict,command=...`, as the
-  sibling draft `add-a-person-to-the-host` proposes), or an
-  `sshd_config` `Match User` block with `ForceCommand`, may still limit a
-  key to the wrapper; that is the host operator's choice (Open
-  Questions) and the identity does not rest on it.
+- A forced command in the person's `authorized_keys` as the identity.
+  Rejected: by default that file is the person's to edit. The forced
+  command still limits each key to the wrapper (D8), from a key file the
+  host owns, but the identity rests on the login and `sudo`, not on it.
 - The `watch` process listening on a Unix socket and reading the caller's
   uid with `SO_PEERCRED`. The kernel proves the uid even against code
   running as the service account, which D2 cannot. Rejected for now: it
@@ -111,11 +116,13 @@ lagrange_tenants:
         - {account: bob, name: Bob Example, email: bob@example.org}
 ```
 
-Listed means may drive; `approve: true` means may decide as a person.
-The host's converge renders the persons file
-(`{"tenant": "resher", "persons": [...]}`), the sudoers drop-in and the
-wrapper from it (`deployment/FR-244`). The loop reads the same file and
-refuses an unlisted person too, so the wrapper is not the only gate.
+Listed means may drive; `approve: true` means may decide as a person;
+`shell: true` gives the account a shell (D8). The host's converge
+renders the persons file (`{"tenant": "resher", "persons": [...]}`),
+the sudoers drop-in and the wrapper from it (`deployment/FR-244`), in
+tasks tagged `loop_access`, so a change to the rows converges them
+alone. The loop reads the same file and refuses an unlisted person too,
+so the wrapper is not the only gate.
 
 A driver who is no approver keeps every act an orchestrator may take:
 read commands, answers to the orchestrator's items, `pause`, `priority`,
@@ -153,10 +160,9 @@ whose closed lists are its point (task 1.1).
 
 ### D7. Names other drafts align to
 
-These are this change's choices, stated so the sibling drafts on
-`lane/team-scale` (`add-a-person-to-the-host`, which uses the
-placeholders `/etc/lagrange/persons.tsv` and `lagrange-loop-gate`) can
-align:
+These are this change's choices, stated for the sibling drafts on
+`lane/team-scale`; `add-a-person-to-the-host` writes the rights rows and
+installs the keys in these names:
 
 | Thing | Name | Format or form |
 |---|---|---|
@@ -167,11 +173,40 @@ align:
 | Variable the loop reads | `LAGRANGE_LOOP_PERSON` | set only by the entry script |
 | Host profile key | `persons` | the rights file's path |
 | Metadata key | `owner:` | an account name |
+| Rights row | an entry of the tenant's `loop: persons:` in the host repo | `{account, name, email, approve, shell}`; `shell` absent means `false`, and is not written to the rights file |
+| Key options of a person's key line | `restrict,command="/usr/local/bin/lagrange-loop"` | with a shell grant, `restrict,pty` and no command (D8) |
+| Converge tag | `loop_access` | the tasks of `deployment/FR-244` |
 
 One file per tenant keeps a tenant's converge from rewriting another's
-rights, and JSON carries the name and email an approval commit needs. A
-host-wide forced command such as `lagrange-loop-gate` may front the
-wrapper; the wrapper and the loop still read the per-tenant file.
+rights, and JSON carries the name and email an approval commit needs.
+The wrapper is itself the forced command (D8); there is no separate
+gate.
+
+### D8. A person's key reaches only the wrapper
+
+Every key line of a listed person carries
+`restrict,command="/usr/local/bin/lagrange-loop"`. `restrict` turns off
+port, agent and X11 forwarding and the pty; `command=` replaces whatever
+the client asked with the wrapper. Run that way, the wrapper reads the
+request from `SSH_ORIGINAL_COMMAND`, splits it into words by POSIX shell
+quoting without running a shell, and accepts only
+`lagrange-loop TENANT [SUBCOMMAND ARGS]`; an empty request, or any other
+first word, gets its usage and starts nothing. The chat's MCP entry
+stays `ssh alice@server lagrange-loop resher`.
+
+A shell is a separate grant: `shell: true` on the person's rights row in
+the host repo. Its key lines carry `restrict,pty` and no command, so the
+person gets a terminal and still no forwarding. An account's rows in
+every tenant agree on `shell`, or the converge refuses naming the
+account: a shell belongs to the account, not to one tenant.
+
+This change owns the key options and the wrapper's parsing.
+`add-a-person-to-the-host` creates the account and installs its keys,
+with these options, in a root-owned key file.
+
+Alternative: an `sshd_config` `Match User` block with `ForceCommand`.
+Rejected: it puts the person list into `sshd`'s configuration and needs
+a reload on every add, where a key line travels with its key.
 
 ## Reuse record
 
@@ -208,6 +243,9 @@ wrapper; the wrapper and the loop still read the per-tenant file.
   `host-owns-the-machine`'s drift timer reports the difference.
 - [The trailer names a person who left] D5 falls through to every
   approver, so the item still reaches someone who may decide it.
+- [The wrapper parses a remote request] `SSH_ORIGINAL_COMMAND` is the
+  forced command's attack surface. The wrapper never hands it to a
+  shell and accepts one fixed first word and a listed tenant name.
 
 ## Migration Plan
 
@@ -223,12 +261,10 @@ refuses a driver's person-only act in the same function that refuses
 `--by orchestrator` on a person's item (`coding-loop/FR-54/S3`). A test
 per scenario runs the loop over a fixture repository with a scripted
 CLI; the sudoers rendering is checked by `visudo -cf` in the host
-package's render test, and the two-account path by an attended run on a
-Linux host (task 3.2).
+package's render test, the forced command and the shell grant by
+`deployment/FR-244/S5` and `S6`, and the two-account path by an
+attended run on a Linux host (task 3.2).
 
 ## Open Questions
 
-- Should the host repo limit each person's SSH key to the wrapper with an
-  `sshd_config` `Match User` block, or leave the person a shell? It does
-  not change the identity rule or the tasks; it is a per-host choice the
-  host repo can add as a tenant-independent setting later.
+None. The key restriction is decided above.

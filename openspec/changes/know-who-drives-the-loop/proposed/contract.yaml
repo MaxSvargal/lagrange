@@ -61,3 +61,9 @@ scenarios:
   - id: deployment/FR-244/S4
     test: test/host_loop_access_test.exs
     app: lagrange_host
+  - id: deployment/FR-244/S5
+    test: test/host_loop_access_test.exs
+    app: lagrange_host
+  - id: deployment/FR-244/S6
+    test: test/host_loop_access_test.exs
+    app: lagrange_host

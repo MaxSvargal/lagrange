@@ -40,7 +40,9 @@ an SSH login can.
   items of one's own changes.
 - **The host's converge writes the access** (`deployment/FR-244`): the
   wrapper, the sudoers lines and the persons file, from the host repo,
-  and nothing in a person's home.
+  and nothing in a person's home. It gives the key options that limit a
+  person's key to the wrapper as a forced command; a shell is a
+  separate, explicit grant in the person's rights row.
 
 ## Non-Goals
 
@@ -53,8 +55,10 @@ an SSH login can.
   runs it under another account (design, D2).
 - Per-person budgets or capacity. Capacity is
   `schedule-coder-turns-across-credentials`.
-- Creating persons' Unix accounts or their SSH keys. They are the host
-  operator's, outside the host repo.
+- Creating and removing persons' Unix accounts and installing their
+  keys: `add-a-person-to-the-host` on `lane/team-scale`, which writes the
+  rights rows in this change's format and installs each key with this
+  change's key options.
 
 ## Capabilities
 
@@ -76,7 +80,8 @@ None.
   `person:` the loop passes to `Gatehouse.OpenSpec.Approve.approve/3`;
   the host profile key `persons`.
 - `packages/lagrange_host`: a tenant row's `loop:` block, the wrapper and
-  enter script templates, the sudoers drop-in, the persons file.
+  enter script templates, the sudoers drop-in, the persons file, the
+  key options and the `shell` grant.
 - `packages/gatehouse_openspec`: the metadata key `owner:`.
 - Two Spec Change Requests on `run-the-loop-the-same-on-every-host`: the
   key `persons` in `coding-loop/FR-140`'s closed list, and `person` as a

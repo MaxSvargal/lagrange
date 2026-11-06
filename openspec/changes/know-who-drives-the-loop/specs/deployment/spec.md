@@ -13,6 +13,17 @@ or that marks no approver, naming the account or the tenant. A person
 removed from the block SHALL lose their sudoers line at the next
 converge.
 
+The key options of every key line of a listed person SHALL be
+`restrict,command="/usr/local/bin/lagrange-loop"`, unless the person's
+rights row grants `shell: true`, when they SHALL be `restrict,pty` with
+no command. The converge SHALL refuse, before any change, an account
+whose rights rows in different tenants disagree on `shell`, naming the
+account. Run as the forced command, the wrapper SHALL read the request
+from `SSH_ORIGINAL_COMMAND`, split it into words by POSIX shell quoting
+without running a shell, and SHALL refuse with its usage, starting
+nothing, a request that is empty or does not begin with `lagrange-loop`
+and a tenant name.
+
 #### Scenario: two persons {#deployment/FR-244/S1}
 - **GIVEN** tenant `shop` with a `loop:` block listing `alice` as approver and `bob`, both existing accounts
 - **WHEN** the host's converge renders it
@@ -32,3 +43,13 @@ converge.
 - **GIVEN** a `loop:` block whose persons are all drivers
 - **WHEN** the host's converge runs
 - **THEN** it refuses naming the tenant before any change
+
+#### Scenario: the key reaches only the wrapper {#deployment/FR-244/S5}
+- **GIVEN** the tenant of S1 converged and `alice`'s key installed with the key options this requirement gives
+- **WHEN** `alice` runs `ssh alice@server lagrange-loop shop status`, then `ssh alice@server` with no command, then `ssh alice@server sh`, then `ssh alice@server 'lagrange-loop shop status; sh'`
+- **THEN** the first prints `shop`'s status, the second and third get the wrapper's usage and start nothing, and the fourth passes `status;` and `sh` to the loop as words, which refuses them, and no shell starts
+
+#### Scenario: a shell is an explicit grant {#deployment/FR-244/S6}
+- **GIVEN** `bob` listed in tenants `shop` and `blog`, with `shell: true` on his `shop` row only
+- **WHEN** the host's converge runs, and runs again with `shell: true` on both rows
+- **THEN** the first run refuses naming `bob` before any change, and the second gives `bob`'s key lines the options `restrict,pty` with no command while `alice`'s keep the forced command
