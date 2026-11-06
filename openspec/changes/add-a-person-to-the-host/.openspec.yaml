@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: platform
+depends_on: [host-owns-the-machine, harden-the-shared-host, drive-a-loop-from-a-chat-within-limits, run-the-loop-the-same-on-every-host]
+blast_radius: critical
+autonomy: attended
+stream: runtime

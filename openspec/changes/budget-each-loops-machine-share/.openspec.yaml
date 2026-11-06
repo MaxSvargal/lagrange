@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: platform
+depends_on: [host-owns-the-machine, harden-the-shared-host, run-the-loop-the-same-on-every-host, review-and-land-a-finished-change, prepare-a-worktree-once-per-lock]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
