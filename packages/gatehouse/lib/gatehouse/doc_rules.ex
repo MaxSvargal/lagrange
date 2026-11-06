@@ -7,7 +7,7 @@ defmodule Gatehouse.DocRules do
   over its byte row are reported, never failed (`testing/FR-059`); a byte
   row naming no doc fails (`testing/FR-303`). A rule paragraph is a
   paragraph or list item outside code fences, tables and generated regions
-  whose text says must, never, always, do not or SHALL.
+  whose text outside code spans says must, never, always, do not or SHALL.
 
   The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
   `count:`, `bytes:` and `unenforced:` (the files holding the rule count,
@@ -36,6 +36,7 @@ defmodule Gatehouse.DocRules do
   ]
   @rule ~r/\b(?:must|never|always|do not|don't|shall)\b/i
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
+  @code_span ~r/(`+).+?\1/
   @item ~r/\A\s*(?:[-*+]|\d+\.)\s/
   @region_start ~r/\A\s*<!-- (?:gates|ash-derived):start/
   @region_end ~r/\A\s*<!-- (?:gates|ash-derived):end/
@@ -117,7 +118,12 @@ defmodule Gatehouse.DocRules do
   @spec rules(String.t()) :: [block()]
   def rules(text), do: rules(text, @rule)
 
-  defp rules(text, pattern), do: Enum.filter(blocks(text), &Regex.match?(pattern, &1.text))
+  defp rules(text, pattern),
+    do: Enum.filter(blocks(text), &Regex.match?(pattern, prose(&1.text)))
+
+  # A rule word inside a code span names a thing (a skill, a flag), so it
+  # does not make the paragraph a rule; the rest of the line still can.
+  defp prose(text), do: String.replace(text, @code_span, " ")
 
   @doc false
   @spec rule_pattern(String.t() | Regex.t() | nil) :: Regex.t()

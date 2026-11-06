@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Gatehouse.DocRules` ignores a rule word inside a code span, so a
+  paragraph that only names `never-block` or `SHALL` in backticks is not
+  a rule paragraph (`verification/FR-048`).
 - `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
   `fix/1` gives a key's `fix:` line, or one naming the missing row,
   `lines/1` the lines of several keys once each, `keys/0` every key

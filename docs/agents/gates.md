@@ -118,15 +118,13 @@ A step not listed is in an earlier table, run whole.
   printing the ones that need a person; raising a ceiling never is one.
   `--dry-run` prints the commands.
   (unenforced)
-- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope` for one that
-  reads content or narrows its argv; `verification/FR-069`), whole when it
-  cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
+- **Steps marked `diff` are scoped to the diff** (`verification/FR-069`;
+  Gatehouse's usage rules), through `Ops.DiffScope` for one that reads
+  content or narrows its argv.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`):
-  one `mix format` over the staged Elixir files whose working copy equals
-  the staged copy, staged again. A partly staged file is refused, not
-  formatted, with the commands that format and stage it.
+- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
+  Gatehouse's usage rules).
 - **`test` is not in `precommit`**: it made commits wait.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step never fails. (unenforced)
@@ -144,7 +142,7 @@ A step not listed is in an earlier table, run whole.
 ### Push
 
 - **`mix openspec.check` runs once per push**: `pre-push` runs it for a
-  branch other than `main` (or `master`), `prepush` for `main`, and `verify`.
+  branch other than `main` (or `master`), `prepush` for `main`.
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -160,23 +158,13 @@ A step not listed is in an earlier table, run whole.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **A push to `main` reads a recorded pass** (`testing/FR-940`): `mix
-  prepush` that passes on a clean tree appends `prepush<TAB>commit<TAB>tree`
-  to `_build/prepush.passed`, and `pre-push` runs `mix gatehouse.passed
-  prepush <sha>` for each pushed trunk head, refusing one with no row and
-  naming `mix prepush`. Run `mix prepush`, then push; the push runs no suite.
+- **A push to `main` reads a recorded pass** (`testing/FR-940`): run `mix
+  prepush`, then push (Gatehouse's usage rules).
 
 ### Lanes
 
 - **The suites run side by side** (`Ops.Lanes`, its env pins), each lane its
   own `test` alias, directory, log, Postgres container and `TMPDIR`, ports
-  hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
+  hashed from `MIX_TEST_PARTITION`.
 - **Every Lagrange lane is `:single`**; a product's table may split one
   (Gatehouse's usage rules).
-
-### Loop
-
-- **`verify` is the agent loop's gate 30**: `format --check-formatted`,
-  `deps.unlock --check-unused`, `openspec.ash.sync --check`,
-  `openspec.check`. Gate 10 compiles; gate 50 (`verify.change`) runs the
-  scoped suites.

@@ -7,8 +7,8 @@ This file names one skill per situation. Delivery rules: the [process principles
 
 **A constraint in a prompt is a request; one in the execution path is a control** (process principle X).
 
-A skill may fill a stage and never owns its boundary. When a skill and a
-gate say the same thing, the gate is the source. (unenforced)
+A skill may fill a stage; the table names who owns its boundary. Where
+a skill and a gate say the same thing, the gate is the source.
 
 | Stage | A skill may fill it | The boundary is owned by |
 |:---|:---|:---|

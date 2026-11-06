@@ -30,3 +30,7 @@ invitations, and the endpoint's security headers.
   `live_optimistic`'s `"interaction_painted"` report.
 
 - `LagrangeWeb.Shell.Live.TranscriptPane.peek/2` draws a conversation's last turns as a string, off the LiveView's process, through the scope it is given.
+- A nested LiveView gets its parent's assigns on the dead render only
+  (`assign_new`); the connected mount sees only `:session`, and a page
+  reached by live navigation never had one. Pass what the child rebinds in
+  `:session`, as a product's `OrganizationSettingsLive.Embedded.session/1` does.

@@ -67,8 +67,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.pr
 ### Write the SHALL in the body, not only in the header
 
 `openspec validate --strict` warns when a requirement's RFC-2119 keyword
-appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
-sentence in the body too. (check: openspec validate)
+appears only in its `### Requirement:` header. The body must say `SHALL` or
+`MUST` too. (check: openspec validate)
 
 ⚠️ Eleven archived requirements lack the keyword and stand, so `openspec
 validate` gates on ERROR; a new delta that trips the warning is a defect.
@@ -219,8 +219,8 @@ A product's web app is no shared home: web code two apps share goes to a package
   the DSL carries its own prose. Write it on the action, not as prose in the
   spec (Principle III). Never hand-edit an `<!-- ash-derived:start -->`
   region: change the resource and re-sync. (check: described_actions)
-- Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory. (unenforced)
+- Never use a dependency's API from memory: read its usage rules first.
+  (unenforced)
 - Load `ash-framework` before touching a resource, action, policy or
   migration; `phoenix-framework` before LiveView, HEEx, components,
   controllers or forms. They hold the upstream usage rules.
