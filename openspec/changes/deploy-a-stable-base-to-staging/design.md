@@ -138,6 +138,37 @@ dirty-tree refusal of `mix host.deploy` holds.
   `staging_paused`, `staging_resumed`) are repository events and `log
   --staging` prints them, each naming who acted
   (`coding-loop/FR-046/S3`).
+- **D6. A revert is read from its events.** `coding-loop/FR-044` is not
+  built on this base, so the rule reads the repository events it will
+  write: a `revert_started` event of a change with no later
+  `revert_landed` event of the same change holds staging. When FR-044
+  lands under other names, this read follows them.
+- **D7. A landing is in progress from `archived` to `landed`.** A live
+  code loop with an `archived` event and no later `landed` event of the
+  same change is between the archive commit and the merge on the base,
+  `land_red` and `land_conflict` repairs included. A loop that parks
+  gets an outcome and stops being live, so it no longer counts.
+- **D8. The quiet window runs from the newest `landed` event or the
+  head's commit time, whichever is later.** A person's push to the base
+  records no `landed` event, so the head's committer time stands in for
+  it; the window never counts from the last deploy.
+- **D9. Staging grades a head the record does not hold.** The landing
+  does not yet write its finish gate's verdict to the record
+  (`review-and-land-a-finished-change` task 2.2), so on this base the
+  first deploy of a landed head runs `prepush` in the scratch worktree
+  through `Lagrange.Loop.Gate.check/3` and records the verdict; once the
+  landing writes it, the record answers and nothing runs twice. Only a
+  `prepush` verdict counts: a `precommit` or `handback` row on the same
+  tree is ignored.
+- **D10. The tag message is plain lines.** `commit:`, `digest:` (the
+  `digest` item of `mix host.deploy --json`, `unknown` when the deploy
+  printed none), `called by: runner`, one `landed:` line per change
+  whose `landed` event's merge is in `ref..H` (the commit subjects, at
+  most 20, when none is recorded) and one `smoke: CMD exited N` line per
+  smoke command. N is one past the day's highest `staging-YYYY-MM-DD-`
+  tag, the day taken from the tick's time in UTC. A failed push is
+  recorded on the `staging_deployed` event and does not fail the
+  deploy: staging already runs H.
 
 ## Open Questions
 

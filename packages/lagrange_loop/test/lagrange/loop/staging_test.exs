@@ -50,6 +50,13 @@ defmodule Lagrange.Loop.StagingTest do
     fn argv, dir, env ->
       send(test, {:ran, argv, dir, env})
 
+      if List.starts_with?(argv, ["mix", "host.deploy"]),
+        do:
+          send(
+            test,
+            {:worktree, git!(dir, ["rev-parse", "HEAD"]), Lagrange.Loop.Git.changed(dir)}
+          )
+
       Enum.find_value(answers, {"", 0}, fn {head, answer} ->
         List.starts_with?(argv, head) && answer
       end)
@@ -84,6 +91,203 @@ defmodule Lagrange.Loop.StagingTest do
       end)
 
   defp staging_items(root), do: Enum.filter(Inbox.items(root), &(&1.kind == "staging"))
+
+  @digest "4f1c2a9e0b7d"
+  @deployed [
+    {["mix", "host.deploy"], {~s({"status":"ok","item":"digest","detail":"#{@digest}"}\n), 0}}
+  ]
+
+  defp tag(root, name), do: git!(root, ["tag", "-l", "--format=%(contents)", name])
+  defp today, do: Calendar.strftime(later(31), "%Y-%m-%d")
+
+  # A grader that reports the commit it ran on and answers `passed`.
+  defp grader(passed) do
+    test = self()
+
+    fn dir ->
+      send(test, {:graded, git!(dir, ["rev-parse", "HEAD"])})
+      %{passed: passed, findings: []}
+    end
+  end
+
+  describe "a stable base" do
+    test "coding-loop/FR-045/S1 a quiet green base deploys and is recorded as the ref and a tag",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:deployed, %{commit: ^h}} = staging_tick(root, @deployed).staging
+
+      assert [{["--host", "staging", "--json"], _dir}] = deploys(ran())
+      assert_received {:worktree, ^h, []}
+      refute_received {:graded, _}
+      assert ref(root) == h
+
+      name = "staging-#{today()}-1"
+      assert git!(root, ["rev-parse", name <> "^{commit}"]) == h
+      message = tag(root, name)
+      assert message =~ h
+      assert message =~ "digest: #{@digest}"
+      assert message =~ "landed: shipped"
+      assert message =~ "called by: runner"
+    end
+
+    test "coding-loop/FR-045/S2 a landing inside the quiet window waits for the window",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:waiting, reason} = staging_tick(root, @deployed, now: later(10)).staging
+      assert reason =~ "quiet"
+      assert deploys(ran()) == []
+
+      assert {:deployed, _} = staging_tick(root, @deployed, now: later(31)).staging
+      assert length(deploys(ran())) == 1
+    end
+
+    test "coding-loop/FR-045/S3 nothing new since the last deploy deploys nothing", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      git!(root, ["update-ref", @ref, h])
+
+      assert {:waiting, _} = staging_tick(root, @deployed).staging
+      assert deploys(ran()) == []
+    end
+
+    test "coding-loop/FR-045/S4 a head not graded on prepush is graded in a scratch worktree first",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      green!(root, h, "precommit")
+
+      assert {:waiting, reason} = staging_tick(root, @deployed, grade: grader(false)).staging
+
+      assert reason =~ "prepush"
+      assert_received {:graded, ^h}
+      assert deploys(ran()) == []
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "failed"
+
+      assert {:waiting, _} = staging_tick(root, @deployed, grade: grader(true)).staging
+      refute_received {:graded, _}
+    end
+
+    test "coding-loop/FR-045/S4 a green prepush in the scratch worktree deploys and is recorded",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+
+      assert {:deployed, _} = staging_tick(root, @deployed, grade: grader(true)).staging
+
+      assert_received {:graded, ^h}
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+      assert tag(root, "staging-#{today()}-1") =~ "landed: fixture"
+    end
+
+    test "coding-loop/FR-045/S5 with no staging host nothing deploys", %{dir: dir} do
+      root = repo!(dir, %{"draft" => unplanned()})
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert staging_tick(root, @deployed).staging == :off
+      assert ran() == []
+      assert git!(root, ["tag", "-l", "staging-*"]) == ""
+    end
+
+    test "a second deploy on the same day is tagged 2 and names only its own landings",
+         %{dir: dir} do
+      root = product!(dir, ~s([host: :staging, smoke: ["true"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      assert {:deployed, _} = staging_tick(root, @deployed).staging
+
+      git!(root, ["commit", "-q", "--allow-empty", "-m", "next landing"])
+      n = head(root)
+      landed!(root, n, "next")
+      green!(root, n)
+      assert {:deployed, _} = staging_tick(root, @deployed).staging
+
+      message = tag(root, "staging-#{today()}-2")
+      assert message =~ n
+      assert message =~ "landed: next"
+      refute message =~ "shipped"
+      assert message =~ "smoke: true exited 0"
+    end
+
+    test "a landing in progress waits", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      loop =
+        Ash.create!(
+          Lagrange.Loop.Store.Loop,
+          %{repo_root: root, changes: ["c"], base: "main", kind: "code", commit: h},
+          action: :start
+        )
+
+      Ash.create!(
+        Event,
+        %{loop_id: loop.id, repo_root: root, change: "c", kind: "archived", data: %{}},
+        action: :record
+      )
+
+      assert {:waiting, reason} = staging_tick(root, @deployed).staging
+      assert reason =~ "landing"
+      assert deploys(ran()) == []
+    end
+
+    test "a revert started and not landed waits", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      Ash.create!(Event, %{repo_root: root, change: "c", kind: "revert_started", data: %{}},
+        action: :record
+      )
+
+      assert {:waiting, reason} = staging_tick(root, @deployed).staging
+      assert reason =~ "revert"
+
+      Ash.create!(Event, %{repo_root: root, change: "c", kind: "revert_landed", data: %{}},
+        action: :record
+      )
+
+      assert {:deployed, _} = staging_tick(root, @deployed).staging
+    end
+
+    test "with push: true the ref and the tag reach origin; without it they stay local",
+         %{dir: dir} do
+      origin = Path.join(dir, "origin.git")
+      git!(dir, ["init", "-q", "--bare", origin])
+      root = product!(dir, "[host: :staging]", ", push: true")
+      git!(root, ["remote", "add", "origin", origin])
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:deployed, _} = staging_tick(root, @deployed).staging
+
+      assert git!(origin, ["rev-parse", @ref]) == h
+      assert git!(origin, ["tag", "-l", "staging-*"]) == "staging-#{today()}-1"
+
+      local = product!(Path.join(dir, "local"), "[host: :staging]")
+      git!(local, ["remote", "add", "origin", origin])
+      landed!(local, head(local))
+      green!(local, head(local))
+      assert {:deployed, _} = staging_tick(local, @deployed).staging
+      assert git!(origin, ["tag", "-l", "staging-*"]) == "staging-#{today()}-1"
+    end
+  end
 
   describe "a failed deploy" do
     test "coding-loop/FR-046/S1 a failed smoke rolls back, holds staging only and asks the orchestrator",
