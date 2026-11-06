@@ -14,3 +14,5 @@
   for gaming, 20 harness fault, 1 refused to start.
 - Answer a parked task with `mix lagrange.loop answer RUN TEXT`; read a run
   with `mix lagrange.loop log` and the figures with `mix lagrange.loop status`.
+- Each turn, repair, verdict and outcome is also a `loop_*` event in
+  `gatehouse/events.jsonl` under actor `loop`, read by `mix gatehouse.events`.

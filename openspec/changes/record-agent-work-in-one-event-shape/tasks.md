@@ -92,7 +92,16 @@
 
 ## 5. Loop and lane writers
 
-- [ ] 5.1 Make `Lagrange.Loop.Runner.record/5` append the envelope rows of design D3 with actor `loop`, and set the `GATEHOUSE_*` variables for the gates it runs. Write the test first in `packages/lagrange_loop/test/lagrange/loop/runner_events_test.exs`: a fixture task run with one turn and one repair gives one `loop_turn` and one `loop_repair` event naming the change and task; red on `main`. Oracle: an envelope row written without the variables has a null task and fails.
+- [x] 5.1 Make `Lagrange.Loop.Runner.record/5` append the envelope rows of design D3 with actor `loop`, and set the `GATEHOUSE_*` variables for the gates it runs. Write the test first in `packages/lagrange_loop/test/lagrange/loop/runner_events_test.exs`: a fixture task run with one turn and one repair gives one `loop_turn` and one `loop_repair` event naming the change and task; red on `main`. Oracle: an envelope row written without the variables has a null task and fails.
+  Verify: both tests of `runner_events_test.exs` pass with the 54 other loop tests and the events tests; red before (no `loop_*` event; the gate saw no `GATEHOUSE_CHANGE`). Two `loop_turn` for the repaired task, as design.md records.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- envelope/4 appended without the loop's variables, only the actor
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/runner_events_test.exs:23 -- "a task with one repair gives its turns, the repair and its outcome under actor loop"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- run_check/2 passed no variables to the gate
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/runner_events_test.exs:51 -- "the gate the loop runs carries its change and task"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- envelope/4 left `closed` out of `loop_outcome`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/runner_events_test.exs:23 -- "a task with one repair gives its turns, the repair and its outcome under actor loop"
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- context/2 left `GATEHOUSE_ACTOR=agent` unmapped, so the loop's gates read `unknown`
+  Caught-by: packages/gatehouse/test/gatehouse/events_test.exs:178 -- "the diff-check actors name the envelope's"
 - [ ] 5.2 When `count-every-refusal-an-agent-meets` and `hand-back-a-lane-after-a-trial-merge` are on the base, call `Gatehouse.Events.append/4` from `Gatehouse.Friction` and `Gatehouse.Verdicts`, and extend `verification/FR-1128/S2`'s writer list with them. Oracle: S2 over the extended list.
 - [ ] 5.3 When `review-each-diff` is on the base, write `coding-loop/FR-171/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/review_findings_test.exs`, then add the events and `--mark` of design D7. Oracle: a disposition by the finding's message hash instead of its anchor confirms a reworded but unfixed finding and fails S2.
 - [ ] 5.4 When `start-and-hand-back-a-lane-by-command` and `land-every-lane-through-one-queue` are on the base, make `mix gatehouse.lane.start` write the lane context file of design D2 and append `lane_started`, `lane.report` append `lane_reported`, and the landing queue append `land` and `wait` events on `landing`, each with a test first in that command's test file. Oracle: a lane file written to the common git directory makes two fixture lanes read one context and fails the two-lane test.

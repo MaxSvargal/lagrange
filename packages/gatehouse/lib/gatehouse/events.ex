@@ -64,8 +64,10 @@ defmodule Gatehouse.Events do
   The context of an event recorded at `root`: `repo`, `sha`, `ctx` and the
   keys lane, change, task, actor, model and effort, each from `env`
   (`GATEHOUSE_<KEY>`), then the lane context file, then git (lane is the
-  branch); actor last from `CLAUDECODE`. `ctx` is `env` when a variable set
-  a value, else `lane` when the lane file did, else `inferred`.
+  branch); actor last from `CLAUDECODE`. The diff checks' actors
+  (`Gatehouse.Actor`) map: `agent` is `loop` under `GATEHOUSE_LOOP=1`, else
+  `subagent`, and `runner` is `loop`. `ctx` is `env` when a variable set a
+  value, else `lane` when the lane file did, else `inferred`.
   """
   @spec context(Path.t(), %{String.t() => String.t()}) :: %{String.t() => term()}
   def context(root, env \\ System.get_env()) do
@@ -83,6 +85,8 @@ defmodule Gatehouse.Events do
       case merged["actor"] do
         nil -> {if(env["CLAUDECODE"] == "1", do: "orchestrator", else: "person"), true}
         actor when actor in @actors -> {actor, false}
+        "agent" -> {if(env["GATEHOUSE_LOOP"] == "1", do: "loop", else: "subagent"), false}
+        "runner" -> {"loop", false}
         _other -> {"unknown", false}
       end
 

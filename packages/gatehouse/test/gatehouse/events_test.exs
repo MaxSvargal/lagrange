@@ -174,4 +174,15 @@ defmodule Gatehouse.EventsTest do
 
   defp pass(name), do: %Step{name: name, run: fn _ -> :ok end, fix: {:edit, "x"}}
   defp fail(name), do: %Step{name: name, run: fn _ -> Mix.raise("bad") end, fix: {:edit, "x"}}
+
+  test "the diff-check actors name the envelope's", %{main: main} do
+    for {env, _} <- [
+          {%{"GATEHOUSE_ACTOR" => "agent", "GATEHOUSE_LOOP" => "1"}, :loop_coder},
+          {%{"GATEHOUSE_ACTOR" => "agent"}, :lane_agent},
+          {%{"GATEHOUSE_ACTOR" => "runner"}, :loop_commit}
+        ],
+        do: Catches.record(main, "precommit", Gates.run([fail("format")]), env: env)
+
+    assert ~w(loop subagent loop) == Enum.map(events(main, "gate_step"), & &1["actor"])
+  end
 end

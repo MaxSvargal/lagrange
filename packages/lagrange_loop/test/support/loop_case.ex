@@ -84,7 +84,7 @@ defmodule Lagrange.Loop.Case do
         [
           agent: ScriptedAgent,
           agent_opts: [script: script],
-          check: fn dir, gate, base ->
+          check: fn dir, gate, base, _opts ->
             check = check(dir)
             send(test, {:check, gate, base, check.tree})
             check

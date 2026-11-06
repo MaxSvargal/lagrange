@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.HandoffTest do
              Runner.answer(root, String.slice(parked.id, 0, 8), "go on",
                agent: ScriptedAgent,
                agent_opts: [script: script],
-               check: fn d, _g, _b -> check(d) end
+               check: fn d, _g, _b, _o -> check(d) end
              )
 
     assert_received {:a?, true}

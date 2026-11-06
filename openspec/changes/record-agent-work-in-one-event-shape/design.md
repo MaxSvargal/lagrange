@@ -364,6 +364,30 @@ artifacts left a choice:
   prints what it returns. An append that fails is printed and the queue
   still lists.
 
+- **Loop envelope rows.** `Lagrange.Loop.Runner.record/5` appends
+  `loop_turn` for `turn`, `loop_repair` for `repair`, `loop_verdict` for
+  `verdict`, and `loop_outcome` for `closed` (`scope: task`, outcome
+  `converged`, with the task's tokens, USD and wall time) and for
+  `loop_ended` (`scope: loop`, outcome and exit). Token fields use the
+  `agent_usage` names (`cache_write`, `usd`); text fields such as a
+  verdict's reason or ask stay in Postgres. The test's "one turn and one
+  repair" is read as a task whose first turn fails the check: its
+  repair is a second turn, so it asserts two `loop_turn` and one
+  `loop_repair`.
+- **The loop's variables.** One function builds `GATEHOUSE_LANE`
+  (the change's branch), `CHANGE`, `TASK`, `MODEL` and `EFFORT`; the
+  runner passes them to every check as `env:` (the `:check` function
+  takes a fourth argument, the options, and its callers moved) and
+  appends its own rows with them as the environment plus
+  `GATEHOUSE_ACTOR=loop`, so `ctx` is `env`.
+- **`GATEHOUSE_ACTOR` keeps its diff-check meaning.** The loop's checks
+  and coder set `GATEHOUSE_ACTOR=agent` so a diff check refuses them
+  (`verification/FR-1003`); setting `loop` there would make the coder a
+  person and let it edit read-only paths. `Gatehouse.Events.context/2`
+  therefore maps `agent` to `loop` under `GATEHOUSE_LOOP=1` and to
+  `subagent` otherwise, and `runner` to `loop`. A failed append prints
+  and never stops the loop.
+
 ## Open Questions
 
 None.

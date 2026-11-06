@@ -30,7 +30,8 @@ defmodule Lagrange.Loop.Gate do
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
-  `mix gatehouse.run` argv head (a test passes a script).
+  `mix gatehouse.run` argv head (a test passes a script); `:env` adds the
+  loop's `GATEHOUSE_*` context variables.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -45,6 +46,7 @@ defmodule Lagrange.Loop.Gate do
           {"GATEHOUSE_LOOP", "1"},
           {"MIX_ENV", "test"},
           {"CLAUDECODE", nil}
+          | Keyword.get(opts, :env, [])
         ],
         stderr_to_stdout: true
       )

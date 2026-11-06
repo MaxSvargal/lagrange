@@ -7,6 +7,9 @@
   the first attempt to the lock taken and the holder's label
   (`coding-loop/FR-169`). The gate, the test lanes and
   `mix gatehouse.heavy` pass the root.
+- `Gatehouse.Events.context/2` maps the diff checks' actors into the
+  envelope's: `GATEHOUSE_ACTOR=agent` is `loop` under `GATEHOUSE_LOOP=1`
+  and `subagent` otherwise, and `runner` is `loop` (`verification/FR-1127`).
 
 - Every gate run appends `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` beside the catch ledger, each carrying the

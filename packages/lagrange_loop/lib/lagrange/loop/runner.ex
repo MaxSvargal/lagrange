@@ -11,8 +11,8 @@ defmodule Lagrange.Loop.Runner do
 
   Options: `:base`, `:from` (a loop id or its prefix), `:model`, `:agent`
   (an `Lagrange.Loop.Agent`, default `Lagrange.Loop.Agent.Cli`),
-  `:agent_opts`, `:check` (`fn dir, gate, base -> check end`, default
-  `Lagrange.Loop.Gate.check/3`), `:worktrees` (where worktrees go),
+  `:agent_opts`, `:check` (`fn dir, gate, base, opts -> check end`, opts
+  holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
   `:prepare` (default true), `:preflight` (options of
   `Lagrange.Loop.Preflight.run/2`, or `false`) and `:env` (the
   environment the coder inherits, for the preflight).
@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, config} <- config(root),
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
-      check = Keyword.get(opts, :check, &Gate.check/3)
+      check = Keyword.get(opts, :check, &Gate.check/4)
 
       reasons =
         case Keyword.get(opts, :preflight, []) do
@@ -60,7 +60,7 @@ defmodule Lagrange.Loop.Runner do
                 env: opts[:env] || System.get_env()
               },
               Keyword.put_new(preflight, :finish, fn dir ->
-                check.(dir, config[:finish_gate], base)
+                check.(dir, config[:finish_gate], base, env: [])
               end)
             )
         end
@@ -195,7 +195,10 @@ defmodule Lagrange.Loop.Runner do
     if outcomes != [] and Enum.all?(outcomes, &(&1 == :converged)) do
       Enum.reduce(changes, {st, outcomes}, fn change, {st, outcomes} ->
         st = switch(st, change) |> elem(0)
-        check = st.check.(st.worktree, st.config[:finish_gate], st.base)
+
+        check =
+          st.check.(st.worktree, st.config[:finish_gate], st.base, env: env(st, change, nil))
+
         record(st, nil, change, "finish_gate", check_data(check))
         if check.passed, do: {st, outcomes}, else: {st, outcomes ++ [:waiting]}
       end)
@@ -274,14 +277,14 @@ defmodule Lagrange.Loop.Runner do
         {st, check}
 
       _ ->
-        check = run_check(st)
+        check = run_check(st, task)
         record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
         {%{st | last_check: check}, check}
     end
   end
 
-  defp run_check(st) do
-    check = st.check.(st.worktree, st.config[:gate], st.base)
+  defp run_check(st, task) do
+    check = st.check.(st.worktree, st.config[:gate], st.base, env: env(st, task.change, task.id))
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
   end
 
@@ -377,7 +380,7 @@ defmodule Lagrange.Loop.Runner do
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
         a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-        check = run_check(st)
+        check = run_check(st, task)
         st = %{st | last_check: check}
 
         record(
@@ -788,7 +791,7 @@ defmodule Lagrange.Loop.Runner do
     case note["stable_files"] do
       [_ | _] = files ->
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
-             %{passed: true} <- run_check(st) do
+             %{passed: true} <- run_check(st, task) do
           k = subtasks(st.worktree, task) + 1
           id = "#{task.id}.#{k}"
           :ok = add_subtask(st.worktree, task, id, files)
@@ -860,6 +863,84 @@ defmodule Lagrange.Loop.Runner do
       },
       action: :record
     )
+    |> tap(fn _ -> envelope(st, change, kind, data) end)
+  end
+
+  # The shared event envelope (`verification/FR-1127`) of a turn, repair,
+  # verdict and outcome: figures and keys only, its context declared as
+  # the `GATEHOUSE_*` variables the loop's gates get, under actor `loop`.
+  @envelope %{
+    "turn" => "loop_turn",
+    "repair" => "loop_repair",
+    "verdict" => "loop_verdict",
+    "closed" => "loop_outcome",
+    "loop_ended" => "loop_outcome"
+  }
+
+  defp envelope(st, change, kind, data) do
+    with name when is_binary(name) <- @envelope[kind] do
+      vars = env(st, change, data["task"], data["model"], data["effort"])
+      env = Map.new([{"GATEHOUSE_ACTOR", "loop"} | vars])
+
+      case Gatehouse.Events.append(Map.get(st, :worktree) || st.root, name, figures(kind, data),
+             source: "loop",
+             env: env
+           ) do
+        :ok -> :ok
+        {:error, line} -> IO.puts(:stderr, "loop: #{line}")
+      end
+    end
+  end
+
+  defp figures("turn", d),
+    do: %{
+      "role" => d["role"],
+      "input" => d["input"],
+      "cache_write" => d["cache_creation"],
+      "cache_read" => d["cache_read"],
+      "output" => d["output"],
+      "usd" => d["cost_usd"],
+      "wall_ms" => d["wall_ms"],
+      "tool_calls" => d["tool_calls"],
+      "new_session" => d["new_session"]
+    }
+
+  defp figures("repair", d), do: %{"round" => d["round"]}
+  defp figures("verdict", d), do: %{"verdict" => d["verdict"]}
+
+  defp figures("closed", d),
+    do: %{
+      "scope" => "task",
+      "outcome" => "converged",
+      "input" => d["input"],
+      "cache_write" => d["cache_creation"],
+      "cache_read" => d["cache_read"],
+      "output" => d["output"],
+      "usd" => d["cost_usd"],
+      "wall_ms" => d["wall_ms"],
+      "first_pass" => d["first_pass"],
+      "repairs" => d["repairs"],
+      "restarted" => d["restarted"]
+    }
+
+  defp figures("loop_ended", d),
+    do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
+
+  # The `GATEHOUSE_*` context of a gate run or event for `change` and
+  # `task`: the lane is the change's branch, model and effort the
+  # session's unless given.
+  defp env(st, change, task, model \\ nil, effort \\ nil) do
+    entry = (Map.get(st, :session) || %{})[:model] || []
+
+    [
+      {"LANE", change && Map.get(st, :branches, %{})[change]},
+      {"CHANGE", change},
+      {"TASK", task},
+      {"MODEL", model || entry[:model]},
+      {"EFFORT", effort || entry[:effort]}
+    ]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Enum.map(fn {key, value} -> {"GATEHOUSE_" <> key, to_string(value)} end)
   end
 
   @doc """
@@ -896,7 +977,7 @@ defmodule Lagrange.Loop.Runner do
         base: loop.base,
         config: config,
         coder: nil,
-        check: Keyword.get(opts, :check, &Gate.check/3),
+        check: Keyword.get(opts, :check, &Gate.check/4),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},

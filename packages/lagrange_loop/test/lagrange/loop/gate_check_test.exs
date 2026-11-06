@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.GateCheckTest do
   end
 
   defp gated(gate),
-    do: [check: fn dir, name, base -> Gate.check(dir, name, base, command: [gate]) end]
+    do: [check: fn d, g, b, o -> Gate.check(d, g, b, o ++ [command: [gate]]) end]
 
   @tag scenario: "coding-loop/FR-003/S1"
   test "a failing step reaches the repair as file, line, message and fix, never as the gate's command",
