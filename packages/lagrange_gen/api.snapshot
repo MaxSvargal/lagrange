@@ -44,6 +44,7 @@ fun LagrangeGen.Plan.decode!/1
 fun LagrangeGen.Plan.encode/1
 fun LagrangeGen.Plan.inputs/2
 fun LagrangeGen.Plan.list/1
+fun LagrangeGen.Plan.members_pages/1
 fun LagrangeGen.Plan.merge/2
 fun LagrangeGen.Plan.new/1
 fun LagrangeGen.Plan.organizations?/1

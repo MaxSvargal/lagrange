@@ -8,7 +8,7 @@ defmodule LagrangeGen.Accounts do
   """
   @moduledoc tier: :public
 
-  alias LagrangeGen.Accounts.{OwnerSources, Sources, TeamSources}
+  alias LagrangeGen.Accounts.{Members, OwnerSources, Sources, TeamSources}
   alias LagrangeGen.{Backend, Plan, Template}
 
   @client_address_1_1 "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
@@ -25,6 +25,7 @@ defmodule LagrangeGen.Accounts do
       |> Map.merge(new_files(files, app, plan, organizations?), fn _path, kept, _new -> kept end)
       |> upgrade(app, organizations?)
       |> Backend.wire(Enum.map(edits(app, organizations?), &spelled(&1, spell)))
+      |> Members.wire(app, plan)
       |> replace_all(app)
       |> for_who(app, plan)
       |> without_scoped_seeds(app, plan)
@@ -91,6 +92,7 @@ defmodule LagrangeGen.Accounts do
         ),
       "#{web}/who.ex" => template("accounts/who.ex", organizations?: organizations?),
       "#{web}/client_address.ex" => template("accounts/client_address.ex"),
+      "#{web}/members.ex" => template("accounts/members.ex"),
       "#{web}/controllers/auth_controller.ex" => template("accounts/auth_controller.ex"),
       "#{web}/controllers/auth_html.ex" => template("accounts/auth_html.ex")
     }
@@ -220,6 +222,9 @@ defmodule LagrangeGen.Accounts do
        &(&1 <> "    plug :who\n")},
       {:insert, router, "AuthController", ~r/^  scope "\/", MyAppWeb do\n/m,
        &(Sources.routes() <> &1)},
+      {:insert, "#{web}/controllers/auth_controller.ex", "MyAppWeb.Members.back()",
+       "    |> put_session(:organization_id, organization)\n    |> redirect(to: \"/\")\n",
+       "    |> put_session(:organization_id, organization)\n    |> MyAppWeb.Members.back()\n"},
       {:insert, router, "defp who(", ~r/\nend\s*\z/,
        "\n  defp who(conn, _opts), do: assign(conn, :who, MyAppWeb.Who.from_conn(conn))\nend\n"},
       {:insert, live, "Who.from_session", ~s(visitor = session["visitor_id"]),

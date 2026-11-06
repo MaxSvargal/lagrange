@@ -21,7 +21,7 @@ defmodule LagrangeGen.Base do
     port: 4000,
     operations?: false,
     routes: "",
-    paths: ~s(["/"]),
+    paths: [{"/", "/"}],
     html_attrs: ~s( lang="en"),
     body_attrs: "",
     viewport: ~s(\n    <meta name="viewport" content="width=device-width, initial-scale=1" />),
@@ -79,7 +79,9 @@ defmodule LagrangeGen.Base do
   The tree for `app` on `render` (`"plain"` or `"live"`), as `path => contents`.
   `assigns` overrides the defaults: `port`, `operations?`, `routes`, `paths`,
   `html_attrs`, `body_attrs`, `viewport`, `head`, `title`, `body_end`,
-  `dev_config`.
+  `dev_config`. `plan` gives the paths the pages test visits when `paths` is
+  not given. `paths` is a list of paths or `{path, expected}`
+  pairs, or such a list as Elixir source.
   """
   @spec files(String.t(), String.t(), keyword()) :: %{String.t() => String.t()}
   def files(app, render, assigns \\ []) when render in ["plain", "live"] do
@@ -88,7 +90,8 @@ defmodule LagrangeGen.Base do
 
     assigns =
       @defaults
-      |> Keyword.merge(assigns)
+      |> Keyword.merge(if plan = assigns[:plan], do: [paths: paths(plan)], else: [])
+      |> Keyword.merge(Keyword.delete(assigns, :plan))
       |> Keyword.merge(app: app, otp: otp, web: otp <> "Web", live?: live?)
 
     for relative <- @listing,
@@ -99,11 +102,34 @@ defmodule LagrangeGen.Base do
     end
   end
 
+  # The `{path, expected}` pairs the generated pages test visits, in plan
+  # order: a signed-out visitor at a page `plan` keeps for members is expected
+  # at `/sign-in`, at every other page at its own address (`platform/FR-228`).
+  defp paths(%LagrangeGen.Plan{pages: []}), do: [{"/", "/"}]
+
+  defp paths(%LagrangeGen.Plan{} = plan) do
+    members = LagrangeGen.Plan.members_pages(plan)
+
+    for %{"path" => path} <- plan.pages,
+        do: {path, if(path in members, do: "/sign-in", else: path)}
+  end
+
+  defp pairs(literal) when is_binary(literal), do: pairs(Code.string_to_quoted!(literal))
+
+  defp pairs(paths) when is_list(paths) do
+    paths
+    |> Enum.map(fn
+      {path, expected} -> {path, expected}
+      path -> {path, path}
+    end)
+    |> inspect(limit: :infinity)
+  end
+
   defp spell(source, assigns) do
     source
     |> LagrangeApp.Naming.spell(assigns[:otp], assigns[:app])
     |> String.replace("MY_APP_TEST_PORT", to_string(assigns[:port] + 1))
     |> String.replace("MY_APP_PORT", to_string(assigns[:port]))
-    |> String.replace("MY_APP_PATHS", assigns[:paths])
+    |> String.replace("MY_APP_PATHS", pairs(assigns[:paths]))
   end
 end

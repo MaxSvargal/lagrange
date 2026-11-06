@@ -11,7 +11,8 @@ if Code.ensure_loaded?(Igniter) do
         LagrangeGen.Plan.path(),
         LagrangeGen.Plan.old_path(),
         "AGENTS.md",
-        "test/test_helper.exs"
+        "test/test_helper.exs",
+        "test/pages_test.exs"
       ]
     end
 
@@ -30,12 +31,7 @@ if Code.ensure_loaded?(Igniter) do
     def wire(igniter, items, extra \\ nil) do
       igniter
       |> rewrite(fn files, app ->
-        plan =
-          case files[LagrangeGen.Plan.path()] || files[LagrangeGen.Plan.old_path()] do
-            nil -> LagrangeGen.Plan.new(%{})
-            json -> LagrangeGen.Plan.decode!(json)
-          end
-
+        plan = plan(files)
         plan = %{plan | items: Enum.uniq(plan.items ++ items)}
 
         files
@@ -51,6 +47,14 @@ if Code.ensure_loaded?(Igniter) do
             ),
           else: LagrangeGen.codegen(igniter, List.last(items))
       end)
+    end
+
+    @doc "The plan among `files` (`path => contents`), or an empty one."
+    def plan(files) do
+      case files[LagrangeGen.Plan.path()] || files[LagrangeGen.Plan.old_path()] do
+        nil -> LagrangeGen.Plan.new(%{})
+        json -> LagrangeGen.Plan.decode!(json)
+      end
     end
 
     @doc "`igniter` with `fun`, given its files (`path => contents`) and the app's name, applied to them."
