@@ -233,6 +233,25 @@ artifacts left a choice:
   `loop-review` git note on the landing (`coding-loop/FR-043`): a line
   starting `accept` that names `person`. No note means not accepted.
 
+- **Waits** are grouped by `data.on` and read `data.ms`; median and
+  p90 interpolate between ranks, as the lead times do.
+- **Person items** take each item's last `person_item` state up to the
+  window's end, whenever it was opened; the oldest open one is aged in
+  whole days from its last `opened` to the window's end.
+- **Reliability** takes each agent's latest `agent_reliability` in the
+  window (highest `seen`, then file order), since the summary is
+  cumulative, and sums those per lane and per actor with the agent
+  count; the report divides per 10 agents.
+- **Review events.** Until the review writer lands, a finding is a
+  `review_finding` event with `data.finding` and `data.blocking`
+  (boolean), or a `review` event with `data.blocking` as a count; a
+  disposition is a `review_disposition` event with `data.finding` and
+  `data.disposition` `confirmed` or `dismissed`, the last one winning.
+  The share is nil when nothing is disposed. A lane misses when none of
+  its review events blocks and the first `gate_run` or `land` of the
+  lane after its last review event failed or was returned; escaped
+  defects attributed to a landing of a reviewed lane add to the misses.
+
 ## Open Questions
 
 None.

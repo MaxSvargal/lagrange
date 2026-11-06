@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Metrics do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.Metrics.{Cost, Defects, Outcomes}
+  alias Gatehouse.OpenSpec.Metrics.{Cost, Defects, Operations, Outcomes}
 
   @type window :: %{from: DateTime.t(), to: DateTime.t()}
   @type commit :: %{
@@ -34,8 +34,8 @@ defmodule Gatehouse.OpenSpec.Metrics do
 
   @doc """
   The report of `window`: the landings on the base, the escaped defects,
-  the cost, and per lane and per change the lead time, first-pass
-  attempts and rework.
+  the cost, per lane and per change the lead time, first-pass attempts
+  and rework, and the waits, agent reliability and review quality.
   """
   @spec week(inputs(), window()) :: map()
   def week(inputs, window) do
@@ -47,13 +47,11 @@ defmodule Gatehouse.OpenSpec.Metrics do
       now: Map.get(inputs, :now, window.to)
     }
 
-    %{
-      window: window,
-      landings: length(landings(ctx)),
-      defects: Defects.figures(ctx),
-      cost: Cost.figures(ctx)
-    }
+    defects = Defects.figures(ctx)
+
+    %{window: window, landings: length(landings(ctx)), defects: defects, cost: Cost.figures(ctx)}
     |> Map.merge(Outcomes.figures(ctx))
+    |> Map.merge(Operations.figures(ctx, defects))
   end
 
   @doc false

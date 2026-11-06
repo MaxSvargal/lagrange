@@ -29,7 +29,14 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:215 -- "unpriced usage is a lower bound"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/cost.ex -- accepted?/3 accepted a critical change with no person acceptance
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:205 -- "critical work waits for the person"
-- [ ] 2.2 Write `verification/FR-1133/S1` to `S3` first in the same file; red on `main`. Then add design D5. Verify S1 to S3. Oracle: a median by nearest rank gives 0 or 10 and fails S1's 5; counting every question instead of those under a never-ask brief gives 2 and fails S2; a share over all findings including undisposed ones fails S3 when the fixture adds one undisposed finding.
+- [x] 2.2 Write `verification/FR-1133/S1` to `S3` first in the same file; red on `main`. Then add design D5. Verify S1 to S3. Oracle: a median by nearest rank gives 0 or 10 and fails S1's 5; counting every question instead of those under a never-ask brief gives 2 and fails S2; a share over all findings including undisposed ones fails S3 when the fixture adds one undisposed finding.
+  Verify: `verification/FR-1133/S1` to `S3` pass with FR-1130 to FR-1132's; red before `Metrics.Operations` was wired (no `waits`, `reliability` or `review` key).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/operations.ex -- waits/1 took the median by nearest rank (10, not 5)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:228 -- "waits by kind and open person items"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/operations.ex -- sums/1 counted every question, not only those under a never-ask brief (2)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:256 -- "reliability per lane counts questions under a never-ask brief"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/operations.ex -- review/2 divided confirmed findings by all findings, undisposed included (0.6)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:284 -- "review confirmed share and misses"
 
 ## 3. The command and its targets
 

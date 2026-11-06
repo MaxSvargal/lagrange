@@ -22,49 +22,62 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
   """
   @spec read(Path.t(), String.t(), keyword()) :: {:ok, [Metrics.commit()]} | {:error, String.t()}
   def read(root, base, opts \\ []) do
+    with {:ok, log, patch, added} <- logs(root, base) do
+      known = %{
+        root: root,
+        since: opts[:since],
+        diffs: patch |> records() |> Map.new(fn {sha, body} -> {sha, diff(body)} end),
+        scr: added |> records() |> Map.new(fn {sha, body} -> {sha, scr(body)} end),
+        accepted: accepted(root)
+      }
+
+      commits =
+        for record <- String.split(log, "\x1e", trim: true),
+            [head | _] = String.split(record, "\x1d"),
+            [sha, parents, at, subject, body] <- [String.split(head, "\x1f")],
+            do: commit(known, sha, String.split(parents, " ", trim: true), at, subject, body)
+
+      {:ok, commits}
+    end
+  end
+
+  defp logs(root, base) do
     walk = ["log", "--first-parent", "--diff-merges=first-parent", "-M", "--reverse"]
     format = "--format=%x1e%H%x1f%P%x1f%cI%x1f%s%x1f%b%x1d"
-    specs = ["openspec/changes/**/tasks.md", "openspec/changes/**/.openspec.yaml"]
+    specs = Enum.map(["tasks.md", ".openspec.yaml"], &(":(glob)openspec/changes/**/" <> &1))
 
-    specs = Enum.map(specs, &(":(glob)" <> &1))
+    added = [
+      "--name-status",
+      "--diff-filter=A",
+      "--format=%x1e%H",
+      base,
+      "--",
+      "openspec/changes"
+    ]
 
     with {:ok, log} <- git(root, walk ++ [format, base]),
          {:ok, patch} <- git(root, walk ++ ["-p", "-U0", "--format=%x1e%H", base, "--"] ++ specs),
-         {:ok, added} <-
-           git(
-             root,
-             walk ++
-               ["--name-status", "--diff-filter=A", "--format=%x1e%H", base, "--"] ++
-               ["openspec/changes"]
-           ) do
-      diffs = patch |> records() |> Map.new(fn {sha, body} -> {sha, diff(body)} end)
-      scr = added |> records() |> Map.new(fn {sha, body} -> {sha, scr(body)} end)
-      accepted = accepted(root)
-      since = opts[:since]
+         {:ok, added} <- git(root, walk ++ added),
+         do: {:ok, log, patch, added}
+  end
 
-      {:ok,
-       for record <- String.split(log, "\x1e", trim: true),
-           [head | _] = String.split(record, "\x1d"),
-           [sha, parents, at, subject, body] <- [String.split(head, "\x1f")] do
-         {:ok, at, _} = DateTime.from_iso8601(at)
-         parents = String.split(parents, " ", trim: true)
-         {ticks, approved} = Map.get(diffs, sha, {[], []})
+  defp commit(known, sha, parents, at, subject, body) do
+    {:ok, at, _} = DateTime.from_iso8601(at)
+    {ticks, approved} = Map.get(known.diffs, sha, {[], []})
 
-         %{
-           sha: sha,
-           at: at,
-           parents: parents,
-           subject: subject,
-           lane: lane(subject, parents),
-           first_at: first_at(root, parents, at, since),
-           reverts: reverts(subject, body),
-           ticks: ticks,
-           scr: Map.get(scr, sha, []),
-           approved: approved,
-           accepted: MapSet.member?(accepted, sha)
-         }
-       end}
-    end
+    %{
+      sha: sha,
+      at: at,
+      parents: parents,
+      subject: subject,
+      lane: lane(subject, parents),
+      first_at: first_at(known.root, parents, at, known.since),
+      reverts: reverts(subject, body),
+      ticks: ticks,
+      scr: Map.get(known.scr, sha, []),
+      approved: approved,
+      accepted: MapSet.member?(known.accepted, sha)
+    }
   end
 
   @doc "Per change, active or archived: `blast_radius` and the `classes` of its tasks."

@@ -219,4 +219,92 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
 
     assert Metrics.Cost.text(cost(landed(), events).tasks["c/1.1"]) == ">= 2.00 (1 unpriced)"
   end
+
+  defp week(events), do: Metrics.week(%{events: events}, @day)
+
+  defp wait(on, seconds), do: ev("wait", %{"on" => on, "ms" => seconds * 1000}, %{})
+
+  @tag subject: "verification/FR-1133/S1"
+  test "waits by kind and open person items" do
+    opened = %{"at" => "2026-10-31T00:00:00Z"}
+
+    figures =
+      week(
+        for(s <- [0, 0, 10, 50], do: wait("heavy_run", s)) ++
+          [
+            wait("person", 420),
+            ev(
+              "person_item",
+              %{"item" => "p1", "type" => "question", "state" => "opened"},
+              opened
+            ),
+            ev(
+              "person_item",
+              %{"item" => "p2", "type" => "question", "state" => "opened"},
+              opened
+            ),
+            ev("person_item", %{"item" => "p2", "type" => "question", "state" => "closed"}, %{})
+          ]
+      )
+
+    assert %{count: 4, median_s: 5.0} = figures.waits["heavy_run"]
+    assert %{count: 1} = figures.waits["person"]
+    assert figures.person_items == %{open: 1, oldest_days: 3}
+  end
+
+  @tag subject: "verification/FR-1133/S2"
+  test "reliability per lane counts questions under a never-ask brief" do
+    lane = %{"lane" => "lane/x"}
+
+    figures =
+      week([
+        ev("agent_reliability", %{"agent" => "a", "seen" => 1, "resumes" => 0}, lane),
+        ev(
+          "agent_reliability",
+          %{
+            "agent" => "a",
+            "seen" => 2,
+            "handback_failed" => true,
+            "resumes" => 2,
+            "questions" => 1,
+            "never_ask" => true
+          },
+          lane
+        ),
+        ev("agent_reliability", %{"agent" => "b", "questions" => 1, "never_ask" => false}, lane)
+      ])
+
+    assert %{agents: 2, handback_failed: 1, resumes: 2, never_ask_questions: 1} =
+             figures.reliability.lanes["lane/x"]
+
+    assert %{agents: 2} = figures.reliability.actors["subagent"]
+  end
+
+  @tag subject: "verification/FR-1133/S3"
+  test "review confirmed share and misses" do
+    finding = fn id, lane, blocking ->
+      ev("review_finding", %{"finding" => id, "blocking" => blocking}, %{"lane" => lane})
+    end
+
+    disposed =
+      for {id, d} <- [f1: "confirmed", f2: "confirmed", f3: "confirmed", f4: "dismissed"] do
+        [
+          finding.("#{id}", "lane/q", true),
+          ev("review_disposition", %{"finding" => "#{id}", "disposition" => d}, %{})
+        ]
+      end
+
+    missed = [
+      finding.("f5", "lane/r", false),
+      ev("gate_run", %{"gate" => "precommit", "status" => "failed"}, %{
+        "lane" => "lane/r",
+        "at" => "2026-11-02T11:00:00Z"
+      })
+    ]
+
+    review = week(List.flatten(disposed) ++ missed).review
+
+    assert review.share == 0.75
+    assert review.misses == 1
+  end
 end
