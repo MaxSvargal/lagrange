@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: draft
 level: process
-depends_on: [ship-the-orchestrator-skill, drive-a-loop-from-a-chat-within-limits, start-a-loop-when-a-change-is-approved, pace-the-loop-to-a-weekly-budget-and-tune-it-live, run-the-loop-the-same-on-every-host, list-the-persons-decisions-from-the-repository]
+depends_on: [ship-the-orchestrator-skill, drive-a-loop-from-a-chat-within-limits, start-a-loop-when-a-change-is-approved, pace-the-loop-to-a-weekly-budget-and-tune-it-live, run-the-loop-the-same-on-every-host, list-the-persons-decisions-from-the-repository, run-a-person-gated-command-after-a-chat-answer]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

@@ -169,13 +169,29 @@ plugin test, by the name check of `coding-loop/FR-121`, and by a
 live-tier scenario against the stub loop server of
 `ship-the-orchestrator-skill`.
 
+## Starting values
+
+These are starting guesses, not measurements. Each is to be replaced by
+the first measured week (rows in `docs/agents/measurements.md` marked
+`MEASURED <date>`, from the weekly report's orchestrator overhead), and
+none is a claim about cost.
+
+| Value | Starting guess | Where it is set |
+|---|---|---|
+| `context_tokens` | 250000 | `loop: [orchestrator:]` |
+| `landings` | 5 | `loop: [orchestrator:]` |
+| `on_compaction` | true | `loop: [orchestrator:]` |
+| `lease_minutes` | 30 | `loop: [orchestrator:]` |
+| `brief_bytes` | 8192 | `loop: [orchestrator:]` |
+| Entry text cap | 280 characters | this spec |
+| Decisions in the brief | the ten latest | this spec |
+
 ## Open Questions
 
 None blocking. Noted for the person:
 
-- The initial `context_tokens` (250000), `landings` (5) and
-  `lease_minutes` (30) are guesses; the weekly report's orchestrator
-  overhead shows whether to move them.
+- The starting values above are guesses; the weekly report's
+  orchestrator overhead shows whether to move them.
 - Whether the landing queue of `land-every-lane-through-one-queue`
   should replace the `merge` kind outright once it lands (this change
   assumes yes, in a later task of that change).

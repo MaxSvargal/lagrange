@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: draft
 level: process
-depends_on: [record-agent-work-in-one-event-shape, report-cost-speed-and-quality-each-week, ship-the-orchestrator-skill, approve-small-work-by-a-standing-rule, derive-the-roadmap-from-change-metadata, pace-the-loop-to-a-weekly-budget-and-tune-it-live]
+depends_on: [pick-the-model-and-effort-by-task-class, route-turns-by-measured-results, record-agent-work-in-one-event-shape, ship-the-orchestrator-skill]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop

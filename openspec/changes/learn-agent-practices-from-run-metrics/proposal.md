@@ -62,10 +62,12 @@ whether they worked.
 ## Non-Goals
 
 - Blocking or rewriting an agent's call. Waste is a cost, not a harm; the
-  hook warns, and the denial hooks of the plugin stay for refusals that
+  hook warns, as the dispatch hook of
+  `route-each-task-to-the-cheapest-model-that-passes` does, and the
+  denial hooks of the plugin stay for refusals that
   `count-every-refusal-an-agent-meets` already counts.
 - Judging an agent's output. Quality is the outcome of
-  `route-each-task-to-the-cheapest-model-that-passes` and the review
+  `route-each-task-to-the-cheapest-model-that-passes` (`coding-loop/FR-202`) and the review
   dispositions of `coding-loop/FR-171`; this draft counts cost shapes.
 - Storing what an agent read, ran or wrote. `verification/FR-1128` holds:
   counts only, hashes in memory during one ingest, none stored.

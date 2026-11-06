@@ -69,12 +69,12 @@ per signal and target per key. Every `waste_warned` event holds the
 signal and the key. Any error of the hook exits 0 with no output. The
 owner can silence the hook with `waste: [warn: false]`.
 
-Why a warning, when `route-each-task-to-the-cheapest-model-that-passes`
-denies: a costlier model is a defect against a table a person approved,
-and a wrong read is a judgment call (an agent may need the whole file).
-A refusal there would cost a retry for a call that may be right; here a
-line costs nothing when the call is right. Whether warnings change
-behavior is measured (D6), not assumed.
+Why a warning: waste is a cost, not a harm, and a wrong read is a
+judgment call (an agent may need the whole file); a refusal would cost a
+retry for a call that may be right, and a line costs nothing when the call
+is right. `route-each-task-to-the-cheapest-model-that-passes` warns for the
+same reason. Whether warnings change behavior is measured (D5), not
+assumed.
 
 ### D4. The practice file is data with a measure, the block is generated
 
@@ -155,6 +155,28 @@ correction to an agent is recorded with `mix lagrange.lessons add
 --source agent-correction` and not only in a memory file, because a
 memory file reaches one person's sessions and a ledger row reaches the
 platform.
+
+## Starting values
+
+These are starting guesses from the owner's description of one run, not
+measurements. Each is to be replaced by the first measured week (rows in
+`docs/agents/measurements.md` marked `MEASURED <date>`), and none is a
+claim about cost.
+
+| Value | Starting guess | Where it is set |
+|---|---|---|
+| `whole_read_lines` | 400 | `.gatehouse.exs` `waste:` |
+| `result_bytes` | 200000 | `.gatehouse.exs` `waste:` |
+| `report_bytes` | 4000 | `.gatehouse.exs` `waste:` |
+| `poll_run` | 4 | `.gatehouse.exs` `waste:` |
+| `slow_seconds` | 120 | `.gatehouse.exs` `waste:` |
+| `slow_commands` | `mix precommit`, `mix prepush`, `mix test` | `.gatehouse.exs` `waste:` |
+| `promote_share` | 0.20 of the window's agents | `.gatehouse.exs` `waste:` |
+| `min_agents` | 10 | `.gatehouse.exs` `waste:` |
+| Windows | 28 days for promotion, 14 days either side for the effect | this spec |
+| Effect rule | later share at most 80% of the earlier | this spec |
+| Practice limits | 12 rows, 140 characters | this spec |
+| The six initial practices | the table in D4 | `practices.tsv` |
 
 ## Risks / Trade-offs
 
