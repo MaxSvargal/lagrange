@@ -191,3 +191,35 @@ pipeline without the plug fails S1.
 | Phoenix `put_secure_browser_headers/2` | Kept after the plug for its other headers; its CSP default is pre-empted. |
 | `LagrangeWeb.Shell.Live.ClientScope` cache | Reused to hold the boot script's hash. |
 | `Phoenix.Router.routes/1` | Reused by the S2 sweep. |
+
+## Follow-up from task 3.1
+
+Run on 2026-11-06 against each product's own Lagrange pin with this
+change ported (SCR-001), in scratch worktrees. Drafts, not landed:
+Axonn `lane/shell-csp-adopt` `ffcf64a9a`, Reelsberry
+`lane/shell-csp-adopt` `b83b7d9`. Each lands with that product's bump
+past this change.
+
+- Axonn, browser suite with no entry: 189 refused frames (the frame
+  endpoint's tenant hosts), 10 refused inline handlers (the kit's
+  toggles, SCR-002), 2 refused `blob:` images (upload previews).
+  Its `csp:` entries:
+  - `script-src`: `https://mc.yandex.ru`, `https://yastatic.net`, the
+    Metrika counter's hash; `'unsafe-hashes'` and the two toggle
+    handler hashes until SCR-002 is resolved.
+  - `img-src`: `blob:`, `https://mc.yandex.ru`.
+  - `connect-src`: the origin of `Lagrange.Storage.Objects`'
+    `browser_endpoint` or `endpoint`, `https://mc.yandex.ru`.
+  - `frame-src`: the frame endpoint's `scheme://*.<base_domain>[:port]`,
+    the gallery origin, `blob:`, `https://mc.yandex.ru`; `'self'` only
+    where its probe routes are compiled in.
+  With them, the run logs one refusal, from a test that evaluates a
+  string inside an `about:blank` frame (`design_frame_test.exs:1040`);
+  the product rewrites that step. The Metrika entries come from the
+  counter's source, not a run: the counter renders only in `:prod`.
+- Reelsberry: the shell's pages need nothing. Its identity forms render
+  on `/` through its own `:site` pipeline and layout, which the shell
+  does not reach; its draft plugs the policy into `:site` with its
+  theme script's hash, and keeps `/dev` out.
+- `form-action`: neither product posts a form that is redirected to
+  another origin; both off-origin redirects answer a `GET`.
