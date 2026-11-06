@@ -23,6 +23,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
+    ps -o pgid= -p $$ >> "#{dir}/pgids"
     if [ "$1" = deps.get ] && [ -n "${STUB_HOLD:-}" ]; then
       # Opened read-write and bounded, so a hook that waits on the step ends.
       exec 3<>"$STUB_HOLD"
@@ -89,6 +90,22 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   defp receive_line(fifo),
     do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
 
+  # A port's child leads its own process group and the hook's background step
+  # stays in it, so ending the groups the stub saw ends whatever the hook left
+  # running, however the test ended. The BEAM's own group is never one of them.
+  defp end_groups(dir) do
+    {own, 0} = System.cmd("ps", ["-o", "pgid=", "-p", System.pid()])
+
+    groups =
+      case File.read(Path.join(dir, "pgids")) do
+        {:ok, text} -> Enum.uniq(String.split(text)) -- String.split(own)
+        {:error, _} -> []
+      end
+
+    for group <- groups,
+        do: System.cmd("kill", ["-TERM", "--", "-" <> group], stderr_to_stdout: true)
+  end
+
   defp context(""), do: nil
   defp context(out), do: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
 
@@ -137,6 +154,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
   test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
        ctx do
+    on_exit(fn -> end_groups(ctx.tmp_dir) end)
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
     # The first step is held, so the wait ends inside it however loaded the host is.
     env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
