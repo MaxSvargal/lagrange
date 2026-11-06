@@ -51,6 +51,49 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert log =~ "skill_fallback"
   end
 
+  defp plugin_change(enabled?) do
+    files = %{
+      ".claude/settings.json" =>
+        JSON.encode!(%{
+          "extraKnownMarketplaces" => %{
+            "kit" => %{"source" => %{"source" => "directory", "path" => "./market"}}
+          },
+          "enabledPlugins" => %{"loopkit@kit" => enabled?}
+        }),
+      "market/.claude-plugin/marketplace.json" =>
+        JSON.encode!(%{
+          "name" => "kit",
+          "plugins" => [%{"name" => "loopkit", "source" => "./loopkit"}]
+        }),
+      "market/loopkit/.claude-plugin/plugin.json" =>
+        JSON.encode!(%{"name" => "loopkit", "skills" => ["./extra/skills/"]}),
+      "market/loopkit/extra/skills/openspec-apply-change/SKILL.md" =>
+        "---\nname: openspec-apply-change\n---\n"
+    }
+
+    body = "## 2. Work\n\n- [ ] 2.1 Handle the thing for `fixture-x/FR-009/S1`\n"
+    %{"chg" => %{tasks: body, spec: @spec_md, files: files}}
+  end
+
+  @tag scenario: "coding-loop/FR-002/S2"
+  test "a skill an enabled plugin provides is invoked by its plugin-qualified name", %{dir: dir} do
+    root = repo!(dir, plugin_change(true))
+    {{:ok, :converged, _}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
+    [first] = ScriptedAgent.requests(script)
+    assert first.prompt =~ "/loopkit:openspec-apply-change chg 2.1"
+    refute first.prompt =~ "/openspec-apply-change chg"
+    refute first.prompt =~ "Handle the thing"
+  end
+
+  @tag scenario: "coding-loop/FR-002/S3"
+  test "a disabled plugin's skill is not present and the built-in text runs", %{dir: dir} do
+    root = repo!(dir, plugin_change(false))
+    {{:ok, :converged, _}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
+    [first] = ScriptedAgent.requests(script)
+    assert first.prompt =~ "Handle the thing"
+    refute first.prompt =~ "openspec-apply-change chg"
+  end
+
   @tag scenario: "coding-loop/FR-002/S4"
   test "every prompt says the runner commits and git names the worktree with -C", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})

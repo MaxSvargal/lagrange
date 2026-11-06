@@ -15,7 +15,6 @@ dead Lagrange.Engine.StageLeases.start_link/1
 dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.TestKit.GeneratedApp.DepsCache.fill!/1
-option attempts
 option consumes
 option default_run_kind
 option durable

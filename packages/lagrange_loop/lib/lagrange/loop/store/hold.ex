@@ -1,0 +1,50 @@
+defmodule Lagrange.Loop.Store.Hold do
+  @moduledoc """
+  A hold on starts (`coding-loop/FR-011`, used by the watch of
+  `coding-loop/FR-016`): its target (`all`, `loop:<id>`, `change:<name>`
+  or `breaker:<change>`), its reason, who set it and what lifts it.
+  """
+  @moduledoc tier: :internal
+  use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
+
+  postgres do
+    table("holds")
+    repo(Lagrange.Loop.Repo)
+  end
+
+  actions do
+    read :read do
+      primary?(true)
+      description("Every hold on the machine.")
+    end
+
+    create :place do
+      description("Places a hold on a target.")
+      accept([:repo_root, :target, :reason, :by, :lifts])
+    end
+
+    update :lift do
+      description("Lifts a hold.")
+      accept([:lifted_by])
+      change(set_attribute(:lifted_at, &DateTime.utc_now/0))
+    end
+
+    read :active do
+      description("The holds not yet lifted, oldest first.")
+      filter(expr(is_nil(lifted_at)))
+      prepare(build(sort: [inserted_at: :asc]))
+    end
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:repo_root, :string, public?: true)
+    attribute(:target, :string, allow_nil?: false, public?: true)
+    attribute(:reason, :string, allow_nil?: false, public?: true)
+    attribute(:by, :string, allow_nil?: false, public?: true)
+    attribute(:lifts, :string, allow_nil?: false, default: "resume", public?: true)
+    attribute(:lifted_by, :string, public?: true)
+    attribute(:lifted_at, :utc_datetime_usec, public?: true)
+    create_timestamp(:inserted_at)
+  end
+end

@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.Preflight do
   each change validates strictly, the base ref exists, the tools the
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
-  answers, and the finish gate passes on the base head in a scratch
+  answers, a `critical` change has a `finish: [critical:]` command running
+  `mix gatehouse.mutate`, and the finish gate passes on the base head in a scratch
   worktree. Each failed check is one reason.
 
   Options replace a check for a test: `:validate` (`fn root, change ->
@@ -13,7 +14,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Prompt, Worktree}
+  alias Lagrange.Loop.{Git, Prompt, Tasks, Worktree}
 
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
@@ -32,8 +33,20 @@ defmodule Lagrange.Loop.Preflight do
       ),
       forbidden(start.env, start.config[:forbidden_env]),
       error(database.()),
+      mutants(start),
       if(base?, do: red_base(start, opts), else: [])
     ])
+  end
+
+  defp mutants(start) do
+    mutate? =
+      Enum.any?(List.wrap((start.config[:finish] || [])[:critical]), &(&1 =~ "gatehouse.mutate"))
+
+    for change <- start.changes,
+        !mutate?,
+        Tasks.radius(start.root, change) == :critical,
+        do:
+          "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"
   end
 
   defp error(:ok), do: []

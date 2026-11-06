@@ -29,6 +29,10 @@
 
 ### Changes
 
+- `Gatehouse.OpenSpec.Approve.approve/3` is documented and public: the
+  coding loop's plan approval calls it with `by: {:rule, rule}`,
+  `person:` and `trailers:` (`coding-loop/FR-027`, change
+  `start-a-loop-when-a-change-is-approved`).
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

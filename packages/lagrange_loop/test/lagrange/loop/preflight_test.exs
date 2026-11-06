@@ -41,4 +41,29 @@ defmodule Lagrange.Loop.PreflightTest do
     assert_received {:check, "prepush", "main", _}
     refute_received {:check, "precommit", _, _}
   end
+
+  @tag scenario: "coding-loop/FR-021/S3"
+  test "a critical change whose finish names no mutation run refuses", %{dir: dir} do
+    change = %{tasks: tasks(["1.1 One"]), radius: "critical"}
+
+    root =
+      repo!(dir, %{"c" => change},
+        config: ~s([finish: [critical: ["mix gatehouse.openspec.check"]]])
+      )
+
+    {{:refused, [reason]}, script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], preflight: @pre, env: %{})
+
+    assert reason =~ "finish: [critical:]"
+    assert reason =~ "gatehouse.mutate"
+    assert ScriptedAgent.requests(script) == []
+
+    with_mutants =
+      repo!(Path.join(dir, "b"), %{"c" => change},
+        config: ~s([finish: [critical: ["mix gatehouse.mutate --diff"]]])
+      )
+
+    {{:ok, :converged, _}, _} =
+      run_loop(with_mutants, ["c"], [%{write: %{"lib/a.ex" => "a"}}], preflight: @pre, env: %{})
+  end
 end

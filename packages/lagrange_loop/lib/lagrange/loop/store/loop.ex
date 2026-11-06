@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Store.Loop do
 
     create :start do
       description("Records a loop over a line of changes.")
-      accept([:repo_root, :changes, :base, :worktree])
+      accept([:repo_root, :changes, :base, :worktree, :kind, :commit, :locks, :owner])
     end
 
     update :place do
@@ -27,6 +27,13 @@ defmodule Lagrange.Loop.Store.Loop do
     update :finish do
       description("Records the loop's named outcome.")
       accept([:outcome])
+    end
+
+    read :live do
+      description("The loops of one repository with no outcome yet, oldest first.")
+      argument(:repo_root, :string, allow_nil?: false)
+      filter(expr(repo_root == ^arg(:repo_root) and is_nil(outcome)))
+      prepare(build(sort: [inserted_at: :asc]))
     end
 
     read :in_repo do
@@ -46,6 +53,10 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:base, :string, public?: true)
     attribute(:worktree, :string, public?: true)
     attribute(:outcome, :atom, public?: true)
+    attribute(:kind, :string, allow_nil?: false, default: "code", public?: true)
+    attribute(:commit, :string, public?: true)
+    attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
+    attribute(:owner, :string, public?: true)
     create_timestamp(:inserted_at)
   end
 end
