@@ -367,7 +367,8 @@ defmodule Gatehouse.HeavyRunTest do
     end
 
     @tag subject: "testing/FR-935/S6"
-    test "testing/FR-935/S6 mix prepush waits and a run of another gate does not", context do
+    test "testing/FR-935/S6 mix prepush waits and a run of another gate takes no lock",
+         context do
       main = fn gate ->
         """
         #{@gate}
@@ -380,7 +381,8 @@ defmodule Gatehouse.HeavyRunTest do
       first = holder(context, "another run")
       assert_in(first)
 
-      {_, 0} = run(context, main.(:other))
+      # Another gate yields between steps (S9); with the yield off it shows it holds nothing.
+      {_, 0} = run(context, main.(:other), [{"GATEHOUSE_HEAVY_YIELD", "0"}])
       File.rm!(Path.join(context.dir, "ran"))
 
       prepush = beam(context, main.(:prepush))
@@ -432,6 +434,28 @@ defmodule Gatehouse.HeavyRunTest do
   Gatehouse.Tests.Recorder.attach()
   IO.puts("in")
   IO.gets("")
+  """
+
+  @precommit """
+  defmodule Gate do
+    def steps(_gate) do
+      [
+        %Gatehouse.Step{
+          name: "one",
+          run: fn _ ->
+            IO.puts("one in")
+            IO.gets("")
+            File.write!("one", "")
+          end,
+          fix: {:edit, "x"}
+        },
+        %Gatehouse.Step{name: "two", run: fn _ -> IO.puts("in") end, fix: {:edit, "x"}}
+      ]
+    end
+  end
+
+  Application.put_env(:gatehouse, :root, File.cwd!())
+  Gatehouse.Gates.main(:precommit, gates: Gate)
   """
 
   describe "testing/FR-935/S8" do
@@ -489,6 +513,39 @@ defmodule Gatehouse.HeavyRunTest do
         """)
 
       assert output =~ "yield=0"
+    end
+  end
+
+  describe "testing/FR-935/S9" do
+    @tag subject: "testing/FR-935/S9"
+    test "testing/FR-935/S9 a precommit finishes its step and waits before the next", context do
+      gate = beam(context, @precommit)
+      heard(gate, "one in")
+
+      heavy = holder(context, "mix prepush")
+      assert_in(heavy)
+      release(gate)
+
+      line = heard(gate, "is waiting for")
+      assert line =~ "mix precommit (before two) is waiting for mix prepush"
+      assert File.exists?(Path.join(context.dir, "one"))
+      refute_in(gate, 2_000)
+
+      release(heavy)
+      assert_in(gate)
+    end
+
+    @tag subject: "testing/FR-935/S9"
+    test "testing/FR-935/S9 with GATEHOUSE_HEAVY_YIELD=0 the next step does not wait", context do
+      gate = beam(context, @precommit, [{"GATEHOUSE_HEAVY_YIELD", "0"}])
+      heard(gate, "one in")
+
+      heavy = holder(context, "mix prepush")
+      assert_in(heavy)
+      release(gate)
+
+      assert_in(gate, 10_000)
+      release(heavy)
     end
   end
 end
