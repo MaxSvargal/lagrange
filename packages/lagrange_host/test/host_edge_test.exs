@@ -209,7 +209,7 @@ defmodule LagrangeHost.HostEdgeTest do
     } do
       File.mkdir_p!(Path.join(root, "sites"))
       File.write!(Path.join(root, "sites/shop.caddy"), "shop.example {\n\trespond 200\n}\n")
-      guests = %{"lagrange_host_guests" => [%{"name" => "shop", "caddy_site" => "/gone"}]}
+      guests = %{"lagrange_host_guests" => [%{"name" => "shop"}]}
 
       {out, status} = sites(root, nil, 0, @machine, guests)
 

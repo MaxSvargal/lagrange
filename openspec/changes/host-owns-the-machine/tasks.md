@@ -52,8 +52,10 @@ The design and the `FR-228` delta first gave dist ports as `4070 + 200 i`. That 
   Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/caddy_sites.yml -- `lagrange_caddy_imports`' owner branch set to `[]`, so an owner's converge writes its Caddyfile without its guest's import, as this change did before
   Caught-by: packages/lagrange_host/test/host_edge_test.exs:207 -- "an owner's converge keeps importing its guest's site, and refuses a guest with none"
 - [x] 4.2 Render `caddy.env.j2`'s ask upstream and `LAGRANGE_ASK_ENDPOINT` from the row whose `extensions` names `lagrange_hosting`, and nothing when none does; verify `deployment/FR-229/S3`; oracle: two renders in `test/host_edge_test.exs`.
-- [ ] 4.3 Delete `lagrange_caddy_served`, `caddy_site` handling and the slot table read in `caddy.env.j2`; oracle: `git grep -n 'caddy_site\|lagrange_default_slot_table\|lagrange_caddy_served' packages/` prints nothing.
-  - Open: the edge's uses are gone, but the grep still hits the firewall (5.2), the ledger (3.1, 3.2), `lagrange_slot_table` and the `names` scenario (7.2, 7.3), the `products` scenario's `caddy_site` rows (7.3, 9.2), tests and the old-name upgraders; it closes when those land.
+- [x] 4.3 Delete `lagrange_caddy_served`, `caddy_site` handling and the slot table read in `caddy.env.j2`; oracle: `git grep -n 'caddy_site\|lagrange_default_slot_table\|lagrange_caddy_served' packages/` prints nothing.
+  The three deletions are done: `git grep -nwE 'caddy_site|lagrange_caddy_served' packages/` prints nothing, and `caddy.env.j2` reads no slot table. The literal oracle cannot print nothing: `caddy_site` also matches `lagrange_caddy_sites` and `lagrange_caddy_site_files`, and `lagrange_default_slot_table` stays in the owner form's row defaults, `lagrange_slot_table`, the `names` scenario, tests and the old-name upgraders, which 7.1 to 7.3 own and 7.2's oracle greps.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/caddy.env.j2 -- a `LAGRANGE_PLATFORM_UPSTREAM` line read from `lagrange_default_slot_table` appended, as the owner form rendered it
+  Caught-by: packages/lagrange_host/test/host_edge_test.exs:291 -- "the hosting tenant's part renders the ask endpoint into caddy.env"
 
 Tasks 4.4 to 4.11 fold the extensions' edge parts in from `design.md`. They wait on 2.2 for the playbook and on 3.2 for the ledger row, and 4.5 to 4.7 replace what 4.1 and 4.2 render.
 
