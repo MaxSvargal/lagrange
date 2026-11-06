@@ -298,6 +298,7 @@ docs/measurements/**	(?i)axonn	reference: a measurement or worked example from t
 openspec/specs/**	(?i)axonn	spec text: changes when a change archives, read by a developer of this repository
 openspec/adr/**	(?i)axonn	history: a decision record is not rewritten
 .gatehouse.exs	axonn_owner	persisted: the meta key on Oban jobs already queued
+.gatehouse.exs	\.\./axonn-elixir	names a sibling checkout: the directory a platform draft's first consumer is checked out in (`verification/FR-058`)
 packages/lagrange_engine/test/lagrange/engine/prompt/restructure_test.exs	"Axonn"	test fixture: proves the declared name reaches the prompt
 packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	\(lagrange\|axonn\)-slot	test fixture: a running server keeps its old tag
 packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	test fixture: Axonn's derived slug stays its deployed value
