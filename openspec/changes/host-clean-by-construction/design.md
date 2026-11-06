@@ -37,6 +37,12 @@ At the end of the settle window, `mix host.deploy` asks the serving release one 
 
 Alternative: a fixed list of SQL queries run over ssh, as the operator ran them on 2026-11-04 and 11-05. Rejected, because the query would restate what `StrandedSandboxes` already decides and drift from it.
 
+### D2b. Where the release's answer lives (decided 2026-11-06, task 4.3)
+
+`lagrange_host` is `runtime: false` in a product, so no module of it is in the release, and no package below hosting can name both `StrandedSandboxes` and `Alert`. The question is therefore asked the way `probe-capabilities.sh` asks for capabilities: `priv/bin/host-health.sh` evaluates a short expression in the serving slot's node with `bin/<product> rpc`, on that slot's `slot-<x>.env` and as the serving account. The expression only composes what the packages already decide: `StrandedSandboxes.count/1` (host causes only, so a tenant cause never reaches `host.deploy`), `Lagrange.Observability.firing_alerts!/2` with an empty prefix, and `Lagrange.PlatformApplication.extensions/0` to tell a release with no hosting extension, whose sandbox counts read `null` and print as not read. The answer is one JSON line; `LagrangeHost.Health.items/2` turns it into report items. With `failed`, `starting` or `alerts` the same script lists the records or alerts behind a count, and each failing item names that ssh command as its next step. A release that answers no JSON line fails the deploy after its cutover, since the counts were not read.
+
+The script is graded by stubs (the slot `current` names, its node, the account, and that every question parses as Elixir); its run against a real release is task 4.4, held for a host. Alternative: a new `Lagrange.Extension` callback contributing health counts. Rejected for now: one consumer, and the expression adds no decision of its own.
+
 ### D3. Reconciliation sees only hosting's sandboxes
 
 `Lagrange.Hosting.Provision` stays the only platform builder of a listed sandbox. The source rule fails any `%ExSandbox.Sandbox{}` literal or `ExSandbox.Sandbox.new/1` call outside `provision.ex` whose fields do not set `listed: false`. Reconcile additionally filters its listing by the product's owner stamp, which ex_sandbox's Docker driver already applies; S3 proves the filter rather than adding one. Flipping ex_sandbox's default to unlisted is upstream work and is out of scope.

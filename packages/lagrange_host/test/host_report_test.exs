@@ -61,7 +61,10 @@ defmodule LagrangeHost.HostReportTest do
 
     fn exe, args, _opts ->
       send(test, {:remote, exe, args})
-      {output, status}
+
+      if List.last(args) =~ "host-health.sh",
+        do: {~s({"sandboxes":{"failed":0,"stuck":0},"alerts":[]}\n), 0},
+        else: {output, status}
     end
   end
 
@@ -274,7 +277,14 @@ defmodule LagrangeHost.HostReportTest do
       items = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
 
       assert Enum.map(items, &{&1["status"], &1["item"]}) ==
-               [{"ok", "cutover"}, {"fail", "logs"}, {"fail", "release"}, {"warn", "redeploy"}]
+               [
+                 {"ok", "cutover"},
+                 {"fail", "logs"},
+                 {"ok", "sandboxes"},
+                 {"ok", "alerts"},
+                 {"fail", "release"},
+                 {"warn", "redeploy"}
+               ]
 
       assert Enum.find(items, &(&1["item"] == "release"))["next"] == "mix host.status"
       assert error.mix == 3
