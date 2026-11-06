@@ -387,7 +387,7 @@ defmodule Gatehouse.Gates do
     run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
 
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", run),
+      do: Gatehouse.HeavyRun.hold("mix prepush", run, root: Config.root()),
       else: run.()
   end
 

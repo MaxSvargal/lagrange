@@ -75,7 +75,12 @@
 
 ## 4. Waits and person items
 
-- [ ] 4.1 Write `coding-loop/FR-169/S1` first in `packages/gatehouse/test/gatehouse/heavy_run_test.exs` through a clock seam added to `Gatehouse.HeavyRun`, the holder released on a state predicate, never a sleep; red on `main`. Then append the `wait` event from `hold/2`. Verify S1 and the existing heavy-run tests. Oracle: a wait measured from the first retry instead of the first attempt reports 3000 and fails; a writer that skips the free lock fails the 0.
+- [x] 4.1 Write `coding-loop/FR-169/S1` first in `packages/gatehouse/test/gatehouse/heavy_run_test.exs` through a clock seam added to `Gatehouse.HeavyRun`, the holder released on a state predicate, never a sleep; red on `main`. Then append the `wait` event from `hold/2`. Verify S1 and the existing heavy-run tests. Oracle: a wait measured from the first retry instead of the first attempt reports 3000 and fails; a writer that skips the free lock fails the 0.
+  Verify: `coding-loop/FR-169/S1` and the 14 existing heavy-run tests pass (15 of 15); red before `hold/3` took the seams and wrote the event. The event file kept its line count over the run.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- locked/4 measured the wait from the first retry instead of the first attempt
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs:439 -- "a contended and a free heavy-run lock"
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- waited/3 skipped a lock taken with no wait
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs:439 -- "a contended and a free heavy-run lock"
 - [ ] 4.2 Write `coding-loop/FR-169/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs`; red on `main`. Then make `mix gatehouse.openspec.person` append `person_item` events by design D3. Verify S3 and the existing person-queue tests. Oracle: appending `opened` on every run gives two `opened` events and fails S3.
 
 ## 5. Loop and lane writers

@@ -2,6 +2,9 @@ defmodule Gatehouse.HeavyRunTest do
   # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
+  # protects: testing/FR-935, one heavy run at a time on the machine;
+  # coding-loop/FR-169, each wait for the lock is recorded with its length
+
   @moduletag :tmp_dir
   @moduletag timeout: 120_000
 
@@ -25,6 +28,10 @@ defmodule Gatehouse.HeavyRunTest do
 
   setup %{tmp_dir: dir} do
     port = free_port()
+    # Its own repository, ignoring every file as the outer one ignores
+    # `tmp/`, so the events a run records stay in the test.
+    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
 
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
@@ -128,7 +135,7 @@ defmodule Gatehouse.HeavyRunTest do
 
   defp fake_lane(dir) do
     script = Path.join(dir, "fake.sh")
-    File.write!(script, "#!/bin/sh\necho ran >> lane-ran\n")
+    File.write!(script, "#!/bin/sh\nmkdir -p tmp\necho ran >> tmp/lane-ran\n")
     File.chmod!(script, 0o755)
   end
 
@@ -335,11 +342,11 @@ defmodule Gatehouse.HeavyRunTest do
           """)
 
         refute_in(lanes, 2_500)
-        refute File.exists?(Path.join(context.dir, "lane-ran"))
+        refute File.exists?(Path.join(context.dir, "tmp/lane-ran"))
 
         release(first)
         assert_in(lanes)
-        assert File.read!(Path.join(context.dir, "lane-ran")) == "ran\n"
+        assert File.read!(Path.join(context.dir, "tmp/lane-ran")) == "ran\n"
       end
     end
 
@@ -357,7 +364,7 @@ defmodule Gatehouse.HeavyRunTest do
         Gatehouse.Tests.Lanes.main(["--set", "fake"], opts)
         """)
 
-      assert File.read!(Path.join(context.dir, "lane-ran")) == "ran\n"
+      assert File.read!(Path.join(context.dir, "tmp/lane-ran")) == "ran\n"
       release(first)
     end
 
@@ -391,7 +398,8 @@ defmodule Gatehouse.HeavyRunTest do
     test "testing/FR-935/S6 mix gatehouse.heavy marks its children and exits with their status",
          context do
       heavy = fn command ->
-        "Mix.Tasks.Gatehouse.Heavy.run(#{inspect(["--" | command])})"
+        "Application.put_env(:gatehouse, :root, #{inspect(context.dir)})\n" <>
+          "Mix.Tasks.Gatehouse.Heavy.run(#{inspect(["--" | command])})"
       end
 
       script = ~s(test -n "$GATEHOUSE_HEAVY_RUN" && echo marked)
@@ -415,11 +423,46 @@ defmodule Gatehouse.HeavyRunTest do
       assert_in(first)
 
       heavy =
-        beam(context, ~s|Mix.Tasks.Gatehouse.Heavy.run(["--", "/bin/sh", "-c", "echo in"])|)
+        beam(context, """
+        Application.put_env(:gatehouse, :root, #{inspect(context.dir)})
+        Mix.Tasks.Gatehouse.Heavy.run(["--", "/bin/sh", "-c", "echo in"])
+        """)
 
       refute_in(heavy, 2_500)
       release(first)
       assert_in(heavy)
+    end
+  end
+
+  describe "coding-loop/FR-169/S1" do
+    @tag subject: "coding-loop/FR-169/S1"
+    test "a contended and a free heavy-run lock", context do
+      # The test's clock moves only when the waiter would sleep, and the
+      # fixture holder lets go once it reads 4,000 ms.
+      {output, 0} =
+        run(context, """
+        {:ok, holder} = :gen_tcp.listen(#{context.port}, ip: {127, 0, 0, 1})
+        {:ok, clock} = Agent.start_link(fn -> 0 end)
+        now = fn -> Agent.get(clock, & &1) end
+
+        sleep = fn ms ->
+          Agent.update(clock, &(&1 + ms))
+          if now.() >= 4_000, do: :gen_tcp.close(holder)
+        end
+
+        seams = [root: #{inspect(context.dir)}, clock: now, sleep: sleep]
+        Gatehouse.HeavyRun.hold("second run", fn -> :ok end, seams)
+        Gatehouse.HeavyRun.hold("third run", fn -> :ok end, seams)
+        IO.puts("both ran")
+        """)
+
+      assert output =~ "both ran"
+
+      waits =
+        for event <- Gatehouse.Events.read(context.dir, kind: "wait", with_test: true),
+            do: {event["data"]["on"], event["data"]["ms"], event["data"]["holder"]}
+
+      assert waits == [{"heavy_run", 4_000, "second_run"}, {"heavy_run", 0, "third_run"}]
     end
   end
 end

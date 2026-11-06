@@ -340,6 +340,20 @@ artifacts left a choice:
   the table to add. Until it lands every `agent_usage` event has
   `usd: null`.
 
+- **Heavy-run waits.** `Gatehouse.HeavyRun.hold/3` takes `root:`,
+  `clock:` and `sleep:`; the wait is measured from the first attempt to
+  the lock taken, so a free lock gives `ms: 0`. The event is written only
+  when `root:` is given (the gate, the lane runner and
+  `mix gatehouse.heavy` pass it); `turn/2` is a guarded single attempt
+  and writes none. The holder is the label as a key. An append that fails
+  prints to stderr and never fails the held run.
+- **Heavy-run tests own a git repository.** `Gatehouse.Events.path/1`
+  resolves through git, so a test directory inside the checkout wrote to
+  the shared event file; each heavy-run test now runs `git init` in its
+  temporary directory, and the fake lane writes under `tmp/`, which the
+  clean-checkout check allows. The six events leaked before the fix are
+  excluded with reason `test_leak`.
+
 ## Open Questions
 
 None.

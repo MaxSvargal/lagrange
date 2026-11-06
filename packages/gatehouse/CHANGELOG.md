@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Gatehouse.HeavyRun.hold/3` takes `root:`, `clock:` and `sleep:` and,
+  given a root, appends a `wait` event on `heavy_run` with the time from
+  the first attempt to the lock taken and the holder's label
+  (`coding-loop/FR-169`). The gate, the test lanes and
+  `mix gatehouse.heavy` pass the root.
+
 - Every gate run appends `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` beside the catch ledger, each carrying the
   lane, change, task, actor, model and effort from `GATEHOUSE_*`, the
