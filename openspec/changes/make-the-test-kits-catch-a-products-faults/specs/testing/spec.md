@@ -1,48 +1,48 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1062` - a tenant resource refuses every read without a tenant
+### Requirement: `testing/FR-1086` - a tenant resource refuses every read without a tenant
 
 The test kit SHALL provide a helper that, for every resource the isolation helper of `testing/FR-296` selects, runs each read the resource offers with no tenant: every read action, with generated arguments when it takes any, and a count, an existence check and a get by primary key through its primary read. Each SHALL end in an error that names the missing tenant. Any other outcome, an empty result included, SHALL fail the helper, naming the resource and the read. A resource whose multitenancy is declared global SHALL be listed by name as readable without a tenant and SHALL NOT fail. A read the helper cannot generate arguments for SHALL be reported as skipped, by name, and a run that checks no read SHALL fail.
 
-#### Scenario: a read that bypasses the tenant {#testing/FR-1062/S1}
+#### Scenario: a read that bypasses the tenant {#testing/FR-1086/S1}
 - **GIVEN** a resource with attribute multitenancy whose named read `:everything` declares `multitenancy :bypass`
 - **WHEN** the helper runs over its domain
 - **THEN** it fails naming the resource and `:everything`
 
-#### Scenario: every kind of read is tried {#testing/FR-1062/S2}
+#### Scenario: every kind of read is tried {#testing/FR-1086/S2}
 - **GIVEN** a resource with attribute multitenancy, a primary read and a named read `:by_number` with a required argument, all keeping the tenant
 - **WHEN** the helper runs over its domain
 - **THEN** it passes and lists the primary read, `:by_number`, the count, the existence check and the get as checked
 
-#### Scenario: a global resource is listed, not failed {#testing/FR-1062/S3}
+#### Scenario: a global resource is listed, not failed {#testing/FR-1086/S3}
 - **GIVEN** a resource whose multitenancy declares `global? true`
 - **WHEN** the helper runs over its domain
 - **THEN** it does not fail on that resource and lists it by name as readable without a tenant
 
-### Requirement: `testing/FR-1063` - the kit seeds a tenant's row under row-level security
+### Requirement: `testing/FR-1087` - the kit seeds a tenant's row under row-level security
 
 The seed helper SHALL take a `tenant:` option and write the row as that tenant: the resource's multitenancy attribute SHALL hold the tenant, and the tenant setting the product declares (`testing/FR-304`) SHALL hold the tenant for that write only, so the policy's check admits the row. After the call the setting SHALL hold what it held before. A seed without `tenant:` SHALL behave as it does without row-level security. A tenant resource seeded without `tenant:` on a table whose policy binds the run's role SHALL fail before writing, naming the resource and the `tenant:` option, instead of the database's policy error.
 
-#### Scenario: a tenant row under forced row-level security {#testing/FR-1063/S1}
+#### Scenario: a tenant row under forced row-level security {#testing/FR-1087/S1}
 - **GIVEN** a tenant table with row-level security enabled and forced, and a run's role that does not own it and is not exempt
 - **WHEN** a test seeds a row of its resource with `tenant: a`
 - **THEN** the row is written with its tenant attribute holding `a`, a read run for `a` finds it, and the tenant setting holds afterwards what it held before
 
-#### Scenario: no tenant is named {#testing/FR-1063/S2}
+#### Scenario: no tenant is named {#testing/FR-1087/S2}
 - **GIVEN** the same table and role
 - **WHEN** a test seeds a row of its resource without `tenant:`
 - **THEN** the call fails naming the resource and `tenant:`, and no row is written
 
-### Requirement: `testing/FR-1064` - a product compiles the web kit with only what it uses
+### Requirement: `testing/FR-1088` - a product compiles the web kit with only what it uses
 
 A product that depends on `lagrange_test_kit_web` for its tests SHALL compile it alongside the platform packages the product itself depends on, and SHALL NOT fetch or compile a platform package that only the kit's own suite uses. No module from a dependency's `test/support` SHALL be compiled into the product's build. The product SHALL need no configuration for the kit beyond the options the kit's README lists. A kit module that needs a platform package the product does not depend on SHALL be left out of the product's build, and a use of it SHALL fail at compile time naming the package to add.
 
-#### Scenario: a product with the resource layer only {#testing/FR-1064/S1}
+#### Scenario: a product with the resource layer only {#testing/FR-1088/S1}
 - **GIVEN** a fixture product in a Mix project of its own that depends on `lagrange_resource`, `lagrange_test_kit` and `lagrange_test_kit_web`, with test config naming only its endpoint and its sign-in option
 - **WHEN** its tests are compiled
 - **THEN** the compile passes, `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit` are neither fetched nor compiled, and no module from a dependency's `test/support` is in the build
 
-#### Scenario: a kit module that needs a missing package {#testing/FR-1064/S2}
+#### Scenario: a kit module that needs a missing package {#testing/FR-1088/S2}
 - **GIVEN** the same fixture product
 - **WHEN** one of its tests uses a kit module that needs `lagrange_web_kit`
 - **THEN** the compile fails naming `lagrange_web_kit` as the package to add

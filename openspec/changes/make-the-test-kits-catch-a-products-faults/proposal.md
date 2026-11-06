@@ -12,12 +12,12 @@ A product that replaces its own tests with the platform's test kits must lose no
 ## What Changes
 
 - **Prove every tenant-scoped resource.** The isolation helper selects resources by Ash multitenancy as well as by the tenant isolation section, takes an explicit resource list, and fails when it checked no action (`testing/FR-296`).
-- **Prove reads without a tenant are refused.** A new helper runs every read action, a count, an existence check and a get with no tenant, and fails on any that answers (`testing/FR-1062`).
+- **Prove reads without a tenant are refused.** A new helper runs every read action, a count, an existence check and a get with no tenant, and fails on any that answers (`testing/FR-1086`).
 - **Work with the product's own policy and roles.** The product declares its policy name and tenant setting once. When the run's role does not own the tenant tables, the helper alters nothing, requires row-level security already forced, and fails naming a table that is neither owned nor forced (`testing/FR-304`).
-- **Seed a tenant's row.** `seed!/3` takes `tenant:` and writes the row with the product's tenant setting held for that write only (`testing/FR-1063`).
+- **Seed a tenant's row.** `seed!/3` takes `tenant:` and writes the row with the product's tenant setting held for that write only (`testing/FR-1087`).
 - **Admit only what the product lists.** A signed-in route example passes on 200 or on a redirect the `use` lists; `only:` and `except:` filter routes; a route with a path parameter gets its signed-in and other-tenant examples from a record maker the product names; the kit signs in through the product's one sign-in option (`verification/FR-060`).
 - **Let a journey drive a product's screen.** `actor` signs every visit in, live or in a browser; `press` takes a selector or a button's text; `expect shows:` and `hides:` take text (`verification/FR-034`).
-- **Compile the web kit with only what the product uses** (`testing/FR-1064`).
+- **Compile the web kit with only what the product uses** (`testing/FR-1088`).
 
 ## Capabilities
 
@@ -27,7 +27,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-296` and `testing/FR-304` extended; `testing/FR-1062`, `testing/FR-1063` and `testing/FR-1064` added.
+- `testing`: `testing/FR-296` and `testing/FR-304` extended; `testing/FR-1086`, `testing/FR-1087` and `testing/FR-1088` added.
 - `verification`: `verification/FR-060` and `verification/FR-034` extended.
 
 ## Impact

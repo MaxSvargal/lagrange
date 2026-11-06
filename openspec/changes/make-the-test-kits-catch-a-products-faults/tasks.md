@@ -2,7 +2,7 @@
 
 - [ ] 1.1 Add to the kit's test support a fixture domain whose resources declare `multitenancy strategy: :attribute` and no tenant isolation section, one with `global? true`, and one with a named read `:by_number` taking a required argument; verify the kit's suite still passes.
 - [ ] 1.2 Select resources by Ash multitenancy or the section, take `resources:`, and fail an empty proof (D1); write `testing/FR-296/S3` to `S5` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs`; verify they and the existing `S1`, `S2` pass; oracle: with the selection back to the section only, S3's run returns an empty proof and S4 sees it pass.
-- [ ] 1.3 Add `assert_tenant_required/2` (D2); write `testing/FR-1062/S1` to `S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs`; verify they pass; oracle: a helper that treats an empty result as a refusal passes S1's `multitenancy :bypass` read on an empty table.
+- [ ] 1.3 Add `assert_tenant_required/2` (D2); write `testing/FR-1086/S1` to `S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs`; verify they pass; oracle: a helper that treats an empty result as a refusal passes S1's `multitenancy :bypass` read on an empty table.
 
 ## 2. Row-level security a product's role can run
 
@@ -11,13 +11,13 @@
 
 ## 3. Tenant seeds
 
-- [ ] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1063/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
+- [ ] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1087/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
 - [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
 
 ## 4. The web kit in a product
 
-- [ ] 4.1 Build the fixture product of `testing/FR-1064/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
-- [ ] 4.2 Apply D8; write `testing/FR-1064/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
+- [ ] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
+- [ ] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
 
 ## 5. Derived routes
 

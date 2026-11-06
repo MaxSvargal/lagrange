@@ -54,13 +54,13 @@ A table in none of the three fails before any proof, naming it and the two remed
 
 ### D8. The web kit's own suite deps stay out of a product
 
-Task 4.1 first finds which declaration brings each package into a product (`mix deps.tree --only test` in the fixture product of `testing/FR-1064/S1`). The expected fix: the platform packages that only the kit's suite needs move to the suite's fixture project, a Mix project of its own under the kit's `test/`, and kit modules that need `lagrange_web_kit` or `lagrange_engine` compile only when that package is loaded (`Code.ensure_loaded?/1` at compile time), raising a `CompileError` naming the package when used without it. `test/support` leaves `elixirc_paths` when the package is not the project being built, which `take-test-code-out-of-lib` makes possible by moving shipped test code to `test_kit/` (`testing/FR-928`). Alternative: document the extra config. Rejected: 25 packages and three config keys for a product that uses none of them is the cost a person would feel first.
+Task 4.1 first finds which declaration brings each package into a product (`mix deps.tree --only test` in the fixture product of `testing/FR-1088/S1`). The expected fix: the platform packages that only the kit's suite needs move to the suite's fixture project, a Mix project of its own under the kit's `test/`, and kit modules that need `lagrange_web_kit` or `lagrange_engine` compile only when that package is loaded (`Code.ensure_loaded?/1` at compile time), raising a `CompileError` naming the package when used without it. `test/support` leaves `elixirc_paths` when the package is not the project being built, which `take-test-code-out-of-lib` makes possible by moving shipped test code to `test_kit/` (`testing/FR-928`). Alternative: document the extra config. Rejected: 25 packages and three config keys for a product that uses none of them is the cost a person would feel first.
 
 ## Enforcement
 
 - Each scenario by its test in the contract, in the kit packages' own suites, on fixtures that name no product (`testing/FR-007`).
 - The new public functions and options join the kit's surface list, and `package_surface` fails on a missing doc or example (`testing/FR-055`).
-- `testing/FR-1064/S1` builds a separate Mix project; it is that test's subject, so it is the one spawn `testing/FR-052` allows.
+- `testing/FR-1088/S1` builds a separate Mix project; it is that test's subject, so it is the one spawn `testing/FR-052` allows.
 
 ## Reuse record (Principle XI)
 
