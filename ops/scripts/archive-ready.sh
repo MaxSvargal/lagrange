@@ -170,6 +170,9 @@ scenario_test_passes() {
     dir="packages/$app"
   elif [ -d "$app" ]; then
     dir="$app"
+  elif [ "$app" = "lagrange_ops" ] && [ -f ops/mix.exs ] && grep -q 'app: :lagrange_ops' ops/mix.exs; then
+    # The ops project is named for its OTP app but lives in `ops/`.
+    dir=ops
   else
     reason="scenario test $file names app $app, which is no directory here"
     return 1
