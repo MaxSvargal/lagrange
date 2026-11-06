@@ -471,14 +471,17 @@ defmodule LagrangeHost.HostEdgeTest do
 
     @tag subject: "deployment/FR-236/S6"
     test "a machine Caddyfile missing a part's global option names it", %{tmp_dir: root} do
-      {out, status} = sites(root, [@demo, @shop], 0, "{\n\tadmin off\n\tpersist_config off\n}\n")
+      machine = "{\n\tadmin off\n\tpersist_config off\n}\n"
+      {out, status} = sites(root, [@demo, @shop], 0, machine)
 
       assert status != 0, out
       assert out =~ "Caddyfile.src sets no on_demand_tls.ask, servers.ask, metrics.per_host"
       refute File.exists?(Path.join(root, "sites"))
 
+      # The host adapts the machine file alone, read on the controller and
+      # fed on stdin: its path on the controller is not a path on the host.
       assert File.read!(Path.join(root, "caddy.calls")) =~
-               "caddy adapt --adapter caddyfile --config #{root}/Caddyfile.src\n"
+               "caddy adapt --adapter caddyfile --config /dev/stdin\n" <> machine <> "\n"
     end
   end
 end
