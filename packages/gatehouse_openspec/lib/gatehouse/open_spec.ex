@@ -40,7 +40,8 @@ defmodule Gatehouse.OpenSpec do
     change_files: [],
     ash_sync: [],
     archive_ready: [],
-    ash_verify: []
+    ash_verify: [],
+    metrics_targets: "metrics.tsv"
   ]
 
   @impl true
@@ -106,6 +107,9 @@ defmodule Gatehouse.OpenSpec do
   * `ash_verify` -- how `mix gatehouse.openspec.ash_verify` reads the product
     (`verification/FR-1077`), its keys listed at
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
+  * `metrics_targets` -- the file, relative to the root, holding the
+    weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
+    default.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))

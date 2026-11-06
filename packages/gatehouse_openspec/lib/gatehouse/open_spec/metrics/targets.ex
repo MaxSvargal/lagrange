@@ -1,23 +1,23 @@
 defmodule Gatehouse.OpenSpec.Metrics.Targets do
   @moduledoc """
   The ratcheted targets of the weekly report (`verification/FR-1134`,
-  design D6): `ops/baselines/metrics.tsv`, one row per metric with its
+  design D6): the file the `openspec:` section's `metrics_targets` names,
+  one row per metric with its
   direction (`lower` or `higher` is better), target and owner. `tighten/2`
   only moves a target to the four weeks' worst value when that is
   stricter; `loosen/4` loosens one only for a named change.
   """
   @moduledoc tier: :internal
 
-  @path "ops/baselines/metrics.tsv"
   @header "# Weekly report targets (verification/FR-1134): metric, direction, target, owner.\n" <>
             "# `mix gatehouse.metrics --write` tightens; `--raise METRIC VALUE --change NAME` loosens.\n"
 
   @type target :: %{direction: String.t(), target: float() | nil, owner: String.t()}
   @type t :: [{String.t(), target()}]
 
-  @doc "The targets file under `root`."
+  @doc "The targets file under `root`, as its `openspec:` section names it."
   @spec path(Path.t()) :: Path.t()
-  def path(root), do: Path.join(root, @path)
+  def path(root), do: Path.join(root, Gatehouse.OpenSpec.settings(root)[:metrics_targets])
 
   @doc "The rows of the file at `path`, in file order; none when it is missing."
   @spec read(Path.t()) :: t()

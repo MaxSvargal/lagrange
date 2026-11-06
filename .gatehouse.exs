@@ -276,6 +276,8 @@
     consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
     # Files an open change keeps on purpose (`verification/FR-1070`):
     # patches a person applies, probe scripts and a back-translation check.
-    change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]]
+    change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],
+    # The weekly report's targets (verification/FR-1134, design D6).
+    metrics_targets: "ops/baselines/metrics.tsv"
   ]
 ]

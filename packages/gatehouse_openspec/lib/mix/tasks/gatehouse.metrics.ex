@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
   @shortdoc "Prints the weekly cost, speed and quality report against its targets"
   @moduledoc """
   The weekly report of `verification/FR-1130` to `FR-1134`: the
-  north-star, the guardrails against `ops/baselines/metrics.tsv`, four
+  north-star, the guardrails against the `metrics_targets` file, four
   weeks of trends, the lane, wait, reliability, review, cost and defect
   tables, and a data-quality line. It exits 0 whatever the figures and
   appends a `metrics_week` event to each checkout's events.
