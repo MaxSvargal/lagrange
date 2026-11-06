@@ -9,6 +9,8 @@ defmodule Gatehouse.Tests.Quarantine do
   test the push changed.
   """
 
+  alias Gatehouse.Tests.QuarantineLedger
+
   @max_age_days 14
   @tag_line ~r/^(\s*)@(moduletag|describetag|tag)\s+(.*)$/
   @quarantine ~r/\bquarantine:\s*(\{[^}]*\}|[^\s,\]]+)/
@@ -151,20 +153,23 @@ defmodule Gatehouse.Tests.Quarantine do
 
   @doc """
   Every finding for `dir`. Options: `today:` (a `Date`), `changed:` (`%{file => :all | MapSet of added lines}`,
-  files relative to `dir`).
+  files relative to `dir`), `root:` (the checkout: refuses an owner its archive names
+  and records each passing tag by `Gatehouse.Tests.QuarantineLedger`).
   """
   @spec check(Path.t(), keyword()) :: {:ok, []} | {:over, [finding()]}
   def check(dir, opts \\ []) do
     today = Keyword.get_lazy(opts, :today, &Date.utc_today/0)
     changed = Keyword.get(opts, :changed, %{})
+    root = opts[:root]
     tags = tags(dir)
-
-    findings = Enum.flat_map(tags, &tag_findings(&1, today, changed)) ++ ceiling(dir, tags)
+    per_tag = Enum.map(tags, &{&1, tag_findings(&1, today, changed, root)})
+    findings = Enum.flat_map(per_tag, &elem(&1, 1)) ++ ceiling(dir, tags)
+    if root, do: QuarantineLedger.record(root, dir, for({t, []} <- per_tag, do: t), @max_age_days)
 
     if findings == [], do: {:ok, []}, else: {:over, findings}
   end
 
-  defp tag_findings(tag, today, changed) do
+  defp tag_findings(tag, today, changed, root) do
     names = names(tag)
     at = %{file: tag.file, line: tag.line}
 
@@ -178,6 +183,9 @@ defmodule Gatehouse.Tests.Quarantine do
               ~S|`quarantine: {"owner", ~D[YYYY-MM-DD]}`|
           )
         ]
+
+      root && QuarantineLedger.archived?(root, tag.owner) ->
+        [Map.put(at, :detail, "#{names}: " <> QuarantineLedger.archived_detail(tag.owner))]
 
       Date.diff(today, tag.date) > @max_age_days ->
         age = Date.diff(today, tag.date)
@@ -256,7 +264,7 @@ defmodule Gatehouse.Tests.Quarantine do
     all =
       for suite <- suites(root),
           {:over, findings} <- [
-            check(Path.join(root, suite), changed: Map.get(changed, suite, %{}))
+            check(Path.join(root, suite), changed: Map.get(changed, suite, %{}), root: root)
           ],
           finding <- findings,
           do: {finding[:report] == true, "  " <> where(suite, finding) <> " " <> finding.detail}

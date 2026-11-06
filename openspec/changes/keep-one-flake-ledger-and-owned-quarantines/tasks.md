@@ -17,7 +17,12 @@
 
 ## 2. Owned quarantines
 
-- [ ] 2.1 Write `testing/FR-1084/S1` first in `packages/gatehouse/test/gatehouse/tests/quarantine_test.exs`; red on `main`. Then extend `Gatehouse.Tests.Quarantine.check/2` by design D3. Verify S1 and the existing quarantine tests. Oracle: refusing a tag with no flake event fails the second tag's pass; recording on every run gives two events and fails S1.
+- [x] 2.1 Write `testing/FR-1084/S1` first in `packages/gatehouse/test/gatehouse/tests/quarantine_test.exs`; red on `main`. Then extend `Gatehouse.Tests.Quarantine.check/2` by design D3. Verify S1 and the existing quarantine tests. Oracle: refusing a tag with no flake event fails the second tag's pass; recording on every run gives two events and fails S1.
+  Verify: `testing/FR-1084/S1` passes over a fixture checkout whose suite is an app; red before the change (`{:ok, []}`, no refusal, no event); the eight existing `quarantine_test.exs` tests pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/quarantine.ex -- the archived-owner clause also refused owner "max", the tag with no flake event
+  Caught-by: packages/gatehouse/test/gatehouse/tests/quarantine_test.exs:250 -- "an archived owner is refused, a new tag is recorded once and warned on"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/quarantine_ledger.ex -- record/4 appended a quarantined event on every run, ignoring the recorded set
+  Caught-by: packages/gatehouse/test/gatehouse/tests/quarantine_test.exs:250 -- "an archived owner is refused, a new tag is recorded once and warned on"
 - [ ] 2.2 Write `testing/FR-1084/S2` first in the same file; red on `main`. Then make `Quarantine.report/2` append `quarantine_run` and `mix gatehouse.quarantine` print the list of design D3. Verify S2. Oracle: counting passes since the tag instead of since the last failure names a test with a failure at run 8 releasable and fails the 9-pass half.
 
 ## 3. Rate and register

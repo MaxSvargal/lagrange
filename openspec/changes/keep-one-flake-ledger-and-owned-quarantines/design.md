@@ -169,6 +169,25 @@ state the test sets (a file the fixture test reads), never by timing.
   leaves `gate_run`'s data shape as `verification/FR-1127` fixed it. Only
   lines naming the tree are decoded, so a large event file is scanned,
   not parsed.
+- **The owner check and the ledger need the checkout root**: `check/2`
+  takes `root:`, which the gate (`main/2`) always passes. Without it the
+  check is the pure tag check it was, so a suite outside git is still
+  checked and nothing is written to an event file it does not own.
+- **An archived owner is a change directory named `<owner>` or
+  `YYYY-MM-DD-<owner>`** under `openspec/changes/archive/`, the two names
+  the archive gives a change.
+- **Only a tag with no other finding is recorded**: a tag that is
+  refused, unowned, expired or changed in the diff is fixed first, so
+  its owner and expiry are not final yet. A tag already recorded with
+  the same test, owner and expiry is not recorded again; a new owner or
+  date is a new row.
+- **The missing-evidence warning is printed, not returned**, so the
+  check's result stays `{:ok, []}` and the gate's line counts do not
+  move. The test key is the one the recorder writes: the app is the
+  nearest `mix.exs` directory and the name is ExUnit's, `test`, the
+  enclosing `describe` and the test's name. A suite with no `mix.exs`
+  is keyed under the checkout root, whose name can make the key too
+  long for an event; such a row is not written and the error is shown.
 
 ## Open Questions
 

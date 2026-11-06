@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The quarantine check refuses a tag whose owner names an archived
+  change, appends one `quarantined` event per new tag with its test key,
+  owner and expiry, and warns on a tag whose test has no `flake` event
+  (`testing/FR-1084`).
 - Each `gate_step` event carries `tree`, the hash of the tracked content
   it ran on, and a step that failed and then passes in the next run of
   its gate on the same tree is a `step_flake` event

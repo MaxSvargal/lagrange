@@ -1,4 +1,5 @@
 defmodule Gatehouse.Tests.QuarantineTest do
+  # protects: quarantine tags are owned, dated, capped and run in a lane that never fails; an archived owner is refused and each new tag is one quarantined event (testing/FR-050, testing/FR-1084)
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -240,6 +241,45 @@ defmodule Gatehouse.Tests.QuarantineTest do
       assert map_size(times) == 3
       assert Enum.sort(Map.values(times)) == [3, 5, 7]
       assert Enum.all?(Map.keys(times), &(&1 =~ "three_test.exs"))
+    end
+  end
+
+  describe "owner and evidence" do
+    @describetag subject: "testing/FR-1084/S1"
+
+    test "an archived owner is refused, a new tag is recorded once and warned on", %{
+      tmp_dir: dir
+    } do
+      # A checkout whose suite is the app `app/`, as a package is.
+      Gatehouse.GitFixture.repo!(dir, %{
+        "openspec/changes/archive/2026-10-01-old-change/proposal.md" => "",
+        "app/mix.exs" => "",
+        "app/test.ceiling" => "quarantine 2\n",
+        "app/test/a_test.exs" =>
+          quarantined("ATest", ~S|@tag quarantine: {"old-change", ~D[2026-10-19]}|, "first"),
+        "app/test/b_test.exs" =>
+          quarantined("BTest", ~S|@tag quarantine: {"max", ~D[2026-10-19]}|, "second")
+      })
+
+      app = Path.join(dir, "app")
+
+      for _run <- 1..2 do
+        assert {:over, findings} = Quarantine.check(app, today: @today, root: dir)
+
+        assert [refused] = findings
+        assert refused.file == "test/a_test.exs"
+        assert refused.detail =~ "first"
+        assert refused.detail =~ "old-change"
+
+        assert_received {:mix_shell, :info, ["quarantine: warning: test/b_test.exs:" <> warned]}
+        assert warned =~ "second"
+      end
+
+      assert [%{"data" => data}] =
+               Gatehouse.Events.read(dir, with_test: true, kind: "quarantined")
+
+      assert %{"owner" => "max", "expiry" => "2026-11-02"} = data
+      assert data["test"] =~ ~r/\Aapp\/test\/b_test\.exs:[0-9a-f]{12}\z/
     end
   end
 end
