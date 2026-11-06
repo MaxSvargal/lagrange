@@ -22,7 +22,7 @@ property of the artifact. A version restated in a second place can disagree with
 the first, and the disagreement is invisible until the artifact refuses to start
 on the target.
 
-Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 #### Scenario: no second statement of a pinned version exists {#deployment/FR-004/S1}
 
@@ -48,7 +48,7 @@ accepts a build, and refuses every sandbox. The installer is the only component
 positioned to catch that, because it is the only one that knows what it just
 tried to do.
 
-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
 
@@ -78,7 +78,7 @@ Anything whose correct value depends on *where the artifact runs* MUST be read
 in `config/runtime.exs`, and a required one MUST make the node refuse to boot
 when absent rather than fall back to a default.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 | Key | Site | Baked value |
 |---|---|---|
@@ -142,7 +142,7 @@ is answering. The ordering MUST be enforced by the service manager, not by the
 order an operator types commands. Stopping, starting or restarting a platform
 release during a deploy MUST NOT stop or restart the edge.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 The gate is `LagrangeWeb.InternalEndpoint`, bound to a loopback address by
 `config/config.exs`, with `LagrangeWeb.InternalEndpoint.Guard` refusing to boot on
@@ -264,7 +264,7 @@ rule, and the named rules MUST be exactly SSH, `:80` and `:443`. The firewall
 MUST be in place *before* the egress graders run, and those graders' passing
 after it is the evidence that it did not break confinement.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 #### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
 
@@ -290,7 +290,7 @@ replaces `pasta` and `/dev/net/tun`, which the host no longer needs. The
 evidence is the sentence `ExSandbox.Hardening.tier/0` produces, which is
 recorded into each sandbox's own state.
 
-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
 
@@ -367,8 +367,6 @@ compressed swap. Under pressure inside the sandbox slice, an always-running
 environment's sandbox MUST be reclaimed after on-demand ones. The sandbox
 slice's share MUST be derived in the same budget, and provisioning MUST NOT
 lower a running slice's limits below what its sandboxes use.
-
-Evidence: .
 
 #### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
 
@@ -544,7 +542,7 @@ changes that commit does not hold.
 A pipeline that tests one tree and builds another is not a gate, it is two
 unrelated jobs that happen to run in order.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: the running node names the commit that was tested {#deployment/FR-020/S1}
 
@@ -580,7 +578,7 @@ weakness in it. What makes it safe to run on a production host is that the
 production host's secrets are not reachable from where it runs, and this is a
 property to be tested rather than arranged and believed.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: pipeline code cannot read the platform's secrets {#deployment/FR-021/S1}
 
@@ -655,7 +653,7 @@ same place the pipeline's untrusted code runs.
 The pipeline MUST read Elixir, OTP and Node versions from the repository's
 single pin, and MUST NOT restate any of them.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: changing the pin changes what the pipeline builds under {#deployment/FR-024/S1}
 
@@ -676,7 +674,7 @@ already reported. The deployment is not the restart; it is the restart plus the
 proof, and without the second half the first half is an outage with a green
 checkmark above it.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: a release that does not answer is rolled back {#deployment/FR-026/S1}
 

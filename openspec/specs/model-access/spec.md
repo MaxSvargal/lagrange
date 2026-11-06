@@ -345,7 +345,7 @@ models delegate more readily than the ones this pipeline was measured against.
 The platform SHALL pin both bounds into the child's environment rather than ask
 for restraint in a prompt.
 
-Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
+Evidence: [2026-09-02-capture-the-whole-cli-stream](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
 
 #### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
 
@@ -450,7 +450,7 @@ platform does not name that setting, the child writes them where its own default
 points — outside the profile — and the shell tool fails on every call while the
 invocation itself launches, authenticates and streams normally.
 
-Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
+Evidence: [2026-09-02-relocate-the-cli-scratch-paths](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
 
 #### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
 
@@ -487,7 +487,7 @@ from a composed child environment. The assertion MUST be made against the
 composed environment a launch would actually use, not against the builder's
 intent.
 
-Evidence: [2026-09-09-hold-the-refero-token-server-side](../../changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
+Evidence: [2026-09-09-hold-the-refero-token-server-side](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
 
 #### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
 
@@ -560,7 +560,7 @@ list, rather than inheriting a posture from the host or from the CLI's own
 default. The flag SHALL be one of the pins that make an invocation identical on
 every host, not something an individual call site adds on top.
 
-Evidence: [2026-09-12-let-the-build-stage-actually-build](../../changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
+Evidence: [2026-09-12-let-the-build-stage-actually-build](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
 
 A permissive posture is sound here only because the isolation boundary is
 elsewhere: the confinement, which refuses to launch rather than launching
@@ -733,7 +733,7 @@ accounting, the model a launch is pinned to, the confinement note a confined
 prompt ends with — outside any backend adapter, and adapters SHALL read them on the
 same terms as every other caller.
 
-Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
+Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
 
 #### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
 
@@ -792,7 +792,7 @@ whose only qualification is that a tool call failed without it.
 `model-access/FR-016` stands unchanged: the remedy for a path the child WRITES
 is relocation, never widening.
 
-Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](../../changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
+Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
 
 ⚠️ **A denial the child cannot read is a denial it repeats.** The child SHALL
 be told, in the invocation the platform composes, where it may write. A tool
@@ -859,7 +859,7 @@ nothing else the child left behind.**
 A transcript is the conversation itself: it is what the harness reads when it is
 asked to resume a session, and it is the only copy.
 
-Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
+Evidence: [2026-09-26-resume-the-session-the-harness-named](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
 
 A transcript is not configuration, which is what makes this carve-out narrow
 rather than a hole: it is the child's own words replayed to the child that
@@ -1056,7 +1056,7 @@ order.
 
 ### Requirement: `model-access/FR-024` — a launch names the model it runs on, and how hard it reasons
 
-Evidence: [2026-10-08-name-the-model-every-agent-runs-on](../../changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
+Evidence: [2026-10-08-name-the-model-every-agent-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
 
 Every agent CLI launch MUST name the model it runs on as a full model
 identifier, and MUST name a reasoning effort. Each MUST come from the caller

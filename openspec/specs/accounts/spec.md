@@ -19,7 +19,7 @@ Admitting members to this question MUST NOT admit anyone to any other read of
 the same records. Every read that is authorized today MUST remain authorized to
 exactly the actors it is authorized to today.
 
-Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
+Evidence: [2026-09-10-organization-settings](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 Every member of an organization is admitted equally. There is no role, and this
 requirement MUST NOT be read as establishing one.
@@ -112,7 +112,7 @@ A member of an organization SHALL be able to read the accounts behind the grants
 referencing that organization. Someone who is not a member of that organization
 SHALL learn nothing from the same request.
 
-Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
+Evidence: [2026-09-10-organization-settings](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
 
 `Lagrange.Accounts.User` is the resource authentication itself reads. Admitting
 members to this question MUST NOT admit anyone to any other read of it — not to
@@ -153,7 +153,7 @@ A signed-in session that holds no brief MUST reach the destination it reaches
 today: the organization surface when the session is bound to none, the
 workspace when it is bound to one.
 
-Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](../../changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
+Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
 
 #### Scenario: a visitor is served, not redirected {#accounts/FR-015/S1}
 - **WHEN** a request with no session reaches the root address, with or without
@@ -341,7 +341,7 @@ for the same reason: the two are halves of one identity, and a deployment that
 could configure the link but not the sender would mail working links from a
 domain it does not own.
 
-Evidence: [2026-09-16-deliver-identity-mail-through-unisender](../../changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
+Evidence: [2026-09-16-deliver-identity-mail-through-unisender](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
 
 The three senders exist because the copy differs, not because the identity does.
 Nothing in this requirement gives a sender its own address.
@@ -487,7 +487,7 @@ strategy, whether it presents itself at registration or at a later sign-in, and
 the refusal MUST say that the address is unconfirmed rather than that the
 credentials are wrong.
 
-Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 A confirmed address MUST be admitted exactly as before. The gate refuses one
 state, not everybody: an account created before this change, whose address is
@@ -564,7 +564,7 @@ deliberate, temporary decision taken by the operator on 2026-09-16: the platform
 no mail service it can rely on yet, and an account nobody can confirm is an
 account nobody can use.
 
-Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
+Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
 
 The token MUST reach the surface that submitted the registration and nothing
 else. It MUST NOT travel on `accounts/FR-018`'s announcement channel, which
@@ -630,7 +630,7 @@ consequences: one authorizes a publicly-trusted certificate, the other admits
 people into an organization. A zone whose records cannot be told apart is a
 zone whose owner cannot revoke one without guessing about the other.
 
-Evidence: [2026-09-21-join-by-a-verified-email-domain](../../changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
+Evidence: [2026-09-21-join-by-a-verified-email-domain](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
 
 The refusal MUST name the domain rather than accept the claim and ignore it. A
 claim that is stored but can never verify is a row that will be waited on.
