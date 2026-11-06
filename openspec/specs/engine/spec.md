@@ -934,7 +934,7 @@ flows that resolve to the same pipeline name SHALL fail compilation
 naming both modules.
 
 #### Scenario: a model-free flow needs no agent options {#engine/FR-562/S1}
-- **GIVEN** a flow module `Shop.ReferenceCapture` with one step whose `run` is a module and no `pipeline_name`, `conversation` or `capacity`
+- **GIVEN** a flow module whose name ends in ReferenceCapture, with one step whose `run` is a module and no `pipeline_name`, `conversation` or `capacity`
 - **WHEN** a run of it is admitted
 - **THEN** the run belongs to no thread, takes no tenant model slot, and records the pipeline `:reference_capture`
 
@@ -975,8 +975,8 @@ SHALL return the runs of one subject that the caller's scope can read,
 newest first. A run admitted without a subject SHALL behave as today.
 
 #### Scenario: a record finds its run {#engine/FR-557/S1}
-- **GIVEN** a run of `Shop.MonthClose` admitted with the subject `{Shop.Period, id}`
-- **WHEN** `Flow.runs_for({Shop.Period, id}, scope)` reads it
+- **GIVEN** a run of a month-close flow admitted with the subject of one period record
+- **WHEN** `Flow.runs_for/2` reads that subject with a scope that can read it
 - **THEN** it answers that run, and the run's step events carry the same subject
 
 #### Scenario: a subject the caller cannot read is refused {#engine/FR-557/S2}
