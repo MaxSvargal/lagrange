@@ -100,3 +100,16 @@ MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit
 ### The agent CLI's real turns (task 2.7)
 
 MEASURED 2026-11-06, Claude Code 2.1.280: `record.sh` 33 s, the CLI tier tests 27 s (20 s in `coding-loop/FR-007/S1`). Record: `2026.md`.
+
+## From the load flakes (`name-the-load-flakes-and-fix-them-at-their-causes`)
+
+Each row is a `mix gatehouse.flake` run (`testing/FR-1047`) on a machine with 14 schedulers that other lanes shared, so the 1-minute load average is given as read before and after the run.
+
+- MEASURED 2026-11-06, `packages/gatehouse/test/gatehouse/tests/durations_test.exs --repeat 20 --load 2`, load 30 to 99: 20 of 20 before the fix. After it (`GenServer.stop/1` in place of `:sys.get_state/1`, SCR-001), load 52 to 121: 20 of 20.
+- MEASURED 2026-11-06, `gatehouse_openspec` whole suite (task 3.6), load 52 to 72: alone 109 s; two copies side by side with the `:tmp_dir` fix 125 s, 1.15 times alone.
+- MEASURED 2026-11-06, `gatehouse_openspec` whole suite, two side-by-side copies of `--repeat 20 --load 1`, load 90 to 272: stopped after one run each. Both failed, neither on a `:tmp_dir` path (SCR-002: `BackgroundGateTest` FR-1033/S1 "the commit took 6374 ms", `RenumberTest` a 60 s timeout).
+- MEASURED 2026-11-06, `packages/gatehouse/test/gatehouse/heavy_run_test.exs:299` (`testing/FR-935/S5`, task 3.1) `--repeat 20 --load 2`, load 119 to 213: 19 of 20 before the fix; run 4 (seed 642454) failed "no matching message after 30000ms" in `assert_in/2`.
+- MEASURED 2026-11-06, `packages/gatehouse/test/mix/tasks/gatehouse_run_test.exs` (task 3.2) `--repeat 20 --load 2`, load 190 to 272: 20 of 20 on the base. H5 is not reproduced; the file's two gate runs already use one-step fixtures.
+- MEASURED 2026-11-06, `packages/lagrange_kernel/test/lagrange/outbox/durable_signal_test.exs` (task 2.1) `--repeat 20 --load 2`, load 118 to 272: 9 of 9 before the run was stopped to free the shared machine. The listener's `send/2` runs inside `perform_job/2` in the test process, so H1's out-of-process delivery does not occur in this file.
+- MEASURED 2026-11-06, `packages/lagrange_engine/test/lagrange/engine/flow/transition_signals_test.exs:73` (task 2.2) `--repeat 20 --load 2`, load 118 to 272: 2 of 2 before the run was stopped to free the shared machine.
+- MEASURED 2026-11-06, `packages/gatehouse/test/gatehouse/heavy_run_test.exs:319` (`testing/FR-935/S5`, task 3.1) `--repeat 20 --load 0.5` (7 load processes), load 121 to 59, 229 s: 20 of 20 after the fix, where `beam/3` waits for the child's own `booted` line before the test's clock starts. No `gatehouse-flake-load` process was left after the run.
