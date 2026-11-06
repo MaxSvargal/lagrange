@@ -118,7 +118,8 @@ defmodule Gatehouse.Tests.Recorder do
         failed: 0,
         skipped: 0,
         parts: MapSet.new(),
-        passed_parts: MapSet.new()
+        passed_parts: MapSet.new(),
+        failed_parts: MapSet.new()
       })
 
     entry =
@@ -126,6 +127,7 @@ defmodule Gatehouse.Tests.Recorder do
       |> Map.update!(outcome, &(&1 + 1))
       |> Map.update!(:parts, &MapSet.put(&1, part))
       |> Map.update!(:passed_parts, &if(outcome == :passed, do: MapSet.put(&1, part), else: &1))
+      |> Map.update!(:failed_parts, &if(outcome == :failed, do: MapSet.put(&1, part), else: &1))
 
     %{acc | files: Map.put(acc.files, file, entry)}
   end
@@ -147,6 +149,8 @@ defmodule Gatehouse.Tests.Recorder do
       tier = if "global" in entry.parts, do: :machine_global, else: :plain
       Gatehouse.Tests.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)
     end
+
+    record_failures(store, run.root, files)
 
     failed_keys =
       for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
@@ -177,6 +181,21 @@ defmodule Gatehouse.Tests.Recorder do
         "global" not in entry.parts,
         key = run.keys[file] do
       Gatehouse.Tests.Store.record_skip(store, key)
+    end
+  end
+
+  # A file part that failed gets a failure record, and a part that passed
+  # with no failure loses it (`testing/FR-1073`). By path, so a fix that
+  # changes the key still finds last run's failure.
+  defp record_failures(store, root, files) do
+    for {file, entry} <- files do
+      path = Path.relative_to(file, root)
+
+      for part <- entry.failed_parts,
+          do: Gatehouse.Tests.Store.record_failure(store, path, part)
+
+      for part <- MapSet.difference(entry.passed_parts, entry.failed_parts),
+          do: Gatehouse.Tests.Store.clear_failure(store, path, part)
     end
   end
 

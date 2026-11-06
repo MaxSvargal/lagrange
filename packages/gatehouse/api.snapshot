@@ -258,6 +258,7 @@ fun Gatehouse.Tests.Speed.report/1
 fun Gatehouse.Tests.Speed.slow_baseline/1
 fun Gatehouse.Tests.Speed.speed/2
 fun Gatehouse.Tests.Store.beside/2
+fun Gatehouse.Tests.Store.clear_failure/3
 fun Gatehouse.Tests.Store.default/1
 fun Gatehouse.Tests.Store.default/2
 fun Gatehouse.Tests.Store.durations/2
@@ -266,6 +267,7 @@ fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
 fun Gatehouse.Tests.Store.record/2
 fun Gatehouse.Tests.Store.record_duration/4
+fun Gatehouse.Tests.Store.record_failure/3
 fun Gatehouse.Tests.Store.record_skip/2
 fun Gatehouse.Tests.Store.record_test_durations/3
 fun Gatehouse.Tests.Store.skipped?/2
