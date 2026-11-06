@@ -11,6 +11,7 @@ defmodule Gatehouse.Tests.QuarantineLedger do
   alias Gatehouse.Tests.Flake
 
   @archive "openspec/changes/archive"
+  @releasable 10
   @describe_line ~r/^(\s*)describe\s+"((?:[^"\\]|\\.)*)"/
 
   @doc "Whether `owner` names a change archived under `root`."
@@ -53,7 +54,7 @@ defmodule Gatehouse.Tests.QuarantineLedger do
           do: {d["test"], d["owner"], d["expiry"]}
 
     for tag <- tags, test <- tag.tests do
-      key = Flake.key(dir, Path.join(dir, tag.file), full_name(dir, tag.file, test))
+      key = test_key(dir, tag.file, test)
       owner = Events.key(tag.owner)
       expiry = Date.to_iso8601(Date.add(tag.date, days))
 
@@ -74,6 +75,64 @@ defmodule Gatehouse.Tests.QuarantineLedger do
 
     :ok
   end
+
+  @doc """
+  Appends a `quarantine_run` event for each `{tag, test, outcome}` of a
+  quarantine-lane run of the suite `dir`, and a `quarantine_lane` `flake`
+  event for each failure; returns each test's line: owner, expiry `days`
+  after the tag, days left on `today`, flakes, passes in a row since the
+  last failure, and `releasable` after #{@releasable}. With no `root`,
+  nothing is appended and each line is the test, owner, date and outcome.
+  """
+  @spec runs(Path.t() | nil, Path.t(), [{map(), map(), String.t()}], Date.t(), pos_integer()) ::
+          [String.t()]
+  def runs(nil, _dir, runs, _today, _days),
+    do: for({tag, test, out} <- runs, do: "  #{test.name} (#{tag.owner}, #{tag.date}): #{out}")
+
+  def runs(root, dir, runs, today, days) do
+    keyed =
+      for {tag, test, outcome} <- runs, do: {tag, test, outcome, test_key(dir, tag.file, test)}
+
+    for {_tag, _test, outcome, key} <- keyed do
+      data = %{"test" => key, "outcome" => outcome}
+
+      with {:error, line} <- Events.append(root, "quarantine_run", data, source: "quarantine"),
+           do: Mix.shell().error(line)
+
+      if outcome == "failed", do: Flake.record(root, "quarantine_lane", [{key, %{}}])
+    end
+
+    events = Events.read(root, with_test: true)
+
+    for {tag, test, outcome, key} <- keyed do
+      {flakes, passes} = stats(events, key)
+      release = if passes >= @releasable, do: "  releasable", else: ""
+
+      "  #{test.name} (#{tag.owner}, #{expires(tag.date, days, today)}, #{flakes} flake(s), " <>
+        "#{passes} passes in a row): #{outcome}#{release}"
+    end
+  end
+
+  defp stats(events, key) do
+    flakes = Enum.count(events, &match?(%{"kind" => "flake", "data" => %{"test" => ^key}}, &1))
+
+    outcomes =
+      for %{"kind" => "quarantine_run", "data" => %{"test" => ^key, "outcome" => o}} <- events,
+          do: o
+
+    {flakes, outcomes |> Enum.reverse() |> Enum.take_while(&(&1 == "passed")) |> length()}
+  end
+
+  defp expires(nil, _days, _today), do: "no date"
+
+  defp expires(date, days, today) do
+    expiry = Date.add(date, days)
+    "expires #{expiry}, #{Date.diff(expiry, today)} days left"
+  end
+
+  # The test key the recorder writes for `test` of `file` in the suite `dir`.
+  defp test_key(dir, file, test),
+    do: Flake.key(dir, Path.join(dir, file), full_name(dir, file, test))
 
   # ExUnit's full name: "test", the enclosing describe's name, the test's.
   defp full_name(dir, file, test) do

@@ -188,6 +188,18 @@ state the test sets (a file the fixture test reads), never by timing.
   enclosing `describe` and the test's name. A suite with no `mix.exs`
   is keyed under the checkout root, whose name can make the key too
   long for an event; such a row is not written and the error is shown.
+- **The lane records only with the checkout root**, as the check does:
+  `mix gatehouse.quarantine` passes `root:` to `report/2`; without it the
+  lane prints the plain line and writes nothing. Each test's run is one
+  `quarantine_run` event (test key, `passed` or `failed`), and a failure
+  is also a `quarantine_lane` `flake` event, the D2 writer of that name.
+- **Passes in a row count `quarantine_run` events only**, from the last
+  `failed` one; a `flake` from another writer is counted in the flakes
+  column and does not reset the run. The lane is the place a quarantined
+  test runs, so its own outcomes are the evidence for release.
+- **The line is** `name (owner, expires <date>, <n> days left, <k>
+  flake(s), <p> passes in a row): outcome`, with `releasable` after it
+  at 10 or more; a tag with no date prints `no date`.
 
 ## Open Questions
 

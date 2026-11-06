@@ -23,7 +23,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/quarantine_test.exs:250 -- "an archived owner is refused, a new tag is recorded once and warned on"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/quarantine_ledger.ex -- record/4 appended a quarantined event on every run, ignoring the recorded set
   Caught-by: packages/gatehouse/test/gatehouse/tests/quarantine_test.exs:250 -- "an archived owner is refused, a new tag is recorded once and warned on"
-- [ ] 2.2 Write `testing/FR-1084/S2` first in the same file; red on `main`. Then make `Quarantine.report/2` append `quarantine_run` and `mix gatehouse.quarantine` print the list of design D3. Verify S2. Oracle: counting passes since the tag instead of since the last failure names a test with a failure at run 8 releasable and fails the 9-pass half.
+- [x] 2.2 Write `testing/FR-1084/S2` first in the same file; red on `main`. Then make `Quarantine.report/2` append `quarantine_run` and `mix gatehouse.quarantine` print the list of design D3. Verify S2. Oracle: counting passes since the tag instead of since the last failure names a test with a failure at run 8 releasable and fails the 9-pass half.
+  Verify: `testing/FR-1084/S2` passes: the report-only lane runs a fixture app's two quarantined tests over seeded `quarantine_run` events, names the one with 10 passes after its failure releasable and not the one with 9, and appends one run event per test; red before the change (the old line has no expiry or passes); the other `quarantine_test.exs` tests pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/quarantine_ledger.ex -- stats/2 counted every passed run since the tag instead of those after the last failure
+  Caught-by: packages/gatehouse/test/gatehouse/tests/quarantine_test.exs:286 -- "releasable after 10 passing runs since the last failure, not 9"
 
 ## 3. Rate and register
 

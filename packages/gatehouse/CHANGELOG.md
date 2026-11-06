@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.quarantine` appends a `quarantine_run` event per
+  quarantined test it runs, a `quarantine_lane` `flake` event per
+  failure, and prints each test's owner, expiry, days left, flakes and
+  passes in a row, naming it `releasable` after 10 (`testing/FR-1084`).
 - The quarantine check refuses a tag whose owner names an archived
   change, appends one `quarantined` event per new tag with its test key,
   owner and expiry, and warns on a tag whose test has no `flake` event

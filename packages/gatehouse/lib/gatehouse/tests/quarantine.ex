@@ -341,7 +341,8 @@ defmodule Gatehouse.Tests.Quarantine do
   @doc """
   The report-only lane: runs each suite's quarantined tests and prints each one with its owner,
   date and outcome; `:ok`, or `{:warned, names}` when a test failed. Options: `args:` and `env:`
-  (functions of the suite).
+  (functions of the suite); `root:` (the checkout: records each outcome and prints the ledger
+  line of `Gatehouse.Tests.QuarantineLedger.runs/5`) and `today:`.
   """
   @spec report([Path.t()], keyword()) :: :ok | {:warned, String.t()}
   def report(dirs, opts \\ []) do
@@ -362,17 +363,16 @@ defmodule Gatehouse.Tests.Quarantine do
     failed = failed_tests(output)
     IO.puts("quarantine: #{dir}, #{count(dir)} test(s), exit #{status}")
 
-    for tag <- tags, test <- tag.tests do
-      outcome =
-        if Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed"
-
-      release = if outcome == "passed", do: "  (a candidate for release)", else: ""
-      IO.puts("  #{test.name} (#{tag.owner}, #{tag.date}): #{outcome}#{release}")
-    end
+    runs = for tag <- tags, test <- tag.tests, do: {tag, test, outcome(failed, test)}
+    today = opts[:today] || Date.utc_today()
+    Enum.each(QuarantineLedger.runs(opts[:root], dir, runs, today, @max_age_days), &IO.puts/1)
 
     if failed != [], do: IO.puts(output)
     failed
   end
+
+  defp outcome(failed, test),
+    do: if(Enum.any?(failed, &String.ends_with?(&1, test.name)), do: "failed", else: "passed")
 
   defp run(dir, opts) do
     args = ["test", "--only", "quarantine" | arg(opts, :args, dir, [])]
