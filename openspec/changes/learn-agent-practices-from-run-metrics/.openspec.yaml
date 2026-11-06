@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-07
+status: draft
+level: process
+depends_on: [record-agent-work-in-one-event-shape, learn-from-each-incident, count-every-refusal-an-agent-meets, ship-the-orchestrator-skill, give-each-loop-role-a-versioned-skill, report-cost-speed-and-quality-each-week, approve-small-work-by-a-standing-rule]
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
