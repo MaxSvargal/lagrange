@@ -30,7 +30,9 @@ Starts after `lane/template-race` lands on `main`.
 
 Do this group first among the new ones.
 
-- [ ] 6.1 Make the `canary` step of `ops/lib/gates.ex` build only the products `ops/canary.exs` marks `blocking: true`, and pass printing that the rest run after the push when there is none. Done when `ops/test/canary_test.exs` grades `testing/FR-295/S4` and `S5` green; oracle: on `main` the S5 fixture's step builds every product.
+- [x] 6.1 Make the `canary` step of `ops/lib/gates.ex` build only the products `ops/canary.exs` marks `blocking: true`, and pass printing that the rest run after the push when there is none. Done when `ops/test/canary_test.exs` grades `testing/FR-295/S4` and `S5` green; oracle: on `main` the S5 fixture's step builds every product. While `.githooks/pre-push` starts no run after the push, the step still builds every product, so the products are never left unbuilt.
+  Fault-injection: ops/lib/canary.ex -- made `in_push/1` ignore the hook (`if false and after_push?(root)`), so the step builds every product
+  Caught-by: ops/test/canary_test.exs -- "with no blocking product the step builds nothing and says the products run after the push"
 - [ ] 6.2 Add `mix lagrange.canary --after-push SHA`, which waits for the remote's `main` to be `SHA` for at most ten minutes, takes a heavy-run hold, runs the non-blocking products and writes `tmp/canary/<sha>.log` and a ledger row. Start it detached from `.githooks/pre-push` after `mix gatehouse.passed` succeeds. Done when `canary_test.exs` grades `testing/FR-295/S1` to `S3`, `S6` and `testing/FR-923/S1` green against a local bare remote and fixture products; oracle: an S6 remote that never moves builds nothing.
 - [ ] 6.3 Make `mix prepush` print the last landed commit's canary line before its first step. Done when `canary_test.exs` grades `testing/FR-295/S7` green; oracle: with no canary log it prints nothing.
 

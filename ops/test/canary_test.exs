@@ -94,6 +94,8 @@ defmodule Ops.CanaryTest do
   end
   """
 
+  @hook %{".githooks/pre-push" => "nohup mix lagrange.canary --after-push \"$head\" &\n"}
+
   defp repo(dir, files) do
     for {path, text} <- files do
       File.mkdir_p!(Path.dirname(Path.join(dir, path)))
@@ -223,7 +225,8 @@ defmodule Ops.CanaryTest do
 
   @tag scenario: "testing/FR-295/S4"
   test "a blocking product that fails fails the step", %{tmp_dir: tmp} do
-    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite, blocking: true)
+    files = Map.put(@hook, "marker", "here")
+    {lagrange, commit} = lagrange(tmp, files, @failing_suite, blocking: true)
 
     assert Ops.Canary.report(lagrange, nil) ==
              {:error,
@@ -312,5 +315,30 @@ defmodule Ops.CanaryTest do
 
     assert [%{"status" => "ok", "product" => "fixture"}] =
              results |> JSON.encode!() |> JSON.decode!()
+  end
+
+  @tag scenario: "testing/FR-295/S5"
+  test "with no blocking product the step builds nothing and says the products run after the push",
+       %{tmp_dir: tmp} do
+    {lagrange, _commit} = lagrange(tmp, Map.put(@hook, "marker", "here"), @failing_suite)
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+
+    assert_received {:mix_shell, :info,
+                     ["canary: no blocking product, the rest run after the push"]}
+
+    refute File.exists?(Path.join(lagrange, "tmp/canary/fixture"))
+    assert Ops.Canary.stamp(lagrange) == ""
+  end
+
+  @tag subject: "testing/FR-295/S5"
+  test "while the pre-push hook starts no run after the push, the step builds every product",
+       %{tmp_dir: tmp} do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite)
+
+    assert {:warned, "fail fixture precommit: openspec.ash.sync, test (lagrange " <> rest} =
+             Ops.Canary.report(lagrange, nil)
+
+    assert rest == commit <> ")"
   end
 end

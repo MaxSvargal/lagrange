@@ -9,6 +9,10 @@ defmodule Ops.Canary do
   (`testing/FR-295`). A failure warns and names every failed step; a product
   that cannot be fetched is skipped (`testing/FR-923`). A product declared
   `blocking: true` fails the step instead (`testing/FR-295`).
+
+  The push gate builds only the blocking products; the rest build after the
+  push lands, started by `.githooks/pre-push`. While that hook starts no run
+  after the push, the gate builds every product as before.
   """
 
   # A path dependency's `only: :test` children are fetched only under the
@@ -27,9 +31,27 @@ defmodule Ops.Canary do
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
+  @after_push "mix lagrange.canary --after-push"
 
   @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`."
   def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
+
+  @doc """
+  The products the push gate builds: the blocking ones when `root`'s
+  `.githooks/pre-push` starts the run after the push, else every one.
+  """
+  def in_push(root) do
+    if after_push?(root),
+      do: Map.filter(products(root), fn {_product, source} -> source[:blocking] end),
+      else: products(root)
+  end
+
+  defp after_push?(root) do
+    case File.read(Path.join(root, ".githooks/pre-push")) do
+      {:ok, hook} -> String.contains?(hook, @after_push)
+      {:error, _} -> false
+    end
+  end
 
   @doc """
   One result per product, `%{product:, status: :ok | :fail | :skipped, step:,
@@ -88,23 +110,32 @@ defmodule Ops.Canary do
     with :ok <- removed(root, Path.join(root, "tmp/canary")), do: build_report(root, switch)
   end
 
-  defp build_report(root, switch) do
-    if switch == "0" do
-      Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
-      {:skipped, "LAGRANGE_CANARY=0"}
-    else
-      results = run(products(root), root, Path.join(root, "tmp/canary"))
+  defp build_report(_root, "0") do
+    Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
+    {:skipped, "LAGRANGE_CANARY=0"}
+  end
 
-      for result <- results do
-        color = if result.status == :ok, do: :green, else: :yellow
-        Mix.shell().info([color, "canary: " <> line(result)])
-      end
+  defp build_report(root, _switch) do
+    case in_push(root) do
+      products when products == %{} ->
+        Mix.shell().info("canary: no blocking product, the rest run after the push")
+        :ok
 
-      outcome(results, root)
+      products ->
+        results = run(products, root, Path.join(root, "tmp/canary"))
+        print(results)
+        outcome(results, root, base(root))
     end
   end
 
-  defp outcome(results, root) do
+  defp print(results) do
+    for result <- results do
+      color = if result.status == :ok, do: :green, else: :yellow
+      Mix.shell().info([color, "canary: " <> line(result)])
+    end
+  end
+
+  defp outcome(results, root, base) do
     blocking =
       for %{blocking: true, status: status} = result <- results,
           status != :ok,
@@ -112,7 +143,7 @@ defmodule Ops.Canary do
 
     fails = for %{status: :fail} = result <- results, do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
-    missing = if fails == [], do: [], else: missing_breaking(root)
+    missing = if fails == [], do: [], else: missing_breaking(root, base)
 
     unless missing == [],
       do: Mix.shell().info([:yellow, "canary: " <> breaking_line(missing)])
@@ -193,8 +224,8 @@ defmodule Ops.Canary do
 
   # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
   # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1044`).
-  defp missing_breaking(root) do
-    with base when is_binary(base) <- base(root),
+  defp missing_breaking(root, base) do
+    with true <- is_binary(base),
          {out, 0} <-
            System.cmd("git", ["diff", "--name-only", base, "HEAD", "--", "packages"], cd: root) do
       paths = String.split(out, "\n", trim: true)
@@ -351,13 +382,13 @@ defmodule Ops.Canary do
   end
 
   @doc """
-  The commit each product's ref resolves to, as one string for the step's
+  The commit each product the push gate builds resolves to, as one string for the step's
   ledger row; `nil` when a product's cannot be read (`testing/FR-923`).
   """
   @spec stamp(Path.t()) :: String.t() | nil
   def stamp(root) do
     resolved =
-      for {product, source} <- Enum.sort(products(root)) do
+      for {product, source} <- Enum.sort(in_push(root)) do
         {product, resolve(source, root)}
       end
 
