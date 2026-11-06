@@ -68,6 +68,11 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
     |> Map.new(fn {k, v} -> {k, if(v == false, do: nil, else: v)} end)
   end
 
+  @doc "`values/1` as plain numbers: thin and unknown figures are nil."
+  @spec numbers(map()) :: %{String.t() => number() | nil}
+  def numbers(summary),
+    do: Map.new(values(summary), fn {k, v} -> {k, if(is_number(v), do: v)} end)
+
   defp thin(true, n, _value), do: {:thin, n}
   defp thin(false, _n, value), do: value
 
@@ -115,6 +120,34 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
       | figure_lines(columns, List.last(values), report.targets)
     ] ++ trend_lines(report.labels, values) ++ table_lines(report.repos) ++ [data_line(report)]
   end
+
+  @doc "The report as one JSON-ready map, for the nightly rung."
+  @spec json(map()) :: map()
+  def json(report) do
+    now = values(List.last(report.total))
+
+    %{
+      "week" => report.week,
+      "repos" => for(r <- report.repos, do: column(r.name, List.last(r.weeks))),
+      "total" => column("total", List.last(report.total)),
+      "trends" =>
+        Map.new(Enum.zip(report.labels, report.total), fn {l, s} -> {l, numbers(s)} end),
+      "targets" =>
+        for {metric, t} <- report.targets do
+          %{
+            "metric" => metric,
+            "direction" => t.direction,
+            "target" => t.target,
+            "owner" => t.owner,
+            "status" => Atom.to_string(Targets.check(t, now[metric]))
+          }
+        end,
+      "data" => report.data
+    }
+  end
+
+  defp column(name, summary),
+    do: %{"name" => name, "landings" => summary.landings, "values" => numbers(summary)}
 
   defp figure_lines(columns, now, targets) do
     cols = Enum.map(columns, &values/1)

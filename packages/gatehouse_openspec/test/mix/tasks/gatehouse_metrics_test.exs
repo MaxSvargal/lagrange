@@ -147,5 +147,9 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
 
     for repo <- [a, b],
         do: assert([_] = Gatehouse.Events.read(repo, with_test: true, kind: "metrics_week"))
+
+    json = JSON.decode!(metrics(["--repo", a, "--repo", b, "--json"]))
+    assert %{"landings" => 10, "values" => %{"lead_time_median" => 30.0}} = json["total"]
+    assert for(r <- json["repos"], do: {r["name"], r["landings"]}) == [{"a", 6}, {"b", 4}]
   end
 end

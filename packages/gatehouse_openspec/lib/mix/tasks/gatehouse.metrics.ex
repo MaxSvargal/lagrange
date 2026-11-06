@@ -9,12 +9,13 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
   appends a `metrics_week` event to each checkout's events.
 
       mix gatehouse.metrics [--week 2026-W45] [--repo PATH]... [--base REF]
-                            [--no-ingest] [--write] [--targets PATH]
+                            [--no-ingest] [--write] [--json] [--targets PATH]
       mix gatehouse.metrics --raise METRIC VALUE --change NAME
 
   Before computing it ingests the agent sessions and compacts the events
   of each checkout unless `--no-ingest`. `--write` moves a target only to
-  a stricter value all four weeks met; `--raise` loosens one for a change.
+  a stricter value all four weeks met; `--raise` loosens one for a change;
+  `--json` prints the figures as one JSON object instead of the text.
   """
   use Mix.Task
 
@@ -27,6 +28,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     base: :string,
     ingest: :boolean,
     write: :boolean,
+    json: :boolean,
     targets: :string,
     raise: :string,
     change: :string
@@ -83,8 +85,10 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
       targets: targets
     }
 
-    shell = Mix.shell()
-    Enum.each(Report.lines(report), &shell.info/1)
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(Report.json(report))),
+      else: Enum.each(Report.lines(report), &Mix.shell().info(&1))
+
     Enum.each(computed, &record(&1, report.week))
     if opts[:write], do: write(path, targets, total)
   end
@@ -129,8 +133,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
 
     data =
       summary
-      |> Report.values()
-      |> Map.new(fn {k, v} -> {k, if(is_number(v), do: v)} end)
+      |> Report.numbers()
       |> Map.merge(%{
         "week" => week,
         "landings" => summary.landings,

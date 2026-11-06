@@ -58,7 +58,8 @@
   trends, the tables, and a data-quality line; it exits 0 on a missed
   target, reports several `--repo` checkouts with a total, and appends
   a `metrics_week` event to each. `--write` only tightens a target;
-  `--raise` loosens one for a named change.
+  `--raise` loosens one for a named change; `--json` prints the figures
+  as one object for the nightly rung.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

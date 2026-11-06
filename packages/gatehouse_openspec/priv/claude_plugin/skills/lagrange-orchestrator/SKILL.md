@@ -186,6 +186,15 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
 In lane mode you apply the same numbers yourself
 (`references/playbooks.md`, "Pacing lanes").
 
+## Weekly report
+
+Once each ISO week closes, run `mix gatehouse.metrics`, with `--repo`
+for each checkout you drive. Name every `MISSED` target in the plan the
+same day with the lane or the person item that answers it; no target
+stays missed without one. Never edit a target by hand: `--write`
+tightens targets, and loosening one takes a change
+(`--raise METRIC VALUE --change NAME`).
+
 ## Never
 
 - Push, or deploy to production, unless the operator asks for that act

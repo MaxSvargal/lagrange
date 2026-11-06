@@ -279,6 +279,10 @@ artifacts left a choice:
   `ops/baselines/metrics.tsv` under the root. `--raise` sets the value
   it is given for the named change, and refuses a metric with no row.
 
+- **Skill version.** The shipped skills carry no version field; they
+  ship with `gatehouse_openspec`, so its CHANGELOG entry records the
+  orchestrator's weekly step.
+
 ## Open Questions
 
 None.
