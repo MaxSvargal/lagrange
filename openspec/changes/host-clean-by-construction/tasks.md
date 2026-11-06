@@ -25,6 +25,9 @@
 ## 4. The deploy reads its logs
 
 - [x] 4.1 Read the journal after `host.status` in `mix host.deploy` and exit 3 on unaccepted lines; verify `deployment/FR-221/S1`–`S3` against a recorded journal fixture; oracle: the fixture with the latin1 line exits 3.
+  Verify: `cd packages/lagrange_host && mix test test/host_deploy_logs_test.exs` 4 of 4; S1 at :55 exits 3 on `fixtures/journal/locale_warning.jsonl`, S2 at :70 prints the window, S3 at :80 counts the accepted line.
+  Fault-injection: packages/lagrange_host/lib/mix/tasks/host.deploy.ex -- logs/4 reports an unaccepted line as "warn" instead of "fail"
+  Caught-by: packages/lagrange_host/test/host_deploy_logs_test.exs:55 -- "a warning after the cutover exits 3, naming the line and its unit"
 - [x] 4.2 Load `ops/host_accepted_logs.tsv` and refuse a row without a reason; verify `deployment/FR-221/S4`.
 - [ ] 4.3 Add the release query that answers the stranded counts and the firing alerts, and read it at the end of the window in `mix host.deploy`; verify `deployment/FR-223/S1` to `S4` against a stub release answer; oracle: on `main` the S1 fixture exits 0.
   Open: needs a host-side verb that rpcs into the serving slot, which only the host can prove.
