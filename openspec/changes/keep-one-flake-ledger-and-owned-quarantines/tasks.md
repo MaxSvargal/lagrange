@@ -6,7 +6,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_events_test.exs:87 -- "a flip under one key"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake.ex -- record/3 ended with System.halt(0), so the failing run exited 0
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_events_test.exs:87 -- "a flip under one key"
-- [ ] 1.2 Write `testing/FR-1083/S2` first in `packages/gatehouse/test/gatehouse/tests/repeat_test.exs`; red on `main`. Then make `Gatehouse.Tests.Repeat` append the `seed_repeat` event before it raises. Verify S2 and the existing repeat tests. Oracle: a writer placed after the raise never runs and fails S2.
+- [x] 1.2 Write `testing/FR-1083/S2` first in `packages/gatehouse/test/gatehouse/tests/repeat_test.exs`; red on `main`. Then make `Gatehouse.Tests.Repeat` append the `seed_repeat` event before it raises. Verify S2 and the existing repeat tests. Oracle: a writer placed after the raise never runs and fails S2.
+  Verify: `testing/FR-1083/S2` passes with a stand-in `mix` failing two of four seeded runs; red before the writer (the step raised, no `flake` event); the other `repeat_test.exs` tests and `repeat_pool_test.exs` pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/repeat.ex -- packages/4 wrote the seed_repeat events after Mix.raise in the failing branch
+  Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_test.exs:85 -- "the seed-repeat"
 - [ ] 1.3 Write `testing/FR-1083/S3` first in `packages/gatehouse/test/gatehouse/step_flake_test.exs`; red on `main`. Then add `step_flake` to `Gatehouse.Gates` by design D2, reading the previous `gate_run` event of the same gate and tree. Verify S3 and the existing `gates_test.exs`. Oracle: a writer that compares only the gate and step, not the tree hash, writes a `step_flake` in S3's second half, where a tracked file changed, and fails it.
 
 ## 2. Owned quarantines

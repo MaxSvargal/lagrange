@@ -11,7 +11,7 @@ defmodule Gatehouse.Tests.Repeat do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.Tests.{Affected, Closure, Lanes, Store, SuiteChecks}
+  alias Gatehouse.Tests.{Affected, Closure, Flake, Lanes, Store, SuiteChecks}
 
   @batch 100
 
@@ -44,6 +44,7 @@ defmodule Gatehouse.Tests.Repeat do
               mix: Keyword.get(opts, :mix, "mix")
             )
 
+          record_seeded(Path.join(root, dir), results, SuiteChecks.differing(results))
           package_reports(dir, runs, results)
         end,
         timeout: :infinity,
@@ -212,6 +213,7 @@ defmodule Gatehouse.Tests.Repeat do
           do: "  #{app}: #{test} fails under every seed, --seed #{seed} among them"
 
     %{seeded: seeded, load: load} = SuiteChecks.settle(dir, results, env: opts[:settle_env])
+    record_seeded(dir, results, seeded)
 
     for entry <- load, do: Mix.shell().info(SuiteChecks.load_line(entry))
 
@@ -228,6 +230,23 @@ defmodule Gatehouse.Tests.Repeat do
     end
 
     reports
+  end
+
+  # One `seed_repeat` flake per test of the app at `dir` whose outcome
+  # followed the seed, with the seeds it failed under and the seeds run
+  # (`testing/FR-1083`, design D2); written before the step fails.
+  defp record_seeded(_dir, _results, []), do: :ok
+
+  defp record_seeded(dir, results, differing) do
+    flakes =
+      for %{test: test, file: file} <- differing, is_binary(file) do
+        failed = Enum.count(results, fn {_seed, f} -> Enum.any?(f, &(&1.test == test)) end)
+        name = String.replace(test, ~r/ \([\w.]+\)\z/, "")
+
+        {Flake.key(dir, file, name), %{"seeds_failed" => failed, "seeds_run" => length(results)}}
+      end
+
+    Flake.record(dir, "seed_repeat", flakes)
   end
 
   defp starved(nil), do: ""

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The seed-repeat appends a `seed_repeat` `flake` event for each test
+  whose outcome follows the seed, with the seeds it failed under and the
+  seeds run, before the step fails (`testing/FR-1083`).
 - `Gatehouse.Tests.Recorder` appends a `recorder` `flake` event for each
   test that fails in a file whose closure key has a recorded pass, keyed
   by the test key of `Gatehouse.Tests.Flake.key/3`, without changing the

@@ -144,6 +144,17 @@ state the test sets (a file the fixture test reads), never by timing.
   tests a failed `setup_all` invalidates, so each failing test of a
   flipped file is one event. Writing never raises: an unwritten event is
   printed to standard error and the run's outcome stands.
+- **`seed_repeat` data is `seeds_failed` and `seeds_run`**, counted
+  over the seeded runs that ran a test. The package repeat writes one
+  event per test `SuiteChecks.differing/1` finds; the product repeat
+  writes one per test that still fails alone under its seed after
+  `SuiteChecks.settle/3`, since a test that passes alone is
+  load-sensitive and belongs to the `load` writer, not this one.
+- **S2's fixture fails in the odd-numbered seeded runs** (by
+  `MIX_TEST_PARTITION`) through a stand-in `mix`, because the seeds are
+  drawn at random; this fixes the count at 2 of 4 without a test-only
+  seed option in the library. The test runs sync, as the pool test
+  does, since it replaces the node's lane slot pool.
 
 ## Open Questions
 
