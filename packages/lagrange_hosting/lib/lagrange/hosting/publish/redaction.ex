@@ -35,8 +35,8 @@ defmodule Lagrange.Hosting.Publish.Redaction do
   files may also diverge under the same version number; nothing here acts on it.
   """
 
-  alias Lagrange.Hosting.Publish.MigrationClassifier
-  alias Lagrange.Hosting.Publish.MigrationClassifier.Operation
+  alias Lagrange.Platform.MigrationClassifier
+  alias Lagrange.Platform.MigrationClassifier.Operation
 
   @doc """
   The copy of `source` that may be applied, and everything withheld from it.

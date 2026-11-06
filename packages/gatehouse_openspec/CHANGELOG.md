@@ -44,6 +44,14 @@
   refusal in the friction ledger (`verification/FR-1106`).
   `lagrange-orchestrator` 0.1.1 runs `mix gatehouse.report --friction` at
   the start of a session and names the top five causes in its plan.
+- New checks `Gatehouse.OpenSpec.ChangeFiles` (`verification/FR-1070`) and
+  `Gatehouse.OpenSpec.Consumers` (`verification/FR-058`), and new tasks
+  `gatehouse.openspec.ash_sync` (`verification/FR-074`, `FR-1069`),
+  `.evidence` (`FR-1071`), `.hygiene` (`FR-1072`), `.archive_ready`
+  (`FR-1073`) and `.scenario_skeleton` (`testing/FR-018`), with the
+  settings `consumer_roots:`, `change_files:`, `ash_sync:` and
+  `archive_ready:` (change
+  `move-the-openspec-process-tasks-into-gatehouse-openspec`).
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

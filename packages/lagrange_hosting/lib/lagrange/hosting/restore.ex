@@ -11,7 +11,7 @@ defmodule Lagrange.Hosting.Restore do
   require Logger
 
   alias Lagrange.Hosting.Attachments
-  alias Lagrange.Hosting.Publish.MigrationClassifier
+  alias Lagrange.Platform.MigrationClassifier
   alias Lagrange.Storage.Filesystem
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session

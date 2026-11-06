@@ -1,0 +1,169 @@
+defmodule Mix.Tasks.Lagrange.Migrations.Check do
+  use Boundary, classify_to: Lagrange.Platform.MigrationClassifier
+  @shortdoc "Fails on a migration the serving release would not survive"
+
+  @moduledoc """
+  Classifies each migration added since a base with
+  `Lagrange.Platform.MigrationClassifier` (`deployment/FR-235`,
+  `deployment/FR-072`). A drop, a rename, a type change or an operation it
+  cannot read fails unless the migration declares `@contraction true`; so
+  does an index created without `concurrently: true` on a table the
+  migration did not create. A contraction that raises on the data it finds
+  names its move, `@moves [Module]` (`deployment/FR-090`).
+
+      mix lagrange.migrations.check
+      mix lagrange.migrations.check --base origin/main --paths 'packages/*/priv/repo/migrations'
+      mix lagrange.migrations.check priv/repo/migrations/20261025000000_x.exs
+
+  `--base` defaults to the merge base of `main` and `HEAD`. `--paths`, which
+  may repeat and may hold a glob, names the migration directories; by
+  default they are `priv/repo/migrations` of each app of the Mix project.
+  Paths given as arguments are checked whether or not they are new.
+  """
+  @moduledoc tier: :public
+
+  use Mix.Task
+
+  alias Lagrange.Platform.MigrationClassifier
+
+  @switches [base: :string, paths: :keep]
+  @migration ~r/\A\d+_[^\/]+\.exs\z/
+  @contraction ~r/^\s*@contraction\s+true\b/m
+
+  @impl Mix.Task
+  def run(argv) do
+    {opts, files} = OptionParser.parse!(argv, strict: @switches)
+
+    paths =
+      if files == [],
+        do: added(opts[:base] || merge_base(), dirs(Keyword.get_values(opts, :paths))),
+        else: files
+
+    failures =
+      for path <- paths,
+          {:ok, source} <- [File.read(path)],
+          finding <- findings(source),
+          do: "  #{path}: #{finding}"
+
+    if failures != [] do
+      Mix.raise("""
+      lagrange.migrations.check: the serving release would not survive these migrations
+      #{Enum.join(failures, "\n")}
+      Ship a removal or rename as expand then contract; mark the contracting
+      migration `@contraction true` once no serving release reads what it removes.
+      """)
+    end
+
+    Mix.shell().info("lagrange.migrations.check: #{length(paths)} migration(s) checked")
+  end
+
+  # What in a migration's source the serving release would not survive, one line each.
+  @doc false
+  @spec findings(String.t()) :: [String.t()]
+  def findings(source) do
+    if Regex.match?(@contraction, source), do: unnamed_move(source), else: unmarked(source)
+  end
+
+  defp dirs([]) do
+    apps = Mix.Project.apps_paths() || %{Mix.Project.config()[:app] => "."}
+    for {_app, path} <- apps, do: Path.join(path, "priv/repo/migrations")
+  end
+
+  defp dirs(globs), do: Enum.flat_map(globs, &Path.wildcard/1)
+
+  defp merge_base do
+    case System.cmd("git", ["merge-base", "main", "HEAD"], stderr_to_stdout: true) do
+      {sha, 0} -> String.trim(sha)
+      _no_main -> "HEAD"
+    end
+  end
+
+  # Migrations under `dirs` that `base` lacks: added in a commit since it, staged,
+  # or untracked. Paths are relative to the current directory.
+  defp added(_base, []), do: []
+
+  defp added(base, dirs) do
+    {diff, 0} =
+      System.cmd(
+        "git",
+        ["diff", "--relative", "--name-only", "--diff-filter=A", base, "--"] ++ dirs
+      )
+
+    {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard", "--"] ++ dirs)
+
+    for path <- String.split(diff <> "\n" <> new, "\n", trim: true),
+        Regex.match?(@migration, Path.basename(path)),
+        uniq: true,
+        do: path
+  end
+
+  defp unnamed_move(source) do
+    with {:ok, ast} <- Code.string_to_quoted(source),
+         nodes = ast |> Macro.prewalker() |> Enum.to_list(),
+         true <- Enum.any?(nodes, &match?({:raise, _, [_ | _]}, &1)),
+         false <- Enum.any?(nodes, &names_a_move?/1) do
+      ["guarded contraction names no move: add @moves [Module]"]
+    else
+      _unguarded_or_named -> []
+    end
+  end
+
+  defp names_a_move?({:@, _, [{:moves, _, [names]}]}) when is_list(names),
+    do: Enum.any?(names, &match?({:__aliases__, _, _}, &1))
+
+  defp names_a_move?(_node), do: false
+
+  defp unmarked(source) do
+    case MigrationClassifier.analyze(source) do
+      {:error, {:unreadable, reason}} ->
+        ["unreadable: #{reason}"]
+
+      {:ok, entries} ->
+        created = for entry <- entries, table = created_table(entry.node), do: table
+
+        Enum.flat_map(entries, fn
+          %{category: :additive} = entry ->
+            if blocking_index?(entry, created),
+              do: [
+                "index without `concurrently: true` on an existing table: `#{entry.statement}`"
+              ],
+              else: []
+
+          entry ->
+            ["#{entry.category}: `#{entry.statement}`"]
+        end)
+    end
+  end
+
+  defp created_table({create, _, [subject | _]})
+       when create in [:create, :create_if_not_exists] do
+    case unwrap(subject) do
+      {:table, _, [table | _]} -> literal(table)
+      _other -> nil
+    end
+  end
+
+  defp created_table(_node), do: nil
+
+  defp blocking_index?(%{node: {:create, _, [subject | _]}, statement: statement}, created) do
+    case unwrap(subject) do
+      {index, _, [table | _]} when index in [:index, :unique_index] ->
+        literal(table) not in created and not (statement =~ ~r/concurrently:\s*true/)
+
+      _other ->
+        false
+    end
+  end
+
+  defp blocking_index?(%{node: {:execute, _, _}, statement: statement}, _created),
+    do: statement =~ ~r/CREATE\s+(UNIQUE\s+)?INDEX/i and not (statement =~ ~r/CONCURRENTLY/i)
+
+  defp blocking_index?(_entry, _created), do: false
+
+  defp unwrap({:if_not_exists, _, [subject | _]}), do: subject
+  defp unwrap(subject), do: subject
+
+  defp literal({:__block__, _, [value]}), do: to_string(value)
+  defp literal(value) when is_atom(value) or is_binary(value), do: to_string(value)
+  defp literal(_other), do: nil
+end

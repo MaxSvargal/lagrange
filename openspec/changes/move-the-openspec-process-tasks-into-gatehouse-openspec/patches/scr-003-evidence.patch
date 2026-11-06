@@ -1,0 +1,329 @@
+--- a/openspec/specs/accounts/spec.md
++++ b/openspec/specs/accounts/spec.md
+@@ -19,7 +19,7 @@
+ the same records. Every read that is authorized today MUST remain authorized to
+ exactly the actors it is authorized to today.
+ 
+-Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
++Evidence: [2026-09-10-organization-settings](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
+ 
+ Every member of an organization is admitted equally. There is no role, and this
+ requirement MUST NOT be read as establishing one.
+@@ -112,7 +112,7 @@
+ referencing that organization. Someone who is not a member of that organization
+ SHALL learn nothing from the same request.
+ 
+-Evidence: [2026-09-10-organization-settings](../../changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
++Evidence: [2026-09-10-organization-settings](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-10-organization-settings/specs/accounts/spec.md).
+ 
+ `Lagrange.Accounts.User` is the resource authentication itself reads. Admitting
+ members to this question MUST NOT admit anyone to any other read of it — not to
+@@ -153,7 +153,7 @@
+ today: the organization surface when the session is bound to none, the
+ workspace when it is bound to one.
+ 
+-Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](../../changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
++Evidence: [2026-09-15-let-a-visitor-type-before-signing-in](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-15-let-a-visitor-type-before-signing-in/specs/accounts/spec.md).
+ 
+ #### Scenario: a visitor is served, not redirected {#accounts/FR-015/S1}
+ - **WHEN** a request with no session reaches the root address, with or without
+@@ -341,7 +341,7 @@
+ could configure the link but not the sender would mail working links from a
+ domain it does not own.
+ 
+-Evidence: [2026-09-16-deliver-identity-mail-through-unisender](../../changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
++Evidence: [2026-09-16-deliver-identity-mail-through-unisender](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-deliver-identity-mail-through-unisender/specs/accounts/spec.md).
+ 
+ The three senders exist because the copy differs, not because the identity does.
+ Nothing in this requirement gives a sender its own address.
+@@ -487,7 +487,7 @@
+ the refusal MUST say that the address is unconfirmed rather than that the
+ credentials are wrong.
+ 
+-Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
++Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
+ 
+ A confirmed address MUST be admitted exactly as before. The gate refuses one
+ state, not everybody: an account created before this change, whose address is
+@@ -564,7 +564,7 @@
+ no mail service it can rely on yet, and an account nobody can confirm is an
+ account nobody can use.
+ 
+-Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](../../changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
++Evidence: [2026-09-16-morph-the-front-door-composer-into-identity](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-16-morph-the-front-door-composer-into-identity/specs/accounts/spec.md).
+ 
+ The token MUST reach the surface that submitted the registration and nothing
+ else. It MUST NOT travel on `accounts/FR-018`'s announcement channel, which
+@@ -630,7 +630,7 @@
+ people into an organization. A zone whose records cannot be told apart is a
+ zone whose owner cannot revoke one without guessing about the other.
+ 
+-Evidence: [2026-09-21-join-by-a-verified-email-domain](../../changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
++Evidence: [2026-09-21-join-by-a-verified-email-domain](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
+ 
+ The refusal MUST name the domain rather than accept the claim and ignore it. A
+ claim that is stored but can never verify is a row that will be waited on.
+--- a/openspec/specs/assets/spec.md
++++ b/openspec/specs/assets/spec.md
+@@ -23,7 +23,7 @@
+ :tenant_ref}}`, for the same reason: the value is attacker-controlled and the
+ error is read by an operator.
+ 
+-Evidence: [2026-10-20-name-the-platform-contexts](../../changes/archive/2026-10-20-name-the-platform-contexts/specs/assets/spec.md).
++Evidence: [2026-10-20-name-the-platform-contexts](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-name-the-platform-contexts/specs/assets/spec.md).
+ 
+ #### Scenario: a key is confined to its tenant {#assets/FR-001/S1}
+ - **WHEN** an asset's storage location is derived
+@@ -46,7 +46,7 @@
+ script-bearing document; the change records the reasoning, and the refusal is a
+ named outcome a person sees rather than a silent drop.
+ 
+-Evidence: [2026-09-01-store-project-assets](../../changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
++Evidence: [2026-09-01-store-project-assets](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
+ 
+ #### Scenario: the name does not decide {#assets/FR-002/S1}
+ - **WHEN** a file whose bytes are an accepted image arrives under a name and
+@@ -145,7 +145,7 @@
+ behaves two different ways depending on timing, which is worse than not
+ having the files at all.
+ 
+-Evidence: [2026-09-12-attach-files-to-a-brief](../../changes/archive/2026-09-12-attach-files-to-a-brief/specs/assets/spec.md).
++Evidence: [2026-09-12-attach-files-to-a-brief](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-12-attach-files-to-a-brief/specs/assets/spec.md).
+ 
+ #### Scenario: another tenant's asset is refused {#assets/FR-005/S1}
+ - **WHEN** a reader requests the bytes of an asset belonging to a tenant other
+@@ -229,7 +229,7 @@
+ - carry no ambient authority — a response body that a reader's browser executes
+   MUST NOT be able to act as the signed-in person.
+ 
+-Evidence: [2026-09-01-store-project-assets](../../changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
++Evidence: [2026-09-01-store-project-assets](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-01-store-project-assets/specs/assets/spec.md).
+ 
+ #### Scenario: the derived type is what is declared {#assets/FR-008/S1}
+ - **WHEN** an asset is served whose filename claims a different type from its
+--- a/openspec/specs/deployment/spec.md
++++ b/openspec/specs/deployment/spec.md
+@@ -22,7 +22,7 @@
+ the first, and the disagreement is invisible until the artifact refuses to start
+ on the target.
+ 
+-Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
++Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
+ 
+ #### Scenario: no second statement of a pinned version exists {#deployment/FR-004/S1}
+ 
+@@ -48,7 +48,7 @@
+ positioned to catch that, because it is the only one that knows what it just
+ tried to do.
+ 
+-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
++Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+ 
+ #### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
+ 
+@@ -78,7 +78,7 @@
+ in `config/runtime.exs`, and a required one MUST make the node refuse to boot
+ when absent rather than fall back to a default.
+ 
+-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
++Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+ 
+ | Key | Site | Baked value |
+ |---|---|---|
+@@ -142,7 +142,7 @@
+ order an operator types commands. Stopping, starting or restarting a platform
+ release during a deploy MUST NOT stop or restart the edge.
+ 
+-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
++Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+ 
+ The gate is `LagrangeWeb.InternalEndpoint`, bound to a loopback address by
+ `config/config.exs`, with `LagrangeWeb.InternalEndpoint.Guard` refusing to boot on
+@@ -264,7 +264,7 @@
+ MUST be in place *before* the egress graders run, and those graders' passing
+ after it is the evidence that it did not break confinement.
+ 
+-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
++Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+ 
+ #### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
+ 
+@@ -290,7 +290,7 @@
+ evidence is the sentence `ExSandbox.Hardening.tier/0` produces, which is
+ recorded into each sandbox's own state.
+ 
+-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
++Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+ 
+ #### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
+ 
+@@ -368,8 +368,6 @@
+ slice's share MUST be derived in the same budget, and provisioning MUST NOT
+ lower a running slice's limits below what its sandboxes use.
+ 
+-Evidence: .
+-
+ #### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
+ 
+ - **WHEN** a process outside the platform's unit allocates until the host is out
+@@ -544,7 +542,7 @@
+ A pipeline that tests one tree and builds another is not a gate, it is two
+ unrelated jobs that happen to run in order.
+ 
+-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
++Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+ 
+ #### Scenario: the running node names the commit that was tested {#deployment/FR-020/S1}
+ 
+@@ -580,7 +578,7 @@
+ production host's secrets are not reachable from where it runs, and this is a
+ property to be tested rather than arranged and believed.
+ 
+-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
++Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+ 
+ #### Scenario: pipeline code cannot read the platform's secrets {#deployment/FR-021/S1}
+ 
+@@ -655,7 +653,7 @@
+ The pipeline MUST read Elixir, OTP and Node versions from the repository's
+ single pin, and MUST NOT restate any of them.
+ 
+-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
++Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+ 
+ #### Scenario: changing the pin changes what the pipeline builds under {#deployment/FR-024/S1}
+ 
+@@ -676,7 +674,7 @@
+ proof, and without the second half the first half is an outage with a green
+ checkmark above it.
+ 
+-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
++Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+ 
+ #### Scenario: a release that does not answer is rolled back {#deployment/FR-026/S1}
+ 
+--- a/openspec/specs/metering/spec.md
++++ b/openspec/specs/metering/spec.md
+@@ -138,7 +138,7 @@
+ to `:platform_supplied`. A caller MUST NOT be able to declare its own: billing that the
+ caller can assert is billing the platform cannot audit.
+ 
+-Evidence: [2026-09-17-remediate-architecture-review](../../changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
++Evidence: [2026-09-17-remediate-architecture-review](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
+ 
+ #### Scenario: an unestablished funder is a gap, not a default {#metering/FR-003/S1}
+ 
+@@ -181,7 +181,7 @@
+ A refused call SHALL still answer its caller with a refusal the caller can
+ act on. It SHALL NOT raise into the person's request.
+ 
+-Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](../../changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
++Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
+ 
+ #### Scenario: a design variant refused before launch leaves no gap {#metering/FR-022/S1}
+ 
+@@ -392,7 +392,7 @@
+ 
+ A funder that neither observation establishes remains an accounting gap and is never defaulted (`metering/FR-003`).
+ 
+-Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](../../changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
++Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
+ 
+ #### Scenario: a run on the platform's OAuth token is platform spend {#metering/FR-030/S1}
+ 
+--- a/openspec/specs/model-access/spec.md
++++ b/openspec/specs/model-access/spec.md
+@@ -345,7 +345,7 @@
+ The platform SHALL pin both bounds into the child's environment rather than ask
+ for restraint in a prompt.
+ 
+-Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
++Evidence: [2026-09-02-capture-the-whole-cli-stream](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
+ 
+ #### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
+ 
+@@ -450,7 +450,7 @@
+ points — outside the profile — and the shell tool fails on every call while the
+ invocation itself launches, authenticates and streams normally.
+ 
+-Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
++Evidence: [2026-09-02-relocate-the-cli-scratch-paths](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
+ 
+ #### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
+ 
+@@ -487,7 +487,7 @@
+ composed environment a launch would actually use, not against the builder's
+ intent.
+ 
+-Evidence: [2026-09-09-hold-the-refero-token-server-side](../../changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
++Evidence: [2026-09-09-hold-the-refero-token-server-side](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
+ 
+ #### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
+ 
+@@ -560,7 +560,7 @@
+ default. The flag SHALL be one of the pins that make an invocation identical on
+ every host, not something an individual call site adds on top.
+ 
+-Evidence: [2026-09-12-let-the-build-stage-actually-build](../../changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
++Evidence: [2026-09-12-let-the-build-stage-actually-build](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
+ 
+ A permissive posture is sound here only because the isolation boundary is
+ elsewhere: the confinement, which refuses to launch rather than launching
+@@ -733,7 +733,7 @@
+ prompt ends with — outside any backend adapter, and adapters SHALL read them on the
+ same terms as every other caller.
+ 
+-Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
++Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
+ 
+ #### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
+ 
+@@ -792,7 +792,7 @@
+ `model-access/FR-016` stands unchanged: the remedy for a path the child WRITES
+ is relocation, never widening.
+ 
+-Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](../../changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
++Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
+ 
+ ⚠️ **A denial the child cannot read is a denial it repeats.** The child SHALL
+ be told, in the invocation the platform composes, where it may write. A tool
+@@ -859,7 +859,7 @@
+ A transcript is the conversation itself: it is what the harness reads when it is
+ asked to resume a session, and it is the only copy.
+ 
+-Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
++Evidence: [2026-09-26-resume-the-session-the-harness-named](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
+ 
+ A transcript is not configuration, which is what makes this carve-out narrow
+ rather than a hole: it is the child's own words replayed to the child that
+@@ -1056,7 +1056,7 @@
+ 
+ ### Requirement: `model-access/FR-024` — a launch names the model it runs on, and how hard it reasons
+ 
+-Evidence: [2026-10-08-name-the-model-every-agent-runs-on](../../changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
++Evidence: [2026-10-08-name-the-model-every-agent-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
+ 
+ Every agent CLI launch MUST name the model it runs on as a full model
+ identifier, and MUST name a reasoning effort. Each MUST come from the caller
+--- a/openspec/specs/bytes.ceiling
++++ b/openspec/specs/bytes.ceiling
+@@ -1,16 +1,16 @@
+ # Bytes per living spec; mix gatehouse.openspec.bytes reports a spec over its row or with none.
+ # `mix gatehouse.openspec.bytes --write` lowers rows; `--reset` sets each to its size, rounded up.
+-openspec/specs/accounts/spec.md 89000
++openspec/specs/accounts/spec.md 90000
+ openspec/specs/admin-console/spec.md 51000
+ openspec/specs/agents/spec.md 2000
+ openspec/specs/assets/spec.md 31000
+ openspec/specs/billing/spec.md 30000
+-openspec/specs/deployment/spec.md 95000
++openspec/specs/deployment/spec.md 96000
+ openspec/specs/engine/spec.md 54000
+ openspec/specs/hosting-routing/spec.md 14000
+ openspec/specs/hosting/spec.md 18000
+ openspec/specs/metering/spec.md 33000
+-openspec/specs/model-access/spec.md 95000
++openspec/specs/model-access/spec.md 96000
+ openspec/specs/observability/spec.md 14000
+ openspec/specs/operators/spec.md 34000
+ openspec/specs/platform/spec.md 121000

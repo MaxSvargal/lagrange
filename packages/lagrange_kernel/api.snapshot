@@ -258,6 +258,9 @@ fun Lagrange.Outbox.recorded?/3
 fun Lagrange.Platform.Drain.begin/0
 fun Lagrange.Platform.Drain.child_spec/1
 fun Lagrange.Platform.Drain.start_link/1
+fun Lagrange.Platform.MigrationClassifier.analyze/1
+fun Lagrange.Platform.MigrationClassifier.classify/1
+fun Lagrange.Platform.MigrationClassifier.version_from_path/1
 fun Lagrange.Platform.Release.Database.own/2
 fun Lagrange.Platform.Release.Database.revoke_public/1
 fun Lagrange.Platform.Release.Database.role/3
@@ -403,6 +406,7 @@ module Lagrange.Outbox.Listener
 module Lagrange.Outbox.Run
 module Lagrange.Platform
 module Lagrange.Platform.Drain
+module Lagrange.Platform.MigrationClassifier
 module Lagrange.Platform.Release
 module Lagrange.Platform.Release.Database
 module Lagrange.Platform.Repo
@@ -431,9 +435,11 @@ module Mix.Tasks.Lagrange.Doctor
 module Mix.Tasks.Lagrange.Gen.Extension
 module Mix.Tasks.Lagrange.Host.Playbook
 module Mix.Tasks.Lagrange.Migrate
+module Mix.Tasks.Lagrange.Migrations.Check
 module Mix.Tasks.Lagrange.Rls
 task lagrange.doctor
 task lagrange.gen.extension
 task lagrange.host.playbook
 task lagrange.migrate
+task lagrange.migrations.check
 task lagrange.rls

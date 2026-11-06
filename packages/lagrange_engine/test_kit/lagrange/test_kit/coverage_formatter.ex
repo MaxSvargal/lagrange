@@ -46,7 +46,7 @@ if Mix.env() == :test do
 
     defp configured do
       "LAGRANGE_ENGINE_TEST_COVERAGE"
-      |> System.get_env("")
+      |> Lagrange.Env.get("")
       |> String.split(",", trim: true)
       |> Enum.map(&Module.concat([&1]))
     end

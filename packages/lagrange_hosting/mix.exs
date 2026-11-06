@@ -54,7 +54,8 @@ defmodule LagrangeHosting.MixProject do
 
   defp given(_env), do: []
 
-  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/fakes", "test/support"]
+  defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp lockfile do

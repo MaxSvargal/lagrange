@@ -133,6 +133,16 @@ defmodule Ops.Gates do
           {:edit,
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
+      spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
+        fix:
+          {:edit,
+           "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
+      ),
+      spec_check("consumers", Gatehouse.OpenSpec.Consumers,
+        fix:
+          {:edit,
+           "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
+      ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
@@ -197,10 +207,25 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      ash_sync(),
+      %Step{
+        name: "evidence",
+        checks:
+          "no dated paragraph waits to move into its archived delta, and each `Evidence:` line links one that resolves (`verification/FR-1071`)",
+        run: task("gatehouse.openspec.evidence", ["--check"]),
+        fix:
+          {:edit,
+           "each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph"}
+      },
       %Step{
         name: "gates.check",
         run: task("gates.check"),
         fix: {:run, "mix gates.check --write"}
+      },
+      %Step{
+        name: "tier table",
+        run: task("lagrange_test_kit.tier_table"),
+        fix: {:run, "mix lagrange_test_kit.tier_table --write"}
       },
       %Step{
         name: "docs.rules",
@@ -250,6 +275,17 @@ defmodule Ops.Gates do
               {:warned, text}
           end
         end
+    }
+  end
+
+  # The grader of `verification/FR-1069/S3`: Lagrange's own domains load
+  # only in this workspace, so no package test can run the check.
+  defp ash_sync do
+    %Step{
+      name: "ash sync",
+      checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
+      fix: {:run, "mix gatehouse.openspec.ash_sync"},
+      run: task("gatehouse.openspec.ash_sync", ["--check"])
     }
   end
 
@@ -483,6 +519,31 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}
+      ),
+      step(
+        "migrations.check",
+        "a new package migration the serving release would not survive fails (`deployment/FR-072`, `deployment/FR-235`)",
+        command: "lagrange.migrations.check --paths 'packages/*/priv/repo/migrations'",
+        paths: [
+          "packages/*/priv/repo/migrations/**",
+          "packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex",
+          "packages/lagrange_kernel/lib/lagrange/platform_migration_classifier.ex"
+        ],
+        run: task("lagrange.migrations.check", ["--paths", "packages/*/priv/repo/migrations"]),
+        fix:
+          {:edit,
+           "each migration above: ship it as expand then contract, or mark it `@contraction true` with its `@moves`"}
+      ),
+      step(
+        "check_comments",
+        "a comment in a base template speaks to the application's editor (`platform/FR-217`)",
+        command: "lagrange_gen.check_comments",
+        paths: [
+          "packages/lagrange_gen/priv/base/**",
+          "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.check_comments.ex"
+        ],
+        run: task("lagrange_gen.check_comments"),
+        fix: {:edit, "each file:line above: rewrite the comment as a rule for the application"}
       ),
       Gatehouse.Steps.step(:ash_codegen)
     ]

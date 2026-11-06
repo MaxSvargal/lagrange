@@ -57,6 +57,10 @@ fun Gatehouse.DocLinks.globs/1
 fun Gatehouse.DocLinks.globs/2
 fun Gatehouse.DocLinks.run/2
 fun Gatehouse.DocLinks.run/3
+fun Gatehouse.DocsReads.projects/2
+fun Gatehouse.DocsReads.report/3
+fun Gatehouse.DocsReads.report/4
+fun Gatehouse.DocsReads.report/5
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
@@ -315,6 +319,7 @@ module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
 module Gatehouse.DocLinks
+module Gatehouse.DocsReads
 module Gatehouse.Finding
 module Gatehouse.Friction
 module Gatehouse.Gate

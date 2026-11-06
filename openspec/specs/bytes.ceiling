@@ -1,16 +1,16 @@
 # Bytes per living spec; mix gatehouse.openspec.bytes reports a spec over its row or with none.
 # `mix gatehouse.openspec.bytes --write` lowers rows; `--reset` sets each to its size, rounded up.
-openspec/specs/accounts/spec.md 89000
+openspec/specs/accounts/spec.md 90000
 openspec/specs/admin-console/spec.md 51000
 openspec/specs/agents/spec.md 2000
 openspec/specs/assets/spec.md 31000
 openspec/specs/billing/spec.md 30000
-openspec/specs/deployment/spec.md 95000
+openspec/specs/deployment/spec.md 96000
 openspec/specs/engine/spec.md 54000
 openspec/specs/hosting-routing/spec.md 14000
 openspec/specs/hosting/spec.md 18000
 openspec/specs/metering/spec.md 33000
-openspec/specs/model-access/spec.md 95000
+openspec/specs/model-access/spec.md 96000
 openspec/specs/observability/spec.md 14000
 openspec/specs/operators/spec.md 34000
 openspec/specs/platform/spec.md 121000
