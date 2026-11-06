@@ -5,6 +5,9 @@
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/stage_lease.ex -- set `return_errors?: false` in bulk_records/3
   Caught-by: packages/lagrange_engine/test/lagrange/engine/stage_lease_test.exs:273 -- "a renew the action refuses names the action and the cause"
 - [x] 1.2 Add `Lagrange.Engine.Changes.ReplaceNul` to `RunEvent.emit` and the manifest action; verify `engine/FR-550/S1`, `S2` and the property `S3`; oracle: on `main` S1 fails with Postgres `22P05`.
+  Verify: `cd packages/lagrange_engine && mix test test/lagrange/engine/nul_safe_storage_test.exs test/lagrange/engine/nul_safe_storage_property_test.exs` passes; S1 at :35 and S2 at :49 of the first file, S3 at :13 of the property file.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/run_event.ex -- deleted the `ReplaceNul` change from the `:emit` action
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/nul_safe_storage_test.exs:35 -- "a transcript line holding NUL is stored with U+FFFD, and the next seq follows"
 
 - [x] 1.3 Send `RunFeed.start/3`'s catch-up events through `deliver/2`; verify `web-shell/FR-412/S1`–`S3` with a run that writes between the read and the subscription; oracle: on `main` S1's `handle_feed/2` never receives events 8 and 9.
   Order (design D7): lands before `split-the-core-from-the-agent-studio` task 3.1 moves `RunFeed`. If that move has landed, stop, write an SCR moving `web-shell/FR-412` to Axonn's tree, and go on with the other tasks.
