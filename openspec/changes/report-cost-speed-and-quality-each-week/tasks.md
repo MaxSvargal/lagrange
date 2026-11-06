@@ -60,5 +60,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate report-cost-speed-and-quality-each-week --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate report-cost-speed-and-quality-each-week --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: `mix precommit` exits 0 (last row `dead_paths ok`), `mix gatehouse.openspec.ids` prints `id collisions: 0`, and `openspec validate report-cost-speed-and-quality-each-week --strict` prints `Change 'report-cost-speed-and-quality-each-week' is valid`.
