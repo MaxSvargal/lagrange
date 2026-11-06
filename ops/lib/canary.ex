@@ -157,6 +157,104 @@ defmodule Ops.Canary do
   end
 
   @doc """
+  The run after a push (`testing/FR-295`): waits up to `wait_ms:` (ten
+  minutes) for `origin`'s `main` to be `sha`, then, inside `hold:` (the
+  machine's heavy-run lock), builds the non-blocking products against a
+  detached worktree of `sha` under `tmp/canary/lagrange` and appends a
+  `canary` row to the catch ledger, `warned` when a product failed
+  (`testing/FR-923`). `since:` is the remote's `main` before the push, the
+  base of the Breaking report. A push that does not land builds nothing.
+  """
+  @spec after_push(Path.t(), String.t(), keyword()) ::
+          :ok | :not_landed | {:warned, String.t()} | {:skipped, String.t()}
+  def after_push(root, sha, opts \\ []) do
+    wait_ms = Keyword.get(opts, :wait_ms, 600_000)
+    every_ms = Keyword.get(opts, :every_ms, 5_000)
+    hold = Keyword.get(opts, :hold, &Gatehouse.HeavyRun.hold/2)
+    deadline = System.monotonic_time(:millisecond) + wait_ms
+    full = rev(root, sha <> "^{commit}") || sha
+
+    if landed?(root, full, deadline, every_ms) do
+      hold.("canary after the push of #{String.slice(full, 0, 9)}", fn ->
+        build_landed(root, full, opts[:since])
+      end)
+    else
+      Mix.shell().info([:yellow, "canary: #{sha} did not land, nothing run"])
+      :not_landed
+    end
+  end
+
+  defp landed?(root, sha, deadline, every_ms) do
+    cond do
+      remote_main(root) == sha ->
+        true
+
+      System.monotonic_time(:millisecond) + every_ms > deadline ->
+        false
+
+      true ->
+        Process.sleep(every_ms)
+        landed?(root, sha, deadline, every_ms)
+    end
+  end
+
+  defp remote_main(root) do
+    case System.cmd("git", ["ls-remote", "origin", "refs/heads/main"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} -> out |> String.split() |> List.first()
+      _unreachable -> nil
+    end
+  end
+
+  defp build_landed(root, sha, since) do
+    dir = Path.join(root, "tmp/canary")
+    checkout = Path.join(dir, "lagrange")
+    started = System.monotonic_time(:millisecond)
+    :ok = check_out(root, checkout, sha)
+
+    products = Map.reject(products(checkout), fn {_product, source} -> source[:blocking] end)
+    results = run(products, checkout, dir)
+    print(results)
+    outcome = outcome(results, checkout, since && rev(checkout, since <> "^{commit}"))
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    log = Path.join(dir, "#{sha}.log")
+
+    {status, message} =
+      case outcome do
+        :ok ->
+          {:ok, nil}
+
+        {status, found} ->
+          {status, if(File.exists?(log), do: "#{found}; log #{log}", else: found)}
+      end
+
+    step = %Gatehouse.Step{name: "canary", run: nil, fix: nil}
+    result = %Gatehouse.Result{step: step, status: status, seconds: seconds, message: message}
+    Gatehouse.Catches.record(checkout, "canary", [result])
+    Mix.shell().info([color(status), "canary: #{status} after the push of #{commit(checkout)}"])
+    outcome
+  end
+
+  defp check_out(root, checkout, sha) do
+    reused? =
+      File.exists?(Path.join(checkout, ".git")) and
+        git(["checkout", "--quiet", "--detach", "--force", sha], checkout) == :ok
+
+    unless reused? do
+      File.rm_rf!(checkout)
+      :ok = git(["worktree", "prune"], root)
+      :ok = git(["worktree", "add", "--quiet", "--detach", "--force", checkout, sha], root)
+    end
+
+    git(["clean", "-fdq"], checkout)
+  end
+
+  defp color(:ok), do: :green
+  defp color(_status), do: :yellow
+
+  @doc """
   Refuses a pushed range that removes a package a product still names
   (`testing/FR-1043`). The range runs from the merge base of `@{push}`, else
   `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that
