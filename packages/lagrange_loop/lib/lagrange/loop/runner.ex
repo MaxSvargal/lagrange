@@ -1006,14 +1006,12 @@ defmodule Lagrange.Loop.Runner do
     plan? = Map.get(st, :mode) == :plan
     unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
 
-    subject =
+    {:ok, sha} =
       cond do
-        plan? -> "#{task.change}: plan"
-        task[:repair] -> "#{task.change}: repair #{task[:repair]}"
-        true -> "#{task.change}: task #{task.id}"
+        plan? -> Worktree.commit(st.worktree, "#{task.change}: plan")
+        task[:repair] -> Worktree.commit(st.worktree, "#{task.change}: repair #{task[:repair]}")
+        true -> Worktree.commit_task(st.worktree, task.change, task.id)
       end
-
-    {:ok, sha} = Worktree.commit(st.worktree, subject)
 
     if plan?,
       do:

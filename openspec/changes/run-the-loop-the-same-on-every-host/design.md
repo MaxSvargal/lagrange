@@ -220,8 +220,19 @@ Decisions taken while implementing, with the reason for each.
 - The `lagrange-lane-protocol` check runs in `Preflight` on the
   checkout, which the run's worktree is cut from; a run started with
   `preflight: false` skips it with the other checks.
-- Task 3.3 waits on `Gatehouse.OpenSpec.TaskCommit`, which no branch
-  this lane can see holds yet.
+- A task's close goes through `Worktree.commit_task/3`: it stages the
+  worktree and calls `Gatehouse.OpenSpec.TaskCommit.commit/5` with the
+  runner's environment. `commit/5` gained an `env:` option for it, so
+  the commit hooks see `GATEHOUSE_ACTOR=runner` without the runner
+  setting the variable for the whole VM, where loops run side by side.
+- Plan, repair, stable-part, revert and archive commits keep their own
+  subjects: none is one task's commit, and the shared function refuses
+  a commit whose staged `tasks.md` does not tick the task it names.
+- The merge of `lane/loop-start` renders a plan task as the planner's
+  fields, so its invocation line names the change alone; a session's
+  skill record names the skill the session invokes, the plan or replan
+  skill on a plan run. `watch` and `plan` read the host profile, and the
+  watch view sits under the profile's worktrees directory.
 - The parity check reads run events, commits, `status --json` and the
   prompt bytes the stub CLI kept. Landing, the staging tag, the verdict
   record, the review note and the inbox come with `lane/loop-start`; the

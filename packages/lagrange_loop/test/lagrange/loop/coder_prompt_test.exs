@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.CoderPromptTest do
   # protects: the coder's first prompt invokes the product's skill with the
   # change and task before the handoff, falls back to built-in text as a
-  # run event, and every prompt's fixed text says the runner commits.
+  # run event, every prompt's fixed text says the runner commits, and each
+  # task commit is the shared task commit's message, made as the runner.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.Log
@@ -115,8 +116,36 @@ defmodule Lagrange.Loop.CoderPromptTest do
     end
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    authors = git!(root, ["log", "--format=%an %s", "main..#{branch}"]) |> String.split("\n")
-    assert length(authors) == 2
-    assert Enum.all?(authors, &(&1 =~ ~r/^Loop c: task/))
+    authors = git!(root, ["log", "--reverse", "--format=%an %s", "main..#{branch}"])
+    assert String.split(authors, "\n") == ["Loop c 1.1: One", "Loop c 1.2: Two"]
+  end
+
+  @tag scenario: "coding-loop/FR-002/S4"
+  test "each task commit carries the shared task commit message, written as the runner", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})
+
+    # A commit-msg hook in the product records the actor each commit ran under.
+    hooks = Path.join(dir, "hooks")
+    actors = Path.join(dir, "actors")
+    File.mkdir_p!(hooks)
+    hook = Path.join(hooks, "commit-msg")
+    File.write!(hook, "#!/bin/sh\nprintf '%s\\n' \"$GATEHOUSE_ACTOR\" >> '#{actors}'\n")
+    File.chmod!(hook, 0o755)
+    git!(root, ["config", "core.hooksPath", hooks])
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
+
+    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    shas = git!(root, ["rev-list", "--reverse", "main..#{branch}"]) |> String.split("\n")
+
+    for {sha, task} <- Enum.zip(shas, [%{id: "1.1", text: "One"}, %{id: "1.2", text: "Two"}]) do
+      body = git!(root, ["log", "-1", "--format=%B", sha])
+      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, []))
+    end
+
+    assert File.read!(actors) == "runner\nrunner\n"
   end
 end

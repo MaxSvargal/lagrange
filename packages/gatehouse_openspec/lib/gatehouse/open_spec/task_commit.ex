@@ -38,8 +38,10 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
 
   @doc """
   Commits what is staged in `root` as `task` of `change`. `openspec:` is
-  the OpenSpec root relative to `root`, `"openspec"` by default. Returns
-  the new commit's sha, or the reason nothing was committed.
+  the OpenSpec root relative to `root`, `"openspec"` by default; `env:`
+  is the environment the commit runs under, so its hooks see the actor,
+  as the loop's runner passes `GATEHOUSE_ACTOR=runner`. Returns the new
+  commit's sha, or the reason nothing was committed.
   """
   @spec commit(Path.t(), String.t(), String.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
@@ -51,7 +53,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
-      run(root, message(change, found, trailers))
+      run(root, message(change, found, trailers), Keyword.get(opts, :env, []))
     end
   end
 
@@ -111,13 +113,13 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
 
   # The message goes through a file under the git directory, so no shell
   # or argument quoting changes it, and the commit runs the hooks.
-  defp run(root, message) do
+  defp run(root, message, env) do
     with {:ok, path} <- git(root, ~w(rev-parse --git-path TASK_COMMIT_MSG)) do
       file = Path.expand(path, root)
       File.write!(file, message)
 
       try do
-        with {:ok, _} <- git(root, ["commit", "-q", "-F", file]),
+        with {:ok, _} <- git(root, ["commit", "-q", "-F", file], env),
              {:ok, sha} <- git(root, ~w(rev-parse HEAD)),
              do: {:ok, sha}
       after
@@ -126,8 +128,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+  defp git(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true) do
       {out, 0} -> {:ok, String.trim(out)}
       {out, _} -> {:error, "git #{Enum.join(args, " ")}: #{String.trim(out)}"}
     end

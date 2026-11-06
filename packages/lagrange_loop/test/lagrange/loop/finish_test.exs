@@ -55,7 +55,7 @@ defmodule Lagrange.Loop.FinishTest do
     assert File.read!(Path.join(root, "openspec/specs/x/spec.md")) =~ @req
 
     assert git!(root, ["log", "--reverse", "--format=%s", "main^1..main^2"]) |> String.split("\n") ==
-             ["c: task 1.1", "c: task 1.2", "c: task 1.3", "c: task 1.4", "c: archive"]
+             for(i <- 1..4, do: "c 1.#{i}: Edit `lib/c#{i}.ex` {tokens: 1000}") ++ ["c: archive"]
 
     assert [%{data: %{"merge" => m, "tree" => tree, "pushed" => false}}] = events(loop, "landed")
     assert m == git!(root, ["rev-parse", "main"])
