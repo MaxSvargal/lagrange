@@ -22,6 +22,7 @@ lagrange_base_packages:
   - shellcheck
   - systemd-oomd
   - python3-psycopg2
+  - inotify-tools
 
 # What a play adds to the list without replacing it; the loop play adds tmux and inotify-tools.
 lagrange_base_extra_packages: []
