@@ -529,13 +529,18 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
+  # Runs `fun` under a slot of `kind` from the node's lane pool. Past `wait`
+  # milliseconds without a slot it withdraws from the pool and raises, so a
+  # slot that is never freed fails the caller instead of holding it.
   @doc false
-  def with_slot(table, fun, kind \\ "lane") do
+  def with_slot(table, fun, kind \\ "lane", wait \\ :infinity) do
     slots = lane_slots(table)
     send(slots, {:take, self(), Gatehouse.Budget.cost(kind)})
 
     receive do
       :slot -> :ok
+    after
+      wait -> withdraw(slots, kind, wait)
     end
 
     try do
@@ -543,6 +548,25 @@ defmodule Gatehouse.Tests.Lanes do
     after
       send(slots, {:give, self()})
     end
+  end
+
+  # The pool answers a withdrawal after it has handled every message before
+  # it, so a slot it gave meanwhile is already here to hand back.
+  defp withdraw(slots, kind, wait) do
+    ref = make_ref()
+    send(slots, {:withdraw, self(), ref})
+
+    receive do
+      {^ref, :withdrawn} -> :ok
+    end
+
+    receive do
+      :slot -> send(slots, {:give, self()})
+    after
+      0 -> :ok
+    end
+
+    Mix.raise("waited #{div(wait, 1000)} s for a #{kind} slot")
   end
 
   @doc "Runs `fun` on each of `items` side by side, each under a slot of `kind`; the results in order."
@@ -611,6 +635,13 @@ defmodule Gatehouse.Tests.Lanes do
 
       {:DOWN, _ref, :process, _lane, _reason} ->
         pool_loop(state)
+
+      {:withdraw, lane, ref} ->
+        send(lane, {ref, :withdrawn})
+
+        state
+        |> Map.update!(:waiting, &:queue.filter(fn {l, _} -> l != lane end, &1))
+        |> pool_loop()
 
       :recheck ->
         state |> admit() |> pool_loop()

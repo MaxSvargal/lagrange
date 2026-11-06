@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.Repeat.packages/4` and `product/3` diff against the
+  gate's base (`:base`, else `Gatehouse.Base.ref/1`) from where HEAD left
+  it, not against `origin/main`. `:deadline` (30 minutes by default)
+  bounds each wait for a lane slot (`Lanes.with_slot/4`) and each seed's
+  run (`SuiteChecks.seeded_runs/3`); past it the seed's process tree is
+  killed and the step fails, naming the package. The step's failure
+  heading is now `package_repeat failed:`.
+- A `failed` row of the catch ledger ends with the first 500 characters
+  of the step's message, as `warned` and `skipped` rows end with theirs.
+- `Gatehouse.Tests.TmpDir.run/0` is a `:tmp_dir` tag value of one suite
+  run's own, so two runs of a suite in one checkout keep apart; seeded
+  repeats run `:tmp_dir` tests again, and `shared_tags` no longer holds
+  `:tmp_dir` by default.
+- `mix gatehouse.flake --load` takes a fraction of the schedulers, such as
+  `0.5`.
+
 - `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
   `fix/1` gives a key's `fix:` line, or one naming the missing row,
   `lines/1` the lines of several keys once each, `keys/0` every key
