@@ -1,0 +1,32 @@
+#!/usr/bin/env sh
+# verification/FR-1106: appends one row to the friction ledger,
+# `gatehouse/friction.tsv` under the checkout's common git directory, beside
+# the catch ledger: time, source, key, branch, head, fix.
+#
+#   friction-record SOURCE KEY FIX
+#
+# A hook calls it on a refusal, with a key and a fix line it wrote itself:
+# never the refused command, message or file content. It prints nothing and
+# exits 0 whatever happens, so a ledger it cannot write changes no refusal.
+# No `set -e`: a failed write must not end it with a status of its own.
+
+field() { printf '%s' "$1" | tr '\t\r\n' '   '; }
+
+record() {
+  dir=$(git rev-parse --git-common-dir) || return 0
+  case $dir in
+    /*) ;;
+    *) dir="$(pwd)/$dir" ;;
+  esac
+
+  time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  branch=$(git symbolic-ref --short -q HEAD) || branch=HEAD
+  head=$(git rev-parse --short -q --verify HEAD) || head=
+
+  mkdir -p "$dir/gatehouse" || return 0
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$time" "$(field "$1")" "$(field "$2")" \
+    "$(field "$branch")" "$head" "$(field "$3")" >>"$dir/gatehouse/friction.tsv"
+}
+
+record "${1:-}" "${2:-}" "${3:-}" >/dev/null 2>&1
+exit 0

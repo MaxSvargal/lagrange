@@ -59,6 +59,9 @@ fun Gatehouse.DocLinks.run/2
 fun Gatehouse.DocLinks.run/3
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
+fun Gatehouse.Friction.record/3
+fun Gatehouse.Friction.report/2
+fun Gatehouse.Friction.report/3
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
 fun Gatehouse.Gates.changed/0
@@ -313,6 +316,7 @@ module Gatehouse.Check
 module Gatehouse.Config
 module Gatehouse.DocLinks
 module Gatehouse.Finding
+module Gatehouse.Friction
 module Gatehouse.Gate
 module Gatehouse.Gates
 module Gatehouse.Graph

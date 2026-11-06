@@ -46,6 +46,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
         Mix.shell().info("openspec status: #{length(rows)} changes, all stated")
 
       _ ->
+        Gatehouse.Friction.record(root, "status", friction(offenders, findings))
+
         Mix.raise("""
         #{length(lines)} findings over #{length(rows)} changes' status and operator markers:
         #{Enum.join(lines, "\n")}
@@ -53,6 +55,26 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
         """)
     end
   end
+
+  # One friction row per kind of finding (`verification/FR-1106`): the
+  # refusing function and the verdict or rule, never the finding's text.
+  defp friction(offenders, findings) do
+    Enum.map(offenders, fn %{verdict: verdict} ->
+      {"Gatehouse.OpenSpec.Status.rows:#{verdict_name(verdict)}",
+       "run `mix gatehouse.openspec.status --fix`; set the rest by hand"}
+    end) ++
+      Enum.map(findings, fn
+        %{rule: "operator marker"} ->
+          {"Gatehouse.OpenSpec.Status.marker_findings", "give each empty `{operator: }` its text"}
+
+        %{rule: _} ->
+          {"Gatehouse.OpenSpec.Status.approval_findings",
+           "set the status back; a person or the orchestrator approves"}
+      end)
+  end
+
+  defp verdict_name({verdict, _why}), do: verdict
+  defp verdict_name(verdict), do: verdict
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")

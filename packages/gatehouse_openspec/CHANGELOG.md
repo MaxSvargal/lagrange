@@ -33,6 +33,17 @@
   change, the lane's tests and its contract draft, as one commit; an id
   of a change past `draft` fails the hand-back naming both claimants
   (`verification/FR-1031`).
+- `mix gatehouse.openspec.id_next` reserves the ids it prints for the
+  current branch in `<git-common-dir>/gatehouse/ids.tsv`, under a lock,
+  so lanes in worktrees of one clone get distinct ids; a reservation ends
+  when the base branch declares its id or its branch is deleted. Ids the
+  base declares count as taken. `--peek` prints without reserving
+  (`verification/FR-1105`, `Gatehouse.OpenSpec.IdReservations`,
+  `Gatehouse.OpenSpec.IdNext.reserve/4`).
+- `approve`, `status`, `ids` and the plugin's `precommit.sh` record each
+  refusal in the friction ledger (`verification/FR-1106`).
+  `lagrange-orchestrator` 0.1.1 runs `mix gatehouse.report --friction` at
+  the start of a session and names the top five causes in its plan.
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

@@ -54,8 +54,11 @@ you can:
 2. Read the product's loop settings (`loop:` in `.gatehouse.exs`): plan,
    models per blast radius, `session_tokens`, `batch_tasks`, lanes,
    staging host. Never guess a number the settings hold.
-3. Decide every orchestrator item you can (see "Decide or ask").
-4. Then write the operator one message: what moved, what you decided and
+3. Run `mix gatehouse.report --friction` (add `--transcripts DIR` when
+   you have the session files). Name its top five causes in your plan,
+   and give a lane to any cause whose count grew since the last report.
+4. Decide every orchestrator item you can (see "Decide or ask").
+5. Then write the operator one message: what moved, what you decided and
    why (one line each), what waits on the person, and your question batch.
 
 ## The cycle

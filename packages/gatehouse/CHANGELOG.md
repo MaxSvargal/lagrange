@@ -28,6 +28,16 @@
 - `mix gatehouse.api` lets a deprecated row go only once it has been
   deprecated for 30 days and the latest `Removed after` date its
   deprecation names has passed, whichever is later (`platform/FR-101`).
+- `Gatehouse.Friction` keeps a friction ledger, `gatehouse/friction.tsv`
+  beside the catch ledger: one row per refusal outside a gate run, with
+  time, source, key, branch, head and fix line, never the refused text
+  (`verification/FR-1106`). Shell hooks append through
+  `priv/githooks/friction-record`, which never fails the hook.
+- `mix gatehouse.report --friction [--since 7] [--transcripts DIR]` ranks
+  the friction ledger's keys and the catch ledger's failed steps by count,
+  with branches, repeats on one head and fix lines, and counts the
+  harness's own refusals in session files by `priv/harness_refusals.tsv`
+  (`verification/FR-1107`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked
