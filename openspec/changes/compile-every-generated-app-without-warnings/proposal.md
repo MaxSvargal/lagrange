@@ -70,6 +70,10 @@ None.
 
 ## Impact
 
+Apps touched: `lagrange_ops` (the `ops` project: the check, its gate
+call and its test) and `lagrange_gen` (the fixture plans and the
+generator fixes).
+
 - `ops/lib/generated_apps.ex`: new, generates and compiles the fixture
   plans.
 - `ops/lib/gates/runs.ex`: calls it after the starter.
