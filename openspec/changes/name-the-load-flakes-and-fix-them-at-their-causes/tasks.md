@@ -50,8 +50,11 @@ Same method and oracle as section 2.
 
 ## 4. Residual checks of fixed flakes
 
-- [ ] 4.1 Run the harness with `--repeat 20 --load 2` on `packages/lagrange_engine/test/lagrange/engine/compaction_pass_log_test.exs` and on `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs` and `obligation_lock_test.exs`, and record each count as `MEASURED`. Verify by reading the recorded rows. Oracle: a failure here reopens the matching flake as a task of this change with its own hypothesis, so the task is not ticked with a failure unrecorded.
+- [x] 4.1 Run the harness with `--repeat 20 --load 2` on `packages/lagrange_engine/test/lagrange/engine/compaction_pass_log_test.exs` and on `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs` and `obligation_lock_test.exs`, and record each count as `MEASURED`. Verify by reading the recorded rows. Oracle: a failure here reopens the matching flake as a task of this change with its own hypothesis, so the task is not ticked with a failure unrecorded.
   {no-behavior: recorded runs; no logic}
+  Verify: MEASURED 2026-11-06, 14 schedulers, each at `--repeat 20 --load 0.5` (7 load processes), the load the orchestrator capped this lane at in place of `--load 2`, one run at a time: `compaction_pass_log_test.exs` 20 of 20, load 37 to 60, 520 s; `archive_index_test.exs` 20 of 20, load 36 to 36, 45 s; `obligation_lock_test.exs` 20 of 20, load 36 to 37, 42 s. No `gatehouse-flake-load` process was left after any run. The rows are in `docs/agents/measurements.md`. The oracle fired once before these runs: the 3.6 pair failed in the archive index property, which SCR-005 reopens as task 3.14 with hypothesis H13 and fixes.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex -- row/2 kept only the first id of each column
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs:104 -- "every added id appears in exactly one row's added column"
 
 ## 5. Gates
 
