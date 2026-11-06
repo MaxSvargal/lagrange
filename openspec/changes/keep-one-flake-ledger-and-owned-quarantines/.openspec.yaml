@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: platform
 depends_on: [record-agent-work-in-one-event-shape, name-the-load-flakes-and-fix-them-at-their-causes, split-the-testing-capability]
 blast_radius: coupled
