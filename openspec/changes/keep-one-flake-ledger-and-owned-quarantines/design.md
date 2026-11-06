@@ -155,6 +155,20 @@ state the test sets (a file the fixture test reads), never by timing.
   drawn at random; this fixes the count at 2 of 4 without a test-only
   seed option in the library. The test runs sync, as the pool test
   does, since it replaces the node's lane slot pool.
+- **`step_flake` is written where the gate's events are written**,
+  `Gatehouse.Catches.record/4`, which `Gatehouse.Gates` calls at the end
+  of every gate run; the gates module stays as it is.
+- **The tree is HEAD's tree and the tracked diff from it**, hashed to 16
+  hex and carried as `tree` on each `gate_step` event. Untracked files
+  are left out, so a stray flag file is the same tree and an edit to a
+  tracked file is not. No index or object is written to compute it.
+- **The previous outcome is the step's last `gate_step` on that tree**,
+  not the `gate_run` row. The run row lists blocked steps among the
+  failed ones, and a step that was blocked and then ran is not a flake;
+  the step row says `failed` only for a step that ran and failed, and
+  leaves `gate_run`'s data shape as `verification/FR-1127` fixed it. Only
+  lines naming the tree are decoded, so a large event file is scanned,
+  not parsed.
 
 ## Open Questions
 

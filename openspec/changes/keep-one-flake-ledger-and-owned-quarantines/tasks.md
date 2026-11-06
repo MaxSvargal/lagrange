@@ -10,7 +10,10 @@
   Verify: `testing/FR-1083/S2` passes with a stand-in `mix` failing two of four seeded runs; red before the writer (the step raised, no `flake` event); the other `repeat_test.exs` tests and `repeat_pool_test.exs` pass.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/repeat.ex -- packages/4 wrote the seed_repeat events after Mix.raise in the failing branch
   Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_test.exs:85 -- "the seed-repeat"
-- [ ] 1.3 Write `testing/FR-1083/S3` first in `packages/gatehouse/test/gatehouse/step_flake_test.exs`; red on `main`. Then add `step_flake` to `Gatehouse.Gates` by design D2, reading the previous `gate_run` event of the same gate and tree. Verify S3 and the existing `gates_test.exs`. Oracle: a writer that compares only the gate and step, not the tree hash, writes a `step_flake` in S3's second half, where a tracked file changed, and fails it.
+- [x] 1.3 Write `testing/FR-1083/S3` first in `packages/gatehouse/test/gatehouse/step_flake_test.exs`; red on `main`. Then add `step_flake` to `Gatehouse.Gates` by design D2, reading the previous `gate_run` event of the same gate and tree. Verify S3 and the existing `gates_test.exs`. Oracle: a writer that compares only the gate and step, not the tree hash, writes a `step_flake` in S3's second half, where a tracked file changed, and fails it.
+  Verify: `testing/FR-1083/S3` passes over fixture repositories; red before the writer (no `step_flake` event); `gates_test.exs`, `events_test.exs`, `catches_test.exs`, `gates_outcome_test.exs` and `events_hygiene_test.exs` pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/catches.ex -- previous/3 matched every gate_step line of the gate and step, ignoring the tree hash
+  Caught-by: packages/gatehouse/test/gatehouse/step_flake_test.exs:27 -- "a step flake needs the same tree"
 
 ## 2. Owned quarantines
 

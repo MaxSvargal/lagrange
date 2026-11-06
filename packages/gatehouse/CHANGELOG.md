@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Each `gate_step` event carries `tree`, the hash of the tracked content
+  it ran on, and a step that failed and then passes in the next run of
+  its gate on the same tree is a `step_flake` event
+  (`testing/FR-1083`).
 - The seed-repeat appends a `seed_repeat` `flake` event for each test
   whose outcome follows the seed, with the seeds it failed under and the
   seeds run, before the step fails (`testing/FR-1083`).
