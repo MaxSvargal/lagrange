@@ -55,7 +55,23 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:49 -- "priced and unpriced models"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions.ex -- ingest/2 ignored the messages earlier events hold, as a size key does after a rewrite with the same messages
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:63 -- "idempotent, with a delta for growth"
-- [ ] 3.2 Write `coding-loop/FR-170/S1` to `S4` and `coding-loop/FR-169/S2` first in the same file; red on `main`. Then add the `agent_reliability` event and the person `wait` of design D6. Verify the five scenarios. Oracle: measuring a stall from any line to the next counts the long tool call and fails S4's 1; telling a resume from a nudge by the agent's `finished` flag instead of its last line fails S2 for an agent resumed twice.
+  Verify: since task 3.2, take/2 lives in `packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/transcript.ex` and usd/2 and delta/3 in `sessions/figures.ex`; F1 to F4 above still fail S1 to S3 there.
+- [x] 3.2 Write `coding-loop/FR-170/S1` to `S4` and `coding-loop/FR-169/S2` first in the same file; red on `main`. Then add the `agent_reliability` event and the person `wait` of design D6. Verify the five scenarios. Oracle: measuring a stall from any line to the next counts the long tool call and fails S4's 1; telling a resume from a nudge by the agent's `finished` flag instead of its last line fails S2 for an agent resumed twice.
+  Verify: `coding-loop/FR-170/S1` to `S4` and `coding-loop/FR-169/S2` pass; red before the `agent_reliability` and `wait` events existed (5 of 10 failed). FR-169/S2 ingests twice and finds one `wait`. The ingest now reads in `Gatehouse.OpenSpec.Sessions.Transcript` and computes in `Gatehouse.OpenSpec.Sessions.Figures`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/transcript.ex -- take/2 measured a stall between any two consecutive lines
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:193 -- "a long tool call is not a stall"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/figures.ex -- resumes_and_nudges/2 counted a resume by the agent's `finished` flag instead of its last line
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:150 -- "resumes and nudges"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/figures.ex -- handback_failed/3 ignored a last message without text
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:121 -- "a hand-back with no text fails"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/figures.ex -- unreported?/2 ignored the `lane_reported` events
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:121 -- "a hand-back with no text fails"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/figures.ex -- reliability/3 left out a final text ending in a question mark
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:179 -- "questions under a never-ask brief"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions.ex -- record/3 wrote a person `wait` again when its id was known
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:207 -- "a question's answer time"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/transcript.ex -- answered/4 dropped every answer
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:207 -- "a question's answer time"
 
 ## 4. Waits and person items
 

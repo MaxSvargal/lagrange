@@ -33,6 +33,7 @@
   it; `Solo.parse/1` and `Solo.children/3` are the protocol it runs.
 - `mix gatehouse.sessions ingest [--dir DIR]` reads the harness transcripts
   whose working directory is a worktree of this checkout into
-  `agent_usage` events (`Gatehouse.OpenSpec.Sessions.ingest/2`), priced
+  `agent_usage`, `agent_reliability` and person `wait` events
+  (`Gatehouse.OpenSpec.Sessions.ingest/2`), priced
   from `prices:` and `prices_as_of:` in `.gatehouse.exs`. Run it again
   freely: an agent adds only its new messages.

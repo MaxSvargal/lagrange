@@ -26,6 +26,11 @@
   (`coding-loop/FR-168`, change `record-agent-work-in-one-event-shape`),
   counting usage once per message id and adding only new messages on a
   later run. No transcript text is kept.
+- The same ingest records an `agent_reliability` event per agent (failed
+  hand-back, resumes, nudges, questions, never-ask brief, stalls;
+  `coding-loop/FR-170`) and a `wait` event `on: person` per answered
+  question of a top-level session (`coding-loop/FR-169`).
+  `Gatehouse.OpenSpec.Sessions.ingest/2` returns counts per kind.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

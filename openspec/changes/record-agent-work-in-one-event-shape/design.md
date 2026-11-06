@@ -301,6 +301,33 @@ artifacts left a choice:
   name all four kinds, else USD is null. A cache write is priced at the
   row's `cache_write`, the 5-minute rate: MEASURED 2026-11-06, the
   transcripts of this lane hold 5-minute writes only.
+- **Reliability per message count.** `agent_reliability` is keyed by
+  agent and message count like the usage deltas, so an agent that grows
+  after an ingest (a resume) gets a newer event with whole-agent figures;
+  readers take each agent's event with the largest `seen`. A `wait` on
+  the person is keyed by agent and tool use. Neither is written twice.
+- **Hand-back.** Judged for a finished subagent: no text block in its
+  last message, or a lane file at its `cwd` and no `lane_reported` event
+  for its `gitBranch`. A running subagent gets null. A top-level session
+  is judged by the lane condition only, since it reports to the person.
+- **Resume or nudge.** The `SendMessage` uses naming an agent (`to`, else
+  `recipient`) are read from the transcripts of its own session: the
+  top-level file and its subagents, read whatever their `cwd`, keeping
+  only the name and time. A message is a resume when the agent's last
+  line at or before it was a final assistant line (text, no tool use) or
+  the agent wrote nothing after it; otherwise a nudge. The harness's
+  reply ("Resuming agent" or "queued") is not used: it is text and may
+  change.
+- **Stalls and questions.** A stall is measured from the last user line
+  (a tool result or a message) to the next assistant line, so a tool's
+  own run time is never one. `stall_minutes` and `never_ask` come from
+  `sessions:` in `.gatehouse.exs`; markers match case-insensitively. A
+  person `wait` is recorded for top-level sessions only, as the
+  requirement says; a subagent's `AskUserQuestion` counts as a question.
+- **Return value.** `ingest/2` returns counts per kind (`usage`,
+  `reliability`, `waits`) and `agents`, in place of one `events` count.
+  `CLAUDE_CONFIG_DIR` is read by the Mix task and passed as `env:`, since
+  a library module may not read the OS environment (`platform/FR-070`).
 - **Agents that work on a checkout from another directory are not
   attributed.** MEASURED 2026-11-06 over 582 session and 1,731 subagent
   transcripts: 143 Lagrange lane agents ran with `cwd` in the RESHER
