@@ -67,6 +67,68 @@ defmodule Ops.TierLanes do
     end
   end
 
+  @doc """
+  Runs the `preflight:` of each tier with a lane in `lanes` before any of
+  them starts (`testing/FR-1074`). A tier's `preflight:` maps a lane
+  directory to steps, each `{dir, argv}` or `{dir, {:tests, globs}}`, run in
+  `dir` with `env` (a list or a function of `dir`). A failed step raises
+  naming the tier and the command, so no lane starts; a glob that matches no
+  file raises too. Returns `lanes`.
+  """
+  def preflight(lanes, opts \\ []) do
+    tiers = Keyword.get_lazy(opts, :tiers, &tiers/0)
+    root = Keyword.get(opts, :root, @root)
+    env = Keyword.get(opts, :env, [])
+
+    steps =
+      for tier <- tiers,
+          is_map(tier[:preflight]),
+          {_name, dir, _args, _env} = lane <- lanes,
+          of_tier?(lane, tier[:tag]),
+          step <- Map.get(tier[:preflight], dir, []),
+          uniq: true,
+          do: {tier[:tag], step}
+
+    for {tag, {dir, command}} <- steps do
+      argv = argv(command, Path.join(root, dir), tag)
+      Mix.shell().info("  preflight #{tag}: #{Enum.join(argv, " ")} in #{dir}")
+      opts = [cd: Path.join(root, dir), env: base(env, dir), stderr_to_stdout: true]
+
+      case System.cmd(hd(argv), tl(argv), opts) do
+        {_out, 0} ->
+          :ok
+
+        {out, status} ->
+          Mix.raise(
+            "the preflight of tier #{tag} failed, so none of its lanes started: " <>
+              "`#{Enum.join(argv, " ")}` in #{dir} exited #{status}\n" <> tail(out)
+          )
+      end
+    end
+
+    lanes
+  end
+
+  defp of_tier?({_name, _dir, ["--only", tag | _], _env}, tier), do: tag == Atom.to_string(tier)
+  defp of_tier?({name, _dir, {:script, _}, _env}, tier), do: name == "tier-#{tier}"
+  defp of_tier?(_lane, _tier), do: false
+
+  defp argv({:tests, globs}, cwd, tag) do
+    files =
+      for glob <- globs do
+        case cwd |> Path.join(glob) |> Path.wildcard() do
+          [] -> Mix.raise("the preflight of tier #{tag} names #{glob}, which matches no file")
+          paths -> Enum.map(paths, &Path.relative_to(&1, cwd))
+        end
+      end
+
+    ["mix", "test", "--warnings-as-errors" | Enum.uniq(List.flatten(files))]
+  end
+
+  defp argv(argv, _cwd, _tag) when is_list(argv), do: argv
+
+  defp tail(out), do: out |> String.split("\n") |> Enum.take(-40) |> Enum.join("\n")
+
   @doc "Those of `tags` whose tier has a probe that answers no here."
   @spec off([atom()]) :: [atom()]
   def off(tags) do

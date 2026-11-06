@@ -109,9 +109,12 @@ None.
 - `.githooks/pre-push`: writes the push record before starting the
   background run. A protected path: the edit goes through the person's
   approval.
-- `ops/lib/canary.ex`, `ops/lib/mix/tasks/lagrange.canary.ex`: the push
-  record, the three-way report, and the full run after the canary.
-- `ops/lib/mix/tasks/lagrange.molecule_full.ex`: new.
+- `lagrange_ops`: `ops/lib/canary.ex` and
+  `ops/lib/mix/tasks/lagrange.canary.ex` gain the push record, the
+  three-way report, and the full run after the canary;
+  `ops/lib/mix/tasks/lagrange.molecule_full.ex` is new. The tests
+  `ops/test/canary_absent_test.exs` and `ops/test/molecule_full_test.exs`
+  run in this app.
 - `packages/gatehouse`: removing one pass from a tier's store, if the
   store has no such call yet.
 - `docs/agents/gates.md`: the two new lines a prepush can print.

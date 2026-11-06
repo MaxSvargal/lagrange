@@ -32,6 +32,7 @@ defmodule Ops.Gates do
   @impl true
   def wrap(:prepush, run) do
     System.put_env("LAGRANGE_PREPUSH", "1")
+    Ops.Canary.print_last(@root)
     run.()
   end
 
@@ -104,7 +105,7 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
+          "the blocking products build at this Lagrange commit, the rest after the push lands (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,

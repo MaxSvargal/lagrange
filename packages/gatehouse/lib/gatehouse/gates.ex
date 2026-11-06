@@ -24,7 +24,8 @@ defmodule Gatehouse.Gates do
   starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
   where a binary is the warning recorded with it, reported `:earlier` without
-  running; `on_result:` called with each result as it lands.
+  running; `on_result:` called with each result as it lands; `before_step:`
+  called with each step that runs, before it starts.
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -38,6 +39,7 @@ defmodule Gatehouse.Gates do
       planner: Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2),
       passed: passed_fun(Keyword.get(opts, :passed, [])),
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
+      before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
       waits: waits(steps)
     }
 
@@ -71,7 +73,7 @@ defmodule Gatehouse.Gates do
 
       match?([_], ready) and running == %{} ->
         [step] = ready
-        done = finish(plan_step(step, ctx.changed, ctx.planner), done, ctx)
+        done = finish(plan_step(step, ctx), done, ctx)
         schedule(pending -- ready, running, done, ctx)
 
       ready != [] ->
@@ -121,7 +123,7 @@ defmodule Gatehouse.Gates do
       Process.group_leader(self(), lines)
 
       try do
-        plan_step(step, ctx.changed, ctx.planner)
+        plan_step(step, ctx)
       after
         send(lines, {:flush, self()})
 
@@ -166,17 +168,22 @@ defmodule Gatehouse.Gates do
     rest
   end
 
-  defp plan_step(step, changed, planner) do
+  defp plan_step(step, ctx) do
     scoped? = Gatehouse.Planner.scoped?(step)
-    changed = if changed == :diff and scoped?, do: changed(), else: changed
+    changed = if ctx.changed == :diff and scoped?, do: changed(), else: ctx.changed
 
-    if scoped? and is_list(changed) do
-      case Gatehouse.Planner.plan(step, changed, planner) do
-        :skip -> %Result{step: step, status: :unaffected}
-        {:run, argv} -> timed(step, argv)
-      end
-    else
-      timed(step, [])
+    plan =
+      if scoped? and is_list(changed),
+        do: Gatehouse.Planner.plan(step, changed, ctx.planner),
+        else: {:run, []}
+
+    case plan do
+      :skip ->
+        %Result{step: step, status: :unaffected}
+
+      {:run, argv} ->
+        ctx.before_step.(step)
+        timed(step, argv)
     end
   end
 
@@ -379,7 +386,9 @@ defmodule Gatehouse.Gates do
   gate runs whole, skipping the steps its ledger records as passed on a tree
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
-  `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
+  `prepush` is a heavy run and waits its turn on the machine; any other gate
+  waits before each step while a heavy run holds it, unless
+  `GATEHOUSE_HEAVY_YIELD=0` (`testing/FR-935`).
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
   (`Gatehouse.Base`); `on_result:` called with each result as it lands.
   """
@@ -396,21 +405,18 @@ defmodule Gatehouse.Gates do
     Gatehouse.Budget.export_child_env()
     root = Config.root()
     start = clean_head(root)
-    changed = scope(gate, opts)
-    planner = Gatehouse.Planner.function(config)
     steps = steps(gate, config)
-    on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
+
+    step_opts = [
+      planner: Gatehouse.Planner.function(config),
+      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
+      before_step: before_step(gate)
+    ]
 
     run =
       if gate == :precommit,
-        do: fn -> run(steps, changed: changed, planner: planner, on_result: on_result) end,
-        else: fn ->
-          run_with_ledger(steps, ledger(gate, root),
-            root: root,
-            planner: planner,
-            on_result: on_result
-          )
-        end
+        do: fn -> run(steps, [changed: scope(gate, opts)] ++ step_opts) end,
+        else: fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
 
     run =
       if gate != :precommit and Keyword.has_key?(config, :tests),
@@ -436,6 +442,12 @@ defmodule Gatehouse.Gates do
     if green? and gate == :prepush,
       do: say_recorded(gate, start, record_commit(gate, start, root))
   end
+
+  # A heavy gate holds the machine; any other stops between steps for one.
+  defp before_step(:prepush), do: fn _step -> :ok end
+
+  defp before_step(gate),
+    do: fn step -> Gatehouse.HeavyRun.yield("mix #{gate} (before #{step.name})") end
 
   defp say_recorded(gate, start, :recorded),
     do: Mix.shell().info("#{gate}: recorded this pass on #{start}; a push of it runs no suite")
@@ -500,8 +512,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `planner:` and
-  `on_result:` as for `run/2`.
+  summary. `root:` the repository whose tree is hashed; `planner:`,
+  `on_result:` and `before_step:` as for `run/2`.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -525,6 +537,7 @@ defmodule Gatehouse.Gates do
 
     run(steps,
       passed: passed,
+      before_step: Keyword.get(opts, :before_step, fn _step -> :ok end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         on_result.(result)

@@ -11,6 +11,7 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
   alias Gatehouse.Tests.SuiteChecks
@@ -166,7 +167,8 @@ defmodule Gatehouse.Tests.Lanes do
   @doc """
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
   adds the table's gate lanes to the same pool; with `--dry-run` it prints
-  them and runs none.
+  them and runs none. The lanes start likely failures first
+  (`Gatehouse.Tests.Risk.order/2`).
   """
   def affected(args, opts \\ []) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -180,15 +182,16 @@ defmodule Gatehouse.Tests.Lanes do
         :ok
 
       {:none, gate} when dry_run? ->
-        print(gate)
+        print(Risk.order([], gate))
 
       {:none, gate} ->
         Mix.Task.run("compile")
-        run(gate, nil, opts)
+        run(Risk.order([], gate), nil, opts)
 
       {{:run, selection}, gate} ->
         Mix.Task.run("compile")
-        run(recorded(affected_lanes(table, root, selection), selection) ++ gate, selection, opts)
+        plain = recorded(affected_lanes(table, root, selection), selection)
+        run(Risk.order(plain, gate), selection, opts)
     end
   end
 
@@ -260,8 +263,15 @@ defmodule Gatehouse.Tests.Lanes do
       Mix.shell().info("  removed a link back into the checkout an earlier run left: #{link}")
     end
 
-    runs =
-      for {{name, app_dir, lane_args, env}, index} <- Enum.with_index(lanes) do
+    # testing/FR-1073: once a lane fails, a lane not yet started stays so.
+    stop = :atomics.new(1, [])
+    keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
+
+    {runs, _tasks} =
+      lanes
+      |> Enum.zip(Risk.after_lanes(lanes))
+      |> Enum.with_index()
+      |> Enum.map_reduce(%{}, fn {{{name, app_dir, lane_args, env}, after_lane}, index}, tasks ->
         log = Path.join(dir, "#{name}.log")
         tmp = lane_tmp(dir, index)
         File.mkdir_p!(tmp)
@@ -279,43 +289,47 @@ defmodule Gatehouse.Tests.Lanes do
 
         lane_key = is_list(lane_args) && Affected.lane_key(app_dir, lane_args)
 
+        before = after_lane && Map.fetch!(tasks, after_lane)
+
         task =
           Task.async(fn ->
-            send(slots, {:take, self(), Gatehouse.Budget.cost("lane")})
+            take_after(before, slots)
 
             receive do
               :slot -> :ok
             end
 
-            began = System.monotonic_time(:millisecond)
+            if :atomics.get(stop, 1) == 1 do
+              send(slots, {:give, self()})
+              :not_started
+            else
+              # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
+              {began, {status, peak, watched}} =
+                Gatehouse.HeavyRun.slot("lane #{name}", fn seat ->
+                  {System.monotonic_time(:millisecond),
+                   Watch.cmd(
+                     ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                     [
+                       cd: Path.expand(app_dir, root),
+                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)]
+                     ],
+                     rss_cap
+                   )}
+                end)
 
-            {status, peak, watched} =
-              Watch.cmd(
-                ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                [
-                  cd: Path.expand(app_dir, root),
-                  env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
-                ],
-                rss_cap
-              )
-
-            send(slots, {:give, self()})
-            send(peaks, {:peak, name, peak, watched})
-
-            if status == 0 and is_binary(lane_key) do
-              Store.record_duration(
-                Store.default(root),
-                lane_key,
-                :lane,
-                System.monotonic_time(:millisecond) - began
-              )
+              # Before the slot goes back, so the lane it admits sees it.
+              if status != 0 and not keep_going?, do: :atomics.put(stop, 1, 1)
+              send(slots, {:give, self()})
+              send(peaks, {:peak, name, peak, watched})
+              if status == 0, do: record_lane(root, lane_key, began)
+              status
             end
-
-            status
           end)
 
-        {name, log, task}
-      end
+        # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
+        if before == nil, do: send(slots, {:take, task.pid, Gatehouse.Budget.cost("lane")})
+        {{name, log, task}, Map.put(tasks, index, task.pid)}
+      end)
 
     statuses =
       runs
@@ -324,16 +338,21 @@ defmodule Gatehouse.Tests.Lanes do
       |> Map.new()
 
     statuses =
-      Map.new(statuses, fn {name, status} ->
-        index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+      Map.new(statuses, fn
+        {name, :not_started} ->
+          {name, :not_started}
 
-        {name,
-         retry_failures(Enum.at(lanes, index), table, root, dir, lane_tmp(dir, index), status)}
+        {name, status} ->
+          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+
+          {name,
+           retry_failures(Enum.at(lanes, index), table, root, dir, lane_tmp(dir, index), status)}
       end)
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
-    failed = for {name, _log, _task} <- runs, statuses[name] != 0, do: name
+    held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
+    failed = for {name, _log, _task} <- runs, statuses[name] not in [0, :not_started], do: name
     misses = if selection, do: Affected.misses(selection), else: []
 
     unrecorded =
@@ -351,7 +370,10 @@ defmodule Gatehouse.Tests.Lanes do
 
     cond do
       failed != [] ->
-        Mix.raise("the suite failed in: #{Enum.join(failed, ", ")}" <> unclean(left))
+        Mix.raise(
+          "the suite failed in: #{Enum.join(failed, ", ")}" <>
+            not_started(held_back) <> unclean(left)
+        )
 
       misses != [] ->
         Mix.raise("#{length(misses)} closure miss(es)" <> unclean(left))
@@ -366,9 +388,43 @@ defmodule Gatehouse.Tests.Lanes do
       left != [] ->
         Mix.raise(String.trim_leading(unclean(left)))
 
+      # The failure that held them back passed on its retry.
+      held_back != [] ->
+        Mix.shell().info("  the retry passed; starting #{Enum.join(held_back, ", ")}")
+        rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
+        run(rest, selection, Keyword.put(opts, :compile, false))
+
       true ->
         :ok
     end
+  end
+
+  defp record_lane(root, lane_key, began) when is_binary(lane_key) do
+    ms = System.monotonic_time(:millisecond) - began
+    Store.record_duration(Store.default(root), lane_key, :lane, ms)
+  end
+
+  defp record_lane(_root, _lane_key, _began), do: :ok
+
+  defp not_started([]), do: ""
+
+  defp not_started(names) do
+    "\nnot started after the first failure (GATEHOUSE_KEEP_GOING=1 starts every lane): " <>
+      Enum.join(names, ", ")
+  end
+
+  # A lane that shares its directory, partition and arguments with an
+  # earlier one asks for its slot once that one has finished.
+  defp take_after(nil, _slots), do: :ok
+
+  defp take_after(before, slots) do
+    ref = Process.monitor(before)
+
+    receive do
+      {:DOWN, ^ref, :process, _pid, _reason} -> :ok
+    end
+
+    send(slots, {:take, self(), Gatehouse.Budget.cost("lane")})
   end
 
   # A green lane given a run file whose log counts a passing test and whose
@@ -720,9 +776,10 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   @doc """
-  The selected files of each base lane's directory, split across as many
-  lanes as its partitions by recorded duration, each lane its own
-  `MIX_TEST_PARTITION`, longest first. A lane with no file is dropped; the
+  The selected files of each base lane's directory, one set per rank
+  (`Gatehouse.Tests.Risk`), each split across as many lanes as its
+  partitions by recorded duration, each lane its own `MIX_TEST_PARTITION`,
+  longest first. A lane with no file is dropped; the
   serial lane takes only the machine-global files, by name, in at most
   #{@machine_global} partitions. Every lane gets the budget's `--max-cases`.
   """
@@ -766,29 +823,36 @@ defmodule Gatehouse.Tests.Lanes do
             {1, args ++ held, :plain}
         end
 
-      count = min(count, length(files))
+      partitioned? = min(count, length(files)) > 1
+      ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
 
-      if count == 0 do
-        []
-      else
-        groups = split(files, root, app_dir, durations[tier], count, max_cases(table))
-
-        for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
-          lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
-
-          Mix.shell().info(
-            "  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s"
-          )
-
-          lane_args = with_max_cases(args, max_cases(table)) ++ files
-
-          lane_env = if count == 1, do: env, else: [{"MIX_TEST_PARTITION", "#{index}"} | env]
-
-          {predicted, {lane, app_dir, lane_args, lane_env}}
-        end
-      end
+      for {rank, files} <- ranked,
+          name = if(match?([_], ranked), do: name, else: Risk.named(name, rank)),
+          lane <-
+            rank_lanes({name, app_dir, args, env}, files, min(count, length(files)), %{
+              root: root,
+              durations: durations[tier],
+              max_cases: max_cases(table),
+              partitioned?: partitioned?
+            }),
+          do: lane
     end)
     |> Affected.longest_first(Store.durations(store, :lane))
+  end
+
+  # testing/FR-1073: one rank's files of a base lane, split across `count`
+  # lanes. A lane of a partitioned base lane keeps its partition, so it
+  # runs after, never beside, that partition's lane of another rank.
+  defp rank_lanes({name, app_dir, args, env}, files, count, run) do
+    groups = split(files, run.root, app_dir, run.durations, count, run.max_cases)
+
+    for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
+      lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
+      Mix.shell().info("  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s")
+      lane_args = with_max_cases(args, run.max_cases) ++ files
+      lane_env = if run.partitioned?, do: [{"MIX_TEST_PARTITION", "#{index}"} | env], else: env
+      {predicted, {lane, app_dir, lane_args, lane_env}}
+    end
   end
 
   defp split(files, root, app_dir, durations, count, max_cases) do
@@ -884,6 +948,10 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     await_side_by_side(running, started, done)
+  end
+
+  defp report_side_by_side(lane, _log, :not_started) do
+    Mix.shell().error("  #{lane}: not started, an earlier lane failed")
   end
 
   defp report_side_by_side(lane, log, 0) do

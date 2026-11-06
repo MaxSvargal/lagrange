@@ -10,6 +10,7 @@ defmodule Gatehouse.Tests.Affected do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Closure, as: TestClosure
+  alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
 
@@ -317,9 +318,14 @@ defmodule Gatehouse.Tests.Affected do
   @doc "The scan cache beside `store`."
   def cache(store), do: Store.beside(store, "scans.etf")
 
-  @doc "The selection of `tests` with the run file the recorder reads."
+  @doc """
+  The selection of `tests` with the run file the recorder reads, and each
+  test's rank (`Gatehouse.Tests.Risk.ranks/4`), in the run file by absolute
+  path so a lane built from it can be ordered.
+  """
   def selection(graph, store, tests) do
     keys = TestClosure.keys_in(graph, tests)
+    ranks = Risk.ranks(graph, Risk.changed(graph.root), store, tests)
     prefix = store |> Store.beside("run") |> Path.basename()
     dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
@@ -331,7 +337,8 @@ defmodule Gatehouse.Tests.Affected do
         root: graph.root,
         store: store,
         misses: Path.join(dir, "misses"),
-        keys: Map.new(keys, fn {test, key} -> {Path.join(graph.root, test), key} end)
+        keys: Map.new(keys, fn {test, key} -> {Path.join(graph.root, test), key} end),
+        ranks: Map.new(ranks, fn {test, rank} -> {Path.join(graph.root, test), rank} end)
       })
     )
 
@@ -339,7 +346,8 @@ defmodule Gatehouse.Tests.Affected do
       tests: tests,
       machine_global:
         tests |> Enum.filter(&TestClosure.machine_global?(graph, &1)) |> MapSet.new(),
-      run: run
+      run: run,
+      ranks: ranks
     }
   end
 end

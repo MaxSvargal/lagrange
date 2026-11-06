@@ -2,8 +2,16 @@ defmodule Ops.Tiers do
   @moduledoc """
   Where each generic tier runs in this repository (`testing/FR-031`). A tier
   with a gate lane names, for each lane directory, the files outside the
-  Elixir closure its tests read, or `:all` (`testing/FR-1041`).
+  Elixir closure its tests read, or `:all` (`testing/FR-1041`). A tier's
+  `preflight:` runs before its first lane and starts no container
+  (`testing/FR-1074`).
   """
+
+  # The playbook's syntax check and the scenario renders, before Molecule.
+  @host_preflight [
+    {"packages/lagrange_host",
+     {:tests, ["test/host_declaration_test.exs", "test/*render*_test.exs"]}}
+  ]
 
   @doc "The entries, one keyword list per tier."
   def entries do
@@ -26,7 +34,8 @@ defmodule Ops.Tiers do
             "packages/lagrange_host/priv/ansible/roles/**",
             "packages/lagrange_host/priv/molecule/**"
           ]
-        }
+        },
+        preflight: %{"packages/lagrange_host" => @host_preflight, "ops" => @host_preflight}
       ],
       [
         tag: :integration_cli,

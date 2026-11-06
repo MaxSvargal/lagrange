@@ -154,6 +154,8 @@ Considered: keying per scenario in a new store. Rejected, because one Molecule f
 
 `Gatehouse.Tests.Recorder.attach/0` calls it before it attaches. Every suite calls `attach/0`, the kit for products and the four helpers since `testing/FR-1040`, whose green-lane check is then the enforcement mechanism for the hold too. The gate runner calls it before each step of a gate that is not itself heavy, so a `mix precommit` stops between steps. `GATEHOUSE_HEAVY_YIELD=0` skips the wait.
 
+A suite that has started runs to its end: after its wait, `attach/0` sets `GATEHOUSE_HEAVY_YIELD=0` in its own process, so a gate a test runs, and any child it starts, does not stop midway for a heavy run that began later and push the test past its timeout. The product kit waits at the top of `LagrangeTestKit.start/1`, before it creates the database, and attaches the recorder whether or not a run file is set, so a plain `mix test` of a product waits too. `yield/1` probes the port with a connect, not a listen, so it never holds the port for a moment a heavy run asks for it.
+
 A light run that waits does not hold back the heavy run that follows, since it takes nothing. Two heavy runs back to back can keep a light run waiting through both. That is the intent.
 
 Considered: lowering a light run's priority with `nice`. Rejected, because the load came from memory and Docker VM pressure as much as from CPU.
@@ -163,6 +165,8 @@ Considered: lowering a light run's priority with `nice`. Rejected, because the l
 A lane takes a machine slot before it starts and gives it back when it ends. The slots are loopback ports beside the heavy-run ports, one per CPU (`System.schedulers_online/0`), so the kernel frees a dead lane's slot as it frees the heavy-run lock. A lane takes the first free port, and waits when none is free. Every runner on the machine, Lagrange's and each product's through its pin, takes from the same ports.
 
 The per-run budget of `testing/FR-901` still sizes a run's units and cases. The machine cap bounds the sum across runs. `GATEHOUSE_MACHINE_SLOTS` pins the count.
+
+A lane's process gets `GATEHOUSE_MACHINE_SLOT` naming its port, and a runner started under it takes no slot: the runner's own tests start lane runs inside a lane, and with every slot held they would wait on the lane that runs them.
 
 The gain is unmeasured. Task 9.2 measures Axonn's two partitions side by side with and without the cap, and records wall time and peak load here.
 
@@ -185,6 +189,8 @@ The change is `Gatehouse.ChangedFiles.list/1` against the merge base of `HEAD` a
 
 Lanes are built per rank and started in rank order, longest first within a rank. A gate tier lane splits into one lane per rank it holds, so a Molecule scenario that failed last time takes the first turn. Tier lanes start after every plain lane of a lower rank. The Docker tiers keep their place behind the plain lanes when nothing ranks them early.
 
+As built, each selection writes its ranks into its run file, so the runner orders a gate tier lane from the run file alone and no table changes. Lanes ask for their slots in list order. The lanes one base lane splits into by rank share its directory, partition and arguments, and each starts only after the one before it has finished: two `mix test` runs on one test database, each with its machine-global files, would collide. The cost is one more `mix test` start per extra rank in a directory.
+
 Before a tier's first lane, its `preflight:` in `ops/tiers.exs` runs. It lists mix commands and test globs that need no container.
 
 | Tier | `preflight:` |
@@ -192,6 +198,8 @@ Before a tier's first lane, its `preflight:` in `ops/tiers.exs` runs. It lists m
 | `integration_docker` (`lagrange_host`, `ops`) | the playbook's `--syntax-check`, `mix host.scenarios render` once `testing/FR-1004` lands, `test/*render*_test.exs` |
 | `integration_docker` (`lagrange_browser`) | none |
 | `gateway_wire` | none |
+
+As built, the lane table's `prepare/2` runs the preflight, after the shared build and before any lane of the step starts, so a preflight failure fails the whole step at once. The playbook's syntax check is the one in `test/host_declaration_test.exs`, run with the render tests. `mix host.scenarios render` joins the list when `testing/FR-1004` lands.
 
 A preflight failure fails the tier's step and starts no container. A blocking step that has a failed lane starts no other lane. Lanes already running finish and record their passes. The step lists the lanes it did not start. `GATEHOUSE_KEEP_GOING=1` starts them all, for a full failure list.
 

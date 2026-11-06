@@ -16,8 +16,17 @@ defmodule Gatehouse.Tests.Recorder do
   """
   use GenServer
 
-  @doc "Adds the recorder to ExUnit's formatters when `GATEHOUSE_TEST_PASSES` is set."
+  @doc """
+  Waits while a heavy run holds the machine (`Gatehouse.HeavyRun.yield/1`,
+  `testing/FR-935`), then adds the recorder to ExUnit's formatters when
+  `GATEHOUSE_TEST_PASSES` is set. A suite that started runs to its end: it
+  sets `GATEHOUSE_HEAVY_YIELD=0`, so a gate or a child it runs does not stop
+  midway for a heavy run that started after it.
+  """
   def attach do
+    Gatehouse.HeavyRun.yield("mix test")
+    System.put_env("GATEHOUSE_HEAVY_YIELD", "0")
+
     if System.get_env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])
@@ -125,7 +134,8 @@ defmodule Gatehouse.Tests.Recorder do
         failed: 0,
         skipped: 0,
         parts: MapSet.new(),
-        passed_parts: MapSet.new()
+        passed_parts: MapSet.new(),
+        failed_parts: MapSet.new()
       })
 
     entry =
@@ -133,12 +143,14 @@ defmodule Gatehouse.Tests.Recorder do
       |> Map.update!(outcome, &(&1 + 1))
       |> Map.update!(:parts, &MapSet.put(&1, part))
       |> Map.update!(:passed_parts, &if(outcome == :passed, do: MapSet.put(&1, part), else: &1))
+      |> Map.update!(:failed_parts, &if(outcome == :failed, do: MapSet.put(&1, part), else: &1))
 
     %{acc | files: Map.put(acc.files, file, entry)}
   end
 
   defp finish(%{run: run, files: files} = acc) do
     record_times(run, files, acc.times, acc.tests)
+    record_failures(run.store, run.root, files)
 
     failed_keys =
       for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
@@ -220,6 +232,21 @@ defmodule Gatehouse.Tests.Recorder do
         "global" not in entry.parts,
         key = run.keys[file] do
       Gatehouse.Tests.Store.record_skip(store, key)
+    end
+  end
+
+  # A file part that failed gets a failure record, and a part that passed
+  # with no failure loses it (`testing/FR-1073`). By path, so a fix that
+  # changes the key still finds last run's failure.
+  defp record_failures(store, root, files) do
+    for {file, entry} <- files do
+      path = Path.relative_to(file, root)
+
+      for part <- entry.failed_parts,
+          do: Gatehouse.Tests.Store.record_failure(store, path, part)
+
+      for part <- MapSet.difference(entry.passed_parts, entry.failed_parts),
+          do: Gatehouse.Tests.Store.clear_failure(store, path, part)
     end
   end
 

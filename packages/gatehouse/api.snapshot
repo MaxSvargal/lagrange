@@ -39,6 +39,7 @@ fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
+fun Gatehouse.ChangedFiles.list/2
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
 fun Gatehouse.Config.ash_domains/1
@@ -276,6 +277,12 @@ fun Gatehouse.Tests.Repeat.packages/3
 fun Gatehouse.Tests.Repeat.packages/4
 fun Gatehouse.Tests.Repeat.product/3
 fun Gatehouse.Tests.Repeat.selection/4
+fun Gatehouse.Tests.Risk.after_lanes/1
+fun Gatehouse.Tests.Risk.changed/1
+fun Gatehouse.Tests.Risk.groups/3
+fun Gatehouse.Tests.Risk.named/2
+fun Gatehouse.Tests.Risk.order/2
+fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Speed.after_suite/3
 fun Gatehouse.Tests.Speed.budget/1
@@ -283,14 +290,17 @@ fun Gatehouse.Tests.Speed.report/1
 fun Gatehouse.Tests.Speed.slow_baseline/1
 fun Gatehouse.Tests.Speed.speed/2
 fun Gatehouse.Tests.Store.beside/2
+fun Gatehouse.Tests.Store.clear_failure/3
 fun Gatehouse.Tests.Store.default/1
 fun Gatehouse.Tests.Store.default/2
 fun Gatehouse.Tests.Store.durations/2
+fun Gatehouse.Tests.Store.failed?/2
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
 fun Gatehouse.Tests.Store.record/2
 fun Gatehouse.Tests.Store.record_duration/4
+fun Gatehouse.Tests.Store.record_failure/3
 fun Gatehouse.Tests.Store.record_skip/2
 fun Gatehouse.Tests.Store.record_test_durations/3
 fun Gatehouse.Tests.Store.skipped?/2
@@ -370,6 +380,7 @@ module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Repeat
+module Gatehouse.Tests.Risk
 module Gatehouse.Tests.RuleTests
 module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store

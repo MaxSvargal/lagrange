@@ -80,6 +80,7 @@ ops/baselines/**	(?i)axonn	generated baselines mirror the tree and fall with it
 packages/lagrange_host/lib/lagrange_host/services_outdated.ex	AXONN_	not a read: tells a product its old pins are no longer read
 packages/lagrange_host/test/services_outdated_test.exs	AXONN_	test fixture: the old pins the migration warning names
 ops/canary.exs	git@github\.com:GravitinoUp/axonn\.io\-elixir\.git|axonn	reference: the address of Axonn's repository the canary builds
+ops/consumer_guards.exs	axonn	reference: the canary product whose guard a row mirrors, as ops/canary.exs names it
 ops/lib/gates/source_rules/core.ex	Axonn\.Repo|r/Axonn|bAxonn|axonn|Axonn	gate pattern: names the old name to refuse or classify it
 ops/lib/gates/source_rules/host_package.ex	baxonn_|axonn	gate pattern: names the old name to refuse or classify it
 ops/lib/gates/source_rules/old_names.ex	(?i)axonn	gate pattern: names the old name to refuse or classify it

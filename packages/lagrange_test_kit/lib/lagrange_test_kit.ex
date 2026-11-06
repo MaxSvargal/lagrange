@@ -210,6 +210,8 @@ defmodule LagrangeTestKit do
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
     env = System.get_env()
+    # testing/FR-935: a light run starts nothing, the database included, while a heavy run is in.
+    if Code.ensure_loaded?(Gatehouse.HeavyRun), do: Gatehouse.HeavyRun.yield("mix test")
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
@@ -245,7 +247,7 @@ defmodule LagrangeTestKit do
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
     if repos != [], do: LagrangeTestKit.IdleDb.attach(repos)
     if repos != [], do: LagrangeTestKit.PoolWaits.attach(repos)
-    record(env)
+    record()
     if fun = opts[:after], do: fun.()
     if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))
     if mutant = env["GATEHOUSE_MUTANT"], do: Code.require_file(mutant)
@@ -545,8 +547,8 @@ defmodule LagrangeTestKit do
         "\e[33mskipping #{Enum.map_join(excluded, ", ", &":#{&1}")} tests -- tiers off in this run.\e[0m"
       )
 
-  defp record(env) do
-    if env["GATEHOUSE_TEST_PASSES"] && Code.ensure_loaded?(Gatehouse.Tests.Recorder),
+  defp record do
+    if Code.ensure_loaded?(Gatehouse.Tests.Recorder),
       do: Gatehouse.Tests.Recorder.attach(),
       else: :ok
   end
