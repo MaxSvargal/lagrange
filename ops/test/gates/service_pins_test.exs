@@ -7,6 +7,7 @@ defmodule Ops.Gates.ServicePinsTest do
   @moduletag :tmp_dir
 
   @sha String.duplicate("ab", 32)
+  @aarch64 String.duplicate("cd", 32)
   @vars "packages/lagrange_host/priv/ansible/molecule/cohost/vars/host.yml"
 
   defp put(dir, rel, body) do
@@ -28,14 +29,23 @@ defmodule Ops.Gates.ServicePinsTest do
   test "a file writing the Garage version or the pinned checksum fails at its line", %{
     tmp_dir: dir
   } do
-    put(dir, "services.env", "LAGRANGE_GARAGE_VERSION=v2.4.1\nLAGRANGE_GARAGE_SHA256=#{@sha}\n")
+    put(
+      dir,
+      "services.env",
+      "LAGRANGE_GARAGE_VERSION=v2.4.1\nLAGRANGE_GARAGE_SHA256=#{@sha}\n" <>
+        "LAGRANGE_GARAGE_SHA256_AARCH64=#{@aarch64}\n"
+    )
+
     put(dir, @vars, "lagrange_objects_region: garage\nlagrange_garage_version: v2.4.1\n")
+
     put(dir, "packages/p/priv/vars.yml", "lagrange_garage_digests:\n  x86_64: #{@sha}\n")
+    put(dir, "packages/p/priv/arm.yml", "lagrange_garage_digests:\n  aarch64: #{@aarch64}\n")
     put(dir, "packages/p/lib/p.ex", ~s|@pin %{"garage_sha256" => "#{@sha}"}\n|)
 
     assert findings(dir) == [
              {@vars, 2},
              {"packages/p/lib/p.ex", 1},
+             {"packages/p/priv/arm.yml", 2},
              {"packages/p/priv/vars.yml", 2}
            ]
   end

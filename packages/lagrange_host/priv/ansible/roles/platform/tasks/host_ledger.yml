@@ -34,6 +34,19 @@
   ignore_errors: false
   when: lagrange_host is defined
 
+- name: A tenant whose pin breaks a part's contract stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_host_contract_refusal | length == 0
+    fail_msg: "{{ lagrange_host_contract_refusal }}"
+    quiet: true
+  vars:
+    lagrange_host_contract_refusal: >-
+      {{ lagrange_host_ledger_held | lagrange_host_contract_refusal(
+           lagrange_host_products | map(attribute='name') | list, lagrange_edge_parts,
+           lagrange_host_ledger) }}
+  ignore_errors: false
+  when: lagrange_host is defined
+
 - name: A tenant's domains from its ledger row
   ansible.builtin.set_fact:
     lagrange_phx_host_default: "{{ lagrange_ledger_row.domains | first }}"

@@ -73,10 +73,11 @@ defmodule LagrangeHost.Playbook do
     [kernel | packages] = Enum.map(dirs, &source/1)
     sources = order(kernel, packages, registered, source(Path.expand(config.roles, root)))
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
+    parts = writes_nothing(LagrangeHost.Edge.parts(dirs))
 
-    files(sources, plays, pins, variables, named)
+    files(sources, plays, pins, variables, named, parts)
     |> Map.merge(
-      case allocation!(config, root) do
+      case writes_nothing(LagrangeHost.Inventory.allocation(config, root, dirs)) do
         [] -> %{}
         rows -> %{@allocation => allocation(rows)}
       end
@@ -124,15 +125,10 @@ defmodule LagrangeHost.Playbook do
     end
   end
 
-  defp allocation!(config, root) do
-    case LagrangeHost.Inventory.allocation(config, root) do
-      {:ok, rows} ->
-        rows
+  defp writes_nothing({:ok, value}), do: value
 
-      {:error, message} ->
-        raise ArgumentError, "lagrange.host.playbook writes nothing: #{message}"
-    end
-  end
+  defp writes_nothing({:error, message}),
+    do: raise(ArgumentError, "lagrange.host.playbook writes nothing: #{message}")
 
   defp yaml_map(map, indent) do
     pad = String.duplicate(" ", indent)
@@ -191,6 +187,11 @@ defmodule LagrangeHost.Playbook do
     [kernel | Enum.sort_by(others, &Path.basename(Path.expand("../../..", &1)))]
   end
 
+  # A roles directory's `roles.exs` read as literals, or nil without one.
+  @doc false
+  @spec manifest(Path.t()) :: map() | nil
+  def manifest(dir), do: source(dir)
+
   defp source(dir) do
     path = Path.join(dir, @manifest)
 
@@ -243,12 +244,24 @@ defmodule LagrangeHost.Playbook do
     [kernel] ++ extensions ++ libraries ++ List.wrap(product)
   end
 
-  defp files(sources, plays, pins, variables, named) do
+  defp files(sources, plays, pins, variables, named, edge) do
     %{
       "site.yml" => site(plays, sources, Enum.flat_map(sources, & &1.products)),
       "group_vars/all/extensions.yml" =>
-        parts(sources) <> vars(sources, named) <> services(pins) <> environment(variables)
+        parts(sources) <>
+          edge(edge) <> vars(sources, named) <> services(pins) <> environment(variables)
     }
+  end
+
+  # What the platform role renders each part from (`deployment/FR-236`); the settings' types
+  # stay with `mix lagrange.host.playbook`, which checks them.
+  defp edge(parts) when map_size(parts) == 0, do: ""
+
+  defp edge(parts) do
+    "lagrange_edge_parts:\n" <>
+      Enum.map_join(Enum.sort(LagrangeHost.Edge.runtime(parts)), fn {name, part} ->
+        "  #{name}: #{JSON.encode!(part)}\n"
+      end)
   end
 
   defp environment([]), do: ""

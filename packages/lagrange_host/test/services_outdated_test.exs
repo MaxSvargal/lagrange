@@ -58,7 +58,10 @@ defmodule LagrangeHost.ServicesOutdatedTest do
           "ubuntu:24.04" -> @digest
           _reference -> @newer_digest
         end,
-        sha256: fn _version -> String.duplicate("d", 64) end
+        sha256: fn
+          _version, "x86_64" -> String.duplicate("d", 64)
+          _version, "aarch64" -> String.duplicate("e", 64)
+        end
       },
       overrides
     )
@@ -78,7 +81,8 @@ defmodule LagrangeHost.ServicesOutdatedTest do
 
     assert garage.lines == [
              "LAGRANGE_GARAGE_VERSION=v2.4.2",
-             "LAGRANGE_GARAGE_SHA256=" <> String.duplicate("d", 64)
+             "LAGRANGE_GARAGE_SHA256=" <> String.duplicate("d", 64),
+             "LAGRANGE_GARAGE_SHA256_AARCH64=" <> String.duplicate("e", 64)
            ]
   end
 

@@ -284,6 +284,98 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-236/S7" do
+    @describetag scenario: "deployment/FR-236/S7"
+
+    defp hosting(ask_port) do
+      %{"lagrange_hosting" => %{"contract" => %{"ask_port" => ask_port, "ask_path" => "/ask"}}}
+    end
+
+    defp holding(ask_port) do
+      update_in(host_form()["tenants"]["demo"], fn row ->
+        Map.merge(row, %{
+          "extensions" => ["lagrange_hosting"],
+          "contracts" => %{
+            "lagrange_hosting" => hosting(ask_port)["lagrange_hosting"]["contract"]
+          }
+        })
+      end)
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "a tenant whose pin declares another ask port names the extension, the field and both",
+         %{tmp_dir: root} do
+      vars = tenant(%{"lagrange_product" => "demo", "lagrange_edge_parts" => hosting(4010)})
+      out = refused(root, vars, ledger: holding(4009), marked: ~w(demo shop))
+
+      assert out =~
+               "demo's row in #{root}/host.json holds lagrange_hosting's ask_port 4009, " <>
+                 "and this pin declares 4010"
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "a tenant whose pin declares the held contract passes", %{tmp_dir: root} do
+      vars = tenant(%{"lagrange_product" => "demo", "lagrange_edge_parts" => hosting(4009)})
+      passed(root, vars, ledger: holding(4009), marked: ~w(demo shop))
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "the host writes each part's contract into the row naming it", %{tmp_dir: root} do
+      rows =
+        Enum.map(
+          allocation(),
+          &if(&1["name"] == "demo", do: Map.put(&1, "extensions", ["lagrange_hosting"]), else: &1)
+        )
+
+      vars =
+        host(root, %{"lagrange_host_allocation" => rows, "lagrange_edge_parts" => hosting(4009)})
+
+      passed(root, vars, tasks: [writer()], env: with_filters(root))
+
+      assert JSON.decode!(ledger(root))["tenants"] == holding(4009)["tenants"]
+    end
+  end
+
+  describe "deployment/FR-237/S5" do
+    @describetag scenario: "deployment/FR-237/S5"
+
+    @tag subject: "deployment/FR-237/S5"
+    test "the caddy group holds the release of the row naming the runtime-routes part only", %{
+      tmp_dir: root
+    } do
+      hosting = Path.expand("../../lagrange_hosting/priv/ansible/roles", __DIR__)
+      {:ok, parts} = LagrangeHost.Edge.parts([hosting])
+
+      demo =
+        &if(&1["name"] == "demo", do: Map.put(&1, "extensions", ["lagrange_hosting"]), else: &1)
+
+      expression = "{{ lagrange_caddy_writers | join(' ') }}"
+
+      vars =
+        host(root, %{
+          "lagrange_host_allocation" => Enum.map(allocation(), demo),
+          "lagrange_edge_parts" => LagrangeHost.Edge.runtime(parts)
+        })
+
+      assert rendered(root, "platform", expression, vars) == "demo"
+
+      assert rendered(
+               root,
+               "platform",
+               expression,
+               Map.put(vars, "lagrange_host_allocation", allocation())
+             ) ==
+               ""
+
+      alone = %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo"}, %{"name" => "shop"}]
+      }
+
+      assert rendered(root, "platform", expression, alone) == "demo shop"
+    end
+  end
+
   describe "deployment/FR-231/S1" do
     @describetag scenario: "deployment/FR-231/S1"
 
@@ -1118,7 +1210,7 @@ defmodule LagrangeHost.HostCohostTest do
       check all(
               {reserved, claimant} <-
                 member_of([
-                  {4009, "the host's ask endpoint"},
+                  {9443, "the backup TLS front"},
                   {5432, "the platform cluster"},
                   {443, "Caddy"}
                 ]),

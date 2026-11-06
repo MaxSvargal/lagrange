@@ -23,11 +23,12 @@ defmodule LagrangeHost.Allocation do
 
   @doc """
   Every tenant's allocated row, ordered by index, or the refusal naming the rows: a row
-  with no name, a name listed twice, an index outside 0 to 15, or one index reused.
+  with no name, a name holding `-`, a name listed twice, an index outside 0 to 15, or one index reused.
   """
   @spec rows([tenant()]) :: {:ok, [row()]} | {:error, String.t()}
   def rows(tenants) when is_list(tenants) do
     with :ok <- named(tenants),
+         :ok <- unhyphenated(tenants),
          :ok <- once(Enum.map(tenants, & &1["name"])),
          :ok <- in_range(tenants),
          :ok <- distinct_indexes(tenants),
@@ -62,6 +63,19 @@ defmodule LagrangeHost.Allocation do
     if Enum.all?(tenants, &match?(%{"name" => name} when is_binary(name) and name != "", &1)),
       do: :ok,
       else: {:error, "every row of lagrange_tenants needs a name"}
+  end
+
+  # A runtime route's namespace is the name and `-`, so no name may start another's
+  # (`deployment/FR-237/S6`).
+  defp unhyphenated(tenants) do
+    case Enum.find(tenants, &String.contains?(&1["name"], "-")) do
+      nil ->
+        :ok
+
+      %{"name" => name} ->
+        {:error,
+         "#{name} holds a -, and a tenant name holds none: its runtime routes' prefix is the name and -"}
+    end
   end
 
   defp once(names) do

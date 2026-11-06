@@ -58,7 +58,44 @@ defmodule LagrangeHost.HostDeclarationTest do
         do: name
       )
 
-  defp converge(root, argv) do
+  @hosting_part """
+  %{
+    edge: %{
+      site: "edge/sandboxes.caddy.j2",
+      handle: "edge/handle.caddy.j2",
+      env: "edge/sandboxes.env.j2",
+      settings: %{
+        "base_domain" => :host_name,
+        "tls_issuer" => {:one_of, ~w(acme internal)},
+        "tls_issuer_lifetime" => :duration
+      },
+      required: ["base_domain"],
+      exclusive: true,
+      catch_all: true,
+      runtime_routes: %{server: "srv0"},
+      globals: ~w(on_demand_tls.ask admin),
+      contract: %{"ask_port" => 4009, "slot_offsets" => %{"ask" => 1}}
+    }
+  }
+  """
+
+  defp package(root, name, manifest) do
+    dir = Path.join([root, "packages", name, "priv/ansible/roles"])
+    File.mkdir_p!(dir)
+    File.write!(Path.join(dir, "roles.exs"), manifest)
+    dir
+  end
+
+  defp edge_derive(root, dirs),
+    do:
+      LagrangeHost.Playbook.derive(
+        LagrangeHost.load(root),
+        root,
+        [],
+        [LagrangeHost.package_roles() | dirs]
+      )
+
+  defp converge(root, argv, dirs \\ []) do
     test = self()
 
     runner = fn exe, args, _opts ->
@@ -66,7 +103,12 @@ defmodule LagrangeHost.HostDeclarationTest do
       {"", 0}
     end
 
-    File.cd!(root, fn -> Mix.Tasks.Host.Converge.run(argv, runner: runner) end)
+    File.cd!(root, fn ->
+      Mix.Tasks.Host.Converge.run(argv,
+        runner: runner,
+        dirs: [LagrangeHost.package_roles() | dirs]
+      )
+    end)
   end
 
   describe "the declaration's kind" do
@@ -243,6 +285,160 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert_raise ArgumentError, ~r/writes nothing: shop and shop2 both set index 1/, fn ->
         derive(root)
       end
+    end
+  end
+
+  describe "deployment/FR-237/S4" do
+    @describetag scenario: "deployment/FR-237/S4"
+
+    test "an edge part reads with each field, by its package's name", %{tmp_dir: root} do
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      assert {:ok, %{"lagrange_hosting" => part}} = LagrangeHost.Edge.parts([dir])
+
+      assert Map.keys(part) |> Enum.sort() ==
+               ~w(catch_all contract env exclusive globals handle required runtime_routes settings site)a
+
+      assert part.settings["tls_issuer"] == {:one_of, ["acme", "internal"]}
+      assert part.runtime_routes == %{server: "srv0"}
+    end
+
+    @tag subject: "deployment/FR-237/S4"
+    test "runtime routes or a catch-all on a part that is not exclusive writes nothing", %{
+      tmp_dir: root
+    } do
+      copy("host", root)
+
+      for field <- ["runtime_routes: %{server: \"srv0\"}", "catch_all: true"] do
+        dir = package(root, "lagrange_widgets", "%{edge: %{site: \"edge/w.j2\", #{field}}}")
+
+        assert {:error, message} = LagrangeHost.Edge.parts([dir])
+        assert message =~ "lagrange_widgets's edge part declares catch_all or runtime_routes"
+
+        error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+        assert error.message =~ "lagrange.host.playbook writes nothing: lagrange_widgets"
+      end
+    end
+
+    test "a field outside the part's ten, or a setting of no type, is refused naming the extension",
+         %{tmp_dir: root} do
+      dir = package(root, "lagrange_widgets", "%{edge: %{caddy: \"respond 200\"}}")
+
+      assert {:error, "lagrange_widgets's edge part sets caddy;" <> _} =
+               LagrangeHost.Edge.parts([dir])
+
+      dir = package(root, "lagrange_widgets", "%{edge: %{settings: %{\"snippet\" => :text}}}")
+      assert {:error, message} = LagrangeHost.Edge.parts([dir])
+      assert message =~ "lagrange_widgets's edge setting snippet has the type :text"
+    end
+
+    test "the parts' runtime fields reach extensions.yml", %{tmp_dir: root} do
+      copy("host", root)
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      put(
+        root,
+        @tenants,
+        "lagrange_host_name: box\nlagrange_tenants:\n  - {name: demo, index: 0, domains: [demo.example], " <>
+          "extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: demo.example}}}\n"
+      )
+
+      vars =
+        YamlElixir.read_from_string!(edge_derive(root, [dir])["group_vars/all/extensions.yml"])
+
+      part = vars["lagrange_edge_parts"]["lagrange_hosting"]
+      assert part["site"] == "edge/sandboxes.caddy.j2" and part["catch_all"] == true
+      assert part["contract"]["ask_port"] == 4009
+      refute Map.has_key?(part, "settings")
+    end
+  end
+
+  describe "deployment/FR-236/S2" do
+    @describetag scenario: "deployment/FR-236/S2"
+
+    @tag subject: "deployment/FR-236/S2"
+    test "two rows on an exclusive part write nothing and stop the converge, naming both", %{
+      tmp_dir: root
+    } do
+      generate(copy("host", root))
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      put(root, @tenants, """
+      lagrange_host_name: box
+      lagrange_tenants:
+        - {name: demo, index: 0, extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: demo.example}}}
+        - {name: shop, index: 1, extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: shop.example}}}
+      """)
+
+      error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+      assert error.message =~ "writes nothing: demo and shop both name lagrange_hosting"
+
+      error = assert_raise Mix.Error, fn -> converge(root, [], [dir]) end
+      assert error.message =~ "host.converge: demo and shop both name lagrange_hosting"
+      refute_received {:ran, _, _}
+    end
+  end
+
+  describe "deployment/FR-236/S3" do
+    @describetag scenario: "deployment/FR-236/S3"
+
+    @tag subject: "deployment/FR-236/S3"
+    test "a setting outside its type, undeclared or left out writes nothing, naming it", %{
+      tmp_dir: root
+    } do
+      copy("host", root)
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      for {edge, want} <- [
+            {~s({lagrange_hosting: {base_domain: "demo.example { respond 200 }"}}),
+             ~s(demo's edge sets lagrange_hosting.base_domain to "demo.example { respond 200 }", which is not a host_name)},
+            {"{lagrange_hosting: {base_domain: demo.example, tls_issuer: zerossl}}",
+             "demo's edge sets lagrange_hosting.tls_issuer to \"zerossl\", which is not one_of acme, internal"},
+            {~s({lagrange_hosting: {base_domain: demo.example, tls_issuer_lifetime: "7d { respond 200 }"}}),
+             ~s(demo's edge sets lagrange_hosting.tls_issuer_lifetime to "7d { respond 200 }", which is not a duration)},
+            {"{lagrange_hosting: {base_domain: demo.example, colour: red}}",
+             "demo's edge sets lagrange_hosting.colour, which lagrange_hosting does not declare"},
+            {"{lagrange_hosting: {tls_issuer: acme}}",
+             "demo's edge leaves out lagrange_hosting.base_domain, which lagrange_hosting requires (a host_name"},
+            {"{lagrange_storage: {bucket: x}}",
+             "demo's edge sets lagrange_storage, which its extensions do not name"}
+          ] do
+        put(
+          root,
+          @tenants,
+          "lagrange_host_name: box\nlagrange_tenants:\n  - {name: demo, index: 0, " <>
+            "extensions: [lagrange_hosting], edge: #{edge}}\n"
+        )
+
+        error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+        assert error.message =~ "lagrange.host.playbook writes nothing: " <> want
+      end
+    end
+  end
+
+  describe "deployment/FR-236/S6" do
+    @describetag scenario: "deployment/FR-236/S6"
+
+    @tag subject: "deployment/FR-236/S6"
+    test "a row key no requirement declares writes nothing and stops the converge", %{
+      tmp_dir: root
+    } do
+      generate(copy("host", root))
+
+      put(
+        root,
+        @tenants,
+        "lagrange_host_name: box\nlagrange_tenants:\n  - {name: shop, index: 1, caddy_snippet: \"respond 200\"}\n"
+      )
+
+      error = assert_raise ArgumentError, fn -> derive(root) end
+
+      assert error.message =~
+               "writes nothing: shop sets caddy_snippet, which no requirement declares"
+
+      error = assert_raise Mix.Error, fn -> converge(root, []) end
+      assert error.message =~ "host.converge: shop sets caddy_snippet"
+      refute_received {:ran, _, _}
     end
   end
 end

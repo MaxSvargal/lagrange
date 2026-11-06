@@ -25,7 +25,7 @@ defmodule Mix.Tasks.Host.Converge do
   limits the run to one inventory host, and the plan names each play of the playbook. An
   inventory whose tenants claim one port twice is refused before anything runs, and so is a
   generated playbook whose `allocation.yml` is missing or differs from `lagrange_tenants`
-  (`deployment/FR-228/S5`). Every other argument, and every argument after
+  (`deployment/FR-228/S5`), and a row the edge parts refuse (`deployment/FR-236`). Every other argument, and every argument after
   `--`, goes to `ansible-playbook`.
 
   To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
@@ -56,8 +56,14 @@ defmodule Mix.Tasks.Host.Converge do
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
 
-    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root),
-         :ok <- LagrangeHost.Inventory.port_overlap(rows, LagrangeHost.Inventory.reserved_ports()),
+    dirs = Keyword.get_lazy(deps, :dirs, &LagrangeHost.Playbook.package_dirs/0)
+
+    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root, dirs),
+         {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
+         claims =
+           LagrangeHost.Inventory.reserved_ports() ++
+             LagrangeHost.Edge.contract_ports(rows, parts),
+         :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
          :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows) do
       :ok
     else

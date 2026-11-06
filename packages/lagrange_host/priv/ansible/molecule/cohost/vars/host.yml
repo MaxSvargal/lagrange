@@ -32,9 +32,9 @@ lagrange_sysctls: {}
 lagrange_garage_version: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_VERSION', type='properties', file=lagrange_cohost_services) }}"
 lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/{{ ansible_facts.architecture }}-unknown-linux-musl/garage"
 lagrange_garage_sha256: "{{ lagrange_garage_digests[ansible_facts.architecture] }}"
-# services.env pins the x86_64 build; an Apple-silicon VM runs the aarch64 build of the same version.
+# services.env pins both builds of the version; an Apple-silicon VM runs the aarch64 one.
 lagrange_garage_digests:
   x86_64: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_SHA256', type='properties', file=lagrange_cohost_services) }}"
-  aarch64: 004b6081c6e3cccbb80317c69e3c5749fbb3fc889e217cc9b89c215bf0dd7ded
+  aarch64: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_SHA256_AARCH64', type='properties', file=lagrange_cohost_services) }}"
 lagrange_objects_region: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_OBJECTS_REGION', type='properties', file=lagrange_cohost_services) }}"
 lagrange_phx_host_default: "{{ lagrange_product }}.example"

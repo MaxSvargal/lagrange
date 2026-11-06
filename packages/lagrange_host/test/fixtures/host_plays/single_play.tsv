@@ -398,11 +398,11 @@ roles	platform	Hold Caddy at the pinned version
 roles	platform	Read the installed Caddy version
 roles	platform	Read-back, Caddy is at the pinned version
 roles	platform	Stay stopped until the platform is ready, unless a guest's site is served too
-roles	platform	Each serving account reaches the admin socket through the caddy group
+roles	platform	Each runtime-routes writer reaches the admin socket through the caddy group
 roles	platform	The tenants' site directory
-roles	platform	Caddy accepts each tenant's site before any site lands
-roles	platform	Each tenant's site, rendered from its row
-roles	platform	The Caddyfile, byte for byte from the repository, importing each tenant's site
+roles	platform	Caddy accepts each site file behind the machine's global options before any lands
+roles	platform	Each site file, rendered from its row
+roles	platform	The Caddyfile, byte for byte from the repository, importing each site file, the catch-all last
 roles	platform	What varies per host
 roles	platform	Caddy drop-in directory
 roles	platform	Order Caddy after readiness and give it its admin socket directory
@@ -418,7 +418,7 @@ roles	platform	Runtime configuration is not persisted
 roles	platform	Listeners on Caddy's default TCP admin port
 roles	platform	Read-back, nothing listens on :2019
 roles	platform	The caddy group's members
-roles	platform	Read-back, the caddy group grants the admin socket to the serving accounts and nothing else
+roles	platform	Read-back, the caddy group grants the admin socket to the runtime-routes writers and nothing else
 roles	platform	The admin socket and its directory
 roles	platform	Read-back, neither is reachable by others
 roles	platform	Caddy starts at boot

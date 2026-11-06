@@ -1,0 +1,34 @@
+{
+  "admin": {"config": {"persist": false}, "listen": "unix//run/caddy-admin/admin.sock|0660"},
+  "apps": {
+    "http": {
+      "servers": {
+        "ask": {
+          "listen": ["127.0.0.1:4009"],
+          "routes": [
+            {"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "127.0.0.1:4001"}, {"dial": "127.0.0.1:4101"}]}]}
+          ]
+        },
+        "srv0": {
+          "listen": [":443"],
+          "routes": [
+            {
+              "match": [{"host": ["shop.example", "www.shop.example"]}],
+              "handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "127.0.0.1:4200"}, {"dial": "127.0.0.1:4300"}]}],
+              "terminal": true
+            },
+            {
+              "handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "127.0.0.1:4000"}, {"dial": "127.0.0.1:4100"}]}],
+              "terminal": true
+            }
+          ],
+          "errors": {
+            "routes": [
+              {"handle": [{"handler": "static_response", "status_code": 502}]}
+            ]
+          }
+        }
+      }
+    }
+  }
+}
