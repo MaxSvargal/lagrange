@@ -49,3 +49,9 @@ MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs`
 ### Fresh-session ramp-up ("why batch tasks")
 
 MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit, counted up to each session's first edit tool call: a median of 11.0 minutes (quartiles 6.7-14.0), 98K tokens of context growth past the shared 52K prefix (quartiles 75K-115K), and 10.6 KB of rules read through tool calls (quartiles 6.7-17.9 KB). The first tool call comes after a median of 3 seconds. Full record: `2026.md`.
+
+## From the event record (`record-agent-work-in-one-event-shape`)
+
+### The first import
+
+MEASURED 2026-11-06 with `mix gatehouse.events import` on the shared events file of this repository: 69,301 rows imported, 69,296 from the catch ledger, 2 from the friction ledger and 3 from the verdict record. The two friction rows, the `commit-msg` smoke test of 2026-11-05 on `lane/refusals`, are excluded with reason `smoke`. 216 ledger rows that the first gates with events wrote both ways are excluded with reason `live_duplicate`, matched by minute, gate, step and sha. After both, `mix gatehouse.events count` reads 69,139: 69,134 `gate_step`, 2 `gate_run`, 3 `verdict`, 0 `refusal`.

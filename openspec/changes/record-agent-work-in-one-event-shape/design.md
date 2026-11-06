@@ -272,6 +272,10 @@ artifacts left a choice:
   time, sha and branch; their id hashes the source file, the row and its
   occurrence among equal rows, so a compacted source re-imports nothing.
   A catch row's message and a verdict's finding become a signature.
+  A ledger row matching a live `gate_step` by minute, gate, step and sha
+  is skipped: a gate with events writes both, and the import is for the
+  history before them. The first import ran before this rule and
+  excluded the 216 such rows with reason `live_duplicate`.
 - **"Under `MIX_ENV=test`" means a test run.** `mix precommit` and
   `mix prepush` prefer the `:test` environment, and a gate reruns itself
   with `MIX_ENV` set to it, so `Mix.env()` and the OS variable say

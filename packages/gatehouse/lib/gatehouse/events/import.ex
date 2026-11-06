@@ -4,7 +4,8 @@ defmodule Gatehouse.Events.Import do
   verdict record into the event file (`verification/FR-1129`). Each row
   becomes an event marked `imported`, with the time, sha and branch the row
   holds, actor `unknown` and null for the rest; message, fix and finding
-  text is dropped, a finding kept as its signature. An event's id is a hash
+  text is dropped, a finding kept as its signature. A ledger row that a gate
+  also wrote as a live `gate_step` is skipped. An event's id is a hash
   of its source, its row and the row's occurrence among equal rows, so a
   second run, or a run after the source was compacted, adds only new rows.
   """
@@ -25,7 +26,14 @@ defmodule Gatehouse.Events.Import do
 
   defp import(root, path, opts) do
     shared = Path.dirname(path)
-    known = root |> Events.decode() |> MapSet.new(& &1["id"])
+    present = Events.decode(root)
+    known = MapSet.new(present, & &1["id"])
+
+    live =
+      MapSet.new(
+        for(%{"kind" => "gate_step"} = event <- present, !event["imported"], do: live_key(event))
+      )
+
     base = base(root, opts)
 
     events =
@@ -38,10 +46,21 @@ defmodule Gatehouse.Events.Import do
         fn {file, convert} -> rows(Path.join(shared, file), file, convert, base) end
       )
 
-    fresh = Enum.reject(events, &MapSet.member?(known, &1["id"]))
+    fresh =
+      Enum.reject(
+        events,
+        &(MapSet.member?(known, &1["id"]) or
+            (&1["source"] == "ledger" and MapSet.member?(live, live_key(&1))))
+      )
+
     File.write!(path, Enum.map(fresh, &Events.line/1), [:append])
     {:ok, length(fresh)}
   end
+
+  # A gate with events writes each step to the ledger and as a live event; the
+  # ledger row is the same step at the same minute and commit.
+  defp live_key(%{"at" => at, "sha" => sha, "data" => data}),
+    do: {String.slice(at, 0, 16), data["gate"], data["step"], String.slice(sha || "", 0, 7)}
 
   defp base(root, opts) do
     test? = Keyword.get_lazy(opts, :test, &Events.test_run?/0)

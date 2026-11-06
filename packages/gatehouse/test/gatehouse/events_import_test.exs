@@ -92,4 +92,18 @@ defmodule Gatehouse.EventsImportTest do
 
     assert {:ok, 0} = Events.Import.run(root)
   end
+
+  @tag subject: "verification/FR-1129/live-rows"
+  test "a ledger row a live gate also wrote as an event is not imported", %{root: root} do
+    step = %Gatehouse.Step{name: "lint step", run: fn _ -> :ok end, fix: {:edit, "x"}}
+    :ok = Gatehouse.Catches.record(root, "precommit", Gatehouse.Gates.run([step]), env: %{})
+
+    assert {:ok, 5} = Events.Import.run(root)
+
+    lint =
+      for %{"data" => %{"step" => "lint_step"}} = event <- Events.read(root, with_test: true),
+          do: event
+
+    assert [%{"source" => "precommit"}] = lint
+  end
 end

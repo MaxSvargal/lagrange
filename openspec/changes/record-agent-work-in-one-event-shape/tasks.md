@@ -36,8 +36,12 @@
   Caught-by: packages/gatehouse/test/gatehouse/events_import_test.exs:72 -- "a second import adds nothing"
   Fault-injection: packages/gatehouse/lib/gatehouse/events/import.ex -- catch_row/1 kept column 7 as `message`
   Caught-by: packages/gatehouse/test/gatehouse/events_import_test.exs:46 -- "an import keeps figures and drops text"
-- [ ] 2.4 Run the import once on this checkout, exclude the two smoke-test friction rows of 2026-11-05 with reason `smoke`, and record the imported counts per source as MEASURED in `docs/agents/measurements.md`.
+  Verify: a ledger row that a gate also wrote as a live `gate_step` (same minute, gate, step and sha) is not imported again.
+  Fault-injection: packages/gatehouse/lib/gatehouse/events/import.ex -- import/3 kept ledger rows matching a live event
+  Caught-by: packages/gatehouse/test/gatehouse/events_import_test.exs:97 -- "a ledger row a live gate also wrote as an event is not imported"
+- [x] 2.4 Run the import once on this checkout, exclude the two smoke-test friction rows of 2026-11-05 with reason `smoke`, and record the imported counts per source as MEASURED in `docs/agents/measurements.md`.
   {no-behavior: data operation and a measurement}
+  Verify: `mix gatehouse.events import` printed `events: 69301 imported`; `count --kind refusal` reads 0 and `--with-excluded` 2; MEASURED entry "The first import" in `docs/agents/measurements.md`, which also records 216 ledger rows excluded as `live_duplicate`.
 
 ## 3. Sessions
 
