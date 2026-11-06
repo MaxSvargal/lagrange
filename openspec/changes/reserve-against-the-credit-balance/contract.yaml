@@ -57,6 +57,9 @@ resources:
         type: :uuid
         allow_nil?: true
 scenarios:
+  - id: billing/FR-023/S2
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
   - id: billing/FR-023/S3
     test: contract/credit_reservation_test.exs
     app: lagrange_billing
@@ -87,30 +90,36 @@ scenarios:
   - id: billing/FR-033/S5
     test: contract/credit_settlement_test.exs
     app: lagrange_billing
-  - id: engine/FR-549/S1
+  - id: engine/FR-603/S1
     test: contract/step_credits_test.exs
     app: lagrange_engine
-  - id: engine/FR-549/S2
+  - id: engine/FR-603/S2
     test: contract/step_credits_test.exs
     app: lagrange_engine
-  - id: engine/FR-549/S3
+  - id: engine/FR-603/S3
     test: contract/step_credits_test.exs
     app: lagrange_engine
-  - id: engine/FR-549/S4
+  - id: engine/FR-603/S4
     test: contract/step_credits_test.exs
     app: lagrange_engine
-  - id: engine/FR-549/S5
+  - id: engine/FR-603/S5
     test: contract/step_credits_test.exs
     app: lagrange_engine
+  - id: metering/FR-036/S1
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
+  - id: metering/FR-036/S2
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
   - id: metering/FR-036/S4
     test: contract/prepaid_stop_test.exs
     app: lagrange_billing
   - id: metering/FR-036/S5
     test: contract/prepaid_stop_test.exs
     app: lagrange_billing
-  - id: metering/FR-039/S1
+  - id: metering/FR-040/S1
     test: contract/covered_consumption_test.exs
     app: lagrange_billing
-  - id: metering/FR-039/S2
+  - id: metering/FR-040/S2
     test: contract/covered_consumption_test.exs
     app: lagrange_billing
