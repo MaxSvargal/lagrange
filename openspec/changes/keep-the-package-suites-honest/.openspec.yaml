@@ -1,6 +1,0 @@
-schema: axonn
-created: 2026-11-05
-status: in-progress
-level: platform
-depends_on: [split-the-flow-runtime-from-agent-words]
-blast_radius: contained

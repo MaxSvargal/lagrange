@@ -151,7 +151,7 @@ task stands in for the notes. The recogniser's self-test in
 - `verification/spec.md` is 104,112 bytes against a 105,000 row; six
   requirements add about 5,000. The archive raises the row with a reason,
   as `pay-down-the-ratchet-rows` allows; the
-  `split-the-gates-out-of-the-testing-capability` draft is the longer
+  `split-the-testing-capability` draft is the longer
   answer.
 - The ids `verification/FR-1069` to `FR-1074` came from
   `mix gatehouse.openspec.id_next` on this branch. A lane that takes ids in

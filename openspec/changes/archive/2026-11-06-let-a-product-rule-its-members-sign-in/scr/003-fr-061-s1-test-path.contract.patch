@@ -1,0 +1,11 @@
+--- a/openspec/changes/let-a-product-rule-its-members-sign-in/contract.yaml
++++ b/openspec/changes/let-a-product-rule-its-members-sign-in/contract.yaml
+@@ -26,7 +26,7 @@
+     test: test/lagrange_web/auth/sign_in_closure_test.exs
+     app: lagrange_web_kit
+   - id: accounts/FR-061/S1
+-    test: test/lagrange/accounts/sign_in_policy_password_test.exs
++    test: test/lagrange/accounts/sign_in_password_policy_test.exs
+     app: lagrange_kernel
+   - id: accounts/FR-062/S1
+     test: test/lagrange_web/auth/idle_session_test.exs

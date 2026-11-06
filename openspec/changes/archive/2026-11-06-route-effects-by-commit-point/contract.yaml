@@ -1,0 +1,69 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Outbox.SignalReceipt
+    domain: Lagrange.Outbox
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        Platform plumbing written and read by the signal worker only, like
+        `Lagrange.Outbox.Run` (`tenant_isolation isolated?(false)`); the
+        `tenant_id` it carries is the delivered signal's, for pruning and
+        operators.
+    attributes:
+      - name: signal_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: listener
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: tenant_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+    actions:
+      - name: record
+        operation: added
+        type: create
+      - name: prune
+        operation: added
+        type: destroy
+      - name: prune_expired
+        operation: added
+        type: action
+
+scenarios:
+  - id: platform/FR-120/S1
+    test: test/lagrange/resource/pubsub_check_test.exs
+    app: lagrange_resource
+  - id: platform/FR-120/S2
+    test: test/lagrange/resource/pubsub_check_test.exs
+    app: lagrange_resource
+  - id: platform/FR-121/S1
+    test: test/lagrange/outbox/durable_signal_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-121/S2
+    test: test/lagrange/outbox/durable_signal_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-121/S3
+    test: test/lagrange/outbox/durable_signal_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-122/S1
+    test: test/lagrange/outbox/signal_listing_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-122/S2
+    test: test/lagrange/outbox/signal_listing_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-126/S1
+    test: test/lagrange/outbox/tenant_key_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-126/S2
+    test: test/lagrange/outbox/tenant_key_test.exs
+    app: lagrange_kernel

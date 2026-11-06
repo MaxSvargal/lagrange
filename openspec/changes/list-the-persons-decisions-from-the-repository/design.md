@@ -115,8 +115,7 @@ named items with no anchor. Written in this change, outside protected paths:
   30-day git age and `Removed-after:`), the unpriced model (keep the
   catalog maximum, hold-model D2), hosting staying in Lagrange (due
   2027-02-05, D7 of split-the-core).
-- The draft `split-the-gates-out-of-the-testing-capability`, which the
-  testing SCR names.
+- The draft `split-the-testing-capability`, which the testing SCR names.
 - A `Recommended:` preamble on the commit-msg patch, and this change's
   `patches/gatehouse-exs.patch`: one settings edit, generated against
   `main`, with the `readonly:` list of let-an-agent-rewrite D4 (holding

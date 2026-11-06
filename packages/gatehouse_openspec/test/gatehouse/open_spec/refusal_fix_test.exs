@@ -168,16 +168,16 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
     modified = &"## MODIFIED Requirements\n\n### Requirement: `#{&1}` A rule\n"
 
     put(root, "openspec/specs/fixture-shell/spec.md", """
-    ### Requirement: `fixture/FR-002` A rule
+    ### Requirement: `fixture-ids/FR-002` A rule
 
-    ### Requirement: `fixture/FR-003` A rule
+    ### Requirement: `fixture-ids/FR-003` A rule
 
-    ### Requirement: `fixture/FR-003` Another rule
+    ### Requirement: `fixture-ids/FR-003` Another rule
     """)
 
-    change(root, "first", %{"specs/fixture/spec.md" => added.("fixture/FR-001")})
-    change(root, "second", %{"specs/fixture/spec.md" => added.("fixture/FR-001")})
-    change(root, "third", %{"specs/fixture/spec.md" => modified.("fixture/FR-002")})
+    change(root, "first", %{"specs/fixture-ids/spec.md" => added.("fixture-ids/FR-001")})
+    change(root, "second", %{"specs/fixture-ids/spec.md" => added.("fixture-ids/FR-001")})
+    change(root, "third", %{"specs/fixture-ids/spec.md" => modified.("fixture-ids/FR-002")})
 
     assert_refusal(task(root, "gatehouse.openspec.ids", []), [
       "ids.claimed_twice",
