@@ -103,7 +103,10 @@ deleting the home loses nothing the loop reads.
 - `deployment/FR-238/S2` runs against a container host in the package's
   host tests and asserts the shell and the forward are refused.
 - `deployment/FR-240` makes a hand-made person, key or rights entry
-  drift on the existing drift timer, so it is reported daily.
+  drift on the existing drift timer, so it is reported daily. It also
+  reports a product's capability owner whose email has no rights row on
+  the host (`coding-loop/FR-175`), read from the tenant's own `status`,
+  so the drift check never reads a product's repository itself.
 - `LagrangeHost.Persons.validate/2` is the only writer of the person
   rows and of the rights rows `add` and `remove` touch.
 

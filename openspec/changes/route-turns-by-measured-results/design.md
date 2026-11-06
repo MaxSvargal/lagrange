@@ -30,6 +30,10 @@ proposal.
   the orchestrator: the defaults of `route: [explore_share:, margin:]`
   are 0.1 and 0.10 (D3). Reason: they are starting values a person can
   change, and no measurement argues for others yet.
+- **The order on the scheduler is declared.** Decided 2026-11-06 by the
+  orchestrator: `depends_on` lists
+  `schedule-coder-turns-across-credentials`. Reason: routing reads that
+  change's provider kinds and placement, so it cannot land first.
 
 ## Decisions
 

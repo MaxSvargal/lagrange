@@ -62,10 +62,9 @@ placement by hand.
 
 - `schedule-coder-turns-across-credentials` gives every coder and planner
   session a provider kind (`claude_cli`, `codex_cli`, `cursor_cli` or
-  `api`) and a provider, records both on the turn's run event, and exposes the arms its
-  placement allows for a role and radius as an ordered list. This draft
-  names that change in prose only: its `depends_on` lists changes on this
-  tree, and the sibling is added when it reaches the base.
+  `api`) and a provider, records both on the turn's run event, and
+  exposes the arms its placement allows for a role and radius as an
+  ordered list. It is in this draft's `depends_on`.
 - `share-one-capacity-ledger-across-a-hosts-loops` keeps the weekly
   ledger of `coding-loop/FR-060` per provider, with weighted tokens per
   turn and the pace the router reads as eligibility.

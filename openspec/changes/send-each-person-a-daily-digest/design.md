@@ -5,7 +5,7 @@ The loop reports in three ways today: `status` (now, one tenant),
 digest (`coding-loop/FR-025`, the inbox once per base commit when
 nothing can start). All three assume one person. A team host has
 several people and several tenants: `give-each-capability-an-owner`
-gives each item its persons (`coding-loop/FR-175`), and
+gives each item its capability owners (`coding-loop/FR-175`), and
 `know-who-drives-the-loop` (on `lane/team-loop`) lists each tenant's
 persons in its rights file `/etc/lagrange/loop/<tenant>/persons.json`
 and reaches its loop through `lagrange-loop-enter` (`deployment/FR-244`).

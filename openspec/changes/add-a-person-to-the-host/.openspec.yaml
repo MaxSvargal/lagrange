@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-06
 status: draft
 level: platform
-depends_on: [host-owns-the-machine, harden-the-shared-host, drive-a-loop-from-a-chat-within-limits, run-the-loop-the-same-on-every-host, know-who-drives-the-loop]
+depends_on: [host-owns-the-machine, harden-the-shared-host, drive-a-loop-from-a-chat-within-limits, run-the-loop-the-same-on-every-host, know-who-drives-the-loop, give-each-capability-an-owner]
 blast_radius: critical
 autonomy: attended
 stream: runtime

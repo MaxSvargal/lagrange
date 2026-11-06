@@ -9,7 +9,7 @@
 
 ## 3. Inbox routing
 
-- [ ] 3.1 Write `coding-loop/FR-175/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/inbox_owners_test.exs` with the scripted agent; red with no `persons:`. Then add `persons:` to person items, pass it to `on_wait`, filter `inbox --for person NAME` and its MCP tool, and record the answering person by design D5. Verify S1 to S3. Fault-injection plan: refuse an answer from a non-owner; S3 fails. Oracle: filtering out items with no `persons:` passes S1 and fails S2.
+- [ ] 3.1 Write `coding-loop/FR-175/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/inbox_owners_test.exs` with the scripted agent and a fixture persons file; red with no `capability_owners`. Then add `capability_owners` to person items, the email join of design D7, `addressees` and the `on_wait` input of design D6, the unmatched owners in `status`, the `inbox --for person NAME` filter and its MCP tool, and record the answering person by design D5. Verify S1 to S5 and `coding-loop/FR-183`'s tests. Fault-injection plan: refuse an answer from a non-owner; S3 fails. Oracle: concatenating `owner` and `capability_owners` without removing duplicates passes S1 and fails S4, and an exact-case email match passes S1 and fails on `Ana@x`.
 
 ## 4. Gates
 

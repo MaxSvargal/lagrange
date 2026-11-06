@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-06
 status: draft
 level: platform
-depends_on: [pace-the-loop-to-a-weekly-budget-and-tune-it-live, review-and-land-a-finished-change]
+depends_on: [pace-the-loop-to-a-weekly-budget-and-tune-it-live, review-and-land-a-finished-change, schedule-coder-turns-across-credentials]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

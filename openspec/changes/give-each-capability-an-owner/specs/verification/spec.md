@@ -3,8 +3,12 @@
 ### Requirement: `verification/FR-1136` - a change is approved by an owner of each capability it touches
 
 A product MAY name owners per capability in `.gatehouse.exs`
-`openspec: [owners: %{"CAPABILITY" => ["NAME", ...]}]`, where a name is
-a person's identity in the form the approve command reads it. A
+`openspec: [owners: %{"CAPABILITY" => ["EMAIL", ...]}]`, naming each
+owner by email. An approval is an owner's when the approving person's
+email equals the owner's, ignoring case: on a host the email of the
+person's rights row (`deployment/FR-244`), which the loop passes as the
+approval's author (`coding-loop/FR-181`), and elsewhere the checkout's
+`git config user.email`. A
 change's touched capabilities SHALL be the directories under its
 `specs/`. `mix gatehouse.openspec.approve` SHALL record each approval it
 makes in the change's metadata as `approved_by:`, one entry per

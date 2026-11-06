@@ -42,8 +42,12 @@ are both `in-progress`, both modify `deployment/FR-203` and
   the capability get an item, and `approve` refuses a change that
   overlaps an approved or `in-progress` change it is not ordered with.
 - **The loop's questions go to the owners** (`coding-loop/FR-175`). A
-  person item (`coding-loop/FR-054`) about a change names the owners of
-  the capabilities it touches; `inbox --for person NAME` and
+  person item (`coding-loop/FR-054`) about a change carries
+  `capability_owners`, the owners of the capabilities it touches, and
+  `on_wait` notifies the change owner of `coding-loop/FR-183` and then
+  each capability owner, each person once. An owner's email with no
+  rights row on the host is named by `status` and the host drift check,
+  and the item still reaches the others. `inbox --for person NAME` and
   `mix gatehouse.openspec.person --person NAME` show a person only what
   is theirs, plus what no one owns.
 
@@ -64,9 +68,12 @@ are both `in-progress`, both modify `deployment/FR-203` and
 
 ## Assumptions
 
-- The approving person's name is the one `know-who-drives-the-loop`
-  gives on a host, and otherwise the checkout's `git config user.email`.
-  An owner is written in the same form.
+- An owner is named by email, which is the same on every host. On a
+  host the loop joins it to the rights row whose `email` matches
+  (`deployment/FR-244`, `know-who-drives-the-loop`) to find the account;
+  elsewhere the approving person's email is the checkout's
+  `git config user.email` (decided 2026-11-06 by the orchestrator,
+  design).
 - Owners live in the product's repository, not on the host, so a change
   to who owns what is itself reviewed and versioned and travels with the
   specs (decided 2026-11-06 by the orchestrator, design).
@@ -91,8 +98,10 @@ None.
   owners; a new `Gatehouse.OpenSpec.Owners` (settings, touched
   capabilities) and `Gatehouse.OpenSpec.Overlaps`; `PersonQueue` gains an
   owner filter and an overlap item; `openspec: [owners:]` setting.
-- `packages/lagrange_loop`: person items carry `persons:`; `inbox` and
-  the MCP inbox tool filter by person.
+- `packages/lagrange_loop`: person items carry `capability_owners`;
+  the `on_wait` input gains `capability_owners` and the merged
+  `addressees`; the email join to the rights file; `status` names
+  unmatched owners; `inbox` and the MCP inbox tool filter by person.
 
 ## Consumers
 

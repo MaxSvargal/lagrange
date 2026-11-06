@@ -9,7 +9,7 @@
 
 ## 3. Drift
 
-- [ ] 3.1 Write `deployment/FR-240/S1` to `S3` first in the same file; red with no person drift. Then add the check to the `drift` role and the line to `host.status`. Verify S1 to S3 and the existing drift tests. Fault-injection plan: compare names only, not keys; S1 reports no drift. Oracle: counting every rights-file entry as drift passes S1 and S2 and fails S3.
+- [ ] 3.1 Write `deployment/FR-240/S1` to `S4` first in the same file; red with no person drift. Then add the check to the `drift` role, reading each tenant's unmatched owners from its loop's `status --json` through `lagrange-loop-enter`, and the line to `host.status`. Verify S1 to S4 and the existing drift tests. Fault-injection plan: compare names only, not keys; S1 reports no drift. Oracle: counting every rights-file entry as drift passes S1 and S2 and fails S3.
 - [ ] 3.2 (attended, `{person: machine}`) On the team host, add one teammate, connect from Claude Code with the printed line, run `status` through MCP, then remove them. Verify each step and record the wall time of `add` as `MEASURED` in the design. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 3.1}
 
 ## 4. Gates

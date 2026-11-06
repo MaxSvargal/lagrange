@@ -84,9 +84,11 @@ The drift check (role `drift`) and `mix host.status` SHALL name every
 member of `lagrange-persons` with no person row, every key line in a
 person's key file that its row does not hold, every key line whose
 options differ from those `deployment/FR-244` gives the account, any
-`.ssh/authorized_keys` in a person's home, and every account a tenant's
-rights file lists that has no person row, and SHALL count them as
-drift. `mix host.person list` SHALL print each row's name, key
+`.ssh/authorized_keys` in a person's home, every account a tenant's
+rights file lists that has no person row, and every capability owner's
+email that a tenant's loop names as unmatched (`coding-loop/FR-175`),
+read from that loop's `status --json` through the tenant's entry script
+as its loop account, and SHALL count them as drift. `mix host.person list` SHALL print each row's name, key
 fingerprints, tenants, approve tenants and shell grant.
 
 #### Scenario: a key added by hand {#deployment/FR-240/S1}
@@ -103,3 +105,8 @@ fingerprints, tenants, approve tenants and shell grant.
 - **GIVEN** only persons added with `add`
 - **WHEN** the operator runs `mix host.status`
 - **THEN** it reports no person drift, and `mix host.person list` prints each row
+
+#### Scenario: an owner with no account here {#deployment/FR-240/S4}
+- **GIVEN** a tenant `resher` whose product names `olga@x` an owner of `billing`, and no rights row of `resher` with that email
+- **WHEN** the drift timer runs
+- **THEN** it names `olga@x` under `resher` as an owner with no rights row

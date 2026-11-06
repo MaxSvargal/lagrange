@@ -28,6 +28,20 @@ theirs. Non-Goals are in the proposal.
   overlaps an already approved or `in-progress` change without a
   `depends_on` order is refused, rather than approved with its archive
   held (D4). Reason: it fails early, at approval, not at archive.
+- **`on_wait` carries both owners, each person once.** Decided
+  2026-11-06 by the orchestrator: `coding-loop/FR-183` gives the change
+  owner as `owner`; this change adds `capability_owners`; `addressees`
+  is their union with duplicates removed, the change owner first (D6).
+  Neither key replaces the other. Reason: the person who owns the change
+  and the persons who own its domain both need the question, and a
+  person who is both must not get it twice.
+- **Owners are named by email and joined to accounts on a host.**
+  Decided 2026-11-06 by the orchestrator: `.gatehouse.exs` names owners
+  by email; on a host the loop joins the email to the rights row whose
+  `email` matches (`deployment/FR-244`) to find the account (D7). An
+  email with no row there is reported by `status` and the host drift
+  check, and the item still reaches the other addressees. Reason: an
+  email is the same on every host, an account is not.
 
 ## Decisions
 
@@ -76,9 +90,41 @@ the requirement with its own text, whichever it is.
 ### D5. Owners filter, they do not gate, the inbox
 
 An item filtered to its owners could stall the loop when the owner is
-away. So `persons:` filters what each person sees, items with no owners
-reach everyone, and an answer from anyone is taken and recorded. Only
-approval is gated by ownership; a question is not.
+away. So `capability_owners` filters what each person sees, items with
+no owners reach everyone, and an answer from anyone is taken and
+recorded. Only approval is gated by ownership; a question is not.
+
+### D6. One `on_wait` input, two kinds of owner
+
+```json
+{"owner": [{"account": "ana", "name": "Ana", "email": "ana@x", "source": "metadata"}],
+ "capability_owners": [{"email": "ana@x", "account": "ana"},
+                       {"email": "ivan@x", "account": "ivan"}],
+ "addressees": ["ana", "ivan"]}
+```
+
+`owner` is `coding-loop/FR-183`'s and unchanged here. `addressees` is
+the list a product's command sends to: the change owners in their order,
+then the capability owners in the owners setting's order, skipping an
+account already listed. `on_wait` still runs once per item, so the
+command decides the channel and a person in both lists gets one notice
+(`coding-loop/FR-175/S4`).
+
+### D7. The email joins the product to the host
+
+The product's repository cannot name accounts: the same person has a
+different account, or none, on each host the product runs on. So an
+owner is an email. With a persons file, the loop reads it once per
+command and maps each owner's email, ignoring case, to the account of
+the rights row with that `email`; the rights file already carries the
+email an approval commit needs (`deployment/FR-244`). Approval uses the
+same match: the approving person's email is their rights row's on a
+host and `git config user.email` elsewhere (`verification/FR-1136`).
+An owner email with no row is not an error: `status` names it, the host
+drift check reads it from `status` (`deployment/FR-240`), and the item
+goes to the remaining addressees, so a missing teammate never stalls the
+loop. With no persons file the email is the account, as on a
+developer's machine.
 
 ## Alternatives rejected
 
@@ -114,7 +160,9 @@ approval is gated by ownership; a question is not.
 | `Gatehouse.OpenSpec.Ids` branch reading | Reused for the overlap scan's branch list and file reads. |
 | `Gatehouse.OpenSpec.Status` reach over `depends_on` | Reused for "ordered". |
 | `Gatehouse.OpenSpec.PersonQueue` | Extended with a person filter and one item kind. |
-| `coding-loop/FR-054` addressee and `inbox` | Extended with `persons:`. |
+| `coding-loop/FR-054` addressee and `inbox` | Extended with `capability_owners`. |
+| `on_wait` input of `coding-loop/FR-183` | Extended with `capability_owners` and the merged `addressees`. |
+| Rights file of `deployment/FR-244` | Reused for the email to account join. |
 
 ## Risks / Trade-offs
 
@@ -132,4 +180,4 @@ finding is new on every product at once; it is advisory.
 
 ## Open Questions
 
-None. Both questions are decided above.
+None. The questions are decided above.
