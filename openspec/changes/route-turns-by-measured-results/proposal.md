@@ -1,10 +1,10 @@
 ## Why
 
 The owner is moving to several people and several projects on one Linux
-server, each project in an endless loop, with a pool of accounts of any
-harness (Claude, Codex, Cursor, an API key) granted per project. The
-sibling draft `schedule-coder-turns-across-credentials` (on
-`lane/team-loop`) places each coder turn on a credential the pool allows
+server, each project in an endless loop, with a pool of providers of
+any kind (`claude_cli`, `codex_cli`, `cursor_cli`, `api`) granted per
+project. The sibling draft `schedule-coder-turns-across-credentials` (on
+`lane/team-loop`) places each coder turn on a provider the pool allows
 for the role. It does not say which of several allowed providers is the
 better buy for a given kind of work, and nothing else does:
 
@@ -31,7 +31,8 @@ placement by hand.
   per task, tokens and turns per ticked task, and cost per accepted task,
   where an accepted task is a ticked task whose change landed and the
   cost counts every turn the arm spent, parked and repaired work
-  included.
+  included. The cost is in weighted tokens for every kind; an `api` arm
+  also shows dollars beside it.
 - **The scheduler prefers the cheapest measured arm** (`coding-loop/FR-173`).
   Within what the placement rules allow, a deterministic rule picks the
   arm with the lowest cost per accepted task among arms with at least a
@@ -45,8 +46,8 @@ placement by hand.
 
 ## Non-Goals
 
-- Choosing which credentials exist, their placement rules, or a
-  credential's quota: `schedule-coder-turns-across-credentials` and
+- Choosing which providers exist, their placement rules, or a
+  provider's quota: `schedule-coder-turns-across-credentials` and
   `share-one-capacity-ledger-across-a-hosts-loops` on `lane/team-loop`.
 - A model, a bandit with random draws, or any learned policy in the
   choice. The rule is code with fixed thresholds a person sets.
@@ -60,14 +61,14 @@ placement by hand.
 ## Assumptions
 
 - `schedule-coder-turns-across-credentials` gives every coder and planner
-  session a provider kind (the harness adapter's name) and a credential,
-  records both on the turn's run event, and exposes the arms its
+  session a provider kind (`claude_cli`, `codex_cli`, `cursor_cli` or
+  `api`) and a provider, records both on the turn's run event, and exposes the arms its
   placement allows for a role and radius as an ordered list. This draft
   names that change in prose only: its `depends_on` lists changes on this
   tree, and the sibling is added when it reaches the base.
-- `share-one-capacity-ledger-across-a-hosts-loops` keeps a weekly ledger
-  and a calibration per credential, in the form `coding-loop/FR-060` and
-  `FR-061` give one subscription.
+- `share-one-capacity-ledger-across-a-hosts-loops` keeps the weekly
+  ledger of `coding-loop/FR-060` per provider, with weighted tokens per
+  turn and the pace the router reads as eligibility.
 - A task class is read from the task's line before the session starts.
   The three default classes are enough to start; a product adds its own
   through a module.
@@ -93,7 +94,8 @@ None.
 
 ## Consumers
 
-- RESHER: its loop runs on a pool of Claude and Codex accounts; contained
+- RESHER: its loop runs on a pool of `claude_cli` and `codex_cli`
+  providers; contained
   test-first tasks go to whichever arm lands them for less, with the
   numbers in `status`. Cost: none beyond the pool. Escape hatch:
   `route: [enabled: false]` keeps placement order.

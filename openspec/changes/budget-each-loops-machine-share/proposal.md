@@ -38,9 +38,9 @@ database. Nothing divides the machine between tenants' loops:
 - **A disk quota per tenant's loop worktrees** (`deployment/FR-242`): a
   filesystem project quota, a hold on new starts at 90% of it.
 - **A host test database server, and a heavy-run turn per tenant**
-  (`deployment/FR-243`): a separate test cluster with one `CREATEDB`
-  role per tenant, no Docker for loop accounts, and each tenant's heavy
-  runs on its own port.
+  (`deployment/FR-243`): one separate test cluster per host with one
+  `CREATEDB` role and a connection limit per tenant, no Docker for loop
+  accounts, and each tenant's heavy runs on its own port.
 - **Template clones on a named server** (`testing/FR-1086`): the kit
   builds and clones templates wherever its role may create databases.
 - **Load sizing reads the slice** (`testing/FR-1087`): slots and memory
@@ -64,16 +64,22 @@ database. Nothing divides the machine between tenants' loops:
   a clone per worktree is the safe form.
 - Release slices, connection limits and the memory preflight for
   releases: `harden-the-shared-host`.
-- Which credentials or turns a loop may spend: `lane/team-loop`.
+- Which providers or turns a loop may spend:
+  `schedule-coder-turns-across-credentials` and
+  `share-one-capacity-ledger-across-a-hosts-loops`.
 - macOS hosts. The slice, quota and test cluster are Linux host roles;
   a developer's Mac keeps today's Docker path.
 
 ## Assumptions
 
-- The host's loop worktrees live on one filesystem with project quotas
-  (ext4 mounted `prjquota` or XFS `pquota`) and reflink (XFS with
-  `reflink=1`, or btrfs). ext4 has no reflink, so a clone there is a
-  full copy; the design gives the cost.
+- The host's loop worktrees live on XFS with `reflink=1` and project
+  quotas (`pquota`), as decided 2026-11-06 (design). A host without XFS
+  sets the host profile value `loop_worktree_fs: :ext4_prjquota`: ext4
+  mounted `prjquota`, quotas on and copy-on-write clones off, so a seed
+  there is a full copy; the design gives the cost.
+- The tenant row's `loop:` block is the one `know-who-drives-the-loop`
+  (on `lane/team-loop`) reads for `account`, `checkout` and `persons`;
+  this change adds its machine keys to the same block.
 - `run-the-loop-the-same-on-every-host` names the tenant's loop service
   unit and its working directory; this change adds `Slice=` and
   environment to it.
@@ -94,8 +100,9 @@ None.
 
 ## Impact
 
-- `packages/lagrange_host`: a `loop` block on the tenant row, a
-  `loop_slice` part of the `confinement` role, a `test_database` role,
+- `packages/lagrange_host`: machine keys in the tenant row's `loop:`
+  block, a `loop_slice` part of the `confinement` role, a
+  `test_database` role, the host profile value `loop_worktree_fs:` and
   the quota setup in `storage`, the loop service's `Slice=` and
   environment, and the preflight's memory sum.
 - `packages/lagrange_test_kit`: `LagrangeTestKit.Database` builds and

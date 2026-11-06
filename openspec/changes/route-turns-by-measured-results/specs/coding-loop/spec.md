@@ -2,8 +2,8 @@
 
 ### Requirement: `coding-loop/FR-172` - the loop measures each provider and model per blast radius and task class
 
-An arm SHALL be the pair of a session's provider kind, the name of the
-harness adapter it ran through, and its model. A task's class SHALL be
+An arm SHALL be the pair of a session's provider kind (`claude_cli`,
+`codex_cli`, `cursor_cli` or `api`) and its model. A task's class SHALL be
 computed before its session starts, from the task's line and its change
 alone, by the module `loop: [route: [classes:]]` names; the default
 SHALL give `no_behaviour` to a line that carries `{no-behavior:`,
@@ -22,10 +22,11 @@ ticked task; the accepted tasks, ticked tasks whose change landed; and
 the cost per accepted task, the arm's whole spend on the window's tasks,
 parked tasks and repairs after a reviewer's finding included, divided by
 its accepted tasks, with no accepted task giving no cost. The spend
-SHALL be in percent of the arm's credential's weekly allowance when
-every arm of the cell is calibrated (`coding-loop/FR-061`), and in
-weighted tokens (`coding-loop/FR-060`) otherwise, and the table SHALL
-name the unit. An arm SHALL be measured in a cell when its window holds
+SHALL be in weighted tokens (`coding-loop/FR-060`) for every provider
+kind, and the table SHALL name the unit; an arm of kind `api` SHALL
+also show its spend in dollars beside it, which the choice SHALL NOT
+read. An arm whose window holds a turn with usage `:not_reported` SHALL
+have no cost. An arm SHALL be measured in a cell when its window holds
 at least `route: [min_sample:]` (default 8) finished tasks.
 
 #### Scenario: cost counts the work the reviewer sent back {#coding-loop/FR-172/S1}
@@ -43,10 +44,10 @@ at least `route: [min_sample:]` (default 8) finished tasks.
 - **WHEN** the loop computes the table
 - **THEN** the task is in no window until its change lands, parks or is abandoned
 
-#### Scenario: mixed calibration falls back to weighted tokens {#coding-loop/FR-172/S4}
-- **GIVEN** a cell with arm A on a calibrated credential and arm C on a credential with no calibration
+#### Scenario: one unit for every kind, dollars beside for api {#coding-loop/FR-172/S4}
+- **GIVEN** a cell with arm A of kind `claude_cli` on a calibrated provider and arm C of kind `api`
 - **WHEN** the loop computes the table
-- **THEN** both arms' costs are in weighted tokens and the table names that unit
+- **THEN** both arms' costs are in weighted tokens and the table names that unit, C also shows its dollars, and A shows none
 
 ### Requirement: `coding-loop/FR-173` - a session starts on the arm with the lowest measured cost, within placement
 
@@ -56,7 +57,7 @@ no model call, from the eligible arms: those the placement rules allow
 for the role and radius, in their order, less an arm with no capacity
 now, an arm whose model equals the radius's reviewer or fallback model
 (`coding-loop/FR-022`), and, for a `contained` or `coupled` change, an
-arm whose credential's week is over pace (`coding-loop/FR-062`) while
+arm whose provider's week is over pace (`coding-loop/FR-062`) while
 another arm is eligible. The choice SHALL be, in order: on every start
 of a cell that brings its starts since the last exploration to the
 ceiling of one over `route: [explore_share:]` (default 0.1), unless the
@@ -95,8 +96,8 @@ SHALL give the same choice. While routing is on, the controller
 - **WHEN** ten sessions of the cell start
 - **THEN** all ten run on A
 
-#### Scenario: an over-pace credential steps aside {#coding-loop/FR-173/S5}
-- **GIVEN** B preferred in a `contained` cell, B's credential over pace, and A eligible
+#### Scenario: an over-pace provider steps aside {#coding-loop/FR-173/S5}
+- **GIVEN** B preferred in a `contained` cell, B's provider over pace, and A eligible
 - **WHEN** a session starts, and later one starts with A out of capacity
 - **THEN** the first runs on A, and the second on B
 
@@ -115,7 +116,8 @@ SHALL give the same choice. While routing is on, the controller
 `status` SHALL show, per cell with a finished task, one row per arm:
 tasks, accepted tasks, first-pass check rate, repairs per task,
 reviewer rejections per task, tokens and turns per ticked task, cost
-per accepted task and its unit, whether the arm is measured, the
+per accepted task and its unit, dollars for an `api` arm, whether the
+arm is measured, the
 preferred arm, and the starts left before the cell's next exploration.
 `metrics --json` and its MCP tool SHALL carry the same table, computed
 by the function `metrics` uses (`coding-loop/FR-069`), so a choice's

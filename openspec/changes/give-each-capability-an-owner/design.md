@@ -17,6 +17,18 @@ capability it touches; two drafts that edit one requirement are found
 before either is approved; a person's inbox and queue show what is
 theirs. Non-Goals are in the proposal.
 
+## Decided
+
+- **Owners live in the product repository.** Decided 2026-11-06 by the
+  orchestrator: capability owners are `.gatehouse.exs`
+  `openspec: [owners:]` in the product's repository, not rows on the
+  host (D1). Reason: ownership travels with the specs.
+- **`approve` refuses an unordered overlap with an approved change.**
+  Decided 2026-11-06 by the orchestrator: approving a change that
+  overlaps an already approved or `in-progress` change without a
+  `depends_on` order is refused, rather than approved with its archive
+  held (D4). Reason: it fails early, at approval, not at archive.
+
 ## Decisions
 
 ### D1. The capability is the unit of ownership
@@ -71,9 +83,12 @@ approval is gated by ownership; a question is not.
 ## Alternatives rejected
 
 - **Owners on the host** (`lagrange_persons` rows carry capabilities).
-  Rejected for now: who owns billing is a fact about the product, it
-  should be reviewed with the product, and a product runs on more than
-  one host (staging and production). Kept as an open question.
+  Rejected (Decided above): who owns billing is a fact about the
+  product, it should be reviewed with the product, and a product runs
+  on more than one host (staging and production).
+- **Approve, then hold the later archive until ordered.** Rejected
+  (Decided above): the person who approved learns of the conflict only
+  when the archive stops, after the work is done.
 - **CODEOWNERS file.** It maps paths, not capabilities, has no notion of
   delegated approval, and Lagrange approves locally, not on a forge.
 - **Blocking precommit on any overlap.** A person drafting B while A is
@@ -117,7 +132,4 @@ finding is new on every product at once; it is advisory.
 
 ## Open Questions
 
-- Owners in the product repository (this draft) or on the host, beside
-  the person rows of `add-a-person-to-the-host`.
-- Whether `approve` should refuse against an approved overlap (this
-  draft) or approve and hold the later change's archive until ordered.
+None. Both questions are decided above.

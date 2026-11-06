@@ -35,9 +35,13 @@ restarting the loop service.
 
 A tenant `loop:` block MAY carry `disk_gb:`. The host SHALL make the
 tenant's loop worktree directory a project-quota directory with a hard
-block limit of `disk_gb`, and SHALL refuse at converge, naming the mount
-and the option to add, when its filesystem has no project quota
-enabled. The loop SHALL read its usage from the quota (or, where a
+block limit of `disk_gb`. The host profile value `loop_worktree_fs:`
+SHALL name the worktrees' filesystem: `:xfs_reflink` (the default), XFS
+made with `reflink=1` and mounted with `pquota`, or `:ext4_prjquota`,
+ext4 mounted with `prjquota`, with copy-on-write clones off so the loop
+seeds by plain copy (`coding-loop/FR-176`). The host SHALL refuse at
+converge, before any change, naming the mount and the option to add,
+when the mount does not match the value. The loop SHALL read its usage from the quota (or, where a
 person set `loop: [disk: [measure: :du]]`, by `du` at each start) and
 SHALL hold new starts under a `disk` hold (`coding-loop/FR-011`) while
 usage is at or above 90% of the limit, after running retention
@@ -54,18 +58,26 @@ SHALL show the usage, the limit and the largest worktrees.
 - **WHEN** the loop would start a change
 - **THEN** it holds under `disk`, `status` names the usage and the three largest worktrees, and the hold lifts once usage falls below 8 GB
 
-#### Scenario: no project quota on the filesystem {#deployment/FR-242/S3}
-- **GIVEN** a tenant with `disk_gb: 10` on an ext4 mount without `prjquota`
+#### Scenario: no project quota on the fallback filesystem {#deployment/FR-242/S3}
+- **GIVEN** `loop_worktree_fs: :ext4_prjquota` and a tenant with `disk_gb: 10` on an ext4 mount without `prjquota`
 - **WHEN** the operator converges
 - **THEN** the run refuses before any change, naming the mount and `prjquota`
+
+#### Scenario: the default wants XFS with reflink {#deployment/FR-242/S4}
+- **GIVEN** the default `loop_worktree_fs` and a tenant with `disk_gb: 10` whose worktree directory is on an ext4 mount with `prjquota`
+- **WHEN** the operator converges
+- **THEN** the run refuses before any change, naming the mount, XFS with `reflink=1` and `pquota`, and the fallback value `:ext4_prjquota`
 
 ### Requirement: `deployment/FR-243` - a tenant's loop tests on the host's test database server, with its own heavy-run turn
 
 For a tenant with a `loop:` block the host SHALL run, once per host, a
 test PostgreSQL cluster separate from the platform's cluster, listening
 only on a local socket, with one login role per tenant that has
-`CREATEDB` and neither `SUPERUSER` nor `CREATEROLE`, and
+`CREATEDB`, a `CONNECTION LIMIT` from `loop: [test_connections:]`
+(default 20), and neither `SUPERUSER` nor `CREATEROLE`, and
 `CONNECT` revoked from `PUBLIC` on every database it creates. The
+cluster's `max_connections` SHALL be the sum of the tenants' limits
+plus its superuser reserve. The
 tenant's loop service SHALL get `LAGRANGE_DB_HOST` and the role's
 credentials for that cluster, and `GATEHOUSE_HEAVY_PORT` set to a port
 from the tenant's allocation (`deployment/FR-228`), so heavy runs
@@ -87,3 +99,8 @@ group, and the drift check SHALL name one that is.
 - **GIVEN** a tenant's loop account added to `docker` by hand
 - **WHEN** the drift timer runs
 - **THEN** it names the account and the group as drift
+
+#### Scenario: one tenant at its connection limit {#deployment/FR-243/S4}
+- **GIVEN** tenants `a` with `test_connections: 4` and `b` with the default, and `a`'s role holding 4 connections to the test cluster
+- **WHEN** `a`'s role opens a fifth connection and `b`'s role opens one
+- **THEN** `a`'s is refused for its role's limit, `b`'s succeeds, and the cluster's `max_connections` is 24 plus its reserve

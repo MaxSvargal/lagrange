@@ -6,7 +6,7 @@ paces a week against a calibrated allowance (`coding-loop/FR-060` to
 `FR-064`) and steps a radius's model along a person's list when the week
 runs hot (`coding-loop/FR-065`). With one subscription that was enough: there
 was one provider, and the only choice was the model. A team host grants a
-project a pool of credentials across harnesses (the sibling draft
+project a pool of providers across kinds (the sibling draft
 `schedule-coder-turns-across-credentials` on `lane/team-loop`), so for one
 kind of work there are now several arms that differ in price and in how
 often the reviewer sends their work back. This change picks among them
@@ -18,6 +18,18 @@ Goals: measure each arm on the work it did, in a unit that charges for
 rework; pick the arm for each session start by a rule a person can replay
 from run events; show the figures the rule used. Non-Goals are in the
 proposal.
+
+## Decided
+
+- **The cost unit is weighted tokens for every provider kind.** Decided
+  2026-11-06 by the orchestrator: every arm's cost is in weighted tokens
+  (`coding-loop/FR-060`), and an `api` arm also shows dollars beside it
+  (D2). Reason: one unit across kinds that needs no calibration, with
+  the real price visible where one exists.
+- **Exploration share 0.1 and margin 0.10 stay.** Decided 2026-11-06 by
+  the orchestrator: the defaults of `route: [explore_share:, margin:]`
+  are 0.1 and 0.10 (D3). Reason: they are starting values a person can
+  change, and no measurement argues for others yet.
 
 ## Decisions
 
@@ -33,16 +45,20 @@ of the window until its change finishes, which delays the signal by one
 review round (about a change's length) and is the price of not rewarding
 work that fails review.
 
-### D2. The cost unit follows calibration
+### D2. Weighted tokens for every kind, dollars beside for `api`
 
-Two arms on different credentials are comparable only in a unit that means
-the same scarce thing. Percent of the credential's weekly allowance is that
-unit when the shared ledger has calibrated both (`coding-loop/FR-061` per
-credential). Before that, weighted tokens (`coding-loop/FR-060`) are the
-fallback: they compare arms on one provider well and arms across providers
-only as well as the class weights match each provider's price list. The
-table always names the unit, so a person can see when a comparison is the
-weaker kind.
+Two arms are comparable only in one unit. Weighted tokens
+(`coding-loop/FR-060`) exist for every turn that reports usage, on every
+kind, from the first turn. Percent of a provider's weekly allowance was
+the alternative: it exists only once the ledger has calibrated the
+provider (`coding-loop/FR-061`), so a cell would change units as
+calibrations came and went, and two plans' percents are not the same
+scarce thing either. An `api` arm has a real price, so the table shows
+its dollars, from the response usage and the price list, beside its
+weighted tokens; the choice reads weighted tokens only, so a price list
+change never moves a start. An arm whose window holds a turn of usage
+`:not_reported` (a kind that reports none) has no cost: it is explored
+and never preferred by measurement. The table names the unit.
 
 ### D3. Deterministic choice with a fixed exploration cadence
 
@@ -72,7 +88,7 @@ arm is measured, so the default stays at three.
 would fight the router: it would measure arm B as preferred and the
 controller would move the radius off it. With routing on, the router
 decides the model for coder and planner sessions, and the over-pace signal
-reaches it as eligibility (an over-pace credential's arms step aside for
+reaches it as eligibility (an over-pace provider's arms step aside for
 `contained` and `coupled`). Lanes, start order and the other knobs stay
 with the controller.
 
@@ -84,8 +100,9 @@ with the controller.
   first-pass definition.
 - **Thompson sampling or UCB.** Rejected by D3: no replay, and a
   draw is not an explanation.
-- **Cost in dollars.** Subscription credentials have no per-turn price,
-  and the harness's API estimate changes with the price list.
+- **Cost in dollars as the choice's unit.** Subscription providers have
+  no per-turn price, and the API's price list changes; an `api` arm shows
+  dollars beside its weighted tokens instead (D2).
 
 ## Enforcement
 
@@ -103,7 +120,7 @@ with the controller.
 | Candidate | Verdict |
 |---|---|
 | `coding-loop/FR-034` tier figures in `Lagrange.Loop.Status.metrics/1` | Reused: first-pass and repairs come from the same functions; the new table is one more view of the same rollup (`coding-loop/FR-069`). |
-| Weekly ledger and calibration (`coding-loop/FR-060`, `FR-061`) | Reused as the cost unit; per credential through the sibling ledger. |
+| Weekly ledger (`coding-loop/FR-060`) | Reused: its weighted tokens are the cost unit, per provider through `share-one-capacity-ledger-across-a-hosts-loops`. |
 | Pace (`coding-loop/FR-062`) | Reused as eligibility, not recomputed. |
 | Placement from `schedule-coder-turns-across-credentials` | Reused as the eligible set and its order. |
 | `Lagrange.Loop.Tune` (`coding-loop/FR-065`, planned by `pace-the-loop-to-a-weekly-budget-and-tune-it-live`) | Extended with one guard. |
@@ -129,7 +146,4 @@ behaviour changes on a single-subscription product.
 
 ## Open Questions
 
-- Exploration share 0.1 and margin 0.10 are starting values, not measured.
-  The owner may prefer a lower share for small teams.
-- Whether the cost unit should be dollars for API-key credentials, which
-  do have a price, rather than weighted tokens.
+None. The cost unit and the starting values are decided above.

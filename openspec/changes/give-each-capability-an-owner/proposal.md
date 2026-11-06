@@ -68,8 +68,8 @@ are both `in-progress`, both modify `deployment/FR-203` and
   gives on a host, and otherwise the checkout's `git config user.email`.
   An owner is written in the same form.
 - Owners live in the product's repository, not on the host, so a change
-  to who owns what is itself reviewed and versioned. The owner may want
-  them per host instead (open question in the design).
+  to who owns what is itself reviewed and versioned and travels with the
+  specs (decided 2026-11-06 by the orchestrator, design).
 - Remote-tracking branches are as fresh as the last fetch; the overlap
   scan does not fetch.
 

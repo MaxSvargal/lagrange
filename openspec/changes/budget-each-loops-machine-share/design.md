@@ -11,7 +11,10 @@ database from a template on the kit's own Docker container
 (`testing/FR-063`) and migrate on any other server. On a team host,
 `host-owns-the-machine` gives each tenant an index, ports and sub-ids
 from its row, and `harden-the-shared-host` puts each release in a
-memory-limited slice. The loop itself has no place in that model yet.
+memory-limited slice. The loop itself has no place in that model yet,
+beyond the tenant row's `loop:` block that `know-who-drives-the-loop`
+adds for `account`, `checkout` and `persons`; this change puts its
+machine keys in the same block.
 
 ## Measurements
 
@@ -52,6 +55,21 @@ Goals: one tenant's loop cannot take another's cores, memory or disk;
 a new loop worktree costs a clone, not a cold build; parked work does
 not hold its build forever. Non-Goals are in the proposal.
 
+## Decided
+
+- **Loop worktrees on XFS with reflink and project quotas.** Decided
+  2026-11-06 by the orchestrator: the host profile value
+  `loop_worktree_fs:` defaults to `:xfs_reflink`, and `:ext4_prjquota`
+  stays as the fallback, with project quotas on and copy-on-write
+  clones off (D2, D5). Reason: XFS gives cheap clones and a per-tenant
+  quota on one filesystem, and ext4 keeps the quota where XFS is not an
+  option.
+- **One test PostgreSQL cluster per host.** Decided 2026-11-06 by the
+  orchestrator: one test cluster serves every tenant, each through its
+  own `CREATEDB` role with a connection limit (D3). Reason: one cluster
+  is less to run and keeps clones fast, and the role and its limit keep
+  tenants apart without a cluster each.
+
 ## Decisions
 
 ### D1. A loop slice beside the release slice
@@ -76,6 +94,14 @@ where `du` over 2 GB worktrees takes seconds. The hold at 90% and the
 release at 80% leave room for the run in flight to finish its task
 rather than die on a write.
 
+The host profile (`ops/host.exs`) names the filesystem in
+`loop_worktree_fs:`. `:xfs_reflink`, the default, wants XFS mounted
+with `pquota` and made with `reflink=1`: quotas and clones. The
+fallback `:ext4_prjquota` wants ext4 mounted `prjquota`: quotas, and
+clones off, so every seed is a plain copy (D5). The converge checks the
+mount against the value and refuses, naming the option to add, before
+any change.
+
 ### D3. A separate test cluster, roles with CREATEDB
 
 The kit's Docker path needs the `docker` group, which is root on the
@@ -84,7 +110,11 @@ host. A second PostgreSQL cluster on a local socket, with `fsync`,
 every tenant template clones without Docker, and keeps test load and
 crash risk off the platform cluster that serves releases. `CREATEDB`
 without `CREATEROLE` lets a tenant make and drop its own databases;
-`CONNECT` revoked from `PUBLIC` on each keeps tenants apart. Clones cost
+`CONNECT` revoked from `PUBLIC` on each keeps tenants apart. Each role
+has a `CONNECTION LIMIT` from `loop: [test_connections:]` (default 20, a
+starting value), and the cluster's `max_connections` is their sum plus
+its superuser reserve, so one tenant's suites cannot take the
+connections another's need. Clones cost
 24 to 43 ms (Measurements), so the remaining cost of a suite's database
 is the one-time template build.
 
@@ -106,9 +136,9 @@ start 14 test partitions.
 clone is the loop's own base checkout, kept prepared with the
 `testing/FR-1045` stamp, because it is the build of the commit every
 worktree is cut from. On XFS with reflink or btrfs the clone shares
-blocks, so the disk cost is what each worktree changes; on ext4 it is a
-full copy of about 0.3 to 2 GB, still minutes cheaper than a cold
-build. One `HEX_HOME` and `MIX_HOME` per loop means packages are
+blocks, so the disk cost is what each worktree changes; on the ext4
+fallback, with clones off, it is a full copy of about 0.3 to 2 GB,
+still minutes cheaper than a cold build. One `HEX_HOME` and `MIX_HOME` per loop means packages are
 fetched once per tenant.
 
 ### D6. Retention sheds builds, keeps work
@@ -128,6 +158,10 @@ open editor on it point nowhere.
 - **Docker per tenant (rootless).** Workable, but a second container
   runtime per tenant to keep current, and the template clone still needs
   a PostgreSQL per tenant; one test cluster is less to run.
+- **A test cluster per tenant**, for crash isolation. Rejected (Decided
+  above): `fsync` is off and the data is rebuilt from templates, so a
+  crash costs a rerun, not data; the role's connection limit covers the
+  load one tenant can put on the others.
 - **Limiting worktrees by count.** A count does not bound bytes: one
   worktree ranged from 0.7 to 2.4 GB.
 
@@ -158,9 +192,9 @@ open editor on it point nowhere.
 
 ## Risks / Trade-offs
 
-- A full copy on ext4 doubles a worktree's disk at once; the quota
-  counts it. The host role prefers XFS with reflink for the loop
-  directory and says so at converge.
+- A full copy on the ext4 fallback doubles a worktree's disk at once;
+  the quota counts it. The host profile defaults to XFS with reflink,
+  and the fallback is a value an operator sets on purpose.
 - `fsync` off on the test cluster loses its data on a crash; that data
   is test databases rebuilt from templates.
 - Weights do not cap: an idle host lets one loop take every core, which
@@ -176,7 +210,4 @@ loop service restarts once to enter the slice.
 
 ## Open Questions
 
-- The host's filesystem for loop worktrees: XFS with reflink (clones and
-  project quota) or ext4 with `prjquota` (quota, no clones).
-- Whether the test cluster is one per host (this draft) or one per
-  tenant for crash isolation.
+None. The filesystem and the test cluster are decided above.
