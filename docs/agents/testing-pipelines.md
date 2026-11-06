@@ -7,7 +7,7 @@ an action's examples companion, or when recording or replaying a run.
 
 A test of what a pipeline does states the pipeline, the replies its roles
 give and what it expects; the kit (`Lagrange.Engine.Test`,
-`engine/FR-445`–`FR-449`) builds the rest.
+`engine/FR-445` to `FR-449`) builds the rest.
 
 A pipeline test sits in one of three tiers (`agents/FR-474`), the
 cheapest that can see its subject:
@@ -36,9 +36,9 @@ cheapest that can see its subject:
   uses `ExUnit.Case` and imports `decide: 3`.
 * **Script.** `script(:planner, [reply, ...])` sets a role's model replies
   in order. A map reply is the role's structured output; a turn past the
-  script raises naming the role and the turn. An unscripted role gets the
+  script raises, naming role and turn. An unscripted role gets the
   fake's fixed reply.
-* **Run.** `run(EchoPipeline, instruction, scope: ctx.scope)` admits the run and drains it in the test's process
+* **Run.** `run(EchoPipeline, instruction, scope: ctx.scope)` admits and drains the run in the test's process
   until it ends or parks. The `Report` holds `run`, `stages`, `verdicts`,
   `gate`, `artifacts` and `events`. `answer(report, action, inputs)`
   decides the open gate and drains again (options: `inputs:`, `drive:
@@ -91,7 +91,7 @@ The worked example is the Axonn product's
 ## Examples and contracts
 
 An action states what it promises in its resource, and its tests are
-data beside it (`verification/FR-001`–`FR-011`).
+data beside it (`verification/FR-001` to `FR-011`).
 
 **Declare.** Add `Lagrange.Resource.Verification` to the resource's
 extensions and a `verification` section:
@@ -192,7 +192,7 @@ Flow steps join the same kit with `Lagrange.Engine.Flow`.
 
 ## Recording and replaying a run
 
-A run's `executor_mode` (`engine/FR-419`–`FR-423`) is `:live` by default.
+A run's `executor_mode` (`engine/FR-419` to `FR-423`) is `:live` by default.
 `:record` keeps each executor call's reply and workspace effects as an
 `:executor_recording` artifact under the call's request key; `:replay`
 (admitted only with `origin: :replay`) serves them instead of the executor.

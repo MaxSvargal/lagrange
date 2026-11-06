@@ -205,6 +205,6 @@ defmodule Lagrange.Loop.CliTierTest do
     assert Enum.count(lines, &String.starts_with?(&1, "readonly loop=1")) == 2
     refute "background gate started" in lines
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    assert subjects(root, branch) == ["coder commit", "c: task 1.1"]
+    assert subjects(root, branch) == ["coder commit", "c 1.1: One"]
   end
 end

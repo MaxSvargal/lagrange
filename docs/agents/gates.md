@@ -39,6 +39,8 @@ from them; `mix gates.check` fails on a step with no fix.
   skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
+- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
+  Gatehouse's usage rules).
 - **`test` is not in `precommit`**: it made commits wait.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step never fails. (unenforced)
@@ -72,17 +74,14 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **A push to `main` reads a recorded pass** (`testing/FR-940`): `mix
-  prepush` that passes on a clean tree appends `prepush<TAB>commit<TAB>tree`
-  to `_build/prepush.passed`, and `pre-push` runs `mix gatehouse.passed
-  prepush <sha>` for each pushed trunk head, refusing one with no row and
-  naming `mix prepush`. Run `mix prepush`, then push; the push runs no suite.
+- **A push to `main` reads a recorded pass** (`testing/FR-940`): run `mix
+  prepush`, then push (Gatehouse's usage rules).
 
 ### Lanes
 
 - **The suites run side by side** (`Ops.Lanes`), each lane its
   own `test` alias, directory, log, Postgres container and `TMPDIR`, ports
-  hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
+  hashed from `MIX_TEST_PARTITION`.
 - **Every Lagrange lane is `:single`**; a product's table may split one
   (Gatehouse's usage rules).
 - **`mix openspec.id.next` reserves the ids it prints** for the branch

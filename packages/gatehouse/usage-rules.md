@@ -18,6 +18,13 @@
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
   gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
+- The shipped `pre-commit` hook formats the fully staged Elixir files and
+  refuses a partly staged one that is not formatted. A refusal ends with a
+  `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
+  refusal key gets a row there. Elixir reads it through
+  `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
+  `Gatehouse.Refusal.keys/0`, a hook through
+  `priv/githooks/fix-line KEY...`.
 - One `gatehouse.run` reports every failure with its fix
   (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
   step whose prerequisite failed is skipped by name, and the run ends with a

@@ -149,5 +149,6 @@ module Gatehouse.OpenSpec.SpecRefs
 module Gatehouse.OpenSpec.Status
 module Gatehouse.OpenSpec.TaskLedger
 module Gatehouse.OpenSpec.Tasks
+module Gatehouse.OpenSpec.TickedWithoutContract
 module Gatehouse.OpenSpec.Tree
 module Gatehouse.OpenSpec.Validity

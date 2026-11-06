@@ -1,0 +1,116 @@
+# coding-loop Specification
+
+## Purpose
+
+The coding loop runs a change through an agent from a person's chat, within limits the person sets: the orchestrator skill, the lane protocol and the loop's MCP server. This spec holds the loop's requirements that have landed so far, starting with installing the shipped skills and the loop's MCP entry for Claude Code and Cursor.
+
+## Requirements
+
+### Requirement: `coding-loop/FR-128` - one command installs the shipped skills for Claude Code and Cursor
+
+`mix gatehouse.openspec.skills --agents AGENTS` SHALL copy every skill
+folder under the gatehouse-openspec package's `priv/claude_plugin/skills/`
+into each named agent's skill folder under the scope's root: the project
+directory for `--scope project` (the default), the home directory for
+`--scope user`. `claude` SHALL be served from `.claude/skills/<name>/` and
+`cursor` from `.cursor/skills/<name>/`, except that `cursor` SHALL get no
+copy of its own when `claude` is installed in the same scope, because
+Cursor reads `.claude/skills/`. The command SHALL record each file it
+writes, by path relative to the root and SHA-256 of what it wrote, in
+`.gatehouse/skills.json` under the root, and a second run with an
+unchanged source SHALL write nothing. An unknown agent SHALL be refused
+before anything is written.
+
+#### Scenario: a fresh install for both agents {#coding-loop/FR-128/S1}
+- **GIVEN** a project with no `.claude/skills/` or `.cursor/skills/`
+- **WHEN** `mix gatehouse.openspec.skills --agents claude,cursor` runs
+- **THEN** `.claude/skills/lagrange-orchestrator/SKILL.md` and its references equal the shipped files, `.cursor/skills/` does not exist, and `.gatehouse/skills.json` records every written file with its SHA-256
+
+#### Scenario: Cursor alone {#coding-loop/FR-128/S2}
+- **GIVEN** a project with no installed skills
+- **WHEN** the command runs with `--agents cursor`
+- **THEN** `.cursor/skills/lagrange-orchestrator/SKILL.md` equals the shipped file and `.claude/skills/` does not exist
+
+#### Scenario: a rerun writes nothing {#coding-loop/FR-128/S3}
+- **GIVEN** a project where the command ran and nothing changed since
+- **WHEN** it runs again
+- **THEN** it reports nothing written, and no installed file's modification time changed
+
+### Requirement: `coding-loop/FR-129` - the install never overwrites a file it did not write
+
+Before writing a target file the command SHALL compare it with its
+record. A target that exists and is not recorded SHALL be reported as
+foreign and left. A recorded target whose content no longer matches the
+recorded SHA-256 SHALL be reported as edited and left. A recorded target
+that matches its record SHALL be replaced when the shipped file changed.
+A report of a foreign or edited file SHALL name the file and SHALL make
+the command exit non-zero after it has written every other file.
+
+#### Scenario: a hand-edited installed file {#coding-loop/FR-129/S1}
+- **GIVEN** an installed `SKILL.md` that a person edited afterwards, and a shipped `SKILL.md` that changed since the install
+- **WHEN** the command runs
+- **THEN** it reports the file as edited, the person's text is still there, and the command exits non-zero
+
+#### Scenario: a file someone else put there {#coding-loop/FR-129/S2}
+- **GIVEN** a project whose `.claude/skills/lagrange-orchestrator/SKILL.md` exists with no record
+- **WHEN** the command runs with `--agents claude`
+- **THEN** it reports the file as foreign and leaves its content unchanged
+
+#### Scenario: a shipped update reaches an untouched copy {#coding-loop/FR-129/S3}
+- **GIVEN** an installed copy nobody edited, and a shipped reference that changed since
+- **WHEN** the command runs
+- **THEN** the installed reference equals the new shipped file and the record holds its new SHA-256
+
+### Requirement: `coding-loop/FR-130` - `--check` reports drift and `--uninstall` removes only the command's own files
+
+`--check` SHALL write nothing and SHALL name each target that is missing,
+outdated (recorded and unedited, but the shipped file changed), edited
+or foreign, exiting non-zero when it names any. `--uninstall` SHALL
+remove each recorded file that still matches its record and its record
+entry, SHALL leave and report each edited one, SHALL remove a skill
+folder it leaves empty, and SHALL remove the record when no entry is
+left.
+
+#### Scenario: a clean install checks clean {#coding-loop/FR-130/S1}
+- **GIVEN** a fresh install
+- **WHEN** `--check` runs
+- **THEN** it names nothing and exits zero
+
+#### Scenario: drift is named, not fixed {#coding-loop/FR-130/S2}
+- **GIVEN** an install with one file deleted, one edited and the shipped skill changed in a third
+- **WHEN** `--check` runs
+- **THEN** it names the first as missing, the second as edited and the third as outdated, exits non-zero, and no file changed
+
+#### Scenario: uninstall keeps an edited file {#coding-loop/FR-130/S3}
+- **GIVEN** an install with one edited file
+- **WHEN** `--uninstall` runs
+- **THEN** every other installed file is gone, the edited file remains and is reported, and the record holds only its entry
+
+### Requirement: `coding-loop/FR-131` - the install registers the loop's MCP server for each agent once the loop exists
+
+At project scope, when `Mix.Tasks.Lagrange.Loop` loads in the project,
+the command SHALL set the `lagrange-loop` entry of `mcpServers` to
+`{"command": "mix", "args": ["lagrange.loop", "mcp"]}` in `.mcp.json`
+for `claude` and in `.cursor/mcp.json` for `cursor`, creating the file
+when it is missing and keeping every other key, and SHALL record the
+entry's SHA-256 under the same rules as a file: an entry it did not
+write or that changed since is reported and left. When the module does
+not load it SHALL write no MCP entry and SHALL say the loop is not
+installed. At user scope it SHALL write no MCP entry and SHALL print the
+`claude mcp add` command for the person to run in a project.
+`--uninstall` SHALL remove an entry that matches its record.
+
+#### Scenario: both agents get the entry {#coding-loop/FR-131/S1}
+- **GIVEN** a project whose `.mcp.json` holds another server, and a loadable loop module
+- **WHEN** the command runs with `--agents claude,cursor`
+- **THEN** `.mcp.json` holds the other server unchanged and the `lagrange-loop` entry, and `.cursor/mcp.json` holds the `lagrange-loop` entry
+
+#### Scenario: no loop, no entry {#coding-loop/FR-131/S2}
+- **GIVEN** a project where the loop module does not load
+- **WHEN** the command runs
+- **THEN** no `.mcp.json` or `.cursor/mcp.json` exists and the output says the loop is not installed
+
+#### Scenario: a person's own entry {#coding-loop/FR-131/S3}
+- **GIVEN** a `.cursor/mcp.json` whose `lagrange-loop` entry a person wrote over SSH, with no record
+- **WHEN** the command runs with `--agents cursor`
+- **THEN** the entry is unchanged and reported as foreign

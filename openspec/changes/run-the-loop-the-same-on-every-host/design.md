@@ -167,6 +167,104 @@ comparator normalises it (D3).
 | Push | only with `push: true` | same | no |
 | Lane mode (`coding-loop/FR-127`) | until `lagrange_loop` loads, writes the same records (`coding-loop/FR-145`) | never | `driver` field (host field) |
 
+## Implementation notes
+
+Decisions taken while implementing, with the reason for each.
+
+- New modules (`HostProfile`, `TurnSlots`, `ServiceUnit`, `RolePrompt`)
+  hold the new behaviour, so `lane/loop-start`, which edits the runner
+  and the mix task in parallel, meets small hunks in shared files.
+- The profile refusal sits in two places: the mix task loads the
+  profile before every command, and `Runner.run` loads it again when a
+  caller passes none, so no entry point skips it.
+- The database comes from the profile, then `LAGRANGE_LOOP_DATABASE_URL`,
+  then the default; `status` prints the URL with its password removed.
+- The profile struct names the supplied keys `given`, and the status
+  block prints them as `supplied`; a struct field named `supplied`
+  collided with an option name the engine's surface baseline lists.
+- A profile's `lanes` bounds turns through slot files under
+  `<root>/turns`, one per running turn, holding the OS pid and the
+  Erlang pid; a slot whose owner is dead is taken over. A waiting turn
+  records `turn_waiting`. `watch` in `lane/loop-start` must hold the
+  same slots when it merges.
+- Worktrees default to `<root>/worktrees/<checkout name>/<run>`, so two
+  checkouts on one machine root never share a run directory.
+- `loop: [budget: [weekly_tokens:, reserve:]]` defaults to nil: nothing
+  reads them until `pace-the-loop` lands; the profile replaces them and
+  `status` prints them.
+- Every loop test reads a profile path that holds no file, so a profile
+  on the machine running the tests never reaches them.
+- The service unit sets `MIX_ENV=dev`, the `PATH` that `setup` ran
+  with, and the profile path; `mix` is resolved on that `PATH` when the
+  unit is written. The systemd unit reads the token from
+  `~/.config/lagrange/loop.env` (`EnvironmentFile=`, mode 600); the
+  launchd agent has no file and relies on the agent CLI's own sign-in.
+  `setup` prints the enabling commands and runs none of them.
+- The skill invocation line opens only the prompts that start a task or
+  a session; a repair or an answer continues the same turn's context and
+  carries the fields without it.
+- The coder's first stop rule joins "the runner commits" and "`git -C`
+  with the worktree's absolute path" in one line, so the stop rules stay
+  three as D4 lists them.
+- The escalation rule sends a question into the closing note; the
+  note's schema has no `ask` field, and adding one is a change to
+  `coding-loop/FR-033`.
+- The coder's `tasks` field holds the task in hand; the batch is the
+  runner's to keep, and the next task arrives in its own prompt.
+- The system prompt stays; it names the role and the closing note and is
+  the same for every session, so it costs no cache.
+- A skill's hash frames each relative path and body by their 64-bit
+  sizes before SHA-256, so moving bytes between a name and a body
+  changes the hash. The source is the worktree path or `plugin@version`
+  (`unversioned` when the manifest has none).
+- The `lagrange-lane-protocol` check runs in `Preflight` on the
+  checkout, which the run's worktree is cut from; a run started with
+  `preflight: false` skips it with the other checks.
+- A task's close goes through `Worktree.commit_task/3`: it stages the
+  worktree and calls `Gatehouse.OpenSpec.TaskCommit.commit/5` with the
+  runner's environment. `commit/5` gained an `env:` option for it, so
+  the commit hooks see `GATEHOUSE_ACTOR=runner` without the runner
+  setting the variable for the whole VM, where loops run side by side.
+- Plan, repair, stable-part, revert and archive commits keep their own
+  subjects: none is one task's commit, and the shared function refuses
+  a commit whose staged `tasks.md` does not tick the task it names.
+- The merge of `lane/loop-start` renders a plan task as the planner's
+  fields, so its invocation line names the change alone; a session's
+  skill record names the skill the session invokes, the plan or replan
+  skill on a plan run. `watch` and `plan` read the host profile, and the
+  watch view sits under the profile's worktrees directory.
+- The parity check reads run events, commits, inbox items, `status
+  --json` and the prompt bytes the stub CLI kept. Each host makes two
+  reads of the base the way a running `watch` makes them, through
+  `Watch.tick` with the runner options the test needs: the first starts
+  the approved change, which is reviewed, archived and landed; the
+  second finds nothing to start and leaves the digest, so the inbox
+  record is compared on every run. On the staging host the stub service
+  manager makes both reads inside the unit's directory and environment.
+- The staging tag waits on `deploy-a-stable-base-to-staging`, the only
+  change that calls `mix host.deploy` from the loop and writes the tag;
+  the verdict record (`testing/FR-1034`) and the review note
+  (`coding-loop/FR-043`) wait on `review-and-land-a-finished-change`.
+  The comparator knows their record kinds, so each joins the check when
+  its writer lands; tasks 4.1 and 4.2 stay open until then.
+- Commits are read in graph order: two commits made in one second on
+  one host and in two seconds on the other would otherwise swap places
+  under the landing's merge. A branch the landing removed is skipped;
+  its commits are under the merge on the base.
+- The commit id class covers the 12-character form the digest's reason
+  quotes, the way the database id class covers the 8-character prefix of
+  branch names; `closed_at` counts with the timestamps. Inbox items are
+  sorted by kind, change, task and reason, never by an id.
+- In the status record's profile block, `service` counts with the
+  unit's name, since the unit is what `service` names; elsewhere a
+  `name` key (a skill's, for one) is compared as is.
+- Commit ids hash their author and committer dates, so the comparator
+  names each commit by its place in the records and compares its tree.
+- FR-142/S2's planted host difference is `repairs: 0` in the staging
+  checkout's working copy of `.gatehouse.exs`: the loop reads its
+  settings from the checkout, the base both hosts run on stays equal,
+  and the first differing record is the run event, as S2 says.
+
 ## Risks / Trade-offs
 
 - [A host on an older plugin] its skill hash differs and the session's

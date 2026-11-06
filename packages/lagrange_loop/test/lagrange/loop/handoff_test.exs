@@ -26,7 +26,7 @@ defmodule Lagrange.Loop.HandoffTest do
     assert second.resume == nil
     refute second.session == first.session
     assert second.cwd == first.cwd
-    assert second.prompt =~ ~r/[0-9a-f]{7,} c: task 1\.1/
+    assert second.prompt =~ ~r/[0-9a-f]{7,} c 1\.1: Edit `lib\/a\.ex`/
     assert second.prompt =~ "a is thin on errors"
     assert [_] = events(loop, "rotated")
   end
@@ -46,7 +46,7 @@ defmodule Lagrange.Loop.HandoffTest do
     [first, _repair] = ScriptedAgent.requests(script)
     assert first.prompt =~ "lib/old.ex:1 RED marker"
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    assert subjects(root, branch) == ["c: task 1.2"]
+    assert subjects(root, branch) == ["c 1.2: Edit `lib/b.ex`"]
     assert git!(root, ["show", "#{branch}:lib/old.ex"]) == "old"
   end
 
@@ -115,7 +115,7 @@ defmodule Lagrange.Loop.HandoffTest do
 
     [first, second] = ScriptedAgent.requests(script)
     assert second.resume == first.session
-    assert_received {:tip, "c: task 1.1"}
+    assert_received {:tip, "c 1.1: One"}
     assert_received {:tasks, tasks}
     assert tasks =~ "- [x] 1.1"
     assert tasks =~ "- [ ] 1.2"

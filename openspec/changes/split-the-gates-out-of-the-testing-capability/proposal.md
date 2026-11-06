@@ -1,3 +1,7 @@
+Status: superseded by `split-the-testing-capability` (2026-11-06). Do not
+implement this draft; `bring-the-other-specs-under-their-bytes-ceilings`
+task 4.1 removes it. SCR-001 is rejected for that reason.
+
 ## Why
 
 The testing capability's spec is 160,060 bytes on `main` (measured

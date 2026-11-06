@@ -14,8 +14,10 @@ defmodule Lagrange.Loop.Runner do
   `:agent_opts`, `:check` (`fn dir, gate, base, opts -> check end`, opts
   holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
   `:prepare` (default true), `:preflight` (options of
-  `Lagrange.Loop.Preflight.run/2`, or `false`) and `:env` (the
-  environment the coder inherits, for the preflight).
+  `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
+  environment the coder inherits, for the preflight) and `:profile`
+  (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
+  checkout, `coding-loop/FR-140`).
   """
   @moduledoc tier: :internal
 
@@ -26,6 +28,7 @@ defmodule Lagrange.Loop.Runner do
     Gate,
     Git,
     Handoff,
+    HostProfile,
     Inbox,
     Land,
     PlanRun,
@@ -34,6 +37,7 @@ defmodule Lagrange.Loop.Runner do
     Reviewer,
     Skills,
     Tasks,
+    TurnSlots,
     Worktree
   }
 
@@ -57,8 +61,10 @@ defmodule Lagrange.Loop.Runner do
   def run(root, changes, opts \\ []) do
     root = Path.expand(root)
 
-    with {:ok, config} <- config(root),
+    with {:ok, profile} <- profile(root, opts),
+         {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
+      opts = Keyword.put(opts, :profile, profile)
       base = opts[:base] || Gatehouse.Base.ref(root)
       check = Keyword.get(opts, :check, &Gate.check/4)
 
@@ -92,8 +98,18 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp config(root) do
-    config = Config.load(root)
+  defp profile(root, opts) do
+    case opts[:profile] do
+      nil ->
+        with {:error, reason} <- HostProfile.load(root), do: {:refused, [reason]}
+
+      profile ->
+        {:ok, profile}
+    end
+  end
+
+  defp config(root, profile) do
+    config = HostProfile.on_host(profile, Config.load(root))
 
     if config[:tier] == :delegated_cli,
       do: {:ok, config},
@@ -148,10 +164,7 @@ defmodule Lagrange.Loop.Runner do
     run = String.slice(loop.id, 0, 8)
 
     worktree =
-      Path.join(
-        opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop"),
-        run
-      )
+      Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
 
     from = from(root, opts[:from], changes)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
@@ -179,6 +192,7 @@ defmodule Lagrange.Loop.Runner do
       base: base,
       config: config,
       coder: coder,
+      profile: opts[:profile],
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
@@ -529,7 +543,8 @@ defmodule Lagrange.Loop.Runner do
       "task" => task.id,
       "estimate" => task.estimate,
       "session" => if(mode == :same, do: st.session.id),
-      "peak" => st.session.peak
+      "peak" => st.session.peak,
+      "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
     ctx = context(st, task, start_check, skill, switched)
@@ -671,13 +686,22 @@ defmodule Lagrange.Loop.Runner do
   defp mean(%{sizes: []}), do: nil
   defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
 
-  defp skill(_st, _run, %{repair: _}), do: nil
+  # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
+  defp session_skills(st, task) do
+    Skills.records(st.worktree, [skill_name(st, task), "lagrange-lane-protocol"])
+  end
 
-  defp skill(st, run, task) do
+  defp skill_name(st, task) do
     key =
       if Map.get(st, :mode) == :plan, do: PlanRun.skill_key(st.worktree, task.change), else: :code
 
-    name = st.config[:skills][key]
+    st.config[:skills][key]
+  end
+
+  defp skill(_st, _run, %{repair: _}), do: nil
+
+  defp skill(st, run, task) do
+    name = skill_name(st, task)
 
     case Skills.find(st.worktree, name) do
       {:ok, invoked} ->
@@ -695,7 +719,7 @@ defmodule Lagrange.Loop.Runner do
     %{
       task: task,
       skill: skill,
-      fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], peak),
+      fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: check.findings,
       handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
@@ -761,19 +785,28 @@ defmodule Lagrange.Loop.Runner do
       end
     end
 
-    st.agent.turn(
-      %{
-        prompt: a.prompt,
-        system: Prompt.system(),
-        settings: Prompt.settings(),
-        cwd: st.worktree,
-        model: entry,
-        resume: a.resume,
-        schema: Prompt.note_schema(),
-        env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
-        on_call: on_call
-      },
-      st.agent_opts
+    request = %{
+      prompt: a.prompt,
+      system: Prompt.system(),
+      settings: Prompt.settings(),
+      cwd: st.worktree,
+      model: entry,
+      resume: a.resume,
+      schema: Prompt.note_schema(),
+      env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
+      on_call: on_call
+    }
+
+    lanes = st.config[:lanes]
+
+    TurnSlots.hold(
+      HostProfile.turns_dir(st.profile),
+      lanes,
+      fn -> st.agent.turn(request, st.agent_opts) end,
+      fn ->
+        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
+      end
     )
   end
 
@@ -910,11 +943,11 @@ defmodule Lagrange.Loop.Runner do
 
   defp repair(st, run, task, a, turn, findings) do
     record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
-    fixed = Prompt.fixed(st.worktree, st.config[:session_tokens], st.session.peak)
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
 
     attempt(st, run, task, %{
       a
-      | prompt: Prompt.repair(fixed, findings, turn.text),
+      | prompt: Prompt.repair(fields, findings, turn.text),
         resume: st.session.id,
         repairs: a.repairs + 1
     })
@@ -935,7 +968,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     st = %{st | session: session}
-    ctx = %{a.ctx | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0)}
+    ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
     prompt = Prompt.restart(ctx, %{findings: findings, files: files, failing: check.failing})
     attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
   end
@@ -979,14 +1012,12 @@ defmodule Lagrange.Loop.Runner do
     plan? = Map.get(st, :mode) == :plan
     unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
 
-    subject =
+    {:ok, sha} =
       cond do
-        plan? -> "#{task.change}: plan"
-        task[:repair] -> "#{task.change}: repair #{task[:repair]}"
-        true -> "#{task.change}: task #{task.id}"
+        plan? -> Worktree.commit(st.worktree, "#{task.change}: plan")
+        task[:repair] -> Worktree.commit(st.worktree, "#{task.change}: repair #{task[:repair]}")
+        true -> Worktree.commit_task(st.worktree, task.change, task.id)
       end
-
-    {:ok, sha} = Worktree.commit(st.worktree, subject)
 
     if plan?,
       do:
@@ -1100,7 +1131,7 @@ defmodule Lagrange.Loop.Runner do
 
         ctx = %{
           a.ctx
-          | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0),
+          | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0),
             handoff:
               Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note)
         }
@@ -1303,6 +1334,10 @@ defmodule Lagrange.Loop.Runner do
     |> Enum.map(fn {key, value} -> {"GATEHOUSE_" <> key, to_string(value)} end)
   end
 
+  defp answer_profile(root, opts) do
+    with {:refused, [reason]} <- profile(root, opts), do: {:error, reason}
+  end
+
   @doc """
   Answers a parked task's ask (`coding-loop/FR-005`): restores its kept
   diff, resumes its coder's session with the answer and the request's
@@ -1317,9 +1352,10 @@ defmodule Lagrange.Loop.Runner do
     root = Path.expand(root)
 
     with {:ok, run} <- parked(root, prefix),
-         {:ok, rewrite} <- rewrite_reason(run, text) do
+         {:ok, rewrite} <- rewrite_reason(run, text),
+         {:ok, profile} <- answer_profile(root, opts) do
       loop = Ash.get!(Loop, run.loop_id)
-      config = Config.load(root)
+      config = HostProfile.on_host(profile, Config.load(root))
       worktree = loop.worktree
       :ok = Worktree.switch(worktree, run.branch)
       if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
@@ -1337,6 +1373,7 @@ defmodule Lagrange.Loop.Runner do
         base: loop.base,
         config: config,
         coder: nil,
+        profile: profile,
         check: Keyword.get(opts, :check, &Gate.check/4),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
@@ -1364,7 +1401,7 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
-      fixed = Prompt.fixed(worktree, config[:session_tokens], 0)
+      fixed = Prompt.fields(worktree, task, config, entry, 0)
       {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
 
       ctx = %{

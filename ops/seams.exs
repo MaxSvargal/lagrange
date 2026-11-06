@@ -426,6 +426,8 @@
       "`phx.new` makes a project that must sit outside this umbrella",
     "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
       "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",
+    "packages/gatehouse_openspec/test/claude_plugin_commit_dir_test.exs" =>
+      "the commit hook walks up to the nearest `.gatehouse.exs`, so an ungated fixture checkout sits outside this repository (`verification/FR-1050`)",
     "packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_install_test.exs" =>
       "runs `git init` for a tree that must sit outside this repository",
     "ops/test/gates/old_names_test.exs" =>

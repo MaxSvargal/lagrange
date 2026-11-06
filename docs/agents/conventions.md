@@ -67,8 +67,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.pr
 ### Write the SHALL in the body, not only in the header
 
 `openspec validate --strict` warns when a requirement's RFC-2119 keyword
-appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
-sentence in the body too. (check: openspec validate)
+appears only in its `### Requirement:` header. The body must say `SHALL` or
+`MUST` too. (check: openspec validate)
 
 ⚠️ Eleven archived requirements lack the keyword and stand, so `openspec
 validate` gates on ERROR; a new delta that trips the warning is a defect.
@@ -219,8 +219,8 @@ A product's web app is no shared home: web code two apps share goes to a package
   the DSL carries its own prose. Write it on the action, not as prose in the
   spec (Principle III). Never hand-edit an `<!-- ash-derived:start -->`
   region: change the resource and re-sync. (check: described_actions)
-- Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory. (unenforced)
+- Never use a dependency's API from memory: read its usage rules first.
+  (unenforced)
 - Load `ash-framework` before touching a resource, action, policy or
   migration; `phoenix-framework` before LiveView, HEEx, components,
   controllers or forms. They hold the upstream usage rules.
@@ -269,6 +269,27 @@ Components in an admin app built on `lagrange_admin_kit`:
   of its own; a missing case goes into `Format`.
 - A page that changes agent configuration mounts `LagrangeAdminWeb.AgentWriter`
   rather than guarding its own events.
+## Hooks from other plugins
+
+A `PreToolUse` hook Lagrange does not own can refuse a harmless read
+because a path or a word appears in the command's text, or hold the call
+past its timeout. `mix gatehouse.hooks.check` runs every `Bash` hook of
+the project's and the user's settings and of the enabled plugins over
+read-only commands and names each one that refuses
+(`verification/FR-1052`). When a hook stops a read, run it; a hook it
+names must be worked around, not argued with.
+(check: packages/gatehouse_openspec/lib/mix/tasks/gatehouse.hooks.check.ex)
+
+The workarounds:
+
+- Read a protected path with the Read tool, not `cat` in Bash.
+- Commit with exactly one `git -C <checkout> commit`, not
+  `cd <checkout> && git commit`.
+- Write a file whose text quotes a guarded command with the Write tool,
+  not a heredoc.
+- Run a lane in a worktree prepared with its own `deps/`
+  (`testing/FR-1028`), not on a shared `MIX_DEPS_PATH`.
+
 ## Gates
 
 The tiers, each step's place and the ratchets: [`gates.md`](gates.md). Every

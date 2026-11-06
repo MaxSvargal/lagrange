@@ -343,7 +343,7 @@ defmodule Lagrange.Loop.Watch do
   def view(root, commit, opts) do
     dir =
       Path.join(
-        opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop"),
+        opts[:worktrees] || worktrees_dir(root, opts[:profile]),
         "watch"
       )
 
@@ -492,4 +492,8 @@ defmodule Lagrange.Loop.Watch do
   @spec run(Path.t(), String.t(), [String.t()], keyword()) :: term()
   def run(root, "code", changes, opts), do: Lagrange.Loop.Runner.run(root, changes, opts)
   def run(root, "plan", [change], opts), do: Lagrange.Loop.PlanRun.run(root, change, opts)
+
+  # The profile's worktrees directory (`coding-loop/FR-140`), else beside the checkout.
+  defp worktrees_dir(root, nil), do: Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
+  defp worktrees_dir(_root, profile), do: Lagrange.Loop.HostProfile.worktrees_dir(profile)
 end

@@ -1728,6 +1728,104 @@ An `:api` tool result SHALL carry its image content to the model as images.
 - **WHEN** a platform tool returns text and an image
 - **THEN** the next request's tool result holds both
 
+### Requirement: `model-access/FR-063` — a binding states where its calls are processed, and a deployment states where its data may go
+
+Every provider binding SHALL declare the jurisdiction its calls are
+processed in; a binding whose provider takes a region from the environment
+SHALL derive the jurisdiction from that region at boot. A region with no
+mapping SHALL give the binding no jurisdiction, SHALL NOT stop the boot,
+and SHALL be named in a boot warning and by `mix lagrange.doctor`. A
+binding without a jurisdiction SHALL NOT resolve for a step while the
+deployment declares a residency. A deployment MAY declare a residency:
+for each data class, the jurisdictions its data may be sent to. A
+deployment with no residency SHALL resolve bindings exactly as before
+this requirement.
+
+#### Scenario: a region maps to a jurisdiction {#model-access/FR-063/S1}
+- **GIVEN** a Bedrock binding with `AWS_REGION=eu-central-1`
+- **WHEN** the platform boots
+- **THEN** the binding's jurisdiction is the one that region maps to
+
+#### Scenario: an unmapped region boots with a warning {#model-access/FR-063/S2}
+- **GIVEN** a Bedrock binding with `AWS_REGION=ap-northeast-1` and no residency
+- **WHEN** the platform boots
+- **THEN** the boot completes, one warning names `ap-northeast-1`, and a step resolves to the binding as before
+
+#### Scenario: an unmapped region under a residency {#model-access/FR-063/S3}
+- **GIVEN** the binding of S2, another binding in `:eu`, and a residency allowing `:eu` for every class
+- **WHEN** a step resolves a binding
+- **THEN** it resolves to the `:eu` binding, and never to the binding in `ap-northeast-1`
+
+### Requirement: `model-access/FR-064` — a step sends only the data classes the residency allows, or fails before the call
+
+A model step SHALL declare the data classes it `sends`. An attribute the
+product marks `sensitive?` is of class `:personal`. A prompt variable bound
+to a classified attribute SHALL render only for a step whose `sends` lists
+that class; otherwise rendering SHALL fail naming the variable and the
+class. Resolution SHALL keep only bindings whose jurisdiction the
+deployment's residency allows for every class the step sends. When none is
+left the step SHALL fail with `:no_resident_provider` before any request is
+made, and the failure SHALL name the classes and the allowed jurisdictions.
+
+#### Scenario: personal data stays in the country {#model-access/FR-064/S1}
+- **GIVEN** a deployment whose residency allows `:personal` only in `:ru`, and bindings in `:us` and `:ru`
+- **WHEN** a step that sends `:personal` resolves
+- **THEN** it binds the `:ru` binding
+
+#### Scenario: no resident binding, no call {#model-access/FR-064/S2}
+- **GIVEN** the same residency and only a `:us` binding
+- **WHEN** the step runs
+- **THEN** it fails with `:no_resident_provider` and no request reaches any provider
+
+#### Scenario: an undeclared class does not render {#model-access/FR-064/S3}
+- **WHEN** a step that declares `sends: []` renders a prompt using a counterparty's phone, marked `sensitive?`
+- **THEN** rendering fails naming the variable and `:personal`
+
+### Requirement: `model-access/FR-065` — an in-region model is bound through an adapter with its own guarantee row
+
+An `Api.Provider` implementation for an OpenAI-compatible chat API SHALL
+let a deployment bind a model served in a chosen jurisdiction, with its
+base URL and key from the environment. Its usage SHALL be metered in the
+same consumption shape as the other providers. Its row in the guarantee
+table SHALL state each guarantee it provides. Its catalog model SHALL be
+marked as not supporting tool use, and a step that calls tools SHALL NOT
+resolve to it.
+
+#### Scenario: a self-hosted model is metered like any other {#model-access/FR-065/S1}
+- **GIVEN** a binding to an OpenAI-compatible endpoint in `:ru`
+- **WHEN** a step's call returns 1 200 input and 300 output tokens
+- **THEN** consumption records them against the tenant in the same shape as an Anthropic call
+
+#### Scenario: a model without tool use keeps a tool step off the adapter {#model-access/FR-065/S2}
+- **GIVEN** the adapter's catalog model does not support tool use
+- **WHEN** a step that calls tools resolves under a residency that allows only that binding
+- **THEN** it fails with `:no_resident_provider` naming the missing tool use
+
+### Requirement: `model-access/FR-070` - a model the catalog does not price still counts against budgets
+
+A call to a model the catalog does not price SHALL be priced from the
+per-million-token input and output prices the deployment sets in
+`OPENAI_COMPATIBLE_USD_PER_MTOK`. Without them, the call SHALL be
+priced at the highest input and output prices in the catalog, and the
+turn SHALL be marked `cost_estimated`. That price SHALL count toward
+`max_budget_usd` and every spending bound of a run as any priced call does. Metered
+token counts SHALL stay the call's real counts.
+
+#### Scenario: a price set by the deployment {#model-access/FR-070/S1}
+- **GIVEN** `OPENAI_COMPATIBLE_USD_PER_MTOK=0.5,1.5` and a call to the adapter's model that returns 1 000 000 input and 1 000 000 output tokens
+- **WHEN** the turn is emitted
+- **THEN** its `cost_usd` is 2.0 and it is not marked `cost_estimated`
+
+#### Scenario: no price set, the call still costs {#model-access/FR-070/S2}
+- **GIVEN** no `OPENAI_COMPATIBLE_USD_PER_MTOK`, and a call to the adapter's model that returns 1 000 000 input and 1 000 000 output tokens
+- **WHEN** the turn is emitted
+- **THEN** its `cost_usd` is the catalog's highest input price plus its highest output price, it is marked `cost_estimated`, the step's `total_cost_usd` includes it, and the metered tokens are the adapter's counts
+
+#### Scenario: a budget sees the estimate {#model-access/FR-070/S3}
+- **GIVEN** no `OPENAI_COMPATIBLE_USD_PER_MTOK`, and a run whose spending bound is below the price of one estimated call
+- **WHEN** a step of the run calls the adapter's model twice
+- **THEN** the run stops on its spending bound after the first call, and the second call is not made
+
 ## Where the reasoning lives
 
 | Question | Read |

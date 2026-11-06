@@ -69,9 +69,9 @@ defmodule Gatehouse.OpenSpec.FrictionRecordTest do
     assert Enum.all?(rows, &match?([_time, _source, _key, "lane", ^head, _fix], &1))
 
     assert Enum.map(rows, &Enum.slice(&1, 1, 2)) == [
-             ["approve", "Gatehouse.OpenSpec.Approve.refusal:not-draft"],
-             ["status", "Gatehouse.OpenSpec.Status.rows:off_vocabulary"],
-             ["ids", "Gatehouse.OpenSpec.Ids.collisions:two_changes"]
+             ["approve", "approve.in_progress"],
+             ["status", "status.renamed"],
+             ["ids", "ids.claimed_twice"]
            ]
 
     text = File.read!(Path.join(root, ".git/gatehouse/friction.tsv"))

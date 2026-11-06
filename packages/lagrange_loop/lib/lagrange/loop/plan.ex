@@ -51,7 +51,14 @@ defmodule Lagrange.Loop.Plan do
               ctx = %{
                 task: task,
                 skill: skill,
-                fixed: Prompt.fixed("<worktree>", config[:session_tokens], 0),
+                fixed:
+                  Prompt.fields(
+                    "<worktree>",
+                    task,
+                    config,
+                    Config.model(config, :coder, Tasks.radius(root, task.change)),
+                    0
+                  ),
                 findings: [],
                 handoff: Handoff.build(root, task.change, base, [], nil),
                 brief: if(skill, do: "", else: Handoff.brief(root, task.change, task.text)),

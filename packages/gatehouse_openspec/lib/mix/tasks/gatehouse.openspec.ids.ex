@@ -26,25 +26,28 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Ids do
         Mix.shell().info("id collisions: 0")
 
       found ->
-        Gatehouse.Friction.record(Gatehouse.Config.root(), "ids", Enum.map(found, &friction/1))
+        fixes = Enum.map(found, &fix_key/1)
+
+        Gatehouse.Friction.record(
+          Gatehouse.Config.root(),
+          "ids",
+          Enum.map(fixes, &Gatehouse.Refusal.friction/1)
+        )
 
         Mix.raise(
           "id collisions: #{length(found)}\n" <>
-            Enum.map_join(found, "\n", &("  " <> Ids.describe(&1)))
+            Enum.map_join(found, "\n", &("  " <> Ids.describe(&1))) <>
+            "\n" <> Gatehouse.Refusal.lines(fixes)
         )
     end
   end
 
-  # One friction row per kind of collision (`verification/FR-1106`).
-  defp friction({_id, kind, _claimants}) do
-    fix =
-      case kind do
-        :two_changes -> "renumber one claim with `mix gatehouse.openspec.id_next CAPABILITY`"
-        :also_in_spec -> "renumber it with `mix gatehouse.openspec.id_next`, or MODIFY the spec's"
-        :misfiled -> "move the delta under the spec that holds the id"
-        _duplicate -> "give each requirement heading its own id"
-      end
+  # verification/FR-1102: the `Gatehouse.Refusal` key of each collision kind.
+  defp fix_key({_id, kind, _where}) when kind in [:two_changes, :also_in_spec],
+    do: "ids.claimed_twice"
 
-    {"Gatehouse.OpenSpec.Ids.collisions:#{kind}", fix}
-  end
+  defp fix_key({_id, :misfiled, _where}), do: "ids.misfiled"
+
+  defp fix_key({_id, kind, _where}) when kind in [:duplicate_heading, :duplicate_across],
+    do: "ids.duplicate_heading"
 end

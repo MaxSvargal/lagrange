@@ -199,7 +199,7 @@ defmodule Lagrange.Loop.SoftLimitTest do
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
 
     assert Enum.take(subjects(root, branch), -2) ==
-             ["c: revert the stable parts of task 1.1 for a rewrite", "c: task 1.1"]
+             ["c: revert the stable parts of task 1.1 for a rewrite", "c 1.1: Build the lot"]
 
     assert git!(root, ["show", "#{run.ref}:lib/r1.ex"]) == "RED"
     assert [%{data: %{"outcome" => "rewrite", "reverted" => [_]}}] = events(loop, "outcome")

@@ -1,0 +1,102 @@
+#!/usr/bin/env sh
+# verification/FR-1100: repairs a commit message's layout in place, before
+# the commit-msg checks judge it. It capitalises the subject's first letter,
+# drops one final period from the subject, and rewraps at 72 columns each
+# run of body lines that holds a longer line. Trailers, indented lines,
+# lines whose overflow is one token (a URL), comments and the
+# `commit --verbose` diff stay as typed; words never change. Merge, revert
+# and autosquash subjects are left alone. One line per repair goes to
+# stderr. It never refuses: what needs judgment is the checks' to refuse.
+set -eu
+
+MSG_FILE=$1
+[ -f "$MSG_FILE" ] || exit 0
+
+out=$(mktemp)
+repairs=$(mktemp)
+trap 'rm -f "$out" "$repairs"' EXIT
+
+awk -v width=72 -v repairs="$repairs" '
+  function said(what) { if (!(what in reported)) { reported[what] = 1; print what > repairs } }
+
+  # A line the rewrap leaves as typed: a trailer, an indented line, or one
+  # whose overflow is a single token (the checks skip the same lines).
+  function kept(line,   i, n, f) {
+    if (line ~ /^[A-Za-z-]+: / || line ~ /^[ \t]/) return 1
+    n = split(line, f, /[ \t]+/)
+    for (i = 1; i <= n; i++) if (length(f[i]) > width) return 1
+    return 0
+  }
+
+  function flush(   i, wide, n, w, words, line, indent) {
+    if (count == 0) return
+    wide = 0
+    for (i = 1; i <= count; i++) if (length(unit[i]) > width) wide = 1
+    if (!wide) {
+      for (i = 1; i <= count; i++) print unit[i]
+    } else {
+      said("body rewrapped at " width)
+      n = 0
+      for (i = 1; i <= count; i++) {
+        line = unit[i]
+        if (i == 1 && marker != "") line = substr(line, length(marker) + 1)
+        n += split(line, w, /[ \t]+/)
+        for (j = 1; (j in w); j++) if (w[j] != "") words[++k] = w[j]
+        delete w
+      }
+      indent = marker == "" ? "" : sprintf("%" length(marker) "s", "")
+      line = marker words[1]
+      for (i = 2; i <= k; i++) {
+        if (length(line) + 1 + length(words[i]) <= width) line = line " " words[i]
+        else { print line; line = indent words[i] }
+      }
+      print line
+      delete words
+      k = 0
+    }
+    count = 0
+    marker = ""
+    delete unit
+  }
+
+  { line[NR] = $0 }
+
+  END {
+    scissors = "# ------------------------ >8 ------------------------"
+    last = NR
+    for (i = 1; i <= NR; i++) if (line[i] == scissors) { last = i - 1; break }
+
+    subject = 0
+    for (i = 1; i <= last; i++) if (line[i] !~ /^#/) { subject = i; break }
+
+    exempt = subject == 0 || line[subject] ~ /^(Merge |Revert |fixup!|squash!|amend!)/
+    if (exempt) { for (i = 1; i <= NR; i++) print line[i]; exit }
+
+    for (i = 1; i < subject; i++) print line[i]
+
+    s = line[subject]
+    if (s ~ /^[a-z]/) { s = toupper(substr(s, 1, 1)) substr(s, 2); said("subject capitalised") }
+    if (s ~ /[^.]\.$/) { s = substr(s, 1, length(s) - 1); said("final period dropped from the subject") }
+    print s
+
+    # The line after the subject must be blank; the checks judge it as typed.
+    if (subject + 1 <= last) print line[subject + 1]
+
+    count = 0
+    marker = ""
+    k = 0
+    for (i = subject + 2; i <= last; i++) {
+      l = line[i]
+      if (l ~ /^#/ || l ~ /^[ \t]*$/ || kept(l)) { flush(); print l; continue }
+      if (match(l, /^([-*] |[0-9]+[.)] )/)) { flush(); marker = substr(l, 1, RLENGTH) }
+      unit[++count] = l
+    }
+    flush()
+
+    for (i = last + 1; i <= NR; i++) print line[i]
+  }
+' "$MSG_FILE" >"$out"
+
+cmp -s "$out" "$MSG_FILE" || cat "$out" >"$MSG_FILE"
+[ -s "$repairs" ] && sed 's/^/  commit-msg  repaired: /' "$repairs" >&2
+exit 0

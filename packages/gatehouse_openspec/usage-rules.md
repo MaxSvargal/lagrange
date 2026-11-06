@@ -45,3 +45,6 @@
   decoded events, the history `Metrics.History.read/3` returns and the
   change metadata `Metrics.History.changes/1` returns; it reads no file,
   so a caller builds the inputs once and computes several weeks.
+- Commit a task with `mix gatehouse.openspec.task_commit CHANGE TASK`; a
+  runner that commits for its coder builds the message with
+  `Gatehouse.OpenSpec.TaskCommit.message/3`, never by hand.

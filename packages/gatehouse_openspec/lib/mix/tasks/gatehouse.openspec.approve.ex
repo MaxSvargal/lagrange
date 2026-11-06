@@ -13,6 +13,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `critical` change, and a proposed contract naming a resource or app its
   proposal does not.
 
+  `--reapprove` approves an `in-progress` change on the same conditions
+  and keeps its status, moving its amended proposed contract into
+  `contract.yaml` (`verification/FR-1103`); without it an in-progress
+  change is refused.
+
   `--check` is the dry run a spec lane runs before it hands a change
   back: it decides as the approval would, for any actor, names each
   change it would approve or leave and why, writes and commits nothing,
@@ -24,6 +29,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
+      mix gatehouse.openspec.approve CHANGE --reapprove --commit   # an amended in-progress change
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --check   # dry run, any actor
   """
   use Mix.Task
@@ -33,46 +39,41 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   @impl Mix.Task
   def run(argv) do
     {opts, names} =
-      OptionParser.parse!(argv, strict: [commit: :boolean, by: :string, check: :boolean])
+      OptionParser.parse!(argv,
+        strict: [commit: :boolean, by: :string, check: :boolean, reapprove: :boolean]
+      )
 
     actor = Gatehouse.Actor.current()
     check? = opts[:check] || false
 
     if check? and opts[:commit],
-      do: Mix.raise("openspec approve: --check writes nothing, so it takes no --commit")
+      do: refuse("--check writes nothing, so it takes no --commit", "approve.usage")
 
     if actor in [:agent, :runner] and not check?,
-      do: refuse("openspec approve: GATEHOUSE_ACTOR is #{actor}; only a person approves here")
+      do: refuse("GATEHOUSE_ACTOR is #{actor}; only a person approves here", "approve.actor")
 
-    if names == [], do: Mix.raise("openspec approve: name the changes to approve")
+    if names == [], do: refuse("name the changes to approve", "approve.usage")
 
     by =
       case opts[:by] || "person" do
         "person" -> :person
         "orchestrator" -> :orchestrator
-        other -> Mix.raise("openspec approve: --by is person or orchestrator, not #{other}")
+        other -> refuse("--by is person or orchestrator, not #{other}", "approve.usage")
       end
 
     case Approve.approve(Gatehouse.Config.root(), names,
            by: by,
            actor: actor,
            commit: opts[:commit] || false,
-           check: check?
+           check: check?,
+           reapprove: opts[:reapprove] || false
          ) do
       {:ok, result} -> report(result, check?)
-      {:error, reason} -> refuse("openspec approve: " <> reason)
+      {:error, reason} -> refuse(reason, "approve.usage")
     end
   end
 
-  defp refuse(message) do
-    record([Approve.friction(message)])
-    Mix.raise(message)
-  end
-
-  defp record(refusals),
-    do: Gatehouse.Friction.record(Gatehouse.Config.root(), "approve", refusals)
-
-  defp report(%{approved: approved, refused: refused, commit: commit}, check?) do
+  defp report(%{approved: approved, refused: refused, fixes: fixes, commit: commit}, check?) do
     verb = if check?, do: "would approve", else: "approved"
     for id <- approved, do: Mix.shell().info("#{verb} #{id}")
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
@@ -82,12 +83,23 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
         :ok
 
       _ ->
-        record(for {_id, why} <- refused, do: Approve.friction(why))
+        record(Enum.map(fixes, &Gatehouse.Refusal.friction/1))
 
         Mix.raise("""
         openspec approve: #{length(refused)} #{if check?, do: "would not be approved", else: "not approved"}:
         #{Enum.map_join(refused, "\n", fn {id, why} -> "  #{id}  #{why}" end)}
+        #{Gatehouse.Refusal.lines(fixes)}
         """)
     end
   end
+
+  # verification/FR-1102: a refusal ends with its `fix:` line, and
+  # verification/FR-1106: it appends a friction row with the same key.
+  defp refuse(why, key) do
+    record([Gatehouse.Refusal.friction(key)])
+    Mix.raise("openspec approve: " <> why <> "\n" <> Gatehouse.Refusal.fix(key))
+  end
+
+  defp record(refusals),
+    do: Gatehouse.Friction.record(Gatehouse.Config.root(), "approve", refusals)
 end

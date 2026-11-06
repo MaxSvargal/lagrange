@@ -107,6 +107,17 @@ defmodule Gatehouse.DocRulesTest do
     assert DocRules.citation(text) == :unenforced
   end
 
+  @tag subject: "verification/FR-048"
+  test "a rule word inside a code span does not make a rule; the same word outside it does" do
+    text = """
+    `pstack:principle-never-block-on-the-human` is right for reversible work.
+
+    `mix fix` is safe here, but never on a dirty tree. (unenforced)
+    """
+
+    assert [%{line: 3}] = DocRules.rules(text)
+  end
+
   test "a citation is the paragraph's last text; anything else is none" do
     assert DocRules.citation("Do not. (check: a, b)") == {:check, ["a", "b"]}
     assert DocRules.citation("Do not. (unenforced)") == :unenforced

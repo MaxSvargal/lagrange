@@ -17,14 +17,20 @@ defmodule Lagrange.Loop.Case do
     end
   end
 
-  setup %{tmp_dir: dir}, do: {:ok, dir: dir}
+  # Every loop test reads a host profile path that holds no file, so a
+  # profile on the machine running the tests never reaches it.
+  setup %{tmp_dir: dir} do
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs")})
+    {:ok, dir: dir}
+  end
 
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>
   %{tasks: text, contract: yaml, files: %{path => content}, radius:}}`,
   `config:` (the `loop:` section's source), `openspec:` (the `openspec:`
   section's source) and `files:`. A change may also carry `meta:` (more
-  metadata lines), `design:`, and `tasks: nil` for no `tasks.md`.
+  metadata lines), `design:`, and `tasks: nil` for no `tasks.md`. The
+  checkout holds a `lagrange-lane-protocol` skill unless `protocol: false`.
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")
@@ -46,6 +52,14 @@ defmodule Lagrange.Loop.Case do
     """)
 
     write!(root, "lib/app.ex", "defmodule App do\nend\n")
+
+    if Keyword.get(opts, :protocol, true) do
+      write!(
+        root,
+        ".claude/skills/lagrange-lane-protocol/SKILL.md",
+        "---\nname: lagrange-lane-protocol\n---\n"
+      )
+    end
 
     for {name, change} <- changes do
       dir = Path.join(["openspec", "changes", name])

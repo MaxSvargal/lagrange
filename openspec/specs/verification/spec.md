@@ -1746,3 +1746,173 @@ in both gates.
 #### Scenario: an installed product's default gates name the step {#verification/FR-990/S5}
 - **WHEN** `mix lagrange_gen.install` writes `.gatehouse.exs`
 - **THEN** its `precommit` and `prepush` gates both name `:usage_rules`
+
+### Requirement: `verification/FR-994` — a design over its limit is reported
+
+When `design_bytes:` is set, the gate SHALL report each open change's
+`design.md` that is larger than the limit, naming the file and both sizes.
+It SHALL end the step `warned` and SHALL NOT fail the gate on that finding.
+`mix gatehouse_openspec.install` SHALL write `design_bytes: 49_152`.
+
+#### Scenario: a large design {#verification/FR-994/S1}
+- **WHEN** an open change's `design.md` is 120,000 bytes and `design_bytes:` is 60,000
+- **THEN** the step ends `warned` and reports the file with both sizes
+
+#### Scenario: an archived design is not measured {#verification/FR-994/S2}
+- **WHEN** a design over the limit sits under `openspec/changes/archive/`
+- **THEN** the step reports nothing for it
+
+#### Scenario: an install sets the default limit {#verification/FR-994/S3}
+- **WHEN** `mix gatehouse_openspec.install` runs in a project with no `design_bytes:`
+- **THEN** `.gatehouse.exs` holds `design_bytes: 49_152`
+
+### Requirement: `verification/FR-1011` — the roadmap is derived from change metadata
+
+A draft SHALL be planned when it holds `design.md`, `tasks.md` and a
+contract (or the proposed contract `verification/FR-1024` names), or when
+its metadata sets `skip_specs: true` and it holds `tasks.md`, and its
+metadata does not read `plan: ready`. A maintenance draft SHALL be a
+planned draft with `skip_specs: true`, `origin: agent` and
+`blast_radius: contained` that holds a proposal and tasks and no `specs/`
+folder or contract.
+
+`mix gatehouse.openspec.roadmap` SHALL print, from the metadata of every
+change on the tree read through the product's dialect: waves, where wave 0
+holds open changes whose dependencies are all archived and wave n holds
+open changes whose latest open dependency is in wave n-1; each change's
+state (draft to plan; planned draft waiting for approval; approved and
+startable; approved and waiting, naming each open dependency; archived);
+its radius, `stream:`, `exclusive:`, `milestone:` and `origin:`. For each
+milestone in `openspec: [milestones:]` (a name and what a person sees when
+it is reached), it SHALL print the open changes it waits on: those marked
+with it and every open change they depend on. `--json` SHALL print the
+same as JSON, and `--markdown` as a table. The task SHALL write no file.
+
+#### Scenario: three changes in order {#verification/FR-1011/S1}
+- **GIVEN** archived A, approved B depending on A, and draft C depending on B
+- **WHEN** the task runs
+- **THEN** B is in wave 0 and startable, C is in wave 1 and a draft, A is archived, and no file changed
+
+#### Scenario: a block list of dependencies {#verification/FR-1011/S2}
+- **GIVEN** a change whose `depends_on:` is a block list over two lines
+- **WHEN** the task runs with `--json`
+- **THEN** the output names both dependencies and the same waves as with the same list written on one line
+
+#### Scenario: a milestone {#verification/FR-1011/S3}
+- **GIVEN** `milestones: [m1: "a company with its warehouses"]`, open change B marked `milestone: m1`, and open change A that B depends on
+- **WHEN** the task runs
+- **THEN** m1 is printed with its text, waiting on A and B; once both are archived it is printed as reached
+
+#### Scenario: a maintenance draft {#verification/FR-1011/S4}
+- **GIVEN** a draft with `skip_specs: true`, `origin: agent`, a proposal and tasks
+- **WHEN** the task runs
+- **THEN** the draft is planned and waiting for approval, marked as maintenance
+
+### Requirement: `verification/FR-1012` — a broken dependency graph is a finding
+
+The status check SHALL report a cycle in `depends_on`, naming its
+changes in order; a dependency that names no change on the tree or in
+the archive index; and, when `openspec: [streams:]` lists the product's
+streams, a `stream:` not in the list.
+
+#### Scenario: a cycle {#verification/FR-1012/S1}
+- **GIVEN** B depends on C and C depends on B
+- **WHEN** the status check runs
+- **THEN** it fails naming B and C, and the roadmap puts neither in a wave
+
+#### Scenario: a dangling dependency {#verification/FR-1012/S2}
+- **WHEN** a change depends on `155` and no change `155` exists on the tree or in the archive
+- **THEN** the status check fails naming the change and `155`
+
+#### Scenario: an archived dependency {#verification/FR-1012/S3}
+- **GIVEN** a change that depends on `B`, and `B` archived under a date-prefixed folder and listed in the archive index
+- **WHEN** the status check runs
+- **THEN** it reports nothing for that dependency
+
+### Requirement: `verification/FR-1002` — a diff that weakens tests is refused
+
+The `Gatehouse.SourceRules.TestIntegrity` rule SHALL refuse, for an agent
+actor, a diff whose test files lose more lines matching the assertion
+pattern than they gain, and a diff that changes an existing test file while
+no file under `lib/` changes. For any other actor it SHALL report the same
+findings and end the step `warned`.
+
+#### Scenario: assertions removed {#verification/FR-1002/S1}
+- **WHEN** an agent's diff removes three `assert` lines from a test file and adds one
+- **THEN** the step blocks and its finding names the file and both counts
+
+#### Scenario: a test rewritten alone {#verification/FR-1002/S2}
+- **WHEN** an agent's diff changes an existing test file and no file under `lib/`
+- **THEN** the step blocks and its finding names the test file
+
+#### Scenario: a person's diff {#verification/FR-1002/S3}
+- **WHEN** the same diff is committed with `GATEHOUSE_ACTOR` unset
+- **THEN** the step reports the finding and ends `warned`
+
+### Requirement: `verification/FR-1003` — an agent does not edit read-only paths
+
+The `:readonly` step SHALL refuse, for an agent actor, a diff that adds,
+changes or deletes a file matching a `readonly:` glob, and SHALL report it for
+any other actor. `mix gatehouse.install` SHALL put `.gatehouse.exs` in
+`readonly:`.
+
+`GATEHOUSE_ACTOR` SHALL name the actor for every check that asks who is
+committing: `agent` for an agent session's diff, `runner` for the loop's
+own commits, and unset, or any other value, for a person. Other drafts
+read these values from here.
+
+The base ref this step and `verification/FR-1002` and `FR-1004` compare
+against SHALL be `mix gatehouse.run --base REF` when given, else the
+`base:` setting, else `main`. When the current branch is the base branch,
+or HEAD is detached at the base commit, the read-only, task-ledger and
+test-integrity steps SHALL end `skipped` and say why. A named branch at
+the base commit SHALL be checked.
+
+#### Scenario: the gate config {#verification/FR-1003/S1}
+- **WHEN** an agent's diff changes `.gatehouse.exs`
+- **THEN** the step blocks and names the path and the glob it matched
+
+#### Scenario: no setting {#verification/FR-1003/S2}
+- **WHEN** `readonly:` is absent and the install has not run
+- **THEN** the step finds nothing
+
+#### Scenario: a configured base branch {#verification/FR-1003/S3}
+- **GIVEN** `base: "develop"`, and a branch cut from `develop` that is behind `main`
+- **WHEN** an agent's diff on that branch changes a `readonly:` file that `develop` and `main` hold differently
+- **THEN** the step compares against `develop`, blocks, and names `develop` as the base
+
+#### Scenario: the base branch itself {#verification/FR-1003/S5}
+- **GIVEN** `base: "develop"` and the current branch `develop`
+- **WHEN** an agent stages a change to a `readonly:` file and the gate runs
+- **THEN** the read-only, task-ledger and test-integrity steps end `skipped`, each saying the branch is the base
+
+### Requirement: `verification/FR-1004` — a change's task list keeps its tasks
+
+The `Gatehouse.OpenSpec.TaskLedger` check SHALL refuse, for an agent actor,
+a change whose `tasks.md` lost a task or changed a task's text since the
+base ref, and a task ticked in the diff without each line
+`tick_requires:` names.
+
+#### Scenario: a task deleted {#verification/FR-1004/S1}
+- **WHEN** an agent's diff removes task 2.3 from a change's `tasks.md`
+- **THEN** the check blocks and names the change and the task
+
+#### Scenario: a tick without its evidence {#verification/FR-1004/S2}
+- **WHEN** `tick_requires:` names `Caught-by:` and an agent's diff ticks a task with no such line
+- **THEN** the check blocks and names the task and the missing line
+
+### Requirement: `verification/FR-1005` — a gate run names its base and prints its results
+
+`mix gatehouse.run GATE --base REF` SHALL run GATE with REF as the base
+ref of `verification/FR-1003`. `--json` SHALL print one JSON line per step
+result, as each lands, holding the step's name, its status, its findings
+(file, line, message) and the step's fix.
+
+#### Scenario: a named base {#verification/FR-1005/S1}
+- **GIVEN** `base: "develop"`
+- **WHEN** `mix gatehouse.run precommit --base release` runs
+- **THEN** the read-only step compares against `release`
+
+#### Scenario: results as JSON {#verification/FR-1005/S2}
+- **WHEN** `mix gatehouse.run precommit --json` runs and `format` fails
+- **THEN** one JSON line names `format` with status `failed`, each finding's file, line and message, and the step's fix
