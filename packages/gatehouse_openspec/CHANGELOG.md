@@ -40,6 +40,10 @@
   and after flakes) and rework (`verification/FR-1130`, change
   `report-cost-speed-and-quality-each-week`), from the events and the
   first-parent history `Gatehouse.OpenSpec.Metrics.History.read/3` reads.
+- The same report counts escaped defects (`verification/FR-1131`): a
+  blocking step green on one base head and red on the next it ran on,
+  less flakes, environment failures and quarantined tests, and reverts;
+  each attributed to the one landing between, or listed as ambiguous.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

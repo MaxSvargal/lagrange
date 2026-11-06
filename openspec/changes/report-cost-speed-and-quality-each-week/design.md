@@ -214,6 +214,16 @@ artifacts left a choice:
   window, is an attempt and not a first pass.
 - **Rework reverts** count every revert in the history read that names
   a landing of the window, so a revert after the window still counts.
+- **Defects match heads by full sha.** A `gate_step` belongs to a base
+  head when its envelope `sha` is that commit; runs on other heads are
+  ignored. A step with no passing run before its failure is no defect.
+- **Excused failures** are not runs for the chain: a failure a
+  `step_flake` clears, one whose `status` or `outcome` is
+  `environment`, and one whose `data.tests` all hold a `quarantined`
+  event with an expiry on or after the failing head's date.
+- **No landing between the heads**, only direct commits, makes those
+  commits the candidates, each with lane null.
+- **A revert** is a defect of the commit it names, dated by the revert.
 
 ## Open Questions
 

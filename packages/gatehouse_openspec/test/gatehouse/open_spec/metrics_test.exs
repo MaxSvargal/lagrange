@@ -89,4 +89,78 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
     assert report.changes["c"].lead_min == 120
     assert %{reverts: 1, scr: 1} = report.changes["c"].rework
   end
+
+  defp commit(sha, hour, opts \\ []) do
+    %{
+      sha: sha,
+      at: DateTime.new!(~D[2026-11-02], Time.new!(hour, 0, 0)),
+      parents: Keyword.get(opts, :parents, ["p"]),
+      subject: Keyword.get(opts, :subject, "Work"),
+      lane: opts[:lane],
+      first_at: nil,
+      reverts: opts[:reverts],
+      ticks: Keyword.get(opts, :ticks, []),
+      scr: [],
+      approved: [],
+      accepted: Keyword.get(opts, :accepted, false)
+    }
+  end
+
+  defp merge(sha, hour, lane, opts \\ []),
+    do: commit(sha, hour, [parents: ["p", "s"], lane: lane, subject: "Merge #{lane}: x"] ++ opts)
+
+  defp step(sha, status, extra \\ %{}) do
+    ev(
+      "gate_step",
+      Map.merge(%{"gate" => "prepush", "step" => "test", "status" => status}, extra),
+      %{
+        "sha" => sha
+      }
+    )
+  end
+
+  defp defects(history, events),
+    do: Metrics.week(%{history: history, events: events}, @day).defects
+
+  @tag subject: "verification/FR-1131/S1"
+  test "one landing between green and red" do
+    history = [commit("a", 9), merge("m", 10, "lane/x"), commit("b", 11)]
+
+    assert %{total: 1, attributed: [%{landing: "m", lane: "lane/x"}], ambiguous: []} =
+             defects(history, [step("a", "ok"), step("b", "failed")])
+  end
+
+  @tag subject: "verification/FR-1131/S2"
+  test "two landings make it ambiguous" do
+    history = [
+      commit("a", 9),
+      merge("mx", 10, "lane/x"),
+      merge("my", 11, "lane/y"),
+      commit("b", 12)
+    ]
+
+    assert %{total: 1, attributed: [], ambiguous: [defect]} =
+             defects(history, [step("a", "ok"), step("b", "failed")])
+
+    assert Enum.map(defect.candidates, & &1.lane) == ["lane/x", "lane/y"]
+  end
+
+  @tag subject: "verification/FR-1131/S3"
+  test "flakes and environments are not defects; a revert is" do
+    history = [commit("a", 9), merge("m", 10, "lane/x"), commit("b", 11)]
+    flake = ev("step_flake", %{"gate" => "prepush", "step" => "test"}, %{})
+
+    assert %{total: 0} = defects(history, [step("a", "ok"), step("b", "failed"), flake])
+
+    assert %{total: 0} =
+             defects(history, [
+               step("a", "ok"),
+               step("b", "failed", %{"outcome" => "environment"})
+             ])
+
+    reverted = [commit("a", 9), merge("m", 10, "lane/x"), commit("r", 11, reverts: "m")]
+
+    assert %{total: 1, attributed: [%{kind: "revert", landing: "m", lane: "lane/x"}]} =
+             defects(reverted, [])
+  end
 end

@@ -8,7 +8,14 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:69 -- "lead time and rework"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/outcomes.ex -- attempts_of/2 ignored `step_flake` events in the adjusted rate
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:53 -- "a flake does not count against the first pass"
-- [ ] 1.2 Write `verification/FR-1131/S1` to `S3` first in the same file; red on `main`. Then add the defects of design D3. Verify S1 to S3. Oracle: attributing to the last landing before `B` passes S1 and fails S2's ambiguity; a rule that ignores `step_flake` counts S3's first history and fails it.
+- [x] 1.2 Write `verification/FR-1131/S1` to `S3` first in the same file; red on `main`. Then add the defects of design D3. Verify S1 to S3. Oracle: attributing to the last landing before `B` passes S1 and fails S2's ambiguity; a rule that ignores `step_flake` counts S3's first history and fails it.
+  Verify: `verification/FR-1131/S1` to `S3` pass with FR-1130's; red before `Metrics.Defects` was wired (no `defects` key in the report).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/defects.ex -- attribute/2 gave the defect to the last landing before the red head
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:134 -- "two landings make it ambiguous"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/defects.ex -- figures/1 ignored `step_flake` events
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:149 -- "flakes and environments are not defects; a revert is"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/defects.ex -- excused?/4 did not excuse an `environment` outcome
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:149 -- "flakes and environments are not defects; a revert is"
 
 ## 2. Cost, waits, reliability, review
 
