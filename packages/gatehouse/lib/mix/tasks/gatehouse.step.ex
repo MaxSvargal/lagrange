@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Gatehouse.Step do
 
       mix gatehouse.step format
       mix gatehouse.step complexity --format json   # one JSON object on stdout
+      mix gatehouse.step doc_links --all            # every doc, as a whole run reads it
 
   The JSON is `{"step", "status", "findings"}`: `status` is `passed`,
   `reported` or `blocked`, and each finding has `rule`, `file`, `line`,
@@ -20,7 +21,7 @@ defmodule Mix.Tasks.Gatehouse.Step do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _args, _invalid} = OptionParser.parse(argv, strict: [format: :string])
+    {opts, _args, _invalid} = OptionParser.parse(argv, strict: [format: :string, all: :boolean])
 
     Gatehouse.Gates.in_gate_env(
       "gatehouse.step",

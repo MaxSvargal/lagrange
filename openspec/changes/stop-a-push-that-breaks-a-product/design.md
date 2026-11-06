@@ -69,9 +69,9 @@ a reader can tell.
 
 ## Enforcement
 
-- `testing/FR-1026/S1` builds a fixture range and a fixture product and
+- `testing/FR-1043/S1` builds a fixture range and a fixture product and
   expects a refused push.
-- The canary's tests cover the Breaking report (`testing/FR-1027`).
+- The canary's tests cover the Breaking report (`testing/FR-1044`).
 - The pre-push hook already runs `mix prepush` for `main`, so the check
   needs no new hook.
 

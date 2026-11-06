@@ -23,9 +23,8 @@ defmodule Gatehouse.OpenSpec.Approve do
   actor, writes nothing and commits nothing, so `approved:` names what
   would be approved. It returns `{:ok, %{approved:, refused:, commit:}}`,
   or `{:error, reason}` when the actor may not approve this way; nothing
-  is written then. Its only caller is `mix gatehouse.openspec.approve` until the
-  runner's plan approval calls it, so it carries `@doc false` under the
-  package surface rule (`testing/FR-305`).
+  is written then. Its callers are `mix gatehouse.openspec.approve` and the
+  coding loop's plan approval.
   """
   @moduledoc tier: :public
 
@@ -38,7 +37,7 @@ defmodule Gatehouse.OpenSpec.Approve do
           commit: String.t() | nil
         }
 
-  @doc false
+  @doc "Approves the changes `names` in `root`; the module documentation lists the options."
   @spec approve(Path.t(), [String.t()], keyword()) :: {:ok, result()} | {:error, String.t()}
   def approve(root, names, opts \\ []) do
     by = Keyword.get(opts, :by, :person)

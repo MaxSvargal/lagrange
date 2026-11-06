@@ -78,16 +78,17 @@ does for `shellcheck` and `gate_answers`.
 regenerates the table in `docs/agents/gates.md`; the step's `Checks`
 column and `Fix` text are written to fit.
 
-**D6. Cost.** Estimated, not yet measured on the step: 53 files, 235 KB
-today. The throwaway script that reads all of them, extracts every link,
-resolves it on disk and slugs the target headings ran in 0.29 s wall, 0.85
-s user plus sys (MEASURED 2026-11-05, 1-minute load 11, including 0.2 s
-of VM boot). The step adds under 0.3 s of VM CPU to a whole run and
-about 0.05 s to a scoped one, which reads only the changed docs' links but
-all target headings it needs; it adds one `git ls-files` (0.01 s) until
-the shared listing lands. It runs in the `gatehouse` VM that already runs
-`docs.rules`, so no new process starts. Task 4.2 measures it and records
-the numbers here.
+**D6. Cost.** MEASURED 2026-11-06 on the finished step: 53 files, 235 KB.
+Seven timed runs of `Gatehouse.DocLinks.findings/2` in a warm VM, 1-minute
+load 40 to 95 (not under 10, so wall time is not comparable; VM CPU is the
+number to read): a whole run took 178 ms of VM CPU, and a scoped run over
+one changed doc 107 ms, of which the shared tracked-and-untracked listing
+is all but a few ms. The whole run meets the 0.3 s target; the scoped run
+misses its 0.1 s target by about 7 ms, and the miss is the listing every
+scoped run needs to resolve targets, so it is accepted until the shared
+listing lands. It runs in the `gatehouse` VM that already runs
+`docs.rules`, so no new process starts. The figures are in
+`docs/measurements/2026.md`.
 
 ## Risks / Trade-offs
 

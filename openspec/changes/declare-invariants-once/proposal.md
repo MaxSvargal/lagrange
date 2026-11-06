@@ -84,8 +84,8 @@ None.
 
 - `platform`: adds `platform/FR-127` (a declared invariant is checked in
   the writing transaction), `platform/FR-128` (enforcement per tenant and
-  the issue sink) and `platform/FR-130` (reconciliation).
-- `testing`: adds `testing/FR-1009` (a derived property test per invariant).
+  the issue sink) and `platform/FR-219` (reconciliation).
+- `testing`: adds `testing/FR-1050` (a derived property test per invariant).
 
 ## Impact
 

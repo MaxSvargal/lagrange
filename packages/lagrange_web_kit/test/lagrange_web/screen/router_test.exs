@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Screen.RouterTest do
-  @moduledoc "One router call mounts every screen and lists it in the navigation (`web-shell/FR-415`)."
+  @moduledoc "One router call mounts every screen and lists it in the navigation (`web-shell/FR-427`)."
   use Lagrange.Platform.DataCase, async: true
 
   import Phoenix.ConnTest
@@ -10,7 +10,7 @@ defmodule LagrangeWeb.Screen.RouterTest do
 
   @endpoint nil
 
-  @tag scenario: "web-shell/FR-415/S1"
+  @tag scenario: "web-shell/FR-427/S1"
   @tag :tmp_dir
   test "a new screen module answers at its path and is listed under its area",
        %{tmp_dir: dir} do

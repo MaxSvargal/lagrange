@@ -1,10 +1,10 @@
 defmodule Lagrange.Engine.Flow.Dsl.Transformers.ProcessDefaults do
   @moduledoc """
-  Gives a flow with no model step the defaults of a process
-  (`engine/FR-562`): no conversation, no tenant model slot, and a
+  Gives a flow declared with steps and no model step the defaults of a
+  process (`engine/FR-562`): no conversation, no tenant model slot, and a
   `pipeline_name` from the underscored last segment of its module. A flow
-  with a `:model` step or a `model` section keeps the agent defaults, and
-  an option the author wrote wins over either.
+  with a `:model` step or a `model` section, and a role and stage flow,
+  keep the agent defaults, and an option the author wrote wins over either.
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Transformer

@@ -10,7 +10,13 @@ defmodule Gatehouse.HeavyRun do
   and do not wait on it. `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
   the run's other scenarios on a second port, and alone it takes the machine's
   port. `GATEHOUSE_HEAVY_PORT` moves both ports, for a test.
+
+  Holding the machine's port, a run first reads the Docker VM's free disk
+  and refuses below the floor (`Gatehouse.HeavyRun.DockerDisk`,
+  `testing/FR-945`), so the number is the one the run will have.
   """
+
+  alias Gatehouse.HeavyRun.DockerDisk
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -25,6 +31,7 @@ defmodule Gatehouse.HeavyRun do
       fun.()
     else
       locked(port(), label, fn token ->
+        DockerDisk.check!()
         System.put_env(@inside_env, token)
 
         try do
@@ -39,8 +46,14 @@ defmodule Gatehouse.HeavyRun do
   @doc "Runs `fun` once no other scenario of this run, or else no other heavy run, is inside."
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
-    port = if inside?(), do: port() + 1, else: port()
-    locked(port, label, fn _token -> fun.() end)
+    if inside?() do
+      locked(port() + 1, label, fn _token -> fun.() end)
+    else
+      locked(port(), label, fn _token ->
+        DockerDisk.check!()
+        fun.()
+      end)
+    end
   end
 
   defp locked(port, label, fun) do

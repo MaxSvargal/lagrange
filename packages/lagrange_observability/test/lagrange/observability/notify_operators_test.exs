@@ -40,7 +40,9 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
 
   defp fire(rule) do
     Alert
-    |> Ash.Changeset.for_create(:fire, %{rule: rule, burn: 14.4, fired_at: DateTime.utc_now()},
+    |> Ash.Changeset.for_create(
+      :fire,
+      %{rule: rule, resolves: :condition, burn: 14.4, fired_at: DateTime.utc_now()},
       authorize?: false
     )
     |> Ash.create!()

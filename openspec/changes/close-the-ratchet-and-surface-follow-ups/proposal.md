@@ -58,7 +58,7 @@ follow-ups that no change owns (debt register items 75 to 78 and 85 to
   modules (item 88): `declare-the-public-surface-in-one-place` task 3.2
   tags them (debt item 32).
 - The ~1,190 `unused` lines printed on every surface run (item 88):
-  `testing/FR-1030` (`run-fewer-quieter-gates-within-a-budget`) prints an
+  `testing/FR-1062` (`run-fewer-quieter-gates-within-a-budget`) prints an
   unchanged warning as a count only.
 - The deprecation window reading age from git instead of the
   `Removed after` date (item 90): a `platform/FR-101` text change, handed

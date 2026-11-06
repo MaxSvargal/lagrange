@@ -1,5 +1,5 @@
 defmodule Ops.CanaryTest do
-  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1027`)."
+  @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1044`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -8,7 +8,8 @@ defmodule Ops.CanaryTest do
   defmodule Fixture.MixProject do
     use Mix.Project
 
-    def project, do: [app: :fixture, version: "0.0.0", aliases: [precommit: ["compile"]]]
+    def project,
+      do: [app: :fixture, version: "0.0.0", aliases: [precommit: ["compile"], test: ["compile"]]]
   end
   """
 
@@ -23,7 +24,26 @@ defmodule Ops.CanaryTest do
         aliases: [
           precommit: fn _ ->
             Mix.raise("precommit: 1 failed, 0 skipped: openspec.ash.sync")
-          end
+          end,
+          test: fn _ -> File.write!("tests.ran", "") end
+        ]
+      ]
+  end
+  """
+
+  @failing_suite """
+  defmodule Fixture.MixProject do
+    use Mix.Project
+
+    def project,
+      do: [
+        app: :fixture,
+        version: "0.0.0",
+        aliases: [
+          precommit: fn _ ->
+            Mix.raise("precommit: 1 failed, 0 skipped: openspec.ash.sync")
+          end,
+          test: fn _ -> Mix.raise("1 test, 1 failure: Fixture.SessionTest") end
         ]
       ]
   end
@@ -37,7 +57,7 @@ defmodule Ops.CanaryTest do
       do: [
         app: :fixture,
         version: "0.0.0",
-        aliases: [precommit: &record/1]
+        aliases: [precommit: &record/1, test: ["compile"]]
       ]
 
     defp record(args), do: File.write!("precommit.args", inspect(args))
@@ -53,7 +73,7 @@ defmodule Ops.CanaryTest do
         app: :fixture,
         version: "0.0.0",
         usage_rules: [],
-        aliases: ["usage_rules.sync": &sync/1, precommit: &precommit/1]
+        aliases: ["usage_rules.sync": &sync/1, precommit: &precommit/1, test: ["compile"]]
       ]
 
     defp sync(["--yes"]), do: File.write!("skills.synced", "")
@@ -91,11 +111,11 @@ defmodule Ops.CanaryTest do
     String.trim(sha)
   end
 
-  defp lagrange(tmp, files, mix \\ @mix) do
+  defp lagrange(tmp, files, mix \\ @mix, opts \\ []) do
     product = Path.join(tmp, "product")
     lagrange = Path.join(tmp, "lagrange")
     repo(product, %{"mix.exs" => mix, "lib/fixture.ex" => @lib, ".gitignore" => "/_build/\n"})
-    canary = inspect(%{fixture: [git: product, ref: "main"]})
+    canary = inspect(%{fixture: [git: product, ref: "main"] ++ opts})
 
     commit =
       repo(lagrange, Map.merge(files, %{"ops/canary.exs" => canary, ".gitignore" => "/tmp/\n"}))
@@ -139,7 +159,7 @@ defmodule Ops.CanaryTest do
     lagrange
   end
 
-  @tag scenario: "testing/FR-1027/S1"
+  @tag scenario: "testing/FR-1044/S1"
   test "a failing product names a changed package whose CHANGELOG gained no Breaking line",
        %{tmp_dir: tmp} do
     lagrange = breaking_range(tmp, "### Changes", "- `G.g/0` now returns 1.")
@@ -149,7 +169,7 @@ defmodule Ops.CanaryTest do
     assert warning =~ "no Breaking entry: gatehouse_openspec"
   end
 
-  @tag scenario: "testing/FR-1027/S2"
+  @tag scenario: "testing/FR-1044/S2"
   test "a failing product with the Breaking entry present is reported as before",
        %{tmp_dir: tmp} do
     lagrange = breaking_range(tmp, "### Breaking", "- `G.g/0` now returns 1.")
@@ -178,6 +198,52 @@ defmodule Ops.CanaryTest do
 
     assert Ops.Canary.report(lagrange, nil) ==
              {:warned, "fail fixture precommit: openspec.ash.sync (lagrange #{commit})"}
+  end
+
+  @tag scenario: "testing/FR-295/S3"
+  test "a product's suite runs and is reported when its precommit fails", %{tmp_dir: tmp} do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite)
+
+    assert {:warned, warned} = Ops.Canary.report(lagrange, nil)
+    assert warned == "fail fixture precommit: openspec.ash.sync, test (lagrange #{commit})"
+    assert_received {:mix_shell, :info, [report]}
+    assert report =~ "precommit: openspec.ash.sync:\n"
+    assert report =~ "test:\n"
+    assert report =~ "1 test, 1 failure: Fixture.SessionTest"
+  end
+
+  @tag subject: "testing/FR-295/S3"
+  test "a failed precommit does not keep the suite from running", %{tmp_dir: tmp} do
+    {lagrange, _commit} = lagrange(tmp, %{"marker" => "here"}, @failing_precommit)
+    dir = Path.join(tmp, "canary")
+
+    assert [%{status: :fail}] = Ops.Canary.run(Ops.Canary.products(lagrange), lagrange, dir)
+    assert File.exists?(Path.join(dir, "fixture/tests.ran"))
+  end
+
+  @tag scenario: "testing/FR-295/S4"
+  test "a blocking product that fails fails the step", %{tmp_dir: tmp} do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite, blocking: true)
+
+    assert Ops.Canary.report(lagrange, nil) ==
+             {:error,
+              "a blocking product did not pass: " <>
+                "fail fixture precommit: openspec.ash.sync, test (lagrange #{commit})"}
+  end
+
+  @tag subject: "testing/FR-295/S4"
+  test "a blocking product that cannot be fetched fails the step", %{tmp_dir: tmp} do
+    lagrange = Path.join(tmp, "lagrange")
+
+    canary =
+      inspect(%{fixture: [git: Path.join(tmp, "no-such-repo"), ref: "main", blocking: true]})
+
+    commit = repo(lagrange, %{"ops/canary.exs" => canary, ".gitignore" => "/tmp/\n"})
+
+    assert {:error, "a blocking product did not pass: skipped fixture fetch (lagrange " <> rest} =
+             Ops.Canary.report(lagrange, nil)
+
+    assert rest == commit <> ")"
   end
 
   @tag subject: "testing/FR-923/product-unreachable"
@@ -220,7 +286,7 @@ defmodule Ops.CanaryTest do
     {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @skills_precommit)
     results = Ops.Canary.run(Ops.Canary.products(lagrange), lagrange, Path.join(tmp, "canary"))
 
-    assert Enum.map(results, &Ops.Canary.line/1) == ["ok fixture precommit (lagrange #{commit})"]
+    assert Enum.map(results, &Ops.Canary.line/1) == ["ok fixture test (lagrange #{commit})"]
   end
 
   @tag subject: "testing/FR-295/canary-off"
@@ -242,7 +308,7 @@ defmodule Ops.CanaryTest do
     {lagrange, commit} = lagrange(tmp, %{"marker" => "here"})
     results = Ops.Canary.run(Ops.Canary.products(lagrange), lagrange, Path.join(tmp, "canary"))
 
-    assert Enum.map(results, &Ops.Canary.line/1) == ["ok fixture precommit (lagrange #{commit})"]
+    assert Enum.map(results, &Ops.Canary.line/1) == ["ok fixture test (lagrange #{commit})"]
 
     assert [%{"status" => "ok", "product" => "fixture"}] =
              results |> JSON.encode!() |> JSON.decode!()

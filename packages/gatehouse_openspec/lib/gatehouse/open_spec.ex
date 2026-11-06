@@ -48,6 +48,9 @@ defmodule Gatehouse.OpenSpec do
   def paths,
     do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
 
+  @impl Gatehouse.Config.Section
+  def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
+
   @doc """
   The `openspec:` section under `root` with its defaults filled in. Keys:
 

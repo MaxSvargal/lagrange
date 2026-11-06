@@ -1,0 +1,10 @@
+# An index is never reused: a retired tenant's index stays out of this list for good.
+lagrange_host_name: box
+lagrange_tenants:
+  - name: demo
+    index: 0
+    domains: [demo.example]
+    extensions: [lagrange_hosting]
+  - name: shop
+    index: 1
+    domains: [shop.example, www.shop.example]

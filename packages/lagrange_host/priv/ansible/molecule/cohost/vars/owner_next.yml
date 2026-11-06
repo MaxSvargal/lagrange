@@ -1,7 +1,26 @@
 lagrange_product: demo
 lagrange_release_name: demo
-lagrange_products:
-  - {name: demo, slots: {a: {port_base: 4000, dist_port: 4370}}}
-lagrange_host_guests:
-  - {name: shop, slots: {a: {port_base: 4200, dist_port: 4570}}, epmd_port: 4371, subid_start: 265536}
-  - {name: next, slots: {a: {port_base: 4400, dist_port: 4770}}, epmd_port: 4373, subid_start: 331072}
+lagrange_host_name: cohost
+# owner.yml's rows and next at index 2.
+lagrange_host_allocation:
+  - name: demo
+    index: 0
+    slots: {a: {port_base: 4000, dist_port: 4370}, b: {port_base: 4100, dist_port: 4470}}
+    epmd_port: 4369
+    subid_start: 200000
+    subid_count: 65536
+    db_connections: 22
+  - name: shop
+    index: 1
+    slots: {a: {port_base: 4200, dist_port: 4570}, b: {port_base: 4300, dist_port: 4670}}
+    epmd_port: 4371
+    subid_start: 265536
+    subid_count: 65536
+    db_connections: 22
+  - name: next
+    index: 2
+    slots: {a: {port_base: 4400, dist_port: 4770}, b: {port_base: 4500, dist_port: 4870}}
+    epmd_port: 4373
+    subid_start: 331072
+    subid_count: 65536
+    db_connections: 22

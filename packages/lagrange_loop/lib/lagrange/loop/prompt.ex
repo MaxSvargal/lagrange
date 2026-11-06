@@ -94,7 +94,7 @@ defmodule Lagrange.Loop.Prompt do
     budget = config[:session_tokens]
 
     %RolePrompt{
-      role: :coder,
+      role: if(Map.get(task, :plan), do: :planner, else: :coder),
       change: task.change,
       tasks: [task.id],
       session_tokens: budget,
@@ -133,7 +133,7 @@ defmodule Lagrange.Loop.Prompt do
   then the fields and the handoff.
   """
   @spec first(map()) :: String.t()
-  def first(ctx), do: Enum.join([head(ctx), body(ctx), ctx.handoff], "\n")
+  def first(ctx), do: Enum.join([head(ctx), body(ctx), notes(ctx), ctx.handoff], "\n")
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -143,6 +143,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
       "\n"
@@ -238,6 +239,13 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.task.text}
     #{ctx.brief}
     """
+  end
+
+  defp notes(ctx) do
+    case Map.get(ctx, :notes, []) do
+      [] -> ""
+      notes -> "Notes for this run:\n" <> bullets(notes)
+    end
   end
 
   defp switch(nil), do: ""

@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.Store.Event do
 
   attributes do
     integer_primary_key(:seq)
-    attribute(:loop_id, :uuid, allow_nil?: false, public?: true)
+    attribute(:loop_id, :uuid, public?: true)
     attribute(:task_run_id, :uuid, public?: true)
     attribute(:repo_root, :string, allow_nil?: false, public?: true)
     attribute(:change, :string, public?: true)

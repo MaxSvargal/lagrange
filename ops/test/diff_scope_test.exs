@@ -10,8 +10,16 @@ defmodule Ops.DiffScopeTest do
     Gatehouse.Planner.plan(step, paths, &DiffScope.plan(&1, &2, read))
   end
 
+  # `doc_links` reads the Markdown of the agent docs, so it is the one scoped
+  # step a Markdown diff runs on (`verification/FR-1083`).
   defp scoped_steps,
-    do: for(step <- Ops.Gates.list(:precommit), Gatehouse.Planner.scoped?(step), do: step.name)
+    do:
+      for(
+        step <- Ops.Gates.list(:precommit),
+        Gatehouse.Planner.scoped?(step),
+        step.name != "doc_links",
+        do: step.name
+      )
 
   @tag subject: "Ops.DiffScope/diff-markdown-alone-runs-none"
   property "a diff of Markdown alone runs none of the scoped steps" do
@@ -123,5 +131,58 @@ defmodule Ops.DiffScopeTest do
   @tag subject: "Ops.DiffScope/format-skips-deleted-file"
   test "format skips a deleted file" do
     assert plan("format", ["ops/lib/gone.ex"], fn _ -> {:error, :enoent} end) == :skip
+  end
+
+  defp fixture(root, files) do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      inspect([docs: [links: Ops.DocLinks.globs()]], limit: :infinity)
+    )
+
+    for {rel, body} <- files do
+      path = Path.join(root, rel)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, body)
+    end
+
+    root
+  end
+
+  @tag :tmp_dir
+  @tag scenario: "verification/FR-1083/S1"
+  test "doc_links runs on the changed doc alone and leaves the other doc's link", %{
+    tmp_dir: root
+  } do
+    fixture(root, %{
+      "docs/agents/a.md" => "# A\n",
+      "docs/agents/broken.md" => "[gone](gone.md)\n"
+    })
+
+    read = fn _ -> {:ok, "# A\n"} end
+    assert {:run, ["docs/agents/a.md"] = argv} = plan("doc_links", ["docs/agents/a.md"], read)
+    assert Gatehouse.DocLinks.findings(root, globs: Ops.DocLinks.globs(), only: argv) == []
+
+    assert plan("doc_links", ["lib/a.ex", "mix.exs"], read) == :skip
+
+    assert plan("doc_links", ["docs/agents/a.md", "README.md"], read) ==
+             {:run, ["docs/agents/a.md"]}
+  end
+
+  @tag :tmp_dir
+  @tag scenario: "verification/FR-1083/S2"
+  test "a deleted target runs the step whole", %{tmp_dir: root} do
+    fixture(root, %{"docs/agents/b.md" => "[gone](../../packages/x/usage-rules.md)\n"})
+
+    read = fn
+      "packages/x/usage-rules.md" -> {:error, :enoent}
+      _ -> {:ok, ""}
+    end
+
+    assert {:run, []} = plan("doc_links", ["packages/x/usage-rules.md"], read)
+
+    assert [%{file: "docs/agents/b.md", line: 1}] =
+             Gatehouse.DocLinks.findings(root, globs: Ops.DocLinks.globs(), only: [])
   end
 end

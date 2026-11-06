@@ -1,4 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun Gatehouse.OpenSpec.Approve.approve/2
+fun Gatehouse.OpenSpec.Approve.approve/3
 fun Gatehouse.OpenSpec.ArchiveIndex.path/1
 fun Gatehouse.OpenSpec.ArchiveIndex.render/1
 fun Gatehouse.OpenSpec.ArchiveIndex.write/1

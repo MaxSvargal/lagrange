@@ -75,6 +75,11 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   the task never commits.
 - A failing `precommit` line after the upgrade is what the upgraders could
   not do: fix it by hand, then rerun `mix precommit`.
+- The `encapsulated libraries` step (`LagrangeGen.Encapsulated.Check`,
+  `platform/FR-132`) fails on a `lib`, `test` or `config` reference to a
+  library a package declares under `lagrange_encapsulates` in its app env.
+  Call the package instead; a new package that wraps a library declares it
+  there and the step covers it without a change here.
 - A framework change that renames a module or moves a config key ships a
   step in its package's `<package>.upgrade` task, keyed with
   `Lagrange.Product.Upgrade.run/4` to the commit that made the change, and

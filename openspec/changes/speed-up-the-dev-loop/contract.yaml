@@ -1,0 +1,121 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1040/S1
+    test: test/recorded_suites_test.exs
+    app: ops
+  - id: testing/FR-1040/S2
+    test: test/gatehouse/tests/recorded_suites_test.exs
+    app: gatehouse
+  - id: testing/FR-1040/S3
+    test: test/gatehouse/tests/recorded_suites_test.exs
+    app: gatehouse
+  - id: testing/FR-1041/S1
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1041/S2
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1041/S3
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1041/S4
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1042/S1
+    test: test/template_seed_test.exs
+    app: ops
+  - id: testing/FR-1042/S2
+    test: test/template_seed_test.exs
+    app: ops
+  - id: testing/FR-1042/S3
+    test: test/template_seed_test.exs
+    app: ops
+  - id: testing/FR-001/S4
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
+  - id: testing/FR-001/S5
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
+  - id: testing/FR-001/S6
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
+  - id: testing/FR-295/S1
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S2
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S3
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S4
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S5
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S6
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S7
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-923/S1
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-1072/S1
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1072/S2
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1072/S3
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1072/S4
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1072/S5
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-935/S8
+    test: test/gatehouse/heavy_run_test.exs
+    app: gatehouse
+  - id: testing/FR-935/S9
+    test: test/gatehouse/heavy_run_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S5
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S6
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1073/S1
+    test: test/gatehouse/tests/risk_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1073/S2
+    test: test/gatehouse/tests/risk_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1073/S3
+    test: test/gatehouse/tests/risk_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1073/S4
+    test: test/gatehouse/tests/risk_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1074/S1
+    test: test/tier_preflight_test.exs
+    app: ops
+  - id: testing/FR-1074/S2
+    test: test/tier_preflight_test.exs
+    app: ops
+  - id: testing/FR-1075/S1
+    test: test/consumer_guards_test.exs
+    app: ops
+  - id: testing/FR-1075/S2
+    test: test/consumer_guards_test.exs
+    app: ops

@@ -46,7 +46,7 @@ it.
 
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1028` - a package suite in a linked worktree starts from the lock
+### Requirement: `testing/FR-1045` - a package suite in a linked worktree starts from the lock
 
 Before Lagrange's gates run any package's suite in a linked worktree, the
 lane preparation SHALL bring the worktree's `deps/` to its `mix.lock`: it
@@ -58,17 +58,17 @@ what does not match the lock. It SHALL write and honour the stamp of
 no `mix deps.get`. A failed `mix deps.get` SHALL fail the lane and name
 the worktree and the dependency `mix` reported.
 
-#### Scenario: the hosting suite in a fresh worktree {#testing/FR-1028/S1}
+#### Scenario: the hosting suite in a fresh worktree {#testing/FR-1045/S1}
 - **GIVEN** a linked worktree with an empty `deps/` whose main checkout holds `elixir_make`
 - **WHEN** the gates run the `lagrange_hosting` lane
 - **THEN** `muontrap` compiles and the lane's suite runs, and the output holds no `the dependency is not available`
 
-#### Scenario: deps cloned before a dependency bump {#testing/FR-1028/S2}
+#### Scenario: deps cloned before a dependency bump {#testing/FR-1045/S2}
 - **GIVEN** a linked worktree whose `deps/oban` holds a version older than the one its `mix.lock` names
 - **WHEN** the gates run any package lane
 - **THEN** `deps/oban` holds the version the lock names before the lane's suite starts
 
-#### Scenario: a matching stamp fetches nothing {#testing/FR-1028/S3}
+#### Scenario: a matching stamp fetches nothing {#testing/FR-1045/S3}
 - **GIVEN** a linked worktree whose stamp holds the hash of its `mix.lock`
 - **WHEN** the gates run a package lane
 - **THEN** no `mix deps.get` runs

@@ -51,4 +51,14 @@ defmodule Gatehouse.Tests.RepeatTest do
 
     assert Repeat.package_reports("packages/a", 2, [{1, [failure]}, {2, [failure]}]) == []
   end
+
+  @tag subject: "Gatehouse.Tests.Repeat.package_reports/4"
+  test "a seed that ran nothing is reported with its seed and the tail of its output" do
+    empty = ["seed 7 ran no tests after 0.5 min; its output ended:\n** (Mix) no space"]
+
+    assert Repeat.package_reports("packages/a", 3, [{1, []}], empty) == [
+             "  packages/a: a seed ran no tests",
+             "  packages/a: seed 7 ran no tests after 0.5 min; its output ended:\n** (Mix) no space"
+           ]
+  end
 end

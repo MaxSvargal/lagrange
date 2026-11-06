@@ -54,22 +54,3 @@
   when: lagrange_drift_requirements is changed and not ansible_check_mode
   changed_when: true
   tags: [drift]
-
-- name: Read the runner after install
-  ansible.builtin.command:
-    argv: ["{{ lagrange_drift_runner }}", --version]
-  register: lagrange_drift_runner_after
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  tags: [drift]
-
-- name: Read-back, the host can run the playbook it is graded by
-  ansible.builtin.assert:
-    that: ("[core " ~ lagrange_drift_ansible_core ~ "]") in lagrange_drift_runner_after.stdout | default('')
-    fail_msg: ansible-playbook is not ansible-core {{ lagrange_drift_ansible_core }}; {{ lagrange_drift_unit }}.service cannot compare the host with its roles
-    quiet: true
-  when:
-    - not ansible_check_mode
-    - not lagrange_host_guest | bool
-  tags: [drift]

@@ -1,5 +1,4 @@
 lagrange_product: next
 lagrange_release_name: next
-lagrange_host_owner: demo
-lagrange_products:
-  - {name: next, slots: {a: {port_base: 4400, dist_port: 4770}}, epmd_port: 4373}
+# The ledger holds no row for it until the owner converges owner_next.yml.
+lagrange_host: cohost

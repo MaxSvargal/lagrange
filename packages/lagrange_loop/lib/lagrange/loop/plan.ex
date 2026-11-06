@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.Plan do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Batch, Config, Handoff, Prompt, Tasks}
+  alias Lagrange.Loop.{Batch, Config, Handoff, Prompt, Skills, Tasks}
 
   @doc "The plan of `changes` in the repository at `root`."
   @spec text(Path.t(), [String.t()], keyword()) :: String.t()
@@ -42,12 +42,15 @@ defmodule Lagrange.Loop.Plan do
               ["", "no open task waits for a run"]
 
             [task | _] ->
-              skill = config[:skills][:code]
-              present? = File.regular?(Path.join([root, ".claude", "skills", skill, "SKILL.md"]))
+              skill =
+                case Skills.find(root, config[:skills][:code]) do
+                  {:ok, invoked} -> invoked
+                  :error -> nil
+                end
 
               ctx = %{
                 task: task,
-                skill: if(present?, do: skill),
+                skill: skill,
                 fixed:
                   Prompt.fields(
                     "<worktree>",
@@ -58,7 +61,7 @@ defmodule Lagrange.Loop.Plan do
                   ),
                 findings: [],
                 handoff: Handoff.build(root, task.change, base, [], nil),
-                brief: if(present?, do: "", else: Handoff.brief(root, task.change, task.text)),
+                brief: if(skill, do: "", else: Handoff.brief(root, task.change, task.text)),
                 switch: nil
               }
 

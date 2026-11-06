@@ -3,8 +3,8 @@ if Code.ensure_loaded?(Gatehouse.Check) do
     @moduledoc """
     `LagrangeGen.RestatedDeps` as a `Gatehouse.Check` a product names in its
     gates (`platform/FR-105`): a pinned restatement fails the step, a hex one
-    is reported. The Lagrange packages are the resolved dependencies that hold
-    an `api.snapshot`.
+    is reported. The Lagrange packages are `RestatedDeps.framework/2` over the
+    resolved dependencies, the ones that hold an `api.snapshot` (`platform/FR-131`).
     """
     @moduledoc tier: :public
     @behaviour Gatehouse.Check
@@ -16,11 +16,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
 
     @impl Gatehouse.Check
     def findings(root) do
-      framework =
-        for {_app, path} <- Mix.Project.deps_paths(),
-            File.regular?(Path.join(path, "api.snapshot")),
-            into: %{},
-            do: {Path.basename(path), File.read!(Path.join(path, "mix.exs"))}
+      framework = RestatedDeps.framework(root, RestatedDeps.resolved(Mix.Project.deps_paths()))
 
       for restated <- RestatedDeps.restatements(root, framework) do
         struct(Gatehouse.Finding,

@@ -1,0 +1,3 @@
+check	file	line_text	reason
+XSS.ContentType	lib/lagrange_web/controllers/asset_controller.ex	|> put_resp_content_type(asset.media_type)	media_type is one the upload accepted; the response sets nosniff and only the render-inline subset is inline, the rest an attachment.
+XSS.SendResp	lib/lagrange_web/plugs/load_scope.ex	|> send_resp(status_for(reason), message_for(reason))	The body is one of message_for/1's fixed sentences, chosen by the refusal reason; no request text reaches it.

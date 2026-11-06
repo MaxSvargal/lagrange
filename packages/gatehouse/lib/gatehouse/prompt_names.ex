@@ -14,11 +14,10 @@ defmodule Gatehouse.PromptNames do
   a file gatehouse itself has a product keep. A path holding a placeholder
   (`*`, `<`, `{` or an upper-case segment) is not checked.
 
-  A line that starts by naming another product (`Axonn`, `RESHER`,
-  `Reelsberry`, or "In" before one) describes that product and is skipped.
-  `.gatehouse.exs` may set `prompt_names: [paths: globs, products: names,
-  allow: [{name, reason}]]`; only a person adds an `allow:` entry, and one
-  without a reason is a finding.
+  A line that starts by naming one of the `products:` (or "In" before one)
+  describes that product and is skipped. `.gatehouse.exs` may set
+  `prompt_names: [paths: globs, products: names, allow: [{name, reason}]]`;
+  only a person adds an `allow:` entry, and one without a reason is a finding.
   """
   @moduledoc tier: :public
 
@@ -38,7 +37,6 @@ defmodule Gatehouse.PromptNames do
 
   @product_tasks ~w(precommit prepush setup assets.setup openspec.check usage_rules.sync usage_rules.docs)
   @product_paths ~w(openspec/principles.md openspec/internal-framework-references.ceiling)
-  @products ~w(Axonn RESHER Reelsberry)
 
   @ticked ~r/`mix ([a-z][\w.]*[\w*])/
   @leading ~r/^\s*(?:\$\s+)?mix ([a-z][\w.]*[\w*])/
@@ -58,7 +56,7 @@ defmodule Gatehouse.PromptNames do
     {allow, malformed} = Enum.split_with(Keyword.get(opts, :allow, []), &valid?/1)
     allowed = MapSet.new(allow, &elem(&1, 0))
     tasks = MapSet.union(MapSet.new(Keyword.get(opts, :tasks, [])), MapSet.new(@product_tasks))
-    product = product_line(Keyword.get(opts, :products, @products))
+    product = product_line(Keyword.get(opts, :products, []))
 
     named =
       for rel <-
@@ -109,6 +107,8 @@ defmodule Gatehouse.PromptNames do
       "`mix #{name}` is no task of this workspace, no alias of its root and no product convention"
 
   defp message(:path, path), do: "`#{path}` does not exist"
+
+  defp product_line([]), do: ~r/(?!)/
 
   defp product_line(products) do
     Regex.compile!("^\\s*(?:[-*>]\\s+)?(?:\\*\\*)?(?:In\\s+)?(?:#{Enum.join(products, "|")})\\b")

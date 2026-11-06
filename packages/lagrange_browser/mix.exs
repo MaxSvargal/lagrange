@@ -34,7 +34,8 @@ defmodule LagrangeBrowser.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  def application, do: [extra_applications: [:logger, :crypto]]
+  def application,
+    do: [extra_applications: [:logger, :crypto], env: [lagrange_encapsulates: [ExSandbox]]]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

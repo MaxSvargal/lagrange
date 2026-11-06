@@ -1,0 +1,81 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1057/S1
+    test: test/gatehouse/disk_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1057/S2
+    test: test/gatehouse/disk_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1057/S3
+    test: test/gatehouse/disk_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1057/S4
+    test: test/gatehouse/disk_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1057/S5
+    test: test/gatehouse/budget_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-1057/S6
+    test: test/mix/tasks/gatehouse_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-1058/S1
+    test: test/mix/tasks/gatehouse_handback_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-1058/S2
+    test: test/mix/tasks/gatehouse_handback_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-1058/S3
+    test: test/mix/tasks/gatehouse_handback_disk_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S1
+    test: test/gatehouse/environment_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S2
+    test: test/gatehouse/environment_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S3
+    test: test/gatehouse/environment_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S4
+    test: test/gatehouse/environment_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S5
+    test: test/gatehouse/environment_test.exs
+    app: gatehouse
+  - id: testing/FR-1059/S6
+    test: test/lagrange/loop/gate_environment_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1060/S1
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S2
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S3
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S4
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S5
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S6
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S7
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1061/S1
+    test: test/claude_plugin_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1061/S2
+    test: test/claude_plugin_prune_test.exs
+    app: gatehouse_openspec

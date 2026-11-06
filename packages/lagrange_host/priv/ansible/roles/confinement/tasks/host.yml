@@ -1,0 +1,45 @@
+- name: The subordinate id range for the serving account
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ lagrange_product }}:"
+    line: "{{ lagrange_product }}:{{ lagrange_subid_start }}:{{ lagrange_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [/etc/subuid, /etc/subgid]
+  tags: [rootless_sandbox]
+
+- name: Each other tenant's ids and drop-ins
+  ansible.builtin.import_tasks: tenants.yml
+  tags: [rootless_sandbox]
+
+- name: The sysctl drop-in
+  ansible.builtin.import_tasks: sysctl_dropins.yml
+  vars:
+    lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf"]
+  tags: [kernel_facilities]
+
+- name: The AppArmor profiles
+  ansible.builtin.import_tasks: apparmor_profiles.yml
+  tags: [apparmor_bwrap]
+
+- name: The memory sysctls
+  ansible.builtin.import_tasks: sysctl_dropins.yml
+  vars:
+    lagrange_sysctl_dropins: ["60-{{ lagrange_product }}-memory.conf"]
+  tags: [swap_and_oom]
+
+- name: What the machine's memory drop-ins hold now, read once
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (['/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf', '/etc/systemd/system/system.slice.d/10-memory.conf'] + (lagrange_confinement_machine_dropin_dirs | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_confinement_machine_oom_dropins | map(attribute='dest') | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_pg_clusters | map(attribute='name') | map('regex_replace', '^', '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-') | map('regex_replace', '$', '.service.d/10-memory.conf') | list)) }}"
+  vars:
+    lagrange_files_read: for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f"; elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_oom_files_now
+  changed_when: false
+  check_mode: false
+  tags: [swap_and_oom]
+
+- name: The machine's swap and shared memory drop-ins
+  ansible.builtin.import_tasks: machine_memory.yml
+  tags: [swap_and_oom]

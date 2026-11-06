@@ -9,7 +9,7 @@ defmodule LagrangeWeb.Test.Catalog do
 end
 
 defmodule LagrangeWeb.Test.Catalog.Unit do
-  @moduledoc "A unit of measure; a hidden one is read by nobody (`web-shell/FR-413/S2`)."
+  @moduledoc "A unit of measure; a hidden one is read by nobody (`web-shell/FR-425/S2`)."
   use Ash.Resource,
     domain: LagrangeWeb.Test.Catalog,
     data_layer: AshPostgres.DataLayer,
@@ -45,7 +45,7 @@ defmodule LagrangeWeb.Test.Catalog.Item do
   @moduledoc """
   An item its owner alone may edit, archive or delete. Archiving is refused
   only on a record the actor does not own, so asked of the resource alone it
-  is allowed (`web-shell/FR-414/S1`).
+  is allowed (`web-shell/FR-426/S1`).
   """
   use Ash.Resource,
     domain: LagrangeWeb.Test.Catalog,

@@ -22,13 +22,13 @@ defmodule LagrangeResource.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib mix.exs README.md usage-rules.md usage-rules LICENSE)
+        files: ~w(lib test_kit mix.exs README.md usage-rules.md usage-rules LICENSE)
       ],
       docs: docs()
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
   def application, do: [extra_applications: [:logger]]

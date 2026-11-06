@@ -1,12 +1,15 @@
 defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
   use Boundary, classify_to: LagrangeGen
-  @example "mix lagrange_gen.prewarm.lock [--write]"
+  @example "mix lagrange_gen.prewarm.lock [--write [--update <package>...]]"
   @moduledoc """
   Resolves the prebuilt dependency lock the way the host does: `lagrange_hosting`'s `prewarm-build.sh` runs in the pinned
   `elixir` image with `bubblewrap` installed, over
   `docker/sandbox-prewarm`. Without `--write` it exits 1 on a lock the build
   would rewrite, printing the lines it would change. With `--write` it copies
-  the resolved lock back.
+  the resolved lock back. `--update <package>`, repeatable and only with
+  `--write`, first runs `mix deps.update <package>...` over the inputs in the
+  same image, so an advisory fix is this one command and the lock keeps the
+  host's resolution (`testing/FR-938`).
 
   ```bash
   #{@example}
@@ -21,27 +24,40 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
             "../../../../lagrange_hosting/priv/ansible/roles/sandbox_prewarm/files/prewarm-build.sh",
             __DIR__
           )
-  @install "apt-get update -qq >/dev/null && apt-get install -y -qq bubblewrap >/dev/null 2>&1 && bash /prewarm-build.sh"
+  @install "apt-get update -qq >/dev/null && apt-get install -y -qq bubblewrap >/dev/null 2>&1 && "
+  @build "bash /prewarm-build.sh"
+  @update ~S{mkdir -p /tmp/update && cd /tmp/update && printf '%s' "$MIX_EXS_BASE64" | base64 -d >mix.exs && printf '%s' "$MIX_LOCK_BASE64" | base64 -d >mix.lock && mix local.hex --force >/dev/null && mix deps.update $DEPS_UPDATE && MIX_LOCK_BASE64="$(base64 -w0 mix.lock)" && export MIX_LOCK_BASE64 && cd / && }
+  @package ~r/^[a-z][a-z0-9_]*$/
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _} = OptionParser.parse!(argv, strict: [write: :boolean])
+    {opts, _} = OptionParser.parse!(argv, strict: [write: :boolean, update: :keep])
+    update = Keyword.get_values(opts, :update)
+
+    if update != [] and opts[:write] != true,
+      do: Mix.raise("--update rewrites the lock, so it needs --write")
 
     docker =
       System.find_executable("docker") ||
         Mix.raise("docker is required to resolve the prebuilt lock")
 
-    lock(root(File.cwd!()), docker, opts[:write] == true)
+    lock(root(File.cwd!()), docker, opts[:write] == true, update)
   end
 
-  @doc "Checks, or with `write?` rewrites, the lock under `root`, building with the container runtime `docker`."
-  def lock(root, docker, write?) do
+  # Checks, or with `write?` rewrites, the lock under `root`, building with the
+  # container runtime `docker`, after updating the packages `update` names.
+  @doc false
+  def lock(root, docker, write?, update \\ []) do
+    for package <- update,
+        not (package =~ @package),
+        do: Mix.raise("Not a package name: #{inspect(package)}")
+
     resolved = Path.join(System.tmp_dir!(), "prewarm-lock-#{System.unique_integer([:positive])}")
     File.write!(resolved, "")
     File.chmod!(resolved, 0o666)
 
     try do
-      {output, status} = build(root, docker, resolved)
+      {output, status} = build(root, docker, resolved, update)
       lock = File.read!(resolved)
       finish(write?, status, output, lock, Path.join([root, @inputs, "mix.lock"]))
     after
@@ -49,18 +65,23 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
     end
   end
 
+  defp finish(true, _status, _output, lock, path) when lock != "" do
+    if lock == File.read!(path) do
+      Mix.shell().info("The prebuilt lock is current.")
+    else
+      File.write!(path, lock)
+      Mix.shell().info("Wrote #{path}.")
+    end
+  end
+
   defp finish(_write, 0, _output, _lock, _path),
     do: Mix.shell().info("The prebuilt lock is current.")
 
-  defp finish(true, _status, _output, lock, path) when lock != "" do
-    File.write!(path, lock)
-    Mix.shell().info("Wrote #{path}.")
-  end
-
   defp finish(_write, _status, output, _lock, _path), do: Mix.raise(output)
 
-  defp build(root, docker, resolved) do
+  defp build(root, docker, resolved, update) do
     pin = pin(root)
+    command = if update == [], do: @install <> @build, else: @install <> @update <> @build
 
     args = [
       "run",
@@ -89,10 +110,12 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
       "INPUTS=#{pin}",
       "-e",
       "RESOLVED_LOCK=/resolved.lock",
+      "-e",
+      "DEPS_UPDATE=#{Enum.join(update, " ")}",
       "elixir:#{pin}",
       "sh",
       "-c",
-      @install
+      command
     ]
 
     System.cmd(docker, args, stderr_to_stdout: true)

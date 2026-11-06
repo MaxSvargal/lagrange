@@ -1,6 +1,7 @@
 defmodule Gatehouse.StepRun do
   @moduledoc """
-  One gate step run alone by name: it exits 0 when it
+  One gate step run alone by name, or a shipped guard step (`readonly`,
+  `test_integrity`) that no gate lists: it exits 0 when it
   passes or only reports and 1 when it blocks, and `--format json` prints each
   finding with its file, line, message, fix and whether it blocks. A step that
   is no `Gatehouse.Check` has one finding when it fails, its failure message.
@@ -17,13 +18,16 @@ defmodule Gatehouse.StepRun do
           blocks: boolean()
         }
 
-  @doc "Runs the step `argv` names (`<name> [--format text|json]`) and returns the exit status."
+  @doc """
+  Runs the step `argv` names (`<name> [--format text|json] [--all]`) and returns the exit
+  status. A step that reads a check's findings reads the whole tree, so `--all` only says so.
+  """
   @spec main([String.t()], Path.t()) :: 0 | 1
   def main(argv, root \\ Config.root()) do
     {name, format} = parse(argv)
     config = Config.read(root)
     steps = all_steps(config)
-    step = fetch!(steps, name)
+    step = fetch!(steps, name, root)
 
     rows =
       if format == "json",
@@ -35,14 +39,17 @@ defmodule Gatehouse.StepRun do
   end
 
   defp parse(argv) do
-    case OptionParser.parse!(argv, strict: [format: :string]) do
-      {opts, [name]} when opts == [] or opts in [[format: "text"], [format: "json"]] ->
-        {name, Keyword.get(opts, :format, "text")}
+    case OptionParser.parse!(argv, strict: [format: :string, all: :boolean]) do
+      {opts, [name]} ->
+        format = Keyword.get(opts, :format, "text")
+        if format in ["text", "json"], do: {name, format}, else: usage()
 
       _other ->
-        Mix.raise("usage: mix gatehouse.step NAME [--format text|json]")
+        usage()
     end
   end
+
+  defp usage, do: Mix.raise("usage: mix gatehouse.step NAME [--format text|json] [--all]")
 
   defp all_steps(config) do
     config
@@ -61,13 +68,27 @@ defmodule Gatehouse.StepRun do
     end
   end
 
-  defp fetch!(steps, name) do
-    Enum.find(steps, &(&1.name == name)) ||
+  defp fetch!(steps, name, root) do
+    Enum.find(steps, &(&1.name == name)) || guard(name, root) ||
       Mix.raise(
         "gatehouse.step: no step #{inspect(name)}; the steps are " <>
           Enum.map_join(steps, ", ", & &1.name)
       )
   end
+
+  # The guards the plugin's commit hook runs before an agent's commit
+  # (`testing/FR-1033`) run as shipped when no gate lists them.
+  defp guard("readonly", root),
+    do: %{Gatehouse.Steps.step(:readonly) | run: fn _ -> Gatehouse.Readonly.run(root) end}
+
+  defp guard("test_integrity", root) do
+    %{
+      Gatehouse.Steps.step(:test_integrity)
+      | run: fn _ -> Gatehouse.SourceRules.TestIntegrity.run(root) end
+    }
+  end
+
+  defp guard(_name, _root), do: nil
 
   defp rows(step, steps, root) do
     case steps |> prerequisites(step) |> run_all() do

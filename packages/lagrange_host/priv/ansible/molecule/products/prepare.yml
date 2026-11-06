@@ -3,9 +3,9 @@
   become: true
   gather_facts: false
   tasks:
-    - name: PostgreSQL and its Python driver
+    - name: PostgreSQL and its Python driver, and Caddy to validate each generated site
       ansible.builtin.apt:
-        name: [postgresql, python3-psycopg2, nftables, acl]
+        name: [postgresql, python3-psycopg2, nftables, acl, caddy]
         state: present
         update_cache: true
 

@@ -23,10 +23,10 @@
         name: drift
         tasks_from: units.yml
 
-    - name: The playbook runner at the owner's pin
+    - name: The playbook runner at the owner's pin, and the old units gone
       ansible.builtin.include_role:
         name: drift
-        tasks_from: runner.yml
+        tasks_from: host.yml
       vars:
         lagrange_drift_ansible_core: "2.18.6"
 
