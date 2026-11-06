@@ -56,19 +56,23 @@ defmodule Gatehouse.Graph.Tree do
     defined =
       for {path, _} <- owned, module <- References.defined(path), into: defined, do: module
 
-    named =
-      for {path, from} <- owned ++ callers,
-          own = MapSet.new(References.defined(path)),
-          module <-
-            path
-            |> References.walk(namespaces)
-            |> References.full_names(namespaces)
-            |> Enum.uniq(),
-          MapSet.member?(defined, module) and not MapSet.member?(own, module),
-          do: {from, module}
-
+    named = references(owned ++ callers, namespaces, defined)
     Gatehouse.SourceCache.save()
     between ++ for({{from, module}, n} <- Enum.frequencies(named), do: {from, module, n})
+  end
+
+  # `{from, module}` for each `defined` module a file names that it does not
+  # define itself, `from` the file's context.
+  defp references(files, namespaces, defined) do
+    for {path, from} <- files,
+        own = MapSet.new(References.defined(path)),
+        module <-
+          path
+          |> References.walk(namespaces)
+          |> References.full_names(namespaces)
+          |> Enum.uniq(),
+        MapSet.member?(defined, module) and not MapSet.member?(own, module),
+        do: {from, module}
   end
 
   defp files(dir), do: Path.wildcard(Path.join(dir, "**/*.ex"))

@@ -413,16 +413,7 @@ defmodule Gatehouse.Gates do
       before_step: before_step(gate)
     ]
 
-    run =
-      if gate == :precommit,
-        do: fn -> run(steps, [changed: scope(gate, opts)] ++ step_opts) end,
-        else: fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
-
-    run =
-      if gate != :precommit and Keyword.has_key?(config, :tests),
-        do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
-        else: run
-
+    run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
     results =
@@ -441,6 +432,20 @@ defmodule Gatehouse.Gates do
 
     if green? and gate == :prepush,
       do: say_recorded(gate, start, record_commit(gate, start, root))
+  end
+
+  # The thunk that runs `steps` for `gate`: scoped by the diff for a
+  # precommit, else against the gate's ledger inside a test-closure snapshot
+  # when the project configures `tests:`.
+  defp gate_run(:precommit, _config, steps, _root, step_opts, opts),
+    do: fn -> run(steps, [changed: scope(:precommit, opts)] ++ step_opts) end
+
+  defp gate_run(gate, config, steps, root, step_opts, _opts) do
+    run = fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
+
+    if Keyword.has_key?(config, :tests),
+      do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
+      else: run
   end
 
   # A heavy gate holds the machine; any other stops between steps for one.
