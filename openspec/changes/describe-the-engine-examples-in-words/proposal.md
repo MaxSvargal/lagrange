@@ -45,4 +45,9 @@ None.
 ## Impact
 
 - `openspec/specs/engine/spec.md`, at archive.
-- No code, no test, no baseline.
+- No code, no test, no baseline. The five scenarios stay graded by the
+  `lagrange_engine` tests that grade them today, `run_subject_test.exs`
+  and `process_defaults_test.exs`.
+- The `engine/FR-562` body is the living text as SCR-001 of
+  `keep-the-package-suites-honest` narrowed it, word for word, so the
+  archive does not undo that decision.

@@ -44,7 +44,10 @@ The two `GIVEN` lines become:
 `split-the-flow-runtime-from-agent-words`, so this change `depends_on` it
 and archives after it. The CLI refuses a MODIFIED block that lacks a
 scenario title the living requirement holds, so each block repeats every
-scenario, the unchanged ones verbatim.
+scenario, the unchanged ones verbatim. A MODIFIED block also replaces the
+requirement body, so each body is the living one word for word:
+`engine/FR-562`'s as SCR-001 of `keep-the-package-suites-honest` narrowed
+it to flows declared with steps.
 
 ### D3. The tests keep their fixtures
 
