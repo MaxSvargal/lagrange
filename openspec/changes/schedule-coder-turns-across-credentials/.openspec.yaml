@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: platform
 depends_on: [run-a-change-through-a-coding-loop, drive-a-loop-from-a-chat-within-limits, pace-the-loop-to-a-weekly-budget-and-tune-it-live, run-the-loop-the-same-on-every-host, give-each-loop-role-a-versioned-skill]
 blast_radius: coupled
