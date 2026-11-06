@@ -67,8 +67,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.pr
 ### Write the SHALL in the body, not only in the header
 
 `openspec validate --strict` warns when a requirement's RFC-2119 keyword
-appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
-sentence in the body too. (check: openspec validate)
+appears only in its `### Requirement:` header. The body must hold a `SHALL`
+or `MUST` sentence too. (check: openspec validate)
 
 ⚠️ Eleven archived requirements lack the keyword and stand, so `openspec
 validate` gates on ERROR; a new delta that trips the warning is a defect.
