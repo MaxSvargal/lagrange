@@ -67,7 +67,7 @@ defmodule Gatehouse.FrictionTest do
 
     assert [[time, "commit-msg", key, "lane", ^head, fix]] = ledger_rows(root)
     assert {:ok, _, _} = DateTime.from_iso8601(time)
-    assert key == "commit-msg:placeholder"
+    assert key == "commit-msg:subject_placeholder"
     assert fix != ""
 
     text = File.read!(ledger(root))
