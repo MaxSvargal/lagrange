@@ -1,0 +1,126 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-176/S1
+    test: test/lagrange/loop/providers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-176/S2
+    test: test/lagrange/loop/providers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-176/S3
+    test: test/lagrange/loop/providers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-176/S4
+    test: test/lagrange/loop/providers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-176/S5
+    test: test/lagrange/loop/providers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S1
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S2
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S3
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S4
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S5
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S6
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-177/S7
+    test: test/lagrange/loop/pick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-178/S1
+    test: test/lagrange/loop/provider_limits_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-178/S2
+    test: test/lagrange/loop/provider_limits_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-178/S3
+    test: test/lagrange/loop/provider_limits_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-179/S1
+    test: test/lagrange/loop/provider_week_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-179/S2
+    test: test/lagrange/loop/provider_week_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-179/S3
+    test: test/lagrange/loop/provider_week_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-180/S1
+    test: test/lagrange/loop/placement_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-180/S2
+    test: test/lagrange/loop/placement_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-180/S3
+    test: test/lagrange/loop/placement_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-180/S4
+    test: test/lagrange/loop/placement_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-180/S5
+    test: test/lagrange/loop/placement_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-181/S1
+    test: test/lagrange/loop/rendered_skills_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-181/S2
+    test: test/lagrange/loop/rendered_skills_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-181/S3
+    test: test/lagrange/loop/rendered_skills_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-181/S4
+    test: test/lagrange/loop/rendered_skills_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-182/S1
+    test: test/lagrange/loop/providers_view_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-182/S2
+    test: test/lagrange/loop/providers_view_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-182/S3
+    test: test/lagrange/loop/providers_view_test.exs
+    app: lagrange_loop
+  - id: model-access/FR-075/S1
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-075/S2
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-075/S3
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-075/S4
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-076/S1
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-076/S2
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-076/S3
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-076/S4
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-076/S5
+    test: test/lagrange/model_access/harness_kinds_test.exs
+    app: lagrange_model_access
