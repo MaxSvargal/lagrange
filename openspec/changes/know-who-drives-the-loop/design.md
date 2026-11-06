@@ -54,10 +54,12 @@ Alternatives:
 
 - A `--person` flag. Rejected: it is the caller's word, the gap itself.
 - A forced command in the person's `authorized_keys`. Rejected as the
-  identity: the file is the person's to edit. An `sshd_config` `Match User`
-  block with `ForceCommand` may still restrict a key to the wrapper; that
-  is the host operator's choice (Open Questions) and the identity does
-  not rest on it.
+  identity: by default the file is the person's to edit. A key line the
+  host writes into a key file it owns (`restrict,command=...`, as the
+  sibling draft `add-a-person-to-the-host` proposes), or an
+  `sshd_config` `Match User` block with `ForceCommand`, may still limit a
+  key to the wrapper; that is the host operator's choice (Open
+  Questions) and the identity does not rest on it.
 - The `watch` process listening on a Unix socket and reading the caller's
   uid with `SO_PEERCRED`. The kernel proves the uid even against code
   running as the service account, which D2 cannot. Rejected for now: it
@@ -85,9 +87,9 @@ act claimed, which is a record, not a guard.
 
 Each run event of a command gains `person` (the account) beside `actor`
 (`person` or `orchestrator`) and `source` (`cli` or `mcp`,
-`coding-loop/FR-014`). The runner's own events name `runner` and no
+`coding-loop/FR-14`). The runner's own events name `runner` and no
 person. `log --person NAME` filters. When the loop approves a change for
-a person (the MCP approve tool, `coding-loop/FR-018`), it calls
+a person (the MCP approve tool, `coding-loop/FR-18`), it calls
 `Gatehouse.OpenSpec.Approve.approve/3` with that person: the `Person:`
 trailer holds the account and the commit's author is the name and email
 the persons file gives for it, never the git configuration of
@@ -112,13 +114,13 @@ lagrange_tenants:
 Listed means may drive; `approve: true` means may decide as a person.
 The host's converge renders the persons file
 (`{"tenant": "resher", "persons": [...]}`), the sudoers drop-in and the
-wrapper from it (`deployment/FR-238`). The loop reads the same file and
+wrapper from it (`deployment/FR-244`). The loop reads the same file and
 refuses an unlisted person too, so the wrapper is not the only gate.
 
 A driver who is no approver keeps every act an orchestrator may take:
 read commands, answers to the orchestrator's items, `pause`, `priority`,
 `approve --by orchestrator` within its limits. Every act on the
-escalation list (`coding-loop/FR-054`) without `--by orchestrator`, and
+escalation list (`coding-loop/FR-54`) without `--by orchestrator`, and
 an approval as a person, is refused naming the approvers. So a driver's
 chat is an orchestrator, and a driver at a terminal is one too.
 
@@ -133,7 +135,7 @@ the names without reading the group database).
 An item for the person names the change's owner: the account in its
 `.openspec.yaml` key `owner:`, else the `Person:` trailer of the commit
 that last approved it, when the persons file lists that account, else
-every approver of the tenant. The addressee rule of `coding-loop/FR-054`
+every approver of the tenant. The addressee rule of `coding-loop/FR-54`
 is unchanged: this decides which person, not whether an item is the
 person's. The `on_wait` input gains `person`, `name`, `email` and
 `owner_source` (`metadata`, `approver` or `approvers`), so the product's
@@ -149,9 +151,31 @@ host fact, so the parity check of `coding-loop/FR-142` normalises it.
 Both need a Spec Change Request on `run-the-loop-the-same-on-every-host`,
 whose closed lists are its point (task 1.1).
 
+### D7. Names other drafts align to
+
+These are this change's choices, stated so the sibling drafts on
+`lane/team-scale` (`add-a-person-to-the-host`, which uses the
+placeholders `/etc/lagrange/persons.tsv` and `lagrange-loop-gate`) can
+align:
+
+| Thing | Name | Format or form |
+|---|---|---|
+| Rights file | `/etc/lagrange/loop/<tenant>/persons.json`, one file per tenant, root-owned, mode 0644 | `{"tenant": "<tenant>", "persons": [{"account", "name", "email", "approve"}]}`; `approve` is a boolean, absent means `false` |
+| Command a person's chat runs | `/usr/local/bin/lagrange-loop <tenant> [SUBCOMMAND ARGS]` | no subcommand means `mcp` |
+| Entry script run through `sudo` | `/usr/local/libexec/lagrange-loop-enter <tenant> <account> [SUBCOMMAND ARGS]` | runs as the tenant's loop account |
+| Sudoers drop-in | `/etc/sudoers.d/lagrange-loop-<tenant>` | one line per listed person |
+| Variable the loop reads | `LAGRANGE_LOOP_PERSON` | set only by the entry script |
+| Host profile key | `persons` | the rights file's path |
+| Metadata key | `owner:` | an account name |
+
+One file per tenant keeps a tenant's converge from rewriting another's
+rights, and JSON carries the name and email an approval commit needs. A
+host-wide forced command such as `lagrange-loop-gate` may front the
+wrapper; the wrapper and the loop still read the per-tenant file.
+
 ## Reuse record
 
-- `Lagrange.Engine.Mcp` and the loop's MCP server of `coding-loop/FR-009`:
+- `Lagrange.Engine.Mcp` and the loop's MCP server of `coding-loop/FR-9`:
   the wrapper ends in the same `mix lagrange.loop mcp`; nothing new on
   the wire.
 - `Gatehouse.OpenSpec.Approve.approve/3`, which already takes `person:`
@@ -196,7 +220,7 @@ removing the tenant's `loop:` block and the profile key.
 
 The wrapper and the loop each refuse an unlisted person; the loop
 refuses a driver's person-only act in the same function that refuses
-`--by orchestrator` on a person's item (`coding-loop/FR-054/S3`). A test
+`--by orchestrator` on a person's item (`coding-loop/FR-54/S3`). A test
 per scenario runs the loop over a fixture repository with a scripted
 CLI; the sudoers rendering is checked by `visudo -cf` in the host
 package's render test, and the two-account path by an attended run on a

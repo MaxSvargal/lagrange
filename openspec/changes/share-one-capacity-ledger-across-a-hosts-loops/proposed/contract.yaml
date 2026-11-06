@@ -7,60 +7,60 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-183/S1
+  - id: coding-loop/FR-191/S1
     test: test/lagrange/loop/capacity_ledger_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-183/S2
+  - id: coding-loop/FR-191/S2
     test: test/lagrange/loop/capacity_ledger_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-183/S3
+  - id: coding-loop/FR-191/S3
     test: test/lagrange/loop/capacity_ledger_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-183/S4
+  - id: coding-loop/FR-191/S4
     test: test/lagrange/loop/capacity_ledger_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-183/S5
+  - id: coding-loop/FR-191/S5
     test: test/lagrange/loop/capacity_ledger_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-184/S1
+  - id: coding-loop/FR-192/S1
     test: test/lagrange/loop/fair_order_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-184/S2
+  - id: coding-loop/FR-192/S2
     test: test/lagrange/loop/fair_order_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-184/S3
+  - id: coding-loop/FR-192/S3
     test: test/lagrange/loop/fair_order_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-184/S4
+  - id: coding-loop/FR-192/S4
     test: test/lagrange/loop/fair_order_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-184/S5
+  - id: coding-loop/FR-192/S5
     test: test/lagrange/loop/fair_order_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-185/S1
+  - id: coding-loop/FR-193/S1
     test: test/lagrange/loop/capacity_view_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-185/S2
+  - id: coding-loop/FR-193/S2
     test: test/lagrange/loop/capacity_view_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-185/S3
+  - id: coding-loop/FR-193/S3
     test: test/lagrange/loop/capacity_view_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-186/S1
+  - id: coding-loop/FR-194/S1
     test: test/lagrange/loop/capacity_join_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-186/S2
+  - id: coding-loop/FR-194/S2
     test: test/lagrange/loop/capacity_join_test.exs
     app: lagrange_loop
-  - id: deployment/FR-239/S1
+  - id: deployment/FR-245/S1
     test: test/host_capacity_ledger_test.exs
     app: lagrange_host
-  - id: deployment/FR-239/S2
+  - id: deployment/FR-245/S2
     test: test/host_capacity_ledger_test.exs
     app: lagrange_host
-  - id: deployment/FR-239/S3
+  - id: deployment/FR-245/S3
     test: test/host_capacity_ledger_test.exs
     app: lagrange_host
-  - id: deployment/FR-239/S4
+  - id: deployment/FR-245/S4
     test: test/host_capacity_ledger_test.exs
     app: lagrange_host

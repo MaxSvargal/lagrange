@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-238` - the host's converge writes each tenant's loop access from the host repo
+### Requirement: `deployment/FR-244` - the host's converge writes each tenant's loop access from the host repo
 
 For each tenant row with a `loop:` block, the host's converge SHALL write
 the loop wrapper, the tenant's enter script, a sudoers drop-in with one
@@ -13,22 +13,22 @@ or that marks no approver, naming the account or the tenant. A person
 removed from the block SHALL lose their sudoers line at the next
 converge.
 
-#### Scenario: two persons {#deployment/FR-238/S1}
+#### Scenario: two persons {#deployment/FR-244/S1}
 - **GIVEN** tenant `shop` with a `loop:` block listing `alice` as approver and `bob`, both existing accounts
 - **WHEN** the host's converge renders it
 - **THEN** the drop-in holds two lines, each passing `shop` and that person's own account, `visudo -cf` accepts it, the persons file lists both with their marks, and no file under either home directory changed
 
-#### Scenario: an account that does not exist {#deployment/FR-238/S2}
+#### Scenario: an account that does not exist {#deployment/FR-244/S2}
 - **GIVEN** a `loop:` block listing `carol`, who has no account on the machine
 - **WHEN** the host's converge runs
 - **THEN** it refuses naming `carol` before any change
 
-#### Scenario: a person removed {#deployment/FR-238/S3}
+#### Scenario: a person removed {#deployment/FR-244/S3}
 - **GIVEN** the tenant of S1 converged, and `bob` then removed from its block
 - **WHEN** the host's converge runs again
 - **THEN** the drop-in holds only `alice`'s line, and `bob`'s `lagrange-loop shop status` is refused by name
 
-#### Scenario: no approver {#deployment/FR-238/S4}
+#### Scenario: no approver {#deployment/FR-244/S4}
 - **GIVEN** a `loop:` block whose persons are all drivers
 - **WHEN** the host's converge runs
 - **THEN** it refuses naming the tenant before any change

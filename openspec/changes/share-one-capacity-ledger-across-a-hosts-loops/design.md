@@ -4,7 +4,7 @@
 profile, grants each to tenants, and keeps their lanes, holds and weekly
 rows in the loop's database, `Lagrange.Loop.Repo`
 (`LAGRANGE_LOOP_DATABASE_URL`). On a developer's machine every loop
-shares that one database (`coding-loop/FR-001`), so the rows are shared
+shares that one database (`coding-loop/FR-1`), so the rows are shared
 already. On a shared server each tenant's loop runs as its own service
 account with its own database, as `host-owns-the-machine` gives each
 tenant its own roles on the host's platform cluster
@@ -25,7 +25,7 @@ process owns the ledger.
 
 The host's converge creates the database `lagrange_capacity` on the
 host's platform cluster, owned by the host, with one login role per
-tenant loop (`deployment/FR-239`). The loop reads its URL from the host
+tenant loop (`deployment/FR-245`). The loop reads its URL from the host
 profile key `ledger`; with no key it keeps its rows in its own database,
 which on a developer's machine is already shared. Each loop holds a
 second small pool (2 connections) to the ledger, counted in the
@@ -71,7 +71,7 @@ Alternatives:
 ### D2. A lease taken under the provider's row lock
 
 To start a turn, the loop writes or refreshes its want, then tries its
-candidates in the pick order of `coding-loop/FR-177`. For each candidate
+candidates in the pick order of `coding-loop/FR-185`. For each candidate
 it opens a transaction, locks that one provider row with `SELECT ... FOR
 UPDATE`, and in the same transaction checks: the provider grants the
 tenant; no hold covers now; live leases on it are fewer than its lanes
@@ -116,7 +116,7 @@ can be read off `providers`).
 
 ### D4. The week is shared
 
-Weekly rows carry the tenant, so `coding-loop/FR-179`'s pace runs per
+Weekly rows carry the tenant, so `coding-loop/FR-187`'s pace runs per
 provider over the sum of every tenant's rows. One tenant at 30% and
 another at 30% of the same provider's week show 60% used to both. The
 controller of `pace-the-loop-to-a-weekly-budget-and-tune-it-live` moves
@@ -143,6 +143,15 @@ take a lane twice. On first start with a `ledger` key, the loop copies
 its live holds and this week's rows into the ledger, keyed so a second
 run copies nothing, and marks its own rows copied.
 
+### D7. Names other drafts align to
+
+Database `lagrange_capacity` on the host's platform cluster; host
+profile key `ledger` (its URL); notification channel
+`lagrange_capacity`; command and MCP tool `share --priority N`; host repo
+keys per tenant `loop: [priority:, priority_min:, priority_max:]`; the
+provider kinds and keys of `schedule-coder-turns-across-credentials`
+(D10 there).
+
 ## Reuse record
 
 - `Lagrange.Engine.Cancellation`'s row-lock pattern for the lease
@@ -154,7 +163,7 @@ run copies nothing, and marks its own rows copied.
 - The pick, providers, kinds and turn script of
   `schedule-coder-turns-across-credentials`, unchanged; only where its
   rows live moves.
-- `coding-loop/FR-066` run events, which record each lease taken or
+- `coding-loop/FR-66` run events, which record each lease taken or
   refused with its inputs in the loop's own database.
 
 ## Risks / Trade-offs

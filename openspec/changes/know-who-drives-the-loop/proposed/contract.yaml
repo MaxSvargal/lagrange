@@ -7,57 +7,57 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-172/S1
+  - id: coding-loop/FR-180/S1
     test: test/lagrange/loop/person_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-172/S2
+  - id: coding-loop/FR-180/S2
     test: test/lagrange/loop/person_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-172/S3
+  - id: coding-loop/FR-180/S3
     test: test/lagrange/loop/person_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-172/S4
+  - id: coding-loop/FR-180/S4
     test: test/lagrange/loop/person_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-173/S1
+  - id: coding-loop/FR-181/S1
     test: test/lagrange/loop/person_events_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-173/S2
+  - id: coding-loop/FR-181/S2
     test: test/lagrange/loop/person_events_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-174/S1
+  - id: coding-loop/FR-182/S1
     test: test/lagrange/loop/persons_access_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-174/S2
+  - id: coding-loop/FR-182/S2
     test: test/lagrange/loop/persons_access_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-174/S3
+  - id: coding-loop/FR-182/S3
     test: test/lagrange/loop/persons_access_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-174/S4
+  - id: coding-loop/FR-182/S4
     test: test/lagrange/loop/persons_access_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-175/S1
+  - id: coding-loop/FR-183/S1
     test: test/lagrange/loop/owner_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-175/S2
+  - id: coding-loop/FR-183/S2
     test: test/lagrange/loop/owner_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-175/S3
+  - id: coding-loop/FR-183/S3
     test: test/lagrange/loop/owner_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-175/S4
+  - id: coding-loop/FR-183/S4
     test: test/lagrange/loop/owner_test.exs
     app: lagrange_loop
-  - id: deployment/FR-238/S1
+  - id: deployment/FR-244/S1
     test: test/host_loop_access_test.exs
     app: lagrange_host
-  - id: deployment/FR-238/S2
+  - id: deployment/FR-244/S2
     test: test/host_loop_access_test.exs
     app: lagrange_host
-  - id: deployment/FR-238/S3
+  - id: deployment/FR-244/S3
     test: test/host_loop_access_test.exs
     app: lagrange_host
-  - id: deployment/FR-238/S4
+  - id: deployment/FR-244/S4
     test: test/host_loop_access_test.exs
     app: lagrange_host

@@ -4,7 +4,7 @@ The owner's requirement of 2026-11-06: several projects are developed in
 parallel on one Linux server, each in an endless loop, and several team
 members connect over SSH, each with their own Unix account. Each person
 works on specs from a local agent chat that drives the loop over MCP
-(`coding-loop/FR-009`).
+(`coding-loop/FR-9`).
 
 The loop cannot tell those people apart. `mix lagrange.loop mcp` runs as
 whoever reached it, `log` records only `person` or `orchestrator`, and
@@ -19,26 +19,26 @@ an SSH login can.
 
 ## What Changes
 
-- **The SSH login is the identity** (`coding-loop/FR-172`). A person's
+- **The SSH login is the identity** (`coding-loop/FR-180`). A person's
   Unix account reaches a project's loop only through a wrapper the host
   installs, which runs `mix lagrange.loop mcp` (or one subcommand) as the
   project's service account through `sudo` and passes the authenticated
   account name. No flag names a person. A loop with no persons file runs
   as today, with the person being the account that runs the command.
-- **Every act names its person and its actor** (`coding-loop/FR-173`).
+- **Every act names its person and its actor** (`coding-loop/FR-181`).
   `log` records the person and whether the act was the person's or their
   orchestrator's; an approval made through the loop names the person in
   its trailer and as its author.
 - **The host repo says who may drive and who may approve**
-  (`coding-loop/FR-174`). A tenant's `loop:` block lists the persons who
+  (`coding-loop/FR-182`). A tenant's `loop:` block lists the persons who
   may drive its loop and marks those who may approve as a person.
   Everyone else is refused by name; a driver who is no approver keeps
   every act an orchestrator may take.
 - **`on_wait` reaches the person who owns the change**
-  (`coding-loop/FR-175`): the person named in its metadata, else its
+  (`coding-loop/FR-183`): the person named in its metadata, else its
   approver, else every approver of the tenant. `inbox --mine` lists the
   items of one's own changes.
-- **The host's converge writes the access** (`deployment/FR-238`): the
+- **The host's converge writes the access** (`deployment/FR-244`): the
   wrapper, the sudoers lines and the persons file, from the host repo,
   and nothing in a person's home.
 
@@ -64,8 +64,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-172` to `coding-loop/FR-175`.
-- `deployment`: adds `deployment/FR-238`.
+- `coding-loop`: adds `coding-loop/FR-180` to `coding-loop/FR-183`.
+- `deployment`: adds `deployment/FR-244`.
 
 ## Impact
 

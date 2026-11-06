@@ -13,26 +13,26 @@ week it cannot see.
 
 ## What Changes
 
-- **One capacity ledger per host** (`coding-loop/FR-183`). Provider rows,
+- **One capacity ledger per host** (`coding-loop/FR-191`). Provider rows,
   lanes, holds and weekly rows move to one host-level database on the
   host's platform cluster. Each tenant's loop takes a lane by writing a
   lease under the provider's row lock, in the same transaction that
   checks lanes, holds and fair share. A `:quota` that one loop meets
   holds the provider for every loop. Runs, inbox and events stay in each
   loop's own database.
-- **A fair share with priority** (`coding-loop/FR-184`). When tenants
+- **A fair share with priority** (`coding-loop/FR-192`). When tenants
   wait for the same providers, the next lane goes to the tenant with the
   fewest leases per unit of priority, then the least week used per unit
   of priority, then the oldest wait. Priority is a host repo setting per
   tenant, default 1. No lane stays idle while a granted tenant waits.
-- **The orchestrator sees its share** (`coding-loop/FR-185`). `providers`
+- **The orchestrator sees its share** (`coding-loop/FR-193`). `providers`
   shows each tenant's leases and week share by tenant name, never
   another tenant's changes; the orchestrator may set its own tenant's
   priority within the host repo's bounds.
 - **An unreachable ledger stops new turns, not running ones**
-  (`coding-loop/FR-186`), and a loop that joins migrates its live holds
+  (`coding-loop/FR-194`), and a loop that joins migrates its live holds
   and this week's rows once.
-- **The host's converge sets it up** (`deployment/FR-239`): the capacity
+- **The host's converge sets it up** (`deployment/FR-245`): the capacity
   database, one role per tenant loop, the provider rows and grants, the
   sudo rules that let a granted tenant's loop run turns as a provider's
   account, counted in the cluster's connection budget.
@@ -55,14 +55,14 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-183` to `coding-loop/FR-186`.
-- `deployment`: adds `deployment/FR-239`.
+- `coding-loop`: adds `coding-loop/FR-191` to `coding-loop/FR-194`.
+- `deployment`: adds `deployment/FR-245`.
 
 ## Impact
 
 - `packages/lagrange_loop`: a capacity ledger repo and Ash domain beside
   `Lagrange.Loop.Repo`; leases, wants, provider rows, holds and weekly
-  rows; the pick of `coding-loop/FR-177` reading the ledger under a row
+  rows; the pick of `coding-loop/FR-185` reading the ledger under a row
   lock; `share --priority`; the profile key `ledger`.
 - `packages/lagrange_host`: the capacity database and roles, provider
   rows and grants in the host repo, the sudo rules, the profile values
