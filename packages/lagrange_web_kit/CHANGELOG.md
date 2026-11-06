@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- Every pipeline `shell_pipelines/1` defines sends a content security
+  policy through `LagrangeWeb.Plugs.ContentSecurityPolicy`, unless the
+  endpoint set one ahead of the router (`web-shell/FR-431`). Scripts load
+  from the endpoint's own and static origins and by the hash of the root
+  layout's inline scripts; nothing else inline runs. A page that loads
+  from another host, or renders an inline script of its own, breaks until
+  the product names it in `shell_pipelines(csp: {module, function, args})`,
+  whose function answers `[{directive, sources}]` on each request; the
+  sources are added to the default's. `LagrangeWebKit.CSP.hash/1` gives an
+  inline script's source, and the script must render as exactly that text
+  (`phx-no-format`, or one string rendered raw). Axonn's Metrika counter,
+  for example:
+
+  ```elixir
+  def script_sources,
+    do: ["https://mc.yandex.ru", "https://yastatic.net", LagrangeWebKit.CSP.hash(@counter)]
+  ```
+
+  What each product adds, found by running its browser suite against
+  this change:
+
+  - Axonn: `script-src` the counter (above); `img-src` `blob:` (upload
+    previews) and `https://mc.yandex.ru`; `connect-src` the origin of
+    `Lagrange.Storage.Objects`' `browser_endpoint` (or `endpoint`), where
+    uploads go, and `https://mc.yandex.ru`; `frame-src` the frame
+    endpoint's `scheme://*.<base_domain>[:port]`, the gallery's origin,
+    `blob:` and `https://mc.yandex.ru` (and `'self'` where its probe
+    routes are compiled in). Until the kit's toggles leave
+    their inline `onclick`, also `'unsafe-hashes'` and the hashes of the
+    two handler texts in `script-src`.
+  - Reelsberry: nothing for the shell's pages. Its own `:site` layout
+    takes the policy only if the product plugs it there, and then needs
+    its theme script's hash.
+  - A form that posts to the product and is redirected to another
+    origin needs that origin in `form-action`. Neither product has one:
+    their off-origin redirects answer a `GET`.
 - Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
 - The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
 - `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;

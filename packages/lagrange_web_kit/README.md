@@ -21,7 +21,10 @@ The web framework a Lagrange product mounts:
   or as one byte range, and a STORE/Zip64 archive written as it streams.
   The object read is a function the caller passes.
 - `LagrangeWebKit.SecurityHeaders` and `LagrangeWebKit.CSP`: the headers an
-  endpoint sets on every response, and a policy built from directives.
+  endpoint sets on every response, a policy built from directives, and an
+  inline script's hash.
+- `LagrangeWeb.Plugs.ContentSecurityPolicy`: the policy every shell pipeline
+  sends unless the endpoint set one, extended through `shell_pipelines(csp:)`.
 - `LagrangeWebKit.Origin`: an endpoint's `scheme://host[:port]` origin and the
   live socket's same-origin check.
 - `LagrangeWebKit.LiveAuth`: the `on_mount` step that ends a live view when its

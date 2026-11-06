@@ -12,11 +12,14 @@
 
 ## 2. Surface
 
-- [ ] 2.1 Add the `CHANGELOG.md` entry (what a product adds and where, with Axonn's counter as the example), a line in `usage-rules.md` and `README.md`, and the new public names to `api.snapshot`. Verify `mix precommit` reports no surface or doc finding.
+- [x] 2.1 Add the `CHANGELOG.md` entry (what a product adds and where, with Axonn's counter as the example), a line in `usage-rules.md` and `README.md`, and the new public names to `api.snapshot`. Verify `mix precommit` reports no surface or doc finding.
+  Fault-injection: `packages/lagrange_web_kit/api.snapshot`, `module LagrangeWeb.Plugs.ContentSecurityPolicy` removed; `mix gatehouse.api` fails with `api.snapshot differs from the source: +module LagrangeWeb.Plugs.ContentSecurityPolicy`. The entry removed from `packages/lagrange_web_kit/CHANGELOG.md`: the check still passes, since no gate reads an addition's changelog prose; review reads it.
+  Caught-by: `mix gatehouse.api`, the `package_surface` step of `mix precommit` -- the web kit's public names match its `api.snapshot`.
 
 ## 3. Consumers, before the release
 
 - [ ] 3.1 (attended) Point Axonn and Reelsberry at this branch by path in scratch checkouts, run each product's browser suite and open its sign-in, settings and (Axonn) Studio pages, and record every `Refused to` console message. Write the `csp:` entries that clear Axonn's into the `CHANGELOG.md` entry of 2.1. Verify: with those entries, the same run logs no violation; Reelsberry's sign-in and account pages log none with no entry. Oracle: none, no Lagrange behaviour changes in this task.
+  Not ticked: the run follows SCR-001's replacement wording, which the owner has not accepted, and Axonn's run with its entries still logs one refusal, from its own test (`design_frame_test.exs:1040`). Entries and counts are in design.md, Follow-up from task 3.1; the kit's toggle handlers are SCR-002.
 
 ## 4. Gates
 
