@@ -81,16 +81,19 @@ defmodule LagrangeHost.HostEdgeTest do
     bin <> ":" <> System.get_env("PATH")
   end
 
-  defp sites(root, tenants, caddy_exit, machine \\ @machine) do
+  defp sites(root, tenants, caddy_exit, machine \\ @machine, owner \\ %{}) do
     File.write!(Path.join(root, "Caddyfile.src"), machine)
 
-    vars = %{
-      "lagrange_host_allocation" => rows!(tenants),
-      "lagrange_edge_parts" => parts(),
-      "lagrange_caddy_sites" => Path.join(root, "sites"),
-      "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
-      "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
-    }
+    vars =
+      Map.merge(
+        %{
+          "lagrange_edge_parts" => parts(),
+          "lagrange_caddy_sites" => Path.join(root, "sites"),
+          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
+          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
+        },
+        if(tenants, do: %{"lagrange_host_allocation" => rows!(tenants)}, else: owner)
+      )
 
     tasks = [
       %{
@@ -194,6 +197,32 @@ defmodule LagrangeHost.HostEdgeTest do
                "\t\tname ask\n\t}\n}\n# Managed by Ansible (role platform), from demo's row.\ndemo.example {\n"
 
       assert calls =~ "shop.example, www.shop.example {\n"
+    end
+  end
+
+  describe "deployment/FR-094/S1" do
+    @describetag scenario: "deployment/FR-094/S1"
+
+    @tag subject: "deployment/FR-094/S1"
+    test "an owner's converge keeps importing its guest's site, and refuses a guest with none", %{
+      tmp_dir: root
+    } do
+      File.mkdir_p!(Path.join(root, "sites"))
+      File.write!(Path.join(root, "sites/shop.caddy"), "shop.example {\n\trespond 200\n}\n")
+      guests = %{"lagrange_host_guests" => [%{"name" => "shop", "caddy_site" => "/gone"}]}
+
+      {out, status} = sites(root, nil, 0, @machine, guests)
+
+      assert status == 0, out
+      assert out =~ "\n+}\n+import #{root}/sites/shop.caddy\n\nchanged: "
+
+      guests = %{"lagrange_host_guests" => [%{"name" => "shop"}, %{"name" => "next"}]}
+      {out, status} = sites(root, nil, 0, @machine, guests)
+
+      assert status != 0, out
+      assert out =~ "next is a guest with no site at #{root}/sites/next.caddy"
+      refute out =~ "reload reached"
+      refute File.exists?(Path.join(root, "Caddyfile"))
     end
   end
 

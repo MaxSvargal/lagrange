@@ -5,7 +5,31 @@
     lagrange_caddy_machine: "{{ lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false) }}"
     lagrange_caddy_environment: >-
       {{ dict(lookup('ansible.builtin.template', 'caddy.env.j2') | regex_findall('(?m)^([A-Z][A-Z0-9_]*)="?(.*?)"?$')) }}
+    lagrange_caddy_guests: "{{ [] if lagrange_host_allocation is defined else lagrange_host_guests | map(attribute='name') | list }}"
+    lagrange_caddy_imports: >-
+      {{ lagrange_edge_site_files | map(attribute='file') | list if lagrange_caddy_tenants
+         else lagrange_caddy_guests | map('regex_replace', '$', '.caddy') | list }}
   block:
+    - name: Each guest's site file, which an owner's converge keeps importing
+      ansible.builtin.stat:
+        path: "{{ lagrange_caddy_sites }}/{{ lagrange_caddy_guest }}.caddy"
+      loop: "{{ lagrange_caddy_guests }}"
+      loop_control:
+        loop_var: lagrange_caddy_guest
+      register: lagrange_caddy_guest_sites
+
+    - name: Each guest's site is on the machine before anything changes
+      ansible.builtin.assert:
+        that: lagrange_caddy_guests_unsited | length == 0
+        fail_msg: >-
+          {% for unsited in lagrange_caddy_guests_unsited %}{{ unsited }} is a guest with no site at
+          {{ lagrange_caddy_sites }}/{{ unsited }}.caddy; {% endfor %}declare the machine in a host
+          repo whose lagrange_tenants lists it, which renders its site
+        quiet: true
+      vars:
+        lagrange_caddy_guests_unsited: >-
+          {{ lagrange_caddy_guest_sites.results | rejectattr('stat.exists') | map(attribute='lagrange_caddy_guest') | list }}
+
     - name: Caddy adapts the machine Caddyfile alone
       ansible.builtin.command:
         argv: [caddy, adapt, --adapter, caddyfile, --config, "{{ lagrange_caddy_src }}"]
@@ -66,11 +90,11 @@
 
     - name: The Caddyfile, byte for byte from the repository, importing each site file, the catch-all last
       ansible.builtin.copy:
-        src: "{{ omit if lagrange_caddy_tenants else lagrange_caddy_src }}"
+        src: "{{ omit if lagrange_caddy_imports else lagrange_caddy_src }}"
         content: >-
           {{ (lagrange_caddy_machine
-          ~ lagrange_edge_site_files | map(attribute='file') | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '\n') | join)
-          if lagrange_caddy_tenants else omit }}
+          ~ lagrange_caddy_imports | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '\n') | join)
+          if lagrange_caddy_imports else omit }}
         dest: "{{ lagrange_caddy_file }}"
         owner: root
         group: root
