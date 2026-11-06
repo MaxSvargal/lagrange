@@ -1,0 +1,15 @@
+## 1. Generated applications compile clean
+
+- [ ] 1.1 Write `platform/FR-233/S3` and `S4` first in `ops/test/generated_apps_test.exs` over recorded compiler output; red with no filter. Then write `Ops.GeneratedApps` with the filter by design D2 and the generation by D1, sharing the starter's runner. Verify S3 and S4. Oracle: the set of `{file, line}` the check reports equals the generator-file warnings in the recording.
+  Fault-injection: the filter keeps paths containing `lib/` anywhere, and then `deps/foo/lib/foo.ex` fails S4.
+  Caught-by: `ops/test/generated_apps_test.exs`.
+- [ ] 1.2 Add the five fixture plans under `packages/lagrange_gen/test/fixtures/plans/` and run the check. For each warning, fix its cause in the generator (an unused helper written only when used, an alias written only when named). Verify `platform/FR-233/S1` and `S2` with the check, and the generator goldens. Oracle: the check exits 0 on all five plans.
+  Fault-injection: `Forms.helpers/1` writes `value/3` into a form that never calls it, and then the plan with a toggle-only update fails with an unused function warning.
+  Caught-by: `ops/lib/generated_apps.ex` run by the gate step.
+- [ ] 1.3 Call the check from `Ops.Gates.Runs.packages_compile_alone/0` after the starter. Measure the step with `/usr/bin/time -l` before and after, record both in `docs/agents/measurements.md` with `MEASURED <date>`, and move the call to the post-push canary if it adds more than 60 seconds.
+  {no-behavior: gate wiring and measurement}
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-233` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate compile-every-generated-app-without-warnings --strict`. Verify each exits 0.
+  {no-behavior: gate runs; no logic}
