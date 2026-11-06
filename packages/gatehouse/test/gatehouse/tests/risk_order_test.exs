@@ -191,20 +191,21 @@ defmodule Gatehouse.Tests.RiskOrderTest do
   IO.puts("in")
   """
 
-  defp runner(dir, scripts) do
+  defp runner(dir, scripts, extra \\ []) do
     {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
     {:ok, port} = :inet.port(probe)
     :gen_tcp.close(probe)
 
-    env = [
-      {"GATEHOUSE_HEAVY_PORT", port},
-      {"GATEHOUSE_MACHINE_SLOTS", 1},
-      {"XDG_STATE_HOME", dir},
-      {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_MACHINE_SLOT", nil},
-      {"GATEHOUSE_TEST_PASSES", nil},
-      {"GATEHOUSE_KEEP_GOING", nil}
-    ]
+    env =
+      [
+        {"GATEHOUSE_HEAVY_PORT", port},
+        {"GATEHOUSE_MACHINE_SLOTS", 1},
+        {"XDG_STATE_HOME", dir},
+        {"GATEHOUSE_HEAVY_RUN", nil},
+        {"GATEHOUSE_MACHINE_SLOT", nil},
+        {"GATEHOUSE_TEST_PASSES", nil},
+        {"GATEHOUSE_KEEP_GOING", nil}
+      ] ++ extra
 
     code_path = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
@@ -234,6 +235,39 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     assert {out, 0} = runner(dir, scripts)
     assert out =~ ~r/^in$/m
     assert dir |> Path.join("started") |> File.read!() |> String.split() == names
+  end
+
+  @tag timeout: 120_000
+  @tag scenario: "testing/FR-1073/S4"
+  test "the first failure stops new lanes", %{tmp_dir: dir} do
+    stopped = Path.join(dir, "stopped")
+    File.mkdir_p!(stopped)
+
+    scripts = [
+      lane_script(stopped, "red", "exit 1\n"),
+      lane_script(stopped, "two"),
+      lane_script(stopped, "three")
+    ]
+
+    assert {out, status} = runner(stopped, scripts)
+    assert status != 0
+    assert out =~ "the suite failed in: red"
+    assert out =~ ~r/not started after the first failure.*: two, three/
+    assert stopped |> Path.join("started") |> File.read!() |> String.split() == ["red"]
+
+    going = Path.join(dir, "going")
+    File.mkdir_p!(going)
+
+    scripts = [
+      lane_script(going, "red", "exit 1\n"),
+      lane_script(going, "two"),
+      lane_script(going, "three")
+    ]
+
+    assert {out, status} = runner(going, scripts, [{"GATEHOUSE_KEEP_GOING", "1"}])
+    assert status != 0
+    refute out =~ "not started"
+    assert going |> Path.join("started") |> File.read!() |> String.split() == ~w(red two three)
   end
 
   @tag subject: "Gatehouse.Tests.Risk/gate-lane-split-by-rank"
