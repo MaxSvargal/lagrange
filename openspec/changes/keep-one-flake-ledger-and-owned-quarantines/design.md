@@ -200,6 +200,26 @@ state the test sets (a file the fixture test reads), never by timing.
 - **The line is** `name (owner, expires <date>, <n> days left, <k>
   flake(s), <p> passes in a row): outcome`, with `releasable` after it
   at 10 or more; a tag with no date prints `no date`.
+- **The week is named by its Monday**, `YYYY-MM-DD`, the ISO week's
+  first day: it sorts and compares as a date, and a week counts toward
+  a window when its Sunday falls inside it. A counter file holds
+  `{week, test key, runs}` and is replaced by a rename, as the duration
+  files are, so a reader never sees half a file. Two runs of the same
+  test finishing at once can lose one increment; the lanes run each
+  test file in one lane, so that is rare, and the rate errs toward
+  flaky.
+- **A run is a test that passed or failed**; skipped and excluded tests
+  did not run. The counter is written at the end of the run with the
+  durations, from the same per-test map.
+- **The window is inclusive**: an event on the day `days` before today
+  counts. Test-marked events are left out, as every reader of the event
+  file leaves them out.
+- **Names are found from the key**: the app is the checkout or the
+  directory of a tracked `mix.exs` with the key's app name, and the
+  name is the test in the key's file whose full name hashes to it.
+  `Gatehouse.Tests.Flake.full_name/3` is the one place that builds the
+  full name, for the quarantine ledger and the rate. An unresolved name
+  prints the key alone.
 
 ## Open Questions
 

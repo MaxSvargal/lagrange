@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Flake do
   alias Gatehouse.Events
 
   @max_key 80
+  @describe_line ~r/^(\s*)describe\s+"((?:[^"\\]|\\.)*)"/
 
   @doc "The test key of the test named `name` in `file`, an app under `root`."
   @spec key(Path.t(), Path.t(), atom() | String.t()) :: String.t()
@@ -47,6 +48,38 @@ defmodule Gatehouse.Tests.Flake do
     :ok
   rescue
     error -> IO.puts(:stderr, "flake not recorded: #{Exception.message(error)}")
+  end
+
+  @doc """
+  ExUnit's full name of the test `name` declared at `line` of the file at
+  `path`: `test`, the enclosing `describe`'s name, the test's.
+  """
+  @spec full_name(Path.t(), pos_integer(), String.t()) :: String.t()
+  def full_name(path, line, name) do
+    lines = path |> File.read!() |> String.split("\n")
+
+    case describe(lines, line) do
+      nil -> "test #{name}"
+      group -> "test #{group} #{name}"
+    end
+  end
+
+  defp describe(lines, from) do
+    indexed = Enum.with_index(lines, 1)
+
+    indexed
+    |> Enum.take(from - 1)
+    |> Enum.reverse()
+    |> Enum.find_value(fn {text, n} ->
+      with [_, indent, name] <- Regex.run(@describe_line, text),
+           close = ~r/^#{indent}end\b/,
+           ends = Enum.find_value(Enum.drop(indexed, n), fn {l, i} -> l =~ close && i end),
+           true <- ends == nil or ends > from do
+        name
+      else
+        _ -> nil
+      end
+    end)
   end
 
   defp app_dir(dir, root) do

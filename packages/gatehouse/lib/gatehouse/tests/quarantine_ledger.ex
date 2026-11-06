@@ -12,7 +12,6 @@ defmodule Gatehouse.Tests.QuarantineLedger do
 
   @archive "openspec/changes/archive"
   @releasable 10
-  @describe_line ~r/^(\s*)describe\s+"((?:[^"\\]|\\.)*)"/
 
   @doc "Whether `owner` names a change archived under `root`."
   @spec archived?(Path.t(), String.t()) :: boolean()
@@ -131,34 +130,8 @@ defmodule Gatehouse.Tests.QuarantineLedger do
   end
 
   # The test key the recorder writes for `test` of `file` in the suite `dir`.
-  defp test_key(dir, file, test),
-    do: Flake.key(dir, Path.join(dir, file), full_name(dir, file, test))
-
-  # ExUnit's full name: "test", the enclosing describe's name, the test's.
-  defp full_name(dir, file, test) do
-    lines = dir |> Path.join(file) |> File.read!() |> String.split("\n")
-
-    case describe(lines, test.from) do
-      nil -> "test #{test.name}"
-      group -> "test #{group} #{test.name}"
-    end
-  end
-
-  defp describe(lines, from) do
-    indexed = Enum.with_index(lines, 1)
-
-    indexed
-    |> Enum.take(from - 1)
-    |> Enum.reverse()
-    |> Enum.find_value(fn {text, n} ->
-      with [_, indent, name] <- Regex.run(@describe_line, text),
-           close = ~r/^#{indent}end\b/,
-           ends = Enum.find_value(Enum.drop(indexed, n), fn {l, i} -> l =~ close && i end),
-           true <- ends == nil or ends > from do
-        name
-      else
-        _ -> nil
-      end
-    end)
+  defp test_key(dir, file, test) do
+    path = Path.join(dir, file)
+    Flake.key(dir, path, Flake.full_name(path, test.from, test.name))
   end
 end

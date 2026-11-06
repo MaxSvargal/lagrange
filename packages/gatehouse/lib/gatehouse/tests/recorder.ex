@@ -1,19 +1,18 @@
 defmodule Gatehouse.Tests.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes and reports closure misses.
-  `GATEHOUSE_TEST_PASSES`, or the `:run` option, names the run file `mix
-  gatehouse.affected` and `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run, and the
-  directory misses go to.
+  `GATEHOUSE_TEST_PASSES`, or the `:run` option, names the run file `mix gatehouse.affected` and
+  `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run,
+  and the directory misses go to.
 
-  A file is recorded when the suite finished, at least one of its tests
-  passed and none failed. A file holding `machine_global` and plain tests
-  passes in two lanes, each excluding the other's part, and is recorded once
-  both parts have passed. A file every test
-  of which was excluded or skipped is recorded as a skip, which `mix
-  gatehouse.affected` does not select again and which is never a closure miss. Every file whose
-  tests ran and none failed, `machine_global` ones too, has its modules' wall time recorded
-  (`Gatehouse.Tests.Store.record_duration/4`); each test that passed or failed has its own
-  (`Gatehouse.Tests.Store.record_test_durations/3`).
+  A file is recorded when the suite finished, at least one of its tests passed and none failed.
+  A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
+  part, and is recorded once both parts have passed. A file every test of which was excluded or
+  skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
+  never a closure miss. Every file whose tests ran and none failed, `machine_global` ones too, has
+  its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
+  passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
+  its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
   use GenServer
 
@@ -148,7 +147,19 @@ defmodule Gatehouse.Tests.Recorder do
     missed = for {file, key} <- failed_keys, key in misses, do: {file, key}
     write_misses(run, missed)
     record_flakes(run, missed, acc.failed)
+    record_runs(run, acc.tests)
     record_passes(run, files)
+  end
+
+  # One run of each test that passed or failed, for the flake rate.
+  defp record_runs(run, tests) do
+    counts =
+      for {file, named} <- tests,
+          name <- Map.keys(named),
+          into: %{},
+          do: {Gatehouse.Tests.Flake.key(run.root, file, name), 1}
+
+    Gatehouse.Tests.FlakeRate.record_runs(run.store, counts, Date.utc_today())
   end
 
   defp record_times(run, files, times, tests) do

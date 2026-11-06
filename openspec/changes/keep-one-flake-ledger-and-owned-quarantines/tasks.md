@@ -30,7 +30,12 @@
 
 ## 3. Rate and register
 
-- [ ] 3.1 Write `testing/FR-1085/S1` first in `packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs`; red on `main`. Then add the `-runs` counter to the recorder, `mix gatehouse.flake.rate` and the `tests: [flake:]` settings with the defaults of design D7 by design D4 and D6. Verify S1. Oracle: a rate that ignores the window counts `b`'s 40-day-old flake, reaches 2 events, marks `b` flaky and fails S1.
+- [x] 3.1 Write `testing/FR-1085/S1` first in `packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs`; red on `main`. Then add the `-runs` counter to the recorder, `mix gatehouse.flake.rate` and the `tests: [flake:]` settings with the defaults of design D7 by design D4 and D6. Verify S1. Oracle: a rate that ignores the window counts `b`'s 40-day-old flake, reaches 2 events, marks `b` flaky and fails S1.
+  Verify: `testing/FR-1085/S1` passes over a fixture checkout: with 2 flakes of `a` over 40 runs, and 1 of `b` over 500 runs plus one 40 days old, `mix gatehouse.flake.rate` prints `a` with its name and returns it alone; red before the change (no `FlakeRate`); the recorder test counts two runs each for a passed and a failed test and none for a skipped one; the quarantine, flake-event, durations and settings tests pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_rate.ex -- flaky/3 counted flake events of any date, ignoring the window
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:32 -- "threshold and window: a is flaky, b is not"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_rate.ex -- record_runs/3 wrote this run's count over the week's count instead of adding to it
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:55 -- "the recorder counts each test that ran, once per run, in its week"
 - [ ] 3.2 When `keep-main-clean-at-each-landing` is on the base, write `testing/FR-1085/S2` first in the same file, then add the `flake` lines to the `warnings` step and `--register`. Oracle: a row keyed by test name instead of the test key does not match and fails the second step run.
 - [ ] 3.3 When `land-every-lane-through-one-queue` is on the base, write `testing/FR-1085/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`, then add design D5 and D8 to the landing run. Oracle: a check that accepts any flake event, including one after the lane's first commit, lands the second lane and fails S3.
 

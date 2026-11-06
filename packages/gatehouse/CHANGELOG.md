@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The recorder counts each test's runs per week beside the pass store,
+  and `mix gatehouse.flake.rate [--days N]` prints each flaky test: 2
+  flake events in 28 days, or 1% over at least 20 runs, set by
+  `tests: [flake:]` (`testing/FR-1085`).
 - `mix gatehouse.quarantine` appends a `quarantine_run` event per
   quarantined test it runs, a `quarantine_lane` `flake` event per
   failure, and prints each test's owner, expiry, days left, flakes and
