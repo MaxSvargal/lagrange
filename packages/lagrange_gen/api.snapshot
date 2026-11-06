@@ -4,6 +4,7 @@ fun LagrangeGen.Accounts.owner_area/2
 fun LagrangeGen.Accounts.roles/1
 fun LagrangeGen.Accounts.spell/2
 fun LagrangeGen.Accounts.spelled/2
+fun LagrangeGen.Accounts.stale/3
 fun LagrangeGen.Accounts.wire/3
 fun LagrangeGen.Backend.contains?/2
 fun LagrangeGen.Backend.edits/3

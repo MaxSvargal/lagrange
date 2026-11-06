@@ -4,7 +4,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @example "mix lagrange_gen.gen.plan .lagrange/plan.json"
     @moduledoc """
     Applies every entity and operation of a plan file the application does not
-    have yet, then generates one migration for all of them.
+    have yet, wires the accounts again when the plan has them, then generates
+    one migration for all of them.
     An entity the application already has gets the plan's missing fields as
     optional ones, so its rows and forms keep saving.
 
@@ -35,7 +36,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> backend(plan)
       |> then(&Enum.reduce(plan.entities, &1, fn entity, igniter -> entity(igniter, entity) end))
       |> then(&Enum.reduce(plan.operations, &1, fn op, igniter -> operation(igniter, op) end))
+      |> accounts(plan)
       |> one_codegen(Path.basename(path, ".json"))
+    end
+
+    # After the entities, so the claim and the seeds read the plan applied
+    # (`platform/FR-225`).
+    defp accounts(igniter, plan) do
+      if LagrangeGen.Plan.accounts?(plan),
+        do: LagrangeGen.Accounts.Igniter.rewire(igniter, plan),
+        else: igniter
     end
 
     defp backend(igniter, %{entities: []}), do: igniter
