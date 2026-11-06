@@ -252,6 +252,33 @@ artifacts left a choice:
   lane after its last review event failed or was returned; escaped
   defects attributed to a landing of a reviewed lane add to the misses.
 
+- **Thin weeks.** The figures that divide by or rank landings (USD per
+  accepted task, lead time median and p90, escaped per 10 landings)
+  print `N landings` and carry no value under 5 landings; `--write`
+  moves a target only when all four weeks have a value, so a thin week
+  never moves one.
+- **Several repositories.** Each checkout's figures are computed on its
+  own history and events; the total column sums landings, accepted
+  tasks, spend and defects and pools the lane lead times, then derives
+  the ratios from those sums. Targets are checked against the total.
+- **The tables** (lanes, waits, person items, reliability, review,
+  cost, escaped defects) print per checkout for the report's week.
+- **Flakes per 100 test runs** prints `n/a` until a test-run count is
+  recorded (`split-the-testing-capability`); `sessions unparsed` prints
+  `n/a` until the sessions reader counts what it skips.
+- **The data line** counts the week's rows: test rows, rows an
+  `exclude` names, and of the rest the share with a lane, the share
+  with `ctx` `inferred`, the imported ones and the `agent_usage` rows
+  without a price.
+- **`metrics_week`** holds the headline figures (week, landings,
+  accepted, defects, USD, unpriced and each metric's value, nil when
+  thin), not the tables: an event line is capped at 4096 bytes. Trends
+  are recomputed from the raw events, which compaction keeps for 180
+  days, well past the four weeks shown.
+- **`--targets PATH`** names another targets file; the default is
+  `ops/baselines/metrics.tsv` under the root. `--raise` sets the value
+  it is given for the named change, and refuses a metric with no row.
+
 ## Open Questions
 
 None.

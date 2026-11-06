@@ -40,7 +40,14 @@
 
 ## 3. The command and its targets
 
-- [ ] 3.1 Write `verification/FR-1134/S1` to `S4` first in `packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs` over fixture repositories the test builds; red on `main`. Then add `mix gatehouse.metrics`, the printer, `ops/baselines/metrics.tsv` handling with `--write` and `--raise`, `--repo` and the `metrics_week` event by design D6. Verify S1 to S4. Oracle: a command that exits 1 on a missed target fails S1; `--write` that takes the best week instead of the worst sets 40 and fails S2; a ratio printed for 3 landings fails S3.
+- [x] 3.1 Write `verification/FR-1134/S1` to `S4` first in `packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs` over fixture repositories the test builds; red on `main`. Then add `mix gatehouse.metrics`, the printer, `ops/baselines/metrics.tsv` handling with `--write` and `--raise`, `--repo` and the `metrics_week` event by design D6. Verify S1 to S4. Oracle: a command that exits 1 on a missed target fails S1; `--write` that takes the best week instead of the worst sets 40 and fails S2; a ratio printed for 3 landings fails S3.
+  Verify: `verification/FR-1134/S1` to `S4` pass over fixture repositories; red before `mix gatehouse.metrics` existed (no such task).
+  Fault-injection: packages/gatehouse_openspec/lib/mix/tasks/gatehouse.metrics.ex -- report/3 exited 1 when a line read MISSED
+  Caught-by: packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs:65 -- "a missed target does not fail"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/targets.ex -- worst/2 took the best of four weeks for a lower-is-better metric (40)
+  Caught-by: packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs:86 -- "targets only tighten without a change"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/report.ex -- values/1 never marked a week thin, so 3 landings printed a ratio
+  Caught-by: packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs:106 -- "a thin week and the data line"
 - [ ] 3.2 Seed `ops/baselines/metrics.tsv` with the figures of the first full week after `record-agent-work-in-one-event-shape` lands, owner this change, and record them as MEASURED in `docs/agents/measurements.md` with the hand-measured baselines of this design.
   {no-behavior: data and a measurement}
 - [ ] 3.3 Add the weekly step to `lagrange-orchestrator`: run `mix gatehouse.metrics`, name each `MISSED` target in the plan with a lane or a person item, and raise the skill's version. Add the `--json` run to the nightly rung once `give-every-repository-one-gate-ladder-and-lane-worker` is on the base. Verify the skill's tests and `mix docs.rules`.

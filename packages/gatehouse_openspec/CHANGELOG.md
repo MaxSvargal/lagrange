@@ -52,6 +52,13 @@
   waited on, open person items and the oldest one's age, agent
   reliability per lane and per actor, and review quality as the
   confirmed share of disposed findings and the misses.
+- `mix gatehouse.metrics` prints the weekly report
+  (`verification/FR-1134`): north-star and guardrails against the
+  ratcheted targets in `ops/baselines/metrics.tsv`, four weeks of
+  trends, the tables, and a data-quality line; it exits 0 on a missed
+  target, reports several `--repo` checkouts with a total, and appends
+  a `metrics_week` event to each. `--write` only tightens a target;
+  `--raise` loosens one for a named change.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

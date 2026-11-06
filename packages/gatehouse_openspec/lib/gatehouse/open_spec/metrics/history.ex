@@ -83,7 +83,11 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
   @doc "Per change, active or archived: `blast_radius` and the `classes` of its tasks."
   @spec changes(Path.t()) :: %{String.t() => map()}
   def changes(root) do
-    dirs = Path.wildcard(Path.join(root, "openspec/changes/{*,archive/*}/.openspec.yaml"))
+    # Erlang's wildcard takes no `/` inside braces.
+    dirs =
+      Enum.flat_map(["*", "archive/*"], fn dir ->
+        Path.wildcard(Path.join([root, "openspec/changes", dir, ".openspec.yaml"]))
+      end)
 
     for meta <- dirs,
         dir = Path.dirname(meta),
