@@ -61,6 +61,34 @@ defmodule LagrangeHost.Edge do
     end)
   end
 
+  @doc """
+  `:ok`, or the refusal naming both, when the product registers an extension whose part writes
+  runtime routes and its release is not the product's name: the release writes under the
+  product's name, and the host reads the tenant's, the release, as the namespace.
+  """
+  @spec namespace(String.t(), String.t(), [module()], [Path.t()]) :: :ok | {:error, String.t()}
+  def namespace(release, release, _registered, _dirs), do: :ok
+
+  def namespace(release, name, registered, dirs) do
+    registered = Enum.map(registered, &inspect/1)
+
+    writer =
+      Enum.find_value(dirs, fn dir ->
+        case LagrangeHost.Playbook.manifest(dir) do
+          %{extension: ext, edge: %{runtime_routes: _}} -> if ext in registered, do: package(dir)
+          _other -> nil
+        end
+      end)
+
+    if writer,
+      do:
+        {:error,
+         "the release is #{release} and the product's name is #{name}; #{writer} writes " <>
+           "runtime routes under the product's name, which the host reads as the tenant's, " <>
+           "so name the release #{name} in ops/host.exs or the product #{release}"},
+      else: :ok
+  end
+
   @doc "The package a roles directory belongs to, `<package>/priv/ansible/roles`."
   @spec package(Path.t()) :: String.t()
   def package(dir), do: Path.basename(Path.expand("../../..", dir))

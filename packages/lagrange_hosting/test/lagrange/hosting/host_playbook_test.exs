@@ -1,7 +1,9 @@
 defmodule Lagrange.Hosting.HostPlaybookTest do
   @moduledoc "`deployment/FR-095`: a product's host playbook is derived from its extensions."
-  # Sync: cwd -- the `--check` run reads the product from the working directory
+  # Sync: cwd, app_env -- the task reads the product from the working directory and app env
   use ExUnit.Case, async: false
+
+  import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias LagrangeHost.Playbook
 
@@ -25,8 +27,8 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     "runtime" => ~w(runtime sandbox_prewarm browser)
   }
 
-  defp product(root, own) do
-    put(root, "ops/host.exs", inspect(%{release: "demo"}))
+  defp product(root, own, release \\ "demo") do
+    put(root, "ops/host.exs", inspect(%{release: release}))
     if own, do: put(root, "ops/ansible/roles/roles.exs", inspect(%{roles: own}))
     LagrangeHost.load(root)
   end
@@ -253,6 +255,51 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
       assert error.message =~ "site.yml"
       refute error.message =~ "extensions.yml"
+    end
+  end
+
+  defmodule Writer do
+    @moduledoc false
+    use Lagrange.Product, otp_app: :demo
+
+    identity do
+      name("Demo Shop")
+      currency(:usd)
+    end
+
+    extensions do
+      extension(Lagrange.Hosting.Extension)
+    end
+  end
+
+  describe "deployment/FR-237/S1" do
+    @describetag scenario: "deployment/FR-237/S1"
+
+    @tag subject: "deployment/FR-237/S1"
+    test "a release whose name is not the product's writes nothing, naming both", %{
+      tmp_dir: root
+    } do
+      with_config(:lagrange_kernel, product: Writer)
+      dir = Playbook.dir(product(root, nil, "demo"), root)
+
+      playbook = fn ->
+        Mix.Task.reenable("lagrange.host.playbook")
+        File.cd!(root, fn -> Mix.Tasks.Lagrange.Host.Playbook.run([]) end)
+      end
+
+      error = assert_raise Mix.Error, playbook
+
+      assert error.message ==
+               "lagrange.host.playbook writes nothing: the release is demo and the product's " <>
+                 "name is demoshop; lagrange_hosting writes runtime routes under the product's " <>
+                 "name, which the host reads as the tenant's, so name the release demoshop in " <>
+                 "ops/host.exs or the product demo"
+
+      refute File.exists?(Path.join(dir, "site.yml"))
+
+      product(root, nil, "demoshop")
+      playbook.()
+      assert File.exists?(Path.join(dir, "site.yml"))
     end
   end
 end
