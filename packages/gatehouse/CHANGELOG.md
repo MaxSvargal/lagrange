@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.SuiteChecks.failures/1` reads a failed property and a
+  failed doctest as it reads a failed test, so a seed whose only failure is
+  a property fails `package_repeat`, and `mix gatehouse.flake` names it.
 - `Gatehouse.Tests.Repeat.packages/4` and `product/3` diff against the
   gate's base (`:base`, else `Gatehouse.Base.ref/1`) from where HEAD left
   it, not against `origin/main`. `:deadline` (30 minutes by default)

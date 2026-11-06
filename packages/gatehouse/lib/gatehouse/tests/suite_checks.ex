@@ -517,11 +517,14 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def ran?(out),
     do: Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out)
 
+  # A failed property or doctest is a failure as a failed test is: ExUnit
+  # heads each with its kind, `property` or `doctest`, where a test has `test`.
   @doc false
   @spec failures(String.t()) :: [%{test: String.t(), file: String.t(), detail: String.t()}]
   def failures(out) do
-    for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
-        [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
+    for block <- Regex.split(~r/^(?=\s+\d+\) (test|property|doctest) )/m, out),
+        [_, name, file] <-
+          [Regex.run(~r/\A\s+\d+\) ((?:test|property|doctest) .+ \(.+\))\n\s+(\S+?):\d+/, block)],
         do: %{test: name, file: file, detail: detail(block)}
   end
 

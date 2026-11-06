@@ -211,6 +211,38 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
     end
   end
 
+  @tag subject: "Gatehouse.Tests.SuiteChecks.failures/1"
+  test "a failed property and a failed doctest are read as failures, as a failed test is" do
+    out = """
+    Running ExUnit with seed: 858343, max_cases: 28
+
+      1) property every id is indexed (A.IndexTest)
+         test/a/index_test.exs:102
+         ** (ExUnitProperties.Error) failed with generated values (after 3 successful runs):
+         got: ** (File.Error) could not make directory "tmp/run9": no space left on device
+
+      2) doctest A.Index.rows/1 (1) (A.IndexTest)
+         test/a/index_test.exs:4
+         Doctest failed
+
+      3) test a row per id (A.IndexTest)
+         test/a/index_test.exs:20
+         Assertion with == failed
+
+    Finished in 0.1 seconds (0.1s async, 0.00s sync)
+    1 property, 1 doctest, 1 test, 3 failures
+    """
+
+    assert [property, doctest, test] = SuiteChecks.failures(out)
+
+    assert %{test: "property every id is indexed (A.IndexTest)", file: "test/a/index_test.exs"} =
+             property
+
+    assert property.detail =~ "no space left on device"
+    assert doctest.test == "doctest A.Index.rows/1 (1) (A.IndexTest)"
+    assert test.test == "test a row per id (A.IndexTest)"
+  end
+
   @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"
   test "a test.ceiling row no check reads is stale", %{tmp_dir: dir} do
     put(dir, "test.ceiling", "lines 10\nhygiene_sleep 0\nretired 3\n")
