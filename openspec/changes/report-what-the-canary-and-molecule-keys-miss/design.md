@@ -88,5 +88,5 @@ its report, then the measurement. No consumer is touched.
 
 ## Open Questions
 
-None blocking. The proposal's Q1 to Q3 carry recommended defaults,
-pending the orchestrator, and the tasks follow them.
+None open. The proposal's Q1 to Q3 are decided by the orchestrator on
+2026-11-06, and the tasks follow them.

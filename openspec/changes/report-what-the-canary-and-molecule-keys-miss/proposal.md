@@ -69,20 +69,20 @@ modification of its text or an SCR against it.
 
 ## Risks and decided questions
 
-- **Q1. What N and what period for the full run?** Recommended,
-  pending the orchestrator: every 10th landing or 24 hours, whichever
+- **Q1. What N and what period for the full run?** Decided by the
+  orchestrator, 2026-11-06: every 10th landing or 24 hours, whichever
   first. The day bound governs on a quiet day and the count on a busy
   one, so at most a day's or ten landings' changes pass between full
-  checks, whichever is less. The full run's length
-  is not measured; task 1.3 measures it and sets N so a busy day's full
-  runs stay under one hour of heavy-run time.
+  checks, whichever is less. The full run's length is not measured; task
+  1.3 measures it and sets N so a busy day's full runs stay under one
+  hour of heavy-run time.
 - **Q2. Should the absent canary write the canary's own ledger row?**
-  Recommended, pending the orchestrator: no. Only the gate's `canary`
+  Decided by the orchestrator, 2026-11-06: no. Only the gate's `canary`
   step row says `warned`, so a canary started later by the offered
   command still writes the head's row and the next gate prints the real
   result.
-- **Q3. Which head is "landed"?** Recommended, pending the
-  orchestrator: the newest push record whose head
+- **Q3. Which head is "landed"?** Decided by the orchestrator,
+  2026-11-06: the newest push record whose head
   `refs/remotes/origin/main` contains, so a push that never landed is
   never reported as missing a canary.
 - Risk: a flaky Molecule scenario reads as a contradicted pass. Removing

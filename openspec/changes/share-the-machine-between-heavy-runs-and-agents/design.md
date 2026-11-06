@@ -220,6 +220,6 @@ older waiter retries outside the queue meanwhile.
 
 ## Open Questions
 
-None blocking. The proposal's Q1 to Q3 are decided; Q4 to Q6 carry
-the recommended defaults this design takes (D2 to D4), pending the
-orchestrator, and the tasks follow them.
+None open. The proposal's Q1 to Q6 are decided by the orchestrator on
+2026-11-06 as it records them; D2 to D4 take Q4 to Q6's answers, and
+the tasks follow them.

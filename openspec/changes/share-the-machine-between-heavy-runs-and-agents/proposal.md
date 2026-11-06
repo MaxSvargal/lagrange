@@ -118,21 +118,21 @@ the caller waits forever.
   (orchestrator, 2026-11-06): yes, unchanged. The lock stays port 47047,
   so an older gatehouse's holder is the holder; an older waiter retries
   outside the queue and may overtake it, which is today's behaviour.
-- **Q4. A reserved light share, or a bounded wait?** Recommended,
-  pending the orchestrator: both halves of the second, one reserved
-  slot used only after a 10-minute wait. A quarter of the slots would
-  idle a quarter of the machine through every heavy run; a reserved
-  slot with no wait gives back what Decision 8 gained; a wait with no
-  reserved slot would overload a machine whose every slot is held.
-  Design D3 has the reasoning; task 1.5 checks the 10 minutes against a
-  measured prepush.
-- **Q5. Total or available memory for the cap?** Recommended,
-  pending the orchestrator: total, so every runner computes the same
-  cap at once; the live free-memory check of `testing/FR-901` still
-  gates each start.
-- **Q6. What does a lock port that cannot be bound do?** Recommended,
-  pending the orchestrator: exit 1 at once with the port and the
-  reason, both for a refused bind and for a foreign listener; never run
+- **Q4. A reserved light share, or a bounded wait?** Decided by the
+  orchestrator, 2026-11-06: both halves of the second, one reserved slot
+  used only after a 10-minute wait. A quarter of the slots would idle a
+  quarter of the machine through every heavy run; a reserved slot with
+  no wait gives back what Decision 8 gained; a wait with no reserved
+  slot would overload a machine whose every slot is held. Design D3 has
+  the reasoning; task 1.5 checks the 10 minutes against a measured
+  prepush.
+- **Q5. Total or available memory for the cap?** Decided by the
+  orchestrator, 2026-11-06: total, so every runner computes the same cap
+  at once; the live free-memory check of `testing/FR-901` still gates
+  each start.
+- **Q6. What does a lock port that cannot be bound do?** Decided by the
+  orchestrator, 2026-11-06: exit 1 at once with the port and the reason,
+  both for a refused bind and for a foreign listener; never run
   unguarded, never wait without end.
 - Risk: pid reuse makes a dead waiter look alive. An entry holds the pid
   and its start time, and both must match.
@@ -159,8 +159,8 @@ None.
 - `packages/gatehouse`: `Gatehouse.HeavyRun` (the queue and its classes,
   over the `yield/1` that `speed-up-the-dev-loop` adds), the bounded
   wait and the bind errors, the machine cap's memory term, Docker slots
-  and light slot, `mix gatehouse.heavy` (`--status`, `--class`), a new `Gatehouse.Admit` and
-  `mix gatehouse.admit`.
+  and light slot, `mix gatehouse.heavy` (`--status`, `--class`), a new
+  `Gatehouse.Admit` and `mix gatehouse.admit`.
 - `packages/gatehouse_openspec`: a new `Gatehouse.OpenSpec.Batches`
   holding the write-set rule moved from `Lagrange.Loop.Batch` and
   `Lagrange.Loop.Tasks`, and `mix gatehouse.openspec.batches`.
