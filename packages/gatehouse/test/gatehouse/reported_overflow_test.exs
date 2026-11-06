@@ -1,108 +1,67 @@
+# protects: testing/FR-059/S1 S2 S7 - a test tree's counts over their rows are reported to the diff that touched the tree
 defmodule Gatehouse.ReportedOverflowTest do
-  @moduledoc """
-  `testing/FR-059`: a ceiling or baseline overflow is printed as a finding,
-  ends its step `warned` and leaves the gate passing.
-  """
-  use ExUnit.Case, async: false
-  # Sync: node_global -- the graph task finds `.gatehouse.exs` from the working directory.
+  use ExUnit.Case, async: true
 
-  # protects: testing/FR-059 -- an overflow shows in the summary and never blocks the gate
-
-  alias Gatehouse.{Gates, Step}
-  alias Gatehouse.Tests.{Speed, SuiteChecks}
+  alias Gatehouse.{GitFixture, Touched}
+  alias Gatehouse.Tests.SuiteChecks
 
   @moduletag :tmp_dir
 
-  defmodule Edges do
-    @moduledoc false
-    @behaviour Gatehouse.Graph.Source
+  defp tree!(dir) do
+    GitFixture.repo!(dir, %{
+      "packages/p/test/a_test.exs" => """
+      defmodule ATest do
+        # Sync: compiles_modules
+        use ExUnit.Case, async: false
+        test "a", do: assert(true)
+      end
+      """,
+      "packages/p/test.ceiling" => "lines 1\nsync 0\n"
+    })
 
-    @impl true
-    def edges(root, _graph), do: root |> Path.join("edges.exs") |> Code.eval_file() |> elem(0)
+    GitFixture.git!(dir, ["checkout", "-q", "-b", "lane"])
   end
 
-  defp gate(step) do
-    [result] = Gates.run([step])
-    {result, Gates.report("precommit", [result])}
-  end
+  defp ceilings(dir) do
+    touched = Touched.files(dir)
 
-  defp tree(dir, ceiling) do
-    File.mkdir_p!(Path.join(dir, "test"))
+    found =
+      SuiteChecks.report(Path.join(dir, "packages/p"), Touched.under?(touched, ["packages/p"]))
 
-    File.write!(Path.join(dir, "test/shop_test.exs"), """
-    defmodule ShopTest do
-      use ExUnit.Case, async: true
-
-      @tag subject: "shop/a-basket-holds-a-line"
-      test "a basket holds a line", do: assert(true)
-    end
-    """)
-
-    File.write!(Path.join(dir, "test.ceiling"), ceiling)
-  end
-
-  defp suite_step(name, findings) do
-    %Step{
-      name: name,
-      run: fn _argv ->
-        {hard, reported} = SuiteChecks.split(findings)
-        if hard != [], do: Mix.raise(Enum.map_join(hard, "\n", & &1.detail))
-        Gates.reported(Enum.map(reported, & &1.detail))
-      end,
-      fix: {:edit, "the row above"}
-    }
+    for {:ceiling, finding} <- found, do: finding
   end
 
   @tag scenario: "testing/FR-059/S1"
-  test "an app's counts over their rows are reported", %{tmp_dir: dir} do
-    tree(dir, "lines 1\nwall 10\n")
+  test "a tree's counts over their rows are each reported, never failing", %{tmp_dir: dir} do
+    tree!(dir)
+    GitFixture.put!(dir, "packages/p/test/b_test.exs", "defmodule BTest, do: nil\n")
+    GitFixture.commit!(dir, "tests")
 
-    findings =
-      for({:ceiling, finding} <- SuiteChecks.report(dir), do: finding) ++
-        Speed.speed([%{file: "test/shop_test.exs", ms: 3_000, slow: nil}],
-          budget_s: 10,
-          wall_s: 3
-        )
+    findings = ceilings(dir)
+    assert {[], reported} = SuiteChecks.split(findings)
 
-    assert {%{status: :warned, message: message}, {:warned, "product_tests"}} =
-             gate(suite_step("product_tests", findings))
+    assert Enum.map(reported, & &1.detail) == [
+             "p: lines 6 > 1 in p/test.ceiling",
+             "p: sync 1 > 0 in p/test.ceiling"
+           ]
 
-    assert message =~ ~r/lines \d+ > 1 in/
-    assert message =~ "test/shop_test.exs took 3.0 s with no `slow:` reason"
+    assert {:warned, _} = Gatehouse.Gates.reported(Enum.map(reported, & &1.detail))
   end
 
   @tag scenario: "testing/FR-059/S2"
-  test "a package's counts over their rows are reported", %{tmp_dir: dir} do
-    tree(dir, "lines 1\n")
-    findings = for {_check, finding} <- SuiteChecks.report(dir), do: finding
+  test "a package's lines over its row are reported", %{tmp_dir: dir} do
+    tree!(dir)
+    GitFixture.put!(dir, "packages/p/lib/p.ex", "defmodule P, do: nil\n")
 
-    assert [%{report: true}] = findings
-
-    assert {%{status: :warned, message: message}, {:warned, "package_tests"}} =
-             gate(suite_step("package_tests", findings))
-
-    assert message =~ ~r/lines \d+ > 1 in/
+    assert [%{report: true, detail: "p: lines 5 > 1 in p/test.ceiling"} | _] = ceilings(dir)
   end
 
-  @tag scenario: "testing/FR-059/S4"
-  test "a domain edge over its baseline is reported", %{tmp_dir: dir} do
-    File.write!(Path.join(dir, "contexts.exs"), inspect([{"Sales", []}, {"Catalog", []}]))
-    File.write!(Path.join(dir, "edges.exs"), inspect([{"Sales", "Catalog", 3}]))
-    File.write!(Path.join(dir, "graph.baseline"), "Sales\tCatalog\t1\n")
+  @tag scenario: "testing/FR-059/S7"
+  test "someone else's overrun is not this diff's finding", %{tmp_dir: dir} do
+    tree!(dir)
+    GitFixture.put!(dir, "packages/q/lib/q.ex", "defmodule Q, do: nil\n")
+    GitFixture.commit!(dir, "q")
 
-    File.write!(
-      Path.join(dir, ".gatehouse.exs"),
-      inspect(
-        gates: [],
-        graph: [contexts: "contexts.exs", baseline: "graph.baseline", sources: [Edges]]
-      )
-    )
-
-    step = %{Gatehouse.Steps.step(:graph) | needs: []}
-
-    assert {%{status: :warned, message: message}, {:warned, "graph"}} =
-             File.cd!(dir, fn -> gate(step) end)
-
-    assert message =~ "Sales to Catalog carries 3, the baseline 1"
+    assert ceilings(dir) == []
   end
 end

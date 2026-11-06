@@ -22,7 +22,8 @@ defmodule Gatehouse.Bookkeeping do
   A data row may end in `# change: <id>`, naming the change that wrote it,
   and a debt row in `# owner: <handle or change id> until: <date>`
   (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
-  wins: each file's `owner:`, and `debt: true`, a `headroom:` (a count) or `ratchet: :down` (`testing/FR-930`). The merge
+  wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
+  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). The merge
   driver runs under plain `elixir`, so the section is read from the file
   without validating the rest of it.
   """
@@ -55,6 +56,7 @@ defmodule Gatehouse.Bookkeeping do
           hints: map(),
           ratchets: [{Regex.t(), [String.t()], keyword()}]
         }
+  @type band :: {non_neg_integer(), non_neg_integer()}
   @type row :: %{
           key: String.t(),
           values: [String.t()],
@@ -267,17 +269,46 @@ defmodule Gatehouse.Bookkeeping do
       else: {body, []}
   end
 
-  # The line of `row`, a row of `kind`, with its count lowered to `measure`
-  # plus `headroom` when that is below it, and never raised; every other
-  # byte, its owner and date among them, kept (`testing/FR-930`).
+  @doc """
+  The band of a `ratchets:` entry's options (`verification/FR-1090`):
+  `band: {pct, floor}` as given, `headroom: n` as `{0, n}`, and
+  `ratchet: :down` or no entry as `{0, 0}`.
+  """
+  @spec band(keyword() | nil) :: band()
+  def band(nil), do: {0, 0}
+
+  def band(options) do
+    cond do
+      match?({_, _}, options[:band]) -> options[:band]
+      is_integer(options[:headroom]) -> {0, options[:headroom]}
+      true -> {0, 0}
+    end
+  end
+
+  # The width of `band` at `measure`: its percentage of the measure,
+  # rounded up, or its floor, whichever is larger.
   @doc false
-  @spec lower_line(kind(), row(), number(), non_neg_integer()) :: String.t()
-  def lower_line(kind, %{values: values, line: line}, measure, headroom \\ 0) do
-    target = measure + headroom
+  @spec band_width(band() | non_neg_integer(), number()) :: number()
+  def band_width(floor, measure) when is_integer(floor), do: band_width({0, floor}, measure)
+
+  def band_width({pct, floor}, measure) when is_integer(measure),
+    do: max(div(pct * measure + 99, 100), floor)
+
+  def band_width({pct, floor}, measure), do: max(Float.ceil(pct * measure / 100, 2), floor)
+
+  # The line of `row`, a row of `kind`, with its count lowered to `measure`
+  # plus one band when the row exceeds the measure by more than two bands,
+  # and never raised; every other byte, its owner and date among them, kept
+  # (`testing/FR-930`, `verification/FR-1090`). `band` is a `{pct, floor}`
+  # or a headroom count, read as `{0, count}`.
+  @doc false
+  @spec lower_line(kind(), row(), number(), band() | non_neg_integer()) :: String.t()
+  def lower_line(kind, %{values: values, line: line}, measure, band \\ 0) do
+    width = band_width(band, measure)
 
     case values |> List.first("") |> integer_or_number() do
-      count when is_number(count) and target < count ->
-        put_count(kind, line, target)
+      count when is_number(count) and count - measure > 2 * width ->
+        put_count(kind, line, measure + width)
 
       _ ->
         line

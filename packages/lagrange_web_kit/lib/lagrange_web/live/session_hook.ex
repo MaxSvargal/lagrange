@@ -16,7 +16,7 @@ defmodule LagrangeWeb.Live.SessionHook do
   Runs after `LagrangeWeb.Live.ScopeHook`, on the connected mount only: the
   dead render's request already passed `LagrangeWeb.Plugs.BindOrganization`.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Hooks"
   import Phoenix.LiveView, only: [attach_hook: 4, connected?: 1, put_private: 3, redirect: 2]
 
   alias Lagrange.Accounts.BoundSessions

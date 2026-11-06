@@ -81,8 +81,8 @@
   contexts the change's `tasks.md` and proposal Impact name, the rule
   paragraphs of the docs whose front matter `paths:` hold their files, and
   the gate verdict format (`Gatehouse.Brief.Change.text/2`).
-- `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
-  and dead-function updates as one commit per step on a new local branch
+- `mix lagrange.maintain` proposes ratchet, in-range dependency and
+  dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
   `--json` prints the summary. Gatehouse ships no schedule: the product picks
   when to run it (a local scheduled task, a cloud routine or a CI job) and
@@ -98,8 +98,9 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
-- `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
-  package's `mix.exs` description or a context's `@moduledoc`, not the row.
+- `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
+  gate tables, generated on demand and never committed; edit a package's
+  `mix.exs` description or a context's `@moduledoc`, not a row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix
   deps.audit` (add `mix_audit`), and fails on a finding `deps.accepted` does
   not name. Clear an advisory with an in-range `mix deps.update`; accept one

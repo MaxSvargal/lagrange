@@ -3,15 +3,20 @@ defmodule Gatehouse.DocRules do
   Every rule paragraph in the agent docs ends with `(check: <ref>)` or
   `(unenforced)`, and each `<ref>` resolves to a gate step, a name under
   `known:` or a tracked file (`verification/FR-048`). The `(unenforced)`
-  count against its ceiling, the rule count against its record and a doc
-  over its byte row are reported, never failed (`testing/FR-059`); a byte
-  row naming no doc fails (`testing/FR-303`). A rule paragraph is a
-  paragraph or list item outside code fences, tables and generated regions
-  whose text says must, never, always, do not or SHALL.
+  count against its ceiling and a doc over its byte row are reported to
+  the diff that touched them, never failed (`testing/FR-059`), except a
+  hot doc's (`Gatehouse.DocRules.Limits`); a byte row naming no doc fails
+  (`testing/FR-303`), and so does a committed `gates:start` or
+  `codemap:start` marker, since those tables are printed by `mix
+  gatehouse.brief`, not committed (`testing/FR-1039`). A rule paragraph is
+  a paragraph or list item outside code fences, tables and generated
+  regions whose text says must, never, always, do not or SHALL.
 
   The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
-  `count:`, `bytes:` and `unenforced:` (the files holding the rule count,
-  the byte ceilings and the `(unenforced)` ceiling; each optional),
+  `bytes:` and `unenforced:` (the files holding the byte rows and the
+  `(unenforced)` ceiling; each optional; `count:` is accepted and read by
+  nothing), `hot:` and `cold:` (globs of the docs whose overrun fails a
+  touching diff, and of the docs with no byte row),
   `known:` (refs that count as checks beside the gate steps) and
   `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
   regex `pattern` fails, naming the file and line), `rule_words:` (the
@@ -22,13 +27,16 @@ defmodule Gatehouse.DocRules do
   paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
   """
 
-  alias Gatehouse.{Bookkeeping, Config}
+  alias Gatehouse.{Bookkeeping, Config, Touched}
+  alias Gatehouse.DocRules.Limits
 
   @settings [
     paths: ["AGENTS.md", "CLAUDE.md"],
     count: nil,
     bytes: nil,
     unenforced: nil,
+    hot: [],
+    cold: [],
     known: [],
     forbidden: [],
     rule_words: nil,
@@ -39,6 +47,7 @@ defmodule Gatehouse.DocRules do
   @item ~r/\A\s*(?:[-*+]|\d+\.)\s/
   @region_start ~r/\A\s*<!-- (?:gates|ash-derived):start/
   @region_end ~r/\A\s*<!-- (?:gates|ash-derived):end/
+  @generated ~r/<!-- (gates|codemap):start -->/
 
   @type block :: %{line: pos_integer(), last: pos_integer(), text: String.t()}
   @type problem ::
@@ -231,52 +240,22 @@ defmodule Gatehouse.DocRules do
       else: text
   end
 
-  @doc "The number of rule blocks in `docs`."
-  @spec rule_count([{String.t(), String.t()}]) :: non_neg_integer()
-  def rule_count(docs), do: rule_count(docs, @rule)
-
   defp rule_count(docs, pattern),
     do: docs |> Enum.map(fn {_, text} -> length(rules(text, pattern)) end) |> Enum.sum()
 
-  @doc """
-  The lines naming a rule count other than `recorded`.
-  """
-  @spec guard([{String.t(), String.t()}], non_neg_integer(), String.t()) :: [String.t()]
-  def guard(docs, recorded, path \\ "the count"),
-    do: count_lines(rule_count(docs), recorded, path)
-
-  defp count_lines(counted, recorded, path) do
-    if counted == recorded,
-      do: [],
-      else: [
-        "#{counted} rules counted, #{recorded} recorded in #{path}: restore the rule, or set the count to #{counted} in the same commit when the change means it"
-      ]
-  end
-
-  @doc """
-  The lines naming each doc with no row in `ceilings` (`%{path => bytes}`)
-  and each larger than its row. They are reported and never fail a gate.
-  """
-  @spec byte_notes([{String.t(), String.t()}], %{String.t() => non_neg_integer()}, String.t()) ::
-          [String.t()]
-  def byte_notes(docs, ceilings, file \\ "the byte ceiling") do
+  # The lines naming each committed generated-table marker in `docs`; the
+  # tables are printed by `mix gatehouse.brief --gates` and `--codemap`
+  # (`testing/FR-1039`).
+  @doc false
+  @spec markers([{String.t(), String.t()}]) :: [String.t()]
+  def markers(docs) do
     for {path, text} <- docs,
-        size = byte_size(text),
-        line = byte_note(path, size, Map.get(ceilings, path), file),
-        line != nil,
-        do: line
+        {line, n} <- text |> String.split("\n") |> Enum.with_index(1),
+        [_, name] <- [Regex.run(@generated, line)],
+        do:
+          "#{path}:#{n}: holds the generated `#{name}:start` marker; the table is not committed, " <>
+            "`mix gatehouse.brief --#{if name == "gates", do: "gates", else: "codemap"}` prints it"
   end
-
-  defp byte_note(path, size, nil, file),
-    do: "#{path}: #{size} bytes and no row in #{file}"
-
-  defp byte_note(path, size, ceiling, file) when size > ceiling,
-    do: "#{path}: #{size} bytes, over its row of #{ceiling} in #{file}"
-
-  defp byte_note(_path, _size, _ceiling, _file), do: nil
-
-  @doc "The number `text` holds, as `read_ceiling/1` reads it."
-  def read_count(text), do: read_ceiling(text)
 
   @doc "The rows of a bytes ceiling as `%{path => bytes}`."
   @spec read_bytes(String.t()) :: %{String.t() => non_neg_integer()}
@@ -287,32 +266,20 @@ defmodule Gatehouse.DocRules do
   end
 
   @doc """
-  `text` with each row lowered to its file's size in `sizes` and the rows
-  of files not in `sizes` dropped; a row is never raised and never added.
+  `text` with each row more than two `band`s above its file's size in
+  `sizes` (a glob row: the sum of the files it matches) lowered to the size
+  plus one band, and the rows measuring no file of `sizes` dropped; a row
+  is never raised and never added (`verification/FR-1090`).
   """
-  @spec lower_bytes(String.t(), %{String.t() => non_neg_integer()}) :: String.t()
-  def lower_bytes(text, sizes) do
-    text
-    |> String.split("\n")
-    |> Enum.flat_map(fn line ->
-      with [word | _] <- String.split(line),
-           false <- String.starts_with?(word, "#"),
-           row = Bookkeeping.row(:bytes, line),
-           {:ok, size} <- Map.fetch(sizes, row.key) do
-        [Bookkeeping.lower_line(:bytes, row, size)]
-      else
-        :error -> []
-        _ -> [line]
-      end
-    end)
-    |> Enum.join("\n")
-  end
+  @spec lower_bytes(String.t(), %{String.t() => non_neg_integer()}, Bookkeeping.band() | 0) ::
+          String.t()
+  def lower_bytes(text, sizes, band \\ 0), do: Limits.lower(text, sizes, band)
 
   @doc """
   `mix gatehouse.doc_rules`: checks the docs against the gate steps, the
-  tracked files, the rule count and the byte ceilings. `--write` lowers the
-  `(unenforced)` ceiling to the count and each byte row to its file's size;
-  it never raises either.
+  tracked files and the byte rows, and refuses a committed generated
+  table. `--write` lowers the `(unenforced)` ceiling to the count and each
+  byte row past two bands of its kind; it never raises either.
   """
   def main(argv, root \\ Config.root()) do
     settings = settings(root)
@@ -321,30 +288,30 @@ defmodule Gatehouse.DocRules do
     pattern = rule_pattern(settings[:rule_words])
     {problems, count} = findings(docs, known?, pattern)
     file = fn key -> settings[key] && Path.join(root, settings[key]) end
+    warm = Limits.warm(docs, settings[:cold])
+    touched = Touched.files(root)
 
-    if "--write" in argv, do: lower(docs, count, file.(:unenforced), file.(:bytes))
+    if "--write" in argv,
+      do: lower(warm, count, file.(:unenforced), file.(:bytes), band(settings[:bytes], root))
 
     ceiling = if unenforced = file.(:unenforced), do: unenforced |> File.read!() |> read_ceiling()
-    recorded = if count_file = file.(:count), do: count_file |> File.read!() |> read_count()
+
+    limits = limits(warm, file.(:bytes), settings, touched)
 
     notes =
-      if(file.(:bytes),
-        do: byte_notes(docs, file.(:bytes) |> File.read!() |> read_bytes(), settings[:bytes]),
-        else: []
-      ) ++
-        if(recorded,
-          do: count_lines(rule_count(docs, pattern), recorded, settings[:count]),
-          else: []
-        ) ++
-        ceiling_notes(count, ceiling, settings[:unenforced]) ++ read_none(docs, pattern)
+      limits.notes ++
+        unenforced_notes(docs, touched, count, ceiling, settings) ++ read_none(docs, pattern)
 
     for note <- notes, do: Mix.shell().info([:yellow, "reported: doc_rules: #{note}"])
 
-    case forbid(problem_lines(problems), forbidden(root) ++ stale_bytes(docs, file.(:bytes))) do
+    refused =
+      forbidden(root) ++ stale_bytes(warm, file.(:bytes)) ++ markers(docs) ++ limits.failures
+
+    case forbid(problem_lines(problems), refused) do
       :ok ->
         Mix.shell().info(
-          "doc_rules: every rule names its check; #{recorded || rule_count(docs, pattern)} rules, " <>
-            "#{count} unenforced" <> if(ceiling, do: " (ceiling #{ceiling})", else: "")
+          "doc_rules: every rule names its check; #{count} unenforced" <>
+            if(ceiling, do: " (ceiling #{ceiling})", else: "")
         )
 
         Gatehouse.Gates.reported(notes)
@@ -353,10 +320,30 @@ defmodule Gatehouse.DocRules do
         Mix.raise("""
         doc_rules:
         #{Enum.map_join(lines, "\n", &"  #{&1}")}
-        Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`
+        Fix: end each rule above with `(check: <gate step or tracked path>)` or `(unenforced)`; for any other line, do what it says
         """)
     end
   end
+
+  defp band(nil, _root), do: 0
+
+  defp band(bytes, root),
+    do: Bookkeeping.band(Bookkeeping.ratchet(bytes, Bookkeeping.settings(root)))
+
+  defp unenforced_notes(docs, touched, count, ceiling, settings) do
+    if Touched.any?(touched, Enum.map(docs, &elem(&1, 0))),
+      do: ceiling_notes(count, ceiling, settings[:unenforced]),
+      else: []
+  end
+
+  defp limits(_warm, nil, _settings, _touched), do: %{notes: [], failures: []}
+
+  defp limits(warm, bytes, settings, touched),
+    do:
+      Limits.check(warm, bytes |> File.read!() |> read_bytes(), settings[:bytes],
+        touched: touched,
+        hot: settings[:hot]
+      )
 
   defp read_none(docs, pattern) do
     if rule_count(docs, pattern) == 0,
@@ -364,20 +351,20 @@ defmodule Gatehouse.DocRules do
       else: []
   end
 
-  defp lower(docs, count, unenforced, bytes) do
+  defp lower(docs, count, unenforced, bytes, band) do
     if unenforced, do: File.write!(unenforced, lower_ceiling(File.read!(unenforced), count))
 
     if bytes do
       sizes = Map.new(docs, fn {path, text} -> {path, byte_size(text)} end)
-      File.write!(bytes, lower_bytes(File.read!(bytes), sizes))
+      File.write!(bytes, lower_bytes(File.read!(bytes), sizes, band))
     end
   end
 
   defp stale_bytes(_docs, nil), do: []
 
   defp stale_bytes(docs, path) do
-    held = MapSet.new(docs, &elem(&1, 0))
-    {rows, _text} = Gatehouse.Bookkeeping.stale(:bytes, File.read!(path), held)
+    paths = Enum.map(docs, &elem(&1, 0))
+    {rows, _text} = Bookkeeping.stale(:bytes, File.read!(path), &Limits.held?(&1, paths))
 
     for row <- rows,
         do:
@@ -420,9 +407,6 @@ defmodule Gatehouse.DocRules do
 
   @doc "The `(unenforced)` ceiling of the project at `root`."
   def ceiling(root \\ Config.root()), do: root |> read_file(:unenforced) |> read_ceiling()
-
-  @doc "The rule count the project at `root` records."
-  def recorded_count(root \\ Config.root()), do: root |> read_file(:count) |> read_count()
 
   @doc "The byte ceilings of the project at `root`."
   def byte_ceilings(root \\ Config.root()), do: root |> read_file(:bytes) |> read_bytes()

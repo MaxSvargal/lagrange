@@ -20,6 +20,7 @@
   Adoption: the other 689 citations need their requirements adopted under the same ids; design D7 lists them by axonn spec for a draft outside this change.
 - [ ] 2.3 Pay down `sandbox` (119), `routing` (107) and `studio` (96, with `studio-design`) by design D3, one namespace per session. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2.
   Deferred: paused by the orchestrator; the studio and studio-design ids move when split-the-core-from-the-agent-studio lands (studio-design is already 0 after 2.1).
+  Blocked: rechecked 2026-11-06 (design D10). `routing` (18) and `sandbox` (119) cite ids of `lagrange_hosting` modules that `specify-the-core-before-more-tooling` lists in `residue/hosting.md`; no living `hosting` or `hosting-routing` requirement states their lines, so each waits for its residue group's change. `studio` (47) waits for `split-the-core-from-the-agent-studio`, still open.
 - [ ] 2.4 Pay down `deployment` (41), `design` (20), `shop` (9), `api` (8), `assets` (7), `agents-runs`, `kernel`, `testing`, `verification` and `platform` by design D3. Lower each row. Verify each row is 0 and `mix openspec.check` passes. Oracle: as in 2.2. Dropping a citation from a moduledoc that is the only place a behaviour is named loses it, so such a case is adopted instead.
   Rows: agents-runs 3 to 0 by naming its three ids `agents/FR-090`, `FR-091` and `FR-095` (agents 689 to 692); shop, kernel, verification and platform were already 0 after 2.1 (design D8).
   Deferred: deployment (40), design (15), api (8), assets (7) and testing (2) have no living requirement to re-cite to; they wait for the adoption drafts design D8 lists.
@@ -31,16 +32,20 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/actor_persister.ex -- `@resource` written as "Lagrange.Accounts.Users"
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/actor_persister_test.exs:17 -- "a member's stored reference reloads the user"
   After merging main: the new BoundSession resource added `Accounts -> BoundSession` (domain `resources`) and `BoundSession -> Checks.ProductAllows` (a `policies` check); both are recorded with the same comments, and the report again names no kernel row.
-- [ ] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
+- [x] 3.2 Cut or record web_kit's eleven new edges (`-> Shell.Router`, `-> LagrangeWeb`) by design D4. Verify that `mix gatehouse.compile_connected` reports no web_kit row. Oracle: as in 3.1.
   Deferred: paused by the orchestrator; the web_kit shell edges move when split-the-core-from-the-agent-studio lands.
   After merging main the report is 51 > 38: main added `Live.SessionHook <-> Shell.Hooks`, two edges more than the eleven this task names.
+  Cut: the ten edges a `facade:` alias in a moduledoc made (eight modules `-> Shell.Router`, `Shell.Router.Screens -> Shell.Router`, `Live.SessionHook -> Shell.Hooks`); the facade is now a string, which `Gatehouse.Graph.References.facades/1` reads as the same module (design D10). Kept with a comment naming the DSL: `ExportController` and `ExportHTML -> LagrangeWeb` (`use LagrangeWeb, :controller` and `:html`) and `Shell.Hooks -> Live.SessionHook` (the `@stages` attribute). Main's kernel edge `Accounts.User -> Accounts.Locale` (an Ash attribute type) is kept the same way. `mix gatehouse.compile_connected` reports neither web_kit nor kernel (2026-11-06).
+  Fault-injection: packages/gatehouse/lib/gatehouse/graph/references.ex -- a string `facade:` read as `nil`
+  Caught-by: packages/gatehouse/test/gatehouse/graph/references_facade_test.exs -- "a facade written as a string names the same module as one written as an alias"
 - [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
   Deferred: waits for split-flow archive (`split-the-flow-runtime-from-agent-words` is still open on main; `mix gatehouse.compile_connected` reports lagrange_engine 106 > 99).
 
 ## 4. Agent docs
 
-- [ ] 4.1 Bring `codemap.md`, `conventions.md`, `gates.md`, `testing-fixtures.md`, `testing-practices.md`, `testing.md`, `testing-evidence.md` and `testing-tiers.md` under their rows in `docs/agents/bytes.ceiling`. Cut restated rules and move long forms behind a pointer. Verify that `mix docs.rules` reports none of them. Oracle: raising a row with `--reset` empties the report without cutting a byte, so the rows must not rise in the diff.
+- [x] 4.1 Bring `codemap.md`, `conventions.md`, `gates.md`, `testing-fixtures.md`, `testing-practices.md`, `testing.md`, `testing-evidence.md` and `testing-tiers.md` under their rows in `docs/agents/bytes.ceiling`. Cut restated rules and move long forms behind a pointer. Verify that `mix docs.rules` reports none of them. Oracle: raising a row with `--reset` empties the report without cutting a byte, so the rows must not rise in the diff.
   Deferred: paused by the orchestrator; tighten-ratchets-and-produce-derived-files may take the codemap.md and gates.md tables out of git.
+  Done by `bring-the-agent-docs-under-their-ceilings` on main: `mix docs.rules` on 2026-11-06 reports no doc over its row, and no row rose. {no-behavior: doc text only; the check's own output is the evidence}
 
 ## 5. Gates
 

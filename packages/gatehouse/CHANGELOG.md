@@ -38,6 +38,29 @@
   with branches, repeats on one head and fix lines, and counts the
   harness's own refusals in session files by `priv/harness_refusals.tsv`
   (`verification/FR-1107`).
+- A ratchets entry may carry `band: {pct, floor}` (`headroom: n` reads as
+  `{0, n}`): a row lowers only when the measure falls more than two bands
+  below it, and then to measure plus one band (`verification/FR-1090`).
+- Doc rows may be globs, read as one pooled limit; a file two rows match
+  fails (`verification/FR-1091`). Docs matched by `cold:` are not
+  measured, and the rule count and `rules.count` are gone
+  (`verification/FR-056`). A doc matched by `hot:` over its row fails the
+  diff that touches it (`verification/FR-1094`).
+- A limit finding counts only when the diff touched a file its row
+  measures; a run with no base counts all (`verification/FR-1092`).
+  `mix gatehouse.limits` lists each ratchets entry with its band, and
+  every row over its limit with its size and owner.
+- The `bookkeeping.raises` step fails a limit row raised above its base
+  value without a `# change: <id>` tail (`verification/FR-1093`).
+- A hygiene count over its row is reported, not failed
+  (`testing/FR-053`).
+- The gate and codemap tables leave git: `mix gatehouse.brief --gates`
+  and `--codemap` print them and write `_build/docs/`, and a doc holding
+  a table marker fails `docs.rules` (`testing/FR-1039`,
+  `verification/FR-046`). `mix gatehouse.lower --commit` lowers every
+  row after a green run in a commit holding only ratchet files
+  (`testing/FR-1038`).
+
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

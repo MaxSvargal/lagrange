@@ -228,9 +228,12 @@ defmodule Ops.Gates.Runs do
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
+    touched = Gatehouse.Touched.files(@root)
+
     all =
       for dir <- dirs,
-          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir)),
+          touched? = Gatehouse.Touched.under?(touched, [dir]),
+          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir), touched?),
           do: {check, dir, finding}
 
     {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)

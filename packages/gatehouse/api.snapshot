@@ -294,6 +294,7 @@ fun Gatehouse.Tests.SuiteChecks.pool_line/1
 fun Gatehouse.Tests.SuiteChecks.repeat/2
 fun Gatehouse.Tests.SuiteChecks.repeat/3
 fun Gatehouse.Tests.SuiteChecks.report/1
+fun Gatehouse.Tests.SuiteChecks.report/2
 fun Gatehouse.Tests.SuiteChecks.reserved?/1
 fun Gatehouse.Tests.SuiteChecks.seeded_runs/2
 fun Gatehouse.Tests.SuiteChecks.seeded_runs/3

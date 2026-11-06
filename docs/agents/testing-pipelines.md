@@ -173,7 +173,7 @@ growth shows.
 
 **`untested`.** An action with no examples states why. The reasons are
 counted against the lint's `--ceiling` file; a ceiling falls freely and
-rises only by a committed edit.
+rises by `# change: <id>`.
 
 **The package lints** (`MIX_ENV=test`):
 

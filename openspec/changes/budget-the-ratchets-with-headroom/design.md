@@ -256,7 +256,7 @@ never a measure that is over today. One commit per repository.
 | `openspec/specs/bytes.ceiling` | 21 rows | removed by a person; cap 160000 in `.gatehouse.exs` |
 | `packages/*/test.ceiling` | exact | `lines` gains its band; sync, quarantine, polls, `hygiene_*` become violation counts |
 | `packages/*/complexity.ceiling` | exact | violation counts, rows unchanged |
-| `packages/*/options.ceiling`, `ops/baselines/memory.tsv`, `ops/role_options.ceiling`, `connection.ceiling` | exact | old row plus band |
+| `packages/*/options.ceiling`, `ops/baselines/memory.tsv`, `ops/baselines/role_options.ceiling` | exact | old row plus band |
 | `ops/baselines/cited_ids.tsv`, `rule_tests.tsv`, `framework_vocabulary.tsv`, `packages/*/old-names.ceiling` | exact | violation counts, rows unchanged |
 | inventories and debt files | - | unchanged |
 
@@ -299,3 +299,31 @@ one number or one task.
 4. Migration. A: old row plus band, never rewarding an overrun
    (recommended). B: measure plus band, one formula with the writer; today
    it differs only for `gates.md` (16244, not 16217).
+
+Decided 2026-11-06: A on all four. The spec cap is 160000, the hot set
+is `CLAUDE.md` and `AGENTS.md`, a hot overrun fails the diff that
+touches it, and a migrated row is its old row plus its band.
+
+### Notes from the implementation
+
+- `.gatehouse.exs` is protected, so the bands, the hot set and the spec
+  cap wait on `patches/declare-bands-tiers-and-spec-cap.patch` (task
+  6.2). Until a person applies it every row keeps `{0, 0}` and nothing
+  is hot.
+- `Gatehouse.OpenSpec.SpecBytes` reads one `spec_cap:` when it is set
+  and the per-spec `bytes:` rows otherwise. The `testing/FR-932` and
+  `testing/FR-303` row scenarios hold only in the second mode; once the
+  patch lands they describe a mode no repository uses, and a follow-up
+  change removes them with the rows. The `S4` rounding test is deleted.
+- A band is per kind, not per key, so `packages/*/test.ceiling` stays
+  exact: its `lines` key would need a band the others must not get.
+- With the cap live, `openspec/specs/testing/spec.md` is reported at
+  160060 bytes against 160000 (measured 2026-11-06). The living spec is
+  read-only to a lane, and trimming 60 bytes there would be undone by
+  the archives: the open deltas on `testing` from this chain add about
+  7.4 KB (`give-every-ratchet-an-owner-and-an-end` 2.1 KB,
+  `tighten-ratchets-and-produce-derived-files` 4.1 KB, this change
+  1.2 KB). `split-the-testing-capability` moves about 18.9 KB out, so it
+  archives first; task 6.1 then moves this change's `testing/FR-059`
+  delta to `gates`, and the spec lands near 148 KB, under the cap. The
+  finding stays reported, never blocking, until then.

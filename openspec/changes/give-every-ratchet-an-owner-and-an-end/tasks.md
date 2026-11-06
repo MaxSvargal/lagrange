@@ -41,6 +41,6 @@
 ## 3. Products
 
 - [ ] 3.1 Take the pin in Reelsberry, and run the tool; verify `mix prepush`.
-  Deferred: runs in the Reelsberry product checkout.
+  Blocked: runs in the Reelsberry product checkout, outside this repository; a lane on Lagrange cannot take the pin there. The Reelsberry owner runs `mix gatehouse.debt.init` after bumping the pin.
 - [ ] 3.2 Take the pin in Axonn, and run the tool; verify `mix prepush`.
-  Deferred: runs in the Axonn product checkout.
+  Blocked: runs in the Axonn product checkout, outside this repository; a lane on Lagrange cannot take the pin there. The Axonn owner runs `mix gatehouse.debt.init` after bumping the pin.

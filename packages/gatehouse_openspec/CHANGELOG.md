@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `openspec: [spec_cap: n]` replaces the per-spec `bytes:` rows: a spec
+  over the cap is reported, and a row file still present is named as no
+  longer read (`verification/FR-071`). Without a cap the rows are read
+  as before.
+- `mix openspec.check` requires a raised limit row's `# change: <id>` to
+  name an open or archived change whose design names the row's file or
+  key (`verification/FR-1093`).
+
 ### Breaking
 
 - `gatehouse_openspec/*`: a module whose text moduledoc carries no `tier:` tag is

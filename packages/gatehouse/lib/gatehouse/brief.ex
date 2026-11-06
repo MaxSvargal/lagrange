@@ -10,7 +10,8 @@ defmodule Gatehouse.Brief do
   `brief:` in `.gatehouse.exs` names `trees:`, each `{app, lib}` an app
   directory and the lib directory holding its contexts, and `tests:`, the
   test directory under each app. `contexts:` and `namespace:` default to the
-  `graph:` section's. It writes no file.
+  `graph:` section's. It writes no file. `--gates` and `--codemap` print the
+  gate table and the codemap's tables instead (`testing/FR-1039`).
   """
 
   alias Gatehouse.Graph.Contexts
@@ -389,19 +390,36 @@ defmodule Gatehouse.Brief do
   defp list(items), do: Enum.join(items, ", ")
 
   @doc """
-  Prints the brief `argv` names (`<Context> [--json]`, or `--change <id>` for
-  the contexts a change names, by `Gatehouse.Brief.Change`) for the project
+  Prints the brief `argv` names (`<Context> [--json]`, `--change <id>` for
+  the contexts a change names, by `Gatehouse.Brief.Change`, or `--gates` and
+  `--codemap` for the generated gate and codemap tables) for the project
   under `root`, or raises with the declared names or the open changes.
   `overrides` replace settings, as `brief/2`'s `opts` do.
   """
   @spec main([String.t()], Path.t(), keyword()) :: :ok
   def main(argv, root \\ Gatehouse.Config.root(), overrides \\ []) do
-    {opts, args} = OptionParser.parse!(argv, strict: [json: :boolean, change: :string])
+    {opts, args} =
+      OptionParser.parse!(argv,
+        strict: [json: :boolean, change: :string, gates: :boolean, codemap: :boolean]
+      )
 
-    case {args, opts[:change], opts[:json]} do
-      {[], id, nil} when is_binary(id) -> change(id, root, overrides)
-      {[name], nil, _json} -> context(name, opts, root, overrides)
-      _ -> Mix.raise("usage: mix gatehouse.brief <Context> [--json] | --change <id>")
+    case {args, opts[:change], opts[:json], opts[:gates], opts[:codemap]} do
+      {[], nil, nil, true, _codemap} ->
+        Mix.shell().info(Gatehouse.Table.text(Gatehouse.Config.read(root)))
+
+      {[], nil, nil, nil, true} ->
+        Mix.shell().info(Gatehouse.Codemap.text(root))
+
+      {[], id, nil, nil, nil} when is_binary(id) ->
+        change(id, root, overrides)
+
+      {[name], nil, _json, nil, nil} ->
+        context(name, opts, root, overrides)
+
+      _ ->
+        Mix.raise(
+          "usage: mix gatehouse.brief <Context> [--json] | --change <id> | --gates | --codemap"
+        )
     end
   end
 

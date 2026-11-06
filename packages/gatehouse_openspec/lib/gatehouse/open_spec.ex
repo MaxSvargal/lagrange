@@ -17,6 +17,7 @@ defmodule Gatehouse.OpenSpec do
     sources: [],
     unlinked: nil,
     bytes: nil,
+    spec_cap: nil,
     design_bytes: nil,
     lock: nil,
     refs: nil,
@@ -64,8 +65,10 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
-  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
-    -- the limit, in bytes, of each open change's `design.md`.
+  * `spec_cap` -- the one size, in bytes, every living `spec.md` is
+    reported over (`verification/FR-071`); `bytes` -- the per-spec rows
+    read while no cap is set; `design_bytes` -- the limit, in bytes, of
+    each open change's `design.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
   * `cited` -- the ceiling, per namespace, of requirement ids the source
@@ -143,6 +146,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
       Gatehouse.OpenSpec.DesignBytes,
+      Gatehouse.OpenSpec.RaiseDecided,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,

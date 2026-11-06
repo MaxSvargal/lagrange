@@ -65,6 +65,15 @@ gate table's comparison from `mix gates.check --write`, leaving the
 `generated` step with `prewarm_lock` and the other files that stay
 committed.
 
+The living `verification/FR-046` said the same of the gate table: `mix
+gates.check` failed when the committed table differed from the aliases.
+It is modified the same way: the brief prints the table, and `mix
+gates.check` keeps only its refusal of a step with no fix. Lagrange
+drops its `codemap` precommit step, which had nothing left to compare;
+`Gatehouse.Steps.step(:codemap)` stays for a product that wants the
+generation itself checked, and the maintenance pass loses its codemap
+step.
+
 ## Reuse record
 
 - `mix gatehouse.fix` and each step's `{:run, command}` fix for D1.
@@ -99,3 +108,9 @@ D3 first (removes conflicts at once), then D1, then D2.
 ## Open Questions
 
 None.
+
+`verification/FR-046/S1` keeps its title, since a modified requirement
+carries every scenario it had: a step with no fix has no complete table
+row, and `mix gates.check` still fails on it. The new behaviour is `S3`.
+`.gatehouse.exs` is protected, so its `maintain` codemap step stays; it
+now writes `_build/docs/codemap.md` and touches no committed file.
