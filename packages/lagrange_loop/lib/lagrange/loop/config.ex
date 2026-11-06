@@ -3,7 +3,10 @@ defmodule Lagrange.Loop.Config do
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
   `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
   at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
-  `fallback:`, each one model entry or one per blast radius.
+  `fallback:`, each one model entry or one per blast radius. `staging:`
+  holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
+  (default 30) and `smoke:`, the commands run after a staging deploy
+  (`coding-loop/FR-045`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -40,8 +43,11 @@ defmodule Lagrange.Loop.Config do
     review_rounds: 2,
     finish_repairs: 1,
     push: nil,
-    scr_daily: 3
+    scr_daily: 3,
+    staging: []
   ]
+
+  @staging [host: nil, quiet_minutes: 30, smoke: []]
 
   @skills [
     code: "openspec-apply-change",
@@ -62,7 +68,27 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:models, models)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
+    |> Keyword.update!(:staging, &staging!/1)
     |> plan_approval!()
+  end
+
+  # `staging:` (`coding-loop/FR-045`): the inventory host the watch deploys a
+  # stable base to, the quiet window in minutes and the smoke commands.
+  defp staging!(section) do
+    section = Keyword.validate!(section, @staging)
+
+    cond do
+      not (is_integer(section[:quiet_minutes]) and section[:quiet_minutes] >= 0) ->
+        raise ArgumentError,
+              "loop: [staging: [quiet_minutes: #{inspect(section[:quiet_minutes])}]] is not a whole number of minutes"
+
+      not (is_list(section[:smoke]) and Enum.all?(section[:smoke], &is_binary/1)) ->
+        raise ArgumentError,
+              "loop: [staging: [smoke: #{inspect(section[:smoke])}]] is not a list of commands"
+
+      true ->
+        Keyword.update!(section, :host, &(&1 && to_string(&1)))
+    end
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."

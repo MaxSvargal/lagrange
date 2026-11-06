@@ -109,6 +109,36 @@ ref, tested per scenario with a scripted `mix host.deploy`. The deploy
 runs as `GATEHOUSE_ACTOR=runner` from a scratch worktree, so the
 dirty-tree refusal of `mix host.deploy` holds.
 
+## Implementation decisions (2026-11-06)
+
+- **D1. The deploy runs inside the watch tick, after the start
+  decision.** `Lagrange.Loop.Staging.tick/4` runs last in
+  `Watch.tick/2`, after loops start and after the idle digest, so a
+  slow deploy delays the next read of the base but never a loop's start,
+  and a failure's item is counted by the next commit's digest rather
+  than sent through `on_wait` (`coding-loop/FR-046/S1`). The commands
+  the deploy runs go through one `cmd:` function, which the tests
+  script; the default is `System.cmd/3` with the runner's environment.
+- **D2. One scratch worktree, `<root>.loop/staging`, moved per deploy.**
+  It is reset with `checkout --force` and `clean -fdx` that keeps
+  `/deps` and `/_build`: ignored output does not make the tree dirty for
+  `deployment/FR-020`, and keeping it saves a full compile per deploy.
+  `mix deps.get` runs first; its failure is a failed step with no
+  rollback, like exit 1.
+- **D3. Exit codes other than 0 and 3 count as exit 1.** Only exit 3
+  and a failed smoke leave the new release serving, so only they roll
+  back; a refusal before the push (a dirty tree, an unknown host) exits
+  1 and leaves staging as it was.
+- **D4. The item is keyed by the head.** `staging:<sha>` keeps one item
+  per failure; the hold stops further deploys, so no second failure can
+  open another until the hold is lifted.
+- **D5. `log --staging` is where staging is read.** `mix lagrange.loop
+  log` prints one loop's events, and a staging deploy belongs to no
+  loop, so its events (`staging_deployed`, `staging_failed`,
+  `staging_paused`, `staging_resumed`) are repository events and `log
+  --staging` prints them, each naming who acted
+  (`coding-loop/FR-046/S3`).
+
 ## Open Questions
 
 None.

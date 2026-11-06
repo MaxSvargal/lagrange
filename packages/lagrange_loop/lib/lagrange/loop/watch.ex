@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Watch do
   base, reads the change metadata at its commit through the product's
   dialect, and starts a loop for each approved, planned change whose
   dependencies are archived and whose locks are free, and a plan run for
-  each change that needs a plan. `decide/2` is the start rule, a pure
+  each change that needs a plan. Last, it hands the base head to the staging deploy
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
   radius is not in it.
   """
@@ -38,8 +39,9 @@ defmodule Lagrange.Loop.Watch do
   One read of the base: fetches it, reads its changes, starts what the
   start rule allows and records what waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
-  creates; the default runs it in a task), `:worktrees`, and the runner
-  options passed through. Returns the decision with the commit read.
+  creates; the default runs it in a task), `:worktrees`, `:staging` (the
+  options of `Lagrange.Loop.Staging.tick/4`), and the runner options
+  passed through. Returns the decision with the commit read.
   """
   @spec tick(Path.t(), keyword()) :: map()
   def tick(root, opts \\ []) do
@@ -76,7 +78,8 @@ defmodule Lagrange.Loop.Watch do
     if decision.start == [] and decision.plan == [] and live == [],
       do: Inbox.digest(root, commit, rows, config)
 
-    decision
+    staging_opts = Keyword.merge([base: base, worktrees: opts[:worktrees]], opts[:staging] || [])
+    Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
   end
 
   @doc """
@@ -271,8 +274,14 @@ defmodule Lagrange.Loop.Watch do
     waiting = Enum.map(decision.waiting, fn {id, reason} -> "\n  #{id}: #{reason}" end)
 
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
-      Enum.join(waiting)
+      staging(decision[:staging]) <> Enum.join(waiting)
   end
+
+  defp staging(nil), do: ""
+  defp staging(:off), do: ""
+  defp staging({:waiting, reason}), do: ", staging waits: #{reason}"
+  defp staging({:deployed, %{commit: c}}), do: ", staging deployed #{String.slice(c, 0, 12)}"
+  defp staging({:failed, %{step: step}}), do: ", staging failed at #{step} and is held"
 
   @doc "The changes on the base under `view`, as rows of the start rule."
   @spec read(Path.t(), keyword()) :: [row()]

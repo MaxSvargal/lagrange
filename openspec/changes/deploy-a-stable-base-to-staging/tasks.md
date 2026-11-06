@@ -6,7 +6,10 @@
 
 ## 2. Failure
 
-- [ ] 2.1 Write `coding-loop/FR-046/S1` to `S3` first, then map exit 1 to no rollback and exit 3 or a failed smoke to `mix host.rollback --host HOST`, set the hold `staging`, open one item for the orchestrator, and add `pause --staging` and `resume --staging` with `--by orchestrator`; verify S1 to S3; oracle: rolling back on exit 1 fails S2, and a hold on the whole machine stops S1's loops.
+- [x] 2.1 Write `coding-loop/FR-046/S1` to `S3` first, then map exit 1 to no rollback and exit 3 or a failed smoke to `mix host.rollback --host HOST`, set the hold `staging`, open one item for the orchestrator, and add `pause --staging` and `resume --staging` with `--by orchestrator`; verify S1 to S3; oracle: rolling back on exit 1 fails S2, and a hold on the whole machine stops S1's loops.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/staging_test.exs` 5 of 5; S1 at :89, S2 at :150 and :175 (exit 3), S3 at :188 through `mix lagrange.loop resume --staging --by orchestrator` and `log --staging`; decisions D1 to D5.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/staging.ex -- rollback?/1 rolls back on every failed deploy step, exit 1 included; also the failure placing a hold on `all` as well, caught at :89
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/staging_test.exs:150 -- "coding-loop/FR-046/S2 a failed cutover does not roll back and holds until resume"
 
 ## 3. Gates
 

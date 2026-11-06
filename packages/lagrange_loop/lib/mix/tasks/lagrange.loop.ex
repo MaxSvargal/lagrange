@@ -18,6 +18,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
+      mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
+      mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
 
@@ -48,7 +51,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     by: :string,
     reason: :string,
     turns: :string,
-    json: :boolean
+    json: :boolean,
+    staging: :boolean
   ]
 
   @impl Mix.Task
@@ -56,6 +60,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
     Mix.Task.run("app.config")
+    staging = opts[:staging] == true
 
     case rest do
       ["setup"] ->
@@ -66,6 +71,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["status"] ->
         with_repo(fn -> Mix.shell().info(Status.report(File.cwd!())) end)
+
+      ["log"] when staging ->
+        with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(File.cwd!())) end)
 
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
@@ -92,6 +100,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["inbox"] ->
         with_repo(fn -> inbox() end)
 
+      ["pause"] when staging ->
+        with_repo(fn -> pause_staging(opts) end)
+
+      ["resume"] when staging ->
+        with_repo(fn -> resume_staging(opts) end)
+
       ["pause"] ->
         with_repo(fn -> pause(opts) end)
 
@@ -106,7 +120,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause | resume | limits | gc [--dry-run]"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging] | resume [--staging] | limits | gc [--dry-run]"
         )
     end
   end
@@ -205,6 +219,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Enum.each(holds, &Ash.update!(&1, %{lifted_by: "person"}, action: :lift))
     Mix.shell().info("lifted #{length(holds)} hold(s)")
   end
+
+  # `coding-loop/FR-046`: the hold `staging` stops staging deploys and nothing else.
+  defp pause_staging(opts) do
+    Lagrange.Loop.Staging.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
+    Mix.shell().info("staging deploys are held until mix lagrange.loop resume --staging")
+  end
+
+  defp resume_staging(opts) do
+    {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
+    Mix.shell().info("lifted #{n} staging hold(s)")
+  end
+
+  defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
 
   defp limits(opts) do
     case opts[:turns] do
