@@ -32,7 +32,8 @@
 
     - name: Caddy adapts the machine Caddyfile alone
       ansible.builtin.command:
-        argv: [caddy, adapt, --adapter, caddyfile, --config, "{{ lagrange_caddy_src }}"]
+        argv: [caddy, adapt, --adapter, caddyfile, --config, /dev/stdin]
+        stdin: "{{ lagrange_caddy_machine }}"
       environment: "{{ lagrange_caddy_environment }}"
       changed_when: false
       check_mode: false
