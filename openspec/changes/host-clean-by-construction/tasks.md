@@ -1,6 +1,9 @@
 ## 1. Causes and rows (ship now)
 
 - [x] 1.1 Pass `return_errors?: true` in `StageLease.bulk_records/3` and return the bulk result's errors; verify `engine/FR-549/S1`; oracle: on `main` the same test's warning reads "no errors were produced".
+  Verify: `cd packages/lagrange_engine && mix test test/lagrange/engine/stage_lease_test.exs` passes; `engine/FR-549/S1` at :273 reads the raised `Ash.Error.Invalid` that `StageLeases.guarded/2` logs, naming `Lagrange.Engine.Run.renew_stage_lease` and the refused id.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/stage_lease.ex -- set `return_errors?: false` in bulk_records/3
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/stage_lease_test.exs:273 -- "a renew the action refuses names the action and the cause"
 - [x] 1.2 Add `Lagrange.Engine.Changes.ReplaceNul` to `RunEvent.emit` and the manifest action; verify `engine/FR-550/S1`, `S2` and the property `S3`; oracle: on `main` S1 fails with Postgres `22P05`.
 
 - [x] 1.3 Send `RunFeed.start/3`'s catch-up events through `deliver/2`; verify `web-shell/FR-412/S1`–`S3` with a run that writes between the read and the subscription; oracle: on `main` S1's `handle_feed/2` never receives events 8 and 9.
