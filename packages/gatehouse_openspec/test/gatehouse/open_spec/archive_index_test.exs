@@ -98,7 +98,10 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
     assert ArchiveIndex.findings(root) == []
   end
 
-  property "every added id appears in exactly one row's added column", %{tmp_dir: root} do
+  # The property renders changes held in memory: 30 runs of disk writes
+  # queued behind the rest of a loaded suite on the VM's one file server and
+  # outlasted the test's timeout (H13). The disk path is covered above.
+  property "every added id appears in exactly one row's added column" do
     check all(
             changes <-
               uniq_list_of(
@@ -110,32 +113,27 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
               ),
             max_runs: 30
           ) do
-      run = Path.join(root, "run#{System.unique_integer([:positive])}")
-      config(run, [])
-
       {_, changes} =
         Enum.reduce(changes, {MapSet.new(), []}, fn {name, numbers}, {seen, acc} ->
           ids = numbers |> Enum.map(&"cap/FR-#{&1}") |> Enum.reject(&MapSet.member?(seen, &1))
           {MapSet.union(seen, MapSet.new(ids)), [{name, ids} | acc]}
         end)
 
-      # Only the delta the added column reads: a run's other fixture files
-      # tripled its writes, and on a loaded disk 30 runs outlasted the timeout.
-      for {name, ids} <- changes do
-        put(
-          run,
-          "openspec/changes/archive/2026-10-01-#{String.downcase(name)}/specs/cap/spec.md",
-          """
-          ## ADDED Requirements
+      archive =
+        for {name, ids} <- changes do
+          {"2026-10-01-#{String.downcase(name)}",
+           %{
+             "specs/cap/spec.md" => """
+             ## ADDED Requirements
 
-          #{Enum.map_join(ids, "\n", &"### Requirement: `#{&1}` — added\n")}
-          """
-        )
-      end
+             #{Enum.map_join(ids, "\n", &"### Requirement: `#{&1}` — added\n")}
+             """
+           }}
+        end
 
       added =
-        run
-        |> ArchiveIndex.render()
+        archive
+        |> ArchiveIndex.render_changes()
         |> String.split("\n", trim: true)
         |> Enum.drop(1)
         |> Enum.flat_map(
