@@ -137,3 +137,7 @@
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.
+- `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]` runs a test file
+  or one test N times (default 20) under fresh seeds beside K busy OS
+  processes per online scheduler (default 2), and prints each failing run's
+  seed and test. `Gatehouse.Tests.Load.run/2` is its library form.

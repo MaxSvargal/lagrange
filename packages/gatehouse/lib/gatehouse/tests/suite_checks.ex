@@ -436,18 +436,25 @@ defmodule Gatehouse.Tests.SuiteChecks do
         stderr_to_stdout: true
       )
 
-    if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
+    if ran?(out) do
       pool = pool_line(out)
-
-      failures =
-        for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
-            [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
-            do: %{test: name, file: file, detail: detail(block), pool: pool}
-
-      {:ok, failures, pool}
+      {:ok, Enum.map(failures(out), &Map.put(&1, :pool, pool)), pool}
     else
       {:error, out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")}
     end
+  end
+
+  @doc false
+  @spec ran?(String.t()) :: boolean()
+  def ran?(out),
+    do: Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out)
+
+  @doc false
+  @spec failures(String.t()) :: [%{test: String.t(), file: String.t(), detail: String.t()}]
+  def failures(out) do
+    for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
+        [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
+        do: %{test: name, file: file, detail: detail(block)}
   end
 
   # -- the overlap scan --------------------------------------------------------

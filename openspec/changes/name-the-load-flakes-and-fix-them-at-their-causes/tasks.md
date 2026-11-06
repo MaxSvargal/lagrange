@@ -1,6 +1,11 @@
 ## 1. Harness and the telemetry rule
 
-- [ ] 1.1 Write `packages/gatehouse/test/mix/tasks/gatehouse_flake_test.exs` first for `testing/FR-1047/S1` to `S3` over fixture tests in a tmp package, then add `mix gatehouse.flake` by design D1. Verify S1 to S3. Oracle: a harness that runs the repeats without load passes S2 and fails S1, and one that starts the load with `System.cmd/3` in a task the caller does not link leaves processes behind in S3.
+- [x] 1.1 Write `packages/gatehouse/test/mix/tasks/gatehouse_flake_test.exs` first for `testing/FR-1047/S1` to `S3` over fixture tests in a tmp package, then add `mix gatehouse.flake` by design D1. Verify S1 to S3. Oracle: a harness that runs the repeats without load passes S2 and fails S1, and one that starts the load with `System.cmd/3` in a task the caller does not link leaves processes behind in S3.
+  Verify: S1 to S3 pass (3 of 3, 190 s at load average 140 to 170 on 14 cores); red before the task (no `Mix.Tasks.Gatehouse.Flake`, 0 of 3). The CLI is `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]`, defaults 20 and 2; `Gatehouse.Tests.Load.run/2` returns each run and, per failing test, its file, full name and failed-run count, for the `load` writer of `keep-one-flake-ledger-and-owned-quarantines` task 1.5.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/load.ex -- run/2 set the load process count to 0, so the repeats ran without load
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_flake_test.exs:75 -- "a test that fails only when slow fails under load, with its seed"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/load.ex -- run/2 opened the load ports from a spawned process the caller does not link, and stop_load/1 closed no port
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_flake_test.exs:125 -- "an interrupted run leaves no load process alive"
 - [ ] 1.2 Write `testing/FR-1048/S1` and `S2` first in `packages/gatehouse/test/gatehouse/source_rules/telemetry_test.exs`; S1 is red on `main` with the `ArgumentError`. Then make the rule turn a raise into a finding and make `Lagrange.Observability.Catalog.events/0` read no runtime config, by design D5, and change the rule's moduledoc citation to `testing/FR-1048`. Verify S1, S2 and the existing telemetry rule tests. Oracle: rescuing every error inside the rule and returning no finding passes S2 and fails S1, which asserts the finding.
 
 ## 2. Kernel and engine flakes
