@@ -103,7 +103,7 @@ defmodule Gatehouse.Events do
   Appends one event of `kind` with `data` for the checkout at `root`.
   `source:` the writer's name; `env:` the environment the context is read
   from; `at:` the time, now by default; `test:` overrides the test mark,
-  which is set under `MIX_ENV=test` or for a root below the system
+  which is set while ExUnit runs or for a root below the system
   temporary directory; `context:` values over the resolved context;
   `extra:` top-level keys such as `imported`. A string in `data` that is
   longer than 80 bytes or holds whitespace refuses the event. Returns
@@ -333,12 +333,15 @@ defmodule Gatehouse.Events do
   defp test?(root, opts) do
     case Keyword.fetch(opts, :test) do
       {:ok, test?} -> test?
-      :error -> mix_test?() or below_tmp?(root)
+      :error -> test_run?() or below_tmp?(root)
     end
   end
 
-  defp mix_test?,
-    do: Code.ensure_loaded?(Mix) and function_exported?(Mix, :env, 0) and Mix.env() == :test
+  # A test run is ExUnit running in this VM, not `Mix.env() == :test`: a
+  # gate's preferred environment is `:test`, and its events are live.
+  @doc false
+  @spec test_run?() :: boolean()
+  def test_run?, do: List.keymember?(Application.started_applications(), :ex_unit, 0)
 
   defp below_tmp?(root) do
     tmp = System.tmp_dir!() |> Path.expand() |> real()

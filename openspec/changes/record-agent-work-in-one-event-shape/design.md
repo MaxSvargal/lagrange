@@ -272,6 +272,14 @@ artifacts left a choice:
   time, sha and branch; their id hashes the source file, the row and its
   occurrence among equal rows, so a compacted source re-imports nothing.
   A catch row's message and a verdict's finding become a signature.
+- **"Under `MIX_ENV=test`" means a test run.** `mix precommit` and
+  `mix prepush` prefer the `:test` environment, and a gate reruns itself
+  with `MIX_ENV` set to it, so `Mix.env()` and the OS variable say
+  nothing about a test run. An event is marked `test` when ExUnit is
+  running in the writing VM (`Gatehouse.Events.test_run?/0`) or the root
+  is below `System.tmp_dir!/0`. The 168 gate events this lane's own
+  precommit runs wrote before the fix carry `"test":true` and stay
+  skipped; they are not rewritten, rows are never edited.
 
 ## Open Questions
 

@@ -121,6 +121,26 @@ defmodule Gatehouse.EventsHygieneTest do
     end
   end
 
+  @tag subject: "verification/FR-1128/test-mark"
+  test "a gate under the test environment writes live events", %{root: root} do
+    paths = for path <- :code.get_path(), String.contains?(to_string(path), "_build"), do: path
+    pa = Enum.flat_map(paths, &["-pa", to_string(&1)])
+
+    script = """
+    Mix.start()
+    Mix.env(:test)
+    :ok = Gatehouse.Events.append(System.argv() |> hd(), "gate_run", %{}, env: %{})
+    """
+
+    assert {_, 0} = System.cmd("elixir", pa ++ ["-e", script, root], stderr_to_stdout: true)
+    assert [line] = lines(root, "gate_run")
+    refute Map.has_key?(JSON.decode!(line), "test")
+
+    :ok = Events.append(root, "gate_run", %{}, env: %{})
+    assert [_, ours] = lines(root, "gate_run")
+    assert JSON.decode!(ours)["test"] == true
+  end
+
   defp prose do
     word = string(:alphanumeric, min_length: 3, max_length: 16)
     map(list_of(word, min_length: 4, max_length: 8), &Enum.join(&1, " "))

@@ -44,10 +44,7 @@ defmodule Gatehouse.Events.Import do
   end
 
   defp base(root, opts) do
-    test? =
-      Keyword.get_lazy(opts, :test, fn ->
-        Code.ensure_loaded?(Mix) and Mix.env() == :test
-      end)
+    test? = Keyword.get_lazy(opts, :test, &Events.test_run?/0)
 
     %{
       "v" => 1,

@@ -27,6 +27,9 @@
   Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:88 -- "old events fold into weekly rows"
   Fault-injection: packages/gatehouse/lib/gatehouse/events/compact.ex -- old?/2 treated `aggregate` rows as foldable
   Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:88 -- "old events fold into weekly rows"
+  Verify: the test mark follows ExUnit, not `Mix.env()`, so a gate under its preferred `:test` environment writes live events (design, implementation decisions).
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- test_run?/0 returned `Mix.env() == :test`
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:125 -- "a gate under the test environment writes live events"
 - [x] 2.3 Write `verification/FR-1129/S1` and `S2` first in `packages/gatehouse/test/gatehouse/events_import_test.exs` over fixture ledgers the test writes; red on `main`. Then add `mix gatehouse.events import`. Verify S1, S2. Oracle: an import that keys rows by line number adds the shifted rows again after a compaction of the source and fails S2; one that keeps column 7 fails S1.
   Verify: `verification/FR-1129/S1` and `S2` pass; red before `Gatehouse.Events.Import` existed. S2 also imports after the source dropped its first row.
   Fault-injection: packages/gatehouse/lib/gatehouse/events/import.ex -- id keyed each row by its line number and content instead of its content and occurrence
