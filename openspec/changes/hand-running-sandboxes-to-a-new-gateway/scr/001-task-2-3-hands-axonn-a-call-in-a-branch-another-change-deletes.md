@@ -1,6 +1,9 @@
 # SCR-001: task 2.3 puts the adoption call in an Axonn branch another change deletes
 
 Recommended: accept the proposed text: `gateway_adopt` is called from Lagrange's `gateway-switch.sh`, in the branch that now prints the next-deploy line, landed by whichever of this change and `encapsulate-the-sandbox-libraries` merges second; Axonn needs no change in its tree; behaviour NO.
+
+Status: decided
+Decision: accepted as proposed (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
 Covers: openspec/changes/hand-running-sandboxes-to-a-new-gateway/tasks.md#2.3
 
 ## Trigger
@@ -134,4 +137,6 @@ Capabilities affected: deployment
 Decided 2026-11-06: accepted as proposed (orchestrator, standing
 permission 1: behaviour NO). Applied to tasks.md 2.3, design.md D3 and
 Migration Plan step 2, and proposal.md Impact, Non-Goals and Consumers.
-The overlap with keep-one-copy-of-the-tooling 3.1 and 4.3 stays open.
+The overlap with keep-one-copy-of-the-tooling 3.1 and 4.3 stayed open
+here; keep-one-copy-of-the-tooling SCR-001 (2026-11-06) settles it:
+that change gives the lift to encapsulate-the-sandbox-libraries.

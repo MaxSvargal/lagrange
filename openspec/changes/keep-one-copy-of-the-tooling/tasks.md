@@ -19,4 +19,4 @@
 
 - [ ] 4.1 Take the pin, delete its copies, and remove its hand-rolled hook and merge-driver install; verify `mix prepush` in Axonn and `mix gatehouse.githooks --check`.
 - [ ] 4.2 Delete the byte-identical data copies the package now ships; verify `mix prepush` in Axonn.
-- [ ] 4.3 Move its deploy changes to hooks; verify a dry run on a staging host or, failing that, a side-by-side trace of commands, and take the first production deploy only on its owner's go-ahead.
+- [ ] 4.3 Move its deploy changes other than `--gateway` to hooks; verify a dry run on a staging host or, failing that, a side-by-side trace of commands, and take the first production deploy only on its owner's go-ahead. Oracle: no hook names `gateway`, and the trace runs no gateway command.
