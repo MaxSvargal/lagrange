@@ -20,25 +20,13 @@ defmodule Gatehouse.Base do
   @doc "The base ref for the project at `root`."
   @spec ref(Path.t()) :: String.t()
   def ref(root \\ Config.root()),
-    do: Application.get_env(:gatehouse, :base) || Config.get(:base, nil, root) || "main"
+    do: Config.override(:base) || Config.get(:base, nil, root) || "main"
 
   @doc "Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes nothing."
   @spec with_ref(String.t() | nil, (-> result)) :: result when result: term()
   def with_ref(nil, fun), do: fun.()
 
-  def with_ref(ref, fun) do
-    previous = Application.fetch_env(:gatehouse, :base)
-    Application.put_env(:gatehouse, :base, ref)
-
-    try do
-      fun.()
-    after
-      case previous do
-        {:ok, value} -> Application.put_env(:gatehouse, :base, value)
-        :error -> Application.delete_env(:gatehouse, :base)
-      end
-    end
-  end
+  def with_ref(ref, fun), do: Config.with_override(:base, ref, fun)
 
   @doc """
   Why a diff check at `root` does not look, or `nil` when it does: `root`

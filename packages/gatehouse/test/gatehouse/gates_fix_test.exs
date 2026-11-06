@@ -12,7 +12,7 @@ defmodule Gatehouse.GatesFixTest do
 
     script = """
     Application.ensure_all_started(:mix)
-    Application.put_env(:gatehouse, :root, #{inspect(dir)})
+    Gatehouse.Config.put_override(:root, #{inspect(dir)})
 
     defmodule Broken do
       def steps(:precommit), do: [#{Enum.join(steps, ", ")}]

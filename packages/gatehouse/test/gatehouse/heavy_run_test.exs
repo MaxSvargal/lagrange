@@ -10,7 +10,7 @@ defmodule Gatehouse.HeavyRunTest do
 
   @prelude """
   Application.ensure_all_started(:mix)
-  Application.put_env(:gatehouse, :docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
   """
 
   @table """
@@ -379,7 +379,7 @@ defmodule Gatehouse.HeavyRunTest do
       main = fn gate ->
         """
         #{@gate}
-        Application.put_env(:gatehouse, :root, #{inspect(context.dir)})
+        Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
         Gatehouse.Gates.main(#{inspect(gate)}, gates: Gate)
         IO.puts("in")
         """
@@ -405,7 +405,7 @@ defmodule Gatehouse.HeavyRunTest do
     test "testing/FR-935/S6 mix gatehouse.heavy marks its children and exits with their status",
          context do
       heavy = fn command ->
-        "Application.put_env(:gatehouse, :root, #{inspect(context.dir)})\n" <>
+        "Gatehouse.Config.put_override(:root, #{inspect(context.dir)})\n" <>
           "Mix.Tasks.Gatehouse.Heavy.run(#{inspect(["--" | command])})"
       end
 
@@ -431,7 +431,7 @@ defmodule Gatehouse.HeavyRunTest do
 
       heavy =
         beam(context, """
-        Application.put_env(:gatehouse, :root, #{inspect(context.dir)})
+        Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
         Mix.Tasks.Gatehouse.Heavy.run(["--", "/bin/sh", "-c", "echo in"])
         """)
 
@@ -497,7 +497,7 @@ defmodule Gatehouse.HeavyRunTest do
     end
   end
 
-  Application.put_env(:gatehouse, :root, File.cwd!())
+  Gatehouse.Config.put_override(:root, File.cwd!())
   Gatehouse.Gates.main(:precommit, gates: Gate)
   """
 

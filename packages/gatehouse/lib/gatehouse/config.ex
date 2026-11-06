@@ -45,11 +45,52 @@ defmodule Gatehouse.Config do
   ]
 
   @doc """
-  The project root: the `:gatehouse, :root` application env, else the
-  nearest directory at or above the working directory holding
-  `.gatehouse.exs`, else the working directory.
+  The project root: the `:root` override, else the nearest directory at or
+  above the working directory holding `.gatehouse.exs`, else the working
+  directory.
   """
-  def root, do: Application.get_env(:gatehouse, :root) || find(File.cwd!())
+  def root, do: override(:root) || find(File.cwd!())
+
+  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword:
+  # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
+  # `:cache_dir` and `:docker_free_bytes`.
+  @doc false
+  @spec override(atom()) :: term()
+  def override(key), do: Keyword.get(overrides(), key)
+
+  @doc false
+  @spec put_override(atom(), term()) :: :ok
+  def put_override(key, value), do: update(&Keyword.put(&1, key, value))
+
+  @doc false
+  @spec delete_override(atom()) :: :ok
+  def delete_override(key), do: update(&Keyword.delete(&1, key))
+
+  @doc false
+  @spec with_override(atom(), term(), (-> result)) :: result when result: term()
+  def with_override(key, value, fun) do
+    previous = Keyword.fetch(overrides(), key)
+    put_override(key, value)
+
+    try do
+      fun.()
+    after
+      case previous do
+        {:ok, value} -> put_override(key, value)
+        :error -> delete_override(key)
+      end
+    end
+  end
+
+  defp overrides, do: Application.get_env(:gatehouse, :overrides, [])
+
+  # One keyword in one env key, so a change is read-modify-write: take a
+  # lock, or two tests setting different seams could lose one.
+  defp update(fun) do
+    :global.trans({{__MODULE__, :overrides}, self()}, fn ->
+      Application.put_env(:gatehouse, :overrides, fun.(overrides()))
+    end)
+  end
 
   defp find(dir) do
     cond do

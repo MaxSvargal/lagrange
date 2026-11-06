@@ -7,7 +7,7 @@ defmodule LagrangeHost.HostRehearseLockTest do
 
   @prelude """
   Application.ensure_all_started(:mix)
-  Application.put_env(:gatehouse, :docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
   """
 
   setup %{tmp_dir: root} do

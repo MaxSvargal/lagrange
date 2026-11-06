@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The four test seams read from the `:gatehouse` application env, `:root`,
+  `:base`, `:cache_dir` and `:docker_free_bytes`, are now keys of the one
+  `:gatehouse, :overrides` keyword. A test sets one with
+  `Gatehouse.Config.put_override/2` (`@doc false`); a project that set
+  `config :gatehouse, root: ...` sets `overrides: [root: ...]` instead.
 - `Gatehouse.DocRules` ignores a rule word inside a code span, so a
   paragraph that only names `never-block` or `SHALL` in backticks is not
   a rule paragraph (`verification/FR-048`).

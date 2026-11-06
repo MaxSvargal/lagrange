@@ -1,7 +1,7 @@
 defmodule Gatehouse.BaseRefTest do
   @moduledoc "The one base ref the diff checks compare against (`verification/FR-1003`)."
   # guards: Gatehouse.Base
-  # Sync: app_env -- `with_ref/2` sets the `:gatehouse, :base` env for its call.
+  # Sync: app_env -- `with_ref/2` sets the `:base` override for its call.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture
