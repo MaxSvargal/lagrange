@@ -89,7 +89,10 @@ None.
 - RESHER: replaces `tools/gates/approve.ex` with an alias of the
   platform task under `openspec: [proposed_contract:
   "proposed/contract.yaml"]`; its own tests of the task move to the
-  platform's. Cost: one alias line and the deletion.
+  platform's.
+  Cost: one alias line and the deletion.
 - Axonn, Reelsberry: a script that re-runs approval on an approved
   change sees exit 1 instead of 0; the CHANGELOG entry names the
-  migration (check the status first, or pass `--reapprove`).
+  migration.
+  Cost: none in code.
+  Escape hatch: check the status first, or pass `--reapprove`.
