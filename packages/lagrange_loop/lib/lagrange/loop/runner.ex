@@ -386,7 +386,10 @@ defmodule Lagrange.Loop.Runner do
   defp land(st, change, k) do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
-    grade = fn wt -> st.check.(wt, st.config[:finish_gate], st.base) end
+
+    grade = fn wt ->
+      st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    end
 
     case Land.land(st.root, st.worktree, branch, base, subject: change, grade: grade) do
       {:ok, m} ->

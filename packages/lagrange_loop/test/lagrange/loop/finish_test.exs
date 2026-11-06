@@ -188,7 +188,7 @@ defmodule Lagrange.Loop.FinishTest do
     test = self()
     moved = :counters.new(1, [])
 
-    check = fn wt, gate, _base ->
+    check = fn wt, gate, _base, _opts ->
       if gate == "prepush" and Path.wildcard(Path.join(wt, "openspec/changes/archive/*")) != [] do
         send(test, {:graded, git!(wt, ["rev-parse", "HEAD~1"])})
 

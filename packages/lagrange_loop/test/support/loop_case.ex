@@ -130,7 +130,7 @@ defmodule Lagrange.Loop.Case do
         [
           agent: ScriptedAgent,
           agent_opts: [script: script],
-          check: fn dir, _gate, _base -> check(dir) end,
+          check: fn dir, _gate, _base, _opts -> check(dir) end,
           prepare: false,
           preflight: false,
           base: "main",

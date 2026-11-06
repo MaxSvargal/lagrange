@@ -56,8 +56,8 @@ defmodule Lagrange.Loop.PlanRun do
   def check(check, config, change, opts) do
     proposed = Gatehouse.OpenSpec.settings(opts[:root] || File.cwd!())[:proposed_contract]
 
-    fn dir, gate, base ->
-      product = check.(dir, gate, base)
+    fn dir, gate, base, check_opts ->
+      product = check.(dir, gate, base, check_opts)
 
       plan =
         PlanCheck.findings(dir, change, base,
@@ -147,7 +147,9 @@ defmodule Lagrange.Loop.PlanRun do
     end
 
     grade = fn wt ->
-      Keyword.get(opts, :check, &Lagrange.Loop.Gate.check/3).(wt, config[:gate], loop.base)
+      Keyword.get(opts, :check, &Lagrange.Loop.Gate.check/4).(wt, config[:gate], loop.base,
+        env: []
+      )
     end
 
     case Land.land(root, worktree, branch, Land.branch_of(root, loop.base),
