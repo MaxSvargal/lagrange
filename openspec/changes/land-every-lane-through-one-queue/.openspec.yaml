@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: process
+depends_on: [review-and-land-a-finished-change, give-each-loop-role-a-versioned-skill, share-the-machine-between-heavy-runs-and-agents, start-and-hand-back-a-lane-by-command]
+blast_radius: coupled
+autonomy: attended
+stream: gates

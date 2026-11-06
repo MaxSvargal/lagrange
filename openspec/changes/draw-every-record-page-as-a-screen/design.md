@@ -52,13 +52,13 @@ calculations, so the page converts like any other record page.
 ## Reuse record
 
 - AshBackpex 0.2.0 and Backpex 0.20.0: fields, panels, item actions.
-- `LagrangeWeb.Screen` (`web-shell/FR-417`) and `lagrange_screens/1`.
+- `LagrangeWeb.Screen` (`web-shell/FR-429`) and `lagrange_screens/1`.
 - `ash_phoenix.gen.live` considered for D2 (rejected: it writes the
   LiveView code this change stops writing).
 
 ## Enforcement
 
-- `web-shell/FR-418` and `FR-419`: web kit and gen tests with a fixture
+- `web-shell/FR-430` and `FR-419`: web kit and gen tests with a fixture
   product.
 - `admin-console/FR-062/S2`: a test over the admin kit's modules.
 

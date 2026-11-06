@@ -63,7 +63,6 @@
     "packages/lagrange_engine/lib/lagrange/engine/conversation.ex",
     "packages/lagrange_engine/lib/lagrange/engine/pause.ex",
     "packages/lagrange_engine/lib/lagrange/engine/pipeline.ex",
-    "packages/lagrange_engine/lib/lagrange/engine/port/fake.ex",
     "packages/lagrange_engine/lib/lagrange/engine/profiles/defaults.ex",
     "packages/lagrange_engine/lib/lagrange/engine/profiles/subjects.ex",
     "packages/lagrange_engine/lib/lagrange/engine/prompt.ex",
@@ -355,6 +354,8 @@
   "process_internals" => %{
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
       "counts the parses of a walk, a pure call that emits nothing",
+    "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
+      "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },
@@ -377,10 +378,14 @@
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/tests/lanes_test.exs" =>
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
+    "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
+      "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
+    "packages/lagrange_host/test/host_gateway_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/old_names_test.exs" =>
@@ -413,6 +418,8 @@
       "`phx.new` makes a project that must sit outside this umbrella",
     "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
       "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",
+    "packages/gatehouse_openspec/test/claude_plugin_commit_dir_test.exs" =>
+      "the commit hook walks up to the nearest `.gatehouse.exs`, so an ungated fixture checkout sits outside this repository (`verification/FR-1050`)",
     "packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_install_test.exs" =>
       "runs `git init` for a tree that must sit outside this repository",
     "ops/test/gates/old_names_test.exs" =>
@@ -432,7 +439,9 @@
   },
   "sleep" => %{
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
-      "the generated-app gate graders write a sleeping test for the hygiene check to find"
+      "the generated-app gate graders write a sleeping test for the hygiene check to find",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "support_require" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
@@ -457,10 +466,14 @@
   "polls" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/completion_build_wait_test.exs" =>
       "times how long the probe keeps asking a server that reports it is building",
+    "packages/lagrange_host/test/slot_rpc_test.exs" =>
+      "times the peer wait a slot node takes at boot and `rpc` beside it must not",
     "packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs" =>
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
-      "the package's wait primitive, which the subprocess tests use where no event is emitted"
+      "the package's wait primitive, which the subprocess tests use where no event is emitted",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
   "wall_clock" => %{
     "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>

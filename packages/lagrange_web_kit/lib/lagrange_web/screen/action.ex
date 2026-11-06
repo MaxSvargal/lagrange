@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Screen.Action do
   @moduledoc """
   An item action that runs one Ash action on the chosen records as the
-  signed-in actor, and nothing else (`web-shell/FR-414`).
+  signed-in actor, and nothing else (`web-shell/FR-426`).
 
       defmodule MyAppWeb.Screens.Items.Archive do
         use LagrangeWeb.Screen.Action, action: :archive, confirm: "Archive this item?"

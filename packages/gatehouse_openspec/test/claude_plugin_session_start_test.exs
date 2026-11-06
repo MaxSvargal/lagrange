@@ -62,7 +62,9 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
         [
           {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
           {"CLAUDE_PROJECT_DIR", ctx.main},
-          {"MIX_ENV", nil}
+          {"MIX_ENV", nil},
+          {"MIX_DEPS_PATH", nil},
+          {"MIX_BUILD_PATH", nil}
         ] ++ env
     )
   end

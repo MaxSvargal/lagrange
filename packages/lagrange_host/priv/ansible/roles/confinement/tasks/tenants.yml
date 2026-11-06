@@ -1,0 +1,39 @@
+- name: The subordinate id range for each tenant
+  ansible.builtin.lineinfile:
+    path: "{{ item.1 }}"
+    regexp: "^{{ item.0.name }}:"
+    line: "{{ item.0.name }}:{{ item.0.subid_start }}:{{ item.0.subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_other_tenants | product(['/etc/subuid', '/etc/subgid']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }} {{ item.1 }}"
+
+- name: Each tenant's drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item.0.name }}{{ item.1 }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ lagrange_host_other_tenants | product(['@.service.d', '-workload.slice.d']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}{{ item.1 }}"
+
+- name: Each tenant's OOM bias, the same for every tenant
+  ansible.builtin.copy:
+    src: "{{ item.1.src }}"
+    dest: "/etc/systemd/system/{{ item.0.name }}{{ item.1.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ lagrange_host_other_tenants | product(lagrange_tenant_oom_dropins) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}{{ item.1.dest }}"
+  vars:
+    lagrange_tenant_oom_dropins:
+      - {src: product@.service-10-oom.conf, dest: "@.service.d/10-oom.conf"}
+      - {src: product-workload.slice-10-oom.conf, dest: "-workload.slice.d/10-oom.conf"}
+  notify: Reload systemd

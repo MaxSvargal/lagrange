@@ -3,7 +3,11 @@
     "SessionStart": [
       {
         "hooks": [
-          {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/session-start.sh", "timeout": 300}
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/session-start.sh",
+            "timeout": 300
+          }
         ]
       }
     ],
@@ -11,7 +15,11 @@
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/precommit.sh", "timeout": 600}
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/precommit.sh",
+            "timeout": 120
+          }
         ]
       }
     ],
@@ -19,7 +27,32 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/scoped-tests.sh", "timeout": 300}
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/scoped-tests.sh",
+            "timeout": 300
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/background-gate.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/stop-on-running-job.sh",
+            "timeout": 30
+          }
         ]
       }
     ]

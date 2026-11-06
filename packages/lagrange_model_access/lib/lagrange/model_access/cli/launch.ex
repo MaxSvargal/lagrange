@@ -367,6 +367,30 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
+  @typedoc "A launch the host confines: the wrapper, its arguments, the working directory and the environment."
+  @type confined :: %{
+          cmd: String.t(),
+          args: [String.t()],
+          cd: String.t(),
+          env: [{String.t(), String.t()}]
+        }
+
+  @doc """
+  `program` with `args`, confined to `dir` with no network
+  (`platform/FR-133/S4`): it writes under `dir`, reads its own install
+  prefix, two directories above the binary, and reaches nothing else. A host
+  that cannot enforce a part names it instead of launching without it.
+  """
+  @spec confine(String.t(), [String.t()], String.t()) ::
+          {:ok, confined()} | {:error, {:cannot_enforce, atom(), String.t()}}
+  def confine(program, args, dir) when is_binary(program) and is_list(args) and is_binary(dir) do
+    ExSandbox.Hardening.Confinement.confine({program, args},
+      permit_path: dir,
+      permit_read_subpaths: [program |> Path.dirname() |> Path.dirname()],
+      egress: :none
+    )
+  end
+
   @doc """
   The options every call into `ExSandbox.Hardening.Confinement.confine/2` for
   this CLI must carry.

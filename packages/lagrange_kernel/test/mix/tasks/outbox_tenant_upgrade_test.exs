@@ -28,6 +28,26 @@ defmodule Mix.Tasks.OutboxTenantUpgradeTest do
   end
   """
 
+  @outbox """
+  defmodule Test.Outbox do
+    @behaviour Lagrange.Resource.Effects.Outbox
+
+    def record(_entry), do: {:ok, :recorded}
+
+    def recorded?(_effect, _key), do: false
+
+    def run_due, do: :ok
+  end
+  """
+
+  @current_outbox """
+  defmodule Test.CurrentOutbox do
+    @behaviour Lagrange.Resource.Effects.Outbox
+
+    def recorded?(_effect, _key, _tenant_id), do: false
+  end
+  """
+
   defp upgrade(files) do
     [files: files]
     |> test_project()
@@ -51,6 +71,19 @@ defmodule Mix.Tasks.OutboxTenantUpgradeTest do
            |> Rewrite.source!("lib/test/mailer.ex")
            |> Rewrite.Source.get(:content) ==
              @caller
+  end
+
+  @tag subject: "Lagrange.Product.Upgrade.notice_callbacks/3/names-an-outbox-on-the-old-callback"
+  test "an outbox implementing recorded?/2 gets a notice at its definition" do
+    igniter =
+      upgrade(%{"lib/test/outbox.ex" => @outbox, "lib/test/current_outbox.ex" => @current_outbox})
+
+    assert [notice] = Enum.filter(igniter.notices, &(&1 =~ "implements"))
+
+    assert notice =~
+             "lib/test/outbox.ex:6 implements Lagrange.Resource.Effects.Outbox.recorded?/2"
+
+    assert notice =~ "recorded?(effect, key, tenant_id)"
   end
 
   @tag subject: "Lagrange.Product.Upgrade.notice_calls/3/quiet-without-a-call"

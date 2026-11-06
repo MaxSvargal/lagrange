@@ -1,33 +1,47 @@
-- name: The products' site directory
-  ansible.builtin.file:
-    path: "{{ lagrange_caddy_sites }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  when: lagrange_caddy_served | length > 0
+- name: Each tenant's site and the Caddyfile importing them
+  vars:
+    lagrange_caddy_tenants: "{{ lagrange_host_allocation | default([]) }}"
+  block:
+    - name: The tenants' site directory
+      ansible.builtin.file:
+        path: "{{ lagrange_caddy_sites }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: lagrange_caddy_tenants | length > 0
 
-- name: Each product's site file, the guests' from their rows
-  ansible.builtin.copy:
-    src: "{{ item.caddy_site }}"
-    dest: "{{ lagrange_caddy_sites }}/{{ item.name }}.caddy"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ lagrange_caddy_served }}"
-  loop_control:
-    label: "{{ item.name }}"
-  register: lagrange_caddy_site_files
+    - name: Caddy accepts each tenant's site before any site lands
+      ansible.builtin.command:
+        cmd: caddy validate --adapter caddyfile --config -
+        stdin: "{{ lookup('ansible.builtin.template', 'tenant-site.caddy.j2') }}"
+      loop: "{{ lagrange_caddy_tenants }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+      check_mode: false
 
-- name: The Caddyfile, byte for byte from the repository, importing each product's site file
-  ansible.builtin.copy:
-    src: "{{ omit if lagrange_caddy_served else lagrange_caddy_src }}"
-    content: >-
-      {{ (lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false)
-      ~ lagrange_caddy_served | map(attribute='name') | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '.caddy\n') | join)
-      if lagrange_caddy_served else omit }}
-    dest: "{{ lagrange_caddy_file }}"
-    owner: root
-    group: root
-    mode: "0644"
-  register: lagrange_caddyfile
+    - name: Each tenant's site, rendered from its row
+      ansible.builtin.template:
+        src: tenant-site.caddy.j2
+        dest: "{{ lagrange_caddy_sites }}/{{ item.name }}.caddy"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ lagrange_caddy_tenants }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: lagrange_caddy_site_files
+
+    - name: The Caddyfile, byte for byte from the repository, importing each tenant's site
+      ansible.builtin.copy:
+        src: "{{ omit if lagrange_caddy_tenants else lagrange_caddy_src }}"
+        content: >-
+          {{ (lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false)
+          ~ lagrange_caddy_tenants | map(attribute='name') | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '.caddy\n') | join)
+          if lagrange_caddy_tenants else omit }}
+        dest: "{{ lagrange_caddy_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: lagrange_caddyfile

@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: process
+depends_on: [hand-back-a-lane-after-a-trial-merge, remove-the-places-agents-get-stuck, reserve-requirement-ids-for-each-lane]
+blast_radius: coupled
+autonomy: attended
+stream: gates

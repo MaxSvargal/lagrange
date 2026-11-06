@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Screen.Delete do
   @moduledoc """
-  A screen's delete control (`web-shell/FR-414`): Backpex's, except that
+  A screen's delete control (`web-shell/FR-426`): Backpex's, except that
   each record is destroyed through the resource's destroy action as the
   signed-in actor with its policies applied, so a record the policy
   forbids stays whatever the control showed. `LagrangeWeb.Screen` puts it

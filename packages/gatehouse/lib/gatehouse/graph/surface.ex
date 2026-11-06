@@ -31,10 +31,10 @@ defmodule Gatehouse.Graph.Surface do
         do: root
   end
 
-  @doc "The modules the `lib` of each of `packages` defines."
+  @doc "The modules the `lib` and `test_kit` of each of `packages` define."
   def defined(packages) do
     for package <- packages,
-        path <- Path.wildcard(Path.join(package, "lib/**/*.ex")),
+        path <- Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex")),
         module <- References.defined(path),
         into: MapSet.new(),
         do: module

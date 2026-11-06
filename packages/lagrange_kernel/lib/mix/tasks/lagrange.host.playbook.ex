@@ -9,7 +9,10 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
   file reads the framework's `services.env` with the product's overrides merged over it
   (`deployment/FR-053`), and holds the variables the product's name table lists
   (`deployment/FR-122`). The provisioner role the `names` section declares reaches the
-  playbook as `lagrange_provisioner_role` (`deployment/FR-199`).
+  playbook as `lagrange_provisioner_role` (`deployment/FR-199`). The plays are the ones the
+  inventory selects, and with the host play `group_vars/all/allocation.yml` holds each
+  tenant's allocated row (`deployment/FR-227`, `deployment/FR-228`). A declaration the
+  allocation refuses writes nothing.
 
       mix lagrange.host.playbook [--check]
 

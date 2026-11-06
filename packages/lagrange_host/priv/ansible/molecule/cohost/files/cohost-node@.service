@@ -6,5 +6,5 @@ User=%i
 Group=%i
 Environment=HOME=/tmp
 EnvironmentFile=/etc/%i/slot-a.env
-ExecStart=/usr/bin/erl -noinput -name ${RELEASE_NODE} -setcookie %i-cookie
+ExecStart=/usr/bin/erl -noinput -name ${RELEASE_NODE} -setcookie %i-cookie -args_file ${RELEASE_VM_ARGS}
 Restart=always

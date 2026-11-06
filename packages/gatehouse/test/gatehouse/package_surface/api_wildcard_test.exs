@@ -69,12 +69,12 @@ defmodule Gatehouse.PackageSurface.ApiWildcardTest do
 
     runner(pkg, ~w(keep))
 
-    assert [unnamed, abrupt] = Api.problems(pkg, before, @today)
+    assert [unnamed, abrupt] = Api.problems(pkg, before, :api, @today)
     assert unnamed =~ "Pkg.Runner.r_three/0"
     assert unnamed =~ "### Breaking"
     assert abrupt =~ "Pkg.Runner.r_three/0"
 
-    assert [unnamed, _abrupt] = Api.problems(pkg, :head, @today)
+    assert [unnamed, _abrupt] = Api.problems(pkg, :head, :api, @today)
     assert unnamed =~ "Pkg.Runner.r_three/0"
   end
 
@@ -82,11 +82,11 @@ defmodule Gatehouse.PackageSurface.ApiWildcardTest do
   test "the wildcard's own commit passes", %{tmp_dir: root} do
     {pkg, before} = fixture(root)
 
-    assert Api.problems(pkg, :head, @today) == []
-    assert Api.problems(pkg, before, @today) == []
+    assert Api.problems(pkg, :head, :api, @today) == []
+    assert Api.problems(pkg, before, :api, @today) == []
 
     commit!(root, "C")
-    assert Api.problems(pkg, :head, @today) == []
-    assert Api.problems(pkg, before, @today) == []
+    assert Api.problems(pkg, :head, :api, @today) == []
+    assert Api.problems(pkg, before, :api, @today) == []
   end
 end

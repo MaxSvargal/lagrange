@@ -1,0 +1,11 @@
+- name: The status reader under the host's name
+  ansible.builtin.import_tasks: status_reader.yml
+  tags: [status]
+
+- name: Unit hardening
+  ansible.builtin.import_tasks: unit_hardening.yml
+  tags: [unit_hardening]
+
+- name: The edge, which the host alone writes and reloads
+  ansible.builtin.import_tasks: caddy.yml
+  tags: [caddy]

@@ -3,8 +3,8 @@ defmodule Mix.Tasks.Host.Converge do
   @shortdoc "Converges the product's host with the package's roles and its own"
   @moduledoc """
   Runs the product's playbook under its pinned Ansible, with the product's roles
-  ahead of the package's on the roles path. The pinned collections are installed
-  once per `requirements.yml`.
+  ahead of the package's on the roles path. The pinned collections, the product's and those
+  the package's roles need, are installed once per `requirements.yml`.
 
       mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
 
@@ -22,8 +22,10 @@ defmodule Mix.Tasks.Host.Converge do
 
   `--dry-run` prints the command and the hosts, then
   runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
-  limits the run to one inventory host. An inventory whose `lagrange_products` claim one
-  port twice is refused before anything runs. Every other argument, and every argument after
+  limits the run to one inventory host, and the plan names each play of the playbook. An
+  inventory whose tenants claim one port twice is refused before anything runs, and so is a
+  generated playbook whose `allocation.yml` is missing or differs from `lagrange_tenants`
+  (`deployment/FR-228/S5`). Every other argument, and every argument after
   `--`, goes to `ansible-playbook`.
 
   To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
@@ -54,10 +56,16 @@ defmodule Mix.Tasks.Host.Converge do
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
 
-    with {:error, message} <- LagrangeHost.Inventory.port_overlap(config, root),
-         do: Mix.raise("host.converge: #{message}; give each product its own ports")
+    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root),
+         :ok <- LagrangeHost.Inventory.port_overlap(rows, LagrangeHost.Inventory.reserved_ports()),
+         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows) do
+      :ok
+    else
+      {:error, message} -> Mix.raise("host.converge: #{message}")
+    end
 
     LagrangeHost.Tools.ensure(config, root)
+    LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
     args = forwarded ++ Enum.drop(extra, 1)
     check = opts[:check] || opts[:dry_run]
 
@@ -69,7 +77,8 @@ defmodule Mix.Tasks.Host.Converge do
         limit || "every host of #{config.inventory}",
         [{exe, planned}],
         opts,
-        ["runs under --check --diff, which skips command and shell tasks"] ++
+        plays(config, root) ++
+          ["runs under --check --diff, which skips command and shell tasks"] ++
           proxy_note(LagrangeHost.Proxy.target())
       )
     end
@@ -101,6 +110,16 @@ defmodule Mix.Tasks.Host.Converge do
       end
 
     Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+  end
+
+  defp plays(config, root) do
+    case YamlElixir.read_from_file(Path.expand(config.playbook, root)) do
+      {:ok, plays} when is_list(plays) ->
+        for %{} = play <- plays, do: "play: #{play["name"] || "on #{play["hosts"]}"}"
+
+      _unreadable ->
+        []
+    end
   end
 
   defp proxy_note(nil), do: []

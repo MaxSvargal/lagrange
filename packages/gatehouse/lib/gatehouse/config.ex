@@ -31,9 +31,11 @@ defmodule Gatehouse.Config do
     :text,
     :ash_codegen,
     :sobelow,
+    :heavy_run,
     :brief,
     :codemap,
     :maintain,
+    :deps_audit,
     :extensions
   ]
 

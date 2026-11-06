@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Screen do
   @moduledoc """
-  A product's screen over one Ash resource (`web-shell/FR-417`):
+  A product's screen over one Ash resource (`web-shell/FR-429`):
   `AshBackpex.LiveResource` with the actor the product's session signed in,
   and no list of refused actions, so create, edit and delete show whenever
   the resource's policies allow them.
@@ -29,7 +29,7 @@ defmodule LagrangeWeb.Screen do
   `LagrangeWeb.Shell.Router.lagrange_screens/1` mounts every screen at its
   `path` and lists it in the navigation under its `area`, by its
   `plural_name`. `live_view:` names a LiveView of the screen's own that the
-  path draws instead of Backpex (`web-shell/FR-416`).
+  path draws instead of Backpex (`web-shell/FR-428`).
   """
   @moduledoc tier: :extension
 

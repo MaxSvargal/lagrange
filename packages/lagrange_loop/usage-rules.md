@@ -9,7 +9,10 @@
 - The loop commits each task once its check passes; the coder makes no
   commit of its own and never runs the gate as a command.
 - Only `tier: :delegated_cli` runs; the agent CLI is signed in by the person
-  who starts the loop.
+  who starts the loop, in the config it inherits: an exported
+  `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) or the default config.
+  The loop keeps an inherited `CLAUDE_CONFIG_DIR`; one without a sign-in
+  ends the run with exit 20 and "agent CLI not signed in".
 - Exit codes: 0 converged, 10 waiting on a person, 12 stalled, 16 refused
   for gaming, 20 harness fault, 1 refused to start.
 - Answer a parked task with `mix lagrange.loop answer RUN TEXT`; read a run

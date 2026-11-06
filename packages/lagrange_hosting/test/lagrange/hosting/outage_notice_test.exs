@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.OutageNoticeTest do
   alias Lagrange.Hosting.OutageNotice
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Test.Mechanism
-  alias Lagrange.Hosting.Workers.CheckApplications
+  alias Lagrange.Observability.Workers.SweepNotices
   alias Lagrange.Resource.Effects.Testing
 
   @stack :outage_notice
@@ -33,18 +33,7 @@ defmodule Lagrange.Hosting.OutageNoticeTest do
     assert_email_sent(subject: subject)
     refute_email_sent(subject: ^subject)
 
-    OutageNotice.settle(DateTime.add(DateTime.utc_now(), 11, :minute))
-    assert firing() == []
-  end
-
-  @tag subject: "Lagrange.Hosting.OutageNotice/stale-back-notice"
-  test "the minute's check resolves a back notice left firing" do
-    Lagrange.Observability.fire_alert!(
-      %{rule: "site.back: stale.example", fired_at: DateTime.add(DateTime.utc_now(), -1, :day)},
-      authorize?: false
-    )
-
-    CheckApplications.perform(%Oban.Job{args: %{}})
+    SweepNotices.sweep(DateTime.utc_now())
     assert firing() == []
   end
 

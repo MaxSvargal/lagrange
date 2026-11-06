@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
-  # protects: a task ticked in a change with no approved contract.yaml fails the check, and an approved or skip_specs change passes (verification/FR-1109)
+  # protects: a task ticked in a change with no approved contract.yaml fails the check, and an approved or skip_specs change passes (verification/FR-1114)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -17,7 +17,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     root
   end
 
-  @tag scenario: "verification/FR-1109/S1"
+  @tag scenario: "verification/FR-1114/S1"
   test "a ticked task over a proposed contract names the change, the task and the way out", %{
     tmp_dir: root
   } do
@@ -33,7 +33,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     assert Gatehouse.Check.blocking?(TickedWithoutContract)
   end
 
-  @tag scenario: "verification/FR-1109/S1"
+  @tag scenario: "verification/FR-1114/S1"
   test "a change at work is pointed to its re-approval", %{tmp_dir: root} do
     tree(root, %{
       "a" => %{
@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     assert finding.message =~ "mix gatehouse.openspec.approve a --reapprove"
   end
 
-  @tag scenario: "verification/FR-1109/S1"
+  @tag scenario: "verification/FR-1114/S1"
   test "a ticked task with no contract of any kind asks for one", %{tmp_dir: root} do
     tree(root, %{"a" => %{"tasks.md" => "- [x] 1.1 Done.\n"}})
 
@@ -56,7 +56,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     assert finding.message =~ "write a proposed contract"
   end
 
-  @tag scenario: "verification/FR-1109/S2"
+  @tag scenario: "verification/FR-1114/S2"
   test "an approved contract passes, whatever the status", %{tmp_dir: root} do
     tree(root, %{
       "a" => %{
@@ -74,7 +74,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     assert TickedWithoutContract.findings(root) == []
   end
 
-  @tag scenario: "verification/FR-1109/S3"
+  @tag scenario: "verification/FR-1114/S3"
   test "a change with no ticked task, or one that skips specs, passes", %{tmp_dir: root} do
     tree(root, %{
       "open" => %{"tasks.md" => "- [ ] 1.1 Open.\n- [~] 1.2 Under way.\n"},
@@ -88,7 +88,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
     assert TickedWithoutContract.findings(root) == []
   end
 
-  @tag scenario: "verification/FR-1109/S1"
+  @tag scenario: "verification/FR-1114/S1"
   test "the check is one of the openspec check's steps" do
     assert TickedWithoutContract in Gatehouse.OpenSpec.checks()
   end

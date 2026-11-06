@@ -1,9 +1,10 @@
 defmodule Mix.Tasks.Gatehouse.Api do
   use Boundary, classify_to: Gatehouse
-  @shortdoc "Checks or rewrites each package's api.snapshot"
+  @shortdoc "Checks or rewrites each package's api.snapshot and test_kit.snapshot"
   @moduledoc """
-  Checks each package's `api.snapshot` against its source and changelog
-  (`Gatehouse.PackageSurface.Api`), or rewrites it.
+  Checks each package's `api.snapshot`, and the `test_kit.snapshot` of one
+  with a `test_kit/` directory, against its source and changelog
+  (`Gatehouse.PackageSurface.Api`), or rewrites them.
 
       mix gatehouse.api                    # checks every package
       mix gatehouse.api --write            # rewrites every package's snapshot
@@ -22,19 +23,28 @@ defmodule Mix.Tasks.Gatehouse.Api do
     root = Gatehouse.Config.root()
     packages = root |> PackageSurface.packages() |> select(names)
 
+    listings = for package <- packages, listing <- Api.listings(package), do: {package, listing}
+
     if opts[:write] do
-      for package <- packages do
-        File.write!(Path.join(package, "api.snapshot"), Api.render(package))
-        Mix.shell().info("gatehouse.api: wrote #{Path.relative_to(package, root)}/api.snapshot")
+      for {package, listing} <- listings do
+        File.write!(Path.join(package, Api.snapshot(listing)), Api.render(package, listing))
+
+        Mix.shell().info(
+          "gatehouse.api: wrote #{Path.relative_to(package, root)}/#{Api.snapshot(listing)}"
+        )
       end
     else
       case for(
              {:ok, {package, problems}} <-
-               Task.async_stream(packages, &{&1, Api.problems(&1)}, timeout: :infinity),
+               Task.async_stream(
+                 listings,
+                 fn {package, listing} -> {package, Api.problems(package, :head, listing)} end,
+                 timeout: :infinity
+               ),
              problem <- problems,
              do: "#{Path.relative_to(package, root)}: #{problem}"
            ) do
-        [] -> Mix.shell().info("gatehouse.api: #{length(packages)} snapshot(s) match")
+        [] -> Mix.shell().info("gatehouse.api: #{length(listings)} snapshot(s) match")
         problems -> Mix.raise(Enum.join(problems, "\n"))
       end
     end

@@ -73,7 +73,10 @@ defmodule Gatehouse.Registries.TestSubjects do
 
   defp defined(context) do
     default =
-      Enum.flat_map(context.roots, &["#{&1}/{lib,dev,test}/**/*.{ex,exs}", "#{&1}/priv/**/*.exs"])
+      Enum.flat_map(
+        context.roots,
+        &["#{&1}/{lib,test_kit,dev,test}/**/*.{ex,exs}", "#{&1}/priv/**/*.exs"]
+      )
 
     for {_, facts} <- Source.files(context.root, Keyword.get(context.settings, :sources, default)),
         module <- facts.modules,

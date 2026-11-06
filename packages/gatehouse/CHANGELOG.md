@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+- `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
+  `fix/1` gives a key's `fix:` line, or one naming the missing row,
+  `lines/1` the lines of several keys once each, `keys/0` every key
+  (`verification/FR-1102`). The table gains the rows of `mix
+  gatehouse.openspec.approve`, `status` and `ids`.
+- The shipped hooks gain `pre-commit` (`verification/FR-1101`): it runs
+  `mix format` once over the staged Elixir source files whose working
+  copy equals their staged copy and stages the result. A file with
+  unstaged edits is never formatted or staged; if its staged copy is not
+  formatted, the commit is refused with the commands that format and
+  stage it. With no Elixir file staged it starts no `mix`.
+- `priv/githooks/commit-msg-repair` repairs a commit message's layout in
+  place before a `commit-msg` hook judges it (`verification/FR-1100`):
+  it capitalises the subject, drops one final period from it and
+  rewraps at 72 columns each body paragraph with a longer line, keeping
+  trailers, indented lines, one-token overflows, comments and the
+  `commit --verbose` diff as typed, and names each repair.
+  `priv/githooks/fix-line KEY...` prints the `fix:` line of each refusal
+  key from the new `priv/refusal_fixes.tsv` (`verification/FR-1102`).
+- `Gatehouse.Tests.Repeat.packages/4` reports each seed that ran no tests
+  with its seed and the tail of its output, where it said only "a seed
+  ran no tests"; `package_reports/4` takes those lines.
+- `package_surface` parses and walks each file once, keeps the facts in
+  the content-keyed source cache and reads them back while the file is
+  unchanged; its findings are as before (`testing/FR-1052`).
+
+- `mix gatehouse.brief --change <id>` prints a lane's brief
+  (`testing/FR-1036`): the brief of each context whose files the change's
+  `tasks.md` and the Impact section of its proposal name, the rule
+  paragraphs of the docs whose front matter `paths:` globs hold those
+  files, and the gate verdict format, and nothing about other contexts.
+  `Gatehouse.Brief.main/3` takes setting overrides.
+- `mix gatehouse.step readonly` and `mix gatehouse.step test_integrity`
+  run the shipped guard steps when no gate lists them, so the plugin's
+  commit hook can run them in front of every agent commit
+  (`testing/FR-1033`).
+- `mix gatehouse.handback` ends a lane (`testing/FR-1034`): it refuses
+  uncommitted or untracked work naming the paths, merges the base into a
+  throwaway worktree of the lane's head, runs the prepush gate there with
+  the lane's `deps/` and a clone of its `_build/`, and records the verdict
+  under the merged tree's hash in `Gatehouse.Verdicts`. The lane's
+  worktree is left as it was.
+- `mix gatehouse.api` lets a deprecated row go only once it has been
+  deprecated for 30 days and the latest `Removed after` date its
+  deprecation names has passed, whichever is later (`platform/FR-101`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked
@@ -41,6 +86,18 @@
   the English words (`verification/FR-1001`).
 - `tests: [key_tags:]` names the tags that key a test, the first present
   winning; unset, `[:subject, :scenario]` (`verification/FR-999`).
+- The `sobelow` step skips a finding only when a row of the project's `.sobelow-skips.tsv` names its check, its file and its flagged line's trimmed text, with a reason, so moving code keeps a skip and editing the line ends it. A non-empty `.sobelow-skips` fails the step; `mix gatehouse.sobelow.migrate` moves its rows, taking reasons from `SOBELOW-SKIPS.md` (`testing/FR-946`).
+- A heavy run holding the machine's turn reads the Docker VM's free disk first and refuses below `heavy_run: [docker_free_floor:]` in `.gatehouse.exs` (3 GB by default, `0` turns it off), naming the free space, the floor and `docker system df`; with Docker unreachable it prints that the check was skipped (`testing/FR-945`).
+- `mix prepush` that passes on a clean tree records `prepush<TAB>commit<TAB>tree` in `_build/prepush.passed`, and says so when a tracked file kept it from recording. The shipped `pre-push` hook runs `mix gatehouse.passed prepush <sha>` for each head pushed to `main` instead of `mix prepush`, so a push runs no suite and refuses a head with no recorded pass, naming `mix prepush` (`testing/FR-940`).
+- `mix gates.check` fails a push gate whose static step needs another static step, naming both, so one run reports every static failure (`testing/FR-939`).
+- `mix deps.audit` reads every tracked `mix.lock` with a `mix.exs` beside it, and each finding names its lock and the command that rewrites that lock: `mix lagrange_gen.prewarm.lock --write --update <package>` for `docker/sandbox-prewarm/mix.lock`, a project's own under `deps_audit: [writers: ...]` (`testing/FR-941`, `FR-938`). `mix gatehouse.maintain`'s `deps.update` rewrites the prebuilt lock after it.
+- A package's test code lives under `test_kit/`, beside `lib/`, and
+  `mix gatehouse.api` lists it in `test_kit.snapshot`; a row that moves
+  between a package's two listings is moved, not dropped. The tier, the
+  graph surface, `package_surface`, the test registries and the `openspec`
+  source dirs read both directories, and the source rule
+  `Gatehouse.SourceRules.TestCodeInLib` fails a `lib/` module that compiles
+  only in test (`testing/FR-928`).
 - `mix gatehouse.mutate` runs an app with no `deps` directory of its own on the root's, whatever `MIX_DEPS_PATH` the caller has, so a package's baseline no longer goes red on missing dependencies. The `mutation:` key `shared_deps:` is gone; no project set it.
 - The test closure resolves a route's module against its router `scope`'s alias, as Phoenix does, so `mix gatehouse.mutate` and the diff selection pick a test that mounts a routed LiveView through the router.
 - `mix gatehouse.fix` run by name reruns itself in the environment the project's `cli/0` prefers for `precommit`, and its `{:run, command}` fixes get that `MIX_ENV`. In `dev` its `deps.unlock --unused` dropped the locks of dependencies only the test environment resolves.
@@ -87,6 +144,10 @@
   replacing counts, dropping stale rows and keeping each row's owner and
   end date (`testing/FR-930`). `Gatehouse.BoundaryOptOuts.main/1` and
   `main/2` are internal; `mix gatehouse.boundary_opt_outs` runs them.
+- `Gatehouse.DepsAudit.report/4` is internal; `mix deps.audit` is the way to run the audit.
+- `Gatehouse.PackageSurface.Api.rows/1` and `Gatehouse.PackageSurface.exports/1`
+  are internal: `rows/2` takes the listing and `exports/2` the directory, and
+  only Gatehouse calls them.
 - `Gatehouse.Tests.Lanes.with_slot/2` is internal: lanes, repeat runs and
   compiles share one budget (`Gatehouse.Budget`) sized from the machine at
   run time, and a lane table's `at_once/0`, `partitions/0` and `cases/0`

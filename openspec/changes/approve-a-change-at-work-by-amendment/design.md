@@ -1,52 +1,21 @@
 ## Context
 
-`Gatehouse.OpenSpec.Approve` refuses any change whose status is not
-`draft` or `approved`. That fits a draft that has not been started, and
-fails a lane that implemented a draft while its contract waited: the
-lane's `tasks.md` is ticked, the status reads `in-progress`, and the
-contract is still `proposed/contract.yaml`. The same refusal blocks an
-amendment, a lane that finds the approved contract wrong and proposes a
-replacement (`version-the-public-surface`).
+A lane that ticks a task while its contract waits in `proposed/` leaves
+a change that was done without an approved contract. The approval route
+for a change at work is `--reapprove` (`remove-the-places-agents-get-
+stuck`, `verification/FR-1103`); nothing makes a lane use it before it
+ticks.
 
 ## Goals / Non-Goals
 
-**Goals:** approve a proposed contract over a change at work, say in the
-commit which kind it was, keep every existing refusal, and stop a ticked
-task from sitting over an unapproved contract.
+**Goals:** fail `mix openspec.check` for a ticked task over a missing
+`contract.yaml`, and say how to clear it.
 
-**Non-Goals:** weakening any check, or letting a lane approve for itself.
+**Non-Goals:** a second approval route, or relaxing any approval rule.
 
 ## Decisions
 
-### D1. The status stays, the contract moves
-
-The approval writes the status only for a `draft`. An `in-progress`
-change keeps it, so the change's history stays true: the work began
-before the contract was approved, and the commit says so. The proposed
-file replaces `contract.yaml` whole, because `proposed/contract.yaml` is
-the contract the change will be graded against, not a patch to it. The
-approver reads the diff in the commit.
-
-### D2. Two kinds, named in a trailer
-
-`amendment` is an `in-progress` change that already has a
-`contract.yaml`. `retroactive` is one that has none and has a ticked task:
-the work came first. An `in-progress` change with no ticked task and no
-contract has done nothing to approve after the fact, so it is refused
-with that reason. The trailer reads `Approval-Kind: amendment`, or
-`retroactive`, or both words when one run approves both. A draft carries
-no such trailer, so its commit is as it was.
-
-### D3. Nothing else relaxes
-
-The refusal order is unchanged for a draft. For a change at work the
-status-check verdict, `openspec validate --strict`, the proposed-contract
-findings and, with `--by orchestrator`, the escalation reasons all apply.
-`verified` and `archived` changes stay refused as "is verified; only a
-draft is approved". The `--check` dry run reports the kind it would
-approve and writes nothing.
-
-### D4. The check is on the tree, not the diff
+### D1. The check reads the tree, not the diff
 
 A ticked task over a missing `contract.yaml` is a fact of the tree, so
 `Gatehouse.OpenSpec.TickedWithoutContract` reads the tree like its
@@ -55,11 +24,17 @@ neighbours, and a lane that ticks early fails `mix openspec.check`. Only
 carry no contract. There is no baseline: the changes the check names today
 are cleared by approving them.
 
+### D2. The remedy names the route
+
+When a proposed contract waits, the finding names the approve task that
+moves it, with `--reapprove` when the change's status is `in-progress`.
+With none waiting it says to write one and have a person approve it.
+
 ## Risks / Trade-offs
 
-- The check fails on every change in that state at once, including this
-  one until it is approved. That is the point; the fix is one approve run.
-- `verification/spec.md` is near its bytes row; two requirements add about
-  3,000 bytes. The archive raises the row with a reason, or the
+- The check fails on every change in that state at once. That is the
+  point; the fix is one approval per change.
+- `verification/spec.md` is near its bytes row; the requirement adds
+  about 1,500 bytes. The archive raises the row with a reason, or the
   `bring-the-other-specs-under-their-bytes-ceilings` draft moves
   requirements out first.

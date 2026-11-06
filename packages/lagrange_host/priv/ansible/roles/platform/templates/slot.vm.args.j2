@@ -1,0 +1,3 @@
+# Managed by Ansible (role platform). Slot {{ lagrange_slot }}'s node flags, which no client command of the release reads.
+-kernel inet_dist_listen_min {{ lagrange_slot_table[lagrange_slot].dist_port }} inet_dist_listen_max {{ lagrange_slot_table[lagrange_slot].dist_port }}
+-kernel sync_nodes_optional "[{% for peer in lagrange_slot_table | list | reject('eq', lagrange_slot) %}'{{ lagrange_product }}_{{ peer }}@127.0.0.1'{{ ', ' if not loop.last else '' }}{% endfor %}]" sync_nodes_timeout 2000

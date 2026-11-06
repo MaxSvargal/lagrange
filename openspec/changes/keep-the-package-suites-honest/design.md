@@ -284,7 +284,9 @@ fault that keeps one added id per row still fails it on its second run.
   transformer applies them only to flows declared with steps. A role
   and stage flow with no model step keeps the agent defaults, which is
   what `engine/FR-573/S1` grades (D9). If `FR-562`'s code is widened to
-  match its prose, S1's fixtures must declare a model step.
+  match its prose, S1's fixtures must declare a model step. Resolved by
+  SCR-001 (owner, 2026-11-06): this change's engine delta narrows
+  `FR-562` to flows declared with steps.
 
 - **The openspec failure's seed was not found.** D13 names the cause
   the evidence leaves; if a logical failure exists below one in 15,000

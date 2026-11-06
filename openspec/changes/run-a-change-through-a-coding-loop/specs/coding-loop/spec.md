@@ -424,9 +424,9 @@ session's peak context, budget and budget left.
 - **THEN** 1.2's prompt states 220000 and 130000 left
 
 #### Scenario: the peak is read per call from a recorded stream {#coding-loop/FR-052/S4}
-- **GIVEN** a `stream-json` transcript recorded from the agent CLI over one session of three model calls, whose per-call input, cache-creation and cache-read tokens peak at the second call, and whose `result` event carries usage summed over the session
+- **GIVEN** a `stream-json` transcript recorded from the agent CLI over one session of at least three model calls, whose largest per-call input, cache-creation and cache-read tokens are below the usage the `result` event sums over the session
 - **WHEN** the runner reads the transcript
-- **THEN** the session's peak equals the second call's sum of input, cache-creation and cache-read tokens, not the `result` event's total, and the run event records that figure
+- **THEN** the session's peak equals the largest call's sum of input, cache-creation and cache-read tokens, not the `result` event's total, and the run event records that figure
 
 ### Requirement: `coding-loop/FR-053` — an overflowing task stops at a stable point, keeps its work, and ends in a named outcome
 
@@ -511,6 +511,6 @@ each outcome spent until the task closed.
 - **THEN** it lists the three overflowed tasks with kind, estimate, actual size and outcome, and counts two `continue` and one `split` for `stock` with their tokens
 
 #### Scenario: the stable-point channel is the recorded one {#coding-loop/FR-053/S7}
-- **GIVEN** two `stream-json` transcripts recorded from the agent CLI with the loop's hook installed, one per channel, each naming its CLI version, where the hook's output carries a marker token and the model's text before the turn ends names that token in exactly one of them
+- **GIVEN** two `stream-json` transcripts recorded from the agent CLI with the loop's hook installed, one per channel, each naming its CLI version, where the hook's output carries a marker token and the model's text before the turn ends names that token in one or both of them
 - **WHEN** the loop's hook builds the stable-point output
-- **THEN** it uses the channel of the transcript whose model text names the token, and the test fails when the hook's channel differs from that transcript's
+- **THEN** it uses `additionalContext` when that transcript's model text names the token, else the `block_reason` channel, and the test fails when the hook's channel differs

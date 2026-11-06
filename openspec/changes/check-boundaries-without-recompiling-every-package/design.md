@@ -16,10 +16,32 @@ content hash of each package's sources and its path dependencies'
 sources, and forces only the packages whose hash differs from the last
 clean pass; the scenarios hold either way.
 
+Premise checked on the fixture with Boundary 0.12.0: a second,
+non-forced `mix compile` prints the warning again, read from
+`compile.boundary_references` while no module recompiles. The step
+takes the first branch and drops `--force`.
+
 ### D2. A missing or foreign manifest forces
 
 A package with no `compile.boundary_references`, or one written by a
 different Boundary version, is compiled with `--force`, as today.
+
+This is load-bearing, not a precaution: with the references manifest
+removed and the build otherwise current, a non-forced compile reports
+nothing. The stored version is the `version` field of
+`compile.boundary_view_v2`; the running one is the `:boundary`
+application's `vsn`. A package's build is
+`_build/test/lib/<directory name>`.
+
+### D3. What the step's compile and report change
+
+- The compile passes `--no-protocol-consolidation`: the step reads
+  warnings and runs no code, so consolidating each package's protocols
+  is work it does not use.
+- A Boundary warning is reported with its continuation lines (the
+  reason and the `file:line`), without the documentation link, so a
+  report read from the manifest names the call the way a forced
+  compile does.
 
 ## Reuse record
 
@@ -40,3 +62,25 @@ different Boundary version, is compiled with `--force`, as today.
 ## Open Questions
 
 None.
+
+## Measurements
+
+`mix gatehouse.step boundary.packages --format json` on the whole tree
+with a current build, three runs each, MEASURED 2026-11-06 on 14 cores.
+Before ran in a detached worktree at the commit before this change,
+with the build, deps and package builds cloned from this one; after ran
+here. Both printed `{"status":"passed","step":"boundary.packages","findings":[]}`,
+byte for byte the same. `/usr/bin/time` does not see the package
+compiles' CPU, so only wall is recorded.
+
+| Run | Before (forced), wall | 1-minute load | After, wall | 1-minute load |
+|---|---|---|---|---|
+| 1 | 235.40 s | 53.7 | 69.00 s | 55.2 |
+| 2 | 232.93 s | 58.6 | 75.36 s | 53.7 |
+| 3 | 243.30 s | 55.0 | 72.65 s | 53.0 |
+| median | 235.40 s | | 72.65 s | |
+
+The machine never fell under a load of 10 while other lanes ran, so
+the 30 s target is not judged here: at the same load the step takes
+31% of its forced time. In a `mix precommit` run on this tree at a load
+near 14 the step took 7.0 s (MEASURED 2026-11-05).

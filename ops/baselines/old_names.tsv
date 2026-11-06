@@ -2,6 +2,7 @@
 # A row only falls: rename the name and delete the row. A `window` row names no variable and has an owner and an `until` date: `old_names_window` fails any row left after its date. Only a `not a read:` row covers `AXONN_` in a package outside `lagrange_hosting` (`deployment/FR-123`).
 packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	asserts an upgraded product names no old variable
 packages/lagrange_gen/test/lagrange_gen/package_split_test.exs	(?i)axonn	asserts the split packages depend on and name no Axonn module
+packages/lagrange_host/test/fixtures/host_plays/single_play.tsv	axonn	records the task names a product alone ran before the host and tenant plays
 packages/lagrange_host/test/release_script_test.exs	(?i)axonn	asserts release.sh names no product but the old serving probe
 ops/test/gates/old_names_test.exs	(?i)axonn	test fixture: what the rule reads
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
@@ -159,11 +160,11 @@ packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	AxonnKit\.Extensions
 packages/lagrange_gen/test/lagrange_gen/extensions_test.exs	axonn_extensions	test fixture: a neutral name when the file is next touched
 packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form\.fields|AxonnKit\.Probe\.findings|AxonnKit\.Samples\.text|vendor/axonn_kit|axonn_kit|AxonnKit	test fixture: a neutral name when the file is next touched
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	Axonn\.Design\.Materializer|Axonn\.Design\.Backend\.Seed	test fixture: a neutral name when the file is next touched
+packages/lagrange_host/priv/ansible/roles/drift/tasks/host.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_host/priv/ansible/roles/platform/tasks/status_reader.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/molecule/names/prepare.yml	axonn\-drift\.service|axonn\-drift\.timer|axonn\-status|axonn\-as	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/molecule/names/verify.yml	/usr/local/bin/axonn\-|axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/drift/tasks/units.yml	axonn\-drift\.service|axonn\-drift\.timer	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/platform/tasks/status.yml	/usr/local/bin/axonn\-status	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/roles/toolchain/tasks/as.yml	/usr/local/bin/axonn\-as	window: the old-name links and units a converge removes	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/test/host_logs_test.exs	axonn\.service	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/host_products_molecule_test.exs	axonn	test fixture: a neutral name when the file is next touched
@@ -303,7 +304,7 @@ packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	
 packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	test fixture: Axonn's derived slug stays its deployed value
 packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	"Axonn"	test fixture: a product whose own cookie has the old name
 packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade notes: what a product does for each renamed value
-packages/lagrange_engine/lib/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	test fixture: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
 packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31

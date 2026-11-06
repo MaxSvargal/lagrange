@@ -1,14 +1,3 @@
-- name: The Garage binary at the pinned version and digest
-  ansible.builtin.get_url:
-    url: "{{ lagrange_garage_url }}"
-    dest: "{{ lagrange_garage_bin }}"
-    checksum: "sha256:{{ lagrange_garage_sha256 }}"
-    owner: root
-    group: root
-    mode: "0755"
-  notify: Restart garage
-  when: not lagrange_host_guest | bool
-
 - name: Read the Garage version
   ansible.builtin.command: "{{ lagrange_garage_bin }} --version"
   register: lagrange_garage_read
@@ -16,29 +5,22 @@
   failed_when: false
   check_mode: false
 
-- name: Read-back, Garage is at the pinned version
-  ansible.builtin.assert:
-    that: (lagrange_garage_read.stdout | default('')).split()[1:2] == [lagrange_garage_version]
-    fail_msg: garage is {{ lagrange_garage_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_garage_version }}
-    quiet: true
-  when: not lagrange_host_guest | bool
-
 - name: Read-back, the owner's Garage is installed
   ansible.builtin.assert:
     that: lagrange_garage_read.rc | default(1) == 0
     fail_msg: >-
-      garage is not installed on this host; converge the host owner
-      {{ lagrange_host_owner }} first, which installs and runs it
+      garage is not installed on this host; converge
+      {{ lagrange_host_installer }} first, which installs and runs it
     quiet: true
-  when: lagrange_host_guest | bool
+  when: lagrange_host_tenant | bool
 
 - name: A guest's Garage pin that differs from the installed Garage is a notice
   ansible.builtin.debug:
     msg: >-
-      NOTICE: {{ lagrange_garage_read.stdout.split()[0:2] | join(' ') }} is installed by the host owner
-      {{ lagrange_host_owner }}; this product pins {{ lagrange_garage_version }} and installs nothing
+      NOTICE: {{ lagrange_garage_read.stdout.split()[0:2] | join(' ') }} is installed by
+      {{ lagrange_host_installer }}; this product pins {{ lagrange_garage_version }} and installs nothing
   when:
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
     - (lagrange_garage_read.stdout | default('')).split()[1:2] != [lagrange_garage_version]
 
 - name: The secrets Garage and the platform share
@@ -57,58 +39,6 @@
       key_id: "{{ lagrange_objects_secret_files.results[1].content | default('') | b64decode | trim }}"
       secret: "{{ lagrange_objects_secret_files.results[2].content | default('') | b64decode | trim }}"
   no_log: true
-
-- name: Garage's account, directories, configuration and unit, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
-  block:
-    - name: The garage service account
-      ansible.builtin.user:
-        name: garage
-        system: true
-        home: "{{ lagrange_garage_home }}"
-        create_home: false
-        shell: /usr/sbin/nologin
-
-    - name: Garage directories
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        owner: garage
-        group: garage
-        mode: "0750"
-      loop:
-        - "{{ lagrange_garage_home }}"
-        - "{{ lagrange_garage_home }}/meta"
-        - "{{ lagrange_garage_home }}/data"
-
-    - name: The configuration, loopback only
-      ansible.builtin.template:
-        src: garage.toml.j2
-        dest: "{{ lagrange_garage_conf }}"
-        owner: root
-        group: garage
-        mode: "0640"
-      notify: Restart garage
-      no_log: true
-
-    - name: The unit
-      ansible.builtin.template:
-        src: garage.service.j2
-        dest: "{{ lagrange_garage_unit }}"
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Reload systemd
-
-- name: Apply the unit before starting it
-  ansible.builtin.meta: flush_handlers
-
-- name: Garage is enabled and running
-  ansible.builtin.systemd_service:
-    name: garage.service
-    enabled: true
-    state: started
-  when: not lagrange_host_guest | bool
 
 - name: Whether this host has been given its bucket and key before
   ansible.builtin.stat:

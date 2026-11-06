@@ -4,6 +4,10 @@ defmodule Mix.Tasks.Host.Deploy do
   @moduledoc """
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
+  After the cutover it reads the journal of the product's units and the sandbox gateway for
+  the `settle` seconds of `ops/host.exs` (`deployment/FR-221`), and each warning or error
+  line no row of `ops/host_accepted_logs.tsv` accepts fails the deploy. A row of that table
+  with no reason refuses the deploy before the push.
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
@@ -37,6 +41,12 @@ defmodule Mix.Tasks.Host.Deploy do
     root = File.cwd!()
     config = LagrangeHost.load(root)
 
+    accepted =
+      case LagrangeHost.Logs.accepted(root) do
+        {:ok, rows} -> rows
+        {:error, message} -> Mix.raise("host.deploy: #{message}")
+      end
+
     host =
       case LagrangeHost.Inventory.resolve(config, root, opts[:host]) do
         {:ok, host} -> host
@@ -64,7 +74,7 @@ defmodule Mix.Tasks.Host.Deploy do
         opts
       )
     else
-      deploy(config, root, opts, deps, sha, {script, args, env})
+      deploy(config, root, opts, Keyword.put(deps, :accepted, accepted), sha, {script, args, env})
     end
   end
 
@@ -83,7 +93,9 @@ defmodule Mix.Tasks.Host.Deploy do
         Report.finish("host.deploy", Report.status(config, root, opts[:host], deps), opts)
 
       {0, _} ->
-        after_cutover(sha, Report.status(config, root, opts[:host], deps), opts)
+        from = DateTime.utc_now()
+        status = Report.status(config, root, opts[:host], deps)
+        after_cutover(sha, settled(config, root, opts, deps, from) ++ status, opts)
 
       {status, true} ->
         failed("deploy", "deploy.sh exited #{status}; output in #{log}", opts)
@@ -94,6 +106,43 @@ defmodule Mix.Tasks.Host.Deploy do
           "the cutover failed: deploy.sh exited #{status}; output in #{log}",
           opts
         )
+    end
+  end
+
+  defp settled(config, root, opts, deps, from) do
+    to = DateTime.add(from, config.settle, :second)
+    wait = DateTime.diff(to, DateTime.utc_now(), :millisecond)
+    if wait > 0, do: Process.sleep(wait)
+
+    argv = LagrangeHost.Logs.window(LagrangeHost.Logs.units(config), from, to)
+
+    case LagrangeHost.Remote.read(config, root, opts[:host], argv, Keyword.put(deps, :into, "")) do
+      {:ok, output, 0} ->
+        window = "#{LagrangeHost.Logs.stamp(from)} to #{LagrangeHost.Logs.stamp(to)}"
+        logs(output, deps[:accepted], window, LagrangeHost.Logs.stamp(from))
+
+      {:ok, _output, status} ->
+        [Report.item("fail", "logs", "journalctl exited #{status}", "mix host.logs")]
+
+      {:error, message} ->
+        Mix.raise("host.deploy: #{message}")
+    end
+  end
+
+  defp logs(output, accepted, window, since) do
+    case LagrangeHost.Logs.unaccepted(LagrangeHost.Logs.flagged(output), accepted) do
+      {[], count} ->
+        [Report.item("ok", "logs", "no warning or error from #{window}, #{count} accepted")]
+
+      {lines, _count} ->
+        for line <- lines do
+          Report.item(
+            "fail",
+            "log",
+            "#{line.unit}: #{line.message}",
+            "mix host.logs #{line.unit} --since '#{since}'"
+          )
+        end
     end
   end
 

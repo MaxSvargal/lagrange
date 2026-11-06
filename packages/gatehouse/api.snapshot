@@ -52,6 +52,11 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.DocLinks.findings/2
+fun Gatehouse.DocLinks.globs/1
+fun Gatehouse.DocLinks.globs/2
+fun Gatehouse.DocLinks.run/2
+fun Gatehouse.DocLinks.run/3
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
@@ -109,6 +114,11 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
+fun Gatehouse.Handback.main/1
+fun Gatehouse.Handback.main/2
+fun Gatehouse.Handback.main/3
+fun Gatehouse.Handback.run/1
+fun Gatehouse.Handback.run/2
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
 fun Gatehouse.Planner.function/1
@@ -117,6 +127,9 @@ fun Gatehouse.Planner.plan/3
 fun Gatehouse.Planner.reader/0
 fun Gatehouse.Planner.run_on/1
 fun Gatehouse.Planner.scoped?/1
+fun Gatehouse.Refusal.fix/1
+fun Gatehouse.Refusal.keys/0
+fun Gatehouse.Refusal.lines/1
 fun Gatehouse.SkillBudget.ceiling/0
 fun Gatehouse.SkillBudget.ceiling/1
 fun Gatehouse.SkillBudget.inventory/1
@@ -201,6 +214,7 @@ fun Gatehouse.Tests.Closure.closure/3
 fun Gatehouse.Tests.Closure.closure_in/2
 fun Gatehouse.Tests.Closure.defined/1
 fun Gatehouse.Tests.Closure.defs/2
+fun Gatehouse.Tests.Closure.files/1
 fun Gatehouse.Tests.Closure.key/2
 fun Gatehouse.Tests.Closure.key/3
 fun Gatehouse.Tests.Closure.keys_in/2
@@ -235,6 +249,7 @@ fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
+fun Gatehouse.Tests.Repeat.package_reports/4
 fun Gatehouse.Tests.Repeat.packages/3
 fun Gatehouse.Tests.Repeat.packages/4
 fun Gatehouse.Tests.Repeat.product/3
@@ -286,6 +301,12 @@ fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
+fun Gatehouse.Verdicts.all/1
+fun Gatehouse.Verdicts.describe/1
+fun Gatehouse.Verdicts.fetch/2
+fun Gatehouse.Verdicts.fetch/3
+fun Gatehouse.Verdicts.path/1
+fun Gatehouse.Verdicts.record/2
 module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
@@ -293,6 +314,7 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
+module Gatehouse.DocLinks
 module Gatehouse.Finding
 module Gatehouse.Gate
 module Gatehouse.Gates
@@ -302,8 +324,10 @@ module Gatehouse.Graph.Layers
 module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
+module Gatehouse.Handback
 module Gatehouse.Planner
 module Gatehouse.PromptNames
+module Gatehouse.Refusal
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
@@ -326,5 +350,6 @@ module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Text
+module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

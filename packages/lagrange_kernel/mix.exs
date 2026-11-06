@@ -22,7 +22,7 @@ defmodule LagrangeKernel.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md usage-rules.md usage-rules LICENSE)
+        files: ~w(lib test_kit priv mix.exs README.md usage-rules.md usage-rules LICENSE)
       ],
       docs: docs()
     ]
@@ -55,7 +55,7 @@ defmodule LagrangeKernel.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
   defp elixirc_paths(_), do: ["lib"]
 

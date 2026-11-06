@@ -1,0 +1,34 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-130/S1
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: platform/FR-130/S2
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: platform/FR-130/S3
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: platform/FR-131/S1
+    test: test/lagrange_gen/restated_deps_test.exs
+    app: lagrange_gen
+  - id: platform/FR-131/S2
+    test: test/lagrange_gen/restated_deps_test.exs
+    app: lagrange_gen
+  - id: platform/FR-131/S3
+    test: test/lagrange_gen/restated_deps_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1009/S1
+    test: test/lagrange_gen/fetch_locked_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1009/S2
+    test: test/lagrange_gen/fetch_locked_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1009/S3
+    test: test/lagrange/product/upgrade_gate_test.exs
+    app: lagrange_kernel

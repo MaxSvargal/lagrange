@@ -40,7 +40,7 @@
     dest: /usr/local/bin/claude
     state: link
     force: true
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: Read-back, the installed CLI reports the pinned version
   ansible.builtin.command: "{{ lagrange_agent_cli_prefix }}/bin/claude --version"
