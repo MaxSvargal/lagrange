@@ -461,4 +461,31 @@ defmodule Ops.CanaryTest do
     refute File.exists?(Path.join(lagrange, "tmp/canary"))
     refute File.exists?(Path.join(lagrange, ".git/gatehouse/ledger.tsv"))
   end
+
+  @tag scenario: "testing/FR-295/S7"
+  test "a push gate in another worktree prints the last landed commit's failed canary first",
+       %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{"marker" => "here"}, @failing_precommit)
+    other = Path.join(tmp, "other")
+    git!(lagrange, ["worktree", "add", "--quiet", "--detach", other])
+
+    Ops.Canary.print_last(other)
+    refute_received {:mix_shell, :info, _}
+
+    assert {:warned, _} = Ops.Canary.after_push(lagrange, sha, hold: &at_once/2)
+    flush_shell()
+    Ops.Canary.print_last(other)
+
+    assert_received {:mix_shell, :info, ["canary after the push: warned at " <> line]}
+    assert line =~ ~r/^#{commit} \(\S+\): fail fixture precommit: openspec\.ash\.sync /
+    assert line =~ "(lagrange #{commit})"
+  end
+
+  defp flush_shell do
+    receive do
+      {:mix_shell, _, _} -> flush_shell()
+    after
+      0 -> :ok
+    end
+  end
 end

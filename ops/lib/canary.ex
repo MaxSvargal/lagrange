@@ -255,6 +255,34 @@ defmodule Ops.Canary do
   defp color(_status), do: :yellow
 
   @doc """
+  Prints the newest `canary` row of the catch ledger, the last landed
+  commit's run after the push, `warned` in yellow (`testing/FR-295`);
+  nothing when there is none.
+  """
+  @spec print_last(Path.t()) :: :ok
+  def print_last(root) do
+    with path when is_binary(path) <- Gatehouse.Catches.path(root),
+         {:ok, text} <- File.read(path),
+         [time, _gate, _step, status, _seconds, head | found] <- last_row(text) do
+      Mix.shell().info([
+        if(status == "ok", do: :green, else: :yellow),
+        "canary after the push: #{status} at #{head} (#{time})",
+        Enum.map(found, &(": " <> &1))
+      ])
+    end
+
+    :ok
+  end
+
+  defp last_row(text) do
+    text
+    |> String.split("\n", trim: true)
+    |> Enum.map(&String.split(&1, "\t"))
+    |> Enum.filter(&match?([_time, "canary" | _], &1))
+    |> List.last()
+  end
+
+  @doc """
   Refuses a pushed range that removes a package a product still names
   (`testing/FR-1043`). The range runs from the merge base of `@{push}`, else
   `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that

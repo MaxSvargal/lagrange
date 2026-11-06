@@ -32,6 +32,7 @@ defmodule Ops.Gates do
   @impl true
   def wrap(:prepush, run) do
     System.put_env("LAGRANGE_PREPUSH", "1")
+    Ops.Canary.print_last(@root)
     run.()
   end
 
