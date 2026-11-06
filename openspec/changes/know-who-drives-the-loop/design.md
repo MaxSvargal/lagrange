@@ -44,6 +44,11 @@ protocol beside the MCP server the loop already serves.
   through the rights row's `email` (D5, D7), as
   `give-each-capability-an-owner` states in `coding-loop/FR-175`.
   Reason: an email is the same on every host, an account is not.
+- **An email names one account per tenant.** Decided 2026-11-06 by the
+  orchestrator: the host's converge refuses a tenant's rights rows when
+  two share an email, compared ignoring case, naming both accounts and
+  the email (`deployment/FR-244/S7`). Reason: the join of capability
+  owners to accounts must find one account, never guess between two.
 
 ## Decisions
 
@@ -185,7 +190,7 @@ installs the keys in these names:
 
 | Thing | Name | Format or form |
 |---|---|---|
-| Rights file | `/etc/lagrange/loop/<tenant>/persons.json`, one file per tenant, root-owned, mode 0644 | `{"tenant": "<tenant>", "persons": [{"account", "name", "email", "approve"}]}`; `approve` is a boolean, absent means `false` |
+| Rights file | `/etc/lagrange/loop/<tenant>/persons.json`, one file per tenant, root-owned, mode 0644 | `{"tenant": "<tenant>", "persons": [{"account", "name", "email", "approve"}]}`; `approve` is a boolean, absent means `false`; no two rows share an email, ignoring case |
 | Command a person's chat runs | `/usr/local/bin/lagrange-loop <tenant> [SUBCOMMAND ARGS]` | no subcommand means `mcp` |
 | Entry script run through `sudo` | `/usr/local/libexec/lagrange-loop-enter <tenant> <account> [SUBCOMMAND ARGS]` | runs as the tenant's loop account |
 | Sudoers drop-in | `/etc/sudoers.d/lagrange-loop-<tenant>` | one line per listed person |

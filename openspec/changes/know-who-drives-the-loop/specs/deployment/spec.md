@@ -9,7 +9,9 @@ account as the names passed, and the tenant's persons file, all owned by
 root, and SHALL check the drop-in with `visudo -cf` before installing it.
 It SHALL write nothing under a person's home directory. It SHALL refuse,
 before any change, a block that names an account absent on the machine
-or that marks no approver, naming the account or the tenant. A person
+or that marks no approver, naming the account or the tenant, and a
+block in which two rows share an email, compared ignoring case, naming
+both accounts and the email. A person
 removed from the block SHALL lose their sudoers line at the next
 converge.
 
@@ -53,3 +55,8 @@ and a tenant name.
 - **GIVEN** `bob` listed in tenants `shop` and `blog`, with `shell: true` on his `shop` row only
 - **WHEN** the host's converge runs, and runs again with `shell: true` on both rows
 - **THEN** the first run refuses naming `bob` before any change, and the second gives `bob`'s key lines the options `restrict,pty` with no command while `alice`'s keep the forced command
+
+#### Scenario: two rows share an email {#deployment/FR-244/S7}
+- **GIVEN** tenant `shop`'s block of S1 converged, then `bob`'s row given the email `Alice@x` while `alice`'s row holds `alice@x`
+- **WHEN** the host's converge runs
+- **THEN** it refuses naming `alice`, `bob` and the email before any change, and `shop`'s persons file still holds `bob`'s previous email
