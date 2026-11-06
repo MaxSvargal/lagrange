@@ -4,8 +4,8 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContract do
   (`verification/FR-1109`): a change that is not `skip_specs: true`, has a
   task ticked in its `tasks.md` and holds no `contract.yaml` fails, naming
   the change, the first ticked task and, when one waits there, the proposed
-  contract that `mix gatehouse.openspec.approve` would move into place. An
-  amendment approved over an `in-progress` change passes the same way.
+  contract that `mix gatehouse.openspec.approve` would move into place
+  (`--reapprove` for an `in-progress` change, `verification/FR-1103`).
   """
   @moduledoc tier: :public
 
@@ -48,7 +48,12 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContract do
     proposed = settings[:proposed_contract]
 
     if proposed && File.regular?(Path.join([root, change.dir, proposed])),
-      do: "`mix gatehouse.openspec.approve #{change.id}` moves #{proposed} into place",
+      do:
+        "`mix gatehouse.openspec.approve #{change.id}#{flag(change)}` moves #{proposed} into place",
       else: "write a proposed contract and have a person approve it"
   end
+
+  defp flag(change),
+    do:
+      if(Metadata.text(change.metadata, "status") == "in-progress", do: " --reapprove", else: "")
 end

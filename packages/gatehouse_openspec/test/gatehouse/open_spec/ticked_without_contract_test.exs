@@ -34,6 +34,20 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
   end
 
   @tag scenario: "verification/FR-1109/S1"
+  test "a change at work is pointed to its re-approval", %{tmp_dir: root} do
+    tree(root, %{
+      "a" => %{
+        "tasks.md" => @tasks,
+        "proposed/contract.yaml" => @contract,
+        ".openspec.yaml" => "status: in-progress\n"
+      }
+    })
+
+    assert [finding] = TickedWithoutContract.findings(root)
+    assert finding.message =~ "mix gatehouse.openspec.approve a --reapprove"
+  end
+
+  @tag scenario: "verification/FR-1109/S1"
   test "a ticked task with no contract of any kind asks for one", %{tmp_dir: root} do
     tree(root, %{"a" => %{"tasks.md" => "- [x] 1.1 Done.\n"}})
 
