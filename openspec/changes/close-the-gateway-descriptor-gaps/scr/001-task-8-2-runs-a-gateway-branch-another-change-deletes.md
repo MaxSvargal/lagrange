@@ -99,3 +99,9 @@ Capabilities affected: deployment
 - Name only `mix host.gateway`. Rejected: 8.2 may run before Axonn's pin
   carries task 4.1, and then the task names a command the host does not
   have.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed (orchestrator, standing
+permission 1: behaviour NO). Applied to tasks.md 8.2 and design.md
+Migration Plan step 4.

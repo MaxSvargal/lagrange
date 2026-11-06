@@ -128,3 +128,10 @@ Capabilities affected: deployment
   same lift as `encapsulate-the-sandbox-libraries` and the two overlap.
   Reconciling them is a separate decision, and `gateway-switch.sh` is the
   step that exists on a lane today.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed (orchestrator, standing
+permission 1: behaviour NO). Applied to tasks.md 2.3, design.md D3 and
+Migration Plan step 2, and proposal.md Impact, Non-Goals and Consumers.
+The overlap with keep-one-copy-of-the-tooling 3.1 and 4.3 stays open.
