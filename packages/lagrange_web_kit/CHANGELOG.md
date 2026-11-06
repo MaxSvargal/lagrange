@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
+- The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
+- `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
+  `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`
+  mounts it at `GET /exports/:token` (`platform/FR-094`). A product deletes its
+  own route and controller.
+- `LagrangeWeb.Shell.CapabilityTier.metrics/0` lists the tier's metrics.
+- `/_lagrange/serving` answers beside `/_axonn/serving`, and the known-browser cookie takes the product's slug and reads the old name (`deployment/FR-121`, `platform/FR-083`).
+- `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
+  sign-in, organization and invitation routes and each registered
+  extension's `routes/0` with one call (`web-shell/FR-410`).
+- `lagrange_routes/1` takes `layouts:`, `auth_overrides:` and `except:`, and
+  `shell_pipelines()` derives `otp_app` (`web-shell/FR-411`). With `layouts:`,
+  `/sign-in`, `/register` and `/reset` are pages, and everything that sends a
+  person to sign in goes there.
+- A guide panel follows its region while an ancestor moves it by a transition
+  or an animation, and decides its sheet from layout widths, so a sliding
+  column neither leaves it behind nor floats it.
+- A tracked transcript draws its rows by function rather than by a
+  `TranscriptRow` component each, and sends a turn only the rows that
+  changed, so the view no longer holds a copy of every row it drew.
+- `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
+  `aria-busy` while its conversation is still being read, so a product's
+  copy of the old transcript can stay up until the turns land.
+
+### Breaking
+
 - Every pipeline `shell_pipelines/1` defines sends a content security
   policy through `LagrangeWeb.Plugs.ContentSecurityPolicy`, unless the
   endpoint set one ahead of the router (`web-shell/FR-431`). Scripts load
@@ -38,32 +65,6 @@
   - A form that posts to the product and is redirected to another
     origin needs that origin in `form-action`. Neither product has one:
     their off-origin redirects answer a `GET`.
-- Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
-- The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
-- `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;
-  `LagrangeWeb.ExportController` serves an export link, and `lagrange_routes/1`
-  mounts it at `GET /exports/:token` (`platform/FR-094`). A product deletes its
-  own route and controller.
-- `LagrangeWeb.Shell.CapabilityTier.metrics/0` lists the tier's metrics.
-- `/_lagrange/serving` answers beside `/_axonn/serving`, and the known-browser cookie takes the product's slug and reads the old name (`deployment/FR-121`, `platform/FR-083`).
-- `LagrangeWeb.Shell.Router.lagrange_routes/1` mounts the inbound webhook,
-  sign-in, organization and invitation routes and each registered
-  extension's `routes/0` with one call (`web-shell/FR-410`).
-- `lagrange_routes/1` takes `layouts:`, `auth_overrides:` and `except:`, and
-  `shell_pipelines()` derives `otp_app` (`web-shell/FR-411`). With `layouts:`,
-  `/sign-in`, `/register` and `/reset` are pages, and everything that sends a
-  person to sign in goes there.
-- A guide panel follows its region while an ancestor moves it by a transition
-  or an animation, and decides its sheet from layout widths, so a sliding
-  column neither leaves it behind nor floats it.
-- A tracked transcript draws its rows by function rather than by a
-  `TranscriptRow` component each, and sends a turn only the rows that
-  changed, so the view no longer holds a copy of every row it drew.
-- `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
-  `aria-busy` while its conversation is still being read, so a product's
-  copy of the old transcript can stay up until the turns land.
-
-### Breaking
 
 - `lagrange_web_kit/*`: a module whose text moduledoc carries no `tier:` tag is
   internal now (`platform/FR-088`, change `state-the-public-surface`), so its
