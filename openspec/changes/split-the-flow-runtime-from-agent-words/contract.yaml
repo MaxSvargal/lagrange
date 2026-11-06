@@ -28,7 +28,7 @@ resources:
         type: create
         arguments:
           - name: subject
-            type: :map
+            type: :term
             allow_nil?: true
       - name: for_subject
         operation: added
@@ -40,24 +40,6 @@ resources:
           - name: subject_id
             type: :string
             allow_nil?: false
-
-  - module: Lagrange.Engine.RunEvent
-    domain: Lagrange.Engine
-    operation: modified
-    multitenancy:
-      strategy: none
-      reason: >
-        Isolated by policy through `tenant_isolation isolated?(true)` and
-        `tenant_content from(:run)`, as today.
-    attributes:
-      - name: signal_name
-        operation: added
-        type: :string
-        allow_nil?: true
-      - name: signal_key
-        operation: added
-        type: :string
-        allow_nil?: true
 
 scenarios:
   - id: engine/FR-562/S1
