@@ -50,4 +50,5 @@ The drift the orchestrator saw, 54 rules against 52 recorded and 40 unenforced a
 
 ## 5. Gates again
 
-- [ ] 5.1 Run `mix docs.rules`, `mix precommit` and `mix openspec.check`. Verify `docs.rules` prints no finding but `codemap.md`'s byte row, if `pay-down-the-ratchet-rows` 4.1 is still open, and the unenforced ceiling is at most 35. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix docs.rules`, `mix precommit` and `mix openspec.check`. Verify `docs.rules` prints no finding but `codemap.md`'s byte row, if `pay-down-the-ratchet-rows` 4.1 is still open, and the unenforced ceiling is at most 35. {no-behavior: gate runs; no logic}
+  Verified: `mix docs.rules` exits 0 and prints only `docs/agents/codemap.md: 5469 bytes, over its row of 5165` (`pay-down-the-ratchet-rows` 4.1 is open), with 50 rules, 34 unenforced (ceiling 34). `mix openspec.check` exits 0; its other warning, `openspec/specs/platform/spec.md` over its spec-bytes row, is in read-only specs and predates this change. `mix precommit` exits 0 (last row `dead_paths ok`); `task_ledger` warns only on other changes' task text.
