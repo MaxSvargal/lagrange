@@ -35,7 +35,7 @@ defmodule Ops.Lanes do
     prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
     seed_template(@root)
-    lanes
+    Ops.TierLanes.preflight(lanes, env: &suite_env/1)
   end
 
   @doc """

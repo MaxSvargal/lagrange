@@ -199,6 +199,8 @@ Before a tier's first lane, its `preflight:` in `ops/tiers.exs` runs. It lists m
 | `integration_docker` (`lagrange_browser`) | none |
 | `gateway_wire` | none |
 
+As built, the lane table's `prepare/2` runs the preflight, after the shared build and before any lane of the step starts, so a preflight failure fails the whole step at once. The playbook's syntax check is the one in `test/host_declaration_test.exs`, run with the render tests. `mix host.scenarios render` joins the list when `testing/FR-1004` lands.
+
 A preflight failure fails the tier's step and starts no container. A blocking step that has a failed lane starts no other lane. Lanes already running finish and record their passes. The step lists the lanes it did not start. `GATEHOUSE_KEEP_GOING=1` starts them all, for a full failure list.
 
 `ops/consumer_guards.exs` lists each guard a canary product runs over its Lagrange dependency, with the platform check that finds the same thing in Lagrange's own gate. A test fails when a row's check names no gate step and no test file. The first row is Axonn's `service_pin` test, mirrored by the services.env pin check `lane/ho-int` is adding. When the background canary reports a product test failing that reads `deps/lagrange` and has no row, it names that test as an unmirrored guard.
