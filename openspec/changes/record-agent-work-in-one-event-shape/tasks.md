@@ -13,9 +13,26 @@
 
 ## 2. Hygiene and import
 
-- [ ] 2.1 Write `verification/FR-1128/S1` and `S2` first in `packages/gatehouse/test/gatehouse/events_hygiene_test.exs`, S2 as a `stream_data` property over every writer of task 1; both red on `main`. Then add the signature and the text guard of design D4 to `Gatehouse.Events.append/4`. Verify S1, S2. Oracle: a signature over the whole finding fails S1's line-13 equality; a guard that checks only the top-level keys and not `data` fails S2.
-- [ ] 2.2 Write `verification/FR-1128/S3` and `S4` first in the same file; red on `main`. Then add the `test` mark, `mix gatehouse.events exclude`, `count` and `compact` by design D4. Verify S3, S4. Oracle: an exclusion that deletes the row passes S3's first count and fails its line count of 4; a compaction keyed by day instead of ISO week gives more than one row and fails S4; one that re-aggregates aggregates doubles the count on the second run and fails S4.
-- [ ] 2.3 Write `verification/FR-1129/S1` and `S2` first in `packages/gatehouse/test/gatehouse/events_import_test.exs` over fixture ledgers the test writes; red on `main`. Then add `mix gatehouse.events import`. Verify S1, S2. Oracle: an import that keys rows by line number adds the shifted rows again after a compaction of the source and fails S2; one that keeps column 7 fails S1.
+- [x] 2.1 Write `verification/FR-1128/S1` and `S2` first in `packages/gatehouse/test/gatehouse/events_hygiene_test.exs`, S2 as a `stream_data` property over every writer of task 1; both red on `main`. Then add the signature and the text guard of design D4 to `Gatehouse.Events.append/4`. Verify S1, S2. Oracle: a signature over the whole finding fails S1's line-13 equality; a guard that checks only the top-level keys and not `data` fails S2.
+  Verify: `verification/FR-1128/S1` and the `S2` property (25 runs over every task-1 writer and a raw append) pass; red before `Gatehouse.Events` existed. The signature and guard landed with task 1.1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- signature/1 hashed the whole finding instead of its first line
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:26 -- "a finding becomes a signature"
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- append/4 passed an emptied map to text_free/1, so `data` went unchecked
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:49 -- "no input text survives"
+- [x] 2.2 Write `verification/FR-1128/S3` and `S4` first in the same file; red on `main`. Then add the `test` mark, `mix gatehouse.events exclude`, `count` and `compact` by design D4. Verify S3, S4. Oracle: an exclusion that deletes the row passes S3's first count and fails its line count of 4; a compaction keyed by day instead of ISO week gives more than one row and fails S4; one that re-aggregates aggregates doubles the count on the second run and fails S4.
+  Verify: `verification/FR-1128/S3` and `S4` pass; red before `count/2`, `exclude/4` and `compact/2` existed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- exclude/4 rewrote the file without the excluded rows
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:72 -- "test and excluded events are skipped"
+  Fault-injection: packages/gatehouse/lib/gatehouse/events/compact.ex -- group/1 keyed by day of week inside the ISO week
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:88 -- "old events fold into weekly rows"
+  Fault-injection: packages/gatehouse/lib/gatehouse/events/compact.ex -- old?/2 treated `aggregate` rows as foldable
+  Caught-by: packages/gatehouse/test/gatehouse/events_hygiene_test.exs:88 -- "old events fold into weekly rows"
+- [x] 2.3 Write `verification/FR-1129/S1` and `S2` first in `packages/gatehouse/test/gatehouse/events_import_test.exs` over fixture ledgers the test writes; red on `main`. Then add `mix gatehouse.events import`. Verify S1, S2. Oracle: an import that keys rows by line number adds the shifted rows again after a compaction of the source and fails S2; one that keeps column 7 fails S1.
+  Verify: `verification/FR-1129/S1` and `S2` pass; red before `Gatehouse.Events.Import` existed. S2 also imports after the source dropped its first row.
+  Fault-injection: packages/gatehouse/lib/gatehouse/events/import.ex -- id keyed each row by its line number and content instead of its content and occurrence
+  Caught-by: packages/gatehouse/test/gatehouse/events_import_test.exs:72 -- "a second import adds nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/events/import.ex -- catch_row/1 kept column 7 as `message`
+  Caught-by: packages/gatehouse/test/gatehouse/events_import_test.exs:46 -- "an import keeps figures and drops text"
 - [ ] 2.4 Run the import once on this checkout, exclude the two smoke-test friction rows of 2026-11-05 with reason `smoke`, and record the imported counts per source as MEASURED in `docs/agents/measurements.md`.
   {no-behavior: data operation and a measurement}
 

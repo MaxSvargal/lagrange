@@ -258,6 +258,21 @@ artifacts left a choice:
   whitespace runs as `_`; `packages compile alone` becomes
   `packages_compile_alone`.
 
+- **Compaction drops what readers skip.** Test and excluded events past
+  the retention are dropped, not folded; aggregate and exclusion rows are
+  kept. An aggregate of the same ISO week and group is merged in place,
+  so a later run that folds more rows of that week adds no second row. A
+  string field is counted per value (`values.status.failed`), a number
+  summed, `true` counted.
+- **Compaction and appends.** Appends take no lock. Compaction writes a
+  temporary file, then copies any bytes appended since it read the file,
+  then renames; an append in the last instant before the rename can be
+  lost, which a weekly run accepts.
+- **Imported rows** carry actor `unknown`, `ctx` `imported` and the row's
+  time, sha and branch; their id hashes the source file, the row and its
+  occurrence among equal rows, so a compacted source re-imports nothing.
+  A catch row's message and a verdict's finding become a signature.
+
 ## Open Questions
 
 None.

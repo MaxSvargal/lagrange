@@ -9,6 +9,11 @@
   is the writer; `mix gatehouse.events context` writes the lane file.
   `Gatehouse.Catches.record/4` takes `env:` and `seconds:`. `.gatehouse.exs`
   accepts `repo:`, `events:`, `sessions:`, `prices:` and `prices_as_of:`.
+- An event holds no text: a finding is its signature, test events are
+  marked, `mix gatehouse.events exclude` appends an exclusion, `compact`
+  folds rows past the retention into weekly aggregates and `import` brings
+  in the catch ledger, friction ledger and verdict record once
+  (`verification/FR-1128`, `FR-1129`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

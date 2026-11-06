@@ -42,7 +42,11 @@
   refused. `Gatehouse.Events.context/2` resolves `GATEHOUSE_*`, the lane
   file at `Gatehouse.Events.lane_file/1` (`mix gatehouse.events context`,
   `Gatehouse.Events.write_context/2`), then git; `Gatehouse.Events.path/1`
-  is the file.
+  is the file. A reader takes `Gatehouse.Events.read/2`, which skips test
+  and excluded events (`verification/FR-1128`); `mix gatehouse.events
+  count|exclude|compact|import` counts, excludes by id, folds rows past
+  `events: [retain_days:]` into weekly aggregates and imports the older
+  ledgers once (`verification/FR-1129`).
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - A lane table may split an app into partitions and give `:machine_global`

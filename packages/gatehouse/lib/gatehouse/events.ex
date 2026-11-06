@@ -128,6 +128,130 @@ defmodule Gatehouse.Events do
     end
   end
 
+  @doc """
+  The events of the file at `root`, in order, less exclusion rows, test
+  events and excluded events. `with_test:` keeps test events,
+  `with_excluded:` excluded ones; `kind:` keeps one kind.
+  """
+  @spec read(Path.t(), keyword()) :: [event()]
+  def read(root, opts \\ []) do
+    events = decode(root)
+    excluded = if opts[:with_excluded], do: MapSet.new(), else: excluded(events)
+
+    for %{"kind" => kind} = event <- events,
+        kind != "exclude",
+        opts[:with_test] || event["test"] != true,
+        not MapSet.member?(excluded, event["id"]),
+        opts[:kind] in [nil, kind],
+        do: event
+  end
+
+  @doc "The number of events `read/2` returns with `opts`."
+  @spec count(Path.t(), keyword()) :: non_neg_integer()
+  def count(root, opts \\ []), do: length(read(root, opts))
+
+  @doc """
+  Appends an `exclude` event naming event `ids` and a `reason` key; readers
+  skip those events from then on, and no row is edited (`verification/FR-1128`).
+  `opts` as for `append/4`.
+  """
+  @spec exclude(Path.t(), [String.t()], String.t(), keyword()) :: :ok | {:error, String.t()}
+  def exclude(root, ids, reason, opts \\ []),
+    do:
+      append(
+        root,
+        "exclude",
+        %{"ids" => ids, "reason" => key(reason)},
+        [source: "exclude"] ++ opts
+      )
+
+  @doc false
+  @spec decode(Path.t()) :: [event()]
+  def decode(root) do
+    with path when is_binary(path) <- path(root),
+         {:ok, text} <- File.read(path) do
+      for line <- String.split(text, "\n", trim: true),
+          {:ok, %{} = event} <- [JSON.decode(line)],
+          do: event
+    else
+      _ -> []
+    end
+  end
+
+  @doc false
+  @spec excluded([event()]) :: MapSet.t(String.t())
+  def excluded(events) do
+    for %{"kind" => "exclude", "data" => %{"ids" => ids}} <- events,
+        id <- ids,
+        into: MapSet.new(),
+        do: id
+  end
+
+  @doc """
+  Folds the events older than the retention into weekly `aggregate` rows,
+  by `Gatehouse.Events.Compact`; `now:` and `retain_days:` override the
+  clock and `.gatehouse.exs`'s `events: [retain_days:]` (180).
+  """
+  @spec compact(Path.t(), keyword()) :: :ok | {:error, String.t()}
+  def compact(root, opts \\ []), do: Gatehouse.Events.Compact.run(root, opts)
+
+  @doc false
+  @spec line(event()) :: String.t()
+  def line(event) do
+    order = ~w(v id at repo lane change task actor model effort sha kind source ctx)
+    rest = event |> Map.drop(order ++ ["data"]) |> Enum.sort()
+    pairs = Enum.map(order, &{&1, event[&1]}) ++ rest ++ [{"data", event["data"]}]
+
+    "{" <>
+      Enum.map_join(pairs, ",", fn {k, v} -> JSON.encode!(k) <> ":" <> JSON.encode!(v) end) <>
+      "}\n"
+  end
+
+  @doc false
+  @spec id(term()) :: String.t()
+  def id(term),
+    do:
+      :crypto.hash(:sha256, :erlang.term_to_binary(term))
+      |> Base.encode16(case: :lower)
+      |> binary_part(0, 16)
+
+  @doc false
+  # Runs `fun` holding the events file's lock, a sibling file created
+  # exclusively; a lock older than ten minutes is a dead holder's.
+  @spec locked(Path.t(), (-> result)) :: result when result: term()
+  def locked(path, fun) do
+    lock = path <> ".lock"
+    File.mkdir_p!(Path.dirname(path))
+    take_lock(lock, 300)
+
+    try do
+      fun.()
+    after
+      File.rm(lock)
+    end
+  end
+
+  defp take_lock(lock, tries) do
+    case File.open(lock, [:write, :exclusive]) do
+      {:ok, io} ->
+        File.close(io)
+
+      {:error, :eexist} when tries > 0 ->
+        if stale?(lock), do: File.rm(lock), else: Process.sleep(100)
+        take_lock(lock, tries - 1)
+
+      {:error, reason} ->
+        raise "events lock #{lock}: #{:file.format_error(reason)}"
+    end
+  end
+
+  defp stale?(lock) do
+    case File.stat(lock, time: :posix) do
+      {:ok, %{mtime: mtime}} -> System.os_time(:second) - mtime > 600
+      _ -> false
+    end
+  end
+
   defp build(root, kind, data, opts) do
     context =
       root
@@ -151,12 +275,6 @@ defmodule Gatehouse.Events do
     Map.put(event, "id", Keyword.get_lazy(opts, :id, fn -> id(event) end))
   end
 
-  defp id(term),
-    do:
-      :crypto.hash(:sha256, :erlang.term_to_binary(term))
-      |> Base.encode16(case: :lower)
-      |> binary_part(0, 16)
-
   @doc "`name` as a key an event may hold: whitespace runs become `_`, cut to 80 bytes."
   @spec key(String.t()) :: String.t()
   def key(name), do: name |> String.replace(~r/\s+/u, "_") |> String.slice(0, @max_key)
@@ -177,16 +295,6 @@ defmodule Gatehouse.Events do
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.encode16(case: :lower)
     |> binary_part(0, 12)
-  end
-
-  defp line(event) do
-    order = ~w(v id at repo lane change task actor model effort sha kind source ctx)
-    rest = event |> Map.drop(order ++ ["data"]) |> Enum.sort()
-    pairs = Enum.map(order, &{&1, event[&1]}) ++ rest ++ [{"data", event["data"]}]
-
-    "{" <>
-      Enum.map_join(pairs, ",", fn {k, v} -> JSON.encode!(k) <> ":" <> JSON.encode!(v) end) <>
-      "}\n"
   end
 
   defp text_free(value, at \\ "data")
