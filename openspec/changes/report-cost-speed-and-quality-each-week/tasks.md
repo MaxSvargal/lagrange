@@ -1,6 +1,13 @@
 ## 1. Outcomes and defects
 
-- [ ] 1.1 Write `verification/FR-1130/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`, S1 and S2 over fixture event lists passed to `Gatehouse.OpenSpec.Metrics.week/2`, S3 over a fixture repository the test builds with git; all red on `main`, where the module does not exist. Then add the module and the outcomes of design D1 and D2. Verify S1 to S3. Oracle: attempts cut by head instead of by passing run give 6 attempts and fail S1; a change lead time measured from the lane start gives 90 and fails S3.
+- [x] 1.1 Write `verification/FR-1130/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`, S1 and S2 over fixture event lists passed to `Gatehouse.OpenSpec.Metrics.week/2`, S3 over a fixture repository the test builds with git; all red on `main`, where the module does not exist. Then add the module and the outcomes of design D1 and D2. Verify S1 to S3. Oracle: attempts cut by head instead of by passing run give 6 attempts and fail S1; a change lead time measured from the lane start gives 90 and fails S3.
+  Verify: `verification/FR-1130/S1` to `S3` pass; red before `Gatehouse.OpenSpec.Metrics` existed (UndefinedFunctionError on `week/2`). S3 reads a fixture repository through `Metrics.History.read/3`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/outcomes.ex -- attempts_of/2 cut each run into its own attempt instead of cutting after each passing run
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:46 -- "attempts, not heads"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/outcomes.ex -- change_lead/3 measured from the lane's first commit instead of the approval commit
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:69 -- "lead time and rework"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/outcomes.ex -- attempts_of/2 ignored `step_flake` events in the adjusted rate
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:53 -- "a flake does not count against the first pass"
 - [ ] 1.2 Write `verification/FR-1131/S1` to `S3` first in the same file; red on `main`. Then add the defects of design D3. Verify S1 to S3. Oracle: attributing to the last landing before `B` passes S1 and fails S2's ambiguity; a rule that ignores `step_flake` counts S3's first history and fails it.
 
 ## 2. Cost, waits, reliability, review

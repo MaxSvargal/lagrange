@@ -187,6 +187,34 @@ the test builds with git.
   landing is attributed by the lane commits in `A..B`; a direct commit
   on the base is attributed to itself with lane `main`.
 
+## Implementation decisions
+
+Recorded by the implementing lane on 2026-11-06, best practice where the
+artifacts left a choice:
+
+- **Inputs.** `Metrics.week/2` takes the decoded events, test and
+  excluded rows included, so the data line can count them; every figure
+  reads only the others. `Metrics.History.read/3` reads the first-parent
+  history in three `git log` calls (headers; `tasks.md` and
+  `.openspec.yaml` hunks; added files under `openspec/changes`) plus one
+  per merge for its lane's first commit, limited by `since:`.
+- **A landing** is a first-parent merge, or a direct commit that ticks a
+  task; a revert is not one. A merge's lane is the branch its subject
+  names (`Merge lane/x: ...` or `Merge branch 'lane/x'`).
+- **A tick** is a `[ ]` or `[~]` task line removed and the same id added
+  `[x]` in one commit's diff against its first parent, with renames
+  detected, so archiving a change ticks nothing. An approval is an added
+  `status: approved` line in the change's `.openspec.yaml`.
+- **A `step_flake` clears** the latest earlier failed run of the same
+  lane and gate that failed its step, in file order; an attempt is
+  first-pass after flakes when every failed run in it is cleared for
+  every step it failed. The writer (`keep-one-flake-ledger-and-owned-quarantines`)
+  puts `gate` and `step` in `data`.
+- **An unfinished attempt**, failures with no passing run yet in the
+  window, is an attempt and not a first pass.
+- **Rework reverts** count every revert in the history read that names
+  a landing of the window, so a revert after the window still counts.
+
 ## Open Questions
 
 None.

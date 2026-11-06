@@ -35,6 +35,11 @@
   `person_item` event `opened` for each item not recorded open and
   `closed` for each recorded open item it no longer lists
   (`coding-loop/FR-169`), through `Gatehouse.OpenSpec.PersonQueue.record/3`.
+- `Gatehouse.OpenSpec.Metrics.week/2` computes, over a window, each
+  landed lane's and change's lead time, first-pass rate by attempt (raw
+  and after flakes) and rework (`verification/FR-1130`, change
+  `report-cost-speed-and-quality-each-week`), from the events and the
+  first-parent history `Gatehouse.OpenSpec.Metrics.History.read/3` reads.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

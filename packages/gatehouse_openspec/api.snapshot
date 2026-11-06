@@ -29,6 +29,7 @@ fun Gatehouse.OpenSpec.IdNext.next/4
 fun Gatehouse.OpenSpec.Ids.collisions/1
 fun Gatehouse.OpenSpec.Ids.describe/1
 fun Gatehouse.OpenSpec.Ids.tree_findings/1
+fun Gatehouse.OpenSpec.Metrics.week/2
 fun Gatehouse.OpenSpec.MutationRecorder.accept/4
 fun Gatehouse.OpenSpec.MutationRecorder.to_task/2
 fun Gatehouse.OpenSpec.MutationRecorder.to_task/3
@@ -105,6 +106,7 @@ module Gatehouse.OpenSpec.Freeze
 module Gatehouse.OpenSpec.GraderRefs
 module Gatehouse.OpenSpec.IdNext
 module Gatehouse.OpenSpec.Ids
+module Gatehouse.OpenSpec.Metrics
 module Gatehouse.OpenSpec.MutationRecorder
 module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders

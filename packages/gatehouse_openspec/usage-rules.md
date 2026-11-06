@@ -37,3 +37,7 @@
   (`Gatehouse.OpenSpec.Sessions.ingest/2`), priced
   from `prices:` and `prices_as_of:` in `.gatehouse.exs`. Run it again
   freely: an agent adds only its new messages.
+- `Gatehouse.OpenSpec.Metrics.week/2` computes a window's figures from
+  decoded events, the history `Metrics.History.read/3` returns and the
+  change metadata `Metrics.History.changes/1` returns; it reads no file,
+  so a caller builds the inputs once and computes several weeks.
