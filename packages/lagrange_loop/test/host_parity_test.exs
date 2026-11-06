@@ -1,20 +1,35 @@
 defmodule Lagrange.Loop.HostParityTest do
   # protects: two hosts leave the same records: one recorded scenario,
   # replayed by a stub agent CLI under a `local` profile and under a
-  # `staging` profile whose loop the service unit starts, gives the same
-  # run events, commits, status and prompt bytes once the closed list of
-  # host fields is normalised; a host that behaves differently fails
-  # naming the first record and field, and a widened normaliser fails.
+  # `staging` profile whose service unit runs `watch`, is started by one
+  # read of the base, reviewed, archived and landed, and gives the same
+  # run events, commits, inbox items, status and prompt bytes once the
+  # closed list of host fields is normalised; a host that behaves
+  # differently fails naming the first record and field, and a widened
+  # normaliser fails.
   use Lagrange.Loop.Case, async: false
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
-  alias Lagrange.Loop.{HostProfile, Parity, ReplayCli, Runner, ServiceManagerStub}
+  alias Lagrange.Loop.{HostProfile, Parity, ReplayCli, ServiceManagerStub, Watch}
 
   @skill ".claude/skills/openspec-apply-change/SKILL.md"
+  @req "x/FR-#{200 + 2}"
+  @spec_text """
+  ## ADDED Requirements
 
-  # The recorded scenario: one change of two tasks; with `red_first` the
-  # first turn's tree fails the check and a later turn repairs it.
+  ### Requirement: `#{@req}` - a level
+
+  The app SHALL keep a level.
+
+  #### Scenario: kept {##{@req}/S1}
+  - **WHEN** an item is saved
+  - **THEN** its level is kept
+  """
+
+  # The recorded scenario: one approved change of two tasks, then the
+  # reviewer's pass; with `red_first` the first turn's tree fails the
+  # check and a later turn repairs it.
   defp scenario(red_first) do
     first =
       if red_first,
@@ -24,7 +39,11 @@ defmodule Lagrange.Loop.HostParityTest do
         ],
         else: [ReplayCli.turn("s1", "one", write: %{"lib/a.ex" => "a"})]
 
-    first ++ [ReplayCli.turn("s1", "two", write: %{"lib/b.ex" => "b"}, tokens: 2000)]
+    first ++
+      [
+        ReplayCli.turn("s1", "two", write: %{"lib/b.ex" => "b"}, tokens: 2000),
+        ReplayCli.verdict("r1", "pass")
+      ]
   end
 
   # A host: its own directory holding the checkout, the profile's root and
@@ -33,7 +52,15 @@ defmodule Lagrange.Loop.HostParityTest do
     home = Path.join(dir, name)
 
     checkout =
-      repo!(home, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}},
+      repo!(
+        home,
+        %{
+          "c" =>
+            planned("status: approved\n", %{
+              tasks: tasks(["1.1 One", "1.2 Two"]),
+              spec: @spec_text
+            })
+        },
         files: %{@skill => "---\nname: openspec-apply-change\n---\nApply.\n"}
       )
 
@@ -51,16 +78,40 @@ defmodule Lagrange.Loop.HostParityTest do
     }
   end
 
-  defp loop!(checkout, executable) do
-    {:ok, :converged, loop} =
-      Runner.run(checkout, ["c"],
-        agent: Lagrange.Loop.Agent.Cli,
-        agent_opts: [executable: executable],
-        check: fn dir, _gate, _base -> check(dir) end,
-        prepare: false,
-        preflight: false
-      )
+  # Two reads of the base, as a running `watch` makes them: the first
+  # starts the approved change and the loop runs to its landing in this
+  # process; the second finds nothing to start and leaves the digest.
+  defp watch!(checkout, executable) do
+    test = self()
 
+    start = fn kind, changes, opts ->
+      result =
+        Watch.run(
+          checkout,
+          kind,
+          changes,
+          opts ++
+            [
+              agent: Lagrange.Loop.Agent.Cli,
+              check: fn dir, _gate, _base -> check(dir) end,
+              prepare: false,
+              preflight: false
+            ]
+        )
+
+      send(test, {:ran, result})
+    end
+
+    opts = [
+      base: "main",
+      profile: HostProfile.load!(checkout),
+      agent_opts: [executable: executable]
+    ]
+
+    decision = Watch.tick(checkout, opts ++ [start: start])
+    assert [%{changes: ["c"], kind: "code"}] = decision.loops
+    assert_received {:ran, {:ok, :converged, loop}}
+    assert %{loops: []} = Watch.tick(checkout, opts ++ [start: start])
     loop
   end
 
@@ -74,14 +125,14 @@ defmodule Lagrange.Loop.HostParityTest do
     host = host!(dir, "local", :none)
     executable = ReplayCli.install!(host.replay, turns)
     with_env(%{"LAGRANGE_LOOP_HOST" => host.profile})
-    loop = loop!(host.checkout, executable)
+    loop = watch!(host.checkout, executable)
     {records(host, loop), host}
   end
 
   # The staging-like host: `setup` writes the systemd unit, and the stub
   # service manager starts it with the unit's directory and environment.
-  # The unit's command is `mix lagrange.loop watch`; until `watch` reaches
-  # this branch the started unit runs the loop the way `watch` starts it.
+  # The unit's command is `mix lagrange.loop watch`; the started unit makes
+  # the reads of the base `watch` makes.
   defp staging_run(dir, turns, plant \\ fn _host -> :ok end) do
     host = host!(dir, "staging", :systemd)
     plant.(host)
@@ -111,7 +162,7 @@ defmodule Lagrange.Loop.HostParityTest do
     loop =
       ServiceManagerStub.start(unit, fn unit ->
         assert unit.env["LAGRANGE_LOOP_HOST"] == host.profile
-        loop!(unit.working_directory, executable)
+        watch!(unit.working_directory, executable)
       end)
 
     {records(host, loop), host}
@@ -124,12 +175,20 @@ defmodule Lagrange.Loop.HostParityTest do
 
     assert :ok == Parity.compare({local, local_host}, {staging, staging_host})
 
-    assert [{:prompt, [bytes: first]}, {:prompt, _}] =
+    assert [{:prompt, [bytes: first]}, {:prompt, _}, {:prompt, [bytes: review]}] =
              Enum.filter(staging, &match?({:prompt, _}, &1))
+
+    assert String.starts_with?(review, "Review the finished change c in ")
 
     assert String.starts_with?(first, "/openspec-apply-change c 1.1\n")
     assert first =~ "git -C #{staging_host.root}/worktrees/product/"
-    assert Enum.count(local, &match?({:commit, _}, &1)) == 3
+    # The landing: the base's first parent is the merge of the change, and
+    # the branch's two task commits and archive ride under it.
+    subjects = for {:commit, c} <- local, do: c[:subject]
+    assert subjects == ["fixture", "c 1.1: One", "c 1.2: Two", "c: archive", "c"]
+    assert Enum.any?(local, &match?({:event, [{:kind, "landed"} | _]}, &1))
+    assert [{:inbox, digest}] = Enum.filter(local, &match?({:inbox, _}, &1))
+    assert digest[:kind] == "digest" and digest[:addressee] == "orchestrator"
   end
 
   @tag scenario: "coding-loop/FR-142/S2"

@@ -25,9 +25,12 @@ defmodule Lagrange.Loop.Parity do
   ]
 
   # The record kinds of design D3, and the prompt bytes the stub agent
-  # CLI read (coding-loop/FR-143/S3). The verdict, review note, inbox and
-  # staging tag records join once the landing reaches this branch.
+  # CLI read (coding-loop/FR-143/S3). The verdict record, review note and
+  # staging tag have no writer in the runner yet; their kinds are known so
+  # the records join the check when the runner writes them.
   @kinds [:event, :commit, :status, :prompt, :verdict, :review_note, :inbox, :staging_tag]
+
+  @timestamps ["inserted_at", "updated_at", "at", "started_at", "ended_at", "closed_at"]
 
   @uuid ~r/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/
 
@@ -36,20 +39,17 @@ defmodule Lagrange.Loop.Parity do
 
   @doc """
   The records of `loop` in the checkout `root` on `base`: every run event
-  in order, every commit on the base and on the run's branches, `status
-  --json` under `profile`, and the replayed `prompts`.
+  in order, every commit on the base and on the run's branches that are
+  still there, the inbox items with their addressees, `status --json`
+  under `profile`, and the replayed `prompts`.
   """
   def records(root, loop, profile, prompts, base \\ "main") do
     events =
       for e <- events(loop),
           do: {:event, [kind: e.kind, change: e.change, task: e.task, data: e.data]}
 
-    branches = loop_branches(events)
-
-    commits =
-      for ref <- [base | Enum.map(branches, &"#{base}..#{&1}")], commit <- commits(root, ref) do
-        {:commit, commit}
-      end
+    branches = for b <- loop_branches(events), Git.commit(root, b), do: "#{base}..#{b}"
+    commits = for ref <- [base | branches], commit <- commits(root, ref), do: {:commit, commit}
 
     status =
       {:status,
@@ -59,7 +59,7 @@ defmodule Lagrange.Loop.Parity do
        |> Enum.sort()}
 
     prompts = for p <- prompts, do: {:prompt, [bytes: p]}
-    events ++ commits ++ [status] ++ prompts
+    events ++ commits ++ inbox(root) ++ [status] ++ prompts
   end
 
   @doc """
@@ -186,7 +186,7 @@ defmodule Lagrange.Loop.Parity do
     cond do
       key == "name" and profile? -> :name
       key == "unit" or (key == "service" and profile?) -> :unit
-      key in ["inserted_at", "updated_at", "at", "started_at", "ended_at"] -> :timestamps
+      key in @timestamps -> :timestamps
       String.ends_with?(key, "_ms") -> :durations
       key in ["pid", "os_pid"] -> :pids
       key in ["id", "seq", "loop", "loop_id", "task_run_id"] -> :db_ids
@@ -215,11 +215,14 @@ defmodule Lagrange.Loop.Parity do
   end
 
   # Commit ids hash their author and committer dates, so each is named by
-  # its place in the records.
+  # its place in the records, whole or in the 12-character form the inbox
+  # digest's reason uses.
   defp commit_shas(records) do
     for({:commit, f} <- records, do: f[:sha])
     |> Enum.with_index(1)
-    |> Enum.map(fn {sha, n} -> {sha, "<commit:#{n}>"} end)
+    |> Enum.flat_map(fn {sha, n} ->
+      [{sha, "<commit:#{n}>"}, {String.slice(sha, 0, 12), "<commit:#{n}>"}]
+    end)
   end
 
   defp replace(text, pairs),
@@ -240,6 +243,28 @@ defmodule Lagrange.Loop.Parity do
     |> Ash.read!()
   end
 
+  # The inbox items of the checkout (coding-loop/FR-054), each with its
+  # addressee, in an order no database id or commit id decides.
+  defp inbox(root) do
+    root
+    |> Lagrange.Loop.Inbox.items()
+    |> Enum.map(fn i ->
+      [
+        kind: i.kind,
+        addressee: i.addressee,
+        change: i.change,
+        task: i.task,
+        reason: i.reason,
+        evidence: i.evidence,
+        key: i.key,
+        data: i.data,
+        closed_at: i.closed_at
+      ]
+    end)
+    |> Enum.sort_by(&{&1[:kind], &1[:change], &1[:task], &1[:reason]})
+    |> Enum.map(&{:inbox, &1})
+  end
+
   defp loop_branches(events) do
     for {:event, f} <- events,
         f[:kind] == "loop_started",
@@ -247,10 +272,13 @@ defmodule Lagrange.Loop.Parity do
         do: b
   end
 
+  # In graph order: commits made in the same second on one host and not on
+  # the other would otherwise swap places under a merge.
   defp commits(root, ref) do
     root
     |> Git.run!([
       "log",
+      "--topo-order",
       "--reverse",
       "-z",
       "--format=%H%x1f%T%x1f%s%x1f%b%x1f%(trailers:only)",

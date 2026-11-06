@@ -99,4 +99,34 @@ defmodule Lagrange.Loop.ReplayCli do
       ]
     }
   end
+
+  @doc "One recorded reviewer turn of session `session` answering `verdict` with no findings."
+  def verdict(session, verdict) do
+    %{
+      write: %{},
+      stream: [
+        %{
+          "type" => "assistant",
+          "session_id" => session,
+          "message" => %{
+            "id" => "#{session}-m1",
+            "usage" => %{
+              "input_tokens" => 1000,
+              "cache_creation_input_tokens" => 0,
+              "cache_read_input_tokens" => 0,
+              "output_tokens" => 10
+            },
+            "content" => [%{"type" => "tool_use", "id" => "t1", "name" => "Read"}]
+          }
+        },
+        %{
+          "type" => "result",
+          "session_id" => session,
+          "result" => verdict,
+          "structured_output" => %{"verdict" => verdict, "findings" => []},
+          "total_cost_usd" => 0.01
+        }
+      ]
+    }
+  end
 end

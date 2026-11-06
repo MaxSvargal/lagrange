@@ -233,12 +233,28 @@ Decisions taken while implementing, with the reason for each.
   skill record names the skill the session invokes, the plan or replan
   skill on a plan run. `watch` and `plan` read the host profile, and the
   watch view sits under the profile's worktrees directory.
-- The parity check reads run events, commits, `status --json` and the
-  prompt bytes the stub CLI kept. Landing, the staging tag, the verdict
-  record, the review note and the inbox come with `lane/loop-start`; the
-  comparator already knows their record kinds. Until `watch` exists, the
-  stub service manager starts the unit by running the loop with the
-  unit's directory and environment.
+- The parity check reads run events, commits, inbox items, `status
+  --json` and the prompt bytes the stub CLI kept. Each host makes two
+  reads of the base the way a running `watch` makes them, through
+  `Watch.tick` with the runner options the test needs: the first starts
+  the approved change, which is reviewed, archived and landed; the
+  second finds nothing to start and leaves the digest, so the inbox
+  record is compared on every run. On the staging host the stub service
+  manager makes both reads inside the unit's directory and environment.
+- The staging tag waits on `deploy-a-stable-base-to-staging`, the only
+  change that calls `mix host.deploy` from the loop and writes the tag;
+  the verdict record (`testing/FR-1034`) and the review note
+  (`coding-loop/FR-043`) wait on `review-and-land-a-finished-change`.
+  The comparator knows their record kinds, so each joins the check when
+  its writer lands; tasks 4.1 and 4.2 stay open until then.
+- Commits are read in graph order: two commits made in one second on
+  one host and in two seconds on the other would otherwise swap places
+  under the landing's merge. A branch the landing removed is skipped;
+  its commits are under the merge on the base.
+- The commit id class covers the 12-character form the digest's reason
+  quotes, the way the database id class covers the 8-character prefix of
+  branch names; `closed_at` counts with the timestamps. Inbox items are
+  sorted by kind, change, task and reason, never by an id.
 - In the status record's profile block, `service` counts with the
   unit's name, since the unit is what `service` names; elsewhere a
   `name` key (a skill's, for one) is compared as is.
