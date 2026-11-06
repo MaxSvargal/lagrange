@@ -94,7 +94,7 @@ Capabilities affected: verification
 - [ ] contract.yaml
 - [ ] specs/verification/spec.md
 - [x] tasks.md: a `Deferred:` line under 1.1, 2.1 and 3.2 names this SCR
-- [ ] tests for `verification/FR-1100/S1` to `S3` and `FR-1102/S2`: none; each
+- [x] tests for `verification/FR-1100/S1` to `S3` and `FR-1102/S2`: none; each
   `describe` skip lifts itself when its hook is wired
 
 ## Alternatives considered
@@ -111,3 +111,24 @@ Capabilities affected: verification
   which is protected too; it is a decision for the person, and the
   approach of `keep-agent-hooks-on-their-own-checkout` (a Lagrange
   session runs Lagrange's hooks) removes the case where it arises.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed, by the orchestrator under
+standing permission 3 and the approval of this change. The orchestrator
+applied `001-commit-msg-hook.patch` to `.githooks/commit-msg` and added
+`.githooks/pre-commit` from `001-pre-commit-hook.patch`, unchanged;
+both match the files the lane tested against byte for byte. With them
+in place the skipped scenarios run: `commit_msg_repair_test.exs` and
+`githooks_pre_commit_test.exs` pass 8 of 8 and
+`commit_msg_text_test.exs` 3 of 3, none skipped. Each check of the old
+commit-msg hook was run against the old and the new hook in a fixture
+repository: every refusal that needs judgment (an empty subject, one
+over 72, a subject ending in `..`, the past tense, a placeholder, a
+non-blank line 2 and Cyrillic) is still refused, now ending with its
+`fix:` line. A single final period, a lowercase subject and a wide
+body are repaired instead of refused, as `verification/FR-1100/S1`
+requires. Merge subjects stay exempt, and messages the old hook passed
+still pass. Lagrange had no `pre-commit` hook before, so it had no
+earlier refusals to keep. Tasks 1.1, 2.1 and 3.2 are ticked in the
+commit that adds the hooks.
