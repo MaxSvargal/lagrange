@@ -55,3 +55,7 @@ MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit
 ### The first import
 
 MEASURED 2026-11-06 with `mix gatehouse.events import` on the shared events file of this repository: 69,301 rows imported, 69,296 from the catch ledger, 2 from the friction ledger and 3 from the verdict record. The two friction rows, the `commit-msg` smoke test of 2026-11-05 on `lane/refusals`, are excluded with reason `smoke`. 216 ledger rows that the first gates with events wrote both ways are excluded with reason `live_duplicate`, matched by minute, gate, step and sha. After both, `mix gatehouse.events count` reads 69,139: 69,134 `gate_step`, 2 `gate_run`, 3 `verdict`, 0 `refusal`.
+
+### Which transcripts the session ingest reads
+
+MEASURED 2026-11-06 over the harness transcripts of this machine, 582 sessions and 1,731 subagents: one agent's first `cwd` is a Lagrange worktree, one more is a removed one, and 143 Lagrange lane agents ran with `cwd` in the RESHER orchestrator's worktree, reaching Lagrange by absolute paths. `mix gatehouse.sessions ingest` reads by working directory, so until lane agents start in their worktree the weekly cost is a lower bound.

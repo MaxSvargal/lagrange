@@ -21,6 +21,12 @@
 
 ### Changes
 
+- `mix gatehouse.sessions ingest` records each agent's tokens, model,
+  effort, tool uses, parent and list-price USD as an `agent_usage` event
+  (`coding-loop/FR-168`, change `record-agent-work-in-one-event-shape`),
+  counting usage once per message id and adding only new messages on a
+  later run. No transcript text is kept.
+
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

@@ -284,6 +284,34 @@ artifacts left a choice:
   is below `System.tmp_dir!/0`. The 168 gate events this lane's own
   precommit runs wrote before the fix carry `"test":true` and stay
   skipped; they are not rewritten, rows are never edited.
+- **Session ingest.** An agent's id is its transcript name (the session
+  id, or the subagent id after `agent-`); its parent is
+  `.meta.json`'s `parentAgentId`, else the session id. The first line
+  with a `cwd` decides the checkout: an existing directory must share
+  this checkout's common git directory; a removed one must sit beside a
+  linked worktree of it, outside the system temporary directory. Lane is
+  the transcript's `gitBranch`; change and task come from the lane file
+  of an existing `cwd`. A delta event's `seen` is the agent's message
+  count after it, and its id hashes the agent and `seen`, so two runs
+  that race write the same id. Usage per message is its last line's, as
+  in `Lagrange.Loop.Agent.Stream.calls/1`; the two share the fixture
+  `packages/gatehouse_openspec/test/fixtures/sessions/subagent.jsonl`,
+  and `packages/lagrange_loop/test/lagrange/loop/agent/stream_test.exs`
+  is new with this change (no stream test existed). A price row must
+  name all four kinds, else USD is null. A cache write is priced at the
+  row's `cache_write`, the 5-minute rate: MEASURED 2026-11-06, the
+  transcripts of this lane hold 5-minute writes only.
+- **Agents that work on a checkout from another directory are not
+  attributed.** MEASURED 2026-11-06 over 582 session and 1,731 subagent
+  transcripts: 143 Lagrange lane agents ran with `cwd` in the RESHER
+  orchestrator's worktree and reached Lagrange by absolute paths, so the
+  ingest, which follows the requirement's working-directory rule, reads
+  none of them. Starting lane agents in their worktree (the lane start
+  command of task 5.4) closes it; until then the weekly cost is a lower
+  bound.
+- **Prices.** `.gatehouse.exs` is read-only for this lane; SCR-001 holds
+  the table to add. Until it lands every `agent_usage` event has
+  `usd: null`.
 
 ## Open Questions
 
