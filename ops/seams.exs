@@ -237,6 +237,8 @@
       "a gate tool: names modules the scanned packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/package_surface/api.ex" =>
       "a gate tool: names modules the scanned packages declare, in a mix run",
+    "packages/gatehouse/lib/gatehouse/package_surface/api/dsl.ex" =>
+      "a gate tool: names modules the scanned packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/registries/source.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/source_rules/new_exports.ex" =>
@@ -366,7 +368,7 @@
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },
   "no_root_walk" => %{
-    "packages/gatehouse/lib/gatehouse/brief.ex" =>
+    "packages/gatehouse/lib/gatehouse/brief/files.ex" =>
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
