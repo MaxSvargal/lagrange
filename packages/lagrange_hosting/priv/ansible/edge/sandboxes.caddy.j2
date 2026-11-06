@@ -20,7 +20,13 @@ http://127.0.0.1:4009 {
 https:// {
 	tls {
 		on_demand
+{% if edge.tls_issuer_lifetime is defined %}
+		issuer {{ edge.tls_issuer | default('acme') }} {
+			lifetime {{ edge.tls_issuer_lifetime }}
+		}
+{% else %}
 		issuer {{ edge.tls_issuer | default('acme') }}
+{% endif %}
 	}
 
 	@frame expression {host}.matches("^frames-[0-9a-f]{32}[.]") && {host}.endsWith(".{{ base }}")

@@ -64,7 +64,11 @@ defmodule LagrangeHost.HostDeclarationTest do
       site: "edge/sandboxes.caddy.j2",
       handle: "edge/handle.caddy.j2",
       env: "edge/sandboxes.env.j2",
-      settings: %{"base_domain" => :host_name, "tls_issuer" => {:one_of, ~w(acme internal)}},
+      settings: %{
+        "base_domain" => :host_name,
+        "tls_issuer" => {:one_of, ~w(acme internal)},
+        "tls_issuer_lifetime" => :duration
+      },
       required: ["base_domain"],
       exclusive: true,
       catch_all: true,
@@ -390,6 +394,8 @@ defmodule LagrangeHost.HostDeclarationTest do
              ~s(demo's edge sets lagrange_hosting.base_domain to "demo.example { respond 200 }", which is not a host_name)},
             {"{lagrange_hosting: {base_domain: demo.example, tls_issuer: zerossl}}",
              "demo's edge sets lagrange_hosting.tls_issuer to \"zerossl\", which is not one_of acme, internal"},
+            {~s({lagrange_hosting: {base_domain: demo.example, tls_issuer_lifetime: "7d { respond 200 }"}}),
+             ~s(demo's edge sets lagrange_hosting.tls_issuer_lifetime to "7d { respond 200 }", which is not a duration)},
             {"{lagrange_hosting: {base_domain: demo.example, colour: red}}",
              "demo's edge sets lagrange_hosting.colour, which lagrange_hosting does not declare"},
             {"{lagrange_hosting: {tls_issuer: acme}}",

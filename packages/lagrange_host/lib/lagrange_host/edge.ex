@@ -4,8 +4,8 @@ defmodule LagrangeHost.Edge do
 
   An extension declares its part under `edge` in its `roles.exs`: `site`, a template of
   top-level site blocks, or `handle`, routes the row's own site includes; `env`, lines of
-  `caddy.env`; `settings`, each value it reads from a row's `edge` and its type (`:host_name`
-  or `{:one_of, words}`); `required`, the settings a row must set; `exclusive`, one row per
+  `caddy.env`; `settings`, each value it reads from a row's `edge` and its type (`:host_name`,
+  `:duration` or `{:one_of, words}`); `required`, the settings a row must set; `exclusive`, one row per
   machine; `catch_all`, a site serving every host name; `runtime_routes`, the server its
   release writes at runtime; `globals`, the global options it needs; `contract`, what it relies
   on from the tenant's release. Template paths are relative to the package's `priv/ansible`.
@@ -19,12 +19,14 @@ defmodule LagrangeHost.Edge do
   @row_keys ~w(name index domains extensions serving_path edge)
   @host_name ~r/\A(?=.{1,253}\z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/
 
+  @duration ~r/\A[1-9][0-9]{0,5}(ms|s|m|h|d)\z/
+
   @type part :: %{optional(atom()) => term()}
 
   @doc """
   The edge part of each package roles directory that declares one, by package name, or the
-  refusal naming the extension: a field outside the ten, a setting whose type is neither
-  `:host_name` nor `{:one_of, words}`, a required setting it does not declare, and `catch_all`
+  refusal naming the extension: a field outside the ten, a setting whose type is not
+  `:host_name`, `:duration` or `{:one_of, words}`, a required setting it does not declare, and `catch_all`
   or `runtime_routes` on a part that is not `exclusive`.
   """
   @spec parts([Path.t()]) :: {:ok, %{String.t() => part()}} | {:error, String.t()}
@@ -77,7 +79,7 @@ defmodule LagrangeHost.Edge do
 
         {:error,
          "#{name}'s edge setting #{setting} has the type #{inspect(type)}; " <>
-           "a setting is a :host_name or {:one_of, words}"}
+           "a setting is a :host_name, a :duration or {:one_of, words}"}
 
       (missing = Map.get(part, :required, []) -- Map.keys(settings)) != [] ->
         {:error,
@@ -95,6 +97,7 @@ defmodule LagrangeHost.Edge do
   end
 
   defp type?(:host_name), do: true
+  defp type?(:duration), do: true
   defp type?({:one_of, [_ | _] = words}), do: Enum.all?(words, &is_binary/1)
   defp type?(_other), do: false
 
@@ -186,9 +189,11 @@ defmodule LagrangeHost.Edge do
   end
 
   defp valid?(:host_name, value), do: is_binary(value) and Regex.match?(@host_name, value)
+  defp valid?(:duration, value), do: is_binary(value) and Regex.match?(@duration, value)
   defp valid?({:one_of, words}, value), do: value in words
 
   defp describe(:host_name), do: "a host_name, a DNS name"
+  defp describe(:duration), do: "a duration, digits and one of ms, s, m, h, d"
   defp describe({:one_of, words}), do: "one_of #{Enum.join(words, ", ")}"
 
   defp exclusive(rows, parts) do

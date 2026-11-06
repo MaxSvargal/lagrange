@@ -350,6 +350,39 @@ defmodule LagrangeHost.HostEdgeTest do
       refute site =~ "{$"
     end
 
+    @tag subject: "deployment/FR-236/S1"
+    test "the hosting part carries the issuer's lifetime a row sets into the catch-all", %{
+      tmp_dir: root
+    } do
+      edge = %{"base_domain" => "demo.example", "tls_issuer" => "internal"}
+
+      lifetime =
+        put_in(@demo, ["edge", "lagrange_hosting"], Map.put(edge, "tls_issuer_lifetime", "7d"))
+
+      {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+
+      assert LagrangeHost.Edge.check([lifetime], parts) == :ok
+
+      [demo, _shop] = rows!([lifetime, @shop])
+
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => demo
+        })
+
+      assert site =~
+               "\ttls {\n\t\ton_demand\n\t\tissuer internal {\n\t\t\tlifetime 7d\n\t\t}\n\t}\n"
+
+      [plain, _shop] = rows!([put_in(@demo, ["edge", "lagrange_hosting"], edge), @shop])
+
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => plain
+        })
+
+      assert site =~ "\ttls {\n\t\ton_demand\n\t\tissuer internal\n\t}\n"
+    end
+
     @tag subject: ["deployment/FR-236/S1", "deployment/FR-236/S4"]
     test "demo renders the catch-all and no site of its own, imported after shop's", %{
       tmp_dir: root

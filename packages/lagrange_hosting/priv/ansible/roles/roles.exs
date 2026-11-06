@@ -20,7 +20,11 @@
   edge: %{
     site: "edge/sandboxes.caddy.j2",
     env: "edge/sandboxes.env.j2",
-    settings: %{"base_domain" => :host_name, "tls_issuer" => {:one_of, ~w(acme internal)}},
+    settings: %{
+      "base_domain" => :host_name,
+      "tls_issuer" => {:one_of, ~w(acme internal)},
+      "tls_issuer_lifetime" => :duration
+    },
     required: ["base_domain"],
     exclusive: true,
     catch_all: true,
