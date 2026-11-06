@@ -1,10 +1,14 @@
 defmodule Gatehouse.Catches do
+  @failed_detail 500
+
   @moduledoc """
   The catch ledger: one row per step a gate ran, appended to
   `gatehouse/ledger.tsv` under the checkout's common git directory, which
   every worktree shares and nothing commits (`verification/FR-078`). A
   `warned` or `skipped` row ends with what it found or why it did not look
-  (`testing/FR-923`).
+  (`testing/FR-923`), and a `failed` row with the first
+  #{@failed_detail} characters of what the step said, so a failure reads
+  from the ledger alone.
   """
   @moduledoc tier: :public
 
@@ -52,9 +56,14 @@ defmodule Gatehouse.Catches do
 
   defp detail(%Result{status: status, message: message})
        when status in [:warned, :skipped] and is_binary(message),
-       do: [String.replace(message, ~r/\s*[\n\t]\s*/, " ")]
+       do: [flat(message)]
+
+  defp detail(%Result{status: :failed, message: message}) when is_binary(message),
+    do: [String.slice(flat(message), 0, @failed_detail)]
 
   defp detail(_result), do: []
+
+  defp flat(message), do: String.replace(message, ~r/\s*[\n\t]\s*/, " ")
 
   defp head(root) do
     case System.cmd("git", ~w(rev-parse --short HEAD), cd: root, stderr_to_stdout: true) do

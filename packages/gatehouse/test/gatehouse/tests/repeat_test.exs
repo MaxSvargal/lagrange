@@ -96,4 +96,36 @@ defmodule Gatehouse.Tests.RepeatTest do
     assert [report] = Repeat.package_reports("fixture", 2, results)
     assert report =~ "test writes in its folder (FolderTest) fails with --seed"
   end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag timeout: 300_000
+  @tag subject: "Gatehouse.Tests.Repeat.package_reports/3"
+  test "a seeded run that fails to compile is reported with its package, seed and the error",
+       %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule Broken.MixProject do
+      use Mix.Project
+      def project, do: [app: :broken, version: "0.1.0", deps: []]
+    end
+    """)
+
+    File.mkdir_p!(Path.join(dir, "lib"))
+    File.write!(Path.join(dir, "lib/broken.ex"), "defmodule Broken do\n  def f, do: g()\nend\n")
+    File.mkdir_p!(Path.join(dir, "test"))
+    File.write!(Path.join(dir, "test/test_helper.exs"), "ExUnit.start()\n")
+
+    {:ok, lines} = Agent.start_link(fn -> [] end)
+    progress = fn line -> Agent.update(lines, &[line | &1]) end
+
+    results = SuiteChecks.seeded_runs(dir, 1, progress: progress)
+    empty = Agent.get(lines, &Enum.reverse/1)
+
+    assert results == []
+    assert [report] = Repeat.package_reports("packages/broken", 1, results, empty)
+
+    assert report =~
+             ~r/^  packages\/broken: seed \d+ ran no tests after [\d.]+ min; its output ended:/
+
+    assert report =~ "undefined function g/0"
+  end
 end
