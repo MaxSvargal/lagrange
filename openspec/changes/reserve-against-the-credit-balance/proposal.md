@@ -51,8 +51,8 @@ None.
 - `billing`: adds `billing/FR-032` (a reservation holds credits atomically) and
   `billing/FR-033` (it settles by part and returns the rest). Modifies
   `billing/FR-023`, whose order now covers holds.
-- `engine`: adds `engine/FR-549` (a flow step can reserve credits).
-- `metering`: adds `metering/FR-039` (covered consumption is not counted twice). Modifies
+- `engine`: adds `engine/FR-603` (a flow step can reserve credits).
+- `metering`: adds `metering/FR-040` (covered consumption is not counted twice). Modifies
   `metering/FR-036`, closing the paid-plan hole.
 
 ## Consumers
@@ -68,6 +68,7 @@ Escape hatch: a product that declares no credits on a step and never reserves ke
 
 ## Impact
 
+- Apps: `lagrange_billing` and `lagrange_engine`.
 - `Lagrange.Billing`: a new `CreditReservation`, `CreditPacks`, `CreditGrant` (a returned grant
   names its source), `PeriodStanding`.
 - `Lagrange.Metering.ConsumptionRecord`: one attribute and a migration.

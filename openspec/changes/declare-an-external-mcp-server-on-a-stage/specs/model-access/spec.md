@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `model-access/FR-055` — a stage declares external MCP servers beside its grant
+### Requirement: `model-access/FR-073` — a stage declares external MCP servers beside its grant
 
 A stage SHALL declare external MCP servers as a list of modules implementing one
 behaviour, under the `tools` concern of its role options. The model's MCP config
@@ -12,26 +12,26 @@ tools under the same names. A module that does not implement the behaviour, or a
 server name that collides with the platform's own server or another on the stage,
 SHALL refuse the build with an error naming both.
 
-#### Scenario: a grant and a server together {#model-access/FR-055/S1}
+#### Scenario: a grant and a server together {#model-access/FR-073/S1}
 - **GIVEN** a stage with `grants: :run` and one declared server, launched with a scripted model
 - **WHEN** the launch's MCP config is read
 - **THEN** it holds the platform's server and the declared server, each with its own URL on the egress proxy
 
-#### Scenario: a server with no grant {#model-access/FR-055/S2}
+#### Scenario: a server with no grant {#model-access/FR-073/S2}
 - **GIVEN** a stage with `grants: :none` and one declared server
 - **WHEN** it launches
 - **THEN** the config holds only the declared server, and the child's network reaches only the egress proxy
 
-#### Scenario: either kind offers the same tools {#model-access/FR-055/S3}
+#### Scenario: either kind offers the same tools {#model-access/FR-073/S3}
 - **GIVEN** a stage with one declared server whose fake answers `tools/list` with `render`
 - **WHEN** it launches once per invocation kind
 - **THEN** both are offered `render` under the same name
 
-#### Scenario: a bad declaration refuses the build {#model-access/FR-055/S4}
+#### Scenario: a bad declaration refuses the build {#model-access/FR-073/S4}
 - **WHEN** a stage names a module that does not implement the behaviour, or two servers that answer one name
 - **THEN** compiling it fails with an error naming the module or both servers
 
-### Requirement: `model-access/FR-056` — a declared server runs confined, over stdio, and ends with its invocation
+### Requirement: `model-access/FR-074` — a declared server runs confined, over stdio, and ends with its invocation
 
 The platform SHALL start each declared server as its own process for the length
 of the invocation, speak to it over stdin and stdout, and forward the model's
@@ -45,27 +45,27 @@ the confinement SHALL never start the server, and the stage SHALL end as
 unavailable with a sentence a person can read, with the release still starting
 and a boot warning naming the server.
 
-#### Scenario: a tool call reaches the server over stdio {#model-access/FR-056/S1}
+#### Scenario: a tool call reaches the server over stdio {#model-access/FR-074/S1}
 - **GIVEN** a stage with a declared fake server scripted to answer `render`
 - **WHEN** the scripted model calls `render` with `{"scene": 1}`
 - **THEN** the fake receives a `tools/call` naming those arguments on stdin, and the model receives its answer
 
-#### Scenario: the server holds only what its module declares {#model-access/FR-056/S2}
+#### Scenario: the server holds only what its module declares {#model-access/FR-074/S2}
 - **GIVEN** a server module declaring the variable `SCENE_MODE`, one work directory and network none
 - **WHEN** it starts on a host running the fake confinement mechanism
 - **THEN** the mechanism receives exactly that path and network, and the fake's environment holds `SCENE_MODE` and no platform credential
 
-#### Scenario: the server ends with its invocation {#model-access/FR-056/S3}
+#### Scenario: the server ends with its invocation {#model-access/FR-074/S3}
 - **WHEN** the run holding a stage with a declared server is cancelled while a tool call is open
 - **THEN** the call returns a tool error, the server's process is gone, and none is left after the stage ends
 
-#### Scenario: a crashed server is a tool error {#model-access/FR-056/S4}
+#### Scenario: a crashed server is a tool error {#model-access/FR-074/S4}
 - **GIVEN** a fake server scripted to write to stderr and exit during `render`
 - **WHEN** the model calls `render`
 - **THEN** the model receives a tool error and the loop continues
 - **AND** the invocation's record holds the stderr, cut at the bound
 
-#### Scenario: a host that cannot confine starts nothing {#model-access/FR-056/S5}
+#### Scenario: a host that cannot confine starts nothing {#model-access/FR-074/S5}
 - **GIVEN** a confinement mechanism that answers `cannot_enforce`
 - **WHEN** a stage with a declared server starts
 - **THEN** no server process starts, no model call is made, and the stage ends as unavailable with its sentence
@@ -86,7 +86,7 @@ profile (`agents/FR-275`):
 
 Its MCP grant SHALL hold only the platform tools the profile allows, with each
 tool's ceiling unchanged. Beside the grant its config SHALL hold only the servers
-its stage declares (`model-access/FR-055`). No profile layer SHALL set
+its stage declares (`model-access/FR-073`). No profile layer SHALL set
 `--tools default`. It survives only as a role's shipped default, until that
 role's allowlist is narrowed.
 

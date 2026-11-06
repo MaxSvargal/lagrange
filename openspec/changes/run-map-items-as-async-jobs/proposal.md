@@ -47,9 +47,9 @@ None.
 
 ### Modified Capabilities
 
-- `engine`: adds `engine/FR-546` (a map item may be an async job), `engine/FR-547`
+- `engine`: adds `engine/FR-600` (a map item may be an async job), `engine/FR-601`
   (a map's items are reserved together, and each settles its own share) and
-  `engine/FR-548` (a map may keep going past a failed item). No living requirement
+  `engine/FR-602` (a map may keep going past a failed item). No living requirement
   states today's map behaviour, so nothing is modified.
 
 ## Consumers
@@ -64,6 +64,7 @@ Escape hatch: a map that declares nothing new keeps today's behaviour, and a pro
 
 ## Impact
 
+- Apps: `lagrange_engine` and `lagrange_model_access`.
 - `Lagrange.Engine.Flow.Runner`: `start_map`, `run_child`, `dispatch`, `check_job`,
   `submitted` and `joined`.
 - `Lagrange.Engine.Flow.Dsl.Extension`: the map entity's new option.

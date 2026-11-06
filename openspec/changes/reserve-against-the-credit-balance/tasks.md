@@ -17,15 +17,15 @@
 
 ## 4. The ledger
 
-- [ ] 4.1 Add `credit_reservation_id` to `ConsumptionRecord`, and exclude marked rows from `used`. Add settled allowance to `used`, and include `allowance_held` in the draw's reading. Verify: `metering/FR-039/S1`, `billing/FR-023/S3`. Oracle: `standing_totals` and the grant's `credits_left`.
-- [ ] 4.2 Report held credits on standing. Verify: `metering/FR-039/S2`. Oracle: the standing's fields.
+- [ ] 4.1 Add `credit_reservation_id` to `ConsumptionRecord`, and exclude marked rows from `used`. Add settled allowance to `used`, and include `allowance_held` in the draw's reading. Verify: `metering/FR-040/S1`, `billing/FR-023/S3`. Oracle: `standing_totals` and the grant's `credits_left`.
+- [ ] 4.2 Report held credits on standing. Verify: `metering/FR-040/S2`. Oracle: the standing's fields.
 - [ ] 4.3 Mark a provider call's consumption with the reservation its stage holds. Verify: a test runs a stage with credits and a model call, and reads the record's `credit_reservation_id`. Oracle: the row.
 
 ## 5. The engine
 
 - [ ] 5.1 Add the three optional callbacks to `Engine.Meter`, implement them in `Platform.Ports.Meter` and `Meter.Fake`. Verify: the fake and the real port pass one shared test module. Oracle: the shared cases.
-- [ ] 5.2 Add the optional `credits/2` step callback, and reserve, park, settle and close around the body in `Flow.Runner`. Verify: `engine/FR-549/S1`, `S2`, `S3`, `S5`. Oracle: the fake meter's state and the fake provider's job count.
-- [ ] 5.3 Lift a `credit_balance` park through `BudgetLiftWorker` on a purchase. Verify: `engine/FR-549/S4`, and `billing/FR-023/S2` still passes. Oracle: the recorded lift's reason and the run's state.
+- [ ] 5.2 Add the optional `credits/2` step callback, and reserve, park, settle and close around the body in `Flow.Runner`. Verify: `engine/FR-603/S1`, `S2`, `S3`, `S5`. Oracle: the fake meter's state and the fake provider's job count.
+- [ ] 5.3 Lift a `credit_balance` park through `BudgetLiftWorker` on a purchase. Verify: `engine/FR-603/S4`, and `billing/FR-023/S2` still passes. Oracle: the recorded lift's reason and the run's state.
 
 ## 6. Docs and gate
 

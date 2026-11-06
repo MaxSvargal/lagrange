@@ -50,8 +50,8 @@ None.
 
 ### Modified Capabilities
 
-- `model-access`: adds `model-access/FR-055` (a stage declares external MCP
-  servers beside its grant) and `model-access/FR-056` (a declared server runs
+- `model-access`: adds `model-access/FR-073` (a stage declares external MCP
+  servers beside its grant) and `model-access/FR-074` (a declared server runs
   confined, over stdio, and ends with its invocation). Modifies
   `model-access/FR-027`, whose sentence on the MCP grant now names declared
   servers.

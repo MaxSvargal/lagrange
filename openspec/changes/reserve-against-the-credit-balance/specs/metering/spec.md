@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: `metering/FR-039` — covered consumption is not counted twice
+### Requirement: `metering/FR-040` — covered consumption is not counted twice
 
 A consumption record for work a credit reservation covers SHALL name that reservation. A named
 record SHALL not count toward the tenant's credits used, and SHALL keep its units and cost for
 margin and tracing. The included credits a reservation settled SHALL count toward credits used.
 A tenant's standing SHALL report held credits apart from credits used.
 
-#### Scenario: a covered call counts once {#metering/FR-039/S1}
+#### Scenario: a covered call counts once {#metering/FR-040/S1}
 - **GIVEN** a reservation of 50 from included credits, and a consumption record naming it, worth 38 credits
 - **WHEN** the reservation settles at 40 and closes
 - **THEN** the tenant's credits used rise by 40, and the record's cost is still on the margin report
 
-#### Scenario: standing shows what is held {#metering/FR-039/S2}
+#### Scenario: standing shows what is held {#metering/FR-040/S2}
 - **GIVEN** a tenant with an open reservation of 30
 - **WHEN** its standing is read
 - **THEN** it reports 30 held, and credits left are 30 lower than with no reservation
