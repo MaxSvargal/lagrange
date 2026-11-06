@@ -8,6 +8,9 @@ defmodule Mix.Tasks.Host.Deploy do
   the `settle` seconds of `ops/host.exs` (`deployment/FR-221`), and each warning or error
   line no row of `ops/host_accepted_logs.tsv` accepts fails the deploy. A row of that table
   with no reason refuses the deploy before the push.
+  At the end of that window it asks the serving release for the sandbox records failed by
+  a host cause, those starting past the start's hold and the firing operator alerts
+  (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy.
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
@@ -95,7 +98,8 @@ defmodule Mix.Tasks.Host.Deploy do
       {0, _} ->
         from = DateTime.utc_now()
         status = Report.status(config, root, opts[:host], deps)
-        after_cutover(sha, settled(config, root, opts, deps, from) ++ status, opts)
+        logs = settled(config, root, opts, deps, from)
+        after_cutover(sha, logs ++ health(config, root, opts, deps) ++ status, opts)
 
       {status, true} ->
         failed("deploy", "deploy.sh exited #{status}; output in #{log}", opts)
@@ -123,6 +127,25 @@ defmodule Mix.Tasks.Host.Deploy do
 
       {:ok, _output, status} ->
         [Report.item("fail", "logs", "journalctl exited #{status}", "mix host.logs")]
+
+      {:error, message} ->
+        Mix.raise("host.deploy: #{message}")
+    end
+  end
+
+  defp health(config, root, opts, deps) do
+    argv = LagrangeHost.Health.command(config)
+
+    case LagrangeHost.Remote.read(config, root, opts[:host], argv, Keyword.put(deps, :into, "")) do
+      {:ok, output, _status} ->
+        {:ok, host} = LagrangeHost.Inventory.resolve(config, root, opts[:host])
+
+        LagrangeHost.Health.items(output, fn list ->
+          {exe, args} =
+            LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.Health.command(config, list))
+
+          Enum.join([exe | args], " ")
+        end)
 
       {:error, message} ->
         Mix.raise("host.deploy: #{message}")

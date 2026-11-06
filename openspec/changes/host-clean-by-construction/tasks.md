@@ -29,8 +29,12 @@
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.deploy.ex -- logs/4 reports an unaccepted line as "warn" instead of "fail"
   Caught-by: packages/lagrange_host/test/host_deploy_logs_test.exs:55 -- "a warning after the cutover exits 3, naming the line and its unit"
 - [x] 4.2 Load `ops/host_accepted_logs.tsv` and refuse a row without a reason; verify `deployment/FR-221/S4`.
-- [ ] 4.3 Add the release query that answers the stranded counts and the firing alerts, and read it at the end of the window in `mix host.deploy`; verify `deployment/FR-223/S1` to `S4` against a stub release answer; oracle: on `main` the S1 fixture exits 0.
-  Open: needs a host-side verb that rpcs into the serving slot, which only the host can prove.
+- [x] 4.3 Add the release query that answers the stranded counts and the firing alerts, and read it at the end of the window in `mix host.deploy`; verify `deployment/FR-223/S1` to `S4` against a stub release answer; oracle: on `main` the S1 fixture exits 0.
+  Verify: `cd packages/lagrange_host && mix test test/host_deploy_health_test.exs test/host_health_script_test.exs test/host_deploy_logs_test.exs test/host_report_test.exs test/host_cohost_test.exs:997` 26 of 26; S1 at :69, S2 at :82, S3 at :93, S4 at :104 against a stub answer; the script test proves `host-health.sh` asks the slot `current` names, on that slot's node and port mapper, and that each of its four questions parses as Elixir.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/health.ex -- sandbox_items/2 keeps a count only when it is above 1
+  Caught-by: packages/lagrange_host/test/host_deploy_health_test.exs:69 -- "a record failed by the host exits 3, naming it and the command that lists it"
+- [ ] 4.4 Prove `priv/bin/host-health.sh` on a host: its counts on a serving slot with one host-cause failure, one tenant-cause failure and one firing alert, and each listing; verify a cohost Molecule run or a staging deploy's summary names the one failure and the alert; oracle: a tenant-cause record counted fails S4 there.
+  held: needs a real host or Molecule, which this lane does not run (design D2b).
 
 ## 5. Gate rules
 

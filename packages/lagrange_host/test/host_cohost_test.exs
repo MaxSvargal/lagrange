@@ -987,12 +987,14 @@ defmodule LagrangeHost.HostCohostTest do
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
+      bin/host-health.sh
       bin/pg-upgrade.sh
     )
 
     # Those files use the words as a Python variable, Garage's secret, git's remote config and a
     # shell variable, and
-    # the stand-in release sets ERL_EPMD_PORT itself.
+    # the stand-in release sets ERL_EPMD_PORT itself; host-health.sh sources the slot's env,
+    # which host_health_script_test.exs proves.
     # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
     test "no role or script makes a release call that would miss the slot's variable", %{
       tmp_dir: _

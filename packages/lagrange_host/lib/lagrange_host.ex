@@ -108,11 +108,19 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status | :gateway | :capabilities) :: [String.t()]
+  @spec host_command(config(), :status | :gateway | :capabilities | :health) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
 
-  def host_command(config, action) when action in [:gateway, :capabilities] do
-    script = if action == :gateway, do: "gateway-switch.sh", else: "probe-capabilities.sh"
+  def host_command(config, action) when action in [:gateway, :capabilities, :health] do
+    script =
+      Map.fetch!(
+        %{
+          gateway: "gateway-switch.sh",
+          capabilities: "probe-capabilities.sh",
+          health: "host-health.sh"
+        },
+        action
+      )
 
     [
       "sudo",
