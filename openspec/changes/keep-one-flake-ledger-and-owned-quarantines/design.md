@@ -124,6 +124,27 @@ state the test sets (a file the fixture test reads), never by timing.
   it; the alternative of an untracked exclusion would make a gate pass
   on a tree that, checked out fresh, fails.
 
+## Implementation decisions
+
+- **D1's app is the directory of the test file's nearest `mix.exs`**,
+  walking up no further than the run's root, and its basename names the
+  app. A monorepo package and a single-app checkout then key alike
+  (`gatehouse/test/...`), and the key needs no compile-time app list.
+- **A test key over 80 bytes** puts `~` and the first 12 hex of SHA-256
+  over the path in place of the path, keeping the app and the name hash.
+  The event file refuses a key over 80 bytes (`verification/FR-1128`),
+  and cutting the key would merge tests that share a long prefix; a
+  reader maps a hashed path back by hashing the app's test files.
+- **The recorder marks its flake events live** unless the root is below
+  the system temporary directory. The default test mark is set whenever
+  ExUnit runs in the VM, which is always true inside a suite, so the
+  recorder passes the mark itself; `Gatehouse.Events.below_tmp?/1` is
+  exposed for that, undocumented.
+- **A failing test is named from its `test_finished` event**, including
+  tests a failed `setup_all` invalidates, so each failing test of a
+  flipped file is one event. Writing never raises: an unwritten event is
+  printed to standard error and the run's outcome stands.
+
 ## Open Questions
 
 None.

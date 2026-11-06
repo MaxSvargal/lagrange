@@ -347,7 +347,10 @@ defmodule Gatehouse.Events do
   @spec test_run?() :: boolean()
   def test_run?, do: List.keymember?(Application.started_applications(), :ex_unit, 0)
 
-  defp below_tmp?(root) do
+  # A root below the system temporary directory is a scratch checkout.
+  @doc false
+  @spec below_tmp?(Path.t()) :: boolean()
+  def below_tmp?(root) do
     tmp = System.tmp_dir!() |> Path.expand() |> real()
     String.starts_with?(real(Path.expand(root)) <> "/", tmp <> "/")
   end

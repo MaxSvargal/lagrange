@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.Recorder` appends a `recorder` `flake` event for each
+  test that fails in a file whose closure key has a recorded pass, keyed
+  by the test key of `Gatehouse.Tests.Flake.key/3`, without changing the
+  run's outcome (`testing/FR-1083`).
 - `Gatehouse.HeavyRun.hold/3` takes `root:`, `clock:` and `sleep:` and,
   given a root, appends a `wait` event on `heavy_run` with the time from
   the first attempt to the lock taken and the holder's label
