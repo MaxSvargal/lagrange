@@ -33,6 +33,16 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Every gate run writes `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` under the common git directory
+  (`verification/FR-1127`). Another writer calls
+  `Gatehouse.Events.append/4` with a kind and `data` of numbers, booleans
+  and keys (`Gatehouse.Events.key/1`; a finding as
+  `Gatehouse.Events.signature/1`) and prints an `{:error, line}`; text is
+  refused. `Gatehouse.Events.context/2` resolves `GATEHOUSE_*`, the lane
+  file at `Gatehouse.Events.lane_file/1` (`mix gatehouse.events context`,
+  `Gatehouse.Events.write_context/2`), then git; `Gatehouse.Events.path/1`
+  is the file.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - A lane table may split an app into partitions and give `:machine_global`

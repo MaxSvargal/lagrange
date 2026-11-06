@@ -36,6 +36,7 @@ fun Gatehouse.Bookkeeping.CLI.main/1
 fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
+fun Gatehouse.Catches.record/4
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.root/0
@@ -52,6 +53,15 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.Events.append/3
+fun Gatehouse.Events.append/4
+fun Gatehouse.Events.context/1
+fun Gatehouse.Events.context/2
+fun Gatehouse.Events.key/1
+fun Gatehouse.Events.lane_file/1
+fun Gatehouse.Events.path/1
+fun Gatehouse.Events.signature/1
+fun Gatehouse.Events.write_context/2
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Gates.apply_fixes/1
@@ -293,6 +303,7 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
+module Gatehouse.Events
 module Gatehouse.Finding
 module Gatehouse.Gate
 module Gatehouse.Gates

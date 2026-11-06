@@ -236,6 +236,28 @@ a property over generated findings (`verification/FR-1128/S2`).
 - **File growth.** About 7,000 gate-step rows a day at today's rate,
   near 1 MB; compaction bounds it.
 
+## Implementation decisions
+
+Recorded by the implementing lane on 2026-11-06, best practice where the
+artifacts left a choice:
+
+- **`ctx` value.** `env` when any `GATEHOUSE_*` variable supplied a
+  value, else `lane` when the lane file did, else `inferred` when the
+  actor was inferred. S1 and S2 fix this reading of "the last source
+  used": git always supplies the branch and sha, so it never names `ctx`.
+- **`lane` is the branch** when nothing declares it, `main` included; a
+  detached head gives null.
+- **`gate_run` is written by `Gatehouse.Catches.record/4`**, which
+  `run_gate/3` calls once at its end with the run's wall time
+  (`seconds:`). `mix openspec.check` gets the event the same way, and the
+  test drives the writer without a configured project.
+- **Injected environment.** `Gatehouse.Events.append/4` and
+  `Catches.record/4` take `env:`, the map the context is read from, so a
+  test never writes the OS environment (`testing/FR-039`).
+- **Step names are keys.** A writer passes `Gatehouse.Events.key/1`,
+  whitespace runs as `_`; `packages compile alone` becomes
+  `packages_compile_alone`.
+
 ## Open Questions
 
 None.

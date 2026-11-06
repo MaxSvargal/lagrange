@@ -4,11 +4,12 @@ defmodule Gatehouse.Catches do
   `gatehouse/ledger.tsv` under the checkout's common git directory, which
   every worktree shares and nothing commits (`verification/FR-078`). A
   `warned` or `skipped` row ends with what it found or why it did not look
-  (`testing/FR-923`).
+  (`testing/FR-923`). Each row is also a `gate_step` event, and the run a
+  `gate_run` event (`Gatehouse.Events`, `verification/FR-1127`).
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.Result
+  alias Gatehouse.{Events, Result}
 
   @doc "The ledger's absolute path for the checkout at `root`, or nil outside git."
   @spec path(Path.t()) :: Path.t() | nil
@@ -19,9 +20,19 @@ defmodule Gatehouse.Catches do
     end
   end
 
-  @doc "Appends a row per result that ran; a failed write is printed and changes nothing."
-  @spec record(Path.t(), String.t(), [Result.t()]) :: :ok
-  def record(root, gate, results) do
+  @doc """
+  Appends a row and a `gate_step` event per result that ran, and one
+  `gate_run` event; a failed write is printed and changes nothing. `env:`
+  the environment the events' context is read from; `seconds:` the run's
+  wall time, else the sum of its steps'.
+  """
+  @spec record(Path.t(), String.t(), [Result.t()], keyword()) :: :ok
+  def record(root, gate, results, opts \\ []) do
+    write_rows(root, gate, results)
+    write_events(root, gate, results, opts)
+  end
+
+  defp write_rows(root, gate, results) do
     with rows when rows != "" <- rows(root, gate, results),
          path when is_binary(path) <- path(root),
          :ok <- File.mkdir_p(Path.dirname(path)),
@@ -36,6 +47,56 @@ defmodule Gatehouse.Catches do
     end
 
     :ok
+  end
+
+  defp write_events(root, gate, results, opts) do
+    ran = for %Result{status: status} = result <- results, status != :earlier, do: result
+    seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
+    opts = [source: gate] ++ Keyword.take(opts, [:env])
+
+    steps =
+      for result <- ran do
+        Events.append(root, "gate_step", step_data(gate, result), opts)
+      end
+
+    failed =
+      for %Result{status: status} = r <- results,
+          status in [:failed, :blocked],
+          do: Events.key(r.step.name)
+
+    run =
+      Events.append(
+        root,
+        "gate_run",
+        %{
+          "gate" => Events.key(gate),
+          "status" => if(failed == [], do: "passed", else: "failed"),
+          "seconds" => Float.round(seconds / 1, 1),
+          "steps" => length(results),
+          "failed" => failed
+        },
+        opts
+      )
+
+    case Enum.find([run | steps], &match?({:error, _}, &1)) do
+      {:error, line} -> Mix.shell().error(line)
+      nil -> :ok
+    end
+
+    :ok
+  end
+
+  defp step_data(gate, %Result{} = result) do
+    data = %{
+      "gate" => Events.key(gate),
+      "step" => Events.key(result.step.name),
+      "status" => Atom.to_string(result.status),
+      "seconds" => Float.round(result.seconds / 1, 1)
+    }
+
+    if is_binary(result.message) and result.status in [:warned, :skipped, :failed],
+      do: Map.put(data, "signature", Events.signature(result.message)),
+      else: data
   end
 
   defp rows(root, gate, results) do

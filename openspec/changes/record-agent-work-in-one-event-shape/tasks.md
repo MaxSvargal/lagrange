@@ -1,7 +1,15 @@
 ## 1. The envelope
 
-- [ ] 1.1 Write `verification/FR-1127/S1` to `S4` first in `packages/gatehouse/test/gatehouse/events_test.exs` over a fixture repository with a worktree and a lane context file the test writes; all four are red on `main`, where no events file exists. Then add `Gatehouse.Events` (`path/1`, `context/1`, `append/4`) by design D1 and D2 and call it from `Gatehouse.Catches.record/3`. Verify S1 to S4 and the existing `catches_test.exs`. Oracle: a resolver that reads the main checkout's git directory instead of the worktree's passes S2 and fails S1's change; a writer that raises on a failed append passes S1 and fails S4's exit status.
-- [ ] 1.2 Add `mix gatehouse.events context` by design D2 step 2 and the `gate_run` event at the end of `Gatehouse.Gates.run_gate/3`, with a test in `events_test.exs` that runs a two-step fixture gate and reads one `gate_run` event naming the failed step. Verify that test and the existing `gates_test.exs`. Oracle: a `gate_run` written per step instead of per run gives two events and fails the count.
+- [x] 1.1 Write `verification/FR-1127/S1` to `S4` first in `packages/gatehouse/test/gatehouse/events_test.exs` over a fixture repository with a worktree and a lane context file the test writes; all four are red on `main`, where no events file exists. Then add `Gatehouse.Events` (`path/1`, `context/1`, `append/4`) by design D1 and D2 and call it from `Gatehouse.Catches.record/3`. Verify S1 to S4 and the existing `catches_test.exs`. Oracle: a resolver that reads the main checkout's git directory instead of the worktree's passes S2 and fails S1's change; a writer that raises on a failed append passes S1 and fails S4's exit status.
+  Verify: `verification/FR-1127/S1` to `S4` and `catches_test.exs` pass; red before `Gatehouse.Events` existed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/events.ex -- lane_file/1 read `--git-common-dir` instead of `--absolute-git-dir`
+  Caught-by: packages/gatehouse/test/gatehouse/events_test.exs:37 -- "a gate step carries the lane's context"
+  Fault-injection: packages/gatehouse/lib/gatehouse/catches.ex -- write_events/4 called `Mix.raise(line)` on a failed append
+  Caught-by: packages/gatehouse/test/gatehouse/events_test.exs:90 -- "an unwritable events file changes nothing"
+- [x] 1.2 Add `mix gatehouse.events context` by design D2 step 2 and the `gate_run` event at the end of `Gatehouse.Gates.run_gate/3`, with a test in `events_test.exs` that runs a two-step fixture gate and reads one `gate_run` event naming the failed step. Verify that test and the existing `gates_test.exs`. Oracle: a `gate_run` written per step instead of per run gives two events and fails the count.
+  Verify: events_test.exs (6 tests) and `gates_test.exs` pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/catches.ex -- appended a `gate_run` event per step inside the step loop
+  Caught-by: packages/gatehouse/test/gatehouse/events_test.exs:108 -- "a gate run is one gate_run event naming its failed step"
 
 ## 2. Hygiene and import
 

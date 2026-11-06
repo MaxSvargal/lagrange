@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Every gate run appends `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` beside the catch ledger, each carrying the
+  lane, change, task, actor, model and effort from `GATEHOUSE_*`, the
+  lane context file or git (`verification/FR-1127`). `Gatehouse.Events`
+  is the writer; `mix gatehouse.events context` writes the lane file.
+  `Gatehouse.Catches.record/4` takes `env:` and `seconds:`. `.gatehouse.exs`
+  accepts `repo:`, `events:`, `sessions:`, `prices:` and `prices_as_of:`.
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked
