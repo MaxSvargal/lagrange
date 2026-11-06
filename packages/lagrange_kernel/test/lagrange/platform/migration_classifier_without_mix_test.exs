@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.MigrationClassifierWithoutMixTest do
 
   OBSERVED 2026-09-21 on production: `Sourceror.to_string/1` asks
   `Mix.Tasks.Format` for the project's `locals_without_parens`, the release
-  carries no Mix, and the publish died in its migrate phase with
+  carries no Mix, and the release died in its migrate phase with
   `module Mix.Tasks.Format is not available`. Every test node has Mix, so no
   test saw it. This one takes Mix's `ebin` off the code path and unloads the
   formatter task for the length of one classification.
