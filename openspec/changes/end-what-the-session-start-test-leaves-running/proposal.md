@@ -4,8 +4,8 @@
 
 ## What Changes
 
-- The test's `mix` stub appends its process group id to `<tmp_dir>/pgids`. The hook runs under a port, which gives it its own process group, and its `( ... ) &` subshell stays in that group, so the group names everything the hook left running.
-- S4 registers an `on_exit` that sends `TERM` to each recorded group, skipping the BEAM's own group, so the suite ends what it spawns whatever the test's outcome.
+- Landed with this draft (the landing lane, 2026-11-06): the test's `mix` stub appends its process group id to `<tmp_dir>/pgids`. The hook runs under a port, which gives it its own process group, and its `( ... ) &` subshell stays in that group, so the group names everything the hook left running.
+- Landed with this draft: S4 registers an `on_exit` that sends `TERM` to each recorded group, skipping the BEAM's own group, so the suite ends what it spawns whatever the test's outcome.
 - An open task finds why the held step took more than 30 seconds to reach the stamp under load, so S4 stops failing on a loaded host.
 
 ## Non-Goals

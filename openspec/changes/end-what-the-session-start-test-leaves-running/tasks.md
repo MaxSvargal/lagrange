@@ -1,6 +1,6 @@
 ## 1. The test ends what it spawns
 
-- [x] 1.1 In `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs`, have the stub record its process group and have `testing/FR-1003/S4` `TERM` each recorded group except the BEAM's own in `on_exit`. Verify: with `flunk/1` injected right after the stamp FIFO is made, a run of S4 leaves no `bash` with a cwd under the package's `tmp/` (`lsof -a -d cwd -c bash | grep gatehouse_openspec/tmp/` is empty 45 seconds later); with the `on_exit` also removed the same run leaves one. Checked on 2026-11-06. {no-behavior: test support only; the evidence is the lsof check above, not a test}
+- [ ] 1.1 Confirm the `on_exit` that the landing lane added to `testing/FR-1003/S4` in `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs` ends what the hook leaves running. Verify: with `flunk/1` injected right after the stamp FIFO is made, a run of S4 leaves no `bash` with a cwd under the package's `tmp/` (`lsof -a -d cwd -c bash | grep gatehouse_openspec/tmp/` is empty 45 seconds later); with the `on_exit` also removed the same run leaves one. The landing lane saw both outcomes on 2026-11-06. {no-behavior: test support only; the evidence is the lsof check above, not a test}
 
 ## 2. The held step reaches the stamp in time
 
