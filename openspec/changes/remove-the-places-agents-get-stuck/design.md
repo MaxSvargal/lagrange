@@ -241,8 +241,11 @@ checkout by `keep-agent-hooks-on-their-own-checkout`; flakes by
 - **A repaired message differs from what the author typed.** The hook
   prints each repair, and only layout changes; words never do.
 - **The `pre-commit` hook runs `mix`.** It starts only when an Elixir
-  file is staged and formats only those files (median `mix format` of
-  a few files under 2 s on a warm build; to be measured in task 2.3).
+  file is staged and formats only those files. MEASURED 2026-11-06,
+  load average 4 to 6, warm build, the hook run from Lagrange's top
+  level as git runs it: one staged `.ex` file 2.12, 1.65 and 1.78 s
+  (median 1.78 s, target under 3 s); none staged 0.02, 0.03 and 0.02 s
+  (median 0.02 s, target under 0.1 s).
 - **The stop hook reads a transcript format the harness owns.** If the
   format changes, the hook finds no job and lets the stop through; it
   fails open, and the skill rule still holds.

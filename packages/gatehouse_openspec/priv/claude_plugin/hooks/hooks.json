@@ -44,6 +44,17 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/stop-on-running-job.sh",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

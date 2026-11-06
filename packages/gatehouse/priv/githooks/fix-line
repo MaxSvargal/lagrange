@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# verification/FR-1102: prints the `fix:` line of each refusal key given,
+# once each and in order, from the one table `priv/refusal_fixes.tsv`. A
+# hook calls it last, so its refusal ends with the repair. It starts no VM.
+set -eu
+
+table="$(dirname "$0")/../refusal_fixes.tsv"
+
+for key in "$@"; do
+  printf '%s\n' "$key"
+done | awk -F '\t' -v table="$table" '
+  BEGIN { while ((getline row < table) > 0) { split(row, f, "\t"); if (f[1] !~ /^#/) fix[f[1]] = f[2] } }
+  seen[$0]++ { next }
+  $0 in fix { print "fix: " fix[$0]; next }
+  { print "fix: no row for " $0 " in priv/refusal_fixes.tsv; add one" }
+'

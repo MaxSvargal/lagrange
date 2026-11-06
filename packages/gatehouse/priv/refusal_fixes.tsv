@@ -1,0 +1,31 @@
+# verification/FR-1102: the repair each refusal key names, one row per key. A refusal ends with "fix: <line>".
+commit_msg.subject_empty	write a subject line, a title of about 50 characters and at most 72 (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_long	shorten the subject to 72 characters, the target 50, and move the detail into the body (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_period	end the subject without a period; it is a title (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_lowercase	capitalise the subject's first letter (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_past_tense	open the subject in the imperative, so it completes "this commit will ..." (docs/commit-conventions.md#the-subject-line)
+commit_msg.subject_placeholder	say in the subject what the commit does (docs/commit-conventions.md#say-what-changed-and-why-in-the-subject)
+commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit-conventions.md#the-body)
+commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
+commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)
+pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
+approve.actor	ask the person, or the orchestrator in its main session, to run `mix gatehouse.openspec.approve CHANGE`; any actor may run it with `--check`
+approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchestrator] [--commit | --check]`
+approve.no_change	run `openspec list` for the open changes and name one of them by its id
+approve.status_check	run `mix gatehouse.openspec.status --fix`, then set by hand what `mix gatehouse.openspec.status --list` still names
+approve.in_progress	run `mix gatehouse.openspec.approve CHANGE --reapprove` to approve an amended change in progress
+approve.not_draft	a verified or archived change is not approved again; open a new change (docs/agents/conventions.md#writing-a-change)
+approve.invalid	run `openspec validate CHANGE --strict` and repair what it names
+approve.proposed_contract	repair what the refusal names in the proposed contract, then run `mix gatehouse.openspec.approve CHANGE --check`
+approve.escalation	ask the person to approve it by name: `mix gatehouse.openspec.approve CHANGE`, without `--by orchestrator`
+status.missing	set `status:` in the named `.openspec.yaml` by hand; `--fix` never invents one (docs/agents/conventions.md#change-metadata)
+status.unreadable	repair the YAML of the named `.openspec.yaml` (docs/agents/conventions.md#change-metadata)
+status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the configured renames
+status.unknown	set `status:` by hand to a state of the vocabulary named above (docs/agents/conventions.md#change-metadata)
+status.draft_with_work	run `mix gatehouse.openspec.status --fix`, which sets the change to `in-progress`
+status.operator_marker	give each named `{operator: }` its text: what the operator does
+status.agent_approval	put back the status the base holds; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`
+ids.claimed_twice	run `mix gatehouse.openspec.id_next CAPABILITY` and renumber the draft's claim to the id it prints
+ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or ADD it under the id `mix gatehouse.openspec.id_next CAPABILITY` prints
+ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints

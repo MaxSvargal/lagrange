@@ -38,6 +38,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
       Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
         Enum.map(findings, &"  #{&1.file}  #{&1.message}")
 
+    fixes = Enum.map(offenders, &fix_key(&1.verdict)) ++ Enum.map(findings, &fix_key(&1.rule))
+
     if opts[:list], do: Enum.each(lines, &Mix.shell().info(&1))
     if opts[:waiting], do: print_waiting(Status.waiting(tree))
 
@@ -49,10 +51,19 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
         Mix.raise("""
         #{length(lines)} findings over #{length(rows)} changes' status and operator markers:
         #{Enum.join(lines, "\n")}
-        Fix: `mix gatehouse.openspec.status --fix` rewrites the mechanical ones; set the rest by hand, one of #{Enum.join(settings[:statuses], " | ")}; give each empty `{operator: }` its text
+        #{Gatehouse.Refusal.lines(fixes)}
         """)
     end
   end
+
+  # verification/FR-1102: the `Gatehouse.Refusal` key of each finding.
+  defp fix_key(:missing), do: "status.missing"
+  defp fix_key({:unreadable, _why}), do: "status.unreadable"
+  defp fix_key(:off_vocabulary), do: "status.renamed"
+  defp fix_key(:unknown), do: "status.unknown"
+  defp fix_key(:draft_with_work), do: "status.draft_with_work"
+  defp fix_key("operator marker"), do: "status.operator_marker"
+  defp fix_key("change status"), do: "status.agent_approval"
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")

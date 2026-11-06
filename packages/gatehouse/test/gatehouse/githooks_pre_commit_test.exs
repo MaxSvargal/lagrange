@@ -1,0 +1,116 @@
+# protects: verification/FR-1101 - the shipped pre-commit hook formats a
+# fully staged Elixir file, never stages an unstaged edit, and starts no
+# `mix` when no Elixir file is staged.
+defmodule Gatehouse.GithooksPreCommitTest do
+  use ExUnit.Case, async: true
+
+  import Gatehouse.GitFixture, only: [git!: 2, put!: 3]
+
+  @moduletag :tmp_dir
+
+  @author ["-c", "user.name=t", "-c", "user.email=t@t"]
+  @unformatted "defmodule A do\ndef a(  x ),do:   x\nend\n"
+
+  # A Mix project whose hooks are the ones gatehouse ships, and a `mix`
+  # first on the PATH that records each call before running the real one.
+  defp fixture(root) do
+    project = Path.join(root, "project")
+    File.mkdir_p!(project)
+    git!(project, ["init", "-q", "-b", "main"])
+    :ok = Gatehouse.Githooks.install(project)
+
+    put!(project, "mix.exs", """
+    defmodule Fixture.MixProject do
+      use Mix.Project
+      def project, do: [app: :fixture, version: "0.1.0"]
+    end
+    """)
+
+    put!(project, ".formatter.exs", ~s([inputs: ["*.exs", "lib/**/*.ex"]]\n))
+    put!(project, "README.md", "# Fixture\n")
+    git!(project, ["add", "-A"])
+    git!(project, @author ++ ["commit", "-q", "--no-verify", "-m", "Base"])
+
+    bin = Path.join(root, "bin")
+    calls = Path.join(root, "mix-calls")
+
+    put!(
+      bin,
+      "mix",
+      "#!/bin/sh\necho \"$*\" >> '#{calls}'\nexec '#{System.find_executable("mix")}' \"$@\"\n"
+    )
+
+    File.chmod!(Path.join(bin, "mix"), 0o755)
+
+    %{project: project, bin: bin, calls: calls}
+  end
+
+  defp commit(%{project: project, bin: bin}) do
+    env = [
+      {"PATH", bin <> ":" <> System.get_env("PATH")},
+      {"MIX_DEPS_PATH", nil},
+      {"MIX_BUILD_PATH", nil},
+      {"MIX_BUILD_ROOT", nil},
+      {"MIX_ENV", nil}
+    ]
+
+    System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
+      cd: project,
+      env: env,
+      stderr_to_stdout: true
+    )
+  end
+
+  defp mix_calls(%{calls: calls}) do
+    case File.read(calls) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, :enoent} -> []
+    end
+  end
+
+  @tag subject: "verification/FR-1101/S1"
+  test "a fully staged unformatted file is formatted in the commit", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, "lib/a.ex", @unformatted)
+    git!(fx.project, ["add", "lib/a.ex"])
+
+    assert {_, 0} = commit(fx)
+
+    committed = git!(fx.project, ["show", "HEAD:lib/a.ex"])
+
+    assert committed ==
+             Code.format_string!(@unformatted) |> IO.iodata_to_binary() |> Kernel.<>("\n")
+
+    assert git!(fx.project, ["status", "--porcelain"]) == ""
+    assert mix_calls(fx) == ["format lib/a.ex"]
+  end
+
+  @tag subject: "verification/FR-1101/S2"
+  test "a staged file with unstaged edits is refused and left as it was", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, "lib/b.ex", @unformatted)
+    git!(fx.project, ["add", "lib/b.ex"])
+    edited = @unformatted <> "# more\n"
+    put!(fx.project, "lib/b.ex", edited)
+
+    assert {out, 1} = commit(fx)
+
+    assert git!(fx.project, ["show", ":lib/b.ex"]) == @unformatted
+    assert File.read!(Path.join(fx.project, "lib/b.ex")) == edited
+    assert out =~ "mix format lib/b.ex"
+    assert out =~ "git add lib/b.ex"
+    assert git!(fx.project, ["rev-list", "--count", "HEAD"]) == "1\n"
+  end
+
+  @tag subject: "verification/FR-1101/S3"
+  test "with no Elixir file staged the commit starts no mix", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, "README.md", "# Fixture\n\nMore.\n")
+    git!(fx.project, ["add", "README.md"])
+
+    assert {_, 0} = commit(fx)
+
+    assert git!(fx.project, ["rev-list", "--count", "HEAD"]) == "2\n"
+    assert mix_calls(fx) == []
+  end
+end

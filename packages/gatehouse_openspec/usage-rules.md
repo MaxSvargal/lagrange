@@ -35,3 +35,6 @@
 - A product's solo task (`ash_verify: [solo_task:]`) starts what its
   children share, calls `Solo.run/3` with their environment, and stops
   it; `Solo.parse/1` and `Solo.children/3` are the protocol it runs.
+- Commit a task with `mix gatehouse.openspec.task_commit CHANGE TASK`; a
+  runner that commits for its coder builds the message with
+  `Gatehouse.OpenSpec.TaskCommit.message/3`, never by hand.

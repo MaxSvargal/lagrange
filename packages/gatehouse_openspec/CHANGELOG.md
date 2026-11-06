@@ -25,6 +25,53 @@
   coding loop's plan approval calls it with `by: {:rule, rule}`,
   `person:` and `trailers:` (`coding-loop/FR-027`, change
   `start-a-loop-when-a-change-is-approved`).
+- `mix gatehouse.openspec.approve CHANGE --reapprove` approves an
+  `in-progress` change on the same conditions as a draft (strict
+  validation, the status check, the proposed contract, escalation and
+  the actor rules) and keeps it `in-progress`, so an amended proposed
+  contract becomes its `contract.yaml` (`verification/FR-1103`).
+  `Gatehouse.OpenSpec.Approve.approve/3` takes `reapprove:`. Without the
+  flag the in-progress refusal stays, its `fix:` line naming the flag.
+- Each refusal of `mix gatehouse.openspec.approve`, `status` and `ids`
+  ends with the `fix:` line of each of its keys, from gatehouse's
+  `priv/refusal_fixes.tsv` (`verification/FR-1102`): the status refusal
+  names `mix gatehouse.openspec.status --fix` where it repairs, the
+  in-progress one `--reapprove`. `Gatehouse.OpenSpec.Approve.approve/3`
+  returns `fixes:`, the key of each refused change in order, and refuses
+  an in-progress change apart from a verified or archived one.
+- `mix gatehouse.openspec.task_commit CHANGE TASK` commits what is staged
+  as one task, with the message `Gatehouse.OpenSpec.TaskCommit.message/3`
+  builds: the subject `CHANGE TASK: TEXT`, then `Change:`, `Task:` and
+  any `--trailer` from `Test-Rewrite:`, `Ratchet-Raise:` and
+  `Co-Authored-By:` (`coding-loop/FR-145`). It reads the tick from the
+  staged `tasks.md` and refuses, naming the cause, on nothing staged, an
+  unknown or open task, or another trailer. The subject fails this
+  repository's commit-msg hook; SCR-001 of
+  `give-each-loop-role-a-versioned-skill` asks the owner for a subject
+  that passes.
+- The plugin registers a `SubagentStop` hook, `stop-on-running-job.sh`
+  (`verification/FR-1104`): a subagent whose transcript shows a
+  background shell with no completion or `TaskStop` after it is
+  blocked once from ending its turn, with the job ids and how to wait
+  for or stop them. With `stop_hook_active` set, or no readable
+  transcript, the stop passes.
+- `lagrange-lane-protocol` gains a "Harness" section: read before edit,
+  no `sleep`, gates in the foreground with a 10-minute timeout, no turn
+  ended on a running job, background jobs stopped before the hand-back.
+  The plugin's version is 0.2.0.
+- The commit hooks grade the checkout each `git ... commit` of a command
+  commits in: its `-C` options applied in order, else the session's
+  `cwd` (`verification/FR-1050`). A commit into an ungated directory
+  passes; two commits grade both checkouts.
+- `session-start.sh` records in the stamp, after the lock's hash and
+  env, each of `MIX_DEPS_PATH` and `MIX_BUILD_PATH` it prepared with, as
+  an absolute `NAME=path` line, and `scoped-tests.sh` runs an edited
+  test with the paths its checkout's stamp records; a checkout with no
+  stamp keeps the hook's environment (`verification/FR-1051`).
+- `mix gatehouse.hooks.check` runs each `Bash` `PreToolUse` hook of the
+  project's and the user's Claude settings and of the plugins they
+  enable over read-only commands, 10 s each, and fails naming each hook
+  and the command it refuses (`verification/FR-1052`).
 - The plugin's commit gate runs beside the agent (`testing/FR-1033`):
   `precommit.sh` keeps the `readonly` and `test_integrity` guards in
   front and refuses a commit on top of a red verdict, and the new

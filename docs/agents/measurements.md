@@ -73,6 +73,10 @@ Each guard's own work is under 1 s (`readonly` took 0.1 s inside the gate); the 
 
 The proposal's metric, foreground gate time per lane-hour (9.68 of 30.35 lane-hours before), needs the next wave's transcripts and the same scripts; it is not measured yet.
 
+### The formatting hook (`verification/FR-1101`, "Commit" in [`gates.md`](gates.md))
+
+MEASURED 2026-11-06, load average 4 to 6, warm build: gatehouse's `pre-commit` hook run from Lagrange's top level adds a median 1.78 s with one staged `.ex` file and 0.02 s with none (3 runs each). Table: `openspec/changes/remove-the-places-agents-get-stuck/design.md`, Risks.
+
 ## From the change brief (`testing/FR-1036`)
 
 MEASURED 2026-11-05 in the lane worktree of `hand-back-a-lane-after-a-trial-merge`: the bytes `mix gatehouse.brief --change <id>` prints, against the proposal's target of under 40 KB read before the first edit (75 to 100 KB before).
