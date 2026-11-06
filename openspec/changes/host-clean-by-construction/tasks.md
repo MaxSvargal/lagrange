@@ -20,6 +20,9 @@
   Fault-injection: packages/lagrange_observability/lib/lagrange/observability/alert.ex -- `resolves` set to `allow_nil?(true)`; also the `:notices` read without `resolves == :notice`, caught at :38
   Caught-by: packages/lagrange_observability/test/lagrange/observability/alert_resolution_test.exs:49 -- "a fire that does not say how it resolves is refused"
 - [x] 2.2 Add the notice sweep worker and delete `OutageNotice.settle/1`; verify `observability/FR-012/S1`, `S2` and `outage_notice_test.exs`; oracle: with the sweep disabled S1 fails.
+  Verify: `cd packages/lagrange_observability && mix test test/lagrange/observability/alert_resolution_test.exs` 4 of 4, S1 at :16, S2 at :29; `cd packages/lagrange_hosting && mix test test/lagrange/hosting/outage_notice_test.exs` 1 of 1; `OutageNotice` keeps no `settle/1`, and `Lagrange.Observability.Kernel.crontab/0` runs `SweepNotices` each minute.
+  Fault-injection: packages/lagrange_observability/lib/lagrange/observability/workers/sweep_notices.ex -- sweep/1 resolves no notice (a `false` filter on its comprehension); outage_notice_test.exs fails as well
+  Caught-by: packages/lagrange_observability/test/lagrange/observability/alert_resolution_test.exs:16 -- "a notice whose notification went out resolves, and is not sent again"
 
 ## 3. Reconciliation scope
 
