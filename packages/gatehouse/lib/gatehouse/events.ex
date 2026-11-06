@@ -9,10 +9,9 @@ defmodule Gatehouse.Events do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Events.Context
+
   @file_name "events.jsonl"
-  @lane_file "gatehouse-lane.json"
-  @keys ~w(lane change task actor model effort)
-  @actors ~w(person orchestrator subagent loop unknown)
   @max_line 4096
   @max_key 80
 
@@ -21,7 +20,7 @@ defmodule Gatehouse.Events do
   @doc "The events file's absolute path for the checkout at `root`, or nil outside git."
   @spec path(Path.t()) :: Path.t() | nil
   def path(root) do
-    case git(root, ~w(rev-parse --git-common-dir)) do
+    case Context.git(root, ~w(rev-parse --git-common-dir)) do
       {:ok, dir} -> Path.join([Path.expand(dir, root), "gatehouse", @file_name])
       :error -> nil
     end
@@ -29,12 +28,7 @@ defmodule Gatehouse.Events do
 
   @doc "The lane context file's path for the worktree at `root`, or nil outside git."
   @spec lane_file(Path.t()) :: Path.t() | nil
-  def lane_file(root) do
-    case git(root, ~w(rev-parse --absolute-git-dir)) do
-      {:ok, dir} -> Path.join(dir, @lane_file)
-      :error -> nil
-    end
-  end
+  defdelegate lane_file(root), to: Context
 
   @doc """
   Writes the lane context file of the worktree at `root` from `args`
@@ -42,23 +36,7 @@ defmodule Gatehouse.Events do
   path.
   """
   @spec write_context(Path.t(), [String.t()]) :: Path.t()
-  def write_context(root, args) do
-    strict = [change: :string, task: :string, actor: :string, model: :string, effort: :string]
-
-    opts =
-      case OptionParser.parse(args, strict: strict) do
-        {opts, [], []} ->
-          opts
-
-        _ ->
-          raise ArgumentError,
-                "lane context: expected --change, --task, --actor, --model, --effort"
-      end
-
-    path = lane_file(root) || raise ArgumentError, "lane context: #{root} is not in git"
-    File.write!(path, JSON.encode!(Map.new(opts, fn {k, v} -> {Atom.to_string(k), v} end)))
-    path
-  end
+  defdelegate write_context(root, args), to: Context
 
   @doc """
   The context of an event recorded at `root`: `repo`, `sha`, `ctx` and the
@@ -70,38 +48,7 @@ defmodule Gatehouse.Events do
   value, else `lane` when the lane file did, else `inferred`.
   """
   @spec context(Path.t(), %{String.t() => String.t()}) :: %{String.t() => term()}
-  def context(root, env \\ System.get_env()) do
-    from_env =
-      for key <- @keys,
-          value = present(env["GATEHOUSE_" <> String.upcase(key)]),
-          into: %{},
-          do: {key, value}
-
-    from_file = Map.take(read_lane_file(root), @keys)
-    from_git = %{"lane" => branch(root)}
-    merged = from_git |> Map.merge(from_file) |> Map.merge(from_env)
-
-    {actor, inferred?} =
-      case merged["actor"] do
-        nil -> {if(env["CLAUDECODE"] == "1", do: "orchestrator", else: "person"), true}
-        actor when actor in @actors -> {actor, false}
-        "agent" -> {if(env["GATEHOUSE_LOOP"] == "1", do: "loop", else: "subagent"), false}
-        "runner" -> {"loop", false}
-        _other -> {"unknown", false}
-      end
-
-    ctx =
-      cond do
-        from_env != %{} -> "env"
-        from_file != %{} -> "lane"
-        inferred? -> "inferred"
-        true -> "git"
-      end
-
-    @keys
-    |> Map.new(&{&1, merged[&1]})
-    |> Map.merge(%{"actor" => actor, "ctx" => ctx, "repo" => repo(root), "sha" => head(root)})
-  end
+  def context(root, env \\ System.get_env()), do: Context.context(root, env)
 
   @doc """
   Appends one event of `kind` with `data` for the checkout at `root`.
@@ -360,66 +307,5 @@ defmodule Gatehouse.Events do
       {:ok, target} -> Path.expand(to_string(target), Path.dirname(path))
       _ -> path
     end
-  end
-
-  defp read_lane_file(root) do
-    with path when is_binary(path) <- lane_file(root),
-         {:ok, text} <- File.read(path),
-         {:ok, %{} = map} <- JSON.decode(text) do
-      for {k, v} <- map, is_binary(v) and v != "", into: %{}, do: {k, v}
-    else
-      _ -> %{}
-    end
-  end
-
-  defp branch(root) do
-    case git(root, ~w(symbolic-ref --short -q HEAD)) do
-      {:ok, branch} -> branch
-      :error -> nil
-    end
-  end
-
-  defp head(root) do
-    case git(root, ~w(rev-parse HEAD)) do
-      {:ok, sha} -> sha
-      :error -> nil
-    end
-  end
-
-  defp repo(root) do
-    configured =
-      try do
-        Gatehouse.Config.get(:repo, nil, root)
-      rescue
-        _ -> nil
-      end
-
-    configured || main_checkout(root)
-  end
-
-  defp main_checkout(root) do
-    case git(root, ~w(rev-parse --git-common-dir)) do
-      {:ok, dir} ->
-        common = Path.expand(dir, root)
-
-        if Path.basename(common) == ".git",
-          do: common |> Path.dirname() |> Path.basename(),
-          else: Path.basename(common, ".git")
-
-      :error ->
-        nil
-    end
-  end
-
-  defp present(value) when value in [nil, ""], do: nil
-  defp present(value), do: value
-
-  defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, String.trim(out)}
-      _ -> :error
-    end
-  rescue
-    _ -> :error
   end
 end
