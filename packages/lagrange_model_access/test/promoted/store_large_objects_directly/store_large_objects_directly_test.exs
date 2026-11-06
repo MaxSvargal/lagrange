@@ -302,7 +302,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.EngineStreamTest do
 
   describe "assets/FR-015/S1/engine-artifacts-and-archives" do
     @describetag subject: "assets/FR-015/S1/engine-artifacts-and-archives"
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @describetag timeout: 600_000
 
     test "a 200 MB artifact round-trips through the store in bounded memory",
@@ -478,7 +478,7 @@ defmodule Lagrange.Promoted.StoreLargeObjectsDirectly.ObjectsStreamTest do
 
   describe "assets/FR-015/S1" do
     @describetag subject: "assets/FR-015/S1"
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @describetag timeout: 300_000
 
     test "read-back equals written at every size, in memory independent of the size",

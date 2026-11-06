@@ -2,7 +2,7 @@ defmodule LagrangeHost.ReleaseGatewayWireTest do
   @moduledoc "`deployment/FR-222`: a cutover waits for a gateway that speaks the release's wire version."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @bin Path.expand("../priv/bin", __DIR__)
   @release Path.join(@bin, "release.sh")

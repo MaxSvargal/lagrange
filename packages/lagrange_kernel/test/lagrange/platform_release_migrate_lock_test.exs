@@ -11,7 +11,7 @@ defmodule Lagrange.Platform.Release.MigrateLockTest do
 
   @read_budget 8_000
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     n = System.unique_integer([:positive])

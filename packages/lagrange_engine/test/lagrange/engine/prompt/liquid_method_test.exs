@@ -10,7 +10,7 @@ defmodule Lagrange.Engine.Prompt.LiquidMethodTest do
   alias Lagrange.Engine.Roles.Method
 
   describe "agents/FR-279/S2: an undeclared variable never reaches a model" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Engine.Roles.Method.__using__/1#undeclared"
     test "a template using {{ budget }} with no `budget` declared fails to compile, naming it",
          %{tmp_dir: tmp} do
@@ -36,7 +36,7 @@ defmodule Lagrange.Engine.Prompt.LiquidMethodTest do
       assert Exception.message(error) =~ "`plan`"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Engine.Roles.Method.__using__/1#declared"
     test "the same template compiles once `budget` is declared, and renders strictly",
          %{tmp_dir: tmp} do
@@ -70,7 +70,7 @@ defmodule Lagrange.Engine.Prompt.LiquidMethodTest do
   end
 
   describe "agents/FR-279: every call places its slots exactly once" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Engine.Roles.Method.compile!/3#no_slot"
     test "a method with no `{{ contract }}` slot fails to compile, naming the call and slot",
          %{tmp_dir: tmp} do
@@ -86,7 +86,7 @@ defmodule Lagrange.Engine.Prompt.LiquidMethodTest do
       assert Exception.message(error) =~ "the call `execute` has no `{{ contract }}` slot"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Engine.Roles.Method.compile!/3#twice"
     test "a task block placed twice fails to compile", %{tmp_dir: tmp} do
       path =

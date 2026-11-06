@@ -29,7 +29,7 @@ defmodule Lagrange.ModelAccess.DelegatedDeadlineTest do
   alias Lagrange.ModelAccess.Cli.Env
 
   describe "🔒 the stall this deadline must not misreport is real (T047)" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.ModelAccess.Cli.Events/omitting-ack-stops-output-exactly"
     test "omitting the ack stops output at exactly the window, with no error", ctx do
       # ⚠️ Asserts a property of the DEPENDENCY, deliberately: it is the premise

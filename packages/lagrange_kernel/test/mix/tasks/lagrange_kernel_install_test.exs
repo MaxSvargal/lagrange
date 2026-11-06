@@ -137,7 +137,7 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
   defp source(igniter, path),
     do: igniter.rewrite |> Rewrite.source!(path) |> Rewrite.Source.get(:content)
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "platform/FR-089/the-starters-ceiling-is-the-count-of-its-config"
   test "the starter's connection ceiling is the framework keys its config sets", %{tmp_dir: dir} do
     files = Lagrange.Platform.Starter.files("my_product")

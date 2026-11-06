@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.LagrangeGen.UpgradeTest do
   # Sync: node_cwd -- Igniter reads the project from the working directory, which the test changes
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Mix.Tasks.LagrangeGen.Upgrade
 

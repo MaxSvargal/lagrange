@@ -3,7 +3,7 @@ defmodule Gatehouse.Tests.ClosureTriggersTest do
 
   alias Gatehouse.Tests.{Closure, Settings}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @repo Path.expand("../../../../..", __DIR__)
   @section [
     sources: ["packages/*/lib/**/*.ex"],

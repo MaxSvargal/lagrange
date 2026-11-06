@@ -4,7 +4,7 @@ defmodule Ops.Gates.ServicePinsTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @sha String.duplicate("ab", 32)
   @vars "packages/lagrange_host/priv/ansible/molecule/cohost/vars/host.yml"

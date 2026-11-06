@@ -246,8 +246,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
   (1 by default). `:slot`, `(kind, fun -> result)`, holds a budget slot
   around the compile and each seed; `compile: false` skips the compile a
-  caller already ran; `:mix` names the executable. It leaves out `:tmp_dir` tests: ExUnit puts
-  their folder at one path under `dir`, which runs side by side would share. `:env` is added to each run's environment, and
+  caller already ran; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
+  `tmp_dir: Gatehouse.Tests.TmpDir.run()` gets a folder of its own run. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
@@ -279,7 +279,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
       |> Enum.with_index(first)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", cases, "--exclude", "tmp_dir" | files]
+          args = ["--no-compile", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 

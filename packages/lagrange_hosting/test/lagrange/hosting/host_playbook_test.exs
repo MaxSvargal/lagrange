@@ -5,7 +5,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
   alias LagrangeHost.Playbook
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @axonn [
     Lagrange.ModelAccess.Extension,

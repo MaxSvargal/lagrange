@@ -11,7 +11,7 @@ defmodule Gatehouse.ReportedOverflowTest do
   alias Gatehouse.{Gates, Step}
   alias Gatehouse.Tests.{Speed, SuiteChecks}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Edges do
     @moduledoc false

@@ -56,7 +56,7 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc """
   Whether `test` cannot run beside another seed of itself: it is machine-global,
-  writes a `:tmp_dir` (a fixed path under its app), drives the Docker sandbox, or runs `mix test` in a child.
+  carries a shared tag, drives the Docker sandbox, or runs `mix test` in a child.
   """
   def shares_the_machine?(%Graph{root: root, settings: settings} = graph, test) do
     machine_global?(graph, test) or

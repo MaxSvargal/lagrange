@@ -2,7 +2,7 @@ defmodule LagrangeHost.SlotRpcTest do
   @moduledoc "`deployment/FR-086/S3`: an operator's `bin/<product> rpc` beside a slot started on its rendered files."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @templates Path.join(LagrangeHost.package_roles(), "platform/templates")

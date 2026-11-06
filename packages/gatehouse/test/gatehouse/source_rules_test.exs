@@ -109,7 +109,7 @@ defmodule Gatehouse.SourceRulesTest do
 
   describe "the rule kinds" do
     @tag subject: "Gatehouse.SourceRules/only-in-names-stray-when-exact"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "only_in names a stray and, when exact, a permitted file that stopped matching", %{
       tmp_dir: dir
     } do
@@ -131,7 +131,7 @@ defmodule Gatehouse.SourceRulesTest do
     end
 
     @tag subject: "Gatehouse.SourceRules/requires-counts-missing-file-finding"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "requires counts, and a missing file is a finding", %{tmp_dir: dir} do
       put(dir, "lib/a.ex", "go()\ngo()")
 
@@ -170,7 +170,7 @@ defmodule Gatehouse.SourceRulesTest do
     end
 
     @tag subject: "Gatehouse.SourceRules/files-2-reaches-sibling-checkout"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "files/2 names a file a glob reaches beside root with `..`", %{tmp_dir: dir} do
       put(dir, "product/lib/a.ex", "")
       put(dir, "framework/lib/b.ex", "")
@@ -191,7 +191,7 @@ defmodule Gatehouse.SourceRulesTest do
              ] = found
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "each finding carries its rule, and excluded paths are not scanned", %{tmp_dir: dir} do
       put(dir, "lib/a.ex", "Process.sleep(1)")
       put(dir, "lib/kit/b.ex", "Process.sleep(1)")
@@ -218,7 +218,7 @@ defmodule Gatehouse.SourceRulesTest do
       for {opts, count} <- counts, do: assert(count == if(opts == [], do: 2, else: 1))
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "main raises naming the hard findings, and only prints the reported ones", %{
       tmp_dir: dir
     } do

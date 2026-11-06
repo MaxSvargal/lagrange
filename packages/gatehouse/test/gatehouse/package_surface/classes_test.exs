@@ -3,7 +3,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
 
   alias Gatehouse.PackageSurface
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(root, rel, body) do
     path = Path.join(root, rel)

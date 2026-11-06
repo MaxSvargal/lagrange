@@ -6,7 +6,7 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
   alias Gatehouse.Tests.Speed
   alias Gatehouse.Tests.SuiteChecks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, path, body) do
     file = Path.join(dir, path)
@@ -191,7 +191,7 @@ defmodule Gatehouse.Tests.SuiteChecksTest do
   end
 
   describe "the repeat check" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @describetag timeout: 300_000
 
     test "names the order-dependent test and a seed that fails it" do

@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Case do
 
   using do
     quote do
-      @moduletag :tmp_dir
+      @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
       import Lagrange.Loop.Case
       alias Lagrange.Loop.Test.ScriptedAgent
     end

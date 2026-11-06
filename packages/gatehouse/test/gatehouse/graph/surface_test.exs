@@ -4,7 +4,7 @@ defmodule Gatehouse.Graph.SurfaceTest do
   alias Gatehouse.Graph.Surface
   alias Gatehouse.PackageSurface.Api
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @runner "defmodule Pkg.Runner do\n  @moduledoc \"Runs.\"\n  @moduledoc tier: :public\n  def run(a), do: a\nend\n"
   @case "if Mix.env() == :test do\n  defmodule Pkg.Case do\n    @moduledoc \"A case.\"\n    @moduledoc tier: :public\n    def start, do: :ok\n  end\nend\n"

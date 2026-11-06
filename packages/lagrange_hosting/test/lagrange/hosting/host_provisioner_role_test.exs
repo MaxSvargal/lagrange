@@ -8,7 +8,7 @@ defmodule Lagrange.Hosting.HostProvisionerRoleTest do
   alias Lagrange.Product.Names
   alias LagrangeHost.Playbook
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role_defaults Path.expand(
                    "../../../priv/ansible/roles/sandbox_databases/defaults/main.yml",

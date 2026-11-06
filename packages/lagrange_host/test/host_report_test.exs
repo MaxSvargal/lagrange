@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostReportTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @inventory """
   all:

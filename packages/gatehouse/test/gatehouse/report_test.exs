@@ -40,7 +40,7 @@ defmodule Gatehouse.ReportTest do
     assert proposals["sobelow"] == {"stay", "1 catches"}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-079/S3"
   test "the report gives the process and library shares of the window's commits", %{tmp_dir: root} do
     git!(root, ~w(init -q -b main))

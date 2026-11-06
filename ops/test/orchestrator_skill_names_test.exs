@@ -8,7 +8,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
   use ExUnit.Case, async: true
   # guards: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../..", __DIR__)
   @skill Path.join(

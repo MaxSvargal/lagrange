@@ -4,7 +4,7 @@ defmodule Gatehouse.HeavyRunDiskTest do
 
   alias Gatehouse.HeavyRun.DockerDisk
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @fixtures Path.expand("../fixtures/docker_df", __DIR__)

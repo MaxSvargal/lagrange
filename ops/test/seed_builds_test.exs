@@ -9,7 +9,7 @@ defmodule Ops.SeedBuildsTest do
 
   # protects: testing/FR-909, testing/FR-1045
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root_lock Path.expand("../../mix.lock", __DIR__)
   @root_deps Path.expand("../../deps", __DIR__)

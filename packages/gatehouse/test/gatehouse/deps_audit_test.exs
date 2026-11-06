@@ -142,7 +142,7 @@ defmodule Gatehouse.DepsAuditTest do
     assert ["advisory feed unavailable, advisories unchecked: " <> _] = report.reported
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.DepsAudit.lockfiles/1/tracked-only"
   test "a lockfile a test left untracked or ignored under tmp/ is not audited", %{tmp_dir: root} do
     git! = fn args -> {_, 0} = System.cmd("git", args, cd: root) end
@@ -167,7 +167,7 @@ defmodule Gatehouse.DepsAuditTest do
     assert DepsAudit.lockfiles(root) == ["apps/a/tmp/untracked/mix.lock", "mix.lock"]
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.DepsAudit.lockfiles/1/every-project-lock"
   test "every tracked lock with a mix.exs beside it is audited, a template's included", %{
     tmp_dir: root

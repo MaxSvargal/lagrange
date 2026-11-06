@@ -10,7 +10,7 @@ defmodule Gatehouse.SourceRules.ProjectRulesTest do
     TestHygiene
   }
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Events do
     def events, do: [[:app, :done], [:app, :step, :stop]]

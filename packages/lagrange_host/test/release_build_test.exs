@@ -1,7 +1,7 @@
 defmodule LagrangeHost.ReleaseBuildTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @bin Path.expand("../priv/bin", __DIR__)
   @sha String.duplicate("c", 40)

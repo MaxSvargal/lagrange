@@ -8,7 +8,7 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
   alias Gatehouse.{Actor, SourceRules}
   alias Gatehouse.SourceRules.TestIntegrity
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @test_file "test/shop_test.exs"
 

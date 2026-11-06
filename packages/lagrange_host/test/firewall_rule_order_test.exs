@@ -5,7 +5,7 @@ defmodule LagrangeHost.FirewallRuleOrderTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @roles LagrangeHost.package_roles()
   @table ~s({"lagrange_default_slot_table": {"a": {"dist_port": 4370}}})

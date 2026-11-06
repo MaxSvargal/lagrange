@@ -3,7 +3,7 @@ defmodule Gatehouse.TierSurfaceTest do
 
   alias Gatehouse.Tier
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, files) do
     for {rel, body} <- files do

@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
   @moduledoc "An upgrade that left work behind does not pass (`platform/FR-090`)."
   # Sync: node_cwd -- the task reads the product from the working directory and the Mix env, which the test changes
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
   @place "lib/locator.ex:2 names lagrange.exs, which the upgrade removes"

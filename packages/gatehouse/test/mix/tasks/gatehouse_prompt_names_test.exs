@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Gatehouse.PromptNamesTest do
 
   alias Gatehouse.PromptNames
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tasks ~w(gatehouse.run test deps.get)
 

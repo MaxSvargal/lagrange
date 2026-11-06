@@ -12,7 +12,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
 
   alias Gatehouse.{Handback, Verdicts}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @checks ["mix", "compile", "--warnings-as-errors", "--force"]
 
   setup %{tmp_dir: dir} do

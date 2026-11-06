@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.RunTheSerialTestsAsync.SerialReasonTest do
 
   alias Gatehouse.Tests.SuiteChecks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, path, body) do
     file = Path.join(dir, path)

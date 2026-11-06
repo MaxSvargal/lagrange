@@ -4,7 +4,7 @@ defmodule Ops.BoundaryPackagesTest do
   alias Ops.DiffScope
   alias Ops.Gates.Runs
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @mix """
   defmodule Scratch.MixProject do

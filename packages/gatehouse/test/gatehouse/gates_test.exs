@@ -198,7 +198,7 @@ defmodule Gatehouse.GatesTest do
     assert Gatehouse.Table.check(lists, doc) == :ok
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.Gates/verification-fr-045-s3-mix"
   test "verification/FR-045/S3 mix fix extracts gettext and leaves the ceiling file unchanged",
        %{tmp_dir: dir} do
@@ -215,7 +215,7 @@ defmodule Gatehouse.GatesTest do
   end
 
   describe "verification/FR-911: a failed fix fails the run" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     @tag subject: "verification/FR-911/S1"
     test "verification/FR-911/S1 the other fixes still run and the failed one is named", %{
@@ -242,7 +242,7 @@ defmodule Gatehouse.GatesTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.Gates/fixes-run-in-the-gate-env"
   test "a mechanical fix runs in the environment the gate ran in", %{tmp_dir: dir} do
     env = %{gettext() | fix: {:run, ~s(printf "$MIX_ENV" > env.txt)}}

@@ -1,7 +1,7 @@
 defmodule LagrangeHost.HostDeployTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   describe "deployment/FR-081/S2: the workstation keeps the deploy's output" do
     test "a failing deploy leaves its whole output in a log named by time and commit", %{

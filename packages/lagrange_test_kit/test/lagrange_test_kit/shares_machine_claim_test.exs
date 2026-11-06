@@ -4,7 +4,7 @@ defmodule LagrangeTestKit.SharesMachineClaimTest do
 
   alias LagrangeTestKit.Shares
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp declare(head, claim) do
     module = "KitTest.Declared#{System.unique_integer([:positive])}"

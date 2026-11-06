@@ -1,7 +1,7 @@
 defmodule LagrangeHost.BootstrapTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @bootstrap Path.expand("../priv/bin/bootstrap.sh", __DIR__)
   @framework_services Path.expand("../../../services.env", __DIR__)

@@ -9,7 +9,7 @@ defmodule Gatehouse.ConfigTest do
     def validate(section), do: Keyword.validate!(section, [:path, depth: 1])
   end
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(dir, text), do: File.write!(Path.join(dir, ".gatehouse.exs"), text)
 

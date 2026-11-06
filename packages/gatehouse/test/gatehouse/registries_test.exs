@@ -3,7 +3,7 @@ defmodule Gatehouse.RegistriesTest do
 
   alias Gatehouse.Registries
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)

@@ -8,7 +8,7 @@ defmodule Axonn.Promoted.InjectCredentialsNotOsEnv.PutEnvTest do
 
   describe "testing/FR-049/S5" do
     @describetag subject: "testing/FR-049/S5"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a raw System.put_env and System.delete_env are named with their line and with_env/1",
          %{tmp_dir: dir} do
       file = Path.join(dir, "raw_os_env_test.exs")
@@ -42,7 +42,7 @@ defmodule Axonn.Promoted.InjectCredentialsNotOsEnv.PutEnvTest do
   end
 
   describe "Application.put_all_env" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "testing/FR-039/put-all-env-on-a-known-app"
     test "Application.put_all_env on an application the code base knows is named", %{
       tmp_dir: dir
@@ -64,7 +64,7 @@ defmodule Axonn.Promoted.InjectCredentialsNotOsEnv.PutEnvTest do
       assert finding.detail =~ "global_config"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "testing/FR-039/put-all-env-on-a-fake-app"
     test "Application.put_all_env on a fake application alone is not named", %{tmp_dir: dir} do
       file = Path.join(dir, "fake_put_all_env_test.exs")
@@ -81,7 +81,7 @@ defmodule Axonn.Promoted.InjectCredentialsNotOsEnv.PutEnvTest do
       assert apply(@put_env, :findings, [[file]]) == []
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "testing/FR-039/put-all-env-of-an-unread-value"
     test "Application.put_all_env of a value the source does not spell is named", %{tmp_dir: dir} do
       file = Path.join(dir, "held_put_all_env_test.exs")

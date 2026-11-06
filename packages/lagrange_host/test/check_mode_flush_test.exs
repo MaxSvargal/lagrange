@@ -5,7 +5,7 @@ defmodule LagrangeHost.CheckModeFlushTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @tasks Path.join(LagrangeHost.package_roles(), "confinement/tasks/swap_and_oom.yml")

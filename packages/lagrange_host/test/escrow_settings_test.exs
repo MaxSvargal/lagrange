@@ -2,7 +2,7 @@ defmodule LagrangeHost.EscrowSettingsTest do
   @moduledoc "`deployment/FR-148`: the real `escrow` role over a real file, with real `sops` and `age`."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @roles LagrangeHost.package_roles()

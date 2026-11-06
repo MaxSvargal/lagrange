@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.expand("../../../priv/ansible/roles/sandbox_databases", __DIR__)
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

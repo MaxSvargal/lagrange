@@ -72,7 +72,7 @@ defmodule LagrangeGen.TemplatesTest do
     assert unparsed(Path.wildcard(@templates, match_dot: true)) == []
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-098/S2"
   @tag subject: "platform/FR-098/S2/a-template-that-does-not-parse-is-named"
   test "a template that does not parse is named, rendered first when it is eex", %{tmp_dir: dir} do

@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.VariableNamesTest do
   alias Lagrange.Product.Names
   alias Lagrange.Product.Runtime
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "deployment/FR-122/S3"
 
   defmodule Port do

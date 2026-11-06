@@ -3,7 +3,7 @@ defmodule Gatehouse.ProjectStepsTest do
 
   alias Gatehouse.{AshCodegen, Gates, Sobelow, SourceRules}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Rules do
     @behaviour Gatehouse.SourceRules

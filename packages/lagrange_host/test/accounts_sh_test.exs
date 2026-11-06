@@ -1,7 +1,7 @@
 defmodule LagrangeHost.AccountsShTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.expand("../priv/bin/accounts.sh", __DIR__)
 

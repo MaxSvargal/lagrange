@@ -49,7 +49,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
   end
 
   describe "testing/FR-1002" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     @tag scenario: "testing/FR-1002/S1"
     test "testing/FR-1002/S1 a fresh install points the hooks and adds them to setup", ctx do

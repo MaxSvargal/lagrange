@@ -1,7 +1,7 @@
 defmodule LagrangeGen.RestatedDepsTest do
   @moduledoc "A product restates no dependency a Lagrange package declares (`platform/FR-105`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias LagrangeGen.RestatedDeps
 

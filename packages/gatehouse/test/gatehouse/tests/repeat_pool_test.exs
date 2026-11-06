@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
     def cases, do: 8
   end
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     counts = Path.join(root, "running")

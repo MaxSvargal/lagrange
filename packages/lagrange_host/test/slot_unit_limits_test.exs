@@ -2,7 +2,7 @@ defmodule LagrangeHost.SlotUnitLimitsTest do
   @moduledoc "`deployment/FR-216/S1`: a release slot runs with room for its connections."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @roles LagrangeHost.package_roles()
 

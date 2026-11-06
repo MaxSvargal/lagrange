@@ -7,7 +7,7 @@ defmodule Ops.CanaryRemovedPackageTest do
 
   # protects: testing/FR-1043
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @package_mix """
   defmodule LagrangePlatform.MixProject do

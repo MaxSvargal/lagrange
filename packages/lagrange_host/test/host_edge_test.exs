@@ -2,7 +2,7 @@ defmodule LagrangeHost.HostEdgeTest do
   @moduledoc "`deployment/FR-229`, `deployment/FR-203/S2`: the host renders each tenant's site and Caddy's environment from the allocation."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @templates Path.join(LagrangeHost.package_roles(), "platform/templates")

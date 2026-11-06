@@ -3,7 +3,7 @@ defmodule Gatehouse.ConnectionCeilingTest do
 
   alias Gatehouse.Connection
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @framework %{
     "api.snapshot" => "module Fw.Open\n",

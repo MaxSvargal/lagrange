@@ -6,7 +6,7 @@ defmodule Gatehouse.SourceRules.TelemetryTest do
 
   import Gatehouse.GitFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   defmodule Raising do

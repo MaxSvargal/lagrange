@@ -7,7 +7,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../../../../..", __DIR__)
   @render Path.join(@root, "packages/lagrange_host/priv/bin/render.sh")

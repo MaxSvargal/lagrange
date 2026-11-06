@@ -37,7 +37,7 @@ defmodule Lagrange.Hosting.CredentialsTest do
   end
 
   @tag subject: "Lagrange.Hosting.Credentials/installed-environment-carries-sandbox-s-own-key"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the installed environment carries the sandbox's own key", %{tmp_dir: workspace} do
     credential = credential("sandbox_a", "s3cret-a")
 
@@ -48,7 +48,7 @@ defmodule Lagrange.Hosting.CredentialsTest do
   end
 
   describe "a workspace written before the rename" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "deployment/FR-121/S3"
     test "the file carries both names, and a source reading either reads the credential",
          %{tmp_dir: workspace} do
@@ -78,7 +78,7 @@ defmodule Lagrange.Hosting.CredentialsTest do
       end
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "deployment/FR-121/S4"
     test "the old file is sourced alone, and the next write fills both", %{tmp_dir: workspace} do
       old = Path.join(workspace, ".axonn-db.env")

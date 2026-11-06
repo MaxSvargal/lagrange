@@ -10,7 +10,7 @@ defmodule Gatehouse.ApiWindowTest do
 
   alias Gatehouse.PackageSurface.Api
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @today ~D[2026-11-05]
   @breaking "## Unreleased\n\n### Breaking\n\n- `Pkg.Runner.stop/0` is gone.\n"

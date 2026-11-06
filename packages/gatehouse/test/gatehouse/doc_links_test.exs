@@ -5,7 +5,7 @@ defmodule Gatehouse.DocLinksTest do
 
   alias Gatehouse.DocLinks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp project(root, files, config \\ [docs: [links: ["docs/**/*.md"]]]) do
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)

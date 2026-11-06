@@ -2,7 +2,7 @@ defmodule LagrangeHost.MigratorEnvTest do
   @moduledoc "The release setup units migrate as the migrator role once its switch is on."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @platform Path.join(LagrangeHost.package_roles(), "platform")

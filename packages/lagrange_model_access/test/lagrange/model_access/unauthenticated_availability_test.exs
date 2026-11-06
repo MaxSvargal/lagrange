@@ -17,7 +17,7 @@ defmodule Lagrange.ModelAccess.UnauthenticatedAvailabilityTest do
   `Lagrange.Engine.Roles.Model` recording a gap against it.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   import Lagrange.ModelAccess.TestSupport.Config, only: [put_config: 2]
 
   alias Lagrange.ModelAccess.Cli

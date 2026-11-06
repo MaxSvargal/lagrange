@@ -2,7 +2,7 @@ defmodule Lagrange.ModelAccess.Api.ImageResultTest do
   # Sync: named_process -- the grant registry is one named table another test may own.
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag :capture_log
 
   import LagrangeTestKit.Config, only: [with_config: 2]

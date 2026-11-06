@@ -1,7 +1,7 @@
 defmodule LagrangeHost.HostInventoryTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp product(root, inventory) do
     write(root, "ops/host.exs", inspect(%{release: "demo"}))
