@@ -69,7 +69,7 @@ the coder entry of `coding-loop/FR-022` and never explores, as
 
 The hook reads the entries and arms from a settings copy exported by
 `session-start.sh` (the pattern of `hand-the-orchestrator-to-a-fresh-session`
-D5), so no Elixir starts on a tool call. A missing or off-table model gets
+D8), so no Elixir starts on a tool call. A missing or off-table model gets
 one line with the fix. It never denies and has no override marker: a
 refusal would cost a retry for a call that may be right, and a costlier
 model shows in the weekly table as a higher cost per accepted dispatch.
