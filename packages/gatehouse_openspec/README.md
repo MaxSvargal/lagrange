@@ -41,8 +41,31 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.check` | runs every check above in order |
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
+| `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
+| `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
+| `mix gatehouse.openspec.ash_verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
+
+## Skills for Claude Code and Cursor
+
+The plugin carries its skills under `priv/claude_plugin/skills/`, the one
+source. `mix gatehouse.openspec.skills` copies them where each agent
+reads skills: `.claude/skills/` for Claude Code, `.cursor/skills/` for
+Cursor alone. With both agents in one scope only `.claude/skills/` is
+written, because Cursor reads it too. `--scope user` writes under the home
+directory instead of the project.
+
+Every file it writes is recorded with its SHA-256 in
+`.gatehouse/skills.json`. A rerun writes nothing; a shipped update reaches
+a copy nobody touched. A file it did not write, or one edited since, is
+reported and left, and the run exits non-zero. `--check` names drift
+(`missing`, `outdated`, `edited`, `foreign`) and writes nothing.
+`--uninstall` removes only its own unchanged files.
+
+At project scope, once `mix lagrange.loop` loads, it also adds the
+`lagrange-loop` MCP server to `.mcp.json` and `.cursor/mcp.json`, keeping
+any other server; at user scope it prints the `claude mcp add` line.
 
 ## Process defaults
 
@@ -60,4 +83,6 @@ the project resolved (a sibling checkout, `LAGRANGE_PATH` or `deps/`), and
 link out of git and run the task from `mix setup`; or set `XDG_DATA_HOME` to the package's `priv/` for one invocation, as
 `Gatehouse.OpenSpec.Validity` does. A real
 `openspec/schemas/<name>/` directory overrides the shipped schema of that name.
+When `openspec/schemas` is itself a directory, the task links each shipped
+schema it lacks inside it and removes nothing.
 

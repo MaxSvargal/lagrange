@@ -3,6 +3,7 @@ defmodule LagrangeGen.Traits do
   The traits a plan entity may carry, each expanded into the entities,
   relations and operations the other builders already build: `stages`, `notes`, `assignee` and `files`.
   """
+  @moduledoc tier: :public
 
   alias LagrangeApp.Naming
   alias LagrangeGen.Plan

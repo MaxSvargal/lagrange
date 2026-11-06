@@ -66,7 +66,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
 
   defp reload(endpoint), do: Ash.get!(Lagrange.Webhooks.Endpoint, endpoint.id, authorize?: false)
 
-  @tag subject: "webhooks/FR-003/only-the-endpoint-subscribed-to-the"
+  @tag scenario: "webhooks/FR-003/S1"
   test "only the endpoint subscribed to the published type gets a delivery", ctx do
     failures = register(ctx, "failures.example.test", ["run.failed"])
     completions = register(ctx, "completions.example.test", ["run.completed"])
@@ -77,7 +77,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
     assert [%{type: "run.completed"}] = deliveries(completions)
   end
 
-  @tag subject: "webhooks/FR-003/two-500s-are-two-recorded-attempts"
+  @tag scenario: "webhooks/FR-003/S2"
   test "two 500s are two recorded attempts with a growing delay", ctx do
     endpoint = register(ctx, "flaky.example.test", ["run.completed"])
     answer(500)
@@ -96,7 +96,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
              DateTime.diff(first.next_attempt_at, first.last_attempt_at)
   end
 
-  @tag subject: "webhooks/FR-003/the-configured-run-of-failures-disables"
+  @tag scenario: "webhooks/FR-003/S3"
   test "the configured run of failures disables the endpoint and tells the tenant", ctx do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
       Lagrange.Webhooks =>
@@ -116,7 +116,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
     disabled = reload(endpoint)
     refute disabled.enabled
     assert disabled.failure_count == 3
-    Testing.assert_effect(:notify_endpoint_disabled, key: endpoint.id)
+    Testing.assert_effect(:notify_endpoint_disabled, key: endpoint.id, tenant: ctx.tenant)
 
     publish(ctx)
     assert [_only_the_first] = deliveries(endpoint)
@@ -144,7 +144,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
     assert %{enabled: true, failure_count: 1} = reload(endpoint)
   end
 
-  @tag subject: "webhooks/FR-003/a-host-that-resolves-privately-at"
+  @tag scenario: "webhooks/FR-003/S4"
   test "a host that resolves privately at delivery time is not called", ctx do
     endpoint = register(ctx, "rebound.example.test", ["run.completed"])
     answer(200)
@@ -160,7 +160,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.DeliveryTest do
     assert delivery.last_error =~ "private"
   end
 
-  @tag subject: "webhooks/FR-003/a-replayed-delivery-reaches-the-endpoint"
+  @tag scenario: "webhooks/FR-003/S5"
   test "a replayed delivery reaches the endpoint again under the same id", ctx do
     endpoint = register(ctx, "replay.example.test", ["run.completed"])
     answer(200)

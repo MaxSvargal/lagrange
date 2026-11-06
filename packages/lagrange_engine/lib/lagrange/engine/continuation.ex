@@ -31,6 +31,7 @@ defmodule Lagrange.Engine.Continuation do
   ⚠️ The successor carries no work of its own: the caller moves the old run's
   output onto it (the product's recovery, in the same transaction).
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

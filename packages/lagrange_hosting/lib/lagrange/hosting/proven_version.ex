@@ -1,5 +1,6 @@
 defmodule Lagrange.Hosting.ProvenVersion do
   @moduledoc "The last version a proof passed on, per environment (`sandbox/FR-248`)."
+  @moduledoc tier: :public
 
   require Logger
 

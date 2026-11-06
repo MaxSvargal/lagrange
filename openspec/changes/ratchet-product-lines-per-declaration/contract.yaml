@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1015/S1
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-1015/S2
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-1016/S1
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse
+  - id: testing/FR-1016/S2
+    test: test/gatehouse/complexity_declarations_test.exs
+    app: gatehouse

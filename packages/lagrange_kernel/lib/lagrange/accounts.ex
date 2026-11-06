@@ -1,5 +1,6 @@
 defmodule Lagrange.Accounts do
   @moduledoc "The accounts domain: users, organizations, memberships, invitations and their tokens (`accounts`)."
+  @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
     boundary: [check: [in: false, out: false]]
@@ -183,6 +184,14 @@ defmodule Lagrange.Accounts do
       define(:get_api_token, action: :read, get_by: [:id])
       define(:revoke_api_token, action: :revoke)
       define(:authenticate_api_token, action: :authenticate, args: [:secret])
+    end
+
+    # The member-facing two are authorized as the member, in the scope's
+    # organization; `Lagrange.Accounts.BoundSessions` writes the rest with
+    # `authorize?: false`.
+    resource Lagrange.Accounts.BoundSession do
+      define(:bound_sessions, action: :live)
+      define(:end_bound_session, action: :end_session, get_by: [:id])
     end
 
     resource Lagrange.Accounts.ApiIdempotencyKey do

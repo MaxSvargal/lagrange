@@ -6,6 +6,7 @@ defmodule Gatehouse.OpenSpec.ContractTestLocation do
   `tolerated_contracts:` is a ratchet, and an entry naming a missing file
   is itself a finding. This checks location only.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

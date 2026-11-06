@@ -3,6 +3,7 @@ defmodule Lagrange.Accounts.Organization do
   An organization's members, invitations, name and notification preferences,
   for any product (`accounts/FR-047`, `accounts/FR-048`).
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Accounts
   alias Lagrange.Product.Declaration

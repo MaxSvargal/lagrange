@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Routing.CrawlerFile do
   `Disallow` line can admit what the whole line refused. `trim?: false`
   because a crawler file's trailing newline is part of the file.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

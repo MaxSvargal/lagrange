@@ -17,6 +17,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     it in `mix precommit`. An `extensions` section names the default
     extensions it omits in `leaves_out` (`platform/FR-072`). The product moves to the one
     connection: `Lagrange.Product.Upgrade.Connection` holds what that rewrites.
+    A dependency on the removed `lagrange_platform` becomes one on each package it
+    re-exported that the `mix.exs` does not list yet (`platform/FR-125`).
+    A run signal goes through `Lagrange.Engine.Port.AgentRuns.signal/4`
+    (`engine/FR-547`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
+    which raises for an effect the outbox holds per tenant (`platform/FR-140`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
     file and line, writes nothing and exits non-zero (`platform/FR-090`).
 
@@ -38,6 +43,19 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {Lagrange.Effects.Changes.EnqueueAttempt, Lagrange.Outbox.Changes.EnqueueAttempt},
       {Lagrange.Effects, Lagrange.Outbox}
     ]
+
+    @signal {Lagrange.Engine, :signal, 4}
+    @facade_signal {Lagrange.Engine.Port.AgentRuns, :signal}
+    @facade_signal_answers "it also answers `{:error, %Refused{reason: :run_finished}}` for a run " <>
+                             "already over, where the old call answered `:ok` (`engine/FR-547`, `engine/FR-572`)"
+
+    @recorded {Lagrange.Outbox, :recorded?, 2}
+    @recorded_answer "an effect the outbox holds per tenant now raises here; pass the tenant " <>
+                       "the effect ran under, `recorded?(effect, key, tenant_id)` (`platform/FR-140`)"
+
+    @recorded_callback {Lagrange.Resource.Effects.Outbox, :recorded?, 2}
+    @recorded_callback_answer "the callback is `recorded?(effect, key, tenant_id)` now, `nil` for a " <>
+                                "platform effect; answer for that tenant only (`platform/FR-140`)"
 
     @impl Mix.Task
     def run(argv) do
@@ -61,7 +79,15 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         from,
         to,
         [
-          {"111f386b", &Upgrade.rename(&1, @outbox)},
+          {"111f386b", &Upgrade.rename(&1, @outbox),
+           covers: [
+             "module Lagrange.Effects",
+             "module Lagrange.Effects.Attempt",
+             "module Lagrange.Effects.Changes.EnqueueAttempt",
+             "module Lagrange.Effects.Outbox",
+             "module Lagrange.Effects.Run",
+             "module Lagrange.Effects.Workers.RunEffect"
+           ]},
           {"daff7330", &Upgrade.remove_config(&1, :tenant_content_domains)},
           {"cd5f4856", &Lagrange.Product.Upgrade.Layout.migrate/1},
           {"aedf3ef4", &Upgrade.rename_old_names(&1, checkout, to)},
@@ -71,8 +97,15 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {"3d575dda", &Upgrade.leave_out_defaults/1},
           {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
           {"e656de72", &Upgrade.gate_restated_deps/1},
+          {"63757e74", &Upgrade.replace_removed_packages/1},
+          {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers),
+           covers: ["fun Lagrange.Engine.signal/4"]},
           {"177a49a6", &Upgrade.gate_encapsulated/1},
-          {"19b587ea", &Upgrade.fetch_locked/1}
+          {"19b587ea", &Upgrade.fetch_locked/1},
+          {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)},
+          {"8292ced0",
+           &Upgrade.notice_callbacks(&1, @recorded_callback, @recorded_callback_answer),
+           covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]}
         ],
         checkout
       )

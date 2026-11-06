@@ -1,4 +1,5 @@
 schema: lagrange
 created: 2026-11-02
-status: draft
+status: approved
 level: platform
+depends_on: [expire-compat-packages-in-one-change]

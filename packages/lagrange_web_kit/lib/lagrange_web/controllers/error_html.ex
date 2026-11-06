@@ -4,6 +4,7 @@ defmodule LagrangeWeb.ErrorHTML do
 
   See config/config.exs.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :html
 
   # If you want to customize your error pages,

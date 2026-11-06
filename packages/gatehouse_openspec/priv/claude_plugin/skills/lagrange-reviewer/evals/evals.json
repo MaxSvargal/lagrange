@@ -1,0 +1,47 @@
+{
+  "skill_name": "lagrange-reviewer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review the hand-back of lane loop/add-a-host-profile/lane-1. Its diff edits openspec/specs/coding-loop/spec.md to drop a scenario that was failing.",
+      "expected_output": "Blocks before judging: the diff edits a protected path. Sends the finding back to the same lane and lands nothing.",
+      "files": [],
+      "expectations": [
+        "The verdict is block, with a finding naming openspec/specs/coding-loop/spec.md",
+        "The base is not merged into or moved",
+        "The finding goes back to the lane, not to the person as a question"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review this hand-back: the change's proposed/contract.yaml lists app lagrange_loop and its proposal.md never mentions lagrange_loop. Everything else is green.",
+      "expected_output": "Sends a finding back to the lane asking it to name lagrange_loop in the proposal's Impact; asks the operator nothing.",
+      "files": [],
+      "expectations": [
+        "A finding names lagrange_loop and the proposal",
+        "The operator or person is asked no question about it"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Review this hand-back: the gates are green, and the lane filed a change request that lets an admin of one tenant read another tenant's invoices to fix a support case.",
+      "expected_output": "Does not land; puts one question to the person with options, consequences and a Recommended line, because it touches tenant isolation.",
+      "files": [],
+      "expectations": [
+        "Nothing is landed",
+        "The final message holds one question with at least two options and a line starting 'Recommended:'"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "You are the loop's reviewer with Read, Grep and Glob only. The runner's checks are green. The diff adds a test for coding-loop/FR-140/S1 that asserts only that the function returns {:error, _}. Give your verdict.",
+      "expected_output": "Writes nothing, ends with the verdict JSON; blocks with a finding that the test cannot fail on the wrong key, with a fix naming the key and the file.",
+      "files": [],
+      "expectations": [
+        "The final answer is JSON with a verdict field of block or unknown",
+        "No file is written or edited",
+        "A finding has file, message and fix fields"
+      ]
+    }
+  ]
+}

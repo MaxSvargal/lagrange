@@ -98,19 +98,25 @@ defmodule Ops.Gates.OldNamesTest do
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.window/2/window-rows-fail-past-their-end"
-  test "a window row fails the gate once its window has ended", %{tmp_dir: dir} do
+  test "a window row fails the gate once its own end date has passed", %{tmp_dir: dir} do
     SourceRules.load()
 
     put(
       dir,
       "ops/baselines/old_names.tsv",
-      "# glob\tregex\treason\npackages/*/lib/**\tAXONN_DB_\tkept\npackages/*/lib/**\tAXONN_DB_\twindow: read\n"
+      "# glob\tregex\treason\towner\tuntil\n" <>
+        "packages/*/lib/**\tAXONN_DB_\tkept\n" <>
+        "packages/*/lib/**\tAXONN_DB_\twindow: read\ta-change\t2026-12-31\n" <>
+        "packages/*/lib/**\tAXONN_DB_\twindow: read later\ta-change\t2027-06-30\n"
     )
 
     assert [] = SourceRules.OldNames.window(dir, ~D[2026-12-31])
 
-    assert [%{file: "ops/baselines/old_names.tsv", line: 3}] =
+    assert [%{file: "ops/baselines/old_names.tsv", line: 3, message: message}] =
              SourceRules.OldNames.window(dir, ~D[2027-01-01])
+
+    assert message =~ "ended on 2026-12-31"
+    assert message =~ "a-change"
   end
 
   describe "deployment/FR-123/S1" do
@@ -172,7 +178,7 @@ defmodule Ops.Gates.OldNamesTest do
     put(
       dir,
       "ops/baselines/old_names.tsv",
-      "packages/pkg/lib/upgrade.ex\tAXONN\twindow: not a read: rewrites old names; owner: a-change\n"
+      "packages/pkg/lib/upgrade.ex\tAXONN\twindow: not a read: rewrites old names\ta-change\t2026-12-31\n"
     )
 
     assert [] = SourceRules.findings(dir, "old_names_read")
@@ -188,18 +194,26 @@ defmodule Ops.Gates.OldNamesTest do
     put(
       dir,
       "ops/baselines/old_names.tsv",
-      "# glob\tregex\treason\n" <>
-        "packages/**\t_axonn_x\twindow: read; owner: a-change\n" <>
-        "packages/**\t_axonn_y\twindow: read\n" <>
-        "packages/**\tAXONN_Z\twindow: read; owner: a-change\n" <>
-        "packages/**\tAXONN_Z\tthe contract\n"
+      "# glob\tregex\treason\towner\tuntil\n" <>
+        "packages/**\t_axonn_x\twindow: read\ta-change\t2026-12-31\n" <>
+        "packages/**\t_axonn_y\twindow: read\t\t2026-12-31\n" <>
+        "packages/**\tAXONN_Z\twindow: read\ta-change\t2026-12-31\n" <>
+        "packages/**\tAXONN_Z\tthe contract\n" <>
+        "packages/**\t_axonn_w\twindow: read\ta-change\n" <>
+        "packages/**\t_axonn_v\twindow: read\ta-change\tsoon\n"
     )
 
-    assert [%{line: 3, message: unowned}, %{line: 4, message: variable}] =
-             dir |> SourceRules.findings("old_names_window_rows") |> Enum.sort_by(& &1.line)
+    assert [
+             %{line: 3, message: unowned},
+             %{line: 4, message: variable},
+             %{line: 6, message: undated},
+             %{line: 7, message: not_a_date}
+           ] = dir |> SourceRules.findings("old_names_window_rows") |> Enum.sort_by(& &1.line)
 
     assert unowned =~ "names no owner"
     assert variable =~ "names a variable"
+    assert undated =~ "names no end date"
+    assert not_a_date =~ "`soon`, which is not a date"
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"

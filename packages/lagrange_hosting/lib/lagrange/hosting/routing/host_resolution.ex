@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Routing.HostResolution do
   `hostname -> {tenant_id, environment_id}` with no tenant data
   reachable through it.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.Routing
   alias Lagrange.Hosting.Routing.DomainRegistration

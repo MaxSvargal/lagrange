@@ -8,6 +8,7 @@ defmodule Gatehouse.OpenSpec.Validity do
   a ratchet: an entry that validates again is itself a finding. A command that
   cannot run is a finding too, since nothing was validated (`testing/FR-924`).
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 
@@ -61,6 +62,38 @@ defmodule Gatehouse.OpenSpec.Validity do
     else
       :no_cli
     end
+  end
+
+  # Validates the change `id` alone and strictly: the `validate` command
+  # with `--all` replaced by `id --strict`. `{:error, reason}` holds the
+  # validator's issue lines, or why it could not run.
+  @doc false
+  @spec change(Path.t(), String.t(), [String.t()]) :: :ok | {:error, String.t()}
+  def change(root, id, validate \\ Gatehouse.OpenSpec.settings()[:validate]) do
+    [command | args] = Enum.uniq(List.delete(validate, "--all") ++ [id, "--strict"])
+
+    if System.find_executable(command) do
+      case System.cmd(command, args,
+             cd: root,
+             env: [{"XDG_DATA_HOME", Application.app_dir(:gatehouse_openspec, "priv")}],
+             stderr_to_stdout: true
+           ) do
+        {_output, 0} -> :ok
+        {output, _status} -> {:error, issues(output)}
+      end
+    else
+      {:error, absent(validate)}
+    end
+  end
+
+  defp issues(output) do
+    lines =
+      for line <- String.split(output, "\n"),
+          line = String.trim(line),
+          String.starts_with?(line, "✗"),
+          do: line |> String.trim_leading("✗") |> String.trim()
+
+    if lines == [], do: String.trim(output), else: Enum.join(lines, "; ")
   end
 
   defp absent([command | _] = validate) do

@@ -43,6 +43,7 @@ defmodule Lagrange.Storage.Filesystem do
   Nothing removes a run's files. When they are removed is an open retention
   question; this module does not answer it.
   """
+  @moduledoc tier: :public
 
   # `nil` is the honest answer on a host that has not been told where tenant
   # files live, and `run_path/1` turns it into a named refusal rather than a

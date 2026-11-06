@@ -27,6 +27,7 @@ defmodule LagrangeWeb.Shell.Rail do
   Activity order and labels live in
   `LagrangeWeb.Shell.Rail.Presenter`.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
   use Gettext, backend: LagrangeWeb.Gettext
 
@@ -571,12 +572,24 @@ defmodule LagrangeWeb.Shell.Rail do
   `data-conversation-status`, `data-current` are test selectors
   (`SelectorDisciplineTest`); do not rename.
 
+  Two sections (`Presenter.split_tasks/2`): `data-part="session-tasks"` holds
+  the open session and every live run across projects, each row with
+  `data-project-id` and its `session-project` name, a live one with
+  `session-running`; `data-part="session-history-group"` holds the project
+  groups with their other sessions.
+
   ⚠️ Pass `data-part` as `SideNav`'s `part` attr, never via `:global`: a second
   `data-part` renders and the browser keeps the first.
   """
   @spec sessions_nav(map()) :: Phoenix.LiveView.Rendered.t()
   def sessions_nav(assigns) do
-    assigns = assign(assigns, :projects, Presenter.ordered_projects(assigns.projects))
+    {tasks, history} =
+      Presenter.split_tasks(
+        Presenter.ordered_projects(assigns.projects),
+        assigns.selected_conversation_id
+      )
+
+    assigns = assign(assigns, tasks: tasks, history: history)
 
     ~H"""
     <%!-- Pins are `rail.pins` members in this browser (`.ClientState`), each
@@ -590,23 +603,46 @@ defmodule LagrangeWeb.Shell.Rail do
       phx-hook={@mark && "LagrangeWeb.Shell.Rail.RailMark"}
       class={["h-full p-0 [&_li[data-pinned]]:order-first", @mark && "relative isolate"]}
     >
-      <%!-- Rows are `w-full`, sessions indented `ps-ax-500` under the project
-            heading. ⚠️ Use `pe-`/`py-` with `ps-`, not `px-` plus a `ps-`
-            override (source order would decide). --%>
-      <.project_group
-        :for={view <- @projects}
-        view={view}
-        open_project_id={@open_project_id}
-        selected_conversation_id={@selected_conversation_id}
-      />
-      <li
-        :if={@projects != []}
-        role="presentation"
-        data-part="project-pinned-divider"
-        class={["mx-ax-100 h-px bg-border", pinned_divider()]}
-      />
+      <SideNav.side_nav_group
+        :if={@tasks != []}
+        id="studio-session-tasks"
+        label={gettext("Tasks")}
+        part="session-tasks"
+        label_class={section_label()}
+      >
+        <.session_row
+          :for={task <- @tasks}
+          conversation={task.conversation}
+          project={task.project}
+          source={task.source}
+          selected_conversation_id={@selected_conversation_id}
+        />
+      </SideNav.side_nav_group>
 
-      <:empty :if={@projects == []}>
+      <SideNav.side_nav_group
+        :if={@history != []}
+        id="studio-session-history-group"
+        label={gettext("History")}
+        part="session-history-group"
+        label_class={section_label()}
+      >
+        <%!-- Rows are `w-full`, sessions indented `ps-ax-500` under the project
+              heading. ⚠️ Use `pe-`/`py-` with `ps-`, not `px-` plus a `ps-`
+              override (source order would decide). --%>
+        <.project_group
+          :for={view <- @history}
+          view={view}
+          open_project_id={@open_project_id}
+          selected_conversation_id={@selected_conversation_id}
+        />
+        <li
+          role="presentation"
+          data-part="project-pinned-divider"
+          class={["mx-ax-100 h-px bg-border", pinned_divider()]}
+        />
+      </SideNav.side_nav_group>
+
+      <:empty :if={@history == []}>
         <p
           data-part="session-history-empty"
           class={["px-ax-100", Type.at(:body), "text-muted-foreground"]}
@@ -678,9 +714,6 @@ defmodule LagrangeWeb.Shell.Rail do
   attr(:selected_conversation_id, :string, default: nil)
 
   defp project_group(assigns) do
-    assigns =
-      assign(assigns, :conversations, Presenter.ordered_sessions(assigns.view.conversations))
-
     ~H"""
     <SideNav.side_nav_group
       id={"studio-session-group-#{@view.project.id}"}
@@ -734,13 +767,13 @@ defmodule LagrangeWeb.Shell.Rail do
       <%!-- Selecting a session also switches to the agent panel
             (`show_agent_panel/1`, piped after the push). --%>
       <.session_row
-        :for={conversation <- @conversations}
+        :for={conversation <- @view.history}
         conversation={conversation}
         source={Presenter.fork_source(conversation, @view.conversations)}
         selected_conversation_id={@selected_conversation_id}
       />
       <li
-        :if={@conversations != []}
+        :if={@view.history != []}
         role="presentation"
         data-part="session-pinned-divider"
         class={["my-ax-50 ms-ax-500 me-ax-100 h-px bg-border", pinned_divider()]}
@@ -757,9 +790,17 @@ defmodule LagrangeWeb.Shell.Rail do
 
   attr(:conversation, :map, required: true)
   attr(:source, :map, default: nil, doc: "The conversation this one was forked from, or `nil`.")
+  attr(:project, :map, default: nil, doc: "Its project, named under a task; `nil` in history.")
   attr(:selected_conversation_id, :string, default: nil)
 
   defp session_row(assigns) do
+    row = removable_row(assigns.conversation.thread.id)
+
+    row =
+      if assigns.project, do: Map.put(row, "data-project-id", assigns.project.id), else: row
+
+    assigns = assign(assigns, row: row, live?: Presenter.live?(assigns.conversation))
+
     ~H"""
     <SideNav.side_nav_item
       current?={@conversation.thread.id == @selected_conversation_id}
@@ -773,9 +814,10 @@ defmodule LagrangeWeb.Shell.Rail do
       data-conversation-id={@conversation.thread.id}
       data-conversation-status={@conversation.status}
       data-forked-from={@source && @source.id}
-      row={removable_row(@conversation.thread.id)}
+      row={@row}
       class={[
-        "w-full py-ax-100 pe-ax-100 ps-ax-500",
+        "w-full py-ax-100 pe-ax-100",
+        if(@project, do: "ps-ax-100", else: "ps-ax-500"),
         Type.at(:body),
         "text-muted-foreground"
       ]}
@@ -792,6 +834,24 @@ defmodule LagrangeWeb.Shell.Rail do
       >
         {gettext("Fork of %{title}", title: @source.title)}
       </span>
+      <span
+        :if={@project}
+        data-part="session-project"
+        class={"block truncate pe-ax-400 #{Type.at(:annotation)}"}
+      >
+        {@project.name}
+      </span>
+      <:trailing :if={@live?}>
+        <span
+          data-part="session-running"
+          class={[
+            "size-2 rounded-full bg-notice",
+            @conversation.status == :in_progress && "animate-pulse motion-reduce:animate-none"
+          ]}
+          aria-hidden="true"
+        />
+        <span class="sr-only">{live_label(@conversation.status)}</span>
+      </:trailing>
       <:action>
         <Archive.row_menu
           kind="conversation"
@@ -809,6 +869,12 @@ defmodule LagrangeWeb.Shell.Rail do
     </SideNav.side_nav_item>
     """
   end
+
+  defp section_label, do: [Type.at(:annotation), "text-muted-foreground"]
+
+  defp live_label(:in_progress), do: gettext("Running")
+  defp live_label(:queued), do: gettext("Queued")
+  defp live_label(_awaiting_decision), do: gettext("Awaiting a decision")
 
   defp pin_state(id),
     do: %{

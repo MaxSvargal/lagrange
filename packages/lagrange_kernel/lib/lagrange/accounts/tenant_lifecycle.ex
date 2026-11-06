@@ -14,6 +14,7 @@ defmodule Lagrange.Accounts.TenantLifecycle do
 
   The organization's export is mailed to its members (`tenancy/FR-031`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle
 
   alias Lagrange.Accounts

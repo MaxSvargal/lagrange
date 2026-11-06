@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.Membership do
   the one caller that asks it about a session. Reads are self-only; actions
   with no policy are refused except to the platform-operator bypass.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_kernel,
     domain: Lagrange.Accounts,
@@ -42,7 +43,10 @@ defmodule Lagrange.Accounts.Membership do
     # reads. A non-member falls through to `user_id == ^actor(:id)` and gets
     # nothing.
     bypass action(:roster_for_tenant) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsOrganizationMember)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsOrganizationMember}
+      )
     end
 
     policy action_type(:read) do
@@ -54,7 +58,10 @@ defmodule Lagrange.Accounts.Membership do
     # `action(:withdraw)`, not `action_type(:destroy)`: a later destroy must
     # not silently inherit this authorization.
     policy action(:withdraw) do
-      authorize_if(Lagrange.Accounts.Checks.ActorIsMemberOfMembershipsOrganization)
+      authorize_if(
+        {Lagrange.Accounts.Checks.ProductAllows,
+         member: Lagrange.Accounts.Checks.ActorIsMemberOfMembershipsOrganization}
+      )
     end
   end
 
@@ -208,6 +215,7 @@ defmodule Lagrange.Accounts.Membership do
 
       change(Lagrange.Accounts.Membership.Changes.AttributeGrantToActor)
       change(Lagrange.Accounts.Membership.Changes.RecordAuditSubject)
+      change(Lagrange.Accounts.Membership.Changes.TellAuthority)
 
       # Optional for receivers: lets a session refresh its organizations
       # without polling. Publishes after commit while `:withdraw` publishes

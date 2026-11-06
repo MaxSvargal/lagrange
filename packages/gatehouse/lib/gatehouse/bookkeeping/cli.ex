@@ -4,6 +4,7 @@ defmodule Gatehouse.Bookkeeping.CLI do
   `%A` and returns 0, or 1 when a row is left in conflict. A file it cannot
   read as rows gets git's own text merge.
   """
+  @moduledoc tier: :public
 
   @doc "Runs the driver on `argv` and returns its exit status."
   def run([base, ours, theirs, path | rest]) do

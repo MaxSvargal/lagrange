@@ -13,6 +13,7 @@ defmodule LagrangeGen.TestHygiene do
   public, outside a module, `describe` or test tagged `:integration_reference`).
   `trees` is `:tests` or `{:clock, globs}`, each glob relative to a project.
   """
+  @moduledoc tier: :public
 
   @poll ~S/\bEventually\.\w+[!?]?\(|(?<![.\w:])(?:holds\?|value!|eventually|wait_until)\(/
   @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/

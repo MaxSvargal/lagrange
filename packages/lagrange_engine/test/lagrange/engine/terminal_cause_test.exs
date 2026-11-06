@@ -267,7 +267,7 @@ defmodule Lagrange.Engine.TerminalCauseTest do
                :cancelled_by_user,
                # A child flow stopped with its parent (`agents/FR-468`).
                :cancelled_with_parent,
-               # `agents-runs/FR-091`: a count ran out, not a clock.
+               # `agents/FR-091`: a count ran out, not a clock.
                :continuations_exhausted,
                :escalated,
                # A new flow version left a run's step unresolved (`agents/FR-543`).
@@ -275,7 +275,7 @@ defmodule Lagrange.Engine.TerminalCauseTest do
                :gate_expired,
                :not_implemented,
                :ok,
-               # `agents-runs/FR-095`: a person spent the allowance.
+               # `agents/FR-095`: a person spent the allowance.
                :pauses_exhausted,
                # A tool stage's own endings (`agents/FR-415/S3`, `S4`).
                :product_missing,
@@ -283,7 +283,7 @@ defmodule Lagrange.Engine.TerminalCauseTest do
                :rejected_at_gate,
                :rerouted,
                :self_check_failed,
-               # `agents-runs/FR-090`: a working stage ran out of allowance.
+               # `agents/FR-090`: a working stage ran out of allowance.
                :stage_ceiling,
                # `agents`: nothing was left to advance the run.
                :stranded,
@@ -302,10 +302,11 @@ defmodule Lagrange.Engine.TerminalCauseTest do
   describe "🔒 a swept run's cause is its own (agents: nothing was left to advance it)" do
     @tag subject: "Lagrange.Engine.TerminalCause/stranded-member-neither-timeout-nor"
     test "🔒 :stranded is a member, and is neither :timeout nor :unexpected_fault" do
-      assert :stranded in Lagrange.Engine.TerminalCause.values()
+      values = Lagrange.Engine.TerminalCause.values()
 
-      refute :stranded == :timeout
-      refute :stranded == :unexpected_fault
+      # Three members, not one spelled three ways.
+      for cause <- [:stranded, :timeout, :unexpected_fault], do: assert(cause in values)
+      assert Enum.uniq(values) == values
     end
 
     @tag subject: "Lagrange.Engine/says-something-neither-those-says"

@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.Reconcile do
   not a claim about how long this job takes. The schedule that meets it is
   the host's to configure; this module reconciles once per invocation.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 3
 
   require Ash.Query

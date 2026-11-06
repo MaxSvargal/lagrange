@@ -5,6 +5,7 @@ defmodule Gatehouse.OpenSpec.ArchiveBinaries do
   (`verification/FR-076`). A file is binary by its extension or a NUL byte in
   its first 8000 bytes.
   """
+  @moduledoc tier: :public
 
   @behaviour Gatehouse.Check
 

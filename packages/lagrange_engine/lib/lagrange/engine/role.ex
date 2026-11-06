@@ -14,6 +14,7 @@ defmodule Lagrange.Engine.Role do
   A label is what a person sees, so it is the word the person already knows,
   not the pipeline's identifier.
   """
+  @moduledoc tier: :public
   use Lagrange.Engine.Vocabulary, read: :role_values
 
   @doc "The roles a stage row is written with: every value but the retired ones."

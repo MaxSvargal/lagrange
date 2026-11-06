@@ -46,6 +46,7 @@ defmodule LagrangeFonts.Fonts do
   via regex. A family named only in a media query or a preprocessor variable is
   missed, which yields the generic substitute: a dull failure, not a wrong one.
   """
+  @moduledoc tier: :public
 
   # Openly licensed and used as-is. Every one of these ships under SIL OFL or
   # Apache 2.0 and is servable from a stylesheet without a licence being held.

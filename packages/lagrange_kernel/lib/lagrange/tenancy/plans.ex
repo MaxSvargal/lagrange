@@ -3,6 +3,7 @@ defmodule Lagrange.Tenancy.Plans do
   The plans the platform sells, in order (`billing/FR-008`, `tenancy/FR-012`):
   the one list every plan attribute, page and seed reads.
   """
+  @moduledoc tier: :public
 
   @keys [:free, :pro, :business, :enterprise]
   @labels %{free: "Free", pro: "Pro", business: "Business", enterprise: "Enterprise"}

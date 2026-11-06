@@ -26,6 +26,44 @@ Starts after `lane/template-race` lands on `main`.
 
 - [ ] 5.1 With the orchestrator's go-ahead and no other heavy run on the machine, run `mix test.lanes --full` over one fixed package at `GATEHOUSE_TEST_LANES=1` and `2` beside one concurrent prepush, and record both wall times, any lane failure, and the decision in design.md Decision 5. Done when design.md names the units chosen and why. A change to the budget is its own change.
 
-## 6. Whole change
+## 6. Canary after the push (`testing/FR-295`, `testing/FR-923`)
 
-- [ ] 6.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing.
+Do this group first among the new ones.
+
+- [ ] 6.1 Make the `canary` step of `ops/lib/gates.ex` build only the products `ops/canary.exs` marks `blocking: true`, and pass printing that the rest run after the push when there is none. Done when `ops/test/canary_test.exs` grades `testing/FR-295/S4` and `S5` green; oracle: on `main` the S5 fixture's step builds every product.
+- [ ] 6.2 Add `mix lagrange.canary --after-push SHA`, which waits for the remote's `main` to be `SHA` for at most ten minutes, takes a heavy-run hold, runs the non-blocking products and writes `tmp/canary/<sha>.log` and a ledger row. Start it detached from `.githooks/pre-push` after `mix gatehouse.passed` succeeds. Done when `canary_test.exs` grades `testing/FR-295/S1` to `S3`, `S6` and `testing/FR-923/S1` green against a local bare remote and fixture products; oracle: an S6 remote that never moves builds nothing.
+- [ ] 6.3 Make `mix prepush` print the last landed commit's canary line before its first step. Done when `canary_test.exs` grades `testing/FR-295/S7` green; oracle: with no canary log it prints nothing.
+
+## 7. Molecule runs once (`testing/FR-1072`)
+
+Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.1) lands on `main`.
+
+- [ ] 7.1 Add `LagrangeHost.Molecule.inputs/2`, a scenario's folder, reached roles, Ansible files under no role and harness files, as design.md Decision 7 lists them. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1072/S1` to `S3` green over a fixture Ansible tree, with no container started; oracle: S1's `cohost` file is due on `main`.
+- [ ] 7.2 Accept `{:scenario, fallback}` in `ops/tiers.exs`, use it for `packages/lagrange_host`, and key each tagged file over its scenario's inputs in `due_tier/4`. Done when `tier_inputs_test.exs` grades `testing/FR-1072/S4` and `S5` green against a fixture store and a two-commit merge; oracle: S5's file with no literal name stays due on any fallback change.
+- [ ] 7.3 With the orchestrator's go-ahead, land a lane that ran `mix test.tiers` for one scenario after a `main` change to an unreached role. Done when the landing's log prints the lane's file as recorded passing. Needs a Docker-heavy run.
+
+## 8. Light runs wait for a heavy run (`testing/FR-935`)
+
+- [ ] 8.1 Add `Gatehouse.HeavyRun.yield/1` and call it from `Gatehouse.Tests.Recorder.attach/0`. Done when `packages/gatehouse/test/gatehouse/heavy_run_test.exs` grades `testing/FR-935/S8` green with a fake holder on a test port; oracle: on `main` the light run starts at once.
+- [ ] 8.2 Call `yield/1` before each step of a gate that is not itself heavy, and honor `GATEHOUSE_HEAVY_YIELD=0`. Done when `heavy_run_test.exs` grades `testing/FR-935/S9` green; oracle: with the variable set the step does not wait.
+- [ ] 8.3 With the orchestrator's go-ahead, read the load average and one package's `mix precommit` wall time beside a prepush, with and without the hold, and record both in design.md Decision 8. Needs a heavy run.
+
+## 9. One machine cap on test processes (`testing/FR-901`)
+
+The gain is unmeasured. Task 9.2 measures it.
+
+- [ ] 9.1 Make each lane take one of `System.schedulers_online/0` loopback ports beside the heavy-run ports before it starts, and honor `GATEHOUSE_MACHINE_SLOTS`. Done when `packages/gatehouse/test/gatehouse/budget_test.exs` grades `testing/FR-901/S5` and `S6` green with fake lanes on test ports; oracle: on `main` the S5 runners start 6 lanes at once.
+- [ ] 9.2 With the orchestrator's go-ahead and no other heavy run, run Axonn's product and platform partitions side by side with the cap and with `GATEHOUSE_MACHINE_SLOTS` set high. Record both wall times and peak loads, and the decision, in design.md Decision 9. Done when design.md holds the numbers. Needs a heavy run.
+
+## 10. Likely failures first (`testing/FR-1073`, `testing/FR-1074`, `testing/FR-1075`)
+
+- [ ] 10.1 Record a failure by path in `Gatehouse.Tests.Store` from the recorder, and remove it on a pass, in the plain and tier stores. Done when `packages/gatehouse/test/gatehouse/tests/risk_order_test.exs` grades `testing/FR-1073/S2` green; oracle: on `main` a failed file leaves no record.
+- [ ] 10.2 Rank selected files as design.md Decision 10 lists, build lanes per rank, and start them in rank order, longest first within a rank. Split a gate tier lane by rank. Done when `risk_order_test.exs` grades `testing/FR-1073/S1` and `S3` green over a scratch project; oracle: on `main` S3's order is longest first.
+- [ ] 10.3 Start no new lane of a blocking step after its first failed lane, let running lanes finish, name the lanes not started, and honor `GATEHOUSE_KEEP_GOING=1`. Done when `risk_order_test.exs` grades `testing/FR-1073/S4` green; oracle: on `main` all three lanes run.
+- [ ] 10.4 Add `preflight:` to `ops/tiers.exs` as design.md Decision 10 lists it, and run it before the tier's first lane. Done when `ops/test/tier_preflight_test.exs` grades `testing/FR-1074/S1` and `S2` green with a recording fake `docker`; oracle: on `main` S1's tier calls `docker`.
+- [ ] 10.5 Add `ops/consumer_guards.exs` with Axonn's `service_pin` row naming the services.env pin check from `lane/ho-int`, a precommit test over its rows, and the canary's unmirrored-guard line. Starts after `lane/ho-int` lands that check. Done when `ops/test/consumer_guards_test.exs` grades `testing/FR-1075/S1` and `S2` green; oracle: a row naming a missing file fails.
+- [ ] 10.6 Read the first three red landings after 10.3 lands and record each one's minutes to its first failure in design.md Open Questions. Done when design.md holds the three numbers.
+
+## 11. Whole change
+
+- [ ] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing.

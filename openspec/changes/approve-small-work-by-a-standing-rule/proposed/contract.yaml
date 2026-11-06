@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1008/S3
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1108/S1
+    test: test/gatehouse/open_spec/standing_rule_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1108/S2
+    test: test/gatehouse/open_spec/standing_rule_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1108/S3
+    test: test/gatehouse/open_spec/standing_rule_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1109/S1
+    test: test/gatehouse/open_spec/rule_check_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1109/S2
+    test: test/gatehouse/open_spec/rule_check_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-018/S1
+    test: test/lagrange/loop/approval_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-018/S2
+    test: test/lagrange/loop/approval_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-028/S1
+    test: test/lagrange/loop/standing_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-028/S2
+    test: test/lagrange/loop/standing_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-028/S3
+    test: test/lagrange/loop/standing_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-029/S1
+    test: test/lagrange/loop/breakers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-029/S2
+    test: test/lagrange/loop/breakers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-029/S3
+    test: test/lagrange/loop/breakers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-029/S4
+    test: test/lagrange/loop/breakers_test.exs
+    app: lagrange_loop

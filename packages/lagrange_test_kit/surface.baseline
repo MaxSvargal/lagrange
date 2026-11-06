@@ -1,46 +1,9 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead LagrangeTestKit.Clock.advance/1
-dead LagrangeTestKit.Owner.as/2
-dead LagrangeTestKit.Owner.carry/0
 dead LagrangeTestKit.Ports.expect_port/3
 dead LagrangeTestKit.Ports.stub_port/2
 dead LagrangeTestKit.Seed.seed!/2
-dead LagrangeTestKit.Shares.capacities/1
 dead LagrangeTestKit.Watchdog.after_suite/1
-dead LagrangeTestKit.surface/0
-own-package LagrangeTestKit.ConnCase.as_owner/2
-own-package LagrangeTestKit.DataCase.errors_on/1
-own-package LagrangeTestKit.DataCase.refute_tenant_schemas!/1
-own-package LagrangeTestKit.DataCase.setup_sandbox/2
-own-package LagrangeTestKit.DataCase.sweep!/1
-own-package LagrangeTestKit.Database.image/3
-own-package LagrangeTestKit.Database.reap/1
-own-package LagrangeTestKit.Database.server_state/1
-own-package LagrangeTestKit.Database.unavailable/0
-own-package LagrangeTestKit.Owner.adopt/2
-own-package LagrangeTestKit.Owner.lookup/0
-own-package LagrangeTestKit.Owner.owner_of/1
-own-package LagrangeTestKit.Owner.value/2
-product LagrangeTestKit.Bucket.dead/2
-product LagrangeTestKit.Bucket.provision/2
-product LagrangeTestKit.Bucket.remove/3
-product LagrangeTestKit.DataCase.start_owner/1
-product LagrangeTestKit.Database.committed/3
-product LagrangeTestKit.Database.dead_run_databases/2
-product LagrangeTestKit.Database.mix_build/3
-product LagrangeTestKit.Database.remove_server/1
-product LagrangeTestKit.Database.stale_templates/3
-product LagrangeTestKit.Events.listen/1
-product LagrangeTestKit.Owner.close/1
-product LagrangeTestKit.Owner.open/2
-product LagrangeTestKit.ServicePin.read!/1
-product LagrangeTestKit.Shares.claim/2
-product LagrangeTestKit.Shares.claim_tags/1
-product LagrangeTestKit.Shares.override/2
-product LagrangeTestKit.Shares.start_link/1
-product LagrangeTestKit.TenantIsolation.assert_isolated/2
-product LagrangeTestKit.on?/1
-test-only LagrangeTestKit.Database.url_for/3
 test-only LagrangeTestKit.NetworkGuard.install/1
 env lib/lagrange_test_kit.ex 4
 env lib/lagrange_test_kit/config.ex 1

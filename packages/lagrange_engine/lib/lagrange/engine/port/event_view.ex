@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Port.EventView do
   missing one leaves a hole. Wall-clock time and arrival order cannot do that.
   Every adapter produces it, the fake included.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.RunEvent
 

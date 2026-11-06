@@ -24,6 +24,7 @@ defmodule Lagrange.Engine.Pause do
   stop and the watcher beside the model call interrupts its turn. A resume
   continues that session, told a person stopped it.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission

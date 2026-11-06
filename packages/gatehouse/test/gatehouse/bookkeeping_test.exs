@@ -236,4 +236,12 @@ defmodule Gatehouse.BookkeepingTest do
     assert markers(merged) == 1
     assert merged =~ "re-measure: mix graph --write-baseline"
   end
+
+  @tag subject: "testing/FR-930/S3"
+  test "a lowered limit keeps its headroom and is never raised" do
+    row = Bookkeeping.row(:keyed, "lines 1000")
+
+    assert Bookkeeping.lower_line(:keyed, row, 800, 80) == "lines 880"
+    assert Bookkeeping.lower_line(:keyed, row, 950, 80) == "lines 1000"
+  end
 end

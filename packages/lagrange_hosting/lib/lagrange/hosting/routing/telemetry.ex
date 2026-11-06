@@ -41,6 +41,7 @@ defmodule Lagrange.Hosting.Routing.Telemetry do
   means first-time visitors are turned away, and a refused handshake
   logs nothing.
   """
+  @moduledoc tier: :public
 
   @doc """
   Emits an issuance outcome, classifying the fault so the

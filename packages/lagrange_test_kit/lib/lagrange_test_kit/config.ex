@@ -4,6 +4,7 @@ defmodule LagrangeTestKit.Config do
   reader returns in the test process and the processes it starts, and in no
   other test. The node's application environment is never written.
   """
+  @moduledoc tier: :public
 
   @unset {__MODULE__, :unset}
   @shared __MODULE__.Shared

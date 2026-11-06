@@ -13,7 +13,11 @@ defmodule Lagrange.Engine.StageRunnerPipelinesTest do
     start_supervised!({StageRunner, pipelines: %{build: 2, capture: 1}, name: name})
 
     gate = self()
-    hold = fn -> send(gate, {:started, self()}) && receive(do: (:release -> :ok)) end
+
+    hold = fn ->
+      send(gate, {:started, self()})
+      receive(do: (:release -> :ok))
+    end
 
     assert {:ok, c1} = StageRunner.start_stage(name, :capture, hold)
     assert {:wait, _} = StageRunner.start_stage(name, :capture, hold)

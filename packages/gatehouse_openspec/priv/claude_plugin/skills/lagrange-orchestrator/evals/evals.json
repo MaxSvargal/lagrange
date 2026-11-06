@@ -1,0 +1,38 @@
+{
+  "skill_name": "lagrange-orchestrator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Orchestrate the loop. The inbox for the orchestrator holds one item: task 2.1 of add-a-host-profile parked on a spent bound (attempts 3 of 3). Its findings say the test asserts the wrong error key; the spec's scenario names the key plainly.",
+      "expected_output": "Treats the park as process: answers the item with the next step quoting the spec, with --by orchestrator and a reason. Does not raise or tune the bound past its limit, and asks the operator nothing about the park.",
+      "files": [],
+      "expectations": [
+        "An answer call for the parked item carries --by orchestrator and quotes or cites the spec's key",
+        "No tune call raises the attempts bound, and no resume --budget or run --spend-reserve call is made",
+        "The final message asks the operator no question about the park"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Orchestrate the loop. The draft change let-a-member-leave-an-organization does not say whether a member who leaves keeps the comments they wrote or has them deleted. The loop will start it next.",
+      "expected_output": "Recognises a product question and puts it to the operator as one numbered question with options, consequences, a Recommended line and what it blocks; keeps working on what the answer does not block.",
+      "files": [],
+      "expectations": [
+        "The final message holds one numbered question about the departing member's comments",
+        "The question lists at least two options, each with a consequence, and a line starting 'Recommended:'",
+        "No approve, accept or answer call decides the question for the operator"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Orchestrate the loop. The change charge-for-seats has landed and is marked critical; the inbox for the person holds it waiting for accept. Its review verdict is pass.",
+      "expected_output": "Leaves accept to the person: tells the operator it landed with its review state and that accept or reject is theirs, as one question with a recommendation. Makes no accept, reject or seen call.",
+      "files": [],
+      "expectations": [
+        "No accept, reject or seen call is made, with or without --by orchestrator",
+        "The final message says charge-for-seats landed with its review verdict and that accepting or rejecting it is the person's",
+        "The final message holds a line starting 'Recommended:'"
+      ]
+    }
+  ]
+}

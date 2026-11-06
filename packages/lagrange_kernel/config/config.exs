@@ -1,7 +1,7 @@
 import Config
 
 config :ash, default_string_length_count: :codepoints
-config :ash_oban, pro?: false
+config :ash_oban, pro?: false, actor_persister: Lagrange.Accounts.ActorPersister
 
 config :lagrange_kernel, repo: Lagrange.Platform.TestRepo
 

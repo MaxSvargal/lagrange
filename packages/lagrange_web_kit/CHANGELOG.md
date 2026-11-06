@@ -29,6 +29,12 @@
 
 ### Breaking
 
+- `lagrange_web_kit/*`: a module whose text moduledoc carries no `tier:` tag is
+  internal now (`platform/FR-088`, change `state-the-public-surface`), so its
+  rows leave `api.snapshot`. A module a product needs is tagged
+  `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
+  product may name.
+
 - `TranscriptPane.track/2` reads the conversation off the view's process
   on a connected socket. The run, `@feed` and the conversation's rows are
   assigned when the read lands, and the host's new optional

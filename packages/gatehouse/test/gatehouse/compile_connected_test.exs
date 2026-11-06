@@ -43,4 +43,27 @@ defmodule Gatehouse.CompileConnectedTest do
 
     assert CompileConnected.findings(tmp, measured, measured) == []
   end
+
+  @tag scenario: "testing/FR-930/S1"
+  test "an accepted edge no longer measured is stale, and dropping it keeps the other rows' notes" do
+    text =
+      "# edges\n" <>
+        "packages/pkg\tlib/pkg/router.ex\tlib/pkg/plug.ex  # owner: @ana until: 2027-01-01\n" <>
+        "packages/pkg\tlib/pkg/router.ex\tlib/pkg/gone.ex\n" <>
+        "packages/gone\tlib/a.ex\tlib/b.ex\n"
+
+    assert CompileConnected.read(text)["packages/pkg"] == [
+             {"lib/pkg/router.ex", "lib/pkg/plug.ex"},
+             {"lib/pkg/router.ex", "lib/pkg/gone.ex"}
+           ]
+
+    measured = %{"packages/pkg" => CompileConnected.parse(@xref)}
+
+    assert {[gone, project], kept} = CompileConnected.stale(text, measured)
+    assert gone =~ "packages/pkg lib/pkg/router.ex -> lib/pkg/gone.ex"
+    assert project =~ "packages/gone lib/a.ex -> lib/b.ex"
+
+    assert kept ==
+             "# edges\npackages/pkg\tlib/pkg/router.ex\tlib/pkg/plug.ex  # owner: @ana until: 2027-01-01\n"
+  end
 end

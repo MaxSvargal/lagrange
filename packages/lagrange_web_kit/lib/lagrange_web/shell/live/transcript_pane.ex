@@ -21,6 +21,7 @@ defmodule LagrangeWeb.Shell.Live.TranscriptPane do
   ⚠️ `open_transcript_file` is the shell's event (it changes the view); the
   shell reads this fold through `recorded_file/2`.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
 
   alias Lagrange.Engine.Port.AgentRuns

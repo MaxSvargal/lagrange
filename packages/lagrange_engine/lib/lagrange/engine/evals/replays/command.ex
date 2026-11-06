@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Evals.Replays.Command do
   of an experiment over the current version of a golden set as an operator,
   prints its estimate, and starts it only when confirmed.
   """
+  @moduledoc tier: :public
   alias Lagrange.Engine
   alias Lagrange.Engine.Evals.Replays
 

@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-561/S1
+    test: test/lagrange/engine/park_on_bound_test.exs
+    app: lagrange_engine
+  - id: engine/FR-561/S2
+    test: test/lagrange/engine/park_on_bound_test.exs
+    app: lagrange_engine

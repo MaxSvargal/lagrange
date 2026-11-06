@@ -57,6 +57,15 @@ defmodule Gatehouse.Deprecations do
       }
   end
 
+  @doc false
+  @spec dates(String.t()) :: %{String.t() => Date.t() | nil}
+  def dates(source) do
+    case Code.string_to_quoted(source, columns: false) do
+      {:ok, ast} -> Map.new(walk(ast, []), &{&1.subject, &1.date})
+      {:error, _} -> %{}
+    end
+  end
+
   defp scan(root) do
     for glob <- @paths,
         path <- Path.wildcard(Path.join(root, glob)),

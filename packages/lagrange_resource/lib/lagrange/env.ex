@@ -7,6 +7,7 @@ defmodule Lagrange.Env do
   compiled for any other environment, these are `System.get_env/2` and
   `System.get_env/0`.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 

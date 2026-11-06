@@ -90,8 +90,15 @@ defmodule LagrangeWeb.Live.ScopeHook do
   # A binding refusal goes to the binding surface. A tenant-state refusal goes
   # to `/`: the organization list would likely offer only the one that just
   # refused them.
-  defp refusal_destination(reason) when reason in [:not_a_member, :not_bound, :no_memberships],
-    do: "/organizations"
+  defp refusal_destination(reason)
+       when reason in [
+              :not_a_member,
+              :not_bound,
+              :no_memberships,
+              :refused_by_product,
+              :password_change_required
+            ],
+       do: "/organizations"
 
   defp refusal_destination(_tenant_state), do: "/"
 end

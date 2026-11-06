@@ -7,6 +7,7 @@ defmodule LagrangeBrowser.MixProject do
     [
       app: :lagrange_browser,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
@@ -24,7 +25,7 @@ defmodule LagrangeBrowser.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
     ]
@@ -53,7 +54,7 @@ defmodule LagrangeBrowser.MixProject do
       {:lagrange_site, path: "../lagrange_site", env: Mix.env()},
       {:ex_sandbox,
        github: "FoundryStack/ex_sandbox",
-       ref: "56441aff58cf900dbacc8b3cf135bab902f28c37",
+       ref: "71b2998029dc4c0eb1b03f4bde76c0b4978ded6b",
        override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},

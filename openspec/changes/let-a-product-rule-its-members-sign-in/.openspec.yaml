@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-11-04
+status: approved
+level: platform
+depends_on: [admit-a-product-with-its-own-access-model]
+blast_radius: critical
+autonomy: attended

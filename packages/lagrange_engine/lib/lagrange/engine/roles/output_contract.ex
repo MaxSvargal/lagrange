@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Roles.OutputContract do
   ⚠️ It does not repair, coerce, or default: a missing key is refused, and
   `Lagrange.Engine.Roles.Reask` is what asks again.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Prompt.Fragment
   alias Lagrange.Engine.Roles.OutputContract.Key
@@ -124,11 +125,13 @@ defmodule Lagrange.Engine.Roles.OutputContract do
     end
   end
 
+  @doc "The English name of a locale a run records (`\"en\"`, `\"ru\"`), or `nil`."
+  @spec language_name(String.t() | atom() | nil) :: String.t() | nil
   # ⚠️ Named here, not read from the accounts' locale list: a reference into
   # Accounts is an edge `DomainGraphBaselineTest` would have to admit.
-  defp language_name(locale) when locale in [:en, "en"], do: "English"
-  defp language_name(locale) when locale in [:ru, "ru"], do: "Russian"
-  defp language_name(_unknown), do: nil
+  def language_name(locale) when locale in [:en, "en"], do: "English"
+  def language_name(locale) when locale in [:ru, "ru"], do: "Russian"
+  def language_name(_unknown), do: nil
 
   @doc """
   The JSON Schema a schema reply is held to (`agents/FR-281`): an object

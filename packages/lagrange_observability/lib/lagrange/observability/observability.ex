@@ -3,6 +3,7 @@ defmodule Lagrange.Observability do
   Telemetry derived from declarations (`observability/FR-001`..`FR-008`):
   the span door, the metric list, the alert rules and the funnel rows.
   """
+  @moduledoc tier: :public
 
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_observability],

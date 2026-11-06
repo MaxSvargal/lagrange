@@ -1,5 +1,52 @@
 # Effects and webhooks
 
+## Where a reaction runs
+
+Pick the place by when the reaction must commit (`platform/FR-122`):
+
+| The reaction | Commits | Write it as |
+|---|---|---|
+| A write in the action's own domain | with the action | an Ash change, or an inline `Ash.Signals` listener in that domain |
+| A write in another domain | with the action | a `Reactor` or the product's posting engine, never an inline listener |
+| A write inside the platform that may follow | after the commit | an `Ash.Signals` listener delivered by `AshOban.Signals`, its action `use Lagrange.Outbox.Listener` |
+| A call outside the platform (mail, a provider, storage) | after the commit | a declared effect (`lagrange_resource:effects`) |
+| A screen refresh | after the commit | the resource's PubSub topic, folded by a live view (`platform/FR-020`) |
+
+```elixir
+signals_in do
+  from MyApp.Sales.Signals do
+    on :document_posted, :recalculate, delivery: {AshOban.Signals, queue: :effects}
+  end
+end
+
+action :recalculate do
+  argument :signal, MyApp.Sales.Signals.DocumentPosted, allow_nil?: false
+  run MyApp.Ledgers.Recalculate
+end
+```
+
+- `AshOban.Signals` inserts the job in the emitting transaction, so a
+  rolled-back action leaves none, and runs the listener after the commit
+  with the emitter's tenant and actor (`platform/FR-121`).
+- `use Lagrange.Outbox.Listener` and define `listen/3`: it runs the body
+  and records a receipt in one transaction, so a job that runs twice takes
+  effect once. A listener without it runs again on every retry.
+- A listener writes only to the platform's repo. A call outside it is an
+  effect.
+- `mix lagrange.signals` lists every listener with its emitter, both
+  domains and its commit point; `--check` fails on an inline listener in
+  another domain than its emitter's, outside
+  `ops/baselines/signal_listeners.tsv`.
+- Only a live view or live component subscribes to a resource's PubSub
+  topic. PubSub drops messages on a restart, so a background module that
+  writes on each message loses work. `mix pubsub.check` reports one,
+  outside `ops/baselines/pubsub_check.tsv` (`platform/FR-120`); name a
+  product's own subscribe helpers under `config :lagrange_resource,
+  pubsub_check: [helpers: [{MyApp.Feed, :follow}]]`.
+- `Ash.Signals` is Ash's signal between resources. It is not
+  `Lagrange.Engine.Flow.Signals`, which sends a named signal to a waiting
+  flow run.
+
 ## The platform is the effects outbox
 
 ```elixir
@@ -12,6 +59,10 @@ config :lagrange_resource, effects_outbox: Lagrange.Outbox
 - A failed run is retried up to its `retry:` count and then stays for an
   operator: `Lagrange.Outbox.retry_run/2` or `Lagrange.Outbox.discard_run/2`.
   Never delete a run.
+- Ask whether an effect ran with
+  `Lagrange.Outbox.recorded?(effect, key, tenant_id)`. Pass the tenant for
+  an effect recorded per tenant: a `nil` tenant raises for such an effect,
+  so a check never reads another tenant's row (platform/FR-140).
 - List the external calls the check must find under
   `config :lagrange_resource, effects_check: [external: [...]]`.
 

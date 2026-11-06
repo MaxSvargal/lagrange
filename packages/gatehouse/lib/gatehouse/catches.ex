@@ -6,6 +6,7 @@ defmodule Gatehouse.Catches do
   `warned` or `skipped` row ends with what it found or why it did not look
   (`testing/FR-923`).
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Result
 

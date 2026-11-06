@@ -4,6 +4,7 @@ defmodule Lagrange.Billing.TenantLifecycle do
   live subscription, and ending subscriptions at offboarding
   (`tenancy/FR-010`, `tenancy/FR-014`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle
 
   alias Lagrange.Billing

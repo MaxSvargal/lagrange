@@ -131,8 +131,9 @@ defmodule Lagrange.Engine.AgentRunStrandedTest do
             Engine.cancel_run(run, :cancelled_by_user, %{}, scope: ctx.scope)
           end)
 
-        stranded = Task.await(strand, 5_000)
-        cancelled = Task.await(cancel, 5_000)
+        # No deadline of its own: two short transactions take what the
+        # machine gives them, and a real hang meets the test's timeout.
+        [stranded, cancelled] = Task.await_many([strand, cancel], :infinity)
 
         final = Ash.get!(Run, run.id, authorize?: false)
 

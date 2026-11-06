@@ -38,6 +38,7 @@ defmodule Lagrange.Engine.Workers.StageWorker do
   `Lagrange.Engine.Stage`'s identity and the handoff guard in
   `Lagrange.Engine.StageSettlement`, three guards stop three duplicates.
   """
+  @moduledoc tier: :internal
   use Oban.Worker,
     queue: :stages,
     max_attempts: 3,
@@ -107,7 +108,7 @@ defmodule Lagrange.Engine.Workers.StageWorker do
     with {:ok, run} <- fetch_run(args["run_id"]),
          # ⚠️ Scope before anything is written, derived from the run, and read before
          # the role, because reading the role can end the run. See `role/3`.
-         {:ok, scope} <- Context.scope_for(run),
+         {:ok, scope} <- Context.step_scope(run),
          {:ok, role} <- role(args, run, scope) do
       run
       |> advance(role, scope, args, job)
@@ -237,7 +238,7 @@ defmodule Lagrange.Engine.Workers.StageWorker do
   @spec settle(map(), Oban.Job.t()) :: :ok | {:cancel, term()} | {:error, term()}
   def settle(%{"summary" => summary, "start" => start} = args, %Oban.Job{} = job) do
     with {:ok, run} <- fetch_run(args["run_id"]),
-         {:ok, scope} <- Context.scope_for(run),
+         {:ok, scope} <- Context.step_scope(run),
          {:ok, role} <- role(start, run, scope) do
       settle_summary(summary, start, run, role, scope, job)
     end

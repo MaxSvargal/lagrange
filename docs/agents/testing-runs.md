@@ -23,22 +23,20 @@ test.affected` (`testing/FR-936`). (check: ops/test/tier_lanes_test.exs)
 **A test file runs when what it loads changed** (`testing/FR-001` to
 `FR-004`). `Gatehouse.Tests.Closure` gives each test file a closure: the
 test, every file defining a module it names (transitively), `mix.lock`,
-`config/`, the migrations and the test helpers. A port in `ops/engine_ports.exs` is
-crossed only to the implementation `config/test.exs` names. A pass is
-recorded under the hash of the closure in
+`config/`, the migrations and the test helpers; a port in
+`ops/engine_ports.exs` is crossed only to the implementation `config/test.exs`
+names. A pass is recorded under the closure's hash in
 `$(git rev-parse --git-common-dir)/axonn-test-passes`, shared by every
-worktree, and a file whose key has a pass does not rerun. A failure is never
-recorded; a file holding `machine_global` and plain tests is recorded once
-both its lanes passed; a file whose every test was excluded is recorded as a
-skip. A module named only at run time is outside the closure
+worktree, and skips the file next time. A failure is never recorded; a file
+mixing `machine_global` and plain tests is recorded once both lanes pass; an
+all-excluded file is recorded as a skip. A module named only at run time is outside the closure
 (`mix test.lanes --full` reports it); name it where the parse sees it. A
 grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
 
-`.githooks/pre-push` runs `prepush` only for a push to `refs/heads/main` (or
-`master`); every other push gets `mix openspec.check`. `mix setup` installs
-the hook. Nothing runs the suite at commit time or on a merge.
+Which hook runs what on a push: [`gates.md`](gates.md) "Push"; `mix setup`
+installs them. Nothing runs the suite at commit time or on a merge.
 
 ## Servers and collisions
 
@@ -67,9 +65,16 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
-⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix's
-build lock is keyed on the build path string, symlinks unresolved, so
-checkouts sharing one physical `_build` write the same beams. `mkdir _build
+**A lane worktree's `deps/` comes from the gates' preparation**
+(`testing/FR-1045`): `Ops.Lanes.prepare/2` clones each missing dependency
+from the main checkout, runs `mix deps.get` and stamps
+`_build/gatehouse_prepared` against `mix.lock`. Do not copy `deps/` by hand.
+A worktree with no `deps/` needs one `mix deps.get` first, which the session
+hook runs (`testing/FR-1003`). (check: ops/test/seed_builds_test.exs)
+
+⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
+its build lock on the path string, symlinks unresolved, so checkouts sharing
+one `_build` write the same beams. `mkdir _build
 && cp -Rc <main>/_build/test _build/test` is copy-on-write on APFS. A
 symlinked `_build` also serves the main checkout's `priv`, so asset and
 browser tests see its JS.
@@ -93,36 +98,29 @@ false` would run in no shard at all.
 ## What bounds a hung test
 
 * **The default ceiling is 60 000 ms and nothing here changes it.** No
-  `test_helper.exs` passes `timeout:`. MEASURED in the Axonn product: the
-  only `@tag timeout:` is `900_000` on six `:integration_docker` modules,
-  and the slowest untiered test is 8.7 s in `apps/axonn` and 14.9 s in
-  `apps/axonn_web`, so the headroom is a ceiling
-  working as intended (the section above).
-* **`setup_all` is not bounded by the tag.** The tag bounds the test body
-  only.
+  `test_helper.exs` passes `timeout:`. MEASURED 2026-09-15 in Axonn: the
+  headroom is a ceiling working as intended ([`2026.md`](../measurements/2026.md)).
+* **The tag bounds the test body only**, not `setup_all`.
 * **`trace: true` sets the timeout to `:infinity`**, and `--slowest N`
   implies `--trace`. Profile with an external wall clock.
 * **CI jobs declare `timeout-minutes`**, set several times above the
   measurement.
-* **`LagrangeTestKit.Watchdog`** is an ExUnit formatter, a suite's `watchdog:`:
-  a run that stops making progress prints what is
-  running and halts. Its ceiling is 900 000 ms, or 1 800 000 ms under
+* **`LagrangeTestKit.Watchdog`** (a suite's `watchdog:` formatter) prints
+  what is running and halts a run that stops making progress. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `LAGRANGE_INTEGRATION_CLI=1`; `LAGRANGE_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
 
 ## A browser step that failed
 
-* **Read the server errors under the message first.** In the Axonn
-  product every `AxonnWeb.BrowserCase` failure lists the error reports
+* **Read the server errors under the message first.** In Axonn,
+  every `AxonnWeb.BrowserCase` failure lists the error reports
   logged since its test began (`AxonnWeb.TestSupport.ServerCrashes`): a
   LiveView that crash-loops on mount looks, from the page, like a predicate that never
   comes true. (unenforced)
-* **A nested LiveView gets its parent's assigns on the dead render only.**
-  `assign_new` shares them once; the connected mount sees only `:session`,
-  and a page reached by live navigation never had a dead render. Pass what
-  the child rebinds in `:session`, as
-  `OrganizationSettingsLive.Embedded.session/1` does.
-  (unenforced)
+* **A nested LiveView gets its parent's assigns on the dead render only**
+  (`assign_new`); the connected mount sees only `:session`, and a page
+  reached by live navigation never had one. Pass what the child rebinds in `:session`,
+  as `OrganizationSettingsLive.Embedded.session/1` does. (unenforced)
 * **`document.documentElement.lang` does not follow live navigation**;
   assert on the control's own state, such as `aria-checked`.
 
@@ -133,11 +131,9 @@ screenshots to `${TMPDIR}reference-parity`.
 
 ## Tracing is a switch, not a tier
 
-A product's tracing switch turns OpenTelemetry on (`trace-through-ash`, D45): the Ash
-tracer, the Ecto and Oban handlers, and context carried across the stage job
-and task. `config/runtime.exs` reads it once and `Lagrange.Tracing.setup/0`
-attaches everything or nothing. No test is excluded without it. The Axonn
-product's tracing tests (`Axonn.TracingTest`, `Axonn.Tracing.RunTraceTest`)
-attach tracing for their own module through `Lagrange.Tracing.Egress` and
-restore the starting state on exit; `Axonn.TracingWiredTest` fails if the
-wiring is removed. All three are `async: false`.
+A product's tracing switch turns OpenTelemetry on (`trace-through-ash`, D45);
+`config/runtime.exs` reads it once and `Lagrange.Tracing.setup/0` attaches
+the Ash tracer, the Ecto and Oban handlers and cross-job context, or nothing. No test is excluded without it. A tracing
+test attaches for its own module through `Lagrange.Tracing.Egress`, restores
+the starting state on exit and is `async: false`; Axonn's:
+[`2026.md`](../measurements/2026.md).

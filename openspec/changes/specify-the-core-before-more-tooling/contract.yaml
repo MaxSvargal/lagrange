@@ -14,8 +14,26 @@ scenarios:
     test: test/gatehouse/openspec/freeze_test.exs
     app: gatehouse_openspec
   - id: testing/FR-932/S1
-    test: test/gatehouse/spec_bytes_test.exs
-    app: gatehouse
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
   - id: testing/FR-932/S2
-    test: test/gatehouse/spec_bytes_test.exs
-    app: gatehouse
+    test: test/gatehouse/open_spec/spec_bytes_test.exs
+    app: gatehouse_openspec
+  - id: webhooks/FR-006/S1
+    test: test/lagrange/promoted/deliver_signed_webhooks/inbound_test.exs
+    app: lagrange_kernel
+  - id: webhooks/FR-006/S2
+    test: test/lagrange/promoted/deliver_signed_webhooks/inbound_test.exs
+    app: lagrange_kernel
+  - id: billing/FR-001/S2
+    test: test/provider_cancel_test.exs
+    app: lagrange_payments
+  - id: billing/FR-009/S1
+    test: test/lagrange/billing/seed_plans_test.exs
+    app: lagrange_billing
+  - id: billing/FR-009/S2
+    test: test/lagrange/billing/plan_choices_test.exs
+    app: lagrange_billing
+  - id: billing/FR-016/S3
+    test: test/lagrange/billing/checkout_test.exs
+    app: lagrange_billing

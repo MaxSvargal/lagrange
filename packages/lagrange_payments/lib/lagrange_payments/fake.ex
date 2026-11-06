@@ -20,6 +20,7 @@ defmodule LagrangePayments.Fake do
   Sessions are shared by every process of the test run; `reset/0` forgets
   them.
   """
+  @moduledoc tier: :public
 
   @behaviour Plug
 

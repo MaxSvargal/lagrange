@@ -20,6 +20,7 @@ defmodule Lagrange.ModelAccess.Credential do
   misattributes spend. `Lagrange.Metering.ConsumptionRecord` maps it one way to
   `:platform_supplied` / `:tenant_supplied`; do not rename either side to match.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.ModelAccess,
     data_layer: AshPostgres.DataLayer,

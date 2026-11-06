@@ -3,6 +3,10 @@ defmodule Ops.Lanes do
   Lagrange's lane table for `Gatehouse.Tests.Lanes` (`testing/FR-064`): one
   lane per package with a test helper and one for `ops`, and the contract,
   tier and live sets.
+
+  `LAGRANGE_TEST_LANES`, `LAGRANGE_TEST_CASES` and `LAGRANGE_TEST_PARTITIONS`
+  pin the lanes at once, their cases and a split lane's partitions; unset,
+  `Gatehouse.Budget` sizes them from the machine (`testing/FR-901`).
   """
   @behaviour Gatehouse.Tests.Lanes.Table
 
@@ -28,9 +32,49 @@ defmodule Ops.Lanes do
 
   @impl true
   def prepare(lanes, _dir) do
+    prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
     seed_template(@root)
     lanes
+  end
+
+  @doc """
+  Brings a linked worktree's `deps/` to its `mix.lock` once per lock
+  (`testing/FR-1045`): clones each dependency directory the worktree lacks
+  from the main checkout, copy-on-write where the disk has it, then runs
+  `mix deps.get` in the gates' env, which fetches what is missing and
+  replaces what does not match the lock. It writes the stamp of
+  `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
+  exists. A failed `mix deps.get` raises, naming `root` and Mix's output.
+  The main checkout is left to its own session hook.
+  """
+  def prepare_deps(root, mix \\ "mix", env \\ []) do
+    stamp = Path.join(root, "_build/gatehouse_prepared")
+    want = lock_stamp(root)
+
+    with main when main != nil <- main_checkout(root),
+         false <- File.dir?(Path.join(root, "deps")) and File.read(stamp) == {:ok, want} do
+      clone_missing_deps(Path.join(main, "deps"), Path.join(root, "deps"))
+
+      case System.cmd(mix, ["deps.get"],
+             cd: root,
+             env: deps_get_env() ++ env,
+             stderr_to_stdout: true
+           ) do
+        {_, 0} ->
+          File.mkdir_p!(Path.dirname(stamp))
+          File.write!(stamp, want)
+
+        {output, _} ->
+          tail = output |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
+
+          Mix.raise(
+            "could not bring #{root}'s deps/ to its mix.lock: `mix deps.get` failed:\n" <> tail
+          )
+      end
+    end
+
+    :ok
   end
 
   @doc """
@@ -59,6 +103,36 @@ defmodule Ops.Lanes do
     end
 
     :ok
+  end
+
+  # The hook's stamp: the lock's sha256 and the env the gates compile in.
+  defp lock_stamp(root) do
+    lock =
+      case File.read(Path.join(root, "mix.lock")),
+        do: (
+          {:ok, text} -> text
+          _ -> ""
+        )
+
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+  end
+
+  defp clone_missing_deps(from, to) do
+    with {:ok, deps} <- File.ls(from) do
+      File.mkdir_p!(to)
+
+      for dep <- deps,
+          File.dir?(Path.join(from, dep)),
+          not File.exists?(Path.join(to, dep)),
+          do: clone(Path.join(from, dep), Path.join(to, dep))
+    end
+  end
+
+  # The worktree's own deps/, lock and build, whatever the calling lane set.
+  defp deps_get_env do
+    [{"MIX_ENV", "test"}] ++
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {name, nil}
   end
 
   @doc """
@@ -203,17 +277,31 @@ defmodule Ops.Lanes do
   end
 
   defp main_dirs(root) do
+    case main_checkout(root) do
+      nil ->
+        []
+
+      main ->
+        for dir <- Path.wildcard(Path.join(main, "packages/*")),
+            File.dir?(Path.join(dir, "_build/test/lib")),
+            do: {dir, main}
+    end
+  end
+
+  # The main checkout when `root` is the top of a linked worktree, else nil.
+  defp main_checkout(root) do
     with {out, 0} <-
-           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"], cd: root),
+           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"],
+             cd: root,
+             stderr_to_stdout: true
+           ),
          [top, common] <- String.split(out, "\n", trim: true),
          true <- physical(top) == physical(root),
          main = Path.dirname(Path.expand(common, root)),
          true <- physical(main) != physical(root) do
-      for dir <- Path.wildcard(Path.join(main, "packages/*")),
-          File.dir?(Path.join(dir, "_build/test/lib")),
-          do: {dir, main}
+      main
     else
-      _ -> []
+      _ -> nil
     end
   end
 
@@ -251,8 +339,9 @@ defmodule Ops.Lanes do
     end
   end
 
+  # Test files compile as strictly as `lib` (`testing/FR-1025`).
   @impl true
-  def compiled(_own_build), do: []
+  def compiled(_own_build), do: ["--warnings-as-errors"]
 
   @impl true
   def held(root, tests), do: Ops.TierLanes.held(root, tests)
@@ -279,6 +368,9 @@ defmodule Ops.Lanes do
   @impl true
   def cases, do: env_count("LAGRANGE_TEST_CASES")
 
+  # The gate runs from the root project, which loads the test kit; `ops`
+  # compiled on its own does not depend on it, and never calls this.
+  @compile {:no_warn_undefined, LagrangeTestKit.Database}
   @impl true
   def db_connections, do: LagrangeTestKit.Database.max_connections()
 

@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.Publish.Prover do
   prover: Module`. A node with none refuses to boot (`verify_configured!/0`),
   because a publish that could not prove would publish an unproven version.
   """
+  @moduledoc tier: :extension
 
   @type outcome :: {:passed, map()} | {:failed, map()} | {:not_run, term()}
 

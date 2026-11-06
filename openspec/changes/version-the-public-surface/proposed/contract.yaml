@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-099/S1
+    test: test/gatehouse/api_events_test.exs
+    app: gatehouse
+  - id: platform/FR-099/S2
+    test: test/gatehouse/api_events_test.exs
+    app: gatehouse
+  - id: platform/FR-100/S1
+    test: test/mix/tasks/lagrange_upgrade_dry_run_test.exs
+    app: lagrange_gen
+  - id: platform/FR-101/S1
+    test: test/gatehouse/api_window_test.exs
+    app: gatehouse
+  - id: platform/FR-101/S2
+    test: test/gatehouse/api_window_test.exs
+    app: gatehouse
+  - id: platform/FR-101/S3
+    test: test/gatehouse/api_window_test.exs
+    app: gatehouse
+  - id: platform/FR-156/S1
+    test: test/gatehouse/package_surface/api_wildcard_test.exs
+    app: gatehouse
+  - id: platform/FR-156/S2
+    test: test/gatehouse/package_surface/api_wildcard_test.exs
+    app: gatehouse

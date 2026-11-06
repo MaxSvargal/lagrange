@@ -21,6 +21,7 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
   As a gate step, `{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}` in the product's
   `.gatehouse.exs` fails `mix precommit` on the same drift.
   """
+  @moduledoc tier: :public
   use Mix.Task
 
   @impl Mix.Task

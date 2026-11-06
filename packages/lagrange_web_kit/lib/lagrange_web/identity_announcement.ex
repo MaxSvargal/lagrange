@@ -27,6 +27,7 @@ defmodule LagrangeWeb.IdentityAnnouncement do
   response is sent, then broadcasts once so every other node's listener
   answers its own. Nobody listening is the ordinary case, not an error.
   """
+  @moduledoc tier: :public
   use GenServer
 
   @registry __MODULE__.Registry

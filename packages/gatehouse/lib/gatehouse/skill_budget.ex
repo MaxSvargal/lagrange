@@ -9,6 +9,7 @@ defmodule Gatehouse.SkillBudget do
   `.claude/settings.local.json`'s `extraKnownMarketplaces` whose
   `plugin/skills` count too).
   """
+  @moduledoc tier: :public
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Config

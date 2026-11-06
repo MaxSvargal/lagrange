@@ -15,6 +15,7 @@ defmodule Lagrange.Billing.Plan do
 
   Only `mix lagrange.billing.seed_plans` writes rows.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_platform,
     domain: Lagrange.Billing,

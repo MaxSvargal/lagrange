@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Canvas.AgentCursors do
   The layer of agent cursors on the canvas surface. Which lanes are working, where the coder is and what the
   lanes are called come from the product.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   alias LagrangeWeb.Shell.Canvas.AgentPresence

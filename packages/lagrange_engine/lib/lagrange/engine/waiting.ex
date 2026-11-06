@@ -4,12 +4,14 @@ defmodule Lagrange.Engine.Waiting do
   beside the Planner's one call (`agents/FR-325`). Nothing here fails or
   delays the stage.
   """
+  @moduledoc tier: :public
 
   require Logger
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Prompt.Fragment
   alias Lagrange.Engine.Roles.Context
+  alias Lagrange.Engine.Roles.OutputContract
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.Engine.Harness
   alias Lagrange.Engine.Workspace
@@ -80,13 +82,7 @@ defmodule Lagrange.Engine.Waiting do
       call: "waiting"
     }
 
-    text =
-      Fragment.render(
-        "reader.waiting",
-        "text",
-        %{objective: objective, language: Context.locale(context) || "English"},
-        context.profiles
-      )
+    text = prompt(context, objective)
 
     opts = [
       json_schema: @schema,
@@ -120,6 +116,18 @@ defmodule Lagrange.Engine.Waiting do
       %{"structured_output" => %{} = reading} -> {:ok, reading}
       _none -> {:error, :reading_absent}
     end
+  end
+
+  @doc false
+  def prompt(%Context{} = context, objective) do
+    language = OutputContract.language_name(Context.locale(context)) || "English"
+
+    Fragment.render(
+      "reader.waiting",
+      "text",
+      %{objective: objective, language: language},
+      context.profiles
+    )
   end
 
   @doc false

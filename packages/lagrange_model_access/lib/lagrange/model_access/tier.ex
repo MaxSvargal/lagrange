@@ -11,6 +11,7 @@ defmodule Lagrange.ModelAccess.Tier do
   why; a row the running release's catalog refuses is stale, and
   `Lagrange.Engine.Profiles.Loader` keeps the shipped binding in its place.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     otp_app: :lagrange_model_access,
     domain: Lagrange.ModelAccess,

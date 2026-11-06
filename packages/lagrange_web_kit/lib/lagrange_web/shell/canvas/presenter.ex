@@ -11,6 +11,7 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
   An absent or unparseable `viewport` computes the default fit; it never
   refuses. What is placed where is the product's.
   """
+  @moduledoc tier: :public
 
   # One page's box: a browser window at the smallest viewport designers target.
   # Design pages and previews share it so variants compare side by side.

@@ -9,7 +9,13 @@ defmodule LagrangeEngine.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
-      test_ignore_filters: [~r{promoted/(.*/)?support/}],
+      test_ignore_filters: [
+        ~r{promoted/(.*/)?support/},
+        # Required by the tests beside it, or run alone with `mix run`.
+        ~r{^test/promoted/.*/fixtures\.exs$},
+        ~r{^test/bench/},
+        "test/shares.exs"
+      ],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
@@ -90,7 +96,7 @@ defmodule LagrangeEngine.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:ash_json_api, "~> 1.4"},
       # `ash_json_api` compiles `AshJsonApi.OpenApi`, which its POST handling calls, only with this.
       {:open_api_spex, "~> 3.16"},
@@ -114,7 +120,7 @@ defmodule LagrangeEngine.MixProject do
   defp docs do
     [
       main: "readme",
-      filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+      filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
       extras:
         ["README.md", "usage-rules.md"] ++
           Path.wildcard("usage-rules/*.md") ++ Path.wildcard("documentation/dsls/*.md"),

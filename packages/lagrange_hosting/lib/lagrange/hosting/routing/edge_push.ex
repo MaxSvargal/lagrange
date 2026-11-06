@@ -22,6 +22,7 @@ defmodule Lagrange.Hosting.Routing.EdgePush do
   converges the edge without it; what this saves is the interval, which
   after a restart is an outage.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.Routing.CaddyReconciler
 

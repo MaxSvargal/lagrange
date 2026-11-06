@@ -1,3 +1,6 @@
+# `mix gatehouse.step NAME --format json` keeps the dependency compile off stdout.
+Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
+
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
 
@@ -56,6 +59,7 @@ defmodule Lagrange.Workspace.MixProject do
   defp aliases do
     [
       setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get"],
+      "deps.loadpaths": &keep_consolidated/1,
       precommit: ["gatehouse.run precommit"],
       prepush: ["gatehouse.run prepush"],
       "gates.check": ["gatehouse.table"],
@@ -72,10 +76,25 @@ defmodule Lagrange.Workspace.MixProject do
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ]
+    ] ++ Gatehouse.StepAlias.aliases()
   end
 
   defp lane_set(args, name), do: Mix.Task.run("gatehouse.lanes", ["--set", name | args])
+
+  # testing/FR-1053: compiling a path dependency deletes the root's consolidated
+  # protocols (Mix 1.20.4), so every root command consolidated them all again.
+  defp keep_consolidated(args) do
+    path = Mix.Project.consolidation_path()
+    kept = "#{path}.#{System.pid()}"
+    moved? = File.rename(path, kept) == :ok
+
+    try do
+      Mix.Task.run("deps.loadpaths", args)
+    after
+      if moved?, do: File.exists?(path) or File.rename(kept, path)
+      File.rm_rf(kept)
+    end
+  end
 
   defp install_git_hooks(_args) do
     case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do

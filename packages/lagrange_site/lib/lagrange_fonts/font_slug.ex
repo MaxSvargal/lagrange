@@ -12,6 +12,7 @@ defmodule LagrangeFonts.FontSlug do
       persisted inside apps already built, so changing it would rename their
       files on the next build.
   """
+  @moduledoc tier: :public
 
   @doc "The lookup key: trimmed, downcased, each run of whitespace or `_` as `-`."
   @spec key(String.t()) :: String.t()

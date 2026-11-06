@@ -6,6 +6,7 @@ if Mix.env() == :test do
     Every identity attribute uses `System.unique_integer([:positive])`, so
     concurrent tests never collide on a unique constraint.
     """
+    @moduledoc tier: :public
     use Ash.Generator
 
     alias Lagrange.Platform.TestSupport.Generators.Tenancy

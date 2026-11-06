@@ -6,6 +6,7 @@ if Mix.env() == :test do
     constraints and defaults, choices of one to four options, and actions of
     each effect. An ask `as: :buttons` asks for nothing but its actions.
     """
+    @moduledoc tier: :public
     use ExUnitProperties
 
     alias Lagrange.Engine.Gate.Ask

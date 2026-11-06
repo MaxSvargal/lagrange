@@ -16,6 +16,7 @@ defmodule Ops.DiffScope do
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `shellcheck`      | is a `.sh` that still exists, or is the script | those files |
   | `boundary.packages` | is a package's `lib/` file or `mix.exs`; the exemption file or the coverage check runs it whole | those packages |
+  | `doc_links`       | is a doc `docs: [links:]` (else `Ops.DocLinks`) globs; any changed path that is gone runs it whole | those docs |
 
   Changed paths come from `Gatehouse.ChangedFiles.list/1` against `HEAD`
   (staged and unstaged work).
@@ -25,7 +26,7 @@ defmodule Ops.DiffScope do
 
   import Gatehouse.Planner, only: [captures: 2, existing: 2, narrow: 2, run_on: 1]
 
-  @steps ~w(format shellcheck package_tests gate_answers test_put_env ash_codegen boundary.packages)
+  @steps ~w(format shellcheck package_tests gate_answers test_put_env ash_codegen boundary.packages doc_links)
 
   @format_inputs [
     ~r{\Amix\.exs\z},
@@ -118,6 +119,20 @@ defmodule Ops.DiffScope do
       )
     )
   end
+
+  # A deleted or renamed target breaks links in docs nobody touched, so a
+  # path that is gone runs every doc (`verification/FR-1083`).
+  def plan("doc_links", paths, read) do
+    regex = Gatehouse.Glob.to_regex(doc_globs())
+
+    narrow(
+      Enum.any?(paths, &match?({:error, _gone}, read.(&1))),
+      Enum.filter(paths, &Regex.match?(regex, &1))
+    )
+  end
+
+  defp doc_globs,
+    do: Gatehouse.DocLinks.globs(Gatehouse.Config.root(), Ops.DocLinks.globs())
 
   defp gate_source?(path, read) do
     Regex.match?(@gate_source, path) and

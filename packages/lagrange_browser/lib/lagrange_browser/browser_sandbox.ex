@@ -43,6 +43,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
   waits for the build. An edit to either script makes a new tag, so both
   callers move to it together.
   """
+  @moduledoc tier: :public
 
   require Logger
 

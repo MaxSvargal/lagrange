@@ -13,6 +13,7 @@ defmodule Lagrange.Tenancy.TenantName do
   Confusables and Unicode normalisation are not handled: lossy, and the
   product owner's call.
   """
+  @moduledoc tier: :public
 
   @typedoc "Why a name was refused. The vocabulary is shared with `Lagrange.Accounts.OrganizationCreation.Refused`."
   @type refusal :: :name_required | :name_too_long | :name_invalid_characters

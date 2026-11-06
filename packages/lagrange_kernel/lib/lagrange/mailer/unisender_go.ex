@@ -33,6 +33,7 @@ defmodule Lagrange.Mailer.UnisenderGo do
   `reason` goes through `Credential.redact/1`, because a transport error carries
   the request headers and the key travels in `X-API-KEY`.
   """
+  @moduledoc tier: :public
 
   use Swoosh.Adapter, required_config: []
 

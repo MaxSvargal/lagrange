@@ -1,5 +1,6 @@
 defmodule Lagrange.Platform.Ports.Meter do
   @moduledoc "`Lagrange.Engine.Meter` over `Lagrange.Metering` and `Lagrange.Billing` (`engine/FR-442`)."
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Lagrange.Engine.Meter

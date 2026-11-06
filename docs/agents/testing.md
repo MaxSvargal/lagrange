@@ -18,7 +18,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | While you are | Run | Costs |
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in the Axonn product's `apps/axonn`, reused server, MEASURED 2026-09-26 |
-| iterating inside one package | `MIX_DEPS_PATH=../../deps mix test --exclude machine_global:true` from `packages/<p>` | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
+| iterating inside one package | `MIX_DEPS_PATH=$PWD/../../deps mix test --exclude machine_global:true` from `packages/<p>` (absolute: a relative path resolves from each dependency's directory) | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
@@ -55,6 +55,7 @@ repository's `ops/tiers.exs`.
 | `:a11y` | a browser driver | `LAGRANGE_A11Y=1` | a product's web lane |
 | `:record_golden` | nothing; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
+| `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
@@ -70,11 +71,16 @@ hand (`verification/FR-029` to `FR-037`).
 
 - **The registry.** `LagrangeWeb.Surface.Test` lists each generic renderer by
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
-  `:refusal`, `:action_form`, `:wall`) with its
+  `:refusal`, `:action_form`, `:wall`, `:screen`) with its
   suite or the reason it has none. A suite is one line, `use LagrangeWeb.Surface.Test, kind: kind`, in
   a product's `test/<app>_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
+- **The screen check.** The `:screen` kind presses each item action a
+  product screen declares on a seeded record's card as an actor its policy
+  allows, asserts the record changed, and asserts the control is absent for
+  an actor the policy refuses; it is keyed `surface:screen:<key>/<action>`
+  (`testing/FR-1013`).
 - **The four gate checks.** Every declared gate ask is drawn and checked:
   `renders` (its presentation), `fields` (every input, option and action,
   with defaults), `refusals` (each refused value is shown beside its field
@@ -85,22 +91,10 @@ hand (`verification/FR-029` to `FR-037`).
   the test with the derived key it repeats, and the examples formatter
   reports the key held twice; then delete it. A behaviour no derived check
   holds keeps its test.
-- **Journeys.** `use LagrangeWeb.Journey` in `test/<app>_web/journeys/` writes
-  a person's path as `given`, `actor`, `visit`, `fill`, `press`, `answer`
-  and `expect`, keyed `journey:<module>/<name>`; a failure names the step.
-  `lint/1` refuses a `press` no reachable gate declares. `smoke: true` tags
-  `:playwright`, under the app's `smoke.ceiling`.
-- **Act placement.** An `act` runs in a browser; end it with `needs: :live`
-  and it runs against the LiveView, no browser session opened. Every other
-  step is `:live`. Name the client hooks an act drives with `hooks: [...]`;
-  a smoke journey holds a `needs: :browser` step, and a registered hook no
-  browser act names is listed in the app's `test/journey_hooks.uncovered`,
-  which only shrinks (a product's `precommit` step `journey_acts`).
-- **Waits.** A journey waits in the page: the product's
-  `BrowserCase.await_page/4` for the top page, a frame probe inside a frame,
-  or an event. `Eventually` and monotonic-deadline loops in a
-  journey file or the support it requires are refused (`journey_waits`
-  source rule); the files it still allows only shrink.
+- **Journeys.** `use LagrangeWeb.Journey` in `test/<app>_web/journeys/`, keyed
+  `journey:<module>/<name>`; its steps, act placement, client hooks
+  (`journey_acts`) and waits (`journey_waits`):
+  [`usage-rules.md`](../../packages/lagrange_test_kit_web/usage-rules.md).
 - **Composed flows.** A companion `for:` a flow module takes `steps`
   examples (`start`, `tick`, `signal`, `answer`, then `outcome` and
   `expect roles:`); `steps` and `on` are exclusive.

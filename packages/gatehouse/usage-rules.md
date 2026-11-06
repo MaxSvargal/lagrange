@@ -18,6 +18,20 @@
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
   gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
+- One `gatehouse.run` reports every failure with its fix
+  (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
+  step whose prerequisite failed is skipped by name, and the run ends with a
+  table of steps, results, seconds and fixes. A message names the file and
+  line to edit.
+- A step marked `diff` reads the changed files (`Gatehouse.ChangedFiles`,
+  narrowed by its `paths:` globs) and runs whole when the diff cannot be
+  read. `prepush` runs every step whole and skips one that passed on the same
+  tree or whose scope ignores the differences (`verification/FR-069`,
+  `_build/prepush.passed`).
+- The `bookkeeping` merge driver merges `*.ceiling` and baseline `*.tsv` rows
+  by key (`verification/FR-050`, `FR-051`): a ceiling row both sides changed
+  adds if a count (ours + theirs - base), else takes each field's lower; a
+  baseline row conflicts, its marker naming the re-measure command.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
@@ -27,6 +41,11 @@
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
+- A lane table may split an app into partitions and give `:machine_global`
+  lanes of its own; a selected test file under no lane fails the step. Up to
+  ten failed tests of a red lane rerun alone, flaky if they pass. Seed repeats
+  take the files a push changed; `load-sensitive:` marks one that passed
+  alone under its seed and fails nothing (`testing/FR-079`).
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
@@ -41,6 +60,10 @@
   them.
   Its `scope: "ash_codegen"` asks `planner:` with the changed paths, which
   answers with the project dirs to check; the default planner checks them all.
+- `:prompt_names` (`mix gatehouse.prompt_names` alone) fails when a
+  shipped prompt, usage rule or installer text names a mix task the
+  workspace does not define or a repository path that does not exist. A
+  person adds an exception under `prompt_names: [allow: [{name, reason}]]`.
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
@@ -54,6 +77,10 @@
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
   under either section is a file or the declaration itself.
+  `mix gatehouse.brief --change <id>` starts a lane: the briefs of the
+  contexts the change's `tasks.md` and proposal Impact name, the rule
+  paragraphs of the docs whose front matter `paths:` hold their files, and
+  the gate verdict format (`Gatehouse.Brief.Change.text/2`).
 - `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
   and dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
@@ -62,6 +89,15 @@
   names its steps under `maintain: [steps:, gate:, fix:]`. A `mix deps.*`
   step is left out while `deps` or `_build` is a symlink: give the checkout
   its own copy.
+- `mix gatehouse.handback [--base REF]` ends a lane: it refuses uncommitted
+  or untracked work, merges the base into a throwaway worktree of the
+  lane's head, runs `mix gatehouse.run prepush --json` there and records
+  the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
+  by the tree hash it judged under the common git directory:
+  `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
+  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
 - `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
   package's `mix.exs` description or a context's `@moduledoc`, not the row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix
@@ -83,7 +119,9 @@
   `Gatehouse.Tier.framework/1` (each framework module's tier),
   `Gatehouse.Tier.references/2` (the product files naming internal ones)
   and `Gatehouse.Tier.verdict/3`. A keyword `gates:` entry `:tier` runs it
-  on `openspec/internal-framework-references.ceiling`.
+  on `openspec/internal-framework-references.ceiling`. A module is public
+  or extension only by `@moduledoc tier: :public` or `tier: :extension`;
+  `mix gatehouse.tier --surface` prints them by package.
 - `mix gatehouse.connection --ceiling <file>` holds the framework keys a
   product's config files set under a committed count. A framework key is a
   root key of a `config` call on an app that holds an `api.snapshot`, or a key

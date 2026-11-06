@@ -84,6 +84,10 @@ defmodule LagrangeGen.StylesheetTest do
     end
   end
 
+  # Read when the test runs: `@cli` is `nil` in a build without the CLI, and
+  # the type checker then warns that the skipped call passes `nil`.
+  defp cli!, do: System.fetch_env!("MIX_TAILWIND_PATH")
+
   unless @cli && File.exists?(@cli),
     do: @tag(skip: "MIX_TAILWIND_PATH names no Tailwind CLI")
 
@@ -103,7 +107,7 @@ defmodule LagrangeGen.StylesheetTest do
     [@app | extra] = String.split(deploy)
 
     assert {_out, 0} =
-             System.cmd(@cli, profile[:args] ++ extra, cd: profile[:cd], stderr_to_stdout: true)
+             System.cmd(cli!(), profile[:args] ++ extra, cd: profile[:cd], stderr_to_stdout: true)
 
     options =
       files["lib/shop_floor_web/endpoint.ex"]

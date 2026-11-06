@@ -36,6 +36,7 @@ defmodule Lagrange.Assets do
   produces a `:reserved` row that no view shows and no route serves, which is
   `assets/FR-004` working rather than a bug.
   """
+  @moduledoc tier: :public
   use Lagrange.Domain,
     boundary: [check: [in: false, out: false]]
 

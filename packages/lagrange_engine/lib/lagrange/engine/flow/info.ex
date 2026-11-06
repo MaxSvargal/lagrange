@@ -73,4 +73,19 @@ defmodule Lagrange.Engine.Flow.Info do
         }
     end
   end
+
+  @doc false
+  @spec settings(module() | map()) :: [Lagrange.Engine.Flow.Dsl.Setting.t()]
+  def settings(dsl), do: settings_of(dsl, Lagrange.Engine.Flow.Dsl.Setting)
+
+  @doc false
+  @spec choices(module() | map()) :: [Lagrange.Engine.Flow.Dsl.Choice.t()]
+  def choices(dsl), do: settings_of(dsl, Lagrange.Engine.Flow.Dsl.Choice)
+
+  @doc false
+  @spec settings_policy(module() | map()) :: module() | nil
+  def settings_policy(dsl), do: Spark.Dsl.Extension.get_opt(dsl, [:settings], :policy)
+
+  defp settings_of(dsl, kind),
+    do: Enum.filter(Spark.Dsl.Extension.get_entities(dsl, [:settings]), &is_struct(&1, kind))
 end

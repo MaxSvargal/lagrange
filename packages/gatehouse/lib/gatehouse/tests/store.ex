@@ -5,6 +5,7 @@ defmodule Gatehouse.Tests.Store do
   in `.gatehouse.exs`; skips, durations, steady files and the scan cache sit
   beside it under the same name prefix.
   """
+  @moduledoc tier: :public
 
   alias Gatehouse.Tests.Settings
 

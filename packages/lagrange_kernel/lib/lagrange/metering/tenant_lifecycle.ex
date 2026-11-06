@@ -4,6 +4,7 @@ defmodule Lagrange.Metering.TenantLifecycle do
   metering records are de-identified when the tenant is finalized, and once
   more after commit (`metering/FR-029`, `metering/FR-031`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle
 
   require Logger

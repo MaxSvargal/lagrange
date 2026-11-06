@@ -35,6 +35,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   `Lagrange.Accounts.Membership` authorises the acting account. The `tenant_id`
   comes from the row just created or read, and the grant is to the actor.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 
@@ -330,7 +331,11 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   # `:grant` upserts, yet concurrent callers can still hit the unique index.
   # On error, re-read: if the grant exists, the callers agreed.
   defp grant(user, tenant) do
-    case Accounts.grant_membership(user.id, tenant.id, actor: user, authorize?: false) do
+    case Accounts.grant_membership(user.id, tenant.id,
+           actor: user,
+           authorize?: false,
+           context: %{granted_via: :creation}
+         ) do
       {:ok, membership} ->
         {:ok, membership}
 

@@ -17,6 +17,7 @@ defmodule Lagrange.Hosting.Workers.NotifyRunFailureWorker do
   One attempt: a retry cannot know which recipients were already reached, and
   losing one mail is better than sending some twice.
   """
+  @moduledoc tier: :public
   use Lagrange.Tenancy.Workers.TenantWorker,
     queue: :hosting_notifications,
     mode: :system,

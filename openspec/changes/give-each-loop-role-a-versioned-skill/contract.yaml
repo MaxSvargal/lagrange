@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-145/S1
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-145/S2
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-145/S3
+    test: test/lane_mode_parity_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-145/S4
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-146/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-146/S2
+    test: test/reviewer_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-146/S3
+    test: test/reviewer_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-146/S4
+    test: test/reviewer_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-147/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-147/S2
+    test: test/lane_protocol_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-147/S3
+    test: test/lane_protocol_live_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1060/S1
+    test: test/skill_names_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1060/S2
+    test: test/skill_names_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1060/S3
+    test: test/skill_names_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1061/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1061/S2
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1061/S3
+    test: test/skill_evals_live_test.exs
+    app: lagrange_ops

@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Workers.ApplyEgressWorker do
   logged and the job ends: the grant is kept and applies at the next start.
   Any other failure is retried.
   """
+  @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_egress,
     max_attempts: 5,

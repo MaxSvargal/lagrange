@@ -1,0 +1,105 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-059/S1
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S2
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S4
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-079/S3
+    test: test/promoted/stop_false_greens_and_reds_in_the_gates/stop_false_greens_and_reds_in_the_gates_test.exs
+    app: lagrange_ops
+  - id: testing/FR-079/S4
+    test: test/promoted/stop_false_greens_and_reds_in_the_gates/stop_false_greens_and_reds_in_the_gates_test.exs
+    app: lagrange_ops
+  - id: testing/FR-291/S1
+    test: test/gatehouse/package_surface_test.exs
+    app: gatehouse
+  - id: testing/FR-291/S2
+    test: test/gatehouse/package_surface_test.exs
+    app: gatehouse
+  - id: testing/FR-291/S3
+    test: test/gatehouse/package_surface_test.exs
+    app: gatehouse
+  - id: testing/FR-292/S1
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-292/S2
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-292/S3
+    test: test/lagrange_test_kit/renamed_variables_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-293/S1
+    test: test/gatehouse/tier_test.exs
+    app: gatehouse
+  - id: testing/FR-293/S2
+    test: test/gatehouse/tier_test.exs
+    app: gatehouse
+  - id: testing/FR-293/S3
+    test: test/gatehouse/tier_test.exs
+    app: gatehouse
+  - id: testing/FR-293/S4
+    test: test/gatehouse/tier_test.exs
+    app: gatehouse
+  - id: testing/FR-293/S5
+    test: test/gatehouse/tier_test.exs
+    app: gatehouse
+  - id: testing/FR-294/S1
+    test: test/gates/usage_rules_test.exs
+    app: lagrange_ops
+  - id: testing/FR-294/S2
+    test: test/gates/usage_rules_test.exs
+    app: lagrange_ops
+  - id: testing/FR-298/S1
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-298/S2
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-301/S1
+    test: test/gatehouse/codemap_test.exs
+    app: gatehouse
+  - id: testing/FR-301/S2
+    test: test/gatehouse/codemap_test.exs
+    app: gatehouse
+  - id: testing/FR-309/S1
+    test: test/gates/old_names_test.exs
+    app: lagrange_ops
+  - id: testing/FR-309/S2
+    test: test/gates/old_names_test.exs
+    app: lagrange_ops
+  - id: testing/FR-309/S3
+    test: test/gates/old_names_test.exs
+    app: lagrange_ops
+  - id: testing/FR-901/S1
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S2
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S3
+    test: test/gatehouse/tests/lanes_test.exs
+    app: gatehouse
+  - id: testing/FR-901/S4
+    test: test/gatehouse/budget_test.exs
+    app: gatehouse
+  - id: testing/FR-908/S1
+    test: test/gatehouse/budget_env_test.exs
+    app: gatehouse
+  - id: testing/FR-909/S1
+    test: test/seed_builds_test.exs
+    app: lagrange_ops
+  - id: testing/FR-919/S1
+    test: test/gates/old_names_test.exs
+    app: lagrange_ops

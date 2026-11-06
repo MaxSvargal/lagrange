@@ -1,0 +1,72 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Engine.FlowSettings
+    domain: Lagrange.Engine
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: flow
+        operation: added
+        type: :atom
+        allow_nil?: false
+      - name: values
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: version
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: author_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+    actions:
+      - name: write
+        operation: added
+        type: create
+      - name: current
+        operation: added
+        type: read
+      - name: history
+        operation: added
+        type: read
+
+  - module: Lagrange.Engine.Run
+    domain: Lagrange.Engine
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        Isolated by policy through `tenant_isolation isolated?(true)` on
+        `tenant_id`, as today; this change adds no Ash multitenancy.
+    attributes:
+      - name: settings
+        operation: added
+        type: :map
+        allow_nil?: true
+      - name: settings_version
+        operation: added
+        type: :integer
+        allow_nil?: true
+
+scenarios:
+  - id: engine/FR-552/S1
+    test: test/lagrange/engine/flow/tenant_settings_test.exs
+    app: lagrange_engine
+  - id: engine/FR-552/S2
+    test: test/lagrange/engine/flow/tenant_settings_test.exs
+    app: lagrange_engine
+  - id: engine/FR-553/S1
+    test: test/lagrange/engine/flow/pinned_settings_test.exs
+    app: lagrange_engine
+  - id: engine/FR-553/S2
+    test: test/lagrange/engine/flow/pinned_settings_test.exs
+    app: lagrange_engine

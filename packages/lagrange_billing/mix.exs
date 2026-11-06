@@ -8,12 +8,13 @@ defmodule LagrangeBilling.MixProject do
       app: :lagrange_billing,
       version: @version,
       elixir: "~> 1.18",
-      test_ignore_filters: [~r{promoted/(.*/)?support/}],
+      test_ignore_filters: [~r{promoted/(.*/)?support/}, "test/shares.exs"],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       aliases: [test: "test --no-start"],
       lockfile: lockfile(),
+      gettext: [write_reference_line_numbers: false, sort_by_msgid: :case_sensitive],
       description:
         "Lagrange billing: plans, subscriptions, credit packs and the payment provider, registered as an extension.",
       package: [
@@ -24,7 +25,7 @@ defmodule LagrangeBilling.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md", "CHANGELOG.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [
           Extension: &(&1[:tier] == :extension),
           Billing: ~r/^Lagrange\.Billing(\.|$)/
@@ -59,12 +60,13 @@ defmodule LagrangeBilling.MixProject do
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:oban, "~> 2.19"},
       {:ecto_sql, "~> 3.13"},
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:swoosh, "~> 1.16"},
+      {:gettext, "~> 1.0"},
       {:yaml_elixir, "~> 2.11"}
     ]
   end

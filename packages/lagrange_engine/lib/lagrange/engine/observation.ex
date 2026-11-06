@@ -3,6 +3,7 @@ defmodule Lagrange.Engine.Observation do
   The engine's answers to observability (`Lagrange.Engine.Observed`,
   `observability/FR-001`, `observability/FR-002`, `observability/FR-006`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Engine.Observed
 
   require Ash.Query

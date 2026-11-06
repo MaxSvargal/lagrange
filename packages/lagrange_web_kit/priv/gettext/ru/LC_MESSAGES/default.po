@@ -264,6 +264,11 @@ msgstr "Пытаемся переподключиться"
 msgid "August"
 msgstr "августа"
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Awaiting a decision"
+msgstr "Ждёт решения"
+
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "Back to the studio"
@@ -533,6 +538,11 @@ msgstr "Домены"
 msgid "Don't show again"
 msgstr "Больше не показывать"
 
+#: lib/lagrange_web/screen/action.ex
+#, elixir-autogen, elixir-format
+msgid "Done."
+msgstr "Готово."
+
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
 msgid "Drop the file to attach it to the message"
@@ -646,6 +656,11 @@ msgstr "Передать задачу"
 #, elixir-autogen, elixir-format
 msgid "Handed over to %{stage}"
 msgstr "Передано на этап «%{stage}»"
+
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "History"
+msgstr "История"
 
 #: lib/lagrange_web/auth/reset_form.ex
 #, elixir-autogen, elixir-format
@@ -1102,6 +1117,11 @@ msgstr "Проекты: %{project}"
 msgid "Prompt"
 msgstr "Запрос"
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Queued"
+msgstr "В очереди"
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Ran %{count} command"
@@ -1298,6 +1318,11 @@ msgstr "Запуск остановлен%{why}"
 msgid "Run the tests"
 msgstr "Запустить тесты"
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Running"
+msgstr "Выполняется"
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Save the changes"
@@ -1488,6 +1513,11 @@ msgstr "Останавливаем…"
 msgid "Switch between the agent and the sessions"
 msgstr "Переключение между агентом и сессиями"
 
+#: lib/lagrange_web/shell/rail.ex
+#, elixir-autogen, elixir-format
+msgid "Tasks"
+msgstr "Задачи"
+
 #: lib/lagrange_web/shell/budget_gate.ex
 #, elixir-autogen, elixir-format
 msgid "That limit paused this run, not the run's own budget."
@@ -1672,6 +1702,11 @@ msgstr "Этот браузер не может записывать звук д
 #, elixir-autogen, elixir-format
 msgid "This cannot be undone. An archived chat can be restored."
 msgstr "Это нельзя отменить. Архивированный чат можно восстановить."
+
+#: lib/lagrange_web/screen/action.ex
+#, elixir-autogen, elixir-format
+msgid "This could not be done."
+msgstr "Не получилось."
 
 #: lib/lagrange_web/controllers/export_html/unavailable.html.heex
 #, elixir-autogen, elixir-format

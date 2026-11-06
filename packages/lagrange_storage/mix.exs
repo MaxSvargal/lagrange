@@ -7,6 +7,7 @@ defmodule LagrangeStorage.MixProject do
     [
       app: :lagrange_storage,
       version: @version,
+      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.18",
       start_permanent: false,
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -24,7 +25,7 @@ defmodule LagrangeStorage.MixProject do
       docs: [
         main: "readme",
         extras: ["README.md", "CHANGELOG.md"],
-        filter_modules: fn _module, meta -> meta[:tier] != :internal end,
+        filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [
           Extension: &(&1[:tier] == :extension),
           Storage: ~r/^Lagrange\.Storage(\.|$)/,
@@ -62,7 +63,7 @@ defmodule LagrangeStorage.MixProject do
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
-      {:ash_oban, "~> 0.8"},
+      {:ash_oban, "~> 0.10"},
       {:oban, "~> 2.19"},
       {:ecto_sql, "~> 3.13"},
       {:jason, "~> 1.2"},

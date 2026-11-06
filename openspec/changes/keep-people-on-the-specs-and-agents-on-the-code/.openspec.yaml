@@ -1,0 +1,6 @@
+schema: axonn
+created: 2026-11-05
+status: approved
+level: process
+depends_on: [grade-what-an-agent-changed, read-a-products-openspec-dialect]
+blast_radius: coupled

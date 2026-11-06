@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1049/S1
+    test: test/gatehouse/bookkeeping/debt_forced_test.exs
+    app: gatehouse
+  - id: testing/FR-1049/S2
+    test: test/gatehouse/bookkeeping/debt_forced_test.exs
+    app: gatehouse
+  - id: testing/FR-1049/S3
+    test: test/gatehouse/bookkeeping/debt_forced_test.exs
+    app: gatehouse
+  - id: testing/FR-086/S1
+    test: test/lagrange_test_kit/bucket_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-086/S2
+    test: test/lagrange_test_kit/bucket_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-086/S3
+    test: test/lagrange_test_kit/bucket_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-298/S1
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-298/S2
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-298/S3
+    test: test/gatehouse/open_spec/cited_ids_test.exs
+    app: gatehouse_openspec

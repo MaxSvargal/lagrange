@@ -4,6 +4,7 @@ defmodule LagrangeWeb.ErrorJSON do
 
   See config/config.exs.
   """
+  @moduledoc tier: :public
 
   # If you want to customize a particular status code,
   # you may add your own clauses, such as:

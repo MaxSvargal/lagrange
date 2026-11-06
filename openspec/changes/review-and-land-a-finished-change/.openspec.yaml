@@ -1,0 +1,6 @@
+schema: axonn
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [run-a-change-through-a-coding-loop, drive-a-loop-from-a-chat-within-limits, keep-people-on-the-specs-and-agents-on-the-code, hand-back-a-lane-after-a-trial-merge]
+blast_radius: coupled

@@ -1,0 +1,6 @@
+schema: axonn
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [drive-a-loop-from-a-chat-within-limits, review-and-land-a-finished-change]
+blast_radius: contained

@@ -49,6 +49,7 @@ defmodule Lagrange.Hosting.StatusWatcher do
   dies is the other way a displayed state stops being current, and the monitor
   is what makes that case indistinguishable from the overdue one on the surface.
   """
+  @moduledoc tier: :public
 
   use GenServer
 

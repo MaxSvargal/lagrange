@@ -16,6 +16,7 @@ defmodule Lagrange.Tracing.Sampler do
   The periodic workers are read from each Oban instance's configuration as
   it starts (`periodic_workers/1`, called by `Lagrange.Tracing`).
   """
+  @moduledoc tier: :public
 
   @behaviour :otel_sampler
 

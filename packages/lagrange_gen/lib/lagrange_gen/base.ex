@@ -7,6 +7,7 @@ defmodule LagrangeGen.Base do
   without the suffix. Any other file is spelled for the application. `__app__`
   in a path is the application's name. `assets/js/` is written only for `live`.
   """
+  @moduledoc tier: :public
 
   @root Path.expand("../../priv/base", __DIR__)
   @listing @root

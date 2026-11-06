@@ -3,6 +3,7 @@ defmodule Lagrange.Checksum do
   The content digest the platform names and compares bytes by: SHA-256 as
   lowercase hex.
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 

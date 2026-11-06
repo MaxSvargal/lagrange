@@ -70,7 +70,8 @@ playbook that drifted from the extensions.
 - `lagrange_kernel:tenancy`: scopes, tenant jobs and the lifecycle.
 - `lagrange_kernel:accounts`: users, members, notifications and operators.
 - `lagrange_kernel:billing_and_metering`: providers, plans and the ledger.
-- `lagrange_kernel:effects_and_webhooks`: the outbox and webhooks.
+- `lagrange_kernel:effects_and_webhooks`: where a reaction runs, the outbox
+  and webhooks.
 - `lagrange_kernel:extensions`: an extension's declaration and its installer.
 - `lagrange_kernel:storage_and_http`: assets, object keys, run directories
   and outbound HTTP.

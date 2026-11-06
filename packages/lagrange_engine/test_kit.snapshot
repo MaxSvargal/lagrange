@@ -84,16 +84,9 @@ module Lagrange.Engine.Port.Fake
 module Lagrange.Engine.Test
 module Lagrange.Engine.Test.Case
 module Lagrange.Engine.Test.FixtureProduct
-module Lagrange.Engine.Test.FixtureProduct.Pipelines
-module Lagrange.Engine.Test.FixtureProduct.ReportWritten
-module Lagrange.Engine.Test.FixtureProduct.Roles
-module Lagrange.Engine.Test.FixtureProduct.Sections
-module Lagrange.Engine.Test.FixtureProduct.Signer
-module Lagrange.Engine.Test.FixtureProduct.Writer
 module Lagrange.Engine.Test.GeneratorRows
 module Lagrange.Engine.Test.Generators
 module Lagrange.Engine.Test.Glue
 module Lagrange.Engine.Test.Report
 module Lagrange.Examples
-module Lagrange.Examples.Literal
 module Lagrange.TestKit.GeneratedApp

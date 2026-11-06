@@ -5,6 +5,7 @@ defmodule Gatehouse.Tests.Speed do
   from the timing report a suite writes at its end. `dir/slow.baseline`
   names the files that count as having a reason.
   """
+  @moduledoc tier: :public
 
   @slow_ms 2_000
   @wall_margin 1.2

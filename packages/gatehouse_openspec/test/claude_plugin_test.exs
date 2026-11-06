@@ -15,6 +15,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s\\n' "$*" >> "#{dir}/mix.log"
+    printf '%s\\n' "${GATEHOUSE_ACTOR:-unset}" >> "#{dir}/actor.log"
+    printf '%s\\n' "${MIX_DEPS_PATH:-unset}" >> "#{dir}/deps_path.log"
     printf 'lib/broken.ex: fix: run mix format\\n'
     exit "${STUB_STATUS:-0}"
     """)
@@ -32,22 +34,36 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     File.write!(input_file, JSON.encode!(input))
 
     System.shell("#{Path.join(@scripts, script)} < #{input_file} 2>&1",
-      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"STUB_STATUS", status}]
+      env: [
+        {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+        {"STUB_STATUS", status},
+        {"GATEHOUSE_ACTOR", "person"},
+        {"MIX_DEPS_PATH", nil}
+      ]
     )
   end
 
   defp bash(command, cwd), do: %{tool_input: %{command: command}, cwd: cwd}
 
   for command <- ["git commit -m x", "git add -A && git commit -qm x", "git -c a=b commit"] do
-    test "`#{command}` blocks on a failing precommit with its report", ctx do
+    test "`#{command}` blocks on a failing guard with its report", ctx do
       assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
       assert output =~ "lib/broken.ex: fix: run mix format"
-      assert File.read!(ctx.log) == "precommit\n"
+      assert File.read!(ctx.log) == "gatehouse.step readonly\n"
     end
   end
 
-  test "a commit passes when precommit does", ctx do
+  test "a commit passes when the guards do, and the rest of the gate waits for the commit",
+       ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+
+    assert File.read!(ctx.log) ==
+             "gatehouse.step readonly\ngatehouse.step test_integrity\n"
+  end
+
+  test "the guards an agent's commit runs name the agent as their actor", ctx do
+    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\nagent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
@@ -72,6 +88,28 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     assert File.read!(ctx.log) == "test #{file}\n"
   end
 
+  test "an edited test in a package without deps runs on the gated root's deps", ctx do
+    File.mkdir_p!(Path.join(ctx.project, "deps"))
+    package = Path.join(ctx.project, "packages/p")
+    File.mkdir_p!(Path.join(package, "test"))
+    File.write!(Path.join(package, "mix.exs"), "")
+    file = Path.join(package, "test/a_test.exs")
+
+    assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx)
+    assert File.read!(ctx.log) == "test #{file}\n"
+
+    assert File.read!(Path.join(ctx.dir, "deps_path.log")) ==
+             Path.join(ctx.project, "deps") <> "\n"
+  end
+
+  test "an edited test in a project with its own deps keeps them", ctx do
+    File.mkdir_p!(Path.join(ctx.project, "deps"))
+    file = Path.join(ctx.project, "test/a_test.exs")
+
+    assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx)
+    assert File.read!(Path.join(ctx.dir, "deps_path.log")) == "unset\n"
+  end
+
   test "an edited source file runs no test", ctx do
     file = Path.join(ctx.project, "lib/a.ex")
     assert {_, 0} = hook("scoped-tests.sh", %{tool_input: %{file_path: file}}, ctx, "1")
@@ -79,19 +117,144 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   end
 
   test "the skills name no path of one repository" do
-    text =
-      Path.join(@package, "usage-rules/skills/*/SKILL.md")
-      |> Path.wildcard()
-      |> Enum.map_join("\n", &File.read!/1)
+    files =
+      Path.wildcard(Path.join(@package, "usage-rules/skills/*/SKILL.md")) ++
+        Path.wildcard(Path.join(@package, "priv/claude_plugin/skills/**/*.md"))
 
-    for path <- ["docs/agents/", "mix openspec.", "`openspec/promoted.tsv`", "obligations.lock"] do
-      refute text =~ path
+    for file <- files,
+        text = File.read!(file),
+        path <- ["docs/agents/", "mix openspec.", "`openspec/promoted.tsv`", "obligations.lock"] do
+      refute text =~ path, "#{Path.relative_to(file, @package)} names #{path}"
     end
   end
 
   test "the manifest's paths exist" do
     manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
-    assert File.dir?(Path.join(@package, manifest["skills"]))
+
+    assert manifest["skills"] == ["./usage-rules/skills/", "./priv/claude_plugin/skills/"]
+    for dir <- manifest["skills"], do: assert(File.dir?(Path.join(@package, dir)))
     assert File.regular?(Path.join(@package, manifest["hooks"]))
+  end
+
+  describe "the orchestrator skill" do
+    @orchestrator Path.join(@package, "priv/claude_plugin/skills/lagrange-orchestrator")
+
+    @tag scenario: "coding-loop/FR-120/S1"
+    test "ships in the manifest's second skills directory" do
+      assert File.regular?(Path.join(@orchestrator, "SKILL.md"))
+      manifest = JSON.decode!(File.read!(Path.join(@package, ".claude-plugin/plugin.json")))
+      dirs = List.wrap(manifest["skills"])
+
+      assert "./usage-rules/skills/" in dirs
+
+      assert Enum.any?(
+               dirs,
+               &File.regular?(Path.join([@package, &1, "lagrange-orchestrator/SKILL.md"]))
+             )
+    end
+
+    @tag scenario: "coding-loop/FR-120/S2"
+    test "its frontmatter names it and the phrases that call it" do
+      text = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      [_, frontmatter | _] = String.split(text, "---\n", parts: 3)
+
+      assert frontmatter =~ ~r/^name: lagrange-orchestrator$/m
+      [description] = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
+      assert description =~ "orchestrate the loop"
+      assert description =~ "run the lagrange loop"
+      assert description =~ "be the orchestrator"
+      assert description =~ "drive the loop"
+      assert length(String.split(text, "\n")) < 300
+    end
+
+    @tag scenario: "coding-loop/FR-120/S3"
+    test "holds no Cyrillic" do
+      for file <- Path.wildcard(Path.join(@orchestrator, "**/*.md")) do
+        refute File.read!(file) =~ ~r/\p{Cyrillic}/u, Path.relative_to(file, @package)
+      end
+    end
+  end
+
+  describe "graded prompts" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+
+    @tag :tmp_dir
+    @tag scenario: "verification/FR-1061/S1"
+    test "a lagrange skill without evals fails naming it", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      File.rm_rf!(Path.join(dir, "lagrange-reviewer/evals"))
+
+      assert eval_failures(dir) == ["lagrange-reviewer: no evals/evals.json"]
+    end
+
+    @tag :tmp_dir
+    @tag scenario: "verification/FR-1061/S2"
+    test "a prompt without expectations fails naming the skill and the prompt", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-reviewer/evals/evals.json")
+      doc = JSON.decode!(File.read!(file))
+      evals = List.update_at(doc["evals"], 1, &Map.put(&1, "expectations", []))
+      File.write!(file, JSON.encode!(Map.put(doc, "evals", evals)))
+
+      assert eval_failures(dir) == [
+               "lagrange-reviewer: prompt 2 needs a prompt, an expected_output and expectations"
+             ]
+    end
+
+    @tag :tmp_dir
+    test "a skill with two prompts fails even when another has many", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-orchestrator/evals/evals.json")
+      doc = JSON.decode!(File.read!(file))
+      File.write!(file, JSON.encode!(Map.update!(doc, "evals", &Enum.take(&1, 2))))
+
+      assert eval_failures(dir) == ["lagrange-orchestrator: 2 prompts, fewer than three"]
+    end
+
+    test "the shipped lagrange skills pass" do
+      skills = for s <- File.ls!(@skills), String.starts_with?(s, "lagrange-"), do: s
+
+      assert Enum.sort(skills) == [
+               "lagrange-lane-protocol",
+               "lagrange-orchestrator",
+               "lagrange-reviewer"
+             ]
+
+      assert eval_failures(@skills) == []
+    end
+  end
+
+  # `verification/FR-1061`: each `lagrange-*` skill holds at least three
+  # graded prompts, each with a prompt, an expected output and expectations.
+  defp eval_failures(skills) do
+    for skill <- Enum.sort(File.ls!(skills)),
+        String.starts_with?(skill, "lagrange-"),
+        failure <- skill_eval_failures(skills, skill),
+        do: failure
+  end
+
+  defp skill_eval_failures(skills, skill) do
+    case File.read(Path.join([skills, skill, "evals/evals.json"])) do
+      {:error, _} ->
+        ["#{skill}: no evals/evals.json"]
+
+      {:ok, text} ->
+        evals = JSON.decode!(text)["evals"] || []
+
+        few =
+          if length(evals) < 3,
+            do: ["#{skill}: #{length(evals)} prompts, fewer than three"],
+            else: []
+
+        few ++
+          for eval <- evals, not graded?(eval) do
+            "#{skill}: prompt #{eval["id"]} needs a prompt, an expected_output and expectations"
+          end
+    end
+  end
+
+  defp graded?(eval) do
+    is_binary(eval["prompt"]) and is_binary(eval["expected_output"]) and
+      match?([_ | _], eval["expectations"])
   end
 end

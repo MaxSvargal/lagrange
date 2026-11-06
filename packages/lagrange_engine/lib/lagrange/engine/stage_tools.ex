@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.StageTools do
   A stage that runs against the materialized application (`FullstackStage`'s
   roles) holds `inspect_app` and `render` on its run's environment only while
   the stage runs; a role declaring `grants: :run` holds the run ceilings
-  (`agents/FR-429`). The token rides on the context, and `Lagrange.Engine.Roles.Model`
+  (`engine/FR-428`). The token rides on the context, and `Lagrange.Engine.Roles.Model`
   launches the CLI with it, confined to the egress proxy.
 
   ⚠️ Granted and revoked in the worker's process, around the whole invocation: an
@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.StageTools do
 
   A worker killed outright leaves a grant the run's next stage clears before its own.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles.Resolved

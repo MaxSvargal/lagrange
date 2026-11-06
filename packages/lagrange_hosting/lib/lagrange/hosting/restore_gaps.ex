@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.RestoreGaps do
   recovered. This lists them, and the tenants the operator offboarded after
   the restore target, which the restored database still holds active.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
 

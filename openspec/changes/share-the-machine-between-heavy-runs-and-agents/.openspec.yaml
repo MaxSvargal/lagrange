@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: process
+depends_on: [speed-up-the-dev-loop, keep-lanes-from-filling-the-disk, give-each-loop-role-a-versioned-skill]
+blast_radius: coupled
+autonomy: attended
+stream: gates

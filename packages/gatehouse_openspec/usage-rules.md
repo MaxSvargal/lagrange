@@ -8,6 +8,10 @@
   paths come from `openspec:`.
 - Take a new requirement id from `mix gatehouse.openspec.id_next`; never
   reuse a gap. It skips every number the source cites.
+- `mix gatehouse.handback` calls `Gatehouse.OpenSpec.Renumber.run/3` on
+  its trial merge: a lane's `draft` change id the base has since taken
+  moves to the next free id in one commit; an approved change's id fails
+  the hand-back instead.
 - Cite only an id a spec holds; `cited:` holds the per-namespace count of
   those no spec holds, and it only falls.
 - A change's `status:` is one of the configured vocabulary; `draft` with a
@@ -15,5 +19,19 @@
 - At archive, each contract test becomes a row of `<root>/promoted.tsv`
   (`change<TAB>test<TAB>live`) naming the live test that grades its
   behaviour, and the change's `contract/` directory is deleted.
-- Key a test by its scenario id (`@tag scenario: "cap/FR-001/S1"`) or give
+- Key a test by its scenario id (`@tag scenario: "<cap>/FR-<n>/S<k>"`) or give
   the scenario a row in the `unlinked:` baseline.
+- Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
+  `Gatehouse.OpenSpec.Roadmap.maintenance?/3` whether a draft is planned or
+  a maintenance draft; never restate the rule.
+- Grade a change with `mix gatehouse.openspec.ash_verify <change>`; take its
+  `.baseline.json` with `--snapshot` when the change starts. A product's
+  Ash domains, default app and `requires:` probes go under
+  `openspec: [ash_verify: [...]]`, never in a copy of the task.
+- `AshVerify.default_capabilities/0` lists the probes every product has;
+  `AshVerify.domains/1` the domains a product's settings grade; and
+  `AshVerify.evaluate/5` grades a contract against facts handed to it,
+  running nothing.
+- A product's solo task (`ash_verify: [solo_task:]`) starts what its
+  children share, calls `Solo.run/3` with their environment, and stops
+  it; `Solo.parse/1` and `Solo.children/3` are the protocol it runs.

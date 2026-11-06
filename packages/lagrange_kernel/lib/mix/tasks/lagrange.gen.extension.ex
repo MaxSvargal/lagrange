@@ -15,6 +15,7 @@ defmodule Mix.Tasks.Lagrange.Gen.Extension do
   `lagrange_`); `--packages` takes the framework's packages by path from
   `DIR`, relative to the new package, instead of from Hex.
   """
+  @moduledoc tier: :public
 
   use Mix.Task
 

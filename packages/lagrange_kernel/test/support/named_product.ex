@@ -6,7 +6,9 @@ defmodule Lagrange.Platform.Test.NamedProduct do
     module = Module.concat(__MODULE__, "N" <> Base.encode16(name))
 
     if not Code.ensure_loaded?(module) do
-      :global.trans({__MODULE__, name}, fn ->
+      # The lock's requester is this process: `:global` grants a lock to every
+      # caller sharing a requester id, so a name there let two tests in at once.
+      :global.trans({{__MODULE__, name}, self()}, fn ->
         if not Code.ensure_loaded?(module), do: define(module, name)
       end)
     end

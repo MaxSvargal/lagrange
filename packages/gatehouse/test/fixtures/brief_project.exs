@@ -21,12 +21,12 @@
   "apps/shop/lib/shop/catalog/price.ex" => "defmodule Shop.Catalog.Price do\nend\n",
   "apps/shop/test/shop/orders/pricing_test.exs" => "",
   "apps/shop/test/shop/orders_test.exs" => "",
-  "openspec/specs/orders/spec.md" => """
-  ### Requirement: `orders/FR-001` — an order is priced
+  "openspec/specs/fixture-orders/spec.md" => """
+  ### Requirement: `fixture-orders/FR-001` — an order is priced
 
   `Shop.Orders.Pricing` prices it.
 
-  ### Requirement: `orders/FR-002` — the catalog lists prices
+  ### Requirement: `fixture-orders/FR-002` — the catalog lists prices
 
   `Shop.Catalog.Price` is not an order's.
   """

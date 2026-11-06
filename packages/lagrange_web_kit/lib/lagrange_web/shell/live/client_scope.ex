@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Shell.Live.ClientScope do
   the ids that scope the display state the browser keeps,
   and the first-paint script that reads it before the stylesheet loads.
   """
+  @moduledoc tier: :public
   import Phoenix.Component, only: [assign: 3]
 
   @boot "priv/static/assets/js/client-state-boot.js"

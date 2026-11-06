@@ -51,6 +51,7 @@ defmodule Lagrange.Storage.Content do
   (`assets/FR-002`, Principle XII). Stated so that it is a decision on the
   record rather than something a reader discovers.
   """
+  @moduledoc tier: :public
 
   @type refusal ::
           {:unsupported_content, :svg}

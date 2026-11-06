@@ -6,6 +6,7 @@ defmodule LagrangePayments.Money do
   string that does not convert exactly is `:error`, so it never matches an
   order.
   """
+  @moduledoc tier: :public
 
   @exponents %{
     "BHD" => 3,

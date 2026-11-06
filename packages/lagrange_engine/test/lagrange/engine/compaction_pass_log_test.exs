@@ -1,6 +1,7 @@
 defmodule Lagrange.Engine.CompactionPassLogTest do
   @moduledoc "`deployment/FR-092/S2`: a compaction pass logs what it archived."
-  use Lagrange.Engine.Test.DataCase, async: true
+  # Sync: node_global -- the pass archives every tenant's idle runs, so a run a committing test ends mid-pass skews its count.
+  use Lagrange.Engine.Test.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog
@@ -66,7 +67,8 @@ defmodule Lagrange.Engine.CompactionPassLogTest do
     now = DateTime.add(DateTime.utc_now(), 31 * @day, :second)
     Clock.Fake.bind(now)
 
-    # The pass reads every tenant's runs, and a test outside the sandbox may have committed some.
+    # The pass reads every tenant's runs. Committing tests that ran before this
+    # module may have left some, which now count as not idle.
     Lagrange.Platform.TestRepo.update_all(
       from(r in "engine_runs", where: r.id not in type(^idle_ids, {:array, Ecto.UUID})),
       set: [terminated_at: now]

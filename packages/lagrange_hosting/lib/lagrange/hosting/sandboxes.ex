@@ -6,6 +6,7 @@ defmodule Lagrange.Hosting.Sandboxes do
   tests; unconfigured, `Lagrange.Hosting.Destroy` releases and the registry
   answers whether a sandbox still runs.
   """
+  @moduledoc tier: :extension
 
   @callback release(ref :: String.t()) :: :ok | {:error, term()}
   @callback running?(ref :: String.t()) :: boolean()

@@ -34,12 +34,53 @@ defmodule Gatehouse.OpenSpec.SchemasTest do
     assert File.read_link!(path) == relative
   end
 
-  test "a real directory is refused, not replaced", %{root: root, path: path} do
-    File.mkdir_p!(path)
+  describe "a product schema stays" do
+    @tag scenario: "verification/FR-1000/S1"
+    test "the shipped schemas are linked beside it and it is unchanged", %{
+      root: root,
+      path: path
+    } do
+      File.mkdir_p!(Path.join(path, "product"))
+      File.write!(Path.join(path, "product/schema.yaml"), "name: product\n")
 
-    assert {:error, reason} = Schemas.link(root)
-    assert reason =~ "is a directory, not a link"
-    assert File.dir?(path)
+      assert Schemas.link(root) == :ok
+      assert File.read!(Path.join(path, "product/schema.yaml")) == "name: product\n"
+      assert {:error, :einval} = File.read_link(path)
+
+      assert "lagrange-minimal" in File.ls!(Schemas.dir())
+
+      for name <- File.ls!(Schemas.dir()), name != "product" do
+        assert File.read_link!(Path.join(path, name)) == Path.join(Schemas.dir(), name)
+      end
+
+      assert File.regular?(Path.join(path, "lagrange/schema.yaml"))
+      assert Schemas.link(root) == :unchanged
+    end
+
+    @tag scenario: "verification/FR-1000/S1"
+    test "a schema the product holds under a shipped name is left alone", %{
+      root: root,
+      path: path
+    } do
+      File.mkdir_p!(Path.join(path, "lagrange"))
+
+      assert Schemas.link(root) == :ok
+      assert {:error, :einval} = File.read_link(Path.join(path, "lagrange"))
+      assert File.ls!(Path.join(path, "lagrange")) == []
+      assert File.read_link!(Path.join(path, "lagrange-minimal")) =~ "lagrange-minimal"
+    end
+
+    @tag scenario: "verification/FR-1000/S1"
+    test "a dangling link under a shipped name is pointed at the package", %{
+      root: root,
+      path: path
+    } do
+      File.mkdir_p!(path)
+      File.ln_s!(Path.join(root, "gone/lagrange"), Path.join(path, "lagrange"))
+
+      assert Schemas.link(root) == :ok
+      assert File.read_link!(Path.join(path, "lagrange")) == Path.join(Schemas.dir(), "lagrange")
+    end
   end
 
   test "a regular file is refused and named as one", %{root: root, path: path} do

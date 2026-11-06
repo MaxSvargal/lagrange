@@ -33,6 +33,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   `400`, taking down routing for every tenant. The same rule is why
   `route_set/1` keeps every `@id` distinct.
   """
+  @moduledoc tier: :public
   require Logger
 
   @server "srv0"

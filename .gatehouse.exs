@@ -3,11 +3,38 @@
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
+  # `mix gatehouse.brief <Context>` and `--change <id>` (`testing/FR-1036`):
+  # the packages whose contexts sit under `lib/lagrange`, declared with their
+  # layers in `ops/contexts.exs`.
+  brief: [
+    namespace: Lagrange,
+    contexts: "ops/contexts.exs",
+    trees: [
+      {"packages/lagrange_billing", "packages/lagrange_billing/lib/lagrange"},
+      {"packages/lagrange_engine", "packages/lagrange_engine/lib/lagrange"},
+      {"packages/lagrange_hosting", "packages/lagrange_hosting/lib/lagrange"},
+      {"packages/lagrange_kernel", "packages/lagrange_kernel/lib/lagrange"},
+      {"packages/lagrange_loop", "packages/lagrange_loop/lib/lagrange"},
+      {"packages/lagrange_model_access", "packages/lagrange_model_access/lib/lagrange"},
+      {"packages/lagrange_observability", "packages/lagrange_observability/lib/lagrange"},
+      {"packages/lagrange_resource", "packages/lagrange_resource/lib/lagrange"},
+      {"packages/lagrange_storage", "packages/lagrange_storage/lib/lagrange"}
+    ],
+    tests: "test/lagrange"
+  ],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
-    unenforced: "docs/agents/unenforced-rules.ceiling"
+    unenforced: "docs/agents/unenforced-rules.ceiling",
+    links: [
+      "CLAUDE.md",
+      "AGENTS.md",
+      "docs/agents/**/*.md",
+      "docs/measurements/**/*.md",
+      "packages/*/usage-rules.md",
+      "packages/*/priv/claude_plugin/skills/**/*.md"
+    ]
   ],
   tests: [
     sources: [
@@ -44,6 +71,20 @@
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
+    ],
+    # Owner and kind of each ratchet file (testing/FR-929, testing/FR-930),
+    # first match wins. A `debt: true` file's rows each end in
+    # `# owner: <handle or change> until: <date>`.
+    ratchets: [
+      # Replaced by declare-the-public-surface-in-one-place; not paid down here.
+      {["ops/baselines/boundary_opt_outs.tsv"],
+       owner: "declare-the-public-surface-in-one-place", debt: true},
+      {["packages/*/surface.baseline", "ops/baselines/boundary_exemptions.tsv"],
+       owner: "declare-the-public-surface-in-one-place", ratchet: :down},
+      {["ops/baselines/compile_connected.tsv", "ops/baselines/unlinked_scenarios.baseline"],
+       owner: "@maxsvargal", debt: true},
+      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
+       owner: "@maxsvargal", ratchet: :down}
     ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
@@ -129,6 +170,19 @@
   ],
   sobelow: [projects: "packages/*"],
   heavy_run: [docker_free_floor: 3_000_000_000],
+  text: [
+    cyrillic: :forbid,
+    allow: [
+      {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
+       "Russian translations; move out by ship-russian-translations-as-a-locale-package"},
+      {"packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md",
+       "Russian example phrases; move into translation data by ship-russian-translations-as-a-locale-package"},
+      {"openspec/specs/{agents,assets}/spec.md",
+       "read-only to agents; a person translates them by keep-repository-text-in-english task 4.1"},
+      {"openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md",
+       "the archived record of openspec/specs/agents/spec.md; translated with it by keep-repository-text-in-english task 4.1"}
+    ]
+  ],
   source_rules: [
     modules: [
       Ops.Gates.SourceRules.Core,
@@ -138,11 +192,13 @@
       Gatehouse.SourceRules.OutsideCalls,
       Gatehouse.SourceRules.StageKills,
       Gatehouse.SourceRules.TestHygiene,
+      Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
       Gatehouse.SourceRules.TestCodeInLib,
       Ops.Gates.SourceRules.HostPackage,
+      Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
@@ -200,6 +256,7 @@
     bytes: "openspec/specs/bytes.ceiling",
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
-    cited: "ops/baselines/cited_ids.tsv"
+    cited: "ops/baselines/cited_ids.tsv",
+    proposed_contract: "proposed/contract.yaml"
   ]
 ]

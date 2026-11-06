@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [split-the-flow-runtime-from-agent-words, tell-a-caller-when-its-signal-missed-the-run, state-the-public-surface, park-a-flow-on-a-spent-bound, configure-flows-as-rows-over-coded-steps, close-the-tenant-gaps-of-durable-listeners]
+blast_radius: coupled

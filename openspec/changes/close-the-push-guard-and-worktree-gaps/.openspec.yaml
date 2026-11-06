@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-05
+status: approved
+level: platform
+depends_on: [stop-a-push-that-breaks-a-product, prepare-a-worktree-once-per-lock]
+blast_radius: contained
+autonomy: attended
+stream: gates

@@ -41,10 +41,11 @@ and no prose document may restate it.
   reach and are therefore the one place drift can re-enter. Each MUST be declared in its
   change's contract and MUST carry prose requirements and scenarios.
 
-**Mechanism**: `mix openspec.ash.sync --check` runs in `mix precommit` and fails when a derived
-section is stale or a public action lacks a description; `pawl hook derived-zone` refuses edits
-landing inside a derived region. Both exist, so this clause is mechanically enforced rather than
-review-enforced. What the sync check cannot see is still a human reading a diff.
+**Mechanism**: a derived-section check among the product's `mix precommit` steps fails when a
+derived section is stale or a public action lacks a description, and the agent harness refuses
+edits landing inside a derived region. Where the product has both, this clause is mechanically
+enforced rather than review-enforced. What the check cannot see is the reviewing agent's to read
+(Principle X).
 
 **Rationale**: A declarative domain is machine-readable. Agents that generate, refactor, and
 verify applications need a domain model they can inspect and reason about, and policies that
@@ -171,7 +172,7 @@ prompt-level instruction here is a proposal, not a rule.
 | Task ordering and decomposition | the implementing agent |
 | Approach within an approved contract | an independent agent, logged |
 | Criterion wording, no behavior change | an independent agent, human notified |
-| Requirement scope, or any behavior change | a human |
+| Requirement scope, or any behavior change | a human, or the reviewing agent within Principle X's limits |
 | A principle in this document | a human; architecture review |
 
 A Spec Change Request MUST state explicitly whether intended behavior changes. "Clarification"
@@ -189,11 +190,53 @@ Repeated disagreement between an implementing agent and a verifying agent over o
 means the criterion is ambiguous; it MUST be resolved by disambiguating the criterion, never by
 strengthening one side's prompt.
 
-**Unattended work is bounded by blast radius.** An agent running without a human in the loop
-MUST NOT author changes to tenant context propagation, sandbox boundaries, credential handling,
-billing and metering, or data offboarding. Those remain human-authored under Principles I and
-II; an agent may implement them under review, but may not specify them. This promotes the
-Isolation review gate from review-enforced to a permission boundary.
+**People own the specification; agents own the code.** *(Amended 2026-11-05.)* Six roles
+act on a change: a person, an orchestrator, the runner and three agents. An agent the loop runs
+(planner, implementer or reviewer, and any session or subagent marked as an agent) proposes
+intent and writes code; it never approves and never writes an approved contract. The runner is
+deterministic code. An orchestrator, the chat session that drives the loop for a person,
+approves what needs no person. A person decides only the escalation list: a change to these
+principles or the product's OpenSpec configuration; an unresolved reviewer finding or a
+contradiction between specifications; a contract that widens the blast radius beyond its
+proposal or touches tenant isolation, money or quantity semantics, security or data deletion;
+a production deploy or a push to a remote; spending over the weekly budget or lifting a budget
+hold. A staging deploy, its failure and a staging pause are not on the list; they are the
+orchestrator's. The runner, not the orchestrator, addresses each item from the item alone: a
+listed item goes to the person and any other queues for the orchestrator, which may pass one
+to the person but may not keep a listed one from them. The orchestrator puts each such case
+to the person as one question with options and a recommendation. A person also answers asks,
+decides a Spec Change Request the reviewing agent may not decide, reviews results, and amends
+these principles. A person writes no code. Code is written by an implementing agent and judged
+by the gates and by an independent reviewing agent on a model other than the implementer's, and
+the runner archives a change whose gates and review passed. A person may review any change's
+result after it lands, and may reject it. Blast radius sets how much judging a change gets
+before it lands, not who writes it: a change to tenant context propagation, sandbox boundaries,
+credential handling, billing and metering, or data offboarding lands only after that review, a
+mutation run over its diff, and a person's acceptance of its result. An agent may draft such a
+change's specification under Principles I and II. Every change is approved by name, by a
+person or by the orchestrator. The plan (design, tasks and contract) carries that approval
+under the person's written rule `plan_approval: auto` when the reviewing agent finds nothing
+and the contract names nothing the proposal and specifications do not; any finding returns the
+plan for a decision. Approval is a permission boundary: an agent never approves, and no one
+edits an approved contract by hand. A contract reaches its place only through the approve
+command, which moves the proposed contract, sets the status and records who approved (person
+or orchestrator) and under which rule. The command refuses an agent actor, and the status
+check refuses an agent's diff that approves a change. One gap stays: nothing in the command
+tells an orchestrator's call from a person's keystroke; the orchestrator is trusted to name
+itself and to escalate what the list above names.
+
+**The reviewing agent decides a Spec Change Request within limits.** *(Amended 2026-11-05.)*
+Before a request reaches a person, deterministic checks run on the change with the request
+applied: the specification validates, no requirement id collides, and no scenario is removed
+without a replacement. Then a reviewing agent that cannot write, on the model that did not
+write the request, accepts it, rejects it or asks for a revision. The runner applies an
+accepted request in one commit naming the request, its evidence and the reviewer, and the
+change's finish then runs mutants over its diff. A person decides instead when the reviewer
+rejects twice or cannot decide; when the request edits a file outside its change, a requirement
+already archived, or a principle; when the change's blast radius is `critical`; when the
+reviewer marks it as touching tenant isolation, money, security or lost data; or while a breaker
+holds (too many accepted requests in a day, or people reverting accepted ones). The reviewer
+never writes, so it never judges a request of its own.
 
 **Escalation is non-blocking, and human-authored means ratified, not deferred.** An agent that
 hits a question only a human can settle MUST record it — a Spec Change Request in the change
@@ -387,13 +430,15 @@ dependency requires an explicit recorded decision.
 
 **Exclusivity gate (Principle III)**: no prose requirement may restate a declared attribute,
 constraint, identity, policy, or multitenancy setting. Derived sections MUST be current.
-Mechanism: `mix openspec.ash.sync --check`, in `mix precommit`.
+Mechanism: the product's derived-section check, in `mix precommit`.
 
 **Authority gate (Principle X)**: an unattended run declares its blast radius and its caps
-before starting, and MUST NOT be started for a change touching tenant context, sandbox
-boundaries, credentials, billing, or offboarding. Every escalation is a Spec Change Request in
-the change folder, never a direct edit — and, per the amendment above, an escalation blocks the
-task it names, not the run: work that does not depend on the answer continues.
+before starting, and starts only for an approved change. A change touching tenant
+context, sandbox boundaries, credentials, billing, or offboarding lands only after the review,
+the mutation run and the person's acceptance Principle X names. Every escalation is a Spec Change Request in the
+change folder, never a direct edit, decided by the reviewing agent or a person as Principle X
+says — and, per the amendment above, an escalation blocks the task it names, not the run: work
+that does not depend on the answer continues.
 
 **Code gates**: `mix precommit` and `mix prepush` (the steps are the aliases in `mix.exs`;
 `prepush` runs the suites) MUST pass before merge. Compiler warnings are failures, not noise.
@@ -416,9 +461,8 @@ to prove a business process, and states it as acts and the state claimed after e
 screenshots and pixel comparison MUST NOT be used as oracles; appearance is gated against
 published values instead. A browser test that fails intermittently is a defect in the test and
 MUST be repaired by waiting on a state predicate — never by a sleep, a retry, or a raised
-timeout. Mechanism: review-enforced, plus the runner's rejection of a diff that loosens a check
--- `pawl`, since the harness moved out of this repository. There is no linter for a sleep in a
-test.
+timeout. Mechanism: review-enforced, plus the agent harness's rejection of a diff that loosens a
+check. There is no linter for a sleep in a test.
 
 **Test-adequacy audit**: agent-authored business logic MUST be audited by introducing faults and
 confirming the suite fails, at two cadences. Per change, the implementing agent injects a fault
@@ -427,12 +471,13 @@ the mutant and the test that caught it in `tasks.md` — cheap, because the targ
 the suite is already scoped. On a recurring schedule, the audit runs mechanically over the whole
 of agent-authored business logic as a tracked trend, not a per-merge gate, so its cost does not
 sit on the critical path. A drop in detection rate is a defect in the suite and MUST be addressed
-as one. Mechanism: `mix mutants.check`, which runs in `mix verify` and fails a change whose
-behavior-changing task is ticked with no record, and `mix mutate`, which applies a fixed
+as one. Mechanism: `mix openspec.check`, which fails a change whose behavior-changing task is
+ticked without the lines the product's `.gatehouse.exs` names under `openspec: [tick_requires:]`,
+and `mix gatehouse.mutate`, which applies a fixed
 operator set to a diff or a named module, file or function, writes the record from a killed
 mutant, and with `--report` writes each module's survivor rate. Both halves exist because neither
 is sufficient: the record proves a claim was made, and no parser can distinguish a claimed
-injection from a performed one, while `mix mutate` measures the suite without asking anyone. Each carries a
+injection from a performed one, while `mix gatehouse.mutate` measures the suite without asking anyone. Each carries a
 recogniser self-test, because a parser or an operator set that has rotted passes everything in
 silence.
 
@@ -445,7 +490,11 @@ document and any other guidance conflict, this document wins.
 mechanism — a permission boundary, a hook, a compiler or linter failure, a gate that reads an
 artifact rather than a self-assessment — is a **proposal to add one**, not a binding rule. Where a
 rule's mechanism does not yet exist, this document MUST say so plainly rather than describe the
-rule as enforced. No such gap is currently recorded; resolved markers are listed in
+rule as enforced. One gap is recorded: Principle X's reviewing agent, its decision of Spec
+Change Requests, the runner archive and the runner's addressing of escalation items are drafts
+(the coding-loop changes) until they land, and until then a person archives a change after its
+gates and decides every Spec Change Request, and the orchestrator brings each listed item to
+the person. Resolved markers are listed in
 the repository's amendment records, without their tokens, so `git grep` for a
 marker stays a working check. This rule is placed in Governance rather than among the
 principles because it governs all of them.

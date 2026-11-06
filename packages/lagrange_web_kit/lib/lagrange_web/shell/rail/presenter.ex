@@ -3,10 +3,13 @@ defmodule LagrangeWeb.Shell.Rail.Presenter do
   Pure mapping behind `LagrangeWeb.Shell.Rail`: activity order and the words it
   names projects and sessions with.
   """
+  @moduledoc tier: :public
 
   use Gettext, backend: LagrangeWeb.Gettext
 
   alias LagrangeWeb.Shell.Draft
+
+  @live [:queued, :in_progress, :awaiting_decision]
 
   @doc """
   Newest activity first. A project's activity is its newest session's; one
@@ -18,6 +21,33 @@ defmodule LagrangeWeb.Shell.Rail.Presenter do
   @doc "One project's sessions, newest activity first."
   @spec ordered_sessions([map()]) :: [map()]
   def ordered_sessions(conversations), do: Enum.sort_by(conversations, &activity/1, :desc)
+
+  @doc false
+  @spec split_tasks([map()], term()) :: {[map()], [map()]}
+  def split_tasks(projects, selected_conversation_id) do
+    task? = &(&1.thread.id == selected_conversation_id or live?(&1))
+
+    tasks =
+      for view <- projects, conversation <- view.conversations, task?.(conversation) do
+        %{
+          conversation: conversation,
+          project: view.project,
+          source: fork_source(conversation, view.conversations)
+        }
+      end
+
+    history =
+      Enum.map(projects, fn view ->
+        Map.put(view, :history, view.conversations |> Enum.reject(task?) |> ordered_sessions())
+      end)
+
+    {Enum.sort_by(tasks, &activity(&1.conversation), :desc), history}
+  end
+
+  @doc false
+  @spec live?(map()) :: boolean()
+  def live?(%{status: status}), do: status in @live
+  def live?(_conversation), do: false
 
   @doc "The open project's name, found in the list drawn beside it so the two agree."
   @spec project_label([map()], term()) :: String.t()

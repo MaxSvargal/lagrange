@@ -33,6 +33,7 @@ defmodule LagrangeWeb.Interaction.Telemetry do
 
   * A truly `:local` interaction never reaches the server, so it cannot emit.
   """
+  @moduledoc tier: :public
 
   alias LagrangeWeb.Interaction
 

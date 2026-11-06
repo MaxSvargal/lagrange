@@ -1,5 +1,6 @@
 defmodule LagrangeWeb.Shell.Live.Drafts do
   @moduledoc "The server's word to the `.Draft` hook to forget a key (`LagrangeWeb.Shell.Draft`)."
+  @moduledoc tier: :public
   import Phoenix.LiveView, only: [push_event: 3]
 
   @doc "Tells every `.Draft` holding `key` to forget it."

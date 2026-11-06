@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Roles.Model.Identity do
   what the product assigned the item before launch, never a second
   derivation; the product names the payload keys both are written under.
   """
+  @moduledoc tier: :public
 
   require Logger
 

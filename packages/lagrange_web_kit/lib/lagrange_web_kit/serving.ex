@@ -5,6 +5,7 @@ defmodule LagrangeWebKit.Serving do
   so the answer costs no session, parser or router. `/_axonn/serving` answers
   the same until 2026-12-31 (`deployment/FR-121`).
   """
+  @moduledoc tier: :public
   @behaviour Plug
 
   import Plug.Conn

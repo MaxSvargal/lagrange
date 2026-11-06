@@ -9,6 +9,7 @@ defmodule LagrangeApp.Wiring do
   `{"wired": files, "not_checked": [...]}` line. A path it cannot resolve is
   not checked, never a finding.
   """
+  @moduledoc tier: :public
 
   @compile {:no_warn_undefined, [Phoenix.Router, Ash.Resource.Info]}
 

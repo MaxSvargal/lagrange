@@ -3,11 +3,13 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Boundary, classify_to: Gatehouse
     @example "mix igniter.install gatehouse"
     @moduledoc """
-    Gives a Mix project its gates: a `.gatehouse.exs`,
-    the `precommit`, `prepush` and `fix` aliases in the `test` environment, a
-    `.gitattributes` line for each bookkeeping glob, and the merge driver
-    registered in this clone and by `mix setup`. Run it again freely; a
-    `.gatehouse.exs` already there stays as it is.
+    Gives a Mix project its gates: a `.gatehouse.exs` whose `graph:` names
+    `lib/<app>`, whose `readonly:` holds itself (`verification/FR-1003`) and
+    whose `precommit` runs the graph and read-only steps, the `precommit`,
+    `prepush` and `fix` aliases in the `test` environment, a
+    `.gitattributes` line for each bookkeeping glob, and the merge driver and
+    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Run
+    it again freely; a `.gatehouse.exs` already there stays as it is.
 
     ```bash
     #{@example}
@@ -38,7 +40,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> then(
         &if Igniter.exists?(&1, ".gatehouse.exs"),
           do: &1,
-          else: Igniter.create_new_file(&1, ".gatehouse.exs", config())
+          else: Igniter.create_new_file(&1, ".gatehouse.exs", config(&1))
       )
       |> then(&Enum.reduce(@gates, &1, fn gate, acc -> gate_alias(acc, gate) end))
       |> Igniter.Project.TaskAliases.add_alias(:fix, ["gatehouse.fix"])
@@ -50,21 +52,28 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.merge_driver",
         if_exists: :append
       )
+      |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.githooks", if_exists: :append)
       |> attributes()
       |> Igniter.add_task("gatehouse.merge_driver")
+      |> Igniter.add_task("gatehouse.githooks")
       |> Igniter.add_notice(
         "`mix precommit` and `mix prepush` now run the gates in .gatehouse.exs. " <>
           "A `precommit` alias that ran the tests was replaced: `test.affected` runs them on prepush."
       )
     end
 
-    defp config do
+    defp config(igniter) do
+      app = Igniter.Project.Application.app_name(igniter)
+      namespace = Igniter.Project.Module.module_name_prefix(igniter)
+
       """
       [
         gates: [
-          precommit: #{inspect(Gatehouse.Steps.defaults(:precommit))},
+          precommit: #{inspect(Gatehouse.Steps.defaults(:precommit) ++ [:graph, :readonly])},
           prepush: #{inspect(Gatehouse.Steps.defaults(:prepush))}
         ],
+        readonly: [".gatehouse.exs"],
+        graph: [root: #{inspect("lib/#{app}")}, namespace: #{inspect(namespace)}],
         tests: [
           sources: ["lib/**/*.ex"],
           tests: ["test/**/*_test.exs"],

@@ -39,6 +39,7 @@ defmodule Lagrange.Storage.Confinement do
   path naming a file genuinely inside the workspace, which the materializer
   accepts.
   """
+  @moduledoc tier: :public
 
   @typedoc "The refusal both entry points share, naming every path that escaped."
   @type refusal :: {:path_escapes_workspace, [String.t()]}

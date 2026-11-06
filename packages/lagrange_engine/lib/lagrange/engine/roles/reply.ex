@@ -32,6 +32,7 @@ defmodule Lagrange.Engine.Roles.Reply do
   short is still refused with the original error, and `Lagrange.Engine.Roles.Reask`
   is what asks again.
   """
+  @moduledoc tier: :public
 
   @doc """
   Decodes a model reply that was asked for JSON, tolerating a code fence.

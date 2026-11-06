@@ -10,6 +10,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   asks which to keep (`agents/FR-479`); a submitted provider job waits for
   its signal or the next poll (`agents/FR-480`).
   """
+  @moduledoc tier: :internal
 
   require Ash.Query
 
@@ -30,6 +31,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.Roles.Context, as: RoleContext
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
+  alias Lagrange.Engine.Run.Changes.RecordActor
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Steps
   alias Lagrange.Engine.Workers.StageWorker
@@ -117,12 +119,20 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  @doc "Admits a run of `flow` on `input` in the scope's tenant and enqueues its first step."
+  @doc """
+  Admits a run of `flow` on `input` in the scope's tenant and enqueues its
+  first step. The run acts for the scope's actor (`engine/FR-554`), or for
+  no person with `actor: :platform`.
+  """
   @spec start(module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def start(flow, input, opts) do
     scope = Keyword.fetch!(opts, :scope)
     [first | _] = Info.steps(flow)
     tenant_id = scope.tenant.id
+    snapshot = %{"tenant_id" => tenant_id}
+
+    snapshot =
+      if opts[:actor] == :platform, do: Map.put(snapshot, "actor", "platform"), else: snapshot
 
     Events.transact(@resources, fn ->
       with {:ok, run} <-
@@ -132,7 +142,8 @@ defmodule Lagrange.Engine.Flow.Runner do
                  pipeline: Pipelines.name(flow),
                  starting_stage: first.name,
                  input: input,
-                 scope_snapshot: %{"tenant_id" => tenant_id}
+                 scope_snapshot: snapshot,
+                 subject: opts[:subject]
                },
                scope: scope
              ),
@@ -153,7 +164,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   def perform(%Oban.Job{args: args}) do
     with {:ok, run} <- fetch(args["run_id"]),
          :due <- due(args),
-         {:ok, scope} <- RoleContext.scope_for(run),
+         {:ok, scope} <- RoleContext.step_scope(run),
          {:ok, module, step} <- resolve(run, args["role"], scope),
          {:ok, run} <- ensure_running(run, step.name, scope) do
       patch = args["patch"] || %{}
@@ -417,6 +428,17 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp walk(ctx, %Step{kind: :step} = step, []) do
     started = Clock.now()
 
+    case deadline(ctx, step, nil, context(ctx, step, started)) do
+      {:ok, deadline} -> run_step(ctx, step, started, deadline)
+      {:error, reason} -> failed(ctx, step, {:error, reason})
+    end
+  end
+
+  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
+  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
+  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
+
+  defp run_step(ctx, step, started, deadline) do
     case reserve(ctx, step, started) do
       {:ok, open} ->
         case body(ctx, step, started) do
@@ -427,7 +449,7 @@ defmodule Lagrange.Engine.Flow.Runner do
             end)
 
           {:submitted, job_ref} when is_binary(job_ref) ->
-            submitted(ctx, step, open, job_ref, started)
+            submitted(ctx, step, open, job_ref, {started, deadline})
 
           failure ->
             release!(ctx, open)
@@ -438,10 +460,6 @@ defmodule Lagrange.Engine.Flow.Runner do
         :ok
     end
   end
-
-  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
-  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
-  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
 
   defp advance(ctx, :complete), do: complete!(ctx)
   defp advance(ctx, %Step{} = step), do: enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
@@ -536,8 +554,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp submitted(ctx, step, open, job_ref, started) do
-    deadline = step.deadline && DateTime.add(started, step.deadline, :millisecond)
+  defp submitted(ctx, step, open, job_ref, {started, deadline}) do
     due = earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
 
     transact(fn ->
@@ -677,21 +694,39 @@ defmodule Lagrange.Engine.Flow.Runner do
         tenant_id: ctx.run.tenant_id,
         attempt: ctx.attempt
       },
-      fn -> step.executor |> execute(ctx, context) |> result() end
+      fn -> step.executor |> execute(ctx, step, context) |> result() end
     )
   rescue
     error -> {:retry, Exception.message(error)}
   end
 
-  defp execute({:run, module}, ctx, context), do: module.run(ctx.state, context)
+  defp execute({:run, module}, ctx, _step, context), do: module.run(ctx.state, context)
 
-  defp execute({:action, resource, action}, ctx, _context) do
+  defp execute({:action, resource, action}, ctx, step, _context) do
     resource
-    |> Ash.ActionInput.for_action(action, %{}, scope: ctx.scope)
+    |> Ash.ActionInput.for_action(action, arguments(ctx, step, resource, action),
+      scope: ctx.scope
+    )
     |> Ash.run_action()
   end
 
-  defp execute(_executor, _ctx, _context), do: {:error, :unsupported_executor}
+  defp execute(_executor, _ctx, _step, _context), do: {:error, :unsupported_executor}
+
+  # The arguments the action declares, from the run's input overlaid by the
+  # outputs of the steps it reads, a later read winning (`engine/FR-555`).
+  defp arguments(ctx, step, resource, action) do
+    declared =
+      resource
+      |> Ash.Resource.Info.action(action)
+      |> Map.get(:arguments, [])
+      |> Enum.map(&to_string(&1.name))
+
+    [ctx.state["input"] | Enum.map(step.inputs || [], &ctx.state[to_string(&1)])]
+    |> Enum.filter(&is_map/1)
+    |> Enum.reduce(%{}, &Map.merge(&2, Map.take(stringify(&1), declared)))
+  end
+
+  defp stringify(map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
 
   defp result({:ok, %{} = output}), do: {:ok, output}
   defp result({:submitted, job_ref}) when is_binary(job_ref), do: {:submitted, job_ref}
@@ -707,7 +742,8 @@ defmodule Lagrange.Engine.Flow.Runner do
       item: ctx.item,
       scope: ctx.scope,
       now: Clock.now(),
-      started_at: started
+      started_at: started,
+      settings: Lagrange.Engine.Flow.Settings.load(ctx.module, ctx.run.settings)
     }
   end
 
@@ -723,9 +759,9 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp failed(ctx, step, {_kind, reason}) do
-    ctx.run.id
-    |> finished()
-    |> Enum.each(&compensate(ctx, &1))
+    ctx.run
+    |> compensable()
+    |> Enum.each(fn {done, stage} -> compensate(ctx, done, stage, 1) end)
 
     {:ok, run} = Ash.get(Run, ctx.run.id, authorize?: false)
 
@@ -749,14 +785,41 @@ defmodule Lagrange.Engine.Flow.Runner do
     |> Ash.read!(authorize?: false)
   end
 
-  defp compensate(ctx, %Stage{role: role} = stage) do
-    case Info.resolve(ctx.module, role) do
-      {:step, %Step{compensate: module} = step} when not is_nil(module) ->
-        compensate(ctx, step, stage, 1)
+  @doc false
+  # The finished steps of `run` that declare a compensation, newest first, each
+  # with its stage: what a failed run undoes, in the order it undoes them. `[]`
+  # for a run that is no flow's, or whose flow is not registered.
+  @spec compensable(Run.t()) :: [{Step.t(), Stage.t()}]
+  def compensable(%Run{origin: :flow} = run) do
+    case module(run) do
+      {:ok, module} ->
+        for stage <- finished(run.id),
+            {:step, %Step{compensate: undo} = step} <- [Info.resolve(module, stage.role)],
+            not is_nil(undo),
+            do: {step, stage}
 
-      _nothing_to_undo ->
-        :ok
+      _unknown_flow ->
+        []
     end
+  end
+
+  def compensable(%Run{}), do: []
+
+  @doc false
+  # Runs `stage`'s compensation as `scope`, with the step's attempts, and records
+  # its result as a `:step_compensated` or `:compensation_failed` run event
+  # (`engine/FR-571`).
+  @spec compensate_as(Run.t(), Lagrange.Scope.t(), Step.t(), Stage.t()) :: :ok
+  def compensate_as(%Run{} = run, scope, %Step{} = step, %Stage{} = stage) do
+    # `step` came from `compensable/1`, so the run's flow is registered.
+    {:ok, module} = module(run)
+
+    compensate(
+      %{run: run, module: module, scope: scope, attempt: 1, item: nil, after_end: true},
+      step,
+      stage,
+      1
+    )
   end
 
   defp compensate(ctx, step, stage, attempt) do
@@ -792,7 +855,8 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   defp emit_event(ctx, kind, payload) do
     Engine.emit_run_event!(%{run_id: ctx.run.id, kind: kind, payload: payload},
-      authorize?: false
+      authorize?: false,
+      context: %{compensation_after_end: Map.get(ctx, :after_end, false)}
     )
 
     :ok
@@ -941,8 +1005,14 @@ defmodule Lagrange.Engine.Flow.Runner do
     now = Clock.now()
     started = (stage && stage.started_at) || now
     context = context(ctx, step, started)
-    deadline = deadline(step, stage, started)
 
+    case deadline(ctx, step, stage, context) do
+      {:ok, deadline} -> watch(ctx, step, stage, {started, now, context}, deadline)
+      {:error, reason} -> failed(ctx, step, {:error, reason})
+    end
+  end
+
+  defp watch(ctx, step, stage, {started, now, context}, deadline) do
     case condition(ctx, step, stage, context) do
       {:met, output, input} ->
         waited(ctx, step, started, now)
@@ -992,12 +1062,21 @@ defmodule Lagrange.Engine.Flow.Runner do
     )
   end
 
-  defp deadline(_step, %Stage{deadline_at: %DateTime{} = at}, _started), do: at
+  # The moment a wait or a job must end by: stored on its stage once it
+  # began, so a function deadline is asked once (`engine/FR-558`).
+  defp deadline(_ctx, _step, %Stage{deadline_at: %DateTime{} = at}, _context), do: {:ok, at}
 
-  defp deadline(%Step{deadline: ms}, _stage, started) when is_integer(ms),
-    do: DateTime.add(started, ms, :millisecond)
+  defp deadline(_ctx, %Step{deadline: ms}, _stage, context) when is_integer(ms),
+    do: {:ok, DateTime.add(context.started_at, ms, :millisecond)}
 
-  defp deadline(_step, _stage, _started), do: nil
+  defp deadline(ctx, %Step{deadline: {module, function}}, nil, context) do
+    case apply(module, function, [ctx.state, context]) do
+      %DateTime{} = at -> {:ok, at}
+      _not_a_moment -> {:error, {:deadline_not_a_moment, {module, function}}}
+    end
+  end
+
+  defp deadline(_ctx, _step, _stage, _context), do: {:ok, nil}
 
   defp condition(ctx, %Step{kind: :wait, until: {module, function}}, _stage, context) do
     if apply(module, function, [ctx.state, context]), do: {:met, %{}, nil}, else: :unmet
@@ -1159,11 +1238,18 @@ defmodule Lagrange.Engine.Flow.Runner do
         input: if(ctx.patch == %{}, do: %{}, else: %{"patch" => ctx.patch}),
         key: if(step.kind == :step, do: key(ctx, step)),
         outcome: :ok,
-        finished_at: Clock.now()
+        finished_at: Clock.now(),
+        actor_ref: RecordActor.reference(ctx.scope.actor, ctx.run.tenant_id),
+        action_ref: action_ref(step.executor)
       },
       attrs
     )
   end
+
+  defp action_ref({:action, resource, action}),
+    do: %{"resource" => inspect(resource), "action" => to_string(action)}
+
+  defp action_ref(_executor), do: nil
 
   defp key(ctx, step) do
     reads = Enum.map(step.inputs || [], &to_string/1)

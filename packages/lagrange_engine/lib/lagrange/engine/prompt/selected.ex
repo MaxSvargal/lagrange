@@ -9,6 +9,7 @@ defmodule Lagrange.Engine.Prompt.Selected do
   the profile named a version that could not be loaded: the launch runs on
   the shipped text, and the manifest records the version asked for and why.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Prompt.Versions.Loaded
 

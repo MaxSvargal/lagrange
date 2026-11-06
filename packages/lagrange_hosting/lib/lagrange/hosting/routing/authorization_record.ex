@@ -25,6 +25,7 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
   than `config :lagrange_hosting, Lagrange.Hosting.Routing, retention_days:`, 30 by default
   (`routing/FR-031`, `platform/FR-026`), across every tenant.
   """
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

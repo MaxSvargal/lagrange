@@ -3,6 +3,7 @@ defmodule LagrangeAdminWeb.CoreComponents do
   Core UI components (flash, button, input, table, list, icon), styled with
   Tailwind CSS and daisyUI.
   """
+  @moduledoc tier: :public
   use Phoenix.Component
 
   alias LagrangeAdminWeb.Format

@@ -12,15 +12,16 @@ defmodule Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail do
   It takes values, not a registry row;
   `Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker` reads the row.
   """
+  @moduledoc tier: :public
+  use Gettext, backend: Lagrange.Hosting.Gettext
+
   import Swoosh.Email
 
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.MailLayout
   alias Lagrange.Accounts.Notification.Channel
   alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Accounts.User
-
-  # The row the product's settings view draws for this subject.
-  @label "Environment stopped"
 
   @typedoc """
   The facts this mail is built from. `environment_name` and `project_name` may
@@ -51,35 +52,40 @@ defmodule Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail do
     environment = Mail.named(environment_name, sandbox_ref)
     url = Mail.project_notifications_url(project_ref)
 
-    locale = recipient.locale
+    locale = recipient.locale || Locale.default()
 
-    new()
-    |> from(Mail.from_address())
-    |> to(to_string(recipient.email))
-    |> subject(subject_line(locale, project))
-    |> html_body(body(locale, project, environment, sandbox_ref, url))
+    email =
+      Gettext.with_locale(Atom.to_string(locale), fn ->
+        new()
+        |> from(Mail.from_address())
+        |> to(to_string(recipient.email))
+        |> subject(subject_line(project))
+        |> html_body(body(locale, project, environment, sandbox_ref, url))
+      end)
+
+    email
     |> Mail.put_language(locale)
     |> Channel.deliver("environment stopped notification for sandbox #{sandbox_ref}")
   end
 
-  defp subject_line(:ru, project), do: "Окружение в #{project} остановлено"
-  defp subject_line(_en, project), do: "An environment stopped in #{project}"
+  defp subject_line(project),
+    do: dgettext("mail", "An environment stopped in %{project}", project: project)
 
-  defp body(:ru, project, environment, sandbox_ref, url) do
-    """
-    <p>Окружение <strong>#{MailLayout.escape(environment)}</strong> проекта
-    <strong>#{MailLayout.escape(project)}</strong> остановлено.</p>
-    <p>Окружение #{MailLayout.escape(sandbox_ref)}</p>
-    <p>Оно снова запустится, когда к нему обратятся.</p>
-    """ <> Mail.because(:ru, "Окружение остановлено", url)
+  defp body(locale, project, environment, sandbox_ref, url) do
+    dgettext(
+      "mail",
+      """
+      <p>The <strong>%{environment}</strong> environment of
+      <strong>%{project}</strong> has stopped.</p>
+      <p>Environment %{sandbox_ref}</p>
+      <p>It starts again the next time something asks for it.</p>
+      """,
+      environment: MailLayout.escape(environment),
+      project: MailLayout.escape(project),
+      sandbox_ref: MailLayout.escape(sandbox_ref)
+    ) <> Mail.because(locale, label(), url)
   end
 
-  defp body(_en, project, environment, sandbox_ref, url) do
-    """
-    <p>The <strong>#{MailLayout.escape(environment)}</strong> environment of
-    <strong>#{MailLayout.escape(project)}</strong> has stopped.</p>
-    <p>Environment #{MailLayout.escape(sandbox_ref)}</p>
-    <p>It starts again the next time something asks for it.</p>
-    """ <> Mail.because(:en, @label, url)
-  end
+  # The row the product's settings view draws for this subject.
+  defp label, do: dgettext("mail", "Environment stopped")
 end

@@ -22,6 +22,7 @@ defmodule LagrangeTestKit.TenantIsolation do
         )
       end
   """
+  @moduledoc tier: :public
 
   import ExUnit.Assertions, only: [flunk: 1]
 

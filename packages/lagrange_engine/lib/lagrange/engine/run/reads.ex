@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Run.Reads do
   @moduledoc """
   The run's reads, the indexes they scan, its aggregates and its calculation
-  (`agents/FR-542`).
+  (`engine/FR-435`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Fragment,
@@ -15,6 +15,9 @@ defmodule Lagrange.Engine.Run.Reads do
   postgres do
     custom_indexes do
       index([:tenant_id, :id], name: "engine_runs_tenant_id_id_index", concurrently: true)
+
+      # `engine/FR-557`: the runs of one subject, read by `Flow.runs_for/2`.
+      index([:tenant_id, :subject_resource, :subject_id], name: "engine_runs_subject_index")
 
       index([:thread_id],
         name: "engine_runs_one_active_per_thread",
@@ -225,6 +228,27 @@ defmodule Lagrange.Engine.Run.Reads do
     #
     # ⚠️ A third list on purpose: a run admitted and never started is in
     # neither `executing_states/0` nor `thread_slot_states/0`, and must go too.
+    # `id` breaks a tie inside one microsecond: a `uuid_v7` is time-ordered.
+    read :for_subject do
+      description("""
+      Every run admitted for one record, newest first (`engine/FR-557`).
+      """)
+
+      argument :subject_resource, :string do
+        allow_nil?(false)
+      end
+
+      argument :subject_id, :string do
+        allow_nil?(false)
+      end
+
+      filter(
+        expr(subject_resource == ^arg(:subject_resource) and subject_id == ^arg(:subject_id))
+      )
+
+      prepare(build(sort: [inserted_at: :desc, id: :desc]))
+    end
+
     read :children do
       description("The runs a flow run's `flow` steps started, oldest first.")
 

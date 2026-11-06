@@ -53,6 +53,22 @@ An Ash change, `Lagrange.Engine.Changes.ReplaceNul`, walks the listed map attrib
 
 `RunFeed.start/3` hands the subscription's catch-up events to `deliver/2` after the feed is replayed from history, the way `refollow/3` already does, so `handle_feed/2` sees every event past the history once. History events stay out of `handle_feed/2`: the host derives them in `tracked/1` from what was read. `Subscription.absorb/2` keeps dropping the live copies, which is now correct because the host already has them. Alternative: pass the moved run to `tracked/1`. Rejected: every host would still re-read, which is the step this removes.
 
+### D7. The run feed follows the chat studio (amended 2026-11-05)
+
+`split-the-core-from-the-agent-studio` moves the chat studio, run feed included (its placement table, row one), from `lagrange_web_kit` into Axonn's repository at its task 3.1. `LagrangeWeb.Shell.Live.RunFeed`, `TranscriptPane` and their tests leave together by `ops/moved.tsv`. This change follows the move instead of racing it:
+
+- Task 1.3 lands in Lagrange before split-the-core's task 3.1. The test `test/lagrange_web/shell/live/run_feed_catch_up_test.exs` then moves with `RunFeed` as a row of `ops/moved.tsv`, and `web-shell/FR-412` is one of the REMOVED deltas split-the-core's task 1.3 lists, since its only holding test leaves. Axonn's copy keeps the scenario ids in its test tags, so the behaviour stays graded in Axonn's tree.
+- If split-the-core's task 3.1 lands first, task 1.3 cannot be done in Lagrange: the file it edits is gone. It becomes a change in Axonn's tree on the moved module, and `web-shell/FR-412` leaves this change. This change's `contract.yaml` is read-only, so that exit is a Spec Change Request a person answers; the agent writes the SCR and does not edit the contract.
+- Either way, task 6.3 (Axonn drops its `tracked/1` re-read) waits for the catch-up to reach Axonn, through its pin in the first case and its own tree in the second.
+
+Alternative: move FR-412 out of this change now and specify it in Axonn's repository. Rejected: the defect is in Lagrange today, the fix is one call, and the move has not started; landing it first costs nothing and keeps one history for the file.
+
+### D8. Hosting parts follow the hosting decision point (amended 2026-11-05)
+
+Tasks 2.1, 2.2, 3.1 and 5.3 edit `lagrange_hosting` (`OutageNotice`, `StrandedSandboxes`, `Reconcile`, the unlisted-sandbox rule over `BrowserSandbox`). `split-the-core-from-the-agent-studio` D7 keeps `lagrange_hosting` in Lagrange until 2027-02-05 or Reelsberry's sandbox decision, whichever is first, and then either keeps it or moves it whole into Axonn's repository. A task of this change still open when the move is decided goes with the package: it is re-filed as a change in Axonn's tree, with the requirement ids it verifies, and a person drops it here. `lagrange_host` (`mix host.deploy`, tasks 4.x), `lagrange_observability` (2.1's attribute) and `lagrange_engine` (1.1, 1.2, 5.1) stay in Lagrange either way. The source rule of 5.3 checks hosting's call sites; if the package leaves, the rule goes with it.
+
+Decided 2026-11-05 (owner, 2026-11-05, on `split-the-core-from-the-agent-studio` D7): "develop in Lagrange". This change proceeds as written. If the decision point finds Reelsberry the only consumer, the package moves whole into Reelsberry's repository, and the open hosting tasks of this change are re-filed there in place of Axonn's.
+
 ### Enforcement
 
 FR-012 by the `resolves` attribute's `allow_nil?: false` at runtime and the alert source rule in precommit; FR-221 and FR-223 by `mix host.deploy` itself; FR-001 by the reconcile tests and the unlisted-sandbox source rule; FR-549 by the bulk source rule; FR-550 by the change on both actions and a stream_data property test; web-shell/FR-412 by a RunFeed test whose run writes between the read and the subscription.

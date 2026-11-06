@@ -20,7 +20,11 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowAsksTest do
     :telemetry.attach(
       id,
       [:lagrange, :test, :flow_body],
-      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
+      # Only this test's own bodies: another async test may run the same flow.
+      fn _event, _measure, meta, _ ->
+        if self() == test or test in (Process.get(:"$callers") || []),
+          do: send(test, {:hit, meta.step, meta.data})
+      end,
       nil
     )
 
@@ -144,7 +148,11 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowJobsTest do
     :telemetry.attach(
       id,
       [:lagrange, :test, :flow_body],
-      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
+      # Only this test's own bodies: another async test may run the same flow.
+      fn _event, _measure, meta, _ ->
+        if self() == test or test in (Process.get(:"$callers") || []),
+          do: send(test, {:hit, meta.step, meta.data})
+      end,
       nil
     )
 
@@ -243,7 +251,11 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowRollbackTest do
     :telemetry.attach(
       id,
       [:lagrange, :test, :flow_body],
-      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
+      # Only this test's own bodies: another async test may run the same flow.
+      fn _event, _measure, meta, _ ->
+        if self() == test or test in (Process.get(:"$callers") || []),
+          do: send(test, {:hit, meta.step, meta.data})
+      end,
       nil
     )
 
@@ -352,7 +364,11 @@ defmodule Lagrange.Promoted.LetFlowsAskRerunAndChoose.FlowVariantsTest do
     :telemetry.attach(
       id,
       [:lagrange, :test, :flow_body],
-      fn _event, _measure, meta, _ -> send(test, {:hit, meta.step, meta.data}) end,
+      # Only this test's own bodies: another async test may run the same flow.
+      fn _event, _measure, meta, _ ->
+        if self() == test or test in (Process.get(:"$callers") || []),
+          do: send(test, {:hit, meta.step, meta.data})
+      end,
       nil
     )
 

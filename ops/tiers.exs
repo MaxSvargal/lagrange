@@ -53,6 +53,12 @@ defmodule Ops.Tiers do
         lane: {:live, ["packages/lagrange_payments"]}
       ],
       [
+        tag: :benchmark,
+        runs_in: "`mix test.live` on request",
+        lane:
+          {:live, ["packages/gatehouse", "packages/lagrange_engine", "packages/lagrange_kernel"]}
+      ],
+      [
         tag: :gateway_wire,
         needs: "the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built",
         turned_on: "`LAGRANGE_GATEWAY_WIRE=1`",

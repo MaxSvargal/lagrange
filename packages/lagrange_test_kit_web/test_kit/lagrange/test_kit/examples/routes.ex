@@ -16,6 +16,7 @@ if Mix.env() == :test do
     `fixtures:` (a screen whose table a test creates). A signed-in visit is
     admitted when it answers 200 or redirects anywhere but `sign_in`.
     """
+    @moduledoc tier: :extension
 
     @param_reason "a path parameter names no record: no live view declares a @resource"
 

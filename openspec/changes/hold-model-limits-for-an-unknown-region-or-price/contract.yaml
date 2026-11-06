@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: model-access/FR-063/S1
+    test: test/lagrange/model_access/binding_jurisdiction_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-063/S2
+    test: test/lagrange/model_access/boot_check_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-063/S3
+    test: test/lagrange/model_access/resident_binding_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-070/S1
+    test: test/lagrange/model_access/unpriced_model_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-070/S2
+    test: test/lagrange/model_access/unpriced_model_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-070/S3
+    test: test/lagrange/engine/flow/unpriced_spend_test.exs
+    app: lagrange_model_access

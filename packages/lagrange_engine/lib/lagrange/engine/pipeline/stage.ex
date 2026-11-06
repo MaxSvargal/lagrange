@@ -7,6 +7,7 @@ defmodule Lagrange.Engine.Pipeline.Stage do
   list of these rows, so a role's behaviour is one row rather than index
   arithmetic plus per-role clauses that would have to agree.
   """
+  @moduledoc tier: :public
 
   @typedoc """
   Where a finished stage sends the run.

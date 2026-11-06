@@ -21,6 +21,7 @@ defmodule Lagrange.Engine.TerminalCause do
   `:sandbox_lost` has no producer today. Removing it would make its return a
   migration and erase the cause from runs that already ended that way.
   """
+  @moduledoc tier: :public
   use Lagrange.Engine.Vocabulary, read: :cause_values
 
   # The subset `Run`'s `:cancel` accepts, derived from the vocabulary by

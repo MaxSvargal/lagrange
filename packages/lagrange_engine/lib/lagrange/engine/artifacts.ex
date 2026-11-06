@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Artifacts do
   them, and names the ones a successor consumes (`engine/FR-401`,
   `agents/FR-439`).
   """
+  @moduledoc tier: :public
   require Logger
 
   alias Lagrange.Engine

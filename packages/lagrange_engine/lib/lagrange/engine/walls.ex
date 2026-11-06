@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Walls do
   ⚠️ Written as the platform (`authorize?: false`): the engine records by
   rule, with `run_id` from its own records, never from input.
   """
+  @moduledoc tier: :public
 
   require Ash.Query
   require Logger

@@ -12,13 +12,18 @@ if Code.ensure_loaded?(Igniter) do
 
     @doc """
     Applies each `{commit, step}` whose commit `to` holds and `from` does not,
-    as the framework `checkout` (default `deps/lagrange`) places them.
+    as the framework `checkout` (default `deps/lagrange`) places them. A step
+    written `{commit, step, covers: rows}` names the `api.snapshot` rows it
+    rewrites in a product (`platform/FR-100`, `platform/FR-101`).
     """
     @spec run(
             Igniter.t(),
             String.t(),
             String.t(),
-            [{String.t(), (Igniter.t() -> Igniter.t())}],
+            [
+              {String.t(), (Igniter.t() -> Igniter.t())}
+              | {String.t(), (Igniter.t() -> Igniter.t()), [covers: [String.t()]]}
+            ],
             Path.t() | nil
           ) ::
             Igniter.t()
@@ -26,7 +31,8 @@ if Code.ensure_loaded?(Igniter) do
       igniter = include_sources(igniter)
       checkout = checkout || "deps/lagrange"
 
-      for {commit, step} <- steps,
+      for entry <- steps,
+          {commit, step} = {elem(entry, 0), elem(entry, 1)},
           ancestor?(checkout, commit, from) != true,
           ancestor?(checkout, commit, to) != false,
           reduce: igniter do
@@ -41,6 +47,170 @@ if Code.ensure_loaded?(Igniter) do
         Enum.reduce(pairs, igniter, fn {old, new}, acc ->
           Igniter.Refactors.Rename.rename_module(acc, old, new)
         end)
+
+    # Rewrites every call of `module.function/arity` into `new_module.new_function`
+    # and adds one notice per rewritten call naming its file and line, and
+    # `answers`: what the new function answers that the old one did not, as the
+    # step states it (`platform/FR-141`). No call, no rewrite and no notice.
+    #
+    # Igniter's own `rename_function` renames nothing after an include-all, which
+    # is why this exists; reported upstream as
+    # https://github.com/ash-project/igniter/issues/416.
+    @doc false
+    @spec rename_call(
+            Igniter.t(),
+            {module(), atom(), arity()},
+            {module(), atom()},
+            String.t() | nil
+          ) :: Igniter.t()
+    def rename_call(
+          igniter,
+          {module, function, arity} = call,
+          {new_module, new_function},
+          answers \\ nil
+        ) do
+      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
+
+      retarget = fn zipper ->
+        case {call?.(zipper), zipper.node} do
+          {true, {{:., dot, [_module, ^function]}, meta, args}} ->
+            Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
+
+          _other ->
+            zipper
+        end
+      end
+
+      igniter = include_sources(igniter)
+      sites = call_sites(igniter, call)
+
+      igniter =
+        for path <- sites |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), reduce: igniter do
+          igniter ->
+            Igniter.update_elixir_file(igniter, path, &{:ok, Zipper.traverse(&1, retarget)})
+        end
+
+      retargeted =
+        "now calls #{inspect(new_module)}.#{new_function}/#{arity} in place of " <>
+          "#{inspect(module)}.#{function}/#{arity}"
+
+      for {path, line} <- sites, reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            Enum.join(["#{path}:#{line} #{retargeted}" | List.wrap(answers)], ": ")
+          )
+      end
+    end
+
+    # Adds one notice per call of `module.function/arity` in the product's Elixir
+    # sources, naming its file and line, the call, and `answer`: what the caller
+    # changes by hand. Rewrites nothing, and a product without such a call gets
+    # no notice.
+    @doc false
+    @spec notice_calls(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
+    def notice_calls(igniter, {module, function, arity} = call, answer) do
+      igniter = include_sources(igniter)
+
+      for {path, line} <- call_sites(igniter, call), reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}: #{answer}"
+          )
+      end
+    end
+
+    # Adds one notice per product module that declares `@behaviour behaviour`
+    # and defines `function/arity`, naming its file and the definition's line,
+    # and `answer`: what the implementation changes by hand. Rewrites nothing.
+    @doc false
+    @spec notice_callbacks(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
+    def notice_callbacks(igniter, {behaviour, function, arity}, answer) do
+      igniter = include_sources(igniter)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          quoted = Rewrite.Source.get(source, :quoted),
+          implements?(quoted, behaviour),
+          line <- definition_lines(quoted, function, arity),
+          reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{path}:#{line} implements #{inspect(behaviour)}.#{function}/#{arity}: #{answer}"
+          )
+      end
+    end
+
+    defp implements?(quoted, behaviour) do
+      quoted
+      |> Zipper.zip()
+      |> Zipper.find(fn
+        {:@, _, [{:behaviour, _, [name]}]} -> alias_parts(name) == Module.split(behaviour)
+        _ -> false
+      end)
+      |> Kernel.!=(nil)
+    end
+
+    defp alias_parts({:__aliases__, _, parts}) when is_list(parts),
+      do: Enum.map(parts, &to_string/1)
+
+    defp alias_parts(_), do: nil
+
+    defp definition_lines(quoted, function, arity) do
+      {_zipper, lines} =
+        quoted
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          case zipper.node do
+            {:def, meta, [head | _]} ->
+              if defines?(head, function, arity),
+                do: {zipper, [Keyword.get(meta, :line) | lines]},
+                else: {zipper, lines}
+
+            _ ->
+              {zipper, lines}
+          end
+        end)
+
+      lines |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp defines?({:when, _, [head | _]}, function, arity), do: defines?(head, function, arity)
+
+    defp defines?({function, _, args}, function, arity) when is_list(args),
+      do: length(args) == arity
+
+    defp defines?(_head, _function, _arity), do: false
+
+    defp call_sites(igniter, {module, function, arity}) do
+      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          line <- call_lines(source, call?),
+          uniq: true do
+        {path, line}
+      end
+      |> Enum.sort()
+    end
+
+    defp call_lines(source, call?) do
+      {_zipper, lines} =
+        source
+        |> Rewrite.Source.get(:quoted)
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          if call?.(zipper), do: {zipper, [line(zipper.node) | lines]}, else: {zipper, lines}
+        end)
+
+      lines
+    end
+
+    defp line({_form, meta, _args}), do: Keyword.get(meta, :line)
 
     @host_variables ~w(ROOT RELEASE PRODUCT_ENV ASSET_APPS DEPLOY_MARKER KEEP_RELEASES KEEP_STAGED
                        SLOT_ENV HEALTH_WINDOW EDGE_SETTLE EDGE_ASK SYSTEMCTL JOURNALCTL SLOT_HEALTH
@@ -282,6 +452,81 @@ if Code.ensure_loaded?(Igniter) do
     @spec gate_restated_deps(Igniter.t()) :: Igniter.t()
     def gate_restated_deps(igniter),
       do: gate(igniter, ~s|{:"restated deps", LagrangeGen.RestatedDeps.Check}|)
+
+    @removed %{
+      lagrange_platform: ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_resource)a
+    }
+
+    # Replaces each dependency on a removed compatibility package in `mix.exs` and
+    # `apps/*/mix.exs` with the packages it re-exported that the file does not list,
+    # each a copy of the removed line under its own name (`platform/FR-125`).
+    @doc false
+    @spec replace_removed_packages(Igniter.t()) :: Igniter.t()
+    def replace_removed_packages(igniter) do
+      for path <- mix_files(igniter), reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            listed = listed_deps(Zipper.node(zipper))
+            {:ok, Zipper.traverse(zipper, &replace_dep(&1, listed))}
+          end)
+      end
+    end
+
+    defp mix_files(igniter) do
+      paths =
+        if igniter.assigns[:test_mode?],
+          do: Map.keys(igniter.assigns[:test_files]),
+          else: Path.wildcard("mix.exs") ++ Path.wildcard(Path.join(["apps", "*", "mix.exs"]))
+
+      paths |> Enum.filter(&(&1 =~ ~r{^(apps/[^/]+/)?mix\.exs$})) |> Enum.sort()
+    end
+
+    defp listed_deps(ast) do
+      {_ast, listed} = Macro.prewalk(ast, [], &{&1, [dep_name(&1) | &2]})
+      listed
+    end
+
+    defp replace_dep(zipper, listed) do
+      node = Zipper.node(zipper)
+
+      case Map.fetch(@removed, dep_name(node)) do
+        {:ok, packages} ->
+          copies = for package <- packages, package not in listed, do: rename_dep(node, package)
+          place_copies(zipper, copies)
+
+        :error ->
+          zipper
+      end
+    end
+
+    defp place_copies(zipper, []), do: Zipper.remove(zipper)
+
+    defp place_copies(zipper, [first | rest]),
+      do:
+        rest
+        |> Enum.reverse()
+        |> Enum.reduce(Zipper.replace(zipper, first), &Zipper.insert_right(&2, &1))
+
+    defp rename_dep(node, package) do
+      old = dep_name(node)
+
+      Macro.prewalk(node, fn
+        ^old ->
+          package
+
+        text when is_binary(text) ->
+          String.replace(text, Atom.to_string(old), Atom.to_string(package))
+
+        other ->
+          other
+      end)
+    end
+
+    defp dep_name({:__block__, _meta, [{{:__block__, _, [name]}, _opts}]}) when is_atom(name),
+      do: name
+
+    defp dep_name({:{}, _meta, [{:__block__, _, [name]} | _]}) when is_atom(name), do: name
+    defp dep_name(_node), do: nil
 
     @doc """
     Adds the encapsulated-libraries check to the product's `mix precommit`

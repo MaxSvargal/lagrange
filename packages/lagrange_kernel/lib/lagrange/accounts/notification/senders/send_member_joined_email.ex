@@ -12,16 +12,15 @@ defmodule Lagrange.Accounts.Notification.Senders.SendMemberJoinedEmail do
   `Mail.organization_notifications_url/0`.
   """
   @moduledoc tier: :internal
+  use Gettext, backend: Lagrange.Accounts.Gettext
+
   import Swoosh.Email
 
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.MailLayout
   alias Lagrange.Accounts.Notification.Channel
   alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Accounts.User
-
-  # The row the studio's organization settings draw for this
-  # subject, in the organization catalogue's wording.
-  @label "Someone joins"
 
   @typedoc """
   The facts this mail is built from: the organization, and the address that
@@ -42,13 +41,18 @@ defmodule Lagrange.Accounts.Notification.Senders.SendMemberJoinedEmail do
     organization = Mail.organization_name(tenant_id)
     url = Mail.organization_notifications_url()
 
-    locale = recipient.locale
+    locale = recipient.locale || Locale.default()
 
-    new()
-    |> from(Mail.from_address())
-    |> to(to_string(recipient.email))
-    |> subject(subject(locale, organization, member_email))
-    |> html_body(body(locale, organization, member_email, url))
+    email =
+      Gettext.with_locale(Atom.to_string(locale), fn ->
+        new()
+        |> from(Mail.from_address())
+        |> to(to_string(recipient.email))
+        |> subject(subject_line(organization, member_email))
+        |> html_body(body(locale, organization, member_email, url))
+      end)
+
+    email
     |> Mail.put_language(locale)
     |> Channel.deliver("member joined notification for #{member_email}",
       recipient: %{
@@ -60,22 +64,26 @@ defmodule Lagrange.Accounts.Notification.Senders.SendMemberJoinedEmail do
     )
   end
 
-  defp subject(:ru, organization, member_email),
-    do: "#{member_email} присоединяется к #{organization}"
+  defp subject_line(organization, member_email),
+    do:
+      dgettext("mail", "%{member} joined %{organization}",
+        member: member_email,
+        organization: organization
+      )
 
-  defp subject(_en, organization, member_email), do: "#{member_email} joined #{organization}"
-
-  defp body(:ru, organization, member_email, url) do
-    """
-    <p><strong>#{MailLayout.escape(member_email)}</strong> принимает приглашение и теперь состоит
-    в <strong>#{MailLayout.escape(organization)}</strong>.</p>
-    """ <> Mail.because(:ru, "Кто-то присоединяется", url)
+  defp body(locale, organization, member_email, url) do
+    dgettext(
+      "mail",
+      """
+      <p><strong>%{member}</strong> accepted an invitation and is now a
+      member of <strong>%{organization}</strong>.</p>
+      """,
+      member: MailLayout.escape(member_email),
+      organization: MailLayout.escape(organization)
+    ) <> Mail.because(locale, label(), url)
   end
 
-  defp body(_en, organization, member_email, url) do
-    """
-    <p><strong>#{MailLayout.escape(member_email)}</strong> accepted an invitation and is now a
-    member of <strong>#{MailLayout.escape(organization)}</strong>.</p>
-    """ <> Mail.because(:en, @label, url)
-  end
+  # The row the studio's organization settings draw for this
+  # subject, in the organization catalogue's wording.
+  defp label, do: dgettext("mail", "Someone joins")
 end

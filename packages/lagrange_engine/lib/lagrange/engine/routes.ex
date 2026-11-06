@@ -7,6 +7,7 @@ defmodule Lagrange.Engine.Routes do
   refuses a pipeline's table at compile time when a route starts outside
   that pipeline.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Routes.Check
 

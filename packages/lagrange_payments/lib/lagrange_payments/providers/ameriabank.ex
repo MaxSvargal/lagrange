@@ -22,6 +22,7 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   `:app_name` opens the description the bank shows the buyer when it is
   printable ASCII; the bank shows other text as question marks.
   """
+  @moduledoc tier: :public
 
   @behaviour LagrangePayments.Provider
 

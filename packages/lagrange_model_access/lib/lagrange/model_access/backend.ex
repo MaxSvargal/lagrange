@@ -5,8 +5,10 @@ defmodule Lagrange.ModelAccess.Backend do
 
   Two agent kinds run an invocation: `:delegated_cli`, where the harness
   runs the tool loop, and `:api`, where the platform runs it over the
-  provider's messages API. The application gateway and image generation are
-  rows of the same table: each makes one generation call with no loop.
+  provider's messages API. `:openai_compatible` is the same platform loop on
+  the OpenAI-compatible adapter (`model-access/FR-065`), recorded as `:api`.
+  The application gateway and image generation are rows of the same table:
+  each makes one generation call with no loop.
 
   Each row states where its loop runs (`loop/1`): `:harness`, `:platform`
   or `:none`. Each names the backend its consumption records carry
@@ -17,6 +19,7 @@ defmodule Lagrange.ModelAccess.Backend do
   `unavailable/3` return an `Availability`, a provider's mid-run refusal a
   `Refusal`.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Provenance
@@ -69,7 +72,7 @@ defmodule Lagrange.ModelAccess.Backend do
   @type kind :: :delegated_cli | :api
 
   @typedoc "A row of the guarantee table: an agent kind or a single-call way out."
-  @type row :: kind() | :app_gateway | :image_generation
+  @type row :: kind() | :openai_compatible | :app_gateway | :image_generation
 
   @typedoc "Where a row's loop runs."
   @type loop :: :harness | :platform | :none
@@ -93,11 +96,12 @@ defmodule Lagrange.ModelAccess.Backend do
   @rows %{
     delegated_cli: %{loop: :harness, recorded_as: :delegated_cli, provider: :anthropic},
     api: %{loop: :platform, recorded_as: :api, provider: :anthropic},
+    openai_compatible: %{loop: :platform, recorded_as: :api, provider: :openai_compatible},
     app_gateway: %{loop: :none, recorded_as: :api, provider: :anthropic},
     image_generation: %{loop: :none, recorded_as: :platform_tool, provider: :gemini}
   }
 
-  @row_names [:delegated_cli, :api, :app_gateway, :image_generation]
+  @row_names [:delegated_cli, :api, :openai_compatible, :app_gateway, :image_generation]
 
   # The four rows below `:provided` on `:delegated_cli` (per_call_tracing,
   # consumption_measurement, cost_basis, prompt_version) are what its opaque
@@ -109,6 +113,8 @@ defmodule Lagrange.ModelAccess.Backend do
          "non-negotiable (FR-004): the harness executes work within a run, " <>
            "it never owns the run"},
       api: {:provided, "the platform's loop executes work within a run and never owns the run"},
+      openai_compatible:
+        {:provided, "the platform's loop executes work within a run and never owns the run"},
       app_gateway: {:provided, "one call within an application's request; it owns no run"},
       image_generation:
         {:provided, "one call the platform makes within a run or a request; it owns no run"}
@@ -119,6 +125,7 @@ defmodule Lagrange.ModelAccess.Backend do
          "the harness runs an opaque loop; individual model calls are not observable, " <>
            "so 010-FR-003 is recorded as unmet rather than assumed (FR-014)"},
       api: {:provided, "the platform makes every model call and records each (FR-050)"},
+      openai_compatible: {:provided, "the platform makes every model call and records each"},
       app_gateway: {:provided, "each call is one request and one record"},
       image_generation: {:provided, "each generation is one request and one record"}
     },
@@ -126,6 +133,8 @@ defmodule Lagrange.ModelAccess.Backend do
       delegated_cli:
         {:self_reported, "the harness reports its own totals; the platform did not observe them"},
       api: {:provided, "read from the provider's usage report on each call the platform made"},
+      openai_compatible:
+        {:provided, "read from the endpoint's `prompt_tokens` and `completion_tokens`"},
       app_gateway:
         {:self_reported, "the provider's usage figures as the gateway reads them from the stream"},
       image_generation: {:provided, "the provider's token counts on the reply the platform read"}
@@ -134,6 +143,8 @@ defmodule Lagrange.ModelAccess.Backend do
       delegated_cli:
         {:self_reported, "`total_cost_usd` is the harness's own client-side estimate"},
       api: {:provided, "priced by the platform from the catalog's per-token prices"},
+      openai_compatible:
+        {:not_provided, "the catalog does not price the adapter's model; tokens are recorded"},
       app_gateway:
         {:not_provided, "tokens are recorded against the application's cap, not priced"},
       image_generation:
@@ -142,6 +153,7 @@ defmodule Lagrange.ModelAccess.Backend do
     model_identity: %{
       delegated_cli: {:provided, "carried by the `system/init` and `result` events"},
       api: {:provided, "the platform names the model on every request"},
+      openai_compatible: {:provided, "the deployment names the model the endpoint serves"},
       app_gateway: {:provided, "the gateway names the model from its menu"},
       image_generation: {:provided, "the image model is named on every request"}
     },
@@ -149,18 +161,23 @@ defmodule Lagrange.ModelAccess.Backend do
       delegated_cli:
         {:not_provided, "not applicable -- the harness owns its own prompts (FR-014)"},
       api: {:provided, "the platform sends the system prompt and records its digest"},
+      openai_compatible:
+        {:provided, "the platform sends the system prompt and records its digest"},
       app_gateway: {:not_provided, "the application owns its prompts"},
       image_generation: {:not_provided, "the caller's prompt is sent as written"}
     },
     cancellation: %{
       delegated_cli: {:provided, "SIGTERM then tree teardown; exit 143 is a cancellation"},
       api: {:provided, "the loop stops between calls and kills a running tool's process"},
+      openai_compatible: {:provided, "the loop stops between calls"},
       app_gateway: {:not_provided, "a call runs to the provider's last event"},
       image_generation: {:not_provided, "a generation runs to the provider's reply"}
     },
     cost_cap: %{
       delegated_cli: {:provided, "platform-enforced, and also bounded upstream by a budget flag"},
       api: {:provided, "platform-enforced: the loop stops when the run's budget is spent"},
+      openai_compatible:
+        {:not_provided, "an unpriced call spends nothing a run's budget can count"},
       app_gateway: {:provided, "the application's monthly cap is held before the call"},
       image_generation: {:not_provided, "nothing caps one generation's cost before it is made"}
     }

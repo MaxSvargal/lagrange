@@ -6,6 +6,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
     is reported. The Lagrange packages are `RestatedDeps.framework/2` over the
     resolved dependencies, the ones that hold an `api.snapshot` (`platform/FR-131`).
     """
+    @moduledoc tier: :public
     @behaviour Gatehouse.Check
 
     alias LagrangeGen.RestatedDeps

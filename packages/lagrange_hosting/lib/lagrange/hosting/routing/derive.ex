@@ -22,6 +22,7 @@ defmodule Lagrange.Hosting.Routing.Derive do
   `*.localhost`, which browsers resolve to loopback without DNS and for which
   no publicly trusted certificate can be issued.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
 

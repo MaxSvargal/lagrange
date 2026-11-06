@@ -104,14 +104,15 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`)",
+          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,
           needs: [@compile_step],
           after: ["package_surface"],
           fix:
-            {:edit, "the product printed above: file its fix with the Lagrange commit it names"}
+            {:edit,
+             "the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first"}
         )
       ]
   end
@@ -143,6 +144,11 @@ defmodule Ops.Gates do
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
+      ),
+      spec_check("proposed contract", Gatehouse.OpenSpec.ProposedContract,
+        fix:
+          {:edit,
+           "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
       ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
@@ -207,8 +213,44 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "`.gitattributes`: give each file printed above the `merge=bookkeeping` attribute"}
+      ),
+      spec_check("bookkeeping.debt", Gatehouse.Bookkeeping.Debt,
+        fix:
+          {:edit,
+           "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
       )
     ]
+  end
+
+  # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
+  # the globs of `Ops.DocLinks`.
+  defp doc_links do
+    %{
+      Gatehouse.Steps.step(:doc_links)
+      | check: Ops.DocLinks,
+        run: fn argv -> Gatehouse.DocLinks.run(@root, argv, globs: Ops.DocLinks.globs()) end
+    }
+  end
+
+  # Reports, not blocks, while names an open change will ship (and the
+  # principles template's patch) remain: blocking waits on
+  # make-the-principles-template-product-neutral task 1.2.
+  defp prompt_names do
+    %{
+      Gatehouse.Steps.step(:prompt_names)
+      | checks:
+          "every mix task and path a shipped prompt names exists (report) (`platform/FR-213`)",
+        run: fn _argv ->
+          case Gatehouse.Gates.run_check(Gatehouse.PromptNames, @root) do
+            {:ok, ""} ->
+              Mix.shell().info("prompt_names: clean")
+
+            {_, text} ->
+              Mix.shell().info([:yellow, "prompt_names: reported\n", text])
+              {:warned, text}
+          end
+        end
+    }
   end
 
   defp spec_check(name, check, fix: fix) do
@@ -240,7 +282,7 @@ defmodule Ops.Gates do
       ),
       step(
         "packages compile alone",
-        "kernel packages compile alone, and the starter product installs, boots and runs (`agents/FR-440`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
+        "kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
         run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
@@ -270,6 +312,11 @@ defmodule Ops.Gates do
             "**/*.sh"
           ]
       },
+      Gatehouse.Steps.step(:text),
+      Gatehouse.Steps.step(:readonly),
+      prompt_names(),
+      doc_links(),
+      Gatehouse.OpenSpec.TaskLedger.step(),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
@@ -384,6 +431,32 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv"}
+      ),
+      step(
+        "signal_listeners",
+        "no inline signal listener runs in the commit of an emitter in another domain (`platform/FR-122`)",
+        command: "lagrange.signals --check",
+        paths: [
+          "packages/*/lib/**/*.ex",
+          "mix.lock",
+          "ops/baselines/signal_listeners.tsv"
+        ],
+        needs: [@compile_step],
+        run: task("lagrange.signals", ["--check"]),
+        fix:
+          {:edit,
+           "each listener above: deliver it with AshOban.Signals, or make the operation a Reactor"}
+      ),
+      step(
+        "pubsub_check",
+        "no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`)",
+        command: "pubsub.check packages/*/lib",
+        paths: ["packages/*/lib/**/*.ex", "ops/baselines/pubsub_check.tsv"],
+        needs: [@compile_step],
+        run: task("pubsub.check", ["packages/*/lib"]),
+        fix:
+          {:edit,
+           "each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals"}
       ),
       step("described_actions", "every public action of a package resource has a `description`",
         paths: [

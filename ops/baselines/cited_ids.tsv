@@ -1,25 +1,10 @@
 # Requirement ids cited outside openspec/ that no spec holds, per namespace (testing/FR-298).
 # `mix openspec.check` fails a rise; `mix gatehouse.openspec.cited --write` rewrites the rows.
-agents	704
-agents-runs	3
+agents	692
 api	8
 assets	7
-cap	1
-deployment	43
-design	20
-ghost	1
-kernel	3
-nbilling	2
-nrouting	4
-nshop	1
-orders	5
-platform	2
-routing	107
+deployment	42
+design	15
+routing	18
 sandbox	119
-shop	9
-studio	96
-studio-design	1
-tbilling	3
-testing	3
-verification	3
-x	22
+studio	47

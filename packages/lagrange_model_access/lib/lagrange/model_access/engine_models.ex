@@ -3,6 +3,7 @@ defmodule Lagrange.ModelAccess.EngineModels do
   `Lagrange.Engine.Models` over the model catalogue, the environment's pins and
   the published tier bindings and plan caps (`engine/FR-441`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Engine.Models
 
   alias Lagrange.ModelAccess.Bounds
@@ -49,6 +50,12 @@ defmodule Lagrange.ModelAccess.EngineModels do
 
   @impl true
   def builtin_tools, do: Catalog.builtin_tools()
+
+  @impl true
+  def residency, do: Lagrange.ModelAccess.Config.residency()
+
+  @impl true
+  def candidates(binding), do: Catalog.candidates(binding)
 
   @impl true
   def max_tokens_per_turn(tier), do: Catalog.max_tokens_per_turn(tier)

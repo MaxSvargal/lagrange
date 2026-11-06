@@ -11,6 +11,7 @@ defmodule Lagrange.Engine.Digest do
   two equal values always digest equally whatever built them. Atom keys and
   string keys of the same name digest alike, because JSON has only strings.
   """
+  @moduledoc tier: :public
 
   @doc "The canonical digest of any JSON-encodable term."
   @spec canonical(term()) :: String.t()

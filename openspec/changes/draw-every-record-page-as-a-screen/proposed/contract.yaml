@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-430/S1
+    test: test/lagrange_web/screen_tenant_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-430/S2
+    test: test/lagrange_web/screen_tenant_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-419/S1
+    test: test/mix/tasks/gen_entity_screen_test.exs
+    app: lagrange_gen
+  - id: admin-console/FR-062/S1
+    test: test/lagrange_admin_web/live_resource_screen_test.exs
+    app: lagrange_admin_kit
+  - id: admin-console/FR-062/S2
+    test: test/lagrange_admin_web/live_resource_screen_test.exs
+    app: lagrange_admin_kit

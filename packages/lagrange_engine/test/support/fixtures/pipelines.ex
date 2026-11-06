@@ -11,6 +11,8 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.ReusePipeline,
       Lagrange.Engine.Test.AskPipeline,
       Lagrange.Engine.Test.ToolFivePipeline,
+      Lagrange.Engine.Test.IdentityFlows.Undeclared,
+      Lagrange.Engine.Test.IdentityFlows.Declared,
       Lagrange.Engine.Test.Flows.Fanout,
       Lagrange.Engine.Test.Flows.Saga,
       Lagrange.Engine.Test.Flows.StuckSaga,
@@ -22,12 +24,16 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.Flows.PlainFive,
       Lagrange.Engine.Test.Flows.Act,
       Lagrange.Engine.Test.Flows.Branches,
+      Lagrange.Engine.Test.SettingsFlows.Approval,
       Lagrange.Engine.Test.Flows.Child,
       Lagrange.Engine.Test.Flows.Parent,
       Lagrange.Engine.Test.Flows.DetachedParent,
       Lagrange.Engine.Test.Flows.Drifting,
       Lagrange.Engine.Test.Flows.Observed,
       Lagrange.Engine.Test.Flows.Queued,
+      Lagrange.Engine.Test.ActorFlows.Approve,
+      Lagrange.Engine.Test.ActorFlows.Notes,
+      Lagrange.Engine.Test.ActorFlows.Order,
       Lagrange.Engine.Test.Flows.Versions.V1,
       Lagrange.Engine.Test.AskFlows.Scripts,
       Lagrange.Engine.Test.AskFlows.Write,
@@ -35,7 +41,11 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.AskFlows.Variants,
       Lagrange.Engine.Test.AskFlows.Jobs,
       Lagrange.Engine.Test.StartFlows.Reel,
-      Lagrange.Engine.Test.StartFlows.Clip
+      Lagrange.Engine.Test.StartFlows.Clip,
+      Lagrange.Engine.Test.DeadlineFlows.MonthClose,
+      Lagrange.Engine.Test.DeadlineFlows.NoMoment,
+      Lagrange.Engine.Test.BoundFlows.Park,
+      Lagrange.Engine.Test.BoundFlows.Fail
     ],
     retired: []
 end

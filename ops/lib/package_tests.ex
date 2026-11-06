@@ -13,7 +13,6 @@ defmodule Ops.PackageTests do
     "packages/lagrange_kernel",
     "packages/lagrange_billing",
     "packages/lagrange_storage",
-    "packages/lagrange_platform",
     "packages/lagrange_model_access"
   ]
   @checks [:app_refs, :vocabulary | SuiteChecks.checks()]

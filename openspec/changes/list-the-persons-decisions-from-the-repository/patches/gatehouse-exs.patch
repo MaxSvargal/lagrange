@@ -1,0 +1,44 @@
+Recommended: apply as one edit by the person, in the commit that deletes the Russian catalogues (ship-russian-translations-as-a-locale-package task 3.1): the read-only list of let-an-agent-rewrite-a-test-under-review D4, which holds the `.gatehouse.exs` entry of keep-repository-text-in-english task 4.2 once, the `tick_requires:` of its D5, and the two Russian `text: [allow:]` entries removed.
+Closes: let-an-agent-rewrite-a-test-under-review 2.2, keep-repository-text-in-english 4.2, the settings part of ship-russian-translations-as-a-locale-package 3.1.
+Not in it: validate-the-platforms-prompts 2.5. Lagrange's precommit steps are listed in `Ops.Gates` (`ops/lib/gates.ex`), not in this file, and `mix gatehouse.prompt_names` does not exist yet (task 2.1); see that change's SCR-001.
+Covers: openspec/changes/let-an-agent-rewrite-a-test-under-review/tasks.md#2.2
+Covers: openspec/changes/keep-repository-text-in-english/tasks.md#4.2
+
+--- a/.gatehouse.exs
++++ b/.gatehouse.exs
+@@ -1,6 +1,15 @@
+ [
+   gates: Ops.Gates,
+   planner: Ops.DiffScope,
++  # Paths an agent does not edit (verification/FR-1003, verification/FR-1045).
++  readonly: [
++    ".gatehouse.exs",
++    ".githooks/**",
++    "packages/gatehouse_openspec/priv/openspec/principles.md",
++    "openspec/specs/**",
++    "openspec/config.yaml",
++    "openspec/changes/*/contract.yaml"
++  ],
+   table: "docs/agents/gates.md",
+   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
+   docs: [
+@@ -141,10 +150,6 @@
+   text: [
+     cyrillic: :forbid,
+     allow: [
+-      {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
+-       "Russian translations; move out by ship-russian-translations-as-a-locale-package"},
+-      {"packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md",
+-       "Russian example phrases; move into translation data by ship-russian-translations-as-a-locale-package"},
+       {"openspec/specs/{agents,assets}/spec.md",
+        "read-only to agents; a person translates them by keep-repository-text-in-english task 4.1"},
+       {"openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md",
+@@ -220,6 +225,7 @@
+     lock: "openspec/specs/obligations.lock",
+     refs: "ops/baselines/spec_refs.baseline",
+     cited: "ops/baselines/cited_ids.tsv",
+-    proposed_contract: "proposed/contract.yaml"
++    proposed_contract: "proposed/contract.yaml",
++    tick_requires: ["Fault-injection:", "Caught-by:"]
+   ]
+ ]
