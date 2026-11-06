@@ -55,8 +55,7 @@ defmodule Gatehouse.Tests.Store do
     :ok
   end
 
-  # Whether any part of the test file at `path` failed in its last run.
-  @doc false
+  @doc "Whether any part of the test file at `path` failed in its last run."
   def failed?(store, path),
     do: Enum.any?(~w(plain global), &passed?(failed_dir(store), failure(path, &1)))
 

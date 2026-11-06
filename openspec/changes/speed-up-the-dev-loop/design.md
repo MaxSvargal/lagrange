@@ -189,6 +189,8 @@ The change is `Gatehouse.ChangedFiles.list/1` against the merge base of `HEAD` a
 
 Lanes are built per rank and started in rank order, longest first within a rank. A gate tier lane splits into one lane per rank it holds, so a Molecule scenario that failed last time takes the first turn. Tier lanes start after every plain lane of a lower rank. The Docker tiers keep their place behind the plain lanes when nothing ranks them early.
 
+As built, each selection writes its ranks into its run file, so the runner orders a gate tier lane from the run file alone and no table changes. Lanes ask for their slots in list order. The lanes one base lane splits into by rank share its directory, partition and arguments, and each starts only after the one before it has finished: two `mix test` runs on one test database, each with its machine-global files, would collide. The cost is one more `mix test` start per extra rank in a directory.
+
 Before a tier's first lane, its `preflight:` in `ops/tiers.exs` runs. It lists mix commands and test globs that need no container.
 
 | Tier | `preflight:` |
