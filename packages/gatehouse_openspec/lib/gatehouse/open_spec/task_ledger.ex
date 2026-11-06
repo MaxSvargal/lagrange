@@ -10,13 +10,15 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A finding is a task the base holds and the working tree lost, a task
   whose line changed, or a task the diff ticks without a note starting
   with each line `openspec: [tick_requires: [...]]` names. Notes may grow
-  freely. A change moved under `changes/archive/` is read at its new path.
-  An agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
+  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`).
+  A change moved under `changes/archive/` is read at its new path. An
+  agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
   On the base it ends `skipped`.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.{Actor, Base, Config}
+  alias Gatehouse.OpenSpec.Scr
 
   @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
@@ -50,9 +52,11 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base) do
       setting = fn key -> Keyword.get_lazy(opts, key, fn -> setting(root, key) end) end
+      actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
       prefix = Path.split(setting.(:openspec_root)) ++ ["changes"]
-      findings = findings(root, base, changes, prefix, setting.(:tick_requires))
-      Actor.outcome("task_ledger", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
+      sanctioned = Scr.sanctioned(root, base, Path.join(prefix), actor)
+      findings = findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
+      Actor.outcome("task_ledger", findings, actor)
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
@@ -62,7 +66,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
   defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
 
-  defp findings(root, base, changes, prefix, requires) do
+  defp findings(root, base, changes, prefix, rules) do
     placed =
       for {kind, path} <- changes,
           place = place(path, prefix),
@@ -72,7 +76,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     archived = for {:added, path, {:archived, dir}} <- placed, do: {dir, path}
 
     for {kind, path, {:live, name}} <- placed,
-        finding <- judge(root, base, {kind, path, name}, archived, requires),
+        finding <- judge(root, base, {kind, path, name}, archived, rules),
         do: finding
   end
 
@@ -84,7 +88,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end
   end
 
-  defp judge(root, base, {kind, path, name}, archived, requires) do
+  defp judge(root, base, {kind, path, name}, archived, {requires, sanctioned}) do
     held =
       case Base.show(root, base, path) do
         {:ok, text} -> parse(text)
@@ -97,6 +101,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     kept =
       for task <- held,
+          not rewrite_sanctioned?(task, Map.get(found, task.key), path, sanctioned),
           message <- kept(task, Map.get(found, task.key), name, base),
           do: "#{path}: #{message}"
 
@@ -173,6 +178,12 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   end
 
   defp current(root, _kind, path, _name, _archived), do: File.read!(Path.join(root, path))
+
+  # Only a changed text: a lost task stays a finding whatever covers it.
+  defp rewrite_sanctioned?(_task, nil, _path, _sanctioned), do: false
+
+  defp rewrite_sanctioned?(task, _now, path, sanctioned),
+    do: MapSet.member?(sanctioned, "#{path}##{task.key}")
 
   defp kept(task, nil, name, base),
     do: ["change #{name} lost task #{label(task)} since #{base}"]
