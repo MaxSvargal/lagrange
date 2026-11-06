@@ -7,8 +7,9 @@
   a rule paragraph (`verification/FR-048`).
 - `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
   `fix/1` gives a key's `fix:` line, or one naming the missing row,
-  `lines/1` the lines of several keys once each, `keys/0` every key
-  (`verification/FR-1102`). The table gains the rows of `mix
+  `lines/1` the lines of several keys once each, `keys/0` every key,
+  `friction/1` a key's friction ledger row (`verification/FR-1102`,
+  `verification/FR-1106`). The table gains the rows of `mix
   gatehouse.openspec.approve`, `status` and `ids`.
 - The shipped hooks gain `pre-commit` (`verification/FR-1101`): it runs
   `mix format` once over the staged Elixir source files whose working
