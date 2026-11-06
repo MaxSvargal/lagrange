@@ -4,7 +4,7 @@
 # a path already rewritten matches nothing. Run from the repository root.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/../../.." && pwd)
+root=$(cd "$(dirname "$0")/../../../.." && pwd)
 cd "$root"
 change=openspec/changes/take-test-code-out-of-lib
 packages=(lagrange_engine lagrange_test_kit_web lagrange_kernel lagrange_hosting lagrange_resource lagrange_storage)
