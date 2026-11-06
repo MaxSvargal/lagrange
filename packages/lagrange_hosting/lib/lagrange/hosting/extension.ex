@@ -95,17 +95,17 @@ defmodule Lagrange.Hosting.Extension do
       {:ex_sandbox, :beam,
        [
          exec_path: [
-           type: :list,
+           type: {:list, :string},
            variable: "LAGRANGE_SANDBOX_TOOLCHAIN",
            parse: &SandboxSettings.exec_path/1
          ],
          extra_ro_binds: [
-           type: :list,
+           type: {:or, [{:list, :string}, nil]},
            variable: "LAGRANGE_SANDBOX_MECHANISMS",
            parse: &SandboxSettings.extra_ro_binds/1
          ],
          exec_env: [
-           type: :list,
+           type: {:or, [{:list, {:tuple, [:string, :string]}}, nil]},
            variable: "LAGRANGE_SANDBOX_MECHANISMS",
            parse: &SandboxSettings.exec_env/1
          ]
