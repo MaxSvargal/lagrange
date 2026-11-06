@@ -154,6 +154,8 @@ Considered: keying per scenario in a new store. Rejected, because one Molecule f
 
 `Gatehouse.Tests.Recorder.attach/0` calls it before it attaches. Every suite calls `attach/0`, the kit for products and the four helpers since `testing/FR-1040`, whose green-lane check is then the enforcement mechanism for the hold too. The gate runner calls it before each step of a gate that is not itself heavy, so a `mix precommit` stops between steps. `GATEHOUSE_HEAVY_YIELD=0` skips the wait.
 
+A suite that has started runs to its end: after its wait, `attach/0` sets `GATEHOUSE_HEAVY_YIELD=0` in its own process, so a gate a test runs, and any child it starts, does not stop midway for a heavy run that began later and push the test past its timeout. The product kit waits at the top of `LagrangeTestKit.start/1`, before it creates the database, and attaches the recorder whether or not a run file is set, so a plain `mix test` of a product waits too. `yield/1` probes the port with a connect, not a listen, so it never holds the port for a moment a heavy run asks for it.
+
 A light run that waits does not hold back the heavy run that follows, since it takes nothing. Two heavy runs back to back can keep a light run waiting through both. That is the intent.
 
 Considered: lowering a light run's priority with `nice`. Rejected, because the load came from memory and Docker VM pressure as much as from CPU.

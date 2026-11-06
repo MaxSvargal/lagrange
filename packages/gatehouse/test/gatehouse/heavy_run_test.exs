@@ -32,7 +32,9 @@ defmodule Gatehouse.HeavyRunTest do
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
-      {"GATEHOUSE_HEAVY_RUN", nil}
+      {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HEAVY_YIELD", nil},
+      {"GATEHOUSE_TEST_PASSES", nil}
     ]
 
     {:ok, port: port, env: env, dir: dir}
@@ -79,10 +81,10 @@ defmodule Gatehouse.HeavyRunTest do
     end)
   end
 
-  defp run(context, script) do
+  defp run(context, script, env \\ []) do
     System.cmd("elixir", code_path() ++ ["-e", @prelude <> script],
       cd: context.dir,
-      env: context.env,
+      env: context.env ++ env,
       stderr_to_stdout: true
     )
   end
@@ -423,6 +425,70 @@ defmodule Gatehouse.HeavyRunTest do
       refute_in(heavy, 2_500)
       release(first)
       assert_in(heavy)
+    end
+  end
+
+  @light """
+  Gatehouse.Tests.Recorder.attach()
+  IO.puts("in")
+  IO.gets("")
+  """
+
+  describe "testing/FR-935/S8" do
+    @tag subject: "testing/FR-935/S8"
+    test "testing/FR-935/S8 a light run waits for a heavy run and not for another light run",
+         context do
+      heavy = holder(context, "mix prepush")
+      assert_in(heavy)
+
+      first = beam(context, @light)
+      second = beam(context, @light)
+
+      line = heard(first, "is waiting for")
+      assert line =~ "light run: mix test is waiting for mix prepush"
+      assert line =~ "pid #{heavy.pid}"
+      assert line =~ context.dir
+      heard(second, "is waiting for")
+      refute_in(first, 2_000)
+
+      release(heavy)
+      assert_in(first)
+      assert_in(second)
+      release(first)
+      release(second)
+    end
+
+    @tag subject: "testing/FR-935/S8"
+    test "testing/FR-935/S8 a heavy run's child and GATEHOUSE_HEAVY_YIELD=0 do not wait",
+         context do
+      child =
+        beam(context, """
+        Gatehouse.HeavyRun.hold("run", fn ->
+          Gatehouse.HeavyRun.yield("child")
+          IO.puts("in")
+        end)
+        """)
+
+      assert_in(child, 10_000)
+
+      heavy = holder(context, "mix prepush")
+      assert_in(heavy)
+      off = beam(context, @light, [{"GATEHOUSE_HEAVY_YIELD", "0"}])
+      assert_in(off, 10_000)
+      release(off)
+      release(heavy)
+    end
+
+    @tag subject: "testing/FR-935/S8"
+    test "testing/FR-935/S8 a started suite does not stop midway for a later heavy run",
+         context do
+      {output, 0} =
+        run(context, """
+        Gatehouse.Tests.Recorder.attach()
+        IO.puts("yield=" <> System.get_env("GATEHOUSE_HEAVY_YIELD", "unset"))
+        """)
+
+      assert output =~ "yield=0"
     end
   end
 end

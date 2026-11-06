@@ -50,7 +50,9 @@ Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.
 
 ## 8. Light runs wait for a heavy run (`testing/FR-935`)
 
-- [ ] 8.1 Add `Gatehouse.HeavyRun.yield/1` and call it from `Gatehouse.Tests.Recorder.attach/0`. Done when `packages/gatehouse/test/gatehouse/heavy_run_test.exs` grades `testing/FR-935/S8` green with a fake holder on a test port; oracle: on `main` the light run starts at once.
+- [x] 8.1 Add `Gatehouse.HeavyRun.yield/1` and call it from `Gatehouse.Tests.Recorder.attach/0`. Done when `packages/gatehouse/test/gatehouse/heavy_run_test.exs` grades `testing/FR-935/S8` green with a fake holder on a test port; oracle: on `main` the light run starts at once. `yield/1` probes the port with a connect, so it takes nothing. A started suite sets `GATEHOUSE_HEAVY_YIELD=0` for itself and its children, and the product kit waits at the top of `LagrangeTestKit.start/1` (design.md Decision 8).
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- made `yield/1` return `:ok` without waiting (`else: :ok`), so a light run starts at once
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs -- "testing/FR-935/S8 a light run waits for a heavy run and not for another light run"
 - [ ] 8.2 Call `yield/1` before each step of a gate that is not itself heavy, and honor `GATEHOUSE_HEAVY_YIELD=0`. Done when `heavy_run_test.exs` grades `testing/FR-935/S9` green; oracle: with the variable set the step does not wait.
 - [ ] 8.3 With the orchestrator's go-ahead, read the load average and one package's `mix precommit` wall time beside a prepush, with and without the hold, and record both in design.md Decision 8. Needs a heavy run.
 

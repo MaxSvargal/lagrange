@@ -21,6 +21,7 @@ defmodule Gatehouse.HeavyRun do
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
   @inside_env "GATEHOUSE_HEAVY_RUN"
+  @yield_env "GATEHOUSE_HEAVY_YIELD"
   @retry_ms 1_000
   @note_every_ms 60_000
 
@@ -56,6 +57,44 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  @doc """
+  Returns once no heavy run holds the machine's port, printing the holder
+  once a minute while it waits, and takes nothing (`testing/FR-935`). Inside
+  a heavy run, or with `GATEHOUSE_HEAVY_YIELD=0`, it returns at once.
+  """
+  @spec yield(String.t()) :: :ok
+  def yield(label) do
+    if System.get_env(@yield_env) == "0" or inside?(),
+      do: :ok,
+      else: wait_free(port(), label, nil)
+  end
+
+  defp wait_free(port, label, noted) do
+    if held?(port) do
+      noted = note(port, label, noted, "light run")
+      Process.sleep(@retry_ms)
+      wait_free(port, label, noted)
+    else
+      :ok
+    end
+  end
+
+  # A connect, not a listen: probing by listening would take the port for a
+  # moment from a heavy run asking for it. A full backlog times out, held.
+  defp held?(port) do
+    case :gen_tcp.connect({127, 0, 0, 1}, port, [active: false], 1_000) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        true
+
+      {:error, :timeout} ->
+        true
+
+      {:error, _refused} ->
+        false
+    end
+  end
+
   defp locked(port, label, fun) do
     socket = take(port, label, nil)
     token = write_record(port, label)
@@ -85,7 +124,7 @@ defmodule Gatehouse.HeavyRun do
 
   defp listen(port), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false, backlog: 1)
 
-  defp note(port, label, noted) do
+  defp note(port, label, noted, kind \\ "heavy run") do
     now = System.monotonic_time(:millisecond)
     holder = holder(port)
 
@@ -94,7 +133,7 @@ defmodule Gatehouse.HeavyRun do
         noted
 
       _ ->
-        IO.puts(:stderr, "heavy run: #{label} is waiting for #{holder}")
+        IO.puts(:stderr, "#{kind}: #{label} is waiting for #{holder}")
         {holder, now}
     end
   end
