@@ -1,0 +1,31 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: model-access/FR-046/S4
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-057/S1
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-057/S2
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-057/S3
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-057/S4
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-057/S5
+    test: contract/provider_filter_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-058/S1
+    test: contract/provider_payload_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-058/S2
+    test: contract/provider_payload_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-058/S3
+    test: contract/provider_payload_test.exs
+    app: lagrange_model_access

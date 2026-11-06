@@ -1,0 +1,125 @@
+version: 1
+requires: []
+resources:
+  - module: Lagrange.Billing.CreditReservation
+    domain: Lagrange.Billing
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: key
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: credits
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: allowance_held
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: grant_holds
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: parts
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: settled_credits
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: hold_until
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+      - name: closed_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+  - module: Lagrange.Billing.CreditGrant
+    domain: Lagrange.Billing
+    operation: modified
+    attributes:
+      - name: returned_from_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+  - module: Lagrange.Metering.ConsumptionRecord
+    domain: Lagrange.Metering
+    operation: modified
+    attributes:
+      - name: credit_reservation_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+scenarios:
+  - id: billing/FR-023/S2
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: billing/FR-023/S3
+    test: contract/credit_reservation_test.exs
+    app: lagrange_billing
+  - id: billing/FR-032/S1
+    test: contract/credit_reservation_test.exs
+    app: lagrange_billing
+  - id: billing/FR-032/S2
+    test: contract/credit_reservation_test.exs
+    app: lagrange_billing
+  - id: billing/FR-032/S3
+    test: contract/credit_reservation_test.exs
+    app: lagrange_billing
+  - id: billing/FR-032/S4
+    test: contract/credit_reservation_test.exs
+    app: lagrange_billing
+  - id: billing/FR-033/S1
+    test: contract/credit_settlement_test.exs
+    app: lagrange_billing
+  - id: billing/FR-033/S2
+    test: contract/credit_settlement_test.exs
+    app: lagrange_billing
+  - id: billing/FR-033/S3
+    test: contract/credit_settlement_test.exs
+    app: lagrange_billing
+  - id: billing/FR-033/S4
+    test: contract/credit_settlement_test.exs
+    app: lagrange_billing
+  - id: billing/FR-033/S5
+    test: contract/credit_settlement_test.exs
+    app: lagrange_billing
+  - id: engine/FR-603/S1
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: engine/FR-603/S2
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: engine/FR-603/S3
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: engine/FR-603/S4
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: engine/FR-603/S5
+    test: contract/step_credits_test.exs
+    app: lagrange_engine
+  - id: metering/FR-036/S1
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
+  - id: metering/FR-036/S2
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
+  - id: metering/FR-036/S4
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
+  - id: metering/FR-036/S5
+    test: contract/prepaid_stop_test.exs
+    app: lagrange_billing
+  - id: metering/FR-040/S1
+    test: contract/covered_consumption_test.exs
+    app: lagrange_billing
+  - id: metering/FR-040/S2
+    test: contract/covered_consumption_test.exs
+    app: lagrange_billing
