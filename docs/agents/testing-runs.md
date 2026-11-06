@@ -8,7 +8,7 @@ run hangs, or before recording a speed. The run table is in
 
 **Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
 iterating run the failing tests, then `mix test.affected`, then the cheap
-gates. The full suite runs once, on the final head. (unenforced)
+gates. [`mix prepush`](gates.md#push) runs the full suite.
 
 **A machine runs one heavy run at a time** (`testing/FR-935`). `mix
 test.lanes`, `mix test.lanes --full`, `mix prepush`, a Molecule scenario and an
