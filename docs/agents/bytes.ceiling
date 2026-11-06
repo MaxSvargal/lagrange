@@ -10,6 +10,4 @@ docs/agents/issue-tracker.md 4166  # change: budget-the-ratchets-with-headroom
 docs/agents/measurements.md 3838  # change: budget-the-ratchets-with-headroom
 docs/agents/skills.md 7993  # change: budget-the-ratchets-with-headroom
 docs/agents/testing*.md 58110
-docs/agents/testing-pipelines.md 11814
-docs/agents/testing.md 7445
 docs/agents/triage-labels.md 3673  # change: budget-the-ratchets-with-headroom
