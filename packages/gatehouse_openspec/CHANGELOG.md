@@ -44,6 +44,10 @@
   blocking step green on one base head and red on the next it ran on,
   less flakes, environment failures and quarantined tests, and reverts;
   each attributed to the one landing between, or listed as ambiguous.
+- It prices the work (`verification/FR-1132`): tokens and list-price USD
+  per landed task, change and class, orchestrator and unattributed spend
+  as overhead, and the north-star USD per accepted landed task; a task
+  is accepted when kept 14 days and, if critical, accepted by a person.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

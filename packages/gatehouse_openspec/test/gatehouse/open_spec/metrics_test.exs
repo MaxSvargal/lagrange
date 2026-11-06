@@ -163,4 +163,60 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
     assert %{total: 1, attributed: [%{kind: "revert", landing: "m", lane: "lane/x"}]} =
              defects(reverted, [])
   end
+
+  defp usage(usd, extra),
+    do: ev("agent_usage", %{"usd" => usd, "output" => 10}, Map.merge(%{"change" => "c"}, extra))
+
+  defp landed(opts \\ []) do
+    t1 = merge("t1", 10, "lane/a", ticks: [{"c", "1.1"}])
+    t2 = merge("t2", 11, "lane/b", ticks: [{"c", "1.2"}])
+    revert = commit("r", 11, reverts: "t2") |> Map.put(:at, ~U[2026-11-05 11:00:00Z])
+    if opts[:reverted], do: [t1, t2, revert], else: [t1, t2]
+  end
+
+  @two [{2, "1.1"}, {3, "1.2"}]
+
+  defp cost(history, events, changes \\ %{}),
+    do: Metrics.week(%{history: history, events: events, changes: changes}, @day).cost
+
+  @tag subject: "verification/FR-1132/S1"
+  test "a reverted task is spend without acceptance" do
+    events = for {usd, task} <- @two, do: usage(usd, %{"task" => task})
+    cost = cost(landed(reverted: true), events)
+
+    assert {cost.landed, cost.accepted} == {2, 1}
+    assert Metrics.Cost.money(cost.per_task) == "5.00"
+  end
+
+  @tag subject: "verification/FR-1132/S2"
+  test "subagents count, the orchestrator is overhead" do
+    events =
+      for({usd, task} <- @two, do: usage(usd, %{"task" => task})) ++
+        [usage(1, %{}), usage(4, %{"change" => nil, "actor" => "orchestrator"})]
+
+    cost = cost(landed(), events)
+
+    assert Metrics.Cost.text(cost.changes["c"]) == "6.00"
+    assert Metrics.Cost.text(cost.overhead) == "4.00"
+    assert Metrics.Cost.money(cost.per_task) == "5.00"
+  end
+
+  @tag subject: "verification/FR-1132/S3"
+  test "critical work waits for the person" do
+    critical = %{"c" => %{blast_radius: "critical", classes: %{}}}
+    waiting = [merge("t1", 10, "lane/a", ticks: [{"c", "1.1"}])]
+    accepted = [merge("t1", 10, "lane/a", ticks: [{"c", "1.1"}], accepted: true)]
+
+    assert %{landed: 1, accepted: 0} = cost(waiting, [], critical)
+    assert %{landed: 1, accepted: 1} = cost(accepted, [], critical)
+  end
+
+  @tag subject: "verification/FR-1132/S4"
+  test "unpriced usage is a lower bound" do
+    events =
+      for({usd, task} <- @two, do: usage(usd, %{"task" => task})) ++
+        [usage(nil, %{"task" => "1.1"})]
+
+    assert Metrics.Cost.text(cost(landed(), events).tasks["c/1.1"]) == ">= 2.00 (1 unpriced)"
+  end
 end

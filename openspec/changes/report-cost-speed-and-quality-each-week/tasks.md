@@ -19,7 +19,16 @@
 
 ## 2. Cost, waits, reliability, review
 
-- [ ] 2.1 Write `verification/FR-1132/S1` to `S4` first in the same file; red on `main`. Then add design D4. Verify S1 to S4. Oracle: dividing by landed instead of accepted tasks gives 2.50 and fails S1; adding overhead to the change gives 10.00 and fails S2; treating null USD as zero prints `2.00` and fails S4.
+- [x] 2.1 Write `verification/FR-1132/S1` to `S4` first in the same file; red on `main`. Then add design D4. Verify S1 to S4. Oracle: dividing by landed instead of accepted tasks gives 2.50 and fails S1; adding overhead to the change gives 10.00 and fails S2; treating null USD as zero prints `2.00` and fails S4.
+  Verify: `verification/FR-1132/S1` to `S4` pass with FR-1130's and FR-1131's; red before `Metrics.Cost` was wired (no `cost` key in the report).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/cost.ex -- figures/1 divided the spend by landed instead of accepted tasks (2.50)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:183 -- "a reverted task is spend without acceptance"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/cost.ex -- figures/1 added the overhead to each change's cost (10.00)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:192 -- "subagents count, the orchestrator is overhead"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/cost.ex -- sum/1 counted no unpriced events, so null USD read as zero
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:215 -- "unpriced usage is a lower bound"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/cost.ex -- accepted?/3 accepted a critical change with no person acceptance
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:205 -- "critical work waits for the person"
 - [ ] 2.2 Write `verification/FR-1133/S1` to `S3` first in the same file; red on `main`. Then add design D5. Verify S1 to S3. Oracle: a median by nearest rank gives 0 or 10 and fails S1's 5; counting every question instead of those under a never-ask brief gives 2 and fails S2; a share over all findings including undisposed ones fails S3 when the fixture adds one undisposed finding.
 
 ## 3. The command and its targets

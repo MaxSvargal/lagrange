@@ -224,6 +224,14 @@ artifacts left a choice:
 - **No landing between the heads**, only direct commits, makes those
   commits the candidates, each with lane null.
 - **A revert** is a defect of the commit it names, dated by the revert.
+- **Spend windows.** A task's cost is all its non-overhead spend up to
+  the window's end, since its work may start weeks before it lands; the
+  per-change, per-class, overhead and north-star figures take only the
+  window's spend. A class covers spend that names a task; spend that
+  names a change and no task counts toward the change only.
+- **Person acceptance** of a critical change is read from the
+  `loop-review` git note on the landing (`coding-loop/FR-043`): a line
+  starting `accept` that names `person`. No note means not accepted.
 
 ## Open Questions
 
