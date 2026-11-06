@@ -144,6 +144,8 @@ say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
 slice=()
 [ ! -d "/sys/fs/cgroup/$PRODUCT.slice/$PRODUCT-build.slice" ] || slice=(systemd-run --scope --quiet --collect "--slice=$PRODUCT-build.slice" --)
 digest="$("${slice[@]}" "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+# The content digest a promotion checks; mix host.deploy --json reads this line.
+printf 'digest: %s\n' "${digest##*$'\n'}"
 
 say "activate $HOST_SHA as $LAGRANGE_CUTOVER_USER"
 "$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" \

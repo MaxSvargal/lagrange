@@ -169,6 +169,15 @@ dirty-tree refusal of `mix host.deploy` holds.
   tag, the day taken from the tick's time in UTC. A failed push is
   recorded on the `staging_deployed` event and does not fail the
   deploy: staging already runs H.
+- **D11. The digest travels as a line of the deploy's own output.** The
+  host half prints `digest: VALUE`, the last line of `release.sh build`,
+  before the activate step, and `mix host.deploy` reads the last such
+  line from the deploy log it already keeps, adding a `digest` item to
+  every outcome that printed one, a failed cutover included. It never
+  asks `host.status`, which names the release serving, the previous one
+  after a failed cutover. The print is checked against the script's
+  text; running the host half end to end needs a host and stays with
+  the Molecule turn.
 
 ## Open Questions
 
