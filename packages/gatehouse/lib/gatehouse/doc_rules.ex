@@ -12,20 +12,6 @@ defmodule Gatehouse.DocRules do
   a paragraph or list item outside code fences, tables and generated
   regions whose text outside code spans says must, never, always, do not
   or SHALL.
-
-  The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
-  `bytes:` and `unenforced:` (the files holding the byte rows and the
-  `(unenforced)` ceiling; each optional; `count:` is accepted and read by
-  nothing), `hot:` and `cold:` (globs of the docs whose overrun fails a
-  touching diff, and of the docs with no byte row),
-  `known:` (refs that count as checks beside the gate steps) and
-  `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
-  regex `pattern` fails, naming the file and line), `rule_words:` (the
-  words that make a paragraph a rule, as a regex alternation such as
-  `"verboten|interdit"` matched as whole words, case-insensitive and
-  Unicode-aware, or a `Regex`; unset, the English words above;
-  `verification/FR-1001`) and `links:` (the globs `Gatehouse.DocLinks` reads). Docs that hold no rule
-  paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
   """
 
   alias Gatehouse.{Bookkeeping, Config, Touched}
@@ -56,7 +42,23 @@ defmodule Gatehouse.DocRules do
           {:uncited, String.t(), pos_integer()}
           | {:dangling, String.t(), pos_integer(), String.t()}
 
-  @doc "The `docs:` section of the project at `root`, with its defaults."
+  @doc """
+  The `docs:` section of the project at `root`, with its defaults.
+
+  The `docs:` section of `.gatehouse.exs`: `paths:` (globs of the docs),
+  `bytes:` and `unenforced:` (the files holding the byte rows and the
+  `(unenforced)` ceiling; each optional; `count:` is accepted and read by
+  nothing), `hot:` and `cold:` (globs of the docs whose overrun fails a
+  touching diff, and of the docs with no byte row),
+  `known:` (refs that count as checks beside the gate steps) and
+  `forbidden:` (`{glob, pattern, why}`: a line under `glob` matching the
+  regex `pattern` fails, naming the file and line), `rule_words:` (the
+  words that make a paragraph a rule, as a regex alternation such as
+  `"verboten|interdit"` matched as whole words, case-insensitive and
+  Unicode-aware, or a `Regex`; unset, the English words above;
+  `verification/FR-1001`) and `links:` (the globs `Gatehouse.DocLinks` reads). Docs that hold no rule
+  paragraph are reported, read 0 rule paragraphs (`verification/FR-1001`).
+  """
   def settings(root \\ Config.root()),
     do: :docs |> Config.section(root) |> Keyword.validate!(@settings)
 

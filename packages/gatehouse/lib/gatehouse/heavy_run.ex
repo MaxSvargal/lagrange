@@ -3,27 +3,14 @@ defmodule Gatehouse.HeavyRun do
   One heavy run at a time on this machine (`testing/FR-935`): a full suite, a
   push gate, a Molecule scenario or an image build. The lock is a listening
   loopback port, so the kernel frees it when its holder dies, and no sleeper
-  can keep it past the work. A record beside the port says who holds it, for a waiter
-  to print; the port alone decides.
+  can keep it past the work. A record beside the port says who holds it, for a
+  waiter to print; the port alone decides.
 
-  `hold/2` is a whole run, waiting for the port: its OS children are inside it
-  and do not wait on it; with `root:` it records its wait for the port as a
-  `wait` event `on: heavy_run` (`coding-loop/FR-169`). `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
-  the run's other scenarios on a second port, and alone it takes the machine's
-  port. `GATEHOUSE_HEAVY_PORT` moves both ports and the slots after them, for a test.
-
-  `yield/1` is a light run's door: it waits while a heavy run holds the
-  machine's port and takes nothing, so two light runs never wait on each
-  other. A heavy run's children and `GATEHOUSE_HEAVY_YIELD=0` do not wait.
-
-  `slot/2` is a test lane's seat (`testing/FR-901`): one of the loopback ports
-  after the two above, one per scheduler or `GATEHOUSE_MACHINE_SLOTS`, so the
-  test lanes of every runner on the machine never outnumber its CPUs, and the
-  kernel frees a dead lane's seat. A lane's own children sit in its seat.
-
-  Holding the machine's port, a run first reads the Docker VM's free disk
-  and refuses below the floor (`Gatehouse.HeavyRun.DockerDisk`,
-  `testing/FR-945`), so the number is the one the run will have.
+  `hold/2` is a whole run, `turn/2` one scenario or image build, `yield/1` a
+  light run's door and `slot/2` a test lane's seat (`testing/FR-901`).
+  `GATEHOUSE_HEAVY_PORT` moves the ports and the slots after them, for a
+  test. Holding the port, a run first refuses below the Docker VM's free-disk
+  floor (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`).
   """
 
   alias Gatehouse.HeavyRun.DockerDisk
@@ -38,6 +25,10 @@ defmodule Gatehouse.HeavyRun do
   @retry_ms 1_000
   @note_every_ms 60_000
 
+  # A whole run, waiting for the port: its OS children are inside it and do
+  # not wait on it. With `root:` it records its wait for the port as a `wait`
+  # event `on: heavy_run` (`coding-loop/FR-169`). `mix gatehouse.heavy` is
+  # its door.
   @doc false
   @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
   def hold(label, fun, opts \\ []) do
@@ -57,7 +48,11 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  @doc "Runs `fun` once no other scenario of this run, or else no other heavy run, is inside."
+  @doc """
+  Runs `fun` once no other scenario of this run, or else no other heavy run,
+  is inside: inside a run it takes turns with the run's other scenarios on a
+  second port, and alone it takes the machine's port.
+  """
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
     if inside?() do
@@ -72,8 +67,9 @@ defmodule Gatehouse.HeavyRun do
 
   @doc """
   Returns once no heavy run holds the machine's port, printing the holder
-  once a minute while it waits, and takes nothing (`testing/FR-935`). Inside
-  a heavy run, or with `GATEHOUSE_HEAVY_YIELD=0`, it returns at once.
+  once a minute while it waits, and takes nothing (`testing/FR-935`), so two
+  light runs never wait on each other. Inside a heavy run, or with
+  `GATEHOUSE_HEAVY_YIELD=0`, it returns at once.
   """
   @spec yield(String.t()) :: :ok
   def yield(label) do
@@ -115,6 +111,8 @@ defmodule Gatehouse.HeavyRun do
   `GATEHOUSE_MACHINE_SLOTS` pins the count. `fun` gets the env its lane's
   process takes, which marks the seat: a lane run inside a lane, as a test
   of the runner does, takes no second slot and cannot wait on its parent.
+  So the test lanes of every runner on the machine never outnumber its CPUs,
+  and the kernel frees a dead lane's seat.
   """
   @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
   def slot(label, fun) do

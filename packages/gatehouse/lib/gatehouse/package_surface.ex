@@ -6,30 +6,11 @@ defmodule Gatehouse.PackageSurface do
   wrapper (`platform/FR-042`, `testing/FR-291`), and OS env read outside the
   `os_env_exempt:` paths (`testing/FR-291`).
 
-  Each public function gets one class from its callers (`testing/FR-305`):
-  `callback`, `cross-package`, `product`, `own-package`, `test-only` or
-  `dead`. Callers come from the compiler's call data of each compiled
-  package (`Gatehouse.PackageSurface.Callers`) and from parsed source for
-  test files, products and an uncompiled package.
-
-  A function of a public or extension module is surface and gets no row: one
-  no other package and no product names is reported as unused, once per
-  module (`platform/FR-145`). A function of any other module is not surface:
-  only its `dead` and `test-only` classes are rows.
-
-  `<package>/surface.baseline` holds `dead` and `test-only` rows of
-  `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
-  `env <file> <count>` rows; `<package>/options.ceiling` holds
-  `options <n>`. Both only shrink. What a product checkout holds is only
-  reported: the tree alone decides the verdict.
-
-  The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
-  the package directories, `.` for a single project), `consumers:` (globs
-  of the directories whose `lib`, `test` and `dev` call them), `products:`
-  (the same, for product checkouts), `product_lock:` (the `mix.lock`
-  entry a product checkout depends on the packages through), `callbacks:`
-  (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
-  (globs of the files that may read the OS env).
+  Each public function gets one class from its callers (`classes/2`). A
+  function of a public or extension module is surface and gets no row: one
+  no other package and no product names is reported as unused (`unused/2`).
+  The other rows are `<package>/surface.baseline` and
+  `<package>/options.ceiling`, which only shrink (`problems/3`).
   """
 
   alias Gatehouse.{Bookkeeping, Config, SourceCache}
@@ -60,7 +41,17 @@ defmodule Gatehouse.PackageSurface do
 
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
-  @doc "The `package_surface:` section of the project at `root`, with its defaults."
+  @doc """
+  The `package_surface:` section of the project at `root`, with its defaults.
+
+  The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
+  the package directories, `.` for a single project), `consumers:` (globs
+  of the directories whose `lib`, `test` and `dev` call them), `products:`
+  (the same, for product checkouts), `product_lock:` (the `mix.lock`
+  entry a product checkout depends on the packages through), `callbacks:`
+  (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
+  (globs of the files that may read the OS env).
+  """
   def settings(root),
     do: :package_surface |> Config.section(root) |> Keyword.validate!(@settings)
 
@@ -105,7 +96,12 @@ defmodule Gatehouse.PackageSurface do
   Each export of `package_root` as `{module, name, max_arity}` with its
   `class`, whether its module is `hidden?` (`tier: :internal`) and whether
   it is `public?` (a public or extension tier), from the callers in `uses`
-  (`testing/FR-305`).
+  (`testing/FR-305`). The class is `callback`, `cross-package`, `product`,
+  `own-package`, `test-only` or `dead`. Callers come from the compiler's call
+  data of each compiled package (`Gatehouse.PackageSurface.Callers`) and from
+  parsed source for test files, products and an uncompiled package. A
+  function of a module that is not surface is a row only as `dead` or
+  `test-only`.
   """
   def classes(package_root, %{classes: classes}) when is_binary(package_root), do: classes
 
@@ -129,29 +125,24 @@ defmodule Gatehouse.PackageSurface do
 
       in? = fn uses -> Enum.any?(arities, &called?(uses, module, name, &1)) end
 
-      class =
-        cond do
-          Enum.any?(arities, &Callers.callback?(compiled, callbacks, module, name, &1)) ->
-            :callback
-
-          in?.(uses) or Enum.any?(origins, &(not elem(&1, 0))) ->
-            :cross_package
-
-          products && in?.(products) ->
-            :product
-
-          in?.(own.lib) or {true, :lib} in origins ->
-            :own_package
-
-          in?.(own.test) or {true, :test} in origins ->
-            :test_only
-
-          true ->
-            :dead
-        end
+      callback? = Enum.any?(arities, &Callers.callback?(compiled, callbacks, module, name, &1))
+      class = class_of(callback?, in?, uses, origins, own, products)
 
       {{module, name, max},
        %{class: class, hidden?: tiers[module] == :internal, public?: tiers[module] in @published}}
+    end
+  end
+
+  # The first class that holds, from most to least visible.
+  defp class_of(true, _in?, _uses, _origins, _own, _products), do: :callback
+
+  defp class_of(false, in?, uses, origins, own, products) do
+    cond do
+      in?.(uses) or Enum.any?(origins, &(not elem(&1, 0))) -> :cross_package
+      products && in?.(products) -> :product
+      in?.(own.lib) or {true, :lib} in origins -> :own_package
+      in?.(own.test) or {true, :test} in origins -> :test_only
+      true -> :dead
     end
   end
 
@@ -696,6 +687,11 @@ defmodule Gatehouse.PackageSurface do
   @doc """
   The rows, env reads and option count of `package_root` its baseline and
   ceiling do not hold, and each OS env read outside the `exempt` files.
+  `<package>/surface.baseline` holds `dead` and `test-only` rows of
+  `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
+  `env <file> <count>` rows; `<package>/options.ceiling` holds `options <n>`.
+  What a product checkout holds is only reported: the tree alone decides the
+  verdict.
   """
   def problems(package_root, uses, exempt \\ []) do
     path = Path.join(package_root, @baseline)
@@ -713,16 +709,14 @@ defmodule Gatehouse.PackageSurface do
             "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
 
     env =
-      for {file, count} <- measured.env,
-          count > Map.get(allowed.env, file, 0),
-          do:
-            "#{@baseline}: #{file} reads Application env #{count} times, allowed #{Map.get(allowed.env, file, 0)}"
+      over_allowed(measured.env, allowed.env, fn file, count, limit ->
+        "#{@baseline}: #{file} reads Application env #{count} times, allowed #{limit}"
+      end)
 
     dsl_errors =
-      for {file, count} <- measured.dsl_errors,
-          count > Map.get(allowed.dsl_errors, file, 0),
-          do:
-            "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{Map.get(allowed.dsl_errors, file, 0)}"
+      over_allowed(measured.dsl_errors, allowed.dsl_errors, fn file, count, limit ->
+        "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{limit}"
+      end)
 
     ceiling = package_root |> Path.join(@ceiling) |> read_ceiling()
 
@@ -738,6 +732,14 @@ defmodule Gatehouse.PackageSurface do
     moved = stale_rows(package_root, uses) -- stale(package_root, uses)
 
     rows ++ unused ++ env ++ dsl_errors ++ over ++ os_env ++ moved
+  end
+
+  # One message per file whose `measured` count passes its `allowed` one.
+  defp over_allowed(measured, allowed, message) do
+    for {file, count} <- measured,
+        limit = Map.get(allowed, file, 0),
+        count > limit,
+        do: message.(file, count, limit)
   end
 
   @doc """

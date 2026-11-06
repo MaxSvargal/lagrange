@@ -6,16 +6,8 @@ defmodule Gatehouse.Friction do
   A row is time, source, key, branch, head and fix line. The key names the
   refusal, `Module.function` and a kind until a table of refusal keys lands;
   the fix line is fixed text. Neither holds the refused command, message or
-  file content.
-
-  Shell hooks append the same row through `priv/githooks/friction-record`,
-  which starts no VM.
-
-  `report/3` is `mix gatehouse.report --friction` (`verification/FR-1107`):
-  each key of the friction ledger and each failed catch-ledger step over a
-  window, with its count, branches, repeats on one head and fix line, and
-  with `--transcripts DIR` the harness's own refusals counted from session
-  files by `priv/harness_refusals.tsv`.
+  file content. Shell hooks append the same row through
+  `priv/githooks/friction-record`, which starts no VM.
   """
   @moduledoc tier: :public
 
@@ -200,7 +192,11 @@ defmodule Gatehouse.Friction do
 
   @doc """
   `mix gatehouse.report --friction [--since DAYS] [--transcripts DIR]` for
-  the checkout at `root`, as text. `fixes` maps a `<gate>/<step>` key to its
+  the checkout at `root`, as text (`verification/FR-1107`): each key of the
+  friction ledger and each failed catch-ledger step over a window, with its
+  count, branches, repeats on one head and fix line; with `--transcripts DIR`
+  the harness's own refusals, counted from session files by
+  `priv/harness_refusals.tsv`. `fixes` maps a `<gate>/<step>` key to its
   fix line. It changes no gate and no ledger.
   """
   @spec report(Path.t(), [String.t()], %{String.t() => String.t()}) :: String.t()

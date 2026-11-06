@@ -4,28 +4,7 @@ defmodule Gatehouse.Bookkeeping do
   rendering and the three-way merge git runs as the `bookkeeping` merge
   driver (`verification/FR-050`).
 
-  The `bookkeeping:` section of `.gatehouse.exs` names each file's kind by
-  globs, first match wins (`kinds:`), and the command that re-measures a
-  baseline left in conflict (`hints:`, by path or basename):
-
-  | kind | key |
-  |---|---|
-  | `:surface`, `:bytes`, `:keyed` | the first word |
-  | `:prose` | `kind\\|key`, a `block` row whole |
-  | `:scalar` | the file |
-  | `:package_surface` | the row; an `env` or `dslerror` row, `<kind> <file>` |
-  | `:baseline` | the tab-separated columns before the count |
-  | `:register` | the row; rows only join |
-  | `:ledger` | the first two tab-separated columns |
-  | `:lock` | the tab-separated columns before the digest |
-
-  A data row may end in `# change: <id>`, naming the change that wrote it,
-  and a debt row in `# owner: <handle or change id> until: <date>`
-  (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
-  wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
-  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). The merge
-  driver runs under plain `elixir`, so the section is read from the file
-  without validating the rest of it.
+  The `bookkeeping:` section of `.gatehouse.exs` is read by `settings/1`.
   """
 
   @annotation ~r/\s+#\s*((?:(?:change|owner|until):\s*\S+\s*)+)$/
@@ -76,7 +55,32 @@ defmodule Gatehouse.Bookkeeping do
   @doc "The `kinds:` of a project that names none."
   def default_kinds, do: @defaults[:kinds]
 
-  @doc "The `bookkeeping:` section of the project at `root`, cached until `.gatehouse.exs` changes."
+  @doc """
+  The `bookkeeping:` section of the project at `root`, cached until `.gatehouse.exs` changes.
+
+  The `bookkeeping:` section of `.gatehouse.exs` names each file's kind by
+  globs, first match wins (`kinds:`), and the command that re-measures a
+  baseline left in conflict (`hints:`, by path or basename):
+
+  | kind | key |
+  |---|---|
+  | `:surface`, `:bytes`, `:keyed` | the first word |
+  | `:prose` | `kind\\|key`, a `block` row whole |
+  | `:scalar` | the file |
+  | `:package_surface` | the row; an `env` or `dslerror` row, `<kind> <file>` |
+  | `:baseline` | the tab-separated columns before the count |
+  | `:register` | the row; rows only join |
+  | `:ledger` | the first two tab-separated columns |
+  | `:lock` | the tab-separated columns before the digest |
+
+  A data row may end in `# change: <id>`, naming the change that wrote it,
+  and a debt row in `# owner: <handle or change id> until: <date>`
+  (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
+  wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
+  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). The merge
+  driver runs under plain `elixir`, so the section is read from the file
+  without validating the rest of it.
+  """
   @spec settings(Path.t()) :: settings()
   def settings(root \\ Gatehouse.Config.root()) do
     file = Gatehouse.Config.path(root)
