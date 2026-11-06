@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-232/S1
+    test: test/lagrange_gen/accounts_test.exs
+    app: lagrange_gen
+  - id: platform/FR-232/S2
+    test: test/lagrange_gen/accounts_test.exs
+    app: lagrange_gen
+  - id: platform/FR-232/S3
+    test: test/lagrange_gen/accounts_test.exs
+    app: lagrange_gen
+  - id: platform/FR-232/S4
+    test: test/lagrange_gen/accounts_test.exs
+    app: lagrange_gen
