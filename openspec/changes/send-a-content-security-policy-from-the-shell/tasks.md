@@ -23,4 +23,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate send-a-content-security-policy-from-the-shell --strict`.
+- [x] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate send-a-content-security-policy-from-the-shell --strict`.
+  All three pass. `mix openspec.check` warns only on two byte ceilings this change does not touch (the agents' codemap and the testing spec); `mix precommit`'s `package_surface` keeps `packages/lagrange_web_kit` within its baseline.
