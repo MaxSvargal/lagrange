@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
 
   alias Gatehouse.OpenSpec.PersonQueue
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @ns "orphan"
   @today ~D[2026-11-05]
 

@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
 
   alias Gatehouse.Refusal
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @proposal """
   ## Why

@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.GraderRefsTest do
 
   alias Gatehouse.OpenSpec.GraderRefs
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @grader "openspec/changes/a-change/contract/a_test.exs"
 
   defp body(module) do

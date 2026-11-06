@@ -522,7 +522,12 @@ defmodule Gatehouse.Bookkeeping do
   end
 
   defp union(base, ours, theirs) do
-    dir = Path.join(System.tmp_dir!(), "bookkeeping-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "bookkeeping-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(dir)
 
     try do

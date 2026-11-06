@@ -15,7 +15,7 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
   alias Gatehouse.Handback
   alias Gatehouse.OpenSpec.{Ids, Tree}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "main")

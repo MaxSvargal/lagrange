@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
 
   alias Gatehouse.OpenSpec.SpecBytes
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @billing "openspec/specs/billing/spec.md"
   @routing "openspec/specs/routing/spec.md"
   @ceiling "openspec/specs/bytes.ceiling"

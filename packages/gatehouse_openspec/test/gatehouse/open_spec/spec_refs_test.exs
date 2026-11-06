@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
   alias Gatehouse.OpenSpec.SpecRefs
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @spec_path "openspec/specs/billing/spec.md"
   @baseline "refs.baseline"
 

@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.StatusAgentTest do
 
   alias Gatehouse.OpenSpec.{Status, Tree}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     config(root, [])

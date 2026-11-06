@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.ShippedSchemaTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   unless System.find_executable("openspec"),
     do: @moduletag(skip: "the openspec CLI is not on PATH")

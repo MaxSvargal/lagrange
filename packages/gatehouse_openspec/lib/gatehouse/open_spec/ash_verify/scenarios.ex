@@ -129,7 +129,8 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
          end)
 
   defp rerun_alone(app_dir, pairs, ctx) do
-    reports = Path.join(System.tmp_dir!(), "solo-#{System.unique_integer([:positive])}")
+    reports =
+      Path.join(System.tmp_dir!(), "solo-#{System.pid()}-#{System.unique_integer([:positive])}")
 
     try do
       ctx.runner.(
@@ -210,7 +211,12 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
   end
 
   defp run_tests(app_dir, files, ids, ctx, judge) do
-    report = Path.join(System.tmp_dir!(), "scenario-#{System.unique_integer([:positive])}.tsv")
+    report =
+      Path.join(
+        System.tmp_dir!(),
+        "scenario-#{System.pid()}-#{System.unique_integer([:positive])}.tsv"
+      )
+
     only = Enum.flat_map(ids, &["--only", "scenario:#{&1}"])
 
     try do

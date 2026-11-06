@@ -13,7 +13,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @plugin Path.join(@package, "priv/claude_plugin")
   @script Path.join(@plugin, "scripts/session-start.sh")
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")

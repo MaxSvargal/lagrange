@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ShowTest do
 
   alias Gatehouse.OpenSpec.Show
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     config(root,

@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.TickedWithoutContractTest do
 
   alias Gatehouse.OpenSpec.TickedWithoutContract
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tasks "## 1. A\n\n- [ ] 1.1 Open.\n- [x] 1.2 Done.\n- [x] 1.3 Also done.\n"
   @contract "scenarios: []\n"

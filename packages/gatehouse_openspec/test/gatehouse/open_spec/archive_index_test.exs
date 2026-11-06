@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
 
   alias Gatehouse.OpenSpec.ArchiveIndex
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @index "openspec/changes/archive/INDEX.tsv"
 
   setup %{tmp_dir: root} do

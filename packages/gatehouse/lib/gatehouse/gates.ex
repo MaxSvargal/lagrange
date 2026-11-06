@@ -544,7 +544,11 @@ defmodule Gatehouse.Gates do
   def tree_hash(root \\ Config.root()) do
     with {index, 0} <-
            System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
-      copy = Path.join(System.tmp_dir!(), "gates-index-#{System.unique_integer([:positive])}")
+      copy =
+        Path.join(
+          System.tmp_dir!(),
+          "gates-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+        )
 
       try do
         if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)

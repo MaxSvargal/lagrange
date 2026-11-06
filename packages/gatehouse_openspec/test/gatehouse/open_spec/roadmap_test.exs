@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.RoadmapTest do
 
   alias Gatehouse.OpenSpec.{Roadmap, Tree}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp open(root, id, yaml, files \\ []) do
     put(root, "openspec/changes/#{id}/.openspec.yaml", yaml)

@@ -11,7 +11,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
   @checkout Path.expand("../../../..", __DIR__)
   @settings Path.join(@checkout, ".claude/settings.json")
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp settings, do: JSON.decode!(File.read!(@settings))
 

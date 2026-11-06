@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
 
   alias Gatehouse.OpenSpec.ScenarioLinks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "the package names no product and depends at runtime only on gatehouse and a YAML parser" do
     package = Path.expand("../../..", __DIR__)

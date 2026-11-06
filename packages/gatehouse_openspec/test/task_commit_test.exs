@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
 
   alias Gatehouse.OpenSpec.TaskCommit
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @change "add-a-profile-reader"
   @tasks "openspec/changes/#{@change}/tasks.md"

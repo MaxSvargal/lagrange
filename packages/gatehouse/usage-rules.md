@@ -137,6 +137,11 @@
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.
+- Tag a test `tmp_dir: Gatehouse.Tests.TmpDir.run()` rather than
+  `:tmp_dir` when two runs of its suite can share one checkout:
+  `Gatehouse.Tests.TmpDir.run/0` puts the test's directory under
+  `run-<os pid>`, removes it when the suite ends, and removes the
+  directories of runs no longer alive.
 - `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]` runs a test file
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's

@@ -15,7 +15,7 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
 
   @package Path.expand("../../..", __DIR__)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @refuser """
   #!/usr/bin/env bash
