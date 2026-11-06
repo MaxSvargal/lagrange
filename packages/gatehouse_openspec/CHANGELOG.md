@@ -31,6 +31,10 @@
   `coding-loop/FR-170`) and a `wait` event `on: person` per answered
   question of a top-level session (`coding-loop/FR-169`).
   `Gatehouse.OpenSpec.Sessions.ingest/2` returns counts per kind.
+- `mix gatehouse.openspec.person` on the default window appends a
+  `person_item` event `opened` for each item not recorded open and
+  `closed` for each recorded open item it no longer lists
+  (`coding-loop/FR-169`), through `Gatehouse.OpenSpec.PersonQueue.record/3`.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

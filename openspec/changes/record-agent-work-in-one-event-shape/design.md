@@ -354,6 +354,16 @@ artifacts left a choice:
   clean-checkout check allows. The six events leaked before the fix are
   excluded with reason `test_leak`.
 
+- **Person items.** `Gatehouse.OpenSpec.PersonQueue.record/3` folds the
+  `person_item` events read under the run's own test mark to the open
+  ids, so a leaked test event never opens or closes a real item. Only a
+  run on the default window records: `--within` changes which debt rows
+  count as a deadline, and a narrower run would close items the default
+  run lists. `PersonQueue.run/2` holds that rule so a test drives it
+  with a root rather than the application environment; the Mix task
+  prints what it returns. An append that fails is printed and the queue
+  still lists.
+
 ## Open Questions
 
 None.

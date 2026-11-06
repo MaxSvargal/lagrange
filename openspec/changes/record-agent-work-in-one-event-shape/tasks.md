@@ -81,7 +81,14 @@
   Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs:439 -- "a contended and a free heavy-run lock"
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- waited/3 skipped a lock taken with no wait
   Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs:439 -- "a contended and a free heavy-run lock"
-- [ ] 4.2 Write `coding-loop/FR-169/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs`; red on `main`. Then make `mix gatehouse.openspec.person` append `person_item` events by design D3. Verify S3 and the existing person-queue tests. Oracle: appending `opened` on every run gives two `opened` events and fails S3.
+- [x] 4.2 Write `coding-loop/FR-169/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs`; red on `main`. Then make `mix gatehouse.openspec.person` append `person_item` events by design D3. Verify S3 and the existing person-queue tests. Oracle: appending `opened` on every run gives two `opened` events and fails S3.
+  Verify: `coding-loop/FR-169/S3` passes with the existing person-queue and Mix task tests; red before the queue recorded (no `person_item` event). A run with `--within` records nothing.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/person_queue.ex -- record/3 appended `opened` for every listed item on every run
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs:49 -- "person items open and close"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/person_queue.ex -- record/3 never closed an item gone from the list
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs:49 -- "person items open and close"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/person_queue.ex -- run/2 recorded on a `--within` window too
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_events_test.exs:66 -- "a run with its own window records nothing"
 
 ## 5. Loop and lane writers
 
