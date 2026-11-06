@@ -1,10 +1,10 @@
 ## 1. The test ends what it spawns
 
-- [ ] 1.1 Confirm the `on_exit` that the landing lane added to `testing/FR-1003/S4` in `packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs` ends what the hook leaves running. Verify: with `flunk/1` injected right after the stamp FIFO is made, a run of S4 leaves no `bash` with a cwd under the package's `tmp/` (`lsof -a -d cwd -c bash | grep gatehouse_openspec/tmp/` is empty 45 seconds later); with the `on_exit` also removed the same run leaves one. The landing lane saw both outcomes on 2026-11-06. {no-behavior: test support only; the evidence is the lsof check above, not a test}
+- [ ] 1.1 Confirm the `on_exit` that the landing lane added to `testing/FR-1003/S4` ends what the hook leaves running. Verify: with `flunk/1` injected right after the stamp FIFO is made, a run of S4 leaves no `bash` with a cwd under the package's `tmp/` (`lsof -a -d cwd -c bash | grep gatehouse_openspec/tmp/` is empty 45 seconds later); with the `on_exit` also removed the same run leaves one. The landing lane saw both outcomes on 2026-11-06. {no-behavior: test support only; the evidence is the lsof check above, not a test}
 
 ## 2. The held step reaches the stamp in time
 
-- [ ] 2.1 Find why, under a load average near 37, the preparation took more than 30 seconds from `send_line(hold, "go")` to writing the stamp in S4 (three `mix` stub starts and a `ps`), and fix that cause. Verify: S4 passes in `mix test.lanes --full` on a loaded host without a rerun. Oracle: raising the 30 second bound also passes, so the fix must not touch `receive_line/1` or the stub's `read -t 30`.
+- [ ] 2.1 Confirm that S4 no longer loses `go` when the stub opens the hold FIFO late. Verify: with `sleep 3` injected in the stub before `exec 3<>"$STUB_HOLD"`, S4 passes; with the test's previous `send_line/2` (open, write, close) it fails with `receive_line/1` returning `{"", 1}`. The landing lane saw both outcomes on 2026-11-06. Then S4 passes in `mix test.lanes --full` on a loaded host without a retry. {no-behavior: test support only; the evidence is the injected late open above}
 
 ## 3. Gates
 

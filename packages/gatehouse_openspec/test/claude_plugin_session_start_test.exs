@@ -83,10 +83,21 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     path
   end
 
-  # A pipe opened read-write never blocks its opener, so neither call can hang the test.
-  defp send_line(fifo, line),
-    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; echo "$1" >&3), fifo, line])
+  # A pipe drops what it holds once its last open end closes, so a line sent
+  # before the stub opens the pipe would be lost and the stub would wait out
+  # its bound. The test holds the pipe open until it ends; `Port.command/2`
+  # sends a line through it, and the port's close ends `cat`. `cat` is not
+  # exec'd: bash keeps its stdout to the port, whose EOF would close the port.
+  defp hold_open!(fifo) do
+    bash = System.find_executable("bash")
 
+    Port.open({:spawn_executable, bash}, [
+      :binary,
+      args: ["-c", ~s(exec 3<>"$0"; cat >&3), fifo]
+    ])
+  end
+
+  # A pipe opened read-write never blocks its opener, so the read cannot hang the test.
   defp receive_line(fifo),
     do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
 
@@ -156,6 +167,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
        ctx do
     on_exit(fn -> end_groups(ctx.tmp_dir) end)
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    holder = hold_open!(hold)
     # The first step is held, so the wait ends inside it however loaded the host is.
     env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
 
@@ -169,7 +181,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     # The stamp is a pipe, so the read below waits for the background step's write.
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
-    send_line(hold, "go")
+    Port.command(holder, "go\n")
     assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
