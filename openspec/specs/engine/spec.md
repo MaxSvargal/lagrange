@@ -882,3 +882,231 @@ When a sweep lists the tenants holding work for a trigger, the database SHALL re
 - **GIVEN** a tenant with two stale runs, the older holding a sandbox, and a tenant whose only stale run holds a sandbox
 - **WHEN** the `:stranded` trigger's scheduler runs a pass
 - **THEN** both tenants are listed, the run with no sandbox gets a job, and neither run holding a sandbox does
+
+### Requirement: `engine/FR-554` — a run records the person it acts for and reloads them for each step
+
+Admission SHALL store on the run a reference to the actor of the caller's
+scope, as the actor's resource and primary key, or `:platform` when the
+caller passes `actor: :platform`. Each
+step SHALL build its scope from the stored tenant and the actor reloaded
+from that reference. When the actor no longer loads, the step SHALL fail
+with the reason `:actor_unavailable` and SHALL NOT run its executor. A run
+admitted with no stored reference SHALL keep a `nil` actor.
+
+#### Scenario: a step acts as the person who started the run {#engine/FR-554/S1}
+- **GIVEN** a cashier starts a flow from a screen
+- **WHEN** its second step runs on another node after a restart
+- **THEN** the step's scope carries the cashier, reloaded from the run's reference
+
+#### Scenario: a removed person stops the run, not a stranger {#engine/FR-554/S2}
+- **GIVEN** a run admitted for a person who is then removed from the company
+- **WHEN** the next step is due
+- **THEN** it fails with `:actor_unavailable` and its executor does not run
+
+### Requirement: `engine/FR-555` — actions and tools a run calls are decided by that person's policies
+
+The `{:action, resource, action}` executor and every MCP tool a run's model
+calls SHALL run with the scope built in `engine/FR-554`, so the product's
+Ash policies decide with that actor. A forbidden action SHALL fail the step
+with the policy error and SHALL write nothing. Each step record SHALL carry
+the actor reference and, for an action step, the resource and action it
+ran, and `Lagrange.Engine.Flow.status/2` SHALL return them.
+
+#### Scenario: a flow cannot do what the person cannot {#engine/FR-555/S1}
+- **GIVEN** a policy that lets only a manager approve a payment
+- **WHEN** a cashier's run reaches a step running the payment's `:approve` action
+- **THEN** the step fails with the policy error and the payment stays unapproved
+
+#### Scenario: the step shows who acted {#engine/FR-555/S2}
+- **WHEN** a manager's run approves the payment
+- **THEN** `Flow.status/2` names the manager and `Payment.approve` on that step
+
+### Requirement: `engine/FR-562` — a flow with no model step takes process defaults
+
+A flow declared with `flow do step ... end` that declares no step with
+the `:model` executor and no `model` section SHALL compile as if it
+declared `conversation(false)` and `capacity(holds_tenant_slot?: false)`,
+and, when it declares no `pipeline_name`, SHALL take the underscored last
+segment of its module name as its pipeline name. An option the flow
+declares SHALL win over the default. A flow with a model step, and a flow
+declared with roles and stages, SHALL keep the defaults it has today. Two
+flows that resolve to the same pipeline name SHALL fail compilation
+naming both modules.
+
+#### Scenario: a model-free flow needs no agent options {#engine/FR-562/S1}
+- **GIVEN** a flow module `Shop.ReferenceCapture` with one step whose `run` is a module and no `pipeline_name`, `conversation` or `capacity`
+- **WHEN** a run of it is admitted
+- **THEN** the run belongs to no thread, takes no tenant model slot, and records the pipeline `:reference_capture`
+
+#### Scenario: a flow with a model step keeps the conversation {#engine/FR-562/S2}
+- **WHEN** a flow declares one step with the `:model` executor and no `conversation`
+- **THEN** its runs belong to a thread and take a tenant slot, as before
+
+#### Scenario: an explicit option wins {#engine/FR-562/S3}
+- **WHEN** a model-free flow declares `conversation(true)`
+- **THEN** its runs belong to a thread
+
+### Requirement: `engine/FR-563` — a flow's run reads in flow words
+
+`Lagrange.Engine.Flow.status/2` SHALL return, for a run of a flow that the
+caller's scope can read, its
+current `step`, the steps it finished in order, its open `asks` by step, and
+its outcome, using the step names the flow declares. Every event and PubSub
+payload a flow run publishes SHALL carry a `step` key with the step name.
+For one release after this change lands, those payloads SHALL also carry
+the `stage` and `role` keys they carry today, with the same value.
+
+#### Scenario: a person sees the step, not the stage {#engine/FR-563/S1}
+- **GIVEN** a run of a flow paused on the `:approved` step's ask
+- **WHEN** `Flow.status/2` reads it
+- **THEN** it answers `step: :approved` and one open ask on `:approved`, and names no stage or role
+
+#### Scenario: old subscribers keep working for one release {#engine/FR-563/S2}
+- **WHEN** a flow run moves to its next step
+- **THEN** the published payload carries `step`, `stage` and `role` with the same step name
+
+### Requirement: `engine/FR-557` — a run names its subject
+
+Admission SHALL accept an optional `subject`, a resource module and a
+primary key, and SHALL refuse it with a named reason when the caller's
+scope cannot read that record. The run SHALL store the subject, its events
+and PubSub payloads SHALL carry it, and `Lagrange.Engine.Flow.runs_for/2`
+SHALL return the runs of one subject that the caller's scope can read,
+newest first. A run admitted without a subject SHALL behave as today.
+
+#### Scenario: a record finds its run {#engine/FR-557/S1}
+- **GIVEN** a run of `Shop.MonthClose` admitted with the subject `{Shop.Period, id}`
+- **WHEN** `Flow.runs_for({Shop.Period, id}, scope)` reads it
+- **THEN** it answers that run, and the run's step events carry the same subject
+
+#### Scenario: a subject the caller cannot read is refused {#engine/FR-557/S2}
+- **WHEN** a caller admits a run with the subject of a record of another tenant
+- **THEN** admission is refused with a reason naming the subject, and no run is recorded
+
+### Requirement: `engine/FR-558` — a deadline can be a moment
+
+A `wait`'s `deadline` and a step's `deadline` SHALL accept, besides
+milliseconds, `{module, function}` called as `(state, context)` that answers
+a `DateTime`. The engine's clock SHALL treat the answer as the moment the
+deadline passes, and a run past it SHALL continue at `on_deadline` as a run
+past a deadline in milliseconds does. An answer that is not a `DateTime`
+SHALL fail the step with a named reason.
+
+#### Scenario: a deadline on a calendar day {#engine/FR-558/S1}
+- **GIVEN** a wait whose deadline function answers the 25th of the month at 18:00 in the tenant's time zone
+- **WHEN** the engine's clock passes that moment with no signal received
+- **THEN** the run continues at the wait's `on_deadline` step
+
+#### Scenario: a wrong answer fails the step by name {#engine/FR-558/S2}
+- **WHEN** a deadline function answers `nil`
+- **THEN** the wait fails with a reason naming the function, and the run does not wait forever
+
+### Requirement: `engine/FR-559` — run transitions emit signals in their transaction
+
+`Lagrange.Engine.Run` SHALL emit a signal in the transaction that moves a
+run to `completed`, `failed`, `cancelled` or `expired`, including an
+expiry that runs after another commit. Each signal SHALL carry the run
+id, the pipeline, the step, the subject where there is one
+(`engine/FR-557`), the outcome or reason, and the tenant. A rolled-back
+transition SHALL emit nothing a durable listener receives. A product
+resource SHALL be able to declare a listener on these signals, and
+`mix lagrange.signals` SHALL list it.
+
+#### Scenario: a finished run moves its subject {#engine/FR-559/S1}
+- **GIVEN** a run admitted with a subject and a product listener on the run-completed signal with the durable delivery
+- **WHEN** the run completes
+- **THEN** the listener receives the subject and the outcome after commit, once, under the run's tenant
+
+#### Scenario: an expired run is not silent {#engine/FR-559/S2}
+- **GIVEN** a run parked on an ask whose gate's expiry passes
+- **WHEN** the engine expires it
+- **THEN** a listener on the run-expired signal receives the subject, in the same transaction as the run's move to `expired`
+
+### Requirement: `engine/FR-561` — a flow may park on a spent verification bound
+
+A flow that declares `on_bound: :park` SHALL, when its verification bound
+is spent, open a gate on the failing step that carries the last verdict,
+instead of failing the run with `:verification_exhausted`. Deciding the
+gate SHALL resume that step with a fresh bound. A flow without the
+declaration SHALL fail as before.
+
+#### Scenario: parking {#engine/FR-561/S1}
+- **WHEN** a flow with `on_bound: :park` spends its bound
+- **THEN** the run is waiting, its gate carries the last verdict, and the run is not failed
+
+#### Scenario: the default {#engine/FR-561/S2}
+- **WHEN** a flow without the declaration spends its bound
+- **THEN** the run fails with `:verification_exhausted`
+
+### Requirement: `engine/FR-573` - a flow without identity options runs as one that declares the defaults
+
+A pipeline that declares neither `conversation` nor
+`capacity.holds_tenant_slot?` SHALL be admitted, run, and counted
+against the tenant's slots exactly as the same pipeline declaring
+`conversation: true` and `holds_tenant_slot?: true`. Code outside
+`Lagrange.Engine.Pipeline.Info` SHALL NOT read those options from the
+pipeline's DSL. The gate SHALL fail on such a read, naming the file and
+the line.
+
+#### Scenario: the defaults on the real path {#engine/FR-573/S1}
+- **GIVEN** two model-free flows that differ only in that the second declares `conversation: true` and `holds_tenant_slot?: true`
+- **WHEN** a run of each is started for one tenant and driven to the end
+- **THEN** both are admitted with the same answer, each holds one tenant slot while it runs and none after it, and both record a conversation
+
+#### Scenario: a read that bypasses Info {#engine/FR-573/S2}
+- **GIVEN** a module under `packages/lagrange_engine/lib` that reads `holds_tenant_slot?` with `Spark.Dsl.Extension.get_opt/4`
+- **WHEN** the gate runs
+- **THEN** it fails naming that module's file and line
+
+### Requirement: `engine/FR-570` - a durable listener's job acts only for a member of its tenant
+
+A durable listener's job that runs under a tenant SHALL run its action
+with the stored actor only while that actor is a member of the job's
+tenant. A stored actor that names no tenant SHALL be checked against
+the job's tenant as well. When the check fails, the job SHALL be
+cancelled with the reason `:actor_unavailable`, its action SHALL NOT
+run, and the cancellation SHALL be logged with the job's id and tenant
+and without the user's personal data. A job that runs without a tenant
+SHALL load its stored actor as before.
+
+#### Scenario: a member who left before the job ran {#engine/FR-570/S1}
+- **GIVEN** a durable listener job stored for user U, emitted by an action U ran in tenant T
+- **WHEN** U's membership of T is withdrawn and the job then runs
+- **THEN** the job is cancelled with `:actor_unavailable`, its action did not run, and no row of T changed
+
+#### Scenario: a member still in the tenant {#engine/FR-570/S2}
+- **GIVEN** a durable listener job stored for user U in tenant T, and U is a member of T
+- **WHEN** the job runs
+- **THEN** its action runs with U as the actor and T as the tenant
+
+#### Scenario: a job stored without a tenant {#engine/FR-570/S3}
+- **GIVEN** a stored actor map holding only U's resource and id, on a job of tenant T where U holds no membership
+- **WHEN** the job runs
+- **THEN** it is cancelled with `:actor_unavailable` and its action did not run
+
+### Requirement: `engine/FR-571` - a run its actor left lists the work it left done, and a member can undo it
+
+When a run fails with `:actor_unavailable` after steps that declare a
+compensation finished, the run's failure detail SHALL list each such
+step under `compensation_pending`, newest first, and SHALL NOT run
+those compensations. The engine SHALL offer a call that takes the run
+and an actor. The call SHALL refuse unless the actor is a member of the
+run's tenant whom the run's policies permit. Otherwise it SHALL run the
+pending compensations as that actor, in the order a failed run
+compensates, and record each result in the detail. A second call on the
+same run SHALL find nothing pending and change nothing.
+
+#### Scenario: the failure names what stays done {#engine/FR-571/S1}
+- **GIVEN** a flow whose step `reserve` declares a compensation and finished, and whose next step `charge` has not started
+- **WHEN** the run's actor loses its membership and the run fails with `:actor_unavailable`
+- **THEN** the failure detail lists `reserve` under `compensation_pending`, and `reserve`'s compensation has not run
+
+#### Scenario: a member undoes it once {#engine/FR-571/S2}
+- **GIVEN** the failed run of S1
+- **WHEN** a member of the run's tenant whom the policies permit calls the compensation twice
+- **THEN** `reserve`'s compensation ran once, as that member, the detail lists it as compensated, and the second call changed nothing
+
+#### Scenario: a stranger cannot undo it {#engine/FR-571/S3}
+- **GIVEN** the failed run of S1
+- **WHEN** a user who is not a member of the run's tenant calls the compensation
+- **THEN** it is refused and no compensation ran

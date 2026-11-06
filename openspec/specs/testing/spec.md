@@ -2093,7 +2093,8 @@ Before a push to main, the gate SHALL build each product named in the
 canary file against the Lagrange checkout being pushed, compile it with
 warnings as errors and run its precommit gate, and SHALL report each
 product's result with the Lagrange commit. A product's failure SHALL be
-reported and SHALL NOT fail the push.
+reported and SHALL NOT fail the push, except for a removed package that
+a product still names (`testing/FR-1043`).
 
 #### Scenario: a broken product is reported {#testing/FR-295/S1}
 - **WHEN** a framework change makes a product fail to compile
@@ -2895,3 +2896,116 @@ and a removal that keeps it leaves about 70 MB on the disk for every run.
 #### Scenario: a removal that keeps the volumes {#testing/FR-933/S1}
 - **WHEN** framework code or a script runs `docker rm` without `-v`
 - **THEN** the gate fails and names the line
+
+### Requirement: `testing/FR-1025` - test files compile with warnings as errors
+
+Every lane of the gate that runs a package's tests SHALL compile that
+package's test files with warnings treated as errors. A warning in a
+test file or a test support file SHALL fail the lane, naming the file
+and the line. A package whose test files compile without a warning
+SHALL pass this check unchanged.
+
+#### Scenario: an unused default in a test helper {#testing/FR-1025/S1}
+- **GIVEN** a package test file whose private helper declares a default argument no caller omits
+- **WHEN** the gate's lane runs that package's tests
+- **THEN** the lane fails naming the file, the line and the unused default
+
+#### Scenario: a clean suite {#testing/FR-1025/S2}
+- **GIVEN** a package whose test files compile without a warning
+- **WHEN** the gate's lane runs its tests
+- **THEN** the lane's result is the tests' result alone
+
+### Requirement: `testing/FR-1002` — installing the gates points git at their hooks
+
+`mix gatehouse.install` SHALL add `gatehouse.githooks` to the product's
+`setup` alias and run it. It SHALL keep a `core.hooksPath` that names a
+directory outside any gatehouse's `priv/githooks`.
+
+#### Scenario: a fresh install {#testing/FR-1002/S1}
+- **WHEN** `mix gatehouse.install` runs in a checkout with no `core.hooksPath`
+- **THEN** `core.hooksPath` names the gatehouse's `priv/githooks` relative to the top level, and the `setup` alias holds `gatehouse.githooks`
+
+#### Scenario: a product's own hooks {#testing/FR-1002/S2}
+- **WHEN** `core.hooksPath` names `.githooks` and `mix gatehouse.install` runs
+- **THEN** `core.hooksPath` still names `.githooks`
+
+### Requirement: `testing/FR-1003` — a session prepares the checkout it opens in
+
+The `gatehouse-openspec` plugin's `SessionStart` hook SHALL find the
+checkout from the hook input's `cwd` and run `mix deps.get`, `mix compile`
+and `mix gatehouse.githooks` there. When a step fails, the session SHALL
+start and the hook's context SHALL name the checkout and the failed step.
+The hook SHALL be declared with a five-minute timeout, past which the
+session starts without it.
+
+#### Scenario: a fresh linked worktree {#testing/FR-1003/S1}
+- **WHEN** a session opens in a linked worktree with an empty `deps/` while `$CLAUDE_PROJECT_DIR` names the main checkout
+- **THEN** the worktree's `deps/` holds the lock's deps and the main checkout is unchanged
+
+#### Scenario: no network {#testing/FR-1003/S2}
+- **WHEN** `mix deps.get` fails
+- **THEN** the session starts and the context names the checkout and `mix deps.get`
+
+#### Scenario: a slow preparation does not hold the session {#testing/FR-1003/S4}
+- **WHEN** the three steps together run past five minutes
+- **THEN** the hook's `SessionStart` entry, declared with a 300-second timeout, ends it and the session starts
+
+### Requirement: `testing/FR-1043` - a push to main that removes a package a product still names is refused
+
+Before a push to main, when the pushed range deletes or renames a
+directory under `packages/`, the gate SHALL read the `mix.exs` files of
+each product in the canary file and SHALL refuse the push when one of
+them names the removed package as a dependency. The refusal SHALL name
+the product, the file and line, the package and the commit that removed
+it. The check SHALL read the products' dependency lists without
+building them. A product that cannot be fetched SHALL be reported as
+unchecked and SHALL NOT refuse the push. A range that removes no
+package SHALL skip the check.
+
+#### Scenario: a removed package a product still names {#testing/FR-1043/S1}
+- **GIVEN** a pushed range whose commit deletes `packages/lagrange_platform`, and a canary product whose `apps/app/mix.exs` lists `{:lagrange_platform, ...}`
+- **WHEN** the pre-push to main runs
+- **THEN** the push is refused naming the product, `apps/app/mix.exs` and its line, `lagrange_platform` and the commit
+
+#### Scenario: no product names it {#testing/FR-1043/S2}
+- **GIVEN** a pushed range that deletes a package no canary product lists
+- **WHEN** the pre-push to main runs
+- **THEN** the check passes and names the package as unused by every product
+
+#### Scenario: a product out of reach {#testing/FR-1043/S3}
+- **GIVEN** the range of S1 and a canary product that cannot be fetched
+- **WHEN** the pre-push to main runs
+- **THEN** that product is reported as unchecked, and the push is refused only for the products the check could read
+
+### Requirement: `testing/FR-1044` - a change that breaks a product without a Breaking entry is named
+
+When the canary reports a product failing at the pushed head, it SHALL
+name each package that the pushed range changed whose `CHANGELOG.md`
+gained no line under a `### Breaking` heading in that range. A failing
+product with every changed package's Breaking entry present SHALL be
+reported as before.
+
+#### Scenario: a breaking change without its entry {#testing/FR-1044/S1}
+- **GIVEN** a pushed range that changes `packages/gatehouse_openspec/lib` and adds no line under `### Breaking` in its `CHANGELOG.md`, and a canary product whose precommit fails at the head
+- **WHEN** the canary runs
+- **THEN** its report names `gatehouse_openspec` as missing a Breaking entry, beside the product's failing step
+
+#### Scenario: the entry is there {#testing/FR-1044/S2}
+- **GIVEN** the range of S1 adding a line under `### Breaking` in `packages/gatehouse_openspec/CHANGELOG.md`
+- **WHEN** the canary runs
+- **THEN** its report names the failing product and step, and no missing entry
+
+### Requirement: `testing/FR-1013` — every declared screen action is tested without a hand-written test
+
+The derived surface suites SHALL have a `:screen` kind. For each screen
+and each item action it declares, the suite SHALL derive a check that
+finds the control by its action key, runs it as an actor the policy allows
+and asserts the action ran, and asserts that the control is absent for an
+actor the policy refuses. Each check SHALL be keyed
+`surface:screen:<key>/<action>`. Removing an action's control from the
+drawn page SHALL fail its check.
+
+#### Scenario: a declared action is found, runs and hides {#testing/FR-1013/S1}
+- **GIVEN** a screen declaring `archive` and the `:screen` kind registered
+- **WHEN** the suite runs
+- **THEN** a check keyed `surface:screen:<key>/archive` passes for an allowed actor and finds no control for a refused one
