@@ -80,6 +80,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
 | `mix precommit` | the commit gate, after each task |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
+| `mix gatehouse.metrics [--repo PATH]...` | the weekly report: cost, speed and quality against their targets; each `MISSED` becomes a lane or a person item |
 | `mix host.status` | staging host state |
 | `openspec validate CHANGE --strict` | a draft you wrote |
 

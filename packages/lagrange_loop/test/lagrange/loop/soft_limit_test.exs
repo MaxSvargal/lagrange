@@ -175,7 +175,13 @@ defmodule Lagrange.Loop.SoftLimitTest do
 
     assert overflow(loop)["outcome"] == "choose"
     [run, _] = runs(loop)
-    opts = [agent: ScriptedAgent, agent_opts: [script: script], check: fn d, _, _ -> check(d) end]
+
+    opts = [
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _, _, _ -> check(d) end
+    ]
+
     id = String.slice(run.id, 0, 8)
 
     assert {:error, "a rewrite needs a stated reason" <> _} =

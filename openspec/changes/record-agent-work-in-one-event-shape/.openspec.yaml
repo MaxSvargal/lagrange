@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: approved
+level: process
+depends_on: [count-every-refusal-an-agent-meets, read-a-loops-sessions-and-report]
+blast_radius: coupled
+autonomy: attended
+stream: gates

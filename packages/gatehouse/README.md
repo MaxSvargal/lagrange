@@ -57,6 +57,7 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.heavy` | runs a command as the machine's one heavy run |
 | `mix gatehouse.quarantine` | runs quarantined tests and checks their tags |
 | `mix gatehouse.durations` | prints recorded test durations |
+| `mix gatehouse.flake.rate` | prints the flaky tests from flake events and run counts |
 | `mix gatehouse.mutate` | mutates the clauses a diff touches |
 | `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |

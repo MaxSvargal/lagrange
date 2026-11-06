@@ -7,7 +7,8 @@ defmodule Gatehouse.HeavyRun do
   to print; the port alone decides.
 
   `hold/2` is a whole run, waiting for the port: its OS children are inside it
-  and do not wait on it. `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
+  and do not wait on it; with `root:` it records its wait for the port as a
+  `wait` event `on: heavy_run` (`coding-loop/FR-169`). `mix gatehouse.heavy` is its door. `turn/2` is one scenario or image build: inside a run it takes turns with
   the run's other scenarios on a second port, and alone it takes the machine's
   port. `GATEHOUSE_HEAVY_PORT` moves both ports, for a test.
 
@@ -25,12 +26,12 @@ defmodule Gatehouse.HeavyRun do
   @note_every_ms 60_000
 
   @doc false
-  @spec hold(String.t(), (-> result)) :: result when result: term()
-  def hold(label, fun) do
+  @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
+  def hold(label, fun, opts \\ []) do
     if inside?() do
       fun.()
     else
-      locked(port(), label, fn token ->
+      locked(port(), label, opts, fn token ->
         DockerDisk.check!()
         System.put_env(@inside_env, token)
 
@@ -47,17 +48,21 @@ defmodule Gatehouse.HeavyRun do
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
     if inside?() do
-      locked(port() + 1, label, fn _token -> fun.() end)
+      locked(port() + 1, label, [], fn _token -> fun.() end)
     else
-      locked(port(), label, fn _token ->
+      locked(port(), label, [], fn _token ->
         DockerDisk.check!()
         fun.()
       end)
     end
   end
 
-  defp locked(port, label, fun) do
-    socket = take(port, label, nil)
+  # `clock:` and `sleep:` are the seams a test moves time through.
+  defp locked(port, label, opts, fun) do
+    clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
+    started = clock.()
+    socket = take(port, label, nil, Keyword.get(opts, :sleep, &Process.sleep/1))
+    waited(opts[:root], label, clock.() - started)
     token = write_record(port, label)
 
     try do
@@ -68,18 +73,29 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp take(port, label, noted) do
+  defp take(port, label, noted, sleep) do
     case listen(port) do
       {:ok, socket} ->
         socket
 
       {:error, :eaddrinuse} ->
         noted = note(port, label, noted)
-        Process.sleep(@retry_ms)
-        take(port, label, noted)
+        sleep.(@retry_ms)
+        take(port, label, noted, sleep)
 
       {:error, reason} ->
         raise "cannot take the heavy run lock on port #{port}: #{:inet.format_error(reason)}"
+    end
+  end
+
+  defp waited(nil, _label, _ms), do: :ok
+
+  defp waited(root, label, ms) do
+    data = %{"on" => "heavy_run", "ms" => ms, "holder" => Gatehouse.Events.key(label)}
+
+    case Gatehouse.Events.append(root, "wait", data, source: "heavy_run") do
+      :ok -> :ok
+      {:error, line} -> IO.puts(:stderr, "heavy run: #{line}")
     end
   end
 

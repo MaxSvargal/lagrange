@@ -36,6 +36,11 @@ defmodule Gatehouse.Config do
     :codemap,
     :maintain,
     :deps_audit,
+    :repo,
+    :events,
+    :sessions,
+    :prices,
+    :prices_as_of,
     :extensions
   ]
 

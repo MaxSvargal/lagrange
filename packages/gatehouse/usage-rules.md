@@ -39,6 +39,20 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every gate run writes `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` under the common git directory
+  (`verification/FR-1127`). Another writer calls
+  `Gatehouse.Events.append/4` with a kind and `data` of numbers, booleans
+  and keys (`Gatehouse.Events.key/1`; a finding as
+  `Gatehouse.Events.signature/1`) and prints an `{:error, line}`; text is
+  refused. `Gatehouse.Events.context/2` resolves `GATEHOUSE_*`, the lane
+  file at `Gatehouse.Events.lane_file/1` (`mix gatehouse.events context`,
+  `Gatehouse.Events.write_context/2`), then git; `Gatehouse.Events.path/1`
+  is the file. A reader takes `Gatehouse.Events.read/2`, which skips test
+  and excluded events (`verification/FR-1128`); `mix gatehouse.events
+  count|exclude|compact|import` counts, excludes by id, folds rows past
+  `events: [retain_days:]` into weekly aggregates and imports the older
+  ledgers once (`verification/FR-1129`).
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - A lane table may split an app into partitions and give `:machine_global`

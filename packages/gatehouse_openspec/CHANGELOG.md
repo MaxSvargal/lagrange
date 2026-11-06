@@ -64,6 +64,46 @@
   settings `consumer_roots:`, `change_files:`, `ash_sync:` and
   `archive_ready:` (change
   `move-the-openspec-process-tasks-into-gatehouse-openspec`).
+- `mix gatehouse.sessions ingest` records each agent's tokens, model,
+  effort, tool uses, parent and list-price USD as an `agent_usage` event
+  (`coding-loop/FR-168`, change `record-agent-work-in-one-event-shape`),
+  counting usage once per message id and adding only new messages on a
+  later run. No transcript text is kept.
+- The same ingest records an `agent_reliability` event per agent (failed
+  hand-back, resumes, nudges, questions, never-ask brief, stalls;
+  `coding-loop/FR-170`) and a `wait` event `on: person` per answered
+  question of a top-level session (`coding-loop/FR-169`).
+  `Gatehouse.OpenSpec.Sessions.ingest/2` returns counts per kind.
+- `mix gatehouse.openspec.person` on the default window appends a
+  `person_item` event `opened` for each item not recorded open and
+  `closed` for each recorded open item it no longer lists
+  (`coding-loop/FR-169`), through `Gatehouse.OpenSpec.PersonQueue.record/3`.
+- `Gatehouse.OpenSpec.Metrics.week/2` computes, over a window, each
+  landed lane's and change's lead time, first-pass rate by attempt (raw
+  and after flakes) and rework (`verification/FR-1130`, change
+  `report-cost-speed-and-quality-each-week`), from the events and the
+  first-parent history `Gatehouse.OpenSpec.Metrics.History.read/3` reads.
+- The same report counts escaped defects (`verification/FR-1131`): a
+  blocking step green on one base head and red on the next it ran on,
+  less flakes, environment failures and quarantined tests, and reverts;
+  each attributed to the one landing between, or listed as ambiguous.
+- It prices the work (`verification/FR-1132`): tokens and list-price USD
+  per landed task, change and class, orchestrator and unattributed spend
+  as overhead, and the north-star USD per accepted landed task; a task
+  is accepted when kept 14 days and, if critical, accepted by a person.
+- It reports operations (`verification/FR-1133`): waits by what was
+  waited on, open person items and the oldest one's age, agent
+  reliability per lane and per actor, and review quality as the
+  confirmed share of disposed findings and the misses.
+- `mix gatehouse.metrics` prints the weekly report
+  (`verification/FR-1134`): north-star and guardrails against the
+  ratcheted targets in `ops/baselines/metrics.tsv`, four weeks of
+  trends, the tables, and a data-quality line; it exits 0 on a missed
+  target, reports several `--repo` checkouts with a total, and appends
+  a `metrics_week` event to each. `--write` only tightens a target;
+  `--raise` loosens one for a named change; `--json` prints the figures
+  as one object for the nightly rung.
+
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):
   it grades a change's `contract.yaml` against the product's Ash DSL and the

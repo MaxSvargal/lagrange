@@ -387,11 +387,12 @@ defmodule Gatehouse.Gates do
     run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
 
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", run),
+      do: Gatehouse.HeavyRun.hold("mix prepush", run, root: Config.root()),
       else: run.()
   end
 
   defp run_gate(gate, config, opts) do
+    started = System.monotonic_time(:millisecond)
     Gatehouse.Budget.export_child_env()
     root = Config.root()
     start = clean_head(root)
@@ -428,7 +429,8 @@ defmodule Gatehouse.Gates do
 
     Gatehouse.Memory.record(root, results)
     results = held(results, Gatehouse.Memory.accepted(root))
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results)
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
     report(Atom.to_string(gate), results)
 
     if green? and gate == :prepush,

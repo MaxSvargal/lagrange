@@ -61,6 +61,55 @@
   row after a green run in a commit holding only ratchet files
   (`testing/FR-1038`).
 
+- The recorder counts each test's runs per week beside the pass store,
+  and `mix gatehouse.flake.rate [--days N]` prints each flaky test: 2
+  flake events in 28 days, or 1% over at least 20 runs, set by
+  `tests: [flake:]` (`testing/FR-1085`).
+- `mix gatehouse.quarantine` appends a `quarantine_run` event per
+  quarantined test it runs, a `quarantine_lane` `flake` event per
+  failure, and prints each test's owner, expiry, days left, flakes and
+  passes in a row, naming it `releasable` after 10 (`testing/FR-1084`).
+- The quarantine check refuses a tag whose owner names an archived
+  change, appends one `quarantined` event per new tag with its test key,
+  owner and expiry, and warns on a tag whose test has no `flake` event
+  (`testing/FR-1084`).
+- Each `gate_step` event carries `tree`, the hash of the tracked content
+  it ran on, and a step that failed and then passes in the next run of
+  its gate on the same tree is a `step_flake` event
+  (`testing/FR-1083`).
+- The seed-repeat appends a `seed_repeat` `flake` event for each test
+  whose outcome follows the seed, with the seeds it failed under and the
+  seeds run, before the step fails (`testing/FR-1083`).
+- `Gatehouse.Tests.Recorder` appends a `recorder` `flake` event for each
+  test that fails in a file whose closure key has a recorded pass, keyed
+  by the test key of `Gatehouse.Tests.Flake.key/3`, without changing the
+  run's outcome (`testing/FR-1083`).
+- A test key that does not fit 80 bytes with no whitespace hashes its
+  path, then its app name (`~<hash>/~<hash>:<hash>`), so a test in an app
+  directory whose name holds a space keeps its `flake` event;
+  `mix gatehouse.flake.rate` names it through `Gatehouse.Tests.Flake.app?/2`
+  (`testing/FR-1083`, SCR-001).
+- `Gatehouse.HeavyRun.hold/3` takes `root:`, `clock:` and `sleep:` and,
+  given a root, appends a `wait` event on `heavy_run` with the time from
+  the first attempt to the lock taken and the holder's label
+  (`coding-loop/FR-169`). The gate, the test lanes and
+  `mix gatehouse.heavy` pass the root.
+- `Gatehouse.Events.context/2` maps the diff checks' actors into the
+  envelope's: `GATEHOUSE_ACTOR=agent` is `loop` under `GATEHOUSE_LOOP=1`
+  and `subagent` otherwise, and `runner` is `loop` (`verification/FR-1127`).
+
+- Every gate run appends `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` beside the catch ledger, each carrying the
+  lane, change, task, actor, model and effort from `GATEHOUSE_*`, the
+  lane context file or git (`verification/FR-1127`). `Gatehouse.Events`
+  is the writer; `mix gatehouse.events context` writes the lane file.
+  `Gatehouse.Catches.record/4` takes `env:` and `seconds:`. `.gatehouse.exs`
+  accepts `repo:`, `events:`, `sessions:`, `prices:` and `prices_as_of:`.
+- An event holds no text: a finding is its signature, test events are
+  marked, `mix gatehouse.events exclude` appends an exclusion, `compact`
+  folds rows past the retention into weekly aggregates and `import` brings
+  in the catch ledger, friction ledger and verdict record once
+  (`verification/FR-1128`, `FR-1129`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

@@ -314,6 +314,60 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     end
   end
 
+  @doc """
+  One run of the queue at `root`: its items rendered in `format:`
+  (`:text`), and, unless `within:` (days) names a window of its own, the
+  result of `record/3`.
+  """
+  @spec run(Path.t(), keyword()) :: {String.t(), {:ok, map()} | {:error, String.t()}}
+  def run(root, opts \\ []) do
+    items = items(root, Keyword.take(opts, [:today]) ++ [within: opts[:within] || 90])
+
+    recorded =
+      if opts[:within],
+        do: {:ok, %{opened: 0, closed: 0}},
+        else: record(root, items, Keyword.take(opts, [:test]))
+
+    {render(items, Keyword.get(opts, :format, :text)), recorded}
+  end
+
+  @doc """
+  Appends a `person_item` event for each change since the last run
+  (`coding-loop/FR-169`): `opened` for an item of `items` not recorded
+  open, `closed` for one recorded open that `items` no longer holds.
+  `test:` overrides the test mark, and events are read under the same
+  mark. Returns the counts, or the first append error.
+  """
+  @spec record(Path.t(), [item()], keyword()) ::
+          {:ok, %{opened: non_neg_integer(), closed: non_neg_integer()}} | {:error, String.t()}
+  def record(root, items, opts \\ []) do
+    test? = Keyword.get_lazy(opts, :test, &Gatehouse.Events.test_run?/0)
+
+    open =
+      for %{"data" => %{"item" => id} = data} <-
+            Gatehouse.Events.read(root, with_test: test?, kind: "person_item"),
+          reduce: %{} do
+        acc -> if data["state"] == "opened", do: Map.put(acc, id, data), else: Map.delete(acc, id)
+      end
+
+    listed = MapSet.new(items, & &1.id)
+
+    changes =
+      for(item <- items, not Map.has_key?(open, item.id), do: {item.id, item.type, :opened}) ++
+        for {id, data} <- Enum.sort(open),
+            not MapSet.member?(listed, id),
+            do: {id, data["type"], :closed}
+
+    Enum.reduce_while(changes, {:ok, %{opened: 0, closed: 0}}, fn {id, type, state}, {:ok, n} ->
+      data = %{"item" => id, "type" => type, "state" => Atom.to_string(state)}
+
+      case Gatehouse.Events.append(root, "person_item", data, source: "person_queue", test: test?) do
+        :ok -> {:cont, {:ok, Map.update!(n, state, &(&1 + 1))}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
   @doc "`items` as text grouped by type, or as JSON."
   @spec render([item()], :text | :json) :: String.t()
   def render(items, :json), do: JSON.encode!(%{items: items})

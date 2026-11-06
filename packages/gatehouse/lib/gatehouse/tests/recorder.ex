@@ -1,19 +1,18 @@
 defmodule Gatehouse.Tests.Recorder do
   @moduledoc """
   The ExUnit formatter that records passes and reports closure misses.
-  `GATEHOUSE_TEST_PASSES`, or the `:run` option, names the run file `mix
-  gatehouse.affected` and `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run, and the
-  directory misses go to.
+  `GATEHOUSE_TEST_PASSES`, or the `:run` option, names the run file `mix gatehouse.affected` and
+  `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run,
+  and the directory misses go to.
 
-  A file is recorded when the suite finished, at least one of its tests
-  passed and none failed. A file holding `machine_global` and plain tests
-  passes in two lanes, each excluding the other's part, and is recorded once
-  both parts have passed. A file every test
-  of which was excluded or skipped is recorded as a skip, which `mix
-  gatehouse.affected` does not select again and which is never a closure miss. Every file whose
-  tests ran and none failed, `machine_global` ones too, has its modules' wall time recorded
-  (`Gatehouse.Tests.Store.record_duration/4`); each test that passed or failed has its own
-  (`Gatehouse.Tests.Store.record_test_durations/3`).
+  A file is recorded when the suite finished, at least one of its tests passed and none failed.
+  A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
+  part, and is recorded once both parts have passed. A file every test of which was excluded or
+  skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
+  never a closure miss. Every file whose tests ran and none failed, `machine_global` ones too, has
+  its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
+  passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
+  its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
   use GenServer
 
@@ -34,7 +33,16 @@ defmodule Gatehouse.Tests.Recorder do
       |> File.read!()
       |> :erlang.binary_to_term()
 
-    {:ok, %{run: run, files: %{}, started: %{}, times: %{}, tests: %{}, interrupted?: false}}
+    {:ok,
+     %{
+       run: run,
+       files: %{},
+       started: %{},
+       times: %{},
+       tests: %{},
+       failed: %{},
+       interrupted?: false
+     }}
   end
 
   @impl GenServer
@@ -42,7 +50,10 @@ defmodule Gatehouse.Tests.Recorder do
     outcome = outcome(state)
 
     {:noreply,
-     acc |> note(tags[:file], outcome, tags[:machine_global]) |> time_test(test, outcome)}
+     acc
+     |> note(tags[:file], outcome, tags[:machine_global])
+     |> time_test(test, outcome)
+     |> fail(test, outcome)}
   end
 
   def handle_cast({:module_started, %ExUnit.TestModule{name: name}}, acc) do
@@ -89,6 +100,11 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp time_test(acc, _test, _outcome), do: acc
 
+  defp fail(acc, %{tags: %{file: file}, name: name}, :failed) when is_binary(file),
+    do: update_in(acc.failed, &Map.update(&1, Path.expand(file), [name], fn n -> [name | n] end))
+
+  defp fail(acc, _test, _outcome), do: acc
+
   defp time(acc, nil, _started), do: acc
   defp time(acc, _file, nil), do: acc
 
@@ -121,12 +137,35 @@ defmodule Gatehouse.Tests.Recorder do
     %{acc | files: Map.put(acc.files, file, entry)}
   end
 
-  defp finish(%{run: run, files: files, times: times, tests: tests}) do
-    store = run.store
+  defp finish(%{run: run, files: files} = acc) do
+    record_times(run, files, acc.times, acc.tests)
 
+    failed_keys =
+      for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
+
+    misses = Gatehouse.Tests.Store.misses(run.store, Enum.map(failed_keys, &elem(&1, 1)))
+    missed = for {file, key} <- failed_keys, key in misses, do: {file, key}
+    write_misses(run, missed)
+    record_flakes(run, missed, acc.failed)
+    record_runs(run, acc.tests)
+    record_passes(run, files)
+  end
+
+  # One run of each test that passed or failed, for the flake rate.
+  defp record_runs(run, tests) do
+    counts =
+      for {file, named} <- tests,
+          name <- Map.keys(named),
+          into: %{},
+          do: {Gatehouse.Tests.Flake.key(run.root, file, name), 1}
+
+    Gatehouse.Tests.FlakeRate.record_runs(run.store, counts, Date.utc_today())
+  end
+
+  defp record_times(run, files, times, tests) do
     for {file, named} <- tests do
       Gatehouse.Tests.Store.record_test_durations(
-        store,
+        run.store,
         Path.relative_to(file, run.root),
         Map.new(named, fn {name, ms} -> {to_string(name), ms} end)
       )
@@ -136,22 +175,35 @@ defmodule Gatehouse.Tests.Recorder do
         entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
       tier = if "global" in entry.parts, do: :machine_global, else: :plain
-      Gatehouse.Tests.Store.record_duration(store, Path.relative_to(file, run.root), tier, ms)
+      Gatehouse.Tests.Store.record_duration(run.store, Path.relative_to(file, run.root), tier, ms)
     end
+  end
 
-    failed_keys =
-      for {file, %{failed: failed}} <- files, failed > 0, key = run.keys[file], do: {file, key}
+  defp write_misses(_run, []), do: :ok
 
-    misses = Gatehouse.Tests.Store.misses(store, Enum.map(failed_keys, &elem(&1, 1)))
+  defp write_misses(run, missed) do
+    File.mkdir_p!(run.misses)
+    path = Path.join(run.misses, "#{System.unique_integer([:positive])}-#{:os.getpid()}")
 
-    missed =
-      for {file, key} <- failed_keys, key in misses, do: Path.relative_to(file, run.root)
+    File.write!(
+      path,
+      Enum.map(missed, fn {file, _key} -> [Path.relative_to(file, run.root), ?\n] end)
+    )
+  end
 
-    if missed != [] do
-      File.mkdir_p!(run.misses)
-      path = Path.join(run.misses, "#{System.unique_integer([:positive])}-#{:os.getpid()}")
-      File.write!(path, Enum.map(missed, &[&1, ?\n]))
-    end
+  # A test failing in a file whose closure key has a recorded pass flipped
+  # with nothing it depends on changed: a `recorder` flake (design D2).
+  defp record_flakes(run, missed, failed) do
+    flakes =
+      for {file, key} <- missed,
+          name <- Enum.reverse(Map.get(failed, file, [])),
+          do: {Gatehouse.Tests.Flake.key(run.root, file, name), %{"key" => key}}
+
+    if flakes != [], do: Gatehouse.Tests.Flake.record(run.root, "recorder", flakes)
+  end
+
+  defp record_passes(run, files) do
+    store = run.store
 
     for {file, entry} <- files,
         entry.failed == 0,
