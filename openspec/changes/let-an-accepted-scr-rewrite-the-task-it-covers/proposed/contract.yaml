@@ -1,0 +1,22 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1135/S1
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1135/S2
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1135/S3
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1135/S4
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1135/S5
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
