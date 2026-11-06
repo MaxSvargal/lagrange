@@ -16,6 +16,9 @@
 ## 2. Alerts resolve by declaration
 
 - [x] 2.1 Add `resolves` to `Alert` with its migration and backfill, and declare it at the three `fire_alert!` callers; verify `observability/FR-012/S3`; oracle: a fire without `resolves` raises.
+  Verify: `cd packages/lagrange_observability && mix test test/lagrange/observability/alert_resolution_test.exs` 4 of 4; S3 at :38; the refusal at :49; migration `20261104211800_add_alert_resolves.exs` backfills and sets the column not null; the callers in `objectives.ex`, `outage_notice.ex` (twice) and `stranded_sandboxes.ex` each declare `resolves`.
+  Fault-injection: packages/lagrange_observability/lib/lagrange/observability/alert.ex -- `resolves` set to `allow_nil?(true)`; also the `:notices` read without `resolves == :notice`, caught at :38
+  Caught-by: packages/lagrange_observability/test/lagrange/observability/alert_resolution_test.exs:49 -- "a fire that does not say how it resolves is refused"
 - [x] 2.2 Add the notice sweep worker and delete `OutageNotice.settle/1`; verify `observability/FR-012/S1`, `S2` and `outage_notice_test.exs`; oracle: with the sweep disabled S1 fails.
 
 ## 3. Reconciliation scope
