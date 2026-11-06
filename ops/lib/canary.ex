@@ -70,7 +70,7 @@ defmodule Ops.Canary do
 
         {status, step, output} =
           case fetch(source, checkout, root) do
-            :ok -> build(checkout, root)
+            :ok -> build(checkout, root, product)
             {:error, output} -> {:skipped, "fetch", tail(output)}
           end
 
@@ -561,7 +561,7 @@ defmodule Ops.Canary do
     end
   end
 
-  defp build(checkout, root) do
+  defp build(checkout, root, product) do
     env = [{"LAGRANGE_PATH", root} | Enum.map(@unset, &{&1, nil})]
     skills? = checkout |> Path.join("mix.exs") |> File.read!() |> String.match?(@skills_config)
     checks = Enum.reject(@checks, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
@@ -571,7 +571,9 @@ defmodule Ops.Canary do
         for {step, args} <- checks,
             {output, status} = mix(args, checkout, env),
             status != 0,
-            do: {named(step, output), output}
+            do:
+              {named(step, output),
+               unmirrored(step, product, checkout, output, root) <> tail(output)}
 
       case failures do
         [] ->
@@ -579,10 +581,22 @@ defmodule Ops.Canary do
 
         _ ->
           {:fail, Enum.map_join(failures, ", ", &elem(&1, 0)),
-           Enum.map_join(failures, "\n", fn {step, output} -> "#{step}:\n" <> tail(output) end)}
+           Enum.map_join(failures, "\n", fn {step, text} -> "#{step}:\n" <> text end)}
       end
     end
   end
+
+  # A failing product test that reads Lagrange's tree with no row in
+  # `ops/consumer_guards.exs` is named above the tail (`testing/FR-1075`).
+  defp unmirrored("test", product, checkout, output, root) do
+    product
+    |> Ops.ConsumerGuards.unmirrored(checkout, output, Ops.ConsumerGuards.rows(root))
+    |> Enum.map_join(fn path ->
+      "unmirrored guard: #{path} reads Lagrange's tree and has no row in ops/consumer_guards.exs\n"
+    end)
+  end
+
+  defp unmirrored(_step, _product, _checkout, _output, _root), do: ""
 
   defp setup(checkout, env) do
     Enum.reduce_while(@setup, :ok, fn {step, args, mix_env}, :ok ->
