@@ -37,9 +37,12 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_rate.ex -- record_runs/3 wrote this run's count over the week's count instead of adding to it
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_rate_test.exs:55 -- "the recorder counts each test that ran, once per run, in its week"
 - [ ] 3.2 When `keep-main-clean-at-each-landing` is on the base, write `testing/FR-1085/S2` first in the same file, then add the `flake` lines to the `warnings` step and `--register`. Oracle: a row keyed by test name instead of the test key does not match and fails the second step run.
+  Blocked: `keep-main-clean-at-each-landing` is not on the base (neither under `openspec/changes/` nor in its archive), and the task starts when it is. `testing/FR-1085/S2` stays unwritten until then; `mix gatehouse.flake.rate` of 3.1 already gives the flaky list the step will read.
 - [ ] 3.3 When `land-every-lane-through-one-queue` is on the base, write `testing/FR-1085/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`, then add design D5 and D8 to the landing run. Oracle: a check that accepts any flake event, including one after the lane's first commit, lands the second lane and fails S3.
+  Blocked: `land-every-lane-through-one-queue` is not on the base: `packages/gatehouse_openspec` has no landing queue or `land_queue_test.exs`, so the landing run of design D5 and D8 has no place to go yet.
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate keep-one-flake-ledger-and-owned-quarantines --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate keep-one-flake-ledger-and-owned-quarantines --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: `mix precommit` exits 0 (last row `dead_paths ok`), `mix gatehouse.openspec.ids` prints `id collisions: 0`, and `openspec validate keep-one-flake-ledger-and-owned-quarantines --strict` prints `Change 'keep-one-flake-ledger-and-owned-quarantines' is valid`.
