@@ -27,6 +27,7 @@ defmodule Gatehouse.PackageSurface.Api do
 
   alias Gatehouse.Graph.References
   alias Gatehouse.PackageSurface
+  alias Gatehouse.PackageSurface.Api.{Dsl, Evaluate}
 
   @listings %{
     api: %{
@@ -43,8 +44,6 @@ defmodule Gatehouse.PackageSurface.Api do
   @changelog "CHANGELOG.md"
   @window @window_doc
   @nameable [:public, :extension]
-  @section [:Spark, :Dsl, :Section]
-  @entity [:Spark, :Dsl, :Entity]
 
   @type listing :: :api | :test_kit
 
@@ -80,7 +79,7 @@ defmodule Gatehouse.PackageSurface.Api do
       for path <- files,
           ast = PackageSurface.parse(path),
           ast != nil,
-          {module, row} <- callbacks(ast, []) ++ dsl(ast) ++ declared(ast, []),
+          {module, row} <- callbacks(ast, []) ++ Dsl.rows(ast) ++ declared(ast, []),
           String.starts_with?(row, "dsl ") or nameable?.(module),
           do: row
 
@@ -352,7 +351,7 @@ defmodule Gatehouse.PackageSurface.Api do
       events =
         for {:def, _, [{:events, _, args}, [do: events]]} <- own,
             args in [nil, []],
-            event <- evaluate(events, PackageSurface.attributes(body)),
+            event <- Evaluate.evaluate(events, PackageSurface.attributes(body)),
             do: {module, "event #{inspect(event)}"}
 
       task =
@@ -373,120 +372,6 @@ defmodule Gatehouse.PackageSurface.Api do
   defp declared(list, prefix) when is_list(list), do: Enum.flat_map(list, &declared(&1, prefix))
   defp declared(_leaf, _prefix), do: []
 
-  # Reads the list `events/0` returns without running it: atoms, lists, `++`,
-  # `@attribute`, `var = ...`, `for` and `Enum.map`/`flat_map` over lists.
-  # Anything else drops the body.
-  defp evaluate(ast, attributes) do
-    case value(ast, %{attributes: attributes}) do
-      {:ok, events} when is_list(events) ->
-        if Enum.all?(events, &(is_list(&1) and Enum.all?(&1, fn part -> is_atom(part) end))),
-          do: events,
-          else: []
-
-      _other ->
-        []
-    end
-  end
-
-  defp value(atom, _binding) when is_atom(atom), do: {:ok, atom}
-  defp value([], _binding), do: {:ok, []}
-
-  defp value([{:|, _, [head, tail]}], binding) do
-    with {:ok, head} <- value(head, binding),
-         {:ok, tail} when is_list(tail) <- value(tail, binding),
-         do: {:ok, [head | tail]}
-  end
-
-  defp value([head | tail], binding) do
-    with {:ok, head} <- value(head, binding),
-         {:ok, tail} <- value(tail, binding),
-         do: {:ok, [head | tail]}
-  end
-
-  defp value({:++, _, [left, right]}, binding) do
-    with {:ok, left} when is_list(left) <- value(left, binding),
-         {:ok, right} when is_list(right) <- value(right, binding),
-         do: {:ok, left ++ right}
-  end
-
-  defp value({:@, _, [{name, _, context}]}, binding) when is_atom(context) do
-    case Map.fetch(binding.attributes, name) do
-      {:ok, ast} -> value(ast, binding)
-      :error -> :error
-    end
-  end
-
-  defp value({:__block__, _, [_ | _] = exprs}, binding), do: block(exprs, binding)
-
-  defp value({:for, _, args}, binding) when is_list(args) do
-    case Enum.split(args, -1) do
-      {generators, [[do: body]]} -> comprehend(generators, body, binding)
-      _other -> :error
-    end
-  end
-
-  defp value({{:., _, [{:__aliases__, _, [:Enum]}, map]}, _, [source, fun]}, binding)
-       when map in [:map, :flat_map] do
-    with {:ok, items} when is_list(items) <- value(source, binding) do
-      Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
-        case apply_fun(fun, item, binding) do
-          {:ok, result} when map == :map -> {:cont, {:ok, acc ++ [result]}}
-          {:ok, result} when is_list(result) -> {:cont, {:ok, acc ++ result}}
-          _error -> {:halt, :error}
-        end
-      end)
-    else
-      _other -> :error
-    end
-  end
-
-  defp value({:&, _, [1]}, binding), do: Map.fetch(binding, {:capture, 1})
-
-  defp value({name, _, context}, binding) when is_atom(name) and is_atom(context) do
-    with {:ok, bound} <- Map.fetch(binding, {:var, name}), do: {:ok, bound}
-  end
-
-  defp value(_other, _binding), do: :error
-
-  defp block([last], binding), do: value(last, binding)
-
-  defp block([{:=, _, [{name, _, context}, expr]} | rest], binding)
-       when is_atom(name) and is_atom(context) do
-    with {:ok, bound} <- value(expr, binding),
-         do: block(rest, Map.put(binding, {:var, name}, bound))
-  end
-
-  defp block(_exprs, _binding), do: :error
-
-  defp apply_fun({:&, _, [body]}, item, binding),
-    do: value(body, Map.put(binding, {:capture, 1}, item))
-
-  defp apply_fun({:fn, _, [{:->, _, [[{name, _, context}], body]}]}, item, binding)
-       when is_atom(name) and is_atom(context),
-       do: value(body, Map.put(binding, {:var, name}, item))
-
-  defp apply_fun(_fun, _item, _binding), do: :error
-
-  defp comprehend([], body, binding) do
-    with {:ok, item} <- value(body, binding), do: {:ok, [item]}
-  end
-
-  defp comprehend([{:<-, _, [{name, _, context}, source]} | rest], body, binding)
-       when is_atom(name) and is_atom(context) do
-    with {:ok, items} when is_list(items) <- value(source, binding) do
-      Enum.reduce_while(items, {:ok, []}, fn item, {:ok, acc} ->
-        case comprehend(rest, body, Map.put(binding, {:var, name}, item)) do
-          {:ok, more} -> {:cont, {:ok, acc ++ more}}
-          _error -> {:halt, :error}
-        end
-      end)
-    else
-      _other -> :error
-    end
-  end
-
-  defp comprehend(_generators, _body, _binding), do: :error
-
   defp callback(module, {:when, _, [spec | _]}), do: callback(module, spec)
 
   defp callback(module, {:"::", _, [head, _]}) do
@@ -496,104 +381,4 @@ defmodule Gatehouse.PackageSurface.Api do
 
   defp statements({:__block__, _, list}), do: list
   defp statements(single), do: [single]
-
-  defp dsl(ast) do
-    attributes = PackageSurface.attributes(ast)
-    aliases = PackageSurface.aliases(ast)
-
-    case top_module(ast) do
-      nil ->
-        []
-
-      module ->
-        for struct <- structs(ast, aliases, @section),
-            row <- section_rows(struct, attributes, aliases),
-            do: {module, "dsl #{inspect(module)} #{row}"}
-    end
-  end
-
-  defp top_module({:defmodule, _, [{:__aliases__, _, parts}, _]}) do
-    if Enum.all?(parts, &is_atom/1), do: Module.concat(parts)
-  end
-
-  defp top_module({:__block__, _, [first | _]}), do: top_module(first)
-  defp top_module(_ast), do: nil
-
-  defp structs(ast, aliases, kind) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {:%, _, [{:__aliases__, _, parts}, {:%{}, _, fields}]} = node, acc ->
-          if PackageSurface.resolve(parts, aliases) == kind and Keyword.keyword?(fields),
-            do: {node, [fields | acc]},
-            else: {node, acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.reverse(found)
-  end
-
-  defp section_rows(fields, attributes, aliases) do
-    case fields[:name] do
-      name when is_atom(name) and not is_nil(name) ->
-        path = Atom.to_string(name)
-
-        ["section #{path}"] ++
-          option_rows(path, fields, attributes) ++
-          Enum.flat_map(
-            entities(fields[:entities], attributes, aliases),
-            &entity_rows(&1, path, attributes, aliases)
-          )
-
-      _ ->
-        []
-    end
-  end
-
-  defp entity_rows(fields, parent, attributes, aliases) do
-    case fields[:name] do
-      name when is_atom(name) and not is_nil(name) ->
-        path = "#{parent}.#{name}"
-        nested = for {_key, list} <- List.wrap(keyword(fields[:entities])), do: list
-
-        ["entity #{path}"] ++
-          option_rows(path, fields, attributes) ++
-          Enum.flat_map(nested, fn list ->
-            list
-            |> entities(attributes, aliases)
-            |> Enum.flat_map(&entity_rows(&1, path, attributes, aliases))
-          end)
-
-      _ ->
-        []
-    end
-  end
-
-  defp option_rows(path, fields, attributes) do
-    for {name, _opts} <- PackageSurface.schema_entries(fields[:schema] || [], attributes),
-        do: "option #{path}.#{name}"
-  end
-
-  defp entities(list, attributes, aliases) do
-    for ref <- List.wrap(resolve_attribute(list, attributes)),
-        fields <- entity_fields(resolve_attribute(ref, attributes), aliases),
-        do: fields
-  end
-
-  defp entity_fields({:%, _, [{:__aliases__, _, parts}, {:%{}, _, fields}]}, aliases) do
-    if PackageSurface.resolve(parts, aliases) == @entity and Keyword.keyword?(fields),
-      do: [fields],
-      else: []
-  end
-
-  defp entity_fields(_other, _aliases), do: []
-
-  defp keyword(value) when is_list(value), do: if(Keyword.keyword?(value), do: value, else: [])
-  defp keyword(_value), do: []
-
-  defp resolve_attribute({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
-    do: Map.get(attributes, name)
-
-  defp resolve_attribute(value, _attributes), do: value
 end
