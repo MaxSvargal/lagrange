@@ -26,7 +26,7 @@ gatehouse.flake.rate` prints names by reading the test files.
 |---|---|---|
 | `recorder` | a test fails in a file whose closure key has a recorded pass | test, key |
 | `seed_repeat` | `Gatehouse.Tests.Repeat` finds the outcome follows the seed | test, seeds failed, seeds run |
-| `load` | `mix gatehouse.flake` reproduces a failure under load | test, hypothesis key |
+| `load` | `mix gatehouse.flake` fails a test in one or more of its runs | test, runs, runs failed |
 | `quarantine_lane` | a quarantined test fails in `Quarantine.report/2` | test |
 
 `step_flake` is written by `Gatehouse.Gates` when a step fails and the

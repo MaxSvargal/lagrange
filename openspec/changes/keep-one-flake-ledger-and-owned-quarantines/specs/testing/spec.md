@@ -24,6 +24,11 @@ SHALL NOT change an outcome.
 - **WHEN** it runs with the flag, then without it
 - **THEN** one `step_flake` names the gate and step; with a tracked file changed between the runs, none
 
+#### Scenario: a failure under load {#testing/FR-1083/S5}
+- **GIVEN** a fixture test that fails when a 50 ms computation takes longer than 60 ms
+- **WHEN** `mix gatehouse.flake` runs it with `--repeat 5 --load 4` and at least one run fails
+- **THEN** one `load` flake names its test key with the runs and the failed runs, and the exit status is the one `testing/FR-1047/S1` gives; a run of a steady test writes none
+
 ### Requirement: `testing/FR-1084` - a quarantine has an open owner and its evidence
 
 The quarantine check SHALL refuse a tag whose owner is an archived

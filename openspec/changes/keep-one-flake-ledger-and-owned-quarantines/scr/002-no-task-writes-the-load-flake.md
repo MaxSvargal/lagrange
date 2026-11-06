@@ -2,6 +2,9 @@
 
 Recommended: accept; add scenario S5 and task 1.5 below, which wait for `mix gatehouse.flake` to reach the base, and drop the hypothesis key from D2.
 
+Status: decided
+Decision: accepted as proposed (orchestrator, 2026-11-06, standing permission 1); see `## Decision`.
+
 ## Trigger
 
 Signature: repeat-gap
@@ -101,10 +104,10 @@ already lists in `depends_on`.
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (the S5 row)
-- [ ] specs/testing/spec.md (S5)
-- [ ] design.md (D2's `load` row)
-- [ ] tasks.md (task 1.5; regenerate, do not hand-patch)
+- [ ] contract.yaml (the S5 row, in `proposed/contract.yaml` until reapproval)
+- [x] specs/testing/spec.md (S5)
+- [x] design.md (D2's `load` row)
+- [x] tasks.md (task 1.5; regenerate, do not hand-patch)
 - [ ] tests for `testing/FR-1083/S5`
 
 ## Alternatives considered
@@ -120,3 +123,16 @@ already lists in `depends_on`.
 - Drop the load harness from `testing/FR-1083`. Rejected: a failure that
   only load reproduces is the flake the other three writers miss, since
   the recorder and seed-repeat run without load.
+
+## Decision
+
+Decided 2026-11-06: accepted as proposed (orchestrator, 2026-11-06,
+under standing permission 1, since the behavior does not change).
+Applied: `testing/FR-1083/S5` added to `specs/testing/spec.md`; D2's
+`load` row now reads "fails a test in one or more of its runs" with
+test, runs and runs failed, and the hypothesis key is gone; task 1.5
+added after 1.3, blocked until `mix gatehouse.flake` is on the base.
+The S5 contract row is in `proposed/contract.yaml`, a copy of the
+approved `contract.yaml` plus that row, which becomes the contract when
+the change is reapproved; the approved `contract.yaml` is unchanged.
+The S5 test is written by task 1.5.

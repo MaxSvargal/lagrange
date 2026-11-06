@@ -14,6 +14,8 @@
   Verify: `testing/FR-1083/S3` passes over fixture repositories; red before the writer (no `step_flake` event); `gates_test.exs`, `events_test.exs`, `catches_test.exs`, `gates_outcome_test.exs` and `events_hygiene_test.exs` pass.
   Fault-injection: packages/gatehouse/lib/gatehouse/catches.ex -- previous/3 matched every gate_step line of the gate and step, ignoring the tree hash
   Caught-by: packages/gatehouse/test/gatehouse/step_flake_test.exs:27 -- "a step flake needs the same tree"
+- [ ] 1.5 When `name-the-load-flakes-and-fix-them-at-their-causes` task 1.1 is on the base, write `testing/FR-1083/S5` first in `packages/gatehouse/test/mix/tasks/gatehouse_flake_test.exs`, over that task's fixture; red on the base, where the harness writes no event. Then make `mix gatehouse.flake` call `Gatehouse.Tests.Flake.record/3` with source `load` once per failing test after its last run. Oracle: a writer called per failing run writes two events for a test that fails twice and fails S5; a writer that runs only when every run fails writes none for S5's fixture and fails it. (SCR-002)
+  Blocked: `mix gatehouse.flake` (`name-the-load-flakes-and-fix-them-at-their-causes` task 1.1) is not on the base.
 
 ## 2. Owned quarantines
 
