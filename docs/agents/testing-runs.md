@@ -117,10 +117,8 @@ false` would run in no shard at all.
   logged since its test began (`AxonnWeb.TestSupport.ServerCrashes`): a
   LiveView that crash-loops on mount looks, from the page, like a predicate that never
   comes true. (unenforced)
-* **A nested LiveView gets its parent's assigns on the dead render only**
-  (`assign_new`); the connected mount sees only `:session`, and a page
-  reached by live navigation never had one. Pass what the child rebinds in `:session`,
-  as `OrganizationSettingsLive.Embedded.session/1` does. (unenforced)
+* **A nested LiveView sees only its `:session` once connected**: the
+  [web kit's usage rules](../../packages/lagrange_web_kit/usage-rules.md).
 * **`document.documentElement.lang` does not follow live navigation**;
   assert on the control's own state, such as `aria-checked`.
 
