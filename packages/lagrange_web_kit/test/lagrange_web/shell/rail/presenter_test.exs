@@ -50,4 +50,39 @@ defmodule LagrangeWeb.Shell.Rail.PresenterTest do
       assert Presenter.session_label(session("a", @old, title)) == Presenter.untitled()
     end
   end
+
+  @tag subject: "LagrangeWeb.Shell.Rail.Presenter/tasks-open-and-live-history-rest"
+  test "tasks hold the open session and every live run; history keeps the rest" do
+    live = fn id, at, status -> Map.put(session(id, at), :status, status) end
+
+    projects = [
+      project(
+        "a",
+        [session("open", @old), live.("done", @new, :completed), session("idle", @new)],
+        "Alpha"
+      ),
+      project("b", [
+        live.("working", @old, :in_progress),
+        live.("asking", @new, :awaiting_decision)
+      ]),
+      project("c", [live.("queued", nil, :queued)])
+    ]
+
+    {tasks, history} = Presenter.split_tasks(projects, "open")
+
+    assert Enum.map(tasks, & &1.conversation.thread.id) == ["asking", "open", "working", "queued"]
+    assert hd(tl(tasks)).project.name == "Alpha"
+
+    assert Enum.map(history, &{&1.project.id, Enum.map(&1.history, fn c -> c.thread.id end)}) ==
+             [{"a", ["done", "idle"]}, {"b", []}, {"c", []}]
+
+    assert Enum.map(history, &length(&1.conversations)) == [3, 2, 1]
+  end
+
+  @tag subject: "LagrangeWeb.Shell.Rail.Presenter/no-runs-no-selection-no-tasks"
+  test "with nothing open and no runs, every session stays in history" do
+    projects = [project("a", [Map.put(session("s", @old), :status, nil)])]
+
+    assert {[], [%{history: [%{thread: %{id: "s"}}]}]} = Presenter.split_tasks(projects, nil)
+  end
 end
