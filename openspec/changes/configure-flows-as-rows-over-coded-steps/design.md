@@ -169,3 +169,7 @@ Settled here:
   reads the row with authorization off: the tenant's own row, which the
   admitting caller need not be allowed to read.
 
+- The `settings` section with its `setting` and `choice` entities and its
+  `policy` option brings three option names the engine's DSLs had not
+  used, so `packages/lagrange_engine/options.ceiling` rises from 102 to
+  105.
