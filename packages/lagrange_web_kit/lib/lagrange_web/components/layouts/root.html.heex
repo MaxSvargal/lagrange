@@ -12,12 +12,8 @@
     <%!-- Applies the stored theme to `data-theme` before first paint; the
           rest is `js/app/theme.js`. It sits above the stylesheet, since an
           inline script after one waits for it to load. --%>
-    <script>
-      try { const t = localStorage.getItem("phx:theme"); if (t) document.documentElement.setAttribute("data-theme", t) } catch (_) {}
-    </script>
-    <script :if={assigns[:client_scope]} data-part="client-state-boot">
-      <%= Phoenix.HTML.raw(LagrangeWeb.Shell.Live.ClientScope.boot_script()) %>
-    </script>
+    <script phx-no-format><%= theme_script() %></script>
+    <script :if={assigns[:client_scope]} data-part="client-state-boot" phx-no-format><%= Phoenix.HTML.raw(LagrangeWeb.Shell.Live.ClientScope.boot_script()) %></script>
     <link
       rel="preload"
       href={~p"/fonts/Geist[wght].woff2"}
