@@ -1,0 +1,31 @@
+# The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
+lagrange_loop_group: loopers
+lagrange_loop_repos: []
+lagrange_loop_mirror_root: /srv/git
+lagrange_loop_mirror_owner: root
+lagrange_loop_mirror_root_group: root
+
+# Each account's own rootless Docker engine (`deployment/FR-252`). The group
+# `docker` is root-equivalent, so no account joins it.
+lagrange_docker_key_url: https://download.docker.com/linux/ubuntu/gpg
+lagrange_docker_keyring: /etc/apt/keyrings/docker-archive-keyring.gpg
+lagrange_docker_list: /etc/apt/sources.list.d/docker.list
+lagrange_docker_rootlesskit_profile: /etc/apparmor.d/rootlesskit
+lagrange_subid_start: 200000
+lagrange_subid_count: 65536
+lagrange_subuid_file: /etc/subuid
+lagrange_subgid_file: /etc/subgid
+
+# Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
+# command that touches an account's files runs as that account.
+lagrange_loop_as: /usr/local/bin/lagrange-as
+lagrange_loop_database_socket_dir: /var/run/postgresql
+# The docker-buildx-plugin package version; empty installs the newest and holds nothing.
+lagrange_docker_buildx_apt: ""
+
+# Whether this converge may write the running kernel and rely on what only a real kernel
+# gives: sysctl load, AppArmor policy, user namespaces for the rootless engine and bwrap.
+# A rehearsal container shares its kernel with its Docker host, so a rehearsal on a host
+# that is not disposable sets it false and the steps that would write that kernel are
+# skipped (design D3a, D5a). Every other task, and every file the steps read, runs.
+lagrange_kernel_apply: true

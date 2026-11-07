@@ -1,0 +1,6 @@
+lagrange_loop_group: loopers
+lagrange_loop_accounts:
+  - {name: dev1, repos: [lagrange], weekly_tokens: 1000000}
+  - {name: dev2, repos: [lagrange]}
+lagrange_loop_repos:
+  - {name: lagrange, branch: develop}

@@ -1,0 +1,73 @@
+- name: Verify deployment/FR-249/S1 and S4
+  hosts: all
+  become: true
+  gather_facts: false
+  vars_files: [loop.yml]
+  pre_tasks:
+    - name: The service pins
+      ansible.builtin.import_tasks: pins.yml
+  tasks:
+    # S1
+    - name: The clusters the host runs now
+      ansible.builtin.command: pg_lsclusters -h
+      register: adopt_clusters
+      changed_when: false
+
+    - name: An 18 cluster listens on 5432 and 17/main is down on another port
+      ansible.builtin.assert:
+        that:
+          - adopt_clusters.stdout is search('^18\s+\S+\s+5432\s+online', multiline=True)
+          - adopt_clusters.stdout is search('^17\s+main\s+(?!5432)\d+\s+down', multiline=True)
+        fail_msg: "{{ adopt_clusters.stdout }}"
+
+    - name: The thousand rows came across
+      ansible.builtin.command: sudo -u postgres psql -p 5432 -d lagrange_loop_dev1 -tAc 'select count(*) from t'
+      register: adopt_rows
+      changed_when: false
+
+    - name: The count
+      ansible.builtin.assert:
+        that: adopt_rows.stdout | trim == '1000'
+
+    - name: The old cluster stays manual
+      ansible.builtin.command: cat /etc/postgresql/17/main/start.conf
+      register: adopt_start
+      changed_when: false
+      failed_when: "'manual' not in adopt_start.stdout"
+
+    # S4: 18/main on 5432 holding both roles, 17/main on 5433 stopped and manual
+    - name: Rebuild the host as S4 describes it
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          for c in $(pg_lsclusters -h | awk '{print $1 "/" $2}'); do pg_dropcluster --stop "${c%/*}" "${c#*/}"; done
+          pg_createcluster 17 main --port 5433
+          echo manual > /etc/postgresql/17/main/start.conf
+          pg_createcluster 18 main --port 5432 --start
+          sudo -u postgres psql -p 5432 -c 'create role dev1 login createdb' -c 'create role dev2 login createdb'
+      changed_when: true
+
+    - name: Converge again
+      ansible.builtin.include_role:
+        name: databases
+
+    - name: The clusters now
+      ansible.builtin.command: pg_lsclusters -h
+      register: adopt_after
+      changed_when: false
+
+    - name: No cluster was created, the 18/main kept its name and the databases exist
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test "$(pg_lsclusters -h | wc -l)" = 2
+          sudo -u postgres psql -p 5432 -tAc "select datname from pg_database where datname like 'lagrange_loop_%' order by 1" | tr '\n' ' ' | grep -qx 'lagrange_loop_dev1 lagrange_loop_dev2 '
+      changed_when: false
+      register: adopt_s4
+
+    - name: The 17 cluster is still down
+      ansible.builtin.assert:
+        that: adopt_after.stdout is search('^17\s+main\s+5433\s+down', multiline=True)
+        fail_msg: "{{ adopt_after.stdout }}"

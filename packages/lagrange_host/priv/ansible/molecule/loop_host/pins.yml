@@ -1,0 +1,10 @@
+- name: The platform's service pins, as the generated play reads them
+  ansible.builtin.set_fact:
+    lagrange_pin: "{{ dict(lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT') ~ '/deps/lagrange/services.env') | regex_findall('(?m)^\\s*([A-Z][A-Z0-9_]*)=(.*?)\\s*$')) }}"
+
+- name: Each pin as its lagrange_ variable
+  ansible.builtin.set_fact:
+    "{{ item.key | lower }}": "{{ item.value }}"
+  loop: "{{ lagrange_pin | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"

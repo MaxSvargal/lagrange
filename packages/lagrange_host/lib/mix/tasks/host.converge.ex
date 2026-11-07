@@ -64,7 +64,8 @@ defmodule Mix.Tasks.Host.Converge do
            LagrangeHost.Inventory.reserved_ports() ++
              LagrangeHost.Edge.contract_ports(rows, parts),
          :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
-         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows) do
+         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows),
+         :ok <- LagrangeHost.LoopPins.check(config, root) do
       :ok
     else
       {:error, message} -> Mix.raise("host.converge: #{message}")
@@ -116,6 +117,28 @@ defmodule Mix.Tasks.Host.Converge do
       end
 
     Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+    if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
+  end
+
+  # A converged loop host ends with the probe of `mix host.probe --loop` in warning mode
+  # (`deployment/FR-251`, design D8): its rows print after the converge's own, and none of them,
+  # a signed-out agent CLI included, fails the converge.
+  defp probe_loop(config, root, opts, deps) do
+    rows =
+      try do
+        LagrangeHost.LoopProbe.items(
+          config,
+          root,
+          [host: opts[:host]],
+          Keyword.take(deps, [:remote_runner])
+          |> Enum.map(fn {_, runner} -> {:runner, runner} end)
+        )
+      rescue
+        error in Mix.Error ->
+          [Report.item("warn", "probe", "the loop probe did not run: #{error.message}")]
+      end
+
+    Report.print(rows, opts)
   end
 
   defp plays(config, root) do

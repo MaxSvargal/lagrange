@@ -16,6 +16,13 @@
         create_home: false
         shell: /usr/sbin/nologin
 
+    - name: The platform cluster, which the image's policy-rc.d leaves down after the install
+      ansible.builtin.shell: |
+        pg_lsclusters -h | awk '$3 == 5432 && $4 == "down" {print $1, $2}' | while read -r version name; do
+          pg_ctlcluster "$version" "$name" start
+        done
+      changed_when: true
+
     - name: The tenant cluster beside the platform cluster
       ansible.builtin.shell: |
         pg_lsclusters -h | awk '{print $3}' | grep -qx {{ lagrange_tenant_pool_port }} && exit 0

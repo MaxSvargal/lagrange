@@ -129,4 +129,47 @@ defmodule Lagrange.Loop.HostProfileTest do
     assert reason =~ "`service`"
     assert reason =~ path
   end
+
+  defp child_docker_host do
+    {out, 0} = System.cmd("sh", ["-c", "printf %s \"${DOCKER_HOST-unset}\""])
+    out
+  end
+
+  @tag scenario: "coding-loop/FR-140/S4"
+  test "a profile's docker_host is the DOCKER_HOST of a process the loop starts",
+       %{dir: dir} do
+    socket = "unix:///run/user/424242/docker.sock"
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    path = profile!(dir, "[docker_host: #{inspect(socket)}]")
+    with_env(%{"LAGRANGE_LOOP_HOST" => path})
+    test = self()
+
+    check = fn dir, gate, base, _opts ->
+      send(test, {:docker_host, child_docker_host()})
+      check(dir) |> tap(fn c -> send(test, {:check, gate, base, c.tree}) end)
+    end
+
+    {{:ok, :converged, _loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "defmodule A do\nend\n"}}], check: check)
+
+    assert_received {:docker_host, ^socket}
+  end
+
+  test "a profile without a docker_host leaves DOCKER_HOST as it was", %{dir: dir} do
+    path = profile!(dir, "[name: \"staging\"]")
+    {:ok, profile} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir})
+    before = System.get_env("DOCKER_HOST")
+
+    assert :ok = HostProfile.export(profile)
+    assert System.get_env("DOCKER_HOST") == before
+  end
+
+  test "docker_host is a non-empty string", %{dir: dir} do
+    path = profile!(dir, "[docker_host: nil]")
+
+    assert {:error, reason} =
+             HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir})
+
+    assert reason =~ "`docker_host`"
+  end
 end

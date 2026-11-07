@@ -84,6 +84,23 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert out =~ "MISE_STATE_DIR=/inherited/home/.local/state/mise\n"
     end
 
+    test "both branches set LANG=C.UTF-8 and drop LC_ALL", ctx do
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+      {user, 0} = System.cmd("id", ["-un"])
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} =
+          System.cmd(ctx.helper, flags ++ [String.trim(user), "env"],
+            env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"LC_ALL", "C"}],
+            stderr_to_stdout: true
+          )
+
+        lines = String.split(out, "\n", trim: true)
+        assert "LANG=C.UTF-8" in lines
+        refute Enum.any?(lines, &String.starts_with?(&1, "LC_ALL="))
+      end
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 
@@ -105,6 +122,53 @@ defmodule LagrangeHost.LagrangeAsTest do
         assert status == 2
         assert out =~ "run as root to become axonn-ci"
       end
+    end
+  end
+
+  describe "a switched account whose working directory is closed to it" do
+    setup ctx do
+      script(ctx.bin, "id", """
+      #!/bin/sh
+      [ "$1" = "-u" ] && { echo 0; exit 0; }
+      exec /usr/bin/id "$@"
+      """)
+
+      script(ctx.bin, "setpriv", """
+      #!/bin/sh
+      while [ "${1#--}" != "$1" ]; do
+        case "$1" in --reuid|--regid) shift ;; esac
+        shift
+      done
+      [ "$1" = test ] && [ -n "$DENY_CWD" ] && exit 1
+      exec "$@"
+      """)
+
+      :ok
+    end
+
+    defp pwd(ctx, deny) do
+      cwd = Path.join(ctx.home, "..") |> Path.expand()
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+
+      {out, 0} =
+        System.cmd(ctx.helper, ["-n", "other", "pwd"],
+          cd: cwd,
+          env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"DENY_CWD", deny}],
+          stderr_to_stdout: true
+        )
+
+      {String.trim(out), cwd}
+    end
+
+    test "starts in the account's HOME", ctx do
+      {out, _} = pwd(ctx, "1")
+      assert Path.basename(out) == "account"
+      assert File.stat!(out).type == :directory
+    end
+
+    test "keeps the caller's directory when the account can enter it", ctx do
+      {out, cwd} = pwd(ctx, "")
+      assert File.stat!(out).inode == File.stat!(cwd).inode
     end
   end
 

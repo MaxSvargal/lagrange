@@ -1,0 +1,14 @@
+# Written by the loop_host role from the account's row of lagrange_loop_accounts
+# (deployment/FR-250). Change the row and converge; a hand edit is restored.
+[
+  database: "ecto://{{ lagrange_acct.name }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_acct.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}",
+  docker_host: "unix:///run/user/{{ lagrange_acct_uid }}/docker.sock",
+{% for key in ['lanes', 'weekly_tokens', 'reserve'] %}
+{% if lagrange_acct[key] is defined %}
+  {{ key }}: {{ lagrange_acct[key] }},
+{% endif %}
+{% endfor %}
+{% if lagrange_acct.plan is defined %}
+  plan: :{{ lagrange_acct.plan }},
+{% endif %}
+]

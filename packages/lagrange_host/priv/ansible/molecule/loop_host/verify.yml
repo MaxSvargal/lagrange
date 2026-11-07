@@ -1,0 +1,306 @@
+- name: Verify deployment/FR-247, FR-248, FR-249, FR-250 and FR-252
+  hosts: all
+  become: true
+  gather_facts: true
+  gather_subset: [min]
+  vars_files: [loop.yml]
+  pre_tasks:
+    - name: The service pins
+      ansible.builtin.import_tasks: pins.yml
+  tasks:
+    # deployment/FR-247/S1
+    - name: The hand-made profile is gone
+      ansible.builtin.stat:
+        path: /etc/apparmor.d/bwrap
+      register: loop_hand_made
+
+    - name: The files that attach bwrap
+      ansible.builtin.command: grep -rlE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?/usr/bin/bwrap' /etc/apparmor.d
+      register: loop_attach
+      changed_when: false
+
+    - name: The kernel's user-namespace restriction
+      ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
+      register: loop_restrict
+      changed_when: false
+
+    - name: Exactly one profile attaches bwrap and the hand-made file is gone
+      ansible.builtin.assert:
+        that:
+          - not loop_hand_made.stat.exists
+          - loop_attach.stdout_lines | length == 1
+          - loop_restrict.stdout == '1'
+        fail_msg: "{{ loop_attach.stdout }} restrict={{ loop_restrict.stdout }}"
+
+    - name: Each account creates a user namespace with bwrap
+      ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} bwrap --unshare-user --ro-bind / / /bin/true
+      loop: [dev1, dev2]
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    # deployment/FR-247 renamed foreign file: a profile the platform does not own, renamed, is kept out of the way
+    - name: A hand-made profile renamed to bwrap-local is not attached to bwrap
+      ansible.builtin.copy:
+        dest: /etc/apparmor.d/bwrap-local
+        mode: "0644"
+        content: "# local additions\n"
+
+    - name: A one-file package that owns a second profile attaching bwrap
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf /root/extra && mkdir -p /root/extra/DEBIAN /root/extra/etc/apparmor.d
+          printf '%s\n' 'Package: extra-bwrap' 'Version: 1' 'Architecture: all' 'Maintainer: x <x@example.com>' 'Description: second profile' > /root/extra/DEBIAN/control
+          printf '%s\n' 'profile extra /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' > /root/extra/etc/apparmor.d/extra-bwrap
+          dpkg-deb --build /root/extra /root/extra.deb >/dev/null
+          dpkg -i /root/extra.deb >/dev/null
+      changed_when: true
+
+    - name: A converge of the AppArmor tasks refuses and names the file and the package
+      block:
+        - name: The platform's profiles with removal of foreign files
+          ansible.builtin.include_role:
+            name: confinement
+            tasks_from: apparmor_profiles
+          vars:
+            lagrange_bwrap_accounts: [dev1, dev2]
+            lagrange_aa_remove_foreign: true
+
+        - name: The refusal did not fire
+          ansible.builtin.fail:
+            msg: a converge went on past a profile a package owns
+      rescue:
+        - name: The refusal names the file and the owning package
+          ansible.builtin.assert:
+            that:
+              - "'/etc/apparmor.d/extra-bwrap' in ansible_failed_result.msg"
+              - "'extra-bwrap' in ansible_failed_result.msg"
+              - "'owned by package' in ansible_failed_result.msg"
+            fail_msg: "{{ ansible_failed_result.msg | default(ansible_failed_result | to_json) }}"
+
+    - name: The package is removed again
+      ansible.builtin.command: dpkg -r extra-bwrap
+      changed_when: true
+
+    # deployment/FR-248/S1
+    - name: Each account sees the pinned version with no shell setup
+      ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} uv --version
+      register: loop_uv
+      loop: [dev1, dev2]
+      changed_when: false
+
+    - name: It is the pinned one
+      ansible.builtin.assert:
+        that: "'0.10.9' in item.stdout"
+        fail_msg: "{{ item.item }}: {{ item.stdout }}"
+      loop: "{{ loop_uv.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # deployment/FR-249/S2 and S3
+    - name: The loop cluster listens on 5432
+      ansible.builtin.command: pg_lsclusters -h
+      register: loop_clusters
+      changed_when: false
+
+    - name: It is the pinned major
+      ansible.builtin.assert:
+        that: loop_clusters.stdout is search('^18\s+\S+\s+5432\s+online', multiline=True)
+        fail_msg: "{{ loop_clusters.stdout }}"
+
+    - name: An account creates a database over the socket with no password
+      ansible.builtin.command: sudo -u dev1 psql -h /var/run/postgresql -d lagrange_loop_dev1 -c 'create database t1'
+      changed_when: true
+
+    - name: An account cannot use another account's role
+      ansible.builtin.command: sudo -u dev2 psql -h /var/run/postgresql -U dev1 -d lagrange_loop_dev1 -c 'select 1'
+      register: loop_other_role
+      failed_when: loop_other_role.rc == 0 or 'peer authentication' not in (loop_other_role.stderr | lower)
+      changed_when: false
+
+    # deployment/FR-250/S1
+    - name: The mirror holds the loop group and sharing
+      ansible.builtin.command: git config --file /srv/git/demo.git/config core.sharedRepository
+      register: loop_shared
+      changed_when: false
+
+    - name: It is shared with the group
+      ansible.builtin.assert:
+        that: loop_shared.stdout == 'group'
+
+    - name: A second account fetches the first account's mirror
+      ansible.builtin.command: sudo -u dev2 git -C /home/dev2/loops/demo fetch origin
+      register: loop_fetch
+      changed_when: false
+      failed_when: loop_fetch.rc != 0 or 'dubious ownership' in loop_fetch.stderr
+
+    # deployment/FR-250/S3
+    - name: A mirror with no branch yet holds no clone
+      ansible.builtin.stat:
+        path: /home/dev1/loops/fresh/.git
+      register: loop_fresh
+
+    - name: The empty mirror exists and its clone was skipped
+      ansible.builtin.assert:
+        that: not loop_fresh.stat.exists
+
+    # deployment/FR-250/S2 : an existing checkout keeps its work
+    - name: A local commit and an uncommitted file in dev1's clone
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd /home/dev1/loops/demo
+          echo mine > mine.txt
+          git add mine.txt
+          git -c user.name=dev1 -c user.email=dev1@example.com commit -q -m mine
+          echo scratch > scratch.txt
+          git rev-parse HEAD
+      become_user: dev1
+      register: loop_head_before
+      changed_when: true
+
+    # deployment/FR-250/S4 : a hand-edited profile is restored
+    - name: A hand edit of dev1's host profile and an old ~/.profile.loop
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          sed -i 's/lagrange_loop_dev1/elsewhere/' /home/dev1/.config/lagrange/loop_host.exs
+          echo 'export LAGRANGE_LOOP_DATABASE_URL=x' > /home/dev1/.profile.loop
+          : > /var/log/loop-mix.log
+      changed_when: true
+
+    - name: A row naming an account the host lacks stops the converge
+      ansible.builtin.include_role:
+        name: loop_host
+        tasks_from: accounts_exist
+
+    - name: Another converge of the loop host
+      ansible.builtin.include_role:
+        name: loop_host
+
+    - name: The profile names lagrange_loop_dev1 again
+      ansible.builtin.command: grep -c lagrange_loop_dev1 /home/dev1/.config/lagrange/loop_host.exs
+      register: loop_profile
+      changed_when: false
+
+    - name: The profile names dev1's own engine socket
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          grep -qF "docker_host: \"unix:///run/user/$(id -u dev1)/docker.sock\"" /home/dev1/.config/lagrange/loop_host.exs
+      changed_when: false
+
+    - name: The setup ran once for dev1 and not for dev2
+      ansible.builtin.command: grep -c 'lagrange.loop setup' /var/log/loop-mix.log
+      register: loop_setup_runs
+      changed_when: false
+      failed_when: false
+
+    - name: The clone's commit and file are unchanged and the old profile file is left as it was
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd /home/dev1/loops/demo
+          test "$(git rev-parse HEAD)" = "{{ loop_head_before.stdout_lines[-1] }}"
+          test -f scratch.txt
+          grep -q LAGRANGE_LOOP_DATABASE_URL /home/dev1/.profile.loop
+      become_user: dev1
+      changed_when: false
+
+    - name: The restored profile and a single setup
+      ansible.builtin.assert:
+        that:
+          - loop_profile.stdout | int == 1
+          - loop_setup_runs.stdout | int == 1
+        fail_msg: "profile={{ loop_profile.stdout }} setup runs={{ loop_setup_runs.stdout }}"
+
+    # deployment/FR-252/S1 and S3
+    - name: Each account's groups and the docker group
+      ansible.builtin.command: id -nG {{ item }}
+      register: loop_groups
+      loop: [dev1, dev2]
+      changed_when: false
+
+    - name: No loop account is in the docker group
+      ansible.builtin.assert:
+        that: "'docker' not in item.stdout.split()"
+        fail_msg: "{{ item.item }}: {{ item.stdout }}"
+      loop: "{{ loop_groups.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: The system Docker units are neither enabled nor active
+      ansible.builtin.command: systemctl is-enabled docker.socket docker.service
+      register: loop_system_docker
+      failed_when: "'enabled' in loop_system_docker.stdout.split()"
+      changed_when: false
+
+    - name: The uid of dev2
+      ansible.builtin.command: id -u dev2
+      register: loop_dev2_uid
+      changed_when: false
+
+    - name: dev2's own engine is rootless
+      ansible.builtin.command: >-
+        sudo -u dev2 env HOME=/home/dev2 XDG_RUNTIME_DIR=/run/user/{{ loop_dev2_uid.stdout }}
+        DOCKER_HOST=unix:///run/user/{{ loop_dev2_uid.stdout }}/docker.sock docker info --format json
+      register: loop_docker_info
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: Its security options include rootless
+      ansible.builtin.assert:
+        that: "'name=rootless' in loop_docker_info.stdout"
+        fail_msg: "{{ loop_docker_info.stdout }}"
+      when: lagrange_kernel_apply | bool
+
+    - name: dev2's engine refuses dev1's socket
+      ansible.builtin.command: >-
+        sudo -u dev2 env DOCKER_HOST=unix:///run/user/{{ loop_dev1_uid.stdout }}/docker.sock docker info
+      vars:
+        loop_dev1_uid:
+          stdout: "{{ lookup('pipe', 'id -u dev1') }}"
+      register: loop_cross
+      failed_when: loop_cross.rc == 0
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: The subordinate ranges of dev1 and dev2 are at least 65536 and do not overlap
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          awk -F: '$1=="dev1" || $1=="dev2" {print $2, $3}' /etc/subuid | sort -n | awk 'NR==1 {end=$1+$2; if ($2 < 65536) exit 1} NR==2 {if ($1 < end || $2 < 65536) exit 1}'
+      changed_when: false
+
+    - name: No variable names a test server
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          ! grep -rls LAGRANGE_TEST_DATABASE_URL /etc/ssh/sshd_config.d /home/dev1/.config/environment.d /home/dev2/.config/environment.d 2>/dev/null
+      changed_when: false
+
+    # deployment/FR-247 refusal: an account that does not exist stops a converge before any task
+    - name: A declaration naming dev3, which the host lacks
+      block:
+        - name: The check
+          ansible.builtin.include_role:
+            name: loop_host
+            tasks_from: accounts_exist
+          vars:
+            lagrange_loop_accounts:
+              - name: dev3
+                repos: [demo]
+
+        - name: The refusal did not fire
+          ansible.builtin.fail:
+            msg: a converge went on past dev3
+      rescue:
+        - name: The refusal names the account
+          ansible.builtin.assert:
+            that: "'dev3' in ansible_failed_result.msg"
+            fail_msg: "{{ ansible_failed_result.msg | default(ansible_failed_result | to_json) }}"

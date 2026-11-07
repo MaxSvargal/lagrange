@@ -1,3 +1,8 @@
+- name: The sysctl drop-in, which only a play that is not a tenant writes
+  ansible.builtin.import_tasks: sysctl_dropins.yml
+  vars:
+    lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf"]
+
 - name: The product slices
   ansible.builtin.import_tasks: slices.yml
 
@@ -37,6 +42,7 @@
   check_mode: false
 
 - name: Read-back, the kernel holds each value
+  when: lagrange_kernel_apply | default(true) | bool
   ansible.builtin.assert:
     that: lagrange_kernel_values[item.key] | default('') == item.value
     fail_msg: >-
@@ -51,6 +57,7 @@
     lagrange_kernel_values: "{{ dict(lagrange_kernel_now.stdout_lines | default([]) | map('split', '=') | list) }}"
 
 - name: Read-back, the sandbox slice has the memory controller
+  when: lagrange_confinement_slices | length > 0
   ansible.builtin.assert:
     that: "'memory' in lagrange_kernel_values.controllers | default('')"
     fail_msg: >-

@@ -1,0 +1,36 @@
+- name: What the passwd database holds for each account a row names, read once
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item.name }}"]
+  loop: "{{ lagrange_loop_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_loop_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: Read-back, every account a row names exists, and none is created here
+  ansible.builtin.assert:
+    that: lagrange_loop_missing | length == 0
+    fail_msg: >-
+      {{ 'The account' if lagrange_loop_missing | length == 1 else 'The accounts' }}
+      {{ lagrange_loop_missing | join(', ') }} {{ 'does' if lagrange_loop_missing | length == 1 else 'do' }}
+      not exist on this host; add each with {{ lagrange_loop_missing | map('regex_replace', '^', '`mix host.person add ') | map('regex_replace', '$', '`') | join(' and ') }}
+      and converge again. The loop play creates no account.
+    quiet: true
+  vars:
+    lagrange_loop_missing: "{{ lagrange_loop_passwd.results | rejectattr('rc', 'equalto', 0) | map(attribute='item.name') | list }}"
+  tags: [always]
+
+- name: Read-back, every repository a row names is declared
+  ansible.builtin.assert:
+    that: lagrange_loop_undeclared | length == 0
+    fail_msg: >-
+      {{ lagrange_loop_undeclared | join(', ') }} {{ 'is' if lagrange_loop_undeclared | length == 1 else 'are' }}
+      named by an account row and not declared in lagrange_loop_repos; add a row with its name and branch
+    quiet: true
+  vars:
+    lagrange_loop_declared: "{{ lagrange_loop_repos | map(attribute='name') | list }}"
+    lagrange_loop_undeclared: "{{ lagrange_loop_accounts | map(attribute='repos', default=[]) | flatten | unique | difference(lagrange_loop_declared) }}"
+  tags: [always]

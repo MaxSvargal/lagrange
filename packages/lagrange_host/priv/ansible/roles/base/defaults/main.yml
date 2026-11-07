@@ -23,6 +23,9 @@ lagrange_base_packages:
   - systemd-oomd
   - python3-psycopg2
 
+# What a play adds to the list without replacing it; the loop play adds tmux and inotify-tools.
+lagrange_base_extra_packages: []
+
 # A daemon's timer is masked with it: left running, it fires the masked
 # service, which fails and shows as a failed unit.
 lagrange_masked_services:

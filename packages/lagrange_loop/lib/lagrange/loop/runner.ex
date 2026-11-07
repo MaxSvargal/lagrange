@@ -101,11 +101,21 @@ defmodule Lagrange.Loop.Runner do
   defp profile(root, opts) do
     case opts[:profile] do
       nil ->
-        with {:error, reason} <- HostProfile.load(root), do: {:refused, [reason]}
+        case HostProfile.load(root) do
+          {:ok, profile} -> {:ok, exported(profile)}
+          {:error, reason} -> {:refused, [reason]}
+        end
 
       profile ->
-        {:ok, profile}
+        {:ok, exported(profile)}
     end
+  end
+
+  # `DOCKER_HOST` is the profile's before any process starts, so the coder, the gates and
+  # git all reach the account's own engine (`coding-loop/FR-140`).
+  defp exported(profile) do
+    :ok = HostProfile.export(profile)
+    profile
   end
 
   defp config(root, profile) do

@@ -1,0 +1,50 @@
+# The subordinate id ranges `newuidmap` needs for each account's rootless engine.
+# An existing range of at least `lagrange_subid_count` ids is kept as it is; a
+# missing one is taken above every range its file holds and not below
+# `lagrange_subid_start`, one block per account in row order, so no two overlap.
+# The plan is read-only: one line per file and account, "keep", "short" or "add START END".
+- name: The subordinate id ranges each account has or needs, planned once
+  ansible.builtin.command:
+    argv: >-
+      {{ ['sh', '-c', lagrange_subid_plan, 'sh', lagrange_subid_start, lagrange_subid_count, lagrange_subuid_file, lagrange_subgid_file] + (lagrange_loop_accounts | map(attribute='name') | list) }}
+  vars:
+    lagrange_subid_plan: |
+      floor=$1; need=$2; shift 2
+      files="$1 $2"; shift 2
+      for f in $files; do
+        src=$f; [ -f "$f" ] || src=/dev/null
+        awk -F: -v f="$f" -v floor="$floor" -v need="$need" -v names="$*" '
+          { cnt[$1] = $3 + 0; e = $2 + $3; if (e > top) top = e }
+          END {
+            next_id = (top > floor) ? top : floor
+            n = split(names, list, " ")
+            for (i = 1; i <= n; i++) {
+              a = list[i]
+              if (a in cnt) print f, a, (cnt[a] >= need ? "keep" : "short " cnt[a])
+              else { print f, a, "add " next_id " " (next_id + need - 1); next_id += need }
+            }
+          }' "$src"
+      done
+      true
+  register: lagrange_subid_now
+  changed_when: false
+  check_mode: false
+
+- name: A range too small for a rootless engine is refused, not widened over a neighbour
+  ansible.builtin.assert:
+    that: lagrange_subid_now.stdout_lines | select('search', ' short ') | list | length == 0
+    fail_msg: >-
+      {{ lagrange_subid_now.stdout_lines | select('search', ' short ') | join('; ') }}:
+      a range under {{ lagrange_subid_count }} ids cannot map a rootless engine's users;
+      widen it by hand, since the ids after it may belong to another account
+    quiet: true
+
+- name: A range is added for each account that lacks one
+  ansible.builtin.command:
+    argv:
+      - usermod
+      - "{{ '--add-subuids' if item.split()[0] == lagrange_subuid_file else '--add-subgids' }}"
+      - "{{ item.split()[3] }}-{{ item.split()[4] }}"
+      - "{{ item.split()[1] }}"
+  loop: "{{ lagrange_subid_now.stdout_lines | select('search', ' add ') | list }}"
+  changed_when: true

@@ -150,4 +150,71 @@ defmodule LagrangeHost.HostPlaysTest do
       assert shared == []
     end
   end
+
+  describe "deployment/FR-247 (the loop play)" do
+    @describetag scenario: "deployment/FR-247/S1"
+    @describetag subject: "deployment/FR-247/S1"
+
+    defp loop_play(root), do: hd(derived_plays("loop_host", root))
+
+    defp loop_roles(play) do
+      [%{"block" => block}] = play["tasks"]
+
+      for %{"ansible.builtin.import_role" => %{"name" => name} = role} <- block,
+          do: {name, role["tasks_from"]}
+    end
+
+    test "the loop play lists the loop roles, the kernel facilities of confinement alone, no firewall",
+         %{tmp_dir: root} do
+      assert [play] = [loop_play(root)]
+
+      assert play["name"] == "Converge the loop host"
+      assert play["hosts"] == "loop"
+
+      assert loop_roles(play) == [
+               {"base", nil},
+               {"toolchain", nil},
+               {"access", nil},
+               {"databases", nil},
+               {"confinement", "kernel_facilities"},
+               {"loop_host", nil}
+             ]
+
+      refute Enum.any?(loop_roles(play), &(elem(&1, 0) in ~w(firewall platform accounts)))
+    end
+
+    test "the loop play masks no service, serves no tenant and takes no converge lock",
+         %{tmp_dir: root} do
+      play = loop_play(root)
+
+      assert play["vars"]["lagrange_masked_services"] == []
+      assert play["vars"]["lagrange_restart_services"] == true
+      assert play["vars"]["lagrange_host_tenant"] == false
+      assert play["vars"]["lagrange_toolchain_owner"] == "root"
+      assert play["vars"]["lagrange_mise_data"] == "/opt/mise"
+      assert play["vars"]["lagrange_product"] == "lagrange-loop"
+      refute inspect(play) =~ "converge_lock"
+      refute inspect(play) =~ "host_ledger"
+    end
+
+    test "a row whose account the host lacks stops the converge in a pre-task, before any role",
+         %{tmp_dir: root} do
+      play = loop_play(root)
+
+      assert [%{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}] =
+               play["pre_tasks"]
+
+      assert file == "accounts_exist"
+      assert File.regular?(Path.join([@roles, "loop_host/tasks", file <> ".yml"]))
+      assert Map.keys(play) |> Enum.member?("pre_tasks")
+    end
+
+    test "the host and product fixtures keep the plays they had", %{tmp_dir: root} do
+      assert [%{"name" => "Provision the host and its tenants"}] =
+               derived_plays("host", Path.join(root, "host"))
+
+      assert [%{"hosts" => "platform"}, %{"hosts" => "platform"}] =
+               derived_plays("demo", Path.join(root, "demo"))
+    end
+  end
 end

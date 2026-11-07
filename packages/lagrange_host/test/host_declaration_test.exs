@@ -205,7 +205,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
     @tag subject: "deployment/FR-227/S2"
     test "each generated playbook passes ansible-playbook's syntax check", %{tmp_dir: root} do
-      for fixture <- ~w(host shop demo) do
+      for fixture <- ~w(host shop demo loop_host) do
         dir = generate(copy(fixture, Path.join(root, fixture)))
         config = LagrangeHost.load(dir)
         LagrangeHost.Tools.ensure_dir(config, dir, LagrangeHost.ansible_dir())
@@ -230,6 +230,87 @@ defmodule LagrangeHost.HostDeclarationTest do
         for play <- not_want, do: refute(out =~ play, fixture)
         assert_received {:ran, "uvx", _args}
       end
+    end
+  end
+
+  describe "deployment/FR-247/S2 and S3" do
+    @describetag scenario: "deployment/FR-247/S2"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    @tag subject: "deployment/FR-247/S3"
+    test "a loop host declares no release", %{tmp_dir: root} do
+      copy("loop_host", root)
+      assert %{kind: :loop_host, release: nil} = LagrangeHost.load(root)
+      assert {:ok, [:loop]} = LagrangeHost.Inventory.plays(LagrangeHost.load(root), root)
+
+      put(root, "ops/host.exs", inspect(%{kind: :loop_host, release: "demo"}))
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ Path.join(root, "ops/host.exs")
+      assert error.message =~ "a loop host has no `release`"
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "a credential in a row is refused before anything runs, and its value is never shown",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_group: loopers
+      lagrange_loop_accounts:
+        - {name: dev1, repos: [lagrange], token: abc}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      """)
+
+      out =
+        capture_io(:stderr, fn ->
+          error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+          assert error.message =~ "dev1" and error.message =~ "token"
+          refute error.message =~ "abc"
+        end)
+
+      refute out =~ "abc"
+      refute_received {:ran, _exe, _args}
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "the budget key weekly_tokens is not a credential, a name that holds one is", %{
+      tmp_dir: root
+    } do
+      copy("loop_host", root)
+      assert %{kind: :loop_host} = LagrangeHost.load(root)
+
+      for key <- ~w(password api_key SECRET_name passphrase github_token) do
+        put(root, @loop_rows, """
+        lagrange_loop_accounts:
+          - {name: dev2, repos: [lagrange], #{key}: x}
+        """)
+
+        error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+        assert error.message =~ "dev2" and error.message =~ key
+      end
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "a repository row is checked too, and a loop host that lists tenants is refused",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_accounts:
+        - {name: dev1, repos: [lagrange]}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop, secret: x}
+      """)
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "lagrange" and error.message =~ "secret"
+
+      put(root, @loop_rows, "lagrange_tenants:\n  - {name: shop, index: 1}\n")
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "a loop host serves no tenant"
     end
   end
 
