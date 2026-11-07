@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-07
-status: draft
+status: approved
 level: process
 depends_on: [report-cost-speed-and-quality-each-week, learn-from-each-incident, learn-agent-practices-from-run-metrics, speed-up-the-dev-loop]
 blast_radius: coupled
