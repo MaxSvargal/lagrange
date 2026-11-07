@@ -9,11 +9,6 @@
     lagrange_acct_uid: "{{ lagrange_acct_passwd.stdout.split(':')[2] }}"
     lagrange_acct_home: "{{ lagrange_acct_passwd.stdout.split(':')[5] }}"
 
-- name: The account lingers, so its user manager and /run/user exist without a login
-  ansible.builtin.command:
-    cmd: loginctl enable-linger {{ lagrange_loop_acct.name }}
-    creates: /var/lib/systemd/linger/{{ lagrange_loop_acct.name }}
-
 - name: The user manager runs
   ansible.builtin.systemd_service:
     name: "user@{{ lagrange_acct_uid }}.service"

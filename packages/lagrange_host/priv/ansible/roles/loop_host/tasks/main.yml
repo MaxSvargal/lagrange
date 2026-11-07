@@ -6,5 +6,27 @@
     fail_msg: lagrange_loop_accounts lists no account; a loop host with no account has no loop to run
     quiet: true
 
+- name: The loop group, its members and their lingering
+  ansible.builtin.import_tasks: group.yml
+
+- name: One shared mirror per repository
+  ansible.builtin.import_tasks: mirrors.yml
+
+# Only the platform's profile grants the user-namespace capability to bwrap, and a hand-made one is removed (design D3a).
+- name: The platform's AppArmor profiles, loaded
+  ansible.builtin.include_role:
+    name: confinement
+    tasks_from: apparmor_profiles
+  vars:
+    lagrange_bwrap_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
+    lagrange_aa_remove_foreign: true
+
+- name: Bwrap creates a user namespace as each loop account
+  ansible.builtin.include_role:
+    name: confinement
+    tasks_from: apparmor_bwrap
+  vars:
+    lagrange_bwrap_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
+
 - name: Each loop account's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml

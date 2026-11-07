@@ -1,6 +1,9 @@
 # The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
 lagrange_loop_group: loopers
 lagrange_loop_repos: []
+lagrange_loop_mirror_root: /srv/git
+lagrange_loop_mirror_owner: root
+lagrange_loop_mirror_root_group: root
 
 # Each account's own rootless Docker engine (`deployment/FR-252`). The group
 # `docker` is root-equivalent, so no account joins it.
