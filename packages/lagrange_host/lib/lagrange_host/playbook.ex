@@ -91,6 +91,7 @@ defmodule LagrangeHost.Playbook do
     sources = order(kernel, packages, registered, source(Path.expand(config.roles, root)))
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
     parts = writes_nothing(LagrangeHost.Edge.parts(dirs))
+    if :loop in plays, do: writes_nothing(LagrangeHost.LoopPins.read(root))
 
     files(sources, plays, pins, variables, named, parts)
     |> Map.merge(
@@ -267,7 +268,8 @@ defmodule LagrangeHost.Playbook do
       "site.yml" => site(plays, sources, Enum.flat_map(sources, & &1.products)),
       "group_vars/all/extensions.yml" =>
         parts(sources) <>
-          edge(edge) <> vars(sources, named) <> services(pins) <> environment(variables)
+          edge(edge) <>
+          vars(sources, named) <> services(pins) <> environment(variables) <> toolchain(plays)
     }
   end
 
@@ -280,6 +282,30 @@ defmodule LagrangeHost.Playbook do
       Enum.map_join(Enum.sort(LagrangeHost.Edge.runtime(parts)), fn {name, part} ->
         "  #{name}: #{JSON.encode!(part)}\n"
       end)
+  end
+
+  # The tools of a loop host are the `[tools]` lines of the declaring repository's `mise.toml`,
+  # read by Ansible itself so that editing the file changes the host with no other edit
+  # (`deployment/FR-248`). `LagrangeHost.LoopPins` refuses a line this expression does not read.
+  defp toolchain(plays) do
+    if :loop in plays do
+      pin =
+        LagrangeHost.LoopPins.pin_line()
+        |> String.replace("\\", "\\\\")
+        |> String.replace(~s|"|, ~S|\"|)
+
+      expression =
+        ~S"""
+        {{ dict(lookup('ansible.builtin.file', (lagrange_repo_root | default(lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT'))) ~ '/mise.toml') | regex_replace('(?ms)\\A.*?^\\[tools\\][^\\n]*\\n', '') | regex_replace('(?ms)^\\[.*\\Z', '') | regex_findall('(?m)PIN_LINE')) }}
+        """
+        |> String.trim()
+        |> String.replace("PIN_LINE", pin)
+
+      "lagrange_toolchain_pins: \"#{expression}\"\n" <>
+        "lagrange_toolchain_tools: \"{{ lagrange_toolchain_pins | list }}\"\n"
+    else
+      ""
+    end
   end
 
   defp environment([]), do: ""
