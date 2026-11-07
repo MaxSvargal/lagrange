@@ -28,13 +28,13 @@ scenarios:
   - id: coding-loop/FR-163/S2
     test: test/gatehouse/open_spec/lane_brief_test.exs
     app: gatehouse_openspec
-  - id: gates/FR-006/S1
+  - id: gates/FR-014/S1
     test: test/gatehouse/ladder_test.exs
     app: gatehouse
-  - id: gates/FR-006/S2
+  - id: gates/FR-014/S2
     test: test/gatehouse/ladder_test.exs
     app: gatehouse
-  - id: gates/FR-006/S3
+  - id: gates/FR-014/S3
     test: test/gatehouse/ladder_test.exs
     app: gatehouse
   - id: gates/FR-007/S1
