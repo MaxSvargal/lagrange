@@ -32,17 +32,30 @@
   ansible.builtin.set_fact:
     lagrange_toolchain_rows: "{{ lagrange_toolchain_exes.stdout_lines | map('split', '\t') | list }}"
 
-- name: No executable is a hand install or claimed by two tools
+- name: No executable in the link directory is a hand install
   ansible.builtin.assert:
-    that:
-      - lagrange_toolchain_rows | selectattr('2', 'equalto', 'file') | list | length == 0
-      - lagrange_toolchain_rows | map(attribute='0') | list | length == lagrange_toolchain_rows | map(attribute='0') | unique | list | length
+    that: lagrange_toolchain_hand | length == 0
     fail_msg: >-
       {{ lagrange_toolchain_link_dir }} holds a regular file named
-      {{ lagrange_toolchain_rows | selectattr('2', 'equalto', 'file') | map(attribute='0') | join(', ') }}
-      which is someone's hand install; remove it and converge again. Two pinned tools carry the same executable name
-      {{ lagrange_toolchain_rows | map(attribute='0') | list | difference(lagrange_toolchain_rows | map(attribute='0') | unique | list) | join(', ') }}
+      {{ lagrange_toolchain_hand | join(', ') }}
+      which is someone's hand install; remove it and converge again
     quiet: true
+  vars:
+    lagrange_toolchain_hand: "{{ lagrange_toolchain_rows | selectattr('2', 'equalto', 'file') | map(attribute='0') | list }}"
+
+- name: No executable is claimed by two installs
+  ansible.builtin.assert:
+    that: lagrange_toolchain_claims | trim | length == 0
+    fail_msg: >-
+      more than one pinned install carries the same executable name:
+      {{ lagrange_toolchain_claims }}
+    quiet: true
+  vars:
+    lagrange_toolchain_claims: >-
+      {% for name in lagrange_toolchain_rows | map(attribute='0') | unique -%}
+      {% set paths = lagrange_toolchain_rows | selectattr('0', 'equalto', name) | map(attribute='1') | list -%}
+      {% if paths | length > 1 %}{{ name }} ({{ paths | join(', ') }}); {% endif -%}
+      {% endfor %}
 
 - name: The pinned executables are linked into the directory on every account's PATH
   ansible.builtin.file:
