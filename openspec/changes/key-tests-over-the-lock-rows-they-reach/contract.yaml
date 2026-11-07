@@ -1,0 +1,57 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1095/S1
+    test: test/gatehouse/tests/lock_slice_test.exs
+    app: gatehouse
+  - id: testing/FR-1095/S2
+    test: test/gatehouse/tests/lock_slice_test.exs
+    app: gatehouse
+  - id: testing/FR-1095/S3
+    test: test/gatehouse/tests/lock_slice_test.exs
+    app: gatehouse
+  - id: testing/FR-1095/S4
+    test: test/gatehouse/tests/lock_slice_test.exs
+    app: gatehouse
+  - id: testing/FR-1095/S5
+    test: test/gatehouse/tests/lock_affected_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S1
+    test: test/gatehouse/tests/lock_reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S2
+    test: test/gatehouse/tests/lock_reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S3
+    test: test/gatehouse/tests/lock_reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S4
+    test: test/gatehouse/tests/lock_reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S5
+    test: test/gatehouse/tests/lock_reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1096/S6
+    test: test/gatehouse/tests/lock_reach_agreement_test.exs
+    app: gatehouse
+  - id: testing/FR-1097/S1
+    test: test/gatehouse/tests/global_scope_test.exs
+    app: gatehouse
+  - id: testing/FR-1097/S2
+    test: test/gatehouse/tests/global_scope_test.exs
+    app: gatehouse
+  - id: testing/FR-1097/S3
+    test: test/gatehouse/tests/global_scope_replay_test.exs
+    app: gatehouse
+  - id: testing/FR-1097/S4
+    test: test/gatehouse/tests/global_scope_replay_test.exs
+    app: gatehouse
+  - id: testing/FR-1097/S5
+    test: test/gatehouse/tests/global_scope_test.exs
+    app: gatehouse
