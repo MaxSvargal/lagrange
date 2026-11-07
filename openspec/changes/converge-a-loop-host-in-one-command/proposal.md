@@ -30,7 +30,10 @@ read-back role:
   `lagrange_loop` suite: the test configs default to `postgres:postgres`
   over TCP, while the server's PostgreSQL 18 roles `dev1` and `dev2` use
   peer authentication over the socket. Nothing told the suites how this
-  host's accounts reach a test database.
+  host's accounts reach a test database. The answer is not a URL: tests
+  take their services from the test kit's containers
+  (`run-every-gate-in-one-reference-environment`, `testing/FR-1107`), so
+  the host owes only a Docker engine each account can reach (SCR-001).
 
 `lagrange_host` already converges production hosts with idempotent,
 read-back Ansible roles (`base`, `toolchain`, `access`, `databases`,
@@ -58,11 +61,18 @@ not a fourth script.
   it exists, and upgraded with the old cluster kept, stopped and not
   started at boot. Each account gets its own role and loop database
   over peer authentication on the local socket, so no password exists.
-- **Each account's test suites reach their database with no password**
-  (`deployment/FR-252`). The account's role gets the rights the suites
-  use (`CREATEDB`, owning what it creates), and the converge exports
-  `LAGRANGE_TEST_DATABASE_URL` naming the account's role, its own test
-  database and the socket to its SSH sessions and its user manager.
+- **Each account runs the test kit's containers, and the host names no
+  test server** (`deployment/FR-252`). The converge installs `docker.io`
+  and puts every loop account in the group `docker`; it exports no
+  `LAGRANGE_TEST_DATABASE_URL` and creates no test database, role or
+  cluster. Test services come only from `lagrange-test-pg` and
+  `lagrange-test-garage`.
+- **bwrap can create a user namespace for every loop account**
+  (`deployment/FR-247`). Ubuntu 24.04 restricts unprivileged user
+  namespaces; the loop play reuses `confinement`'s AppArmor profile for
+  `/usr/bin/bwrap` and its per-account read-back, removes the hand-made
+  `/etc/apparmor.d/bwrap` so exactly one profile grants `userns`, and
+  never sets the sysctl to 0.
 - **One shared mirror, one checkout per account** (`deployment/FR-250`).
   A bare mirror per repository under `/srv/git`, group-shared and listed
   in the system `safe.directory`; each account in the loop group, with
@@ -71,7 +81,7 @@ not a fourth script.
   setup` run when its inputs changed.
 - **`mix host.probe --loop` names what a run would miss**
   (`deployment/FR-251`): each tool against its pin, the inotify limit,
-  the database, the test database a prepush would use, the mirror and
+  `bwrap`, the database, Docker for the account, the mirror and
   the checkout per account, and whether the
   agent CLI is present and signed in, read from `claude auth status
   --json` alone. It installs nothing and reads no credential.
@@ -114,8 +124,10 @@ None.
   already runs. The `loop` play leaves `ufw` and the desktop services
   alone; a loop host's firewall is a later change once `firewall` can
   render a host with no tenant rows.
-- Docker. Its group is root-equivalent; a row may ask the probe to check
-  that Docker answers for an account, and the converge installs nothing.
+- Rootless Docker or any engine other than Ubuntu's `docker.io`. The
+  group `docker` is root-equivalent; the owner decided each loop account
+  needs it (SCR-001), and a later change may replace it.
+- Creating the accounts, as `bootstrap.sh` did. `deployment/FR-238` does.
 - A product's own per-account environment, such as RESHER's
   `~/.resher_env`, and each account's git identity.
 
@@ -127,9 +139,10 @@ None.
 - `coding-loop/FR-008` (`run --detach`, from
   `drive-a-loop-from-a-chat-within-limits`) lands before task 7;
   `coding-loop/FR-219` adds what happens before the detach.
-- The `lane/land-2` fix that makes the test configs read a whole test
-  database URL lands first and names it `LAGRANGE_TEST_DATABASE_URL`;
-  task 3.5 takes the name from that fix if it differs.
+- `run-every-gate-in-one-reference-environment` (`testing/FR-1107`,
+  `gates/FR-015`; `draft/stability`) lands, so no suite reads a host
+  database URL. SCR-001 records the conflict with this change's first
+  `deployment/FR-252`.
 - Ecto's URL parser passes `socket_dir` through as an option, so a
   profile's `database` can name the local socket with no password
   (task 3.3 checks it first and falls back as design D5 says).
@@ -139,9 +152,11 @@ None.
 - `packages/lagrange_host`: `LagrangeHost.load/1` (`kind: :loop_host`),
   `LagrangeHost.Playbook` (a `loop` play, the toolchain pins from
   `mise.toml`), `priv/ansible/roles/roles.exs` (`loop:` list), the
-  `toolchain` and `databases` roles (executable links, adoption and
-  upgrade by port, account roles), a new `loop_host` role, `mix
-  host.probe --loop`, a `loop_host` Molecule scenario.
+  `toolchain`, `databases` and `confinement` roles (executable links
+  found by `mise bin-paths`, adoption and upgrade by port, account roles,
+  an account list and a foreign-profile read for the bwrap profile), a
+  new `loop_host` role, `mix host.probe --loop`, a `loop_host` Molecule
+  scenario.
 - `packages/gatehouse`: `Gatehouse.Step` gains `tools:`, and the gate
   runner checks them before the first step.
 - `packages/lagrange_loop`: `mix lagrange.loop run --detach` runs the
@@ -162,8 +177,9 @@ None.
   runs.
 
 Cost: one role (`loop_host`), one play and one `kind`, a pin reader, a
-`--loop` probe mode, one `sshd` drop-in of `SetEnv` lines, one
-`Gatehouse.Step` field, two Molecule scenarios.
+`--loop` probe mode, three small reuse edits in `confinement` (an account
+list, a foreign-profile read, a reload), one `Gatehouse.Step` field, two
+Molecule scenarios.
 Escape hatch: a host that is not declared `:loop_host` converges exactly
 as before; a person can still run any role's tags alone with `mix
 host.converge -- --tags TAG`.

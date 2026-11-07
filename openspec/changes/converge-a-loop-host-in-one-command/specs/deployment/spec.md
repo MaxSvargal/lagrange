@@ -5,12 +5,23 @@
 A repository whose `ops/host.exs` sets `kind: :loop_host` SHALL declare
 no `release`, and its inventory SHALL list the machine under the
 `loop` group with `lagrange_loop_group`, `lagrange_loop_accounts` (rows
-of `name`, `repos`, and optionally `docker: true` and the host
-profile's budget keys) and `lagrange_loop_repos` (rows of `name`,
+of `name`, `repos`, and optionally the host profile's budget
+keys) and `lagrange_loop_repos` (rows of `name`,
 `branch` and optionally `path`). `mix host.converge` SHALL run the
 `loop` play, whose roles are the `loop:` list of the kernel's
 `roles.exs`: `base`, `toolchain`, `access`, `databases`, the kernel
-facilities of `confinement`, and `loop_host`. A second converge with
+facilities of `confinement`, and `loop_host`. A row naming an account
+that does not exist on the host SHALL refuse the converge before any
+task changes the host, naming the account and `mix host.person add`; the
+play SHALL create no account. The play SHALL leave
+`kernel.apparmor_restrict_unprivileged_userns` at 1 and SHALL grant user
+namespaces to `/usr/bin/bwrap` through `confinement`'s AppArmor profile
+tasks alone, which `loop_host` includes and which write the profile file
+`/etc/apparmor.d/<loop product>-bwrap`; it SHALL write no profile of its
+own, SHALL read back that each loop account runs `bwrap --unshare-user
+--ro-bind / / /bin/true`, and SHALL remove any other profile file under
+`/etc/apparmor.d` that attaches `/usr/bin/bwrap` and that no package
+owns, so that exactly one profile grants `userns` to it. A second converge with
 nothing changed on the host or in the declaration SHALL report no
 changed task. A row key that names a credential (`password`, `token`,
 `secret`, `key`, or a name the loop's `forbidden_env` patterns match)
@@ -19,9 +30,9 @@ key and never its value. The `loop` play SHALL mask no service and SHALL
 not touch the firewall.
 
 #### Scenario: a clean Ubuntu 24.04 host converges, then converges to no change {#deployment/FR-247/S1}
-- **GIVEN** a clean Ubuntu 24.04 container with accounts `dev1` and `dev2`, and a declaration naming both, group `loopers` and one repository
+- **GIVEN** a clean Ubuntu 24.04 host with accounts `dev1` and `dev2`, whose only hand-made leftover is `/etc/apparmor.d/bwrap` defining profile `bwrap` with `userns`, and a declaration naming both accounts, group `loopers` and one repository
 - **WHEN** `mix host.converge` runs, then runs again
-- **THEN** the first run exits 0 and the second reports `changed=0` for every task
+- **THEN** the first run exits 0 and the second reports `changed=0` for every task, `/etc/apparmor.d/bwrap` is gone, exactly one file under `/etc/apparmor.d` attaches `/usr/bin/bwrap`, `kernel.apparmor_restrict_unprivileged_userns` reads 1, and each of `dev1` and `dev2` runs `bwrap --unshare-user --ro-bind / / /bin/true` with exit 0
 
 #### Scenario: a credential in a row is refused before anything runs {#deployment/FR-247/S2}
 - **GIVEN** a loop declaration whose account row `dev1` carries `token: "abc"`
@@ -38,8 +49,11 @@ not touch the firewall.
 The `loop` play SHALL read every tool of the `[tools]` table of
 `mise.toml` at the declaring repository's root, install each at its
 pinned version through the `toolchain` role, and link each installed
-executable into `/usr/local/bin`, replacing a link that points at
-another version. A `[tools]` line that is not `name = "version"` with an
+executable, found in the directories `mise bin-paths` reports for that
+tool and version, into `/usr/local/bin`, replacing a link that points at
+another version. The tools of this repository's file are `erlang`,
+`elixir`, `node`, `uv`, `npm:@fission-ai/openspec`, `age` and `sops`, and
+the play SHALL install and link all of them. A `[tools]` line that is not `name = "version"` with an
 optional quoted name SHALL refuse the converge, naming the file, the
 line number and the line. The play SHALL install `tmux`, `inotify-tools`
 and `git` from apt. Its read-back SHALL run each linked executable's
@@ -48,8 +62,8 @@ and fail naming the account, the executable, the version it reported
 and the pin.
 
 #### Scenario: every account sees the pinned versions with no shell setup {#deployment/FR-248/S1}
-- **GIVEN** the converged host of `deployment/FR-247/S1` and a `mise.toml` pinning `uv`, `node` and `npm:@fission-ai/openspec`
-- **WHEN** `ssh dev2@host 'uv --version; node --version; openspec --version; mix --version'` runs
+- **GIVEN** the converged host of `deployment/FR-247/S1` and a `mise.toml` pinning `uv`, `node`, `npm:@fission-ai/openspec`, `age` and `sops`
+- **WHEN** `ssh dev2@host 'uv --version; node --version; openspec --version; age --version; sops --version; mix --version'` runs
 - **THEN** each line reports the version `mise.toml` pins
 
 #### Scenario: the pins come from mise.toml, not from the inventory {#deployment/FR-248/S2}
@@ -97,32 +111,33 @@ password, and a database `lagrange_loop_<account>` it owns.
 - **WHEN** the loop play converges
 - **THEN** no cluster is created, upgraded, started or stopped, `lagrange_loop_dev1` and `lagrange_loop_dev2` exist on `18/main`, and the notice names `17/main`
 
-### Requirement: `deployment/FR-252` - each loop account's test suites reach their database with no password
+### Requirement: `deployment/FR-252` - each loop account runs the test kit's containers, and the host names no test server
 
-For each loop account the play SHALL give the account's role the rights
-the repository's test suites use, and no more: `LOGIN` and `CREATEDB`,
-owning every database it creates, so a suite creates, migrates and drops
-its own databases. The play SHALL export `LAGRANGE_TEST_DATABASE_URL`,
-`ecto://<account>@localhost/lagrange_test_<account>?socket_dir=/var/run/postgresql`,
-to the account's SSH sessions, non-interactive commands included, and to
-its `systemd --user` manager, and SHALL write no password anywhere. A
-second account's URL SHALL name its own role and database, so two
-accounts' suites never share a database.
+Test services come only from the test kit's containers
+(`testing/FR-1107`). The `loop` play SHALL therefore install the
+`docker.io` package, enable and start `docker.service`, and put every
+loop account in the group `docker`, reading back as each account through
+`sudo -u <account>` that `docker info` answers. It SHALL export no
+`LAGRANGE_TEST_DATABASE_URL` and no other variable that names a test
+database, object store or server, to SSH sessions, to a `systemd --user`
+manager or in any file it writes, and SHALL create no test database, test
+role or test cluster. The account's database role keeps only the rights
+of `deployment/FR-249`.
 
-#### Scenario: a suite sets up its database over SSH with no password {#deployment/FR-252/S1}
+#### Scenario: an account starts the kit's containers over SSH {#deployment/FR-252/S1}
 - **GIVEN** the converged host of `deployment/FR-247/S1`
-- **WHEN** `ssh dev2@host 'cd ~/loops/demo/packages/lagrange_loop && MIX_ENV=test mix do ecto.create, ecto.migrate, ecto.drop'` runs
-- **THEN** it exits 0, no password prompt or `password authentication failed` is printed, and no file the play wrote holds a password
+- **WHEN** `ssh dev2@host 'id -nG; docker info --format {{.ServerVersion}}'` runs
+- **THEN** it exits 0, the groups include `docker`, a server version prints, and no `sudo` or password prompt appears
 
-#### Scenario: two accounts get two databases {#deployment/FR-252/S2}
+#### Scenario: the host exports no test database {#deployment/FR-252/S2}
 - **GIVEN** the converged host of `deployment/FR-247/S1`
-- **WHEN** `ssh dev1@host 'printenv LAGRANGE_TEST_DATABASE_URL'` and the same as `dev2` run
-- **THEN** the first prints a URL naming `dev1` and `lagrange_test_dev1`, the second one naming `dev2` and `lagrange_test_dev2`
+- **WHEN** `ssh dev1@host 'printenv LAGRANGE_TEST_DATABASE_URL'` runs and `sshd -T -C user=dev1,host=probe,addr=127.0.0.1` is read
+- **THEN** the first prints nothing and exits 1, the second holds no `setenv` line naming a database, and no file under `/etc/ssh/sshd_config.d` or `~/.config/environment.d` names `LAGRANGE_TEST_DATABASE_URL`
 
-#### Scenario: a lingering user unit sees the URL {#deployment/FR-252/S3}
-- **GIVEN** the converged host of `deployment/FR-247/S1`
-- **WHEN** `dev1` runs `systemctl --user show-environment` with no login session open
-- **THEN** it lists `LAGRANGE_TEST_DATABASE_URL` naming `lagrange_test_dev1`
+#### Scenario: an account outside the group is put in it {#deployment/FR-252/S3}
+- **GIVEN** a host where the group `docker` exists and `dev2` is not in it
+- **WHEN** the loop play converges, then converges again
+- **THEN** `sudo -u dev2 docker info` exits 0 after the first run, and the second run reports `changed=0`
 
 ### Requirement: `deployment/FR-250` - each loop account works from one shared mirror
 
@@ -130,8 +145,9 @@ For each row of `lagrange_loop_repos` the play SHALL keep a bare mirror
 `/srv/git/<name>.git` owned by group `lagrange_loop_group`, with the
 setgid bit on its directories and `core.sharedRepository=group`, and
 SHALL list each mirror path as a `safe.directory` in `/etc/gitconfig`.
-It SHALL create a missing mirror and SHALL never rewrite a mirror's
-refs. Each loop account SHALL be in the group and have lingering
+It SHALL create a missing mirror, SHALL converge an existing mirror's
+group, setgid bits and `core.sharedRepository` to the same values, and
+SHALL never rewrite a mirror's refs. Each loop account SHALL be in the group and have lingering
 enabled. For each repository an account's row names, the play SHALL
 clone the mirror's `branch` into `path` (default `~/loops/<name>`) when
 absent, and SHALL never reset, clean or check out an existing clone; an
@@ -140,7 +156,10 @@ and draw a warning naming both URLs. The play SHALL write the account's
 host profile (`coding-loop/FR-140`) from its row, with `database`
 naming the account's loop database, and SHALL run `mix deps.get` and
 `mix lagrange.loop setup` as the account only when the clone's
-`mix.lock` or the profile changed since the last successful setup.
+`mix.lock` or the profile changed since the last successful setup. A
+file `~/.profile.loop` left by the hand setup SHALL draw a notice naming
+it as superseded by the host profile; the play SHALL neither read nor
+delete it.
 
 #### Scenario: a second account fetches the first account's mirror {#deployment/FR-250/S1}
 - **GIVEN** the converged host of `deployment/FR-247/S1`, its mirror created by the converge and pushed to by `dev1`
@@ -158,9 +177,9 @@ naming the account's loop database, and SHALL run `mix deps.get` and
 - **THEN** the run exits 0, each account's clone of it is skipped with a warning naming the `git push` that fills the mirror, and every other task converges
 
 #### Scenario: a hand-edited profile is restored {#deployment/FR-250/S4}
-- **GIVEN** the converged host and `dev1`'s host profile edited by hand to name another database
+- **GIVEN** the converged host, `dev1`'s host profile edited by hand to name another database, and a `~/.profile.loop` in `dev1`'s home exporting `LAGRANGE_LOOP_DATABASE_URL`
 - **WHEN** the loop play converges
-- **THEN** the profile names `lagrange_loop_dev1` again, the task reports changed, and `mix lagrange.loop setup` runs once for `dev1`
+- **THEN** the profile names `lagrange_loop_dev1` again, the task reports changed, `mix lagrange.loop setup` runs once for `dev1`, and the converge prints a notice naming `~/.profile.loop` as superseded and leaves the file as it was
 
 ### Requirement: `deployment/FR-251` - `mix host.probe --loop` names what a loop run would miss
 
@@ -168,12 +187,13 @@ naming the account's loop database, and SHALL run `mix deps.get` and
 each loop account over SSH and changing nothing, each executable of
 `deployment/FR-248` against its pin, `inotifywait` on the account's
 `PATH` and `fs.inotify.max_user_watches` against the floor the
-`confinement` role sets, the account's loop database answering, the
-account's `LAGRANGE_TEST_DATABASE_URL` (`deployment/FR-252`) set for its
-SSH sessions and connecting as the account with `CREATEDB`, a fetch
-from each mirror, each clone and its last setup, Docker answering for a
-row with `docker: true`, and the agent CLI: present, and signed in as
-`claude auth status --json` reports in `loggedIn`. It SHALL run no other
+`confinement` role sets, `bwrap --unshare-user --ro-bind / / /bin/true`
+exiting 0, the account's loop database answering, a fetch from each
+mirror, each clone and its last setup, `docker info` answering for the
+account (`deployment/FR-252`), no `LAGRANGE_TEST_DATABASE_URL` in its
+SSH environment (a `warn` when one is set, since no gate reads it), and
+the agent CLI: present, and signed in as `claude auth status --json`
+reports in `loggedIn`. It SHALL run no other
 agent CLI command and read no file under the account's home but the
 clone and the host profile. It SHALL print one `ok|warn|fail ITEM
 DETAIL` row per account and item, each `fail` followed by `next:`, the
@@ -196,12 +216,12 @@ signed-out CLI), and SHALL exit non-zero when any row fails.
 - **WHEN** `mix host.probe --loop --json` runs
 - **THEN** it prints one `ok` object per account and item and exits 0
 
-#### Scenario: an inotify limit below the floor {#deployment/FR-251/S4}
-- **GIVEN** a stubbed remote reporting `inotifywait` present and `fs.inotify.max_user_watches` 8192, against a floor of 524288
+#### Scenario: a kernel facility an account lacks {#deployment/FR-251/S4}
+- **GIVEN** a stubbed remote reporting `inotifywait` present and `fs.inotify.max_user_watches` 8192, against a floor of 524288, and `dev2`'s `bwrap --unshare-user --ro-bind / / /bin/true` failing with `Operation not permitted`
 - **WHEN** `mix host.probe --loop` runs
-- **THEN** it prints `fail` naming 8192 and 524288, then `next: mix host.converge --host NAME`
+- **THEN** it prints `fail` naming 8192 and 524288, then `fail` naming `dev2`, `bwrap` and `kernel.apparmor_restrict_unprivileged_userns`, each followed by `next: mix host.converge --host NAME`, and exits non-zero
 
-#### Scenario: a test database a prepush could not reach {#deployment/FR-251/S5}
-- **GIVEN** a stubbed remote where `dev2`'s SSH environment has no `LAGRANGE_TEST_DATABASE_URL`, and `dev1`'s URL connects but its role lacks `CREATEDB`
+#### Scenario: Docker an account cannot reach, and a test server named by the host {#deployment/FR-251/S5}
+- **GIVEN** a stubbed remote where `dev2`'s `docker info` fails with `permission denied` on the socket, and `dev1`'s SSH environment holds `LAGRANGE_TEST_DATABASE_URL`
 - **WHEN** `mix host.probe --loop` runs
-- **THEN** it prints `fail` naming `dev2` and the missing variable, `fail` naming `dev1` and `CREATEDB`, each followed by `next: mix host.converge --host NAME`, and exits non-zero
+- **THEN** it prints `fail` naming `dev2` and the group `docker`, then `next: mix host.converge --host NAME`, prints `warn` naming `dev1` and the variable, and exits non-zero

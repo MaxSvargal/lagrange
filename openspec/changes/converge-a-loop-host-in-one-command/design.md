@@ -22,11 +22,12 @@ What already exists and is reused, role by role:
 
 | Need | Existing piece | What this change adds |
 |---|---|---|
-| Base packages, unattended updates, journal | `base` (`lagrange_base_packages`, `inotify-tools` on `lane/host-inotify`) | `tmux` on the loop play's list; masking turned off |
+| Base packages, unattended updates, journal | `base` (`lagrange_base_packages`, `inotify-tools` on `lane/host-inotify`) | `tmux` and `docker.io` on the loop play's list; masking turned off |
 | mise and the pinned toolchain | `toolchain` (`tasks/host.yml`, `mise.yml`, `lagrange_toolchain_tools`, `lagrange_toolchain_pins`, the shared `MIX_HOME` hex and rebar) | pins read from `mise.toml`; links into `/usr/local/bin` |
 | sshd hardening | `access` (`00-<product>-hardening.conf`) | nothing |
 | PGDG source, pinned packages, held, cluster create, size, start, port read-back | `databases` (`packages.yml`, `cluster.yml`, `detect_version.yml`) | adoption by port, upgrade keeping the old cluster, account roles and loop databases |
 | `fs.inotify.max_user_watches` and the other sysctls | `confinement` (`kernel_facilities.yml`, `lagrange_sysctls`) | nothing; the loop play imports those tasks alone |
+| bwrap may create a user namespace under `apparmor_restrict_unprivileged_userns=1` | `confinement` (`apparmor_profiles.yml` writes and loads `<product>-bwrap` and `<product>-unshare`; `apparmor_bwrap.yml` reads back) | `loop_host` includes both; the read-back runs per loop account; a foreign profile on `/usr/bin/bwrap` is removed (D3a) |
 | Running a command as an account under the pinned toolchain | `toolchain`'s `lagrange-as` (`as.yml`) | used by `loop_host` for clone, `deps.get` and `setup` |
 | Reports and `next:` lines | `LagrangeHost.Report`, `LagrangeHost.Remote` | `--loop` rows |
 | The host profile, the loop database URL, the service unit | `Lagrange.Loop.HostProfile` (`coding-loop/FR-140`), `mix lagrange.loop setup` (`FR-141`) | the converge writes the profile from the row |
@@ -40,6 +41,18 @@ product's first deploy, root-only, needs a release); `pg-upgrade.sh`
 `--link`); `add-a-person-to-the-host`'s `persons` role (owns accounts
 and keys, not their toolchain; not landed); the `drift` role (needs the
 host tree on the host, which a loop host does not keep).
+
+What the three scratchpad scripts did by hand, and where each act lives
+now (none stays a script):
+
+| Act of the scripts | Home in this change |
+|---|---|
+| `bootstrap.sh`: created the loop accounts | Not created here. `deployment/FR-238` (`mix host.person add`) owns accounts; the play refuses a row whose account is missing, naming it (`deployment/FR-247`, task 1.2) |
+| `bootstrap.sh`: checked prerequisites, cloned `~/loops/<name>`, ran `mix lagrange.loop setup` | D6 and D7 (`deployment/FR-250`, tasks 4.1, 4.2); the checks are the probe (`deployment/FR-251`, task 5.1) |
+| `bootstrap.sh` and the shared mirrors: `/srv/git/*.git` | D6, including an existing hand-made mirror (`deployment/FR-250`, task 4.1) |
+| `~/.profile.loop` exporting `LAGRANGE_LOOP_DATABASE_URL` over a peer socket | The host profile file, whose `database` wins over the variable (D5, D6; `deployment/FR-250`, task 4.2); the old file draws a notice and is never read or deleted |
+| `pg18-switch.sh`: installed PostgreSQL 18, stopped 17, recreated the roles and the PG18 databases | D4 and D5 (`deployment/FR-249`, tasks 3.1 to 3.4) |
+| `loop-start.sh`: dry run, then a detached `tmux` session | D10 (`coding-loop/FR-219`, task 7.1) |
 
 ## Goals / Non-Goals
 
@@ -64,7 +77,8 @@ are today. The kernel's list is `base`, `toolchain`, `access`,
 `upower` and `udisks2`), `lagrange_toolchain_owner: root` and
 `lagrange_mise_data: /opt/mise`, the directory the acceptance host
 already uses. `confinement` is included with `tasks_from:
-kernel_facilities`, so its AppArmor and product slices stay out. The
+kernel_facilities`, so its product slices stay out; its AppArmor tasks
+come in through `loop_host` (D3a). The
 firewall role is not in the list because it renders from tenant rows,
 which a loop host has none of.
 
@@ -91,8 +105,21 @@ host is declared from; for the acceptance host that is the host repo,
 whose `mise.toml` a person keeps equal to the framework's with `mix
 lagrange.upgrade`. This repository's `mise.toml` gains `uv = "0.10.9"`
 and `"npm:@fission-ai/openspec" = "1.11.0"`, the versions the person
-installed by hand; `node = "22.23.4"` is already there. A Mac's `mise
-install` then installs the same two, which is the point.
+installed by hand; `node = "22.23.4"`, `age = "1.3.2"` and `sops =
+"3.13.3"` are already there, so the file then names all five tools the
+hand setup installed (`uv`, `node` 22, `openspec`, `age`, `sops`). A
+Mac's `mise install` then installs the same two new ones, which is the
+point. The reader needs no change for them, since it takes every
+`[tools]` line; the `toolchain` role does, in three places it assumed
+`erlang`, `elixir` and `node`: `templates/mise.toml.j2` writes the key
+unquoted, which TOML refuses for `npm:@fission-ai/openspec`; the
+install check and the read-back path are `installs/<key>/<version>/bin`,
+but mise slugs an `npm:` key (`npm-fission-ai-openspec`) and installs
+`age` and `sops`, which are single binaries, under a layout of their
+own. The role therefore asks mise where each install is
+(`mise where TOOL@VER`, `mise bin-paths TOOL@VER`) instead of building
+the path, quotes every key, and installs `node` before any `npm:` tool
+(task 2.4).
 
 No TOML library: the file holds only `name = "version"` lines, and the
 refusal keeps it that way.
@@ -104,8 +131,9 @@ Ubuntu's `~/.bashrc` returns before its body when not interactive, so a
 `PATH` set in a shell file misses exactly the command an agent or a
 gate runs. `/usr/local/bin` is on the default `PATH` of every account
 and precedes `/usr/bin`. The toolchain role, on the loop play only,
-links each executable of each pinned install's `bin` (and, for an
-`npm:` tool, the package's `bin` entries) into `/usr/local/bin`; a link
+links each executable found in the directories `mise bin-paths` reports
+for each pinned install (for an `npm:` tool, the package's `bin`
+entries; for `age` and `sops`, the binaries) into `/usr/local/bin`; a link
 that points elsewhere is replaced, a regular file of that name is
 refused naming it, since it is someone's hand install. Elixir's scripts
 find `erl` on `PATH`, so linking both is enough; the OTP `erl` script
@@ -116,6 +144,63 @@ does; that stays the product's).
 
 Rejected: mise shims. They need `MISE_DATA_DIR` and the config in each
 account's environment, which is the shell-file problem again.
+
+### D3a. User namespaces for bwrap come from the platform's profile alone
+
+Ubuntu 24.04 sets `kernel.apparmor_restrict_unprivileged_userns=1`, so
+`bwrap --unshare-user` fails for an ordinary account and about 37
+`lagrange_model_access` confinement tests fail with it. On 2026-11-07
+the orchestrator wrote `/etc/apparmor.d/bwrap` by hand (`profile bwrap
+/usr/bin/bwrap flags=(unconfined) { userns, include if exists <local/bwrap> }`)
+and loaded it. The platform already has exactly this profile: the
+`confinement` role's `apparmor_profiles.yml` renders
+`product-bwrap.j2` to `/etc/apparmor.d/<product>-bwrap`, loads it, and
+`apparmor_bwrap.yml` reads back that the serving account can run bwrap
+and that the sysctl is still 1 (the exemption is the profile, not the
+sysctl). The loop play does not write a second profile.
+
+`loop_host` includes `confinement` with `tasks_from:
+apparmor_profiles` and then `tasks_from: apparmor_bwrap`. The loop play
+sets `lagrange_product: lagrange-loop`, so the file is
+`/etc/apparmor.d/lagrange-loop-bwrap` (the profile inside is still named
+`bwrap`), beside `lagrange-loop-unshare`. Three changes in `confinement`
+make the tasks reusable:
+
+- `apparmor_bwrap.yml` reads back for `lagrange_bwrap_accounts`, default
+  the serving account; the loop play passes the loop accounts. The
+  `bwrap --unshare-user --ro-bind / / /bin/true` command is unchanged.
+- A new `apparmor_foreign.yml`, imported by `apparmor_profiles.yml`
+  after the `unshare` attachment check, reads the files under
+  `/etc/apparmor.d` that attach `/usr/bin/bwrap`, with the same grep as
+  the `unshare` check (both `profile NAME /usr/bin/bwrap` and the bare
+  form). For each file other than the platform's, `dpkg -S` decides: a
+  file no package owns is removed when `lagrange_aa_remove_foreign` is
+  true, which only the loop play sets; otherwise, and for a file a
+  package owns, the read-back fails naming the file and the package, as
+  the `unshare` check does. The hand-made `/etc/apparmor.d/bwrap` is
+  such a file.
+- The loader skips a profile whose name is already loaded, and the hand
+  profile is named `bwrap` too. After a foreign file is removed the
+  platform file is therefore reloaded with `apparmor_parser -r -W`, so
+  the kernel's `bwrap` profile comes from the file the converge owns and
+  survives the next boot.
+
+Two profiles attaching one binary leave neither attached, as the
+`unshare` check says; that is why only one file may remain.
+
+What the drift check must flag (a loop host keeps no host tree, so it has
+no drift timer; the same facts surface in `mix host.converge --check`
+and in the probe): a file other than `<product>-bwrap` that attaches
+`/usr/bin/bwrap` or `/usr/bin/unshare` (the removal task shows as
+changed in check mode, since the reads run with `check_mode: false`); the
+platform file differing from its rendered template; profile `bwrap` not
+loaded; the sysctl at 0, the CI workaround that exempts every binary; and
+an account that cannot create a user namespace. The probe repeats the
+last as `bwrap` (`deployment/FR-251/S4`).
+
+Rejected: setting the sysctl to 0 (it exempts every binary, tenant code
+included) and a second profile under a name of the loop's own (two
+attachments, D3a's first line).
 
 ### D4. The loop cluster is found by port, upgraded with the old kept
 
@@ -149,35 +234,47 @@ it owns, through `community.postgresql` as the `postgres` account over
 the socket. Debian's default `pg_hba.conf` line `local all all peer`
 lets an account in as its own role and refuses it as another
 (`deployment/FR-249/S3`). No password is generated, stored or written,
-so the converge handles no credential. The profile's `database` is
+so the converge handles no credential. The OS account itself is not
+created here (`deployment/FR-238` owns it); a pre-task of the play
+refuses a row whose account `getent passwd` does not find, before any
+task changes the host, and names `mix host.person add NAME`. The profile's `database` is
 `ecto://<account>@localhost/lagrange_loop_<account>?socket_dir=/var/run/postgresql`.
 If Ecto's URL parser does not pass `socket_dir` through (task 3.3 checks
 it first), `Lagrange.Loop.HostProfile` accepts a keyword list for
 `database`, which is an SCR on `coding-loop/FR-140`.
 
-### D5a. The test database URL reaches every way a suite is started
+### D5a. Test services come only from the test kit's containers
 
-The suites need a role that may create, migrate and drop its own
-databases, which `CREATEDB` and ownership give; trusted extensions
-(`citext`, `pgcrypto`, `uuid-ossp`) need only the owner's `CREATE`, so no
-suite needs `SUPERUSER`. The URL must reach a non-interactive `ssh host
-'mix prepush'`, which reads no shell file (D3), and a lingering `systemd
---user` unit, which has no SSH session. The play writes
-`/etc/ssh/sshd_config.d/50-lagrange-loop.conf` with one `Match User
-<account>` block per account holding `SetEnv
-LAGRANGE_TEST_DATABASE_URL=<url>` (OpenSSH 9.6 on Ubuntu 24.04; `SetEnv`
-inside `Match` since 8.7), checked with `sshd -t` before the reload, and
-`~/.config/environment.d/50-lagrange-loop.conf` for the user manager. The
-URL holds the account's name literally, since `SetEnv` expands no token.
-The probe reads the value an SSH session gets from `sshd -T -C
-user=<account>,host=probe,addr=127.0.0.1`, then connects as the account
-with it and reads `rolcreatedb`, so it checks what a prepush will see
-without needing the account's key.
+A suite's PostgreSQL is `lagrange-test-pg` and its object store is
+`lagrange-test-garage` (`LagrangeTestKit.ObjectStore`), both started by
+the test kit on ports Docker picks (`testing/FR-1107`,
+`gates/FR-015`). A loop host therefore exports no
+`LAGRANGE_TEST_DATABASE_URL` and nothing else that names a test
+server: a host variable would be a second database path, which the
+reference-environment change removes. This replaces the earlier D5a,
+which wrote a `SetEnv` drop-in and an `environment.d` file (SCR-001).
 
-Rejected: `/etc/environment` and `pam_env.conf`. They are global, so a
-per-account database needs `@{PAM_USER}` expansion that `sudo` and the
-user manager do not apply alike, and every account on the machine would
-carry the variable.
+What the host owes instead is a Docker engine each account can reach.
+`loop_host` installs `docker.io`, enables `docker.service`, and puts each
+loop account in the group `docker`. The group is root-equivalent, and the
+owner has decided that a loop account needs it; the row has no
+`docker:` key, since every account has it. A group change reaches a
+process only when it starts, so the read-back runs `sudo -u <account>
+docker info`, which reads the groups afresh, and the converge prints a
+notice when it just added an account, saying a running `systemd --user`
+manager and open sessions need a new login. `mix host.probe --loop`
+runs `docker info` as the account over SSH and reports `fail` with the
+group when the socket refuses, and `warn` when the account's SSH
+environment holds `LAGRANGE_TEST_DATABASE_URL`, which no gate reads.
+
+The account's database role is as D5 gives it and no more; no test
+database, role or cluster exists on the host.
+
+Rejected: exporting the URL and having the kit ignore it under
+`GATEHOUSE_HERMETIC=1` (a variable every lane ignores and a bare `mix
+test` obeys), and leaving the group to a person (`usermod` by hand on
+every account). Left to `run-every-gate-in-one-reference-environment`:
+whether a `GATEHOUSE_REFERENCE=1` marker is exported on a loop host.
 
 ### D6. Mirrors and checkouts: create, never rewrite
 
@@ -185,14 +282,22 @@ carry the variable.
 loop group, with setgid directories so a push by any member keeps the
 group. Ubuntu 24.04's git (2.43) matches `safe.directory` against whole
 paths or `*`, not a path prefix, so `/etc/gitconfig` lists each mirror
-path; `*` would trust every directory on the machine. The role reads the
-mirror's refs and changes none: the mirror is filled by people's pushes
+path; `*` would trust every directory on the machine. An existing
+mirror, such as the acceptance host's hand-made `/srv/git/resher.git`,
+has its group, setgid bits and `core.sharedRepository` converged to the
+same values. The role reads the mirror's refs and changes none: the
+mirror is filled by people's pushes
 (`git push <host>:/srv/git/<name>.git develop`), and an empty one gives
 the warning of `deployment/FR-250/S3`.
 
 A clone is created with `lagrange-as <account> git clone --branch
 <branch> <mirror> <path>`. An existing clone is only read: its `HEAD`,
-its `origin` and its `mix.lock` hash. `loginctl enable-linger` keeps a
+its `origin` and its `mix.lock` hash. The host profile replaces the hand-made `~/.profile.loop`, which
+exported `LAGRANGE_LOOP_DATABASE_URL` over a peer socket: `Lagrange.Loop.Repo`
+reads the profile's `database` before the variable, so a leftover file
+is inert but is a second source of truth, and the role prints a notice
+naming it. It does not read the file and does not delete it; it is the
+person's. `loginctl enable-linger` keeps a
 detached run and a `systemd --user` unit (`coding-loop/FR-141`) alive
 after the person logs out.
 
@@ -259,9 +364,13 @@ the printed path; `tmux` stays installed for people's own sessions.
   Elixir before Ansible runs; `deployment/FR-251/S2` asserts the probe's
   only agent CLI command.
 - Tools before a gate: `testing/FR-1106/S1` and `S3`.
-- The test database: `deployment/FR-252/S1` runs a suite's database
-  setup as an account over SSH; `deployment/FR-251/S5` names a missing
-  URL or right before a prepush spends its minutes.
+- Docker and no test URL: `deployment/FR-252/S1` runs `docker info` as an
+  account over SSH, `S2` finds no variable naming a test server, and
+  `deployment/FR-251/S5` names a refused socket before a gate spends its
+  minutes.
+- Namespaces for bwrap: `deployment/FR-247/S1` runs bwrap as each
+  account after the converge removed the hand-made profile, and
+  `deployment/FR-251/S4` repeats it on a real host.
 
 ## Migration of the acceptance host
 
@@ -272,7 +381,11 @@ stopped and manual; `/srv/git/resher.git`; clones at `~/RESHER_2027_2`
 and `~/loops/<name>`; `ufw`, fail2ban and xrdp. The host repo's rows
 name the existing paths. A `--check` converge first shows what would
 change: the `/usr/local/bin` links, the account databases if their
-names differ, the profiles, the `safe.directory` lines and lingering.
+names differ, the profiles, the removal of the hand-made
+`/etc/apparmor.d/bwrap` (the platform's `lagrange-loop-bwrap` replaces
+it), the `docker` group, the `safe.directory` lines and lingering. The
+hand-made `~/.profile.loop` of each account draws a notice, not a
+change.
 Hand installs under `/usr/local/bin` that are regular files are refused
 by name (D3), and the person removes them. `17/main` is adopted as the
 kept old cluster and named in the notice.
@@ -290,9 +403,17 @@ kept old cluster and named in the notice.
 - `pg_upgradecluster -m upgrade` needs space for a full copy. The task
   reads the cluster's size and the free space on its filesystem first
   and refuses, naming both, when the copy would not fit.
-- The `sshd` drop-in's `Match User` blocks end at the end of their file,
-  and the file sorts after `access`'s `00-` hardening, so a block cannot
-  swallow a global setting; `sshd -t` runs before every reload, and a
-  failing check leaves the running daemon's config as it was.
+- The `docker` group is root-equivalent on a machine whose accounts also
+  run agents. The owner's rule (test services only from the kit's
+  containers) requires it; the probe names an account that lacks it, and
+  a later rootless-Docker change can replace it without touching the
+  scenarios, which grade `docker info` and not the group.
+- A published container port bypasses `ufw`. The loop play leaves the
+  firewall alone, and where the kit binds its ports is
+  `testing/FR-1107`'s.
+- Removing a foreign AppArmor profile is the one place the converge deletes
+  a file it did not write. It does so only for a file no package owns
+  that attaches `/usr/bin/bwrap`, only on the loop play, and the check run
+  shows it first.
 - The access role's `AllowAgentForwarding no` applies. A loop host
   reaches only its mirrors, so no account needs a forwarded agent.
