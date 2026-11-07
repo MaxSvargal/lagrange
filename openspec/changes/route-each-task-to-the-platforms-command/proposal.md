@@ -165,7 +165,7 @@ None.
   metrics report's review section.
 - `packages/lagrange_gen`: the installer's default `.gatehouse.exs`
   gains the `source_rules` step with `PlatformBypass`.
-- `ops/`: the `package_tasks` rule in `Ops.Gates.SourceRules.UsageRules`;
+- `ops/` (`lagrange_ops`): the `package_tasks` rule in `Ops.Gates.SourceRules.UsageRules`;
   `task_routing` in `Ops.Gates`; `.gatehouse.exs` gains `tasks:` and the
   rule module.
 
