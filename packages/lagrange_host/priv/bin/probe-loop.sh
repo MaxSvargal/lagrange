@@ -96,7 +96,15 @@ EOS
       elif [ ! -e "$HOME/.local/state/lagrange/loop_setup.$a" ]; then
         row warn "clone:$a" "$path has had no successful setup yet"
       else
-        row ok "clone:$a" "$path, set up"
+        lock=$path/mix.lock
+        profile=$HOME/.config/lagrange/loop_host.exs
+        stamp=$(cat "$HOME/.local/state/lagrange/loop_setup.$a" 2>/dev/null)
+        if [ -r "$lock" ] && [ -r "$profile" ] && command -v sha256sum >/dev/null 2>&1 &&
+          [ "$stamp" != "$(printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")")" ]; then
+          row warn "clone:$a" "$path has changed since its last successful setup; the next converge runs it again"
+        else
+          row ok "clone:$a" "$path, set up"
+        fi
       fi
       ;;
     docker)

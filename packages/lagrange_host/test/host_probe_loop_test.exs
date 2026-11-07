@@ -62,7 +62,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
     sys = Path.join(dir, "sys")
     File.mkdir_p!(sys)
 
-    for host_dir <- ["/usr/bin", "/bin"],
+    for host_dir <- ["/usr/bin", "/bin", "/sbin"],
         name <- File.ls!(host_dir),
         not Map.has_key?(@defaults, name),
         not File.exists?(Path.join(sys, name)) do
@@ -280,6 +280,45 @@ defmodule LagrangeHost.HostProbeLoopTest do
       {_out, :ok} = probe(dir, root, [])
 
       assert Enum.any?(calls(dir), &(&1 =~ "dev1 docker buildx version"))
+    end
+  end
+
+  describe "deployment/FR-253/S5" do
+    @describetag scenario: "deployment/FR-253/S5"
+
+    defp digest(path),
+      do: Base.encode16(:crypto.hash(:sha256, File.read!(path)), case: :lower) <> "  -"
+
+    defp stamp(dir, acct),
+      do: Path.join(dir, "homes/#{acct}/.local/state/lagrange/loop_setup.lagrange")
+
+    defp write_state(dir, acct, stamp_body) do
+      lock = Path.join(dir, "homes/#{acct}/loops/lagrange/mix.lock")
+      profile = Path.join(dir, "homes/#{acct}/.config/lagrange/loop_host.exs")
+      File.mkdir_p!(Path.dirname(profile))
+      File.write!(lock, "%{}\n")
+      File.write!(profile, "[lanes: 1]\n")
+      File.write!(stamp(dir, acct), stamp_body.(lock, profile))
+    end
+
+    test "a missing stamp and a stamp older than the lock file or profile warn, a current one is ok",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      File.rm!(stamp(dir, "dev1"))
+      write_state(dir, "dev2", fn _, _ -> "stale\n" end)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^warn dev1:clone:lagrange .*no successful setup/m, out
+      assert out =~ ~r/^warn dev2:clone:lagrange .*changed since its last successful setup/m, out
+      assert result == :ok
+
+      write_state(dir, "dev2", fn lock, profile ->
+        digest(lock) <> " " <> digest(profile) <> "\n"
+      end)
+
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^ok dev2:clone:lagrange /m, out
     end
   end
 end
