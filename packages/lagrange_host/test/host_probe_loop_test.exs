@@ -36,7 +36,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
   acct=$3
   shift 4
   [ -e "$STUB_DIR/testenv_$acct" ] && export LAGRANGE_TEST_DATABASE_URL=ecto://x
-  exec env "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:/usr/bin:/bin" "$@"
+  exec env "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:$STUB_DIR/sys" "$@"
   """
 
   defp setup_host(dir, opts) do
@@ -57,6 +57,17 @@ defmodule LagrangeHost.HostProbeLoopTest do
         Path.join(root, "ops/ansible/inventory/group_vars/all/sysctls.yml"),
         "lagrange_sysctls:\n  fs.inotify.max_user_watches: \"#{floor}\"\n"
       )
+    end
+
+    sys = Path.join(dir, "sys")
+    File.mkdir_p!(sys)
+
+    for host_dir <- ["/usr/bin", "/bin"],
+        name <- File.ls!(host_dir),
+        not Map.has_key?(@defaults, name),
+        not File.exists?(Path.join(sys, name)) do
+      File.write!(Path.join(sys, name), "#!/bin/sh\nexec #{host_dir}/#{name} \"$@\"\n")
+      File.chmod!(Path.join(sys, name), 0o755)
     end
 
     File.mkdir_p!(Path.join(dir, "sudo"))

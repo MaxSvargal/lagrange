@@ -27,12 +27,14 @@ defmodule Lagrange.ModelAccess.WrapperSignalTest do
   end
 
   # guards: unstated -- the launch wrapper never passes pid 0 or -1 to kill, so a failed fork cannot signal every process of the user
+  @tag subject: "muontrap.c/kill-child-nicely-skips-pid-0-and-minus-1"
   test "kill_child_nicely returns before kill for pid -1 and 0", %{binary: binary} do
     assert System.cmd(binary, ["kill"], stderr_to_stdout: true) ==
              {"kill calls 0 bad target 0", 0}
   end
 
   # guards: unstated -- the wrapper signals its child's process group only when the child leads one, never pid 0 or -1
+  @tag subject: "muontrap.c/group-signal-targets-only-a-led-group"
   test "the group signal targets only a group the child leads", %{binary: binary} do
     # pgid 0 and 1 fall back to the child's own pid; 42 is signalled as -42,
     # and the sweep after it probes and then kills the same group.
@@ -41,6 +43,7 @@ defmodule Lagrange.ModelAccess.WrapperSignalTest do
   end
 
   # guards: unstated -- the launch wrapper stops when fork fails and never carries -1 on as the child pid
+  @tag subject: "muontrap.c/fork-exec-stops-when-fork-fails"
   test "fork_exec stops when fork fails", %{binary: binary} do
     assert {out, status} = System.cmd(binary, ["fork"], stderr_to_stdout: true)
     assert status != 0
@@ -49,6 +52,7 @@ defmodule Lagrange.ModelAccess.WrapperSignalTest do
   end
 
   # guards: unstated -- both vendored muontrap checks that stop a signal to pid -1 stay in the source
+  @tag subject: "muontrap.c/vendored-source-keeps-both-checks"
   test "the vendored source keeps both checks" do
     src = File.read!(Path.join([Mix.Project.deps_paths().muontrap, "c_src", "muontrap.c"]))
 
