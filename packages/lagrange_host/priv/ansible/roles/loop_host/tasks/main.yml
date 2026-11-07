@@ -5,3 +5,6 @@
       - lagrange_loop_accounts | length > 0
     fail_msg: lagrange_loop_accounts lists no account; a loop host with no account has no loop to run
     quiet: true
+
+- name: Each loop account's rootless Docker engine
+  ansible.builtin.import_tasks: docker.yml

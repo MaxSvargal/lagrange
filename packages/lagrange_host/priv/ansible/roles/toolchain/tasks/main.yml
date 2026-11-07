@@ -58,7 +58,7 @@
     - "{{ lagrange_mise_data }}"
   when: ('755:' ~ lagrange_toolchain_owner ~ ':' ~ lagrange_toolchain_owner ~ ':dir  ' ~ item) not in lagrange_toolchain_now.stdout_lines
 
-- name: The pinned toolchain is installed
+- name: The pinned toolchain, installed where mise reports it
   ansible.builtin.import_tasks: install.yml
 
 - name: The executables of the pinned tools, on the PATH of a non-interactive command

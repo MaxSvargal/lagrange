@@ -1,0 +1,80 @@
+# One account's rootless engine, as a user unit under lingering.
+- name: The account's passwd entry
+  ansible.builtin.command: getent passwd {{ lagrange_loop_acct.name }}
+  register: lagrange_acct_passwd
+  changed_when: false
+
+- name: The account's uid, home and runtime directory
+  ansible.builtin.set_fact:
+    lagrange_acct_uid: "{{ lagrange_acct_passwd.stdout.split(':')[2] }}"
+    lagrange_acct_home: "{{ lagrange_acct_passwd.stdout.split(':')[5] }}"
+
+- name: The account lingers, so its user manager and /run/user exist without a login
+  ansible.builtin.command:
+    cmd: loginctl enable-linger {{ lagrange_loop_acct.name }}
+    creates: /var/lib/systemd/linger/{{ lagrange_loop_acct.name }}
+
+- name: The user manager runs
+  ansible.builtin.systemd_service:
+    name: "user@{{ lagrange_acct_uid }}.service"
+    state: started
+
+- name: The setup tool installs the account's engine as a user unit
+  ansible.builtin.command:
+    argv: "{{ [lagrange_acct_as, ['dockerd-rootless-setuptool.sh', 'install']] | flatten }}"
+    creates: "{{ lagrange_acct_home }}/.config/systemd/user/docker.service"
+  vars:
+    lagrange_acct_as: >-
+      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home, 'USER=' ~ lagrange_loop_acct.name,
+          'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
+          'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin'] }}
+
+- name: Whether the user unit is enabled and running, read once
+  ansible.builtin.command:
+    argv: >-
+      {{ [lagrange_acct_env, ['sh', '-c', 'systemctl --user is-enabled docker.service >/dev/null && systemctl --user is-active docker.service >/dev/null']] | flatten }}
+  vars:
+    lagrange_acct_env: >-
+      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home, 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
+          'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin'] }}
+  register: lagrange_acct_unit
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The user unit is enabled and running, so a reboot brings the engine back
+  ansible.builtin.command:
+    argv: >-
+      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home, 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
+          'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin', 'systemctl', '--user', 'enable', '--now', 'docker.service'] }}
+  when: lagrange_acct_unit.rc != 0
+  changed_when: true
+
+- name: The engine as the account sees it
+  ansible.builtin.command:
+    argv: >-
+      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home,
+          'DOCKER_HOST=unix:///run/user/' ~ lagrange_acct_uid ~ '/docker.sock',
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin',
+          'docker', 'info', '--format', '{' ~ '{.SecurityOptions}' ~ '}'] }}
+  register: lagrange_acct_docker
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the account's engine is rootless
+  ansible.builtin.assert:
+    that: "'name=rootless' in lagrange_acct_docker.stdout"
+    fail_msg: >-
+      docker info as {{ lagrange_loop_acct.name }} on unix:///run/user/{{ lagrange_acct_uid }}/docker.sock
+      does not report name=rootless ({{ lagrange_acct_docker.stdout | default('') }}{{ lagrange_acct_docker.stderr | default('') }});
+      read `systemctl --user status docker` as that account
+    quiet: true
+  when: not ansible_check_mode

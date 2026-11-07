@@ -1,0 +1,112 @@
+# Each loop account's own rootless Docker engine (`deployment/FR-252`, design D5a).
+# The group `docker` is root-equivalent, so no account joins it and the system
+# daemon the package starts is turned off.
+- name: The Docker signing key
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      install -d -m 0755 /etc/apt/keyrings
+      && curl -fsSL {{ lagrange_docker_key_url }} | gpg --dearmor > {{ lagrange_docker_keyring }}
+      && chmod 0644 {{ lagrange_docker_keyring }}
+    creates: "{{ lagrange_docker_keyring }}"
+    executable: /bin/bash
+
+- name: The Docker apt source
+  ansible.builtin.copy:
+    content: >-
+      deb [arch={{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}
+      signed-by={{ lagrange_docker_keyring }}] https://download.docker.com/linux/ubuntu
+      {{ ansible_facts.distribution_release }} stable
+    dest: "{{ lagrange_docker_list }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_docker_source
+
+- name: Refresh the package index after the source changed
+  ansible.builtin.apt:
+    update_cache: true
+  when: lagrange_docker_source is changed
+
+- name: The engine, its client, the rootless extras and the helpers the rootless engine needs
+  ansible.builtin.apt:
+    name:
+      - "docker-ce={{ lagrange_docker_apt }}"
+      - "docker-ce-cli={{ lagrange_docker_apt }}"
+      - "docker-ce-rootless-extras={{ lagrange_docker_apt }}"
+      - "containerd.io={{ lagrange_containerd_apt }}"
+      - uidmap
+      - slirp4netns
+      - dbus-user-session
+    state: present
+    allow_change_held_packages: true
+
+- name: Hold the engine packages at the pinned versions
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: [docker-ce, docker-ce-cli, docker-ce-rootless-extras, containerd.io]
+
+# The package starts a rootful daemon whose socket is root:docker.
+- name: The system daemon and its socket are off
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: [docker.socket, docker.service]
+
+- name: The subordinate id ranges
+  ansible.builtin.import_tasks: subids.yml
+
+# Ubuntu 24.04 restricts unprivileged user namespaces to the programs a
+# profile names. An existing profile for the launcher is left to its owner.
+- name: Profiles that already attach the rootless launcher, read once
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'grep -rlE "^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?/usr/bin/rootlesskit[[:space:]]" /etc/apparmor.d 2>/dev/null | grep -v -x "$1"; true'
+      - sh
+      - "{{ lagrange_docker_rootlesskit_profile }}"
+  register: lagrange_rootlesskit_foreign
+  changed_when: false
+  check_mode: false
+
+- name: The rootless launcher may create a user namespace, and nothing else does through this file
+  ansible.builtin.template:
+    src: rootlesskit.j2
+    dest: "{{ lagrange_docker_rootlesskit_profile }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_rootlesskit_profile
+  when: lagrange_rootlesskit_foreign.stdout_lines | length == 0
+
+- name: The profile is loaded
+  ansible.builtin.command: apparmor_parser -r -W {{ lagrange_docker_rootlesskit_profile }}
+  when: lagrange_rootlesskit_profile is changed
+  changed_when: true
+
+- name: Each account's engine
+  ansible.builtin.include_tasks: docker_account.yml
+  loop: "{{ lagrange_loop_accounts }}"
+  loop_control:
+    loop_var: lagrange_loop_acct
+    label: "{{ lagrange_loop_acct.name }}"
+
+- name: Who is in the group docker
+  ansible.builtin.command: getent group docker
+  register: lagrange_docker_group
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, no loop account is in the group docker
+  ansible.builtin.assert:
+    that: >-
+      (lagrange_docker_group.stdout.split(':')[3] | default('')).split(',')
+      | intersect(lagrange_loop_accounts | map(attribute='name') | list) | length == 0
+    fail_msg: >-
+      {{ (lagrange_docker_group.stdout.split(':')[3] | default('')).split(',') | intersect(lagrange_loop_accounts | map(attribute='name') | list) | join(', ') }}
+      is in the group docker, which is root on this host; remove it with `gpasswd -d ACCOUNT docker`
+    quiet: true

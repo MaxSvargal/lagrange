@@ -1,7 +1,7 @@
 - name: Where each pinned tool is installed, asked of mise
   ansible.builtin.include_tasks: where.yml
 
-- name: The pinned toolchain is installed, tools mise builds in itself before the tools that need them
+- name: The pinned toolchain is installed
   ansible.builtin.command:
     cmd: mise install {{ item }}@{{ lagrange_toolchain_pins[item] }}
   environment:
