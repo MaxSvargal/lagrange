@@ -807,6 +807,10 @@ deployment/FR-219	635cdb3e5ed4
 deployment/FR-220	2b99ee25486f
 	deployment/FR-220/S1	b4272b392d3b
 	deployment/FR-220/S2	beccfc39203b
+deployment/FR-235	71bf3b409a4e
+	deployment/FR-235/S1	2b3ccaca95e3
+	deployment/FR-235/S2	d14452136053
+	deployment/FR-235/S3	40a2790bb77d
 engine/FR-391	1598605bebbb
 	engine/FR-391/S1	a68c5f45425a
 	engine/FR-391/S2	c74e726ee31c
@@ -970,6 +974,9 @@ engine/FR-571	96dcaf5dcaef
 engine/FR-573	3e6dfa7d6d23
 	engine/FR-573/S1	6b7ea6fd182c
 	engine/FR-573/S2	26f6aa225aec
+hosting/FR-007	5565cdc339e4
+	hosting/FR-007/S1	df2608514856
+	hosting/FR-007/S2	6e404ca3c170
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -1717,6 +1724,10 @@ platform/FR-140	221ecbb329f5
 platform/FR-156	cffed3cbe534
 	platform/FR-156/S1	e00bdf746e29
 	platform/FR-156/S2	8017fbea0994
+platform/FR-217	f3b682e228ee
+	platform/FR-217/S1	7be13c36c942
+	platform/FR-217/S2	6e47d2cd4b03
+	platform/FR-217/S3	b4eec0f00450
 routing/FR-034	d407657362c5
 	routing/FR-034/S1	b28649a30c4b
 	routing/FR-034/S2	d8a0c3b230ac
@@ -2756,6 +2767,9 @@ verification/FR-1051	783bae39f363
 verification/FR-1052	6afec6220e6c
 	verification/FR-1052/S1	2ab8718adb75
 	verification/FR-1052/S2	8f7c1bb18e80
+verification/FR-1076	2766842cd2c3
+	verification/FR-1076/S1	fc156c9c4496
+	verification/FR-1076/S2	f92a1bb812a9
 verification/FR-1081	e81b89e38e5a
 	verification/FR-1081/S1	9f21dc3ad4ce
 	verification/FR-1081/S2	242d6eff7b73
