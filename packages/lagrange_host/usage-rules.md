@@ -24,6 +24,10 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   `/var/lib/<product>/rehearsal/latest.dump.age` by running the release's
   `rehearsal_export/1` on a scratch restore (the role names the
   product's release module).
+- Name the Molecule scenarios a git range changes with `mix host.scenarios
+  affected OLD..NEW`. `LagrangeHost.Molecule.reaches/3` is the scenario's role
+  map under it, and `LagrangeHost.Molecule.inputs/2` the files a scenario's
+  test is keyed over in the tier store (`testing/FR-1005`, `testing/FR-1072`).
 - Run `mix services.outdated` on a schedule: it fails naming each `LAGRANGE_*`
   pin in `services.env` behind a newer patch and prints the lines to paste.
 - A package role names no product: no product name, no path under `apps/`,
