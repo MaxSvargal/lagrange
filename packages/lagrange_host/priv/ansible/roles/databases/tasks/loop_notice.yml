@@ -1,0 +1,8 @@
+- name: A cluster of an older major stays on disk and the converge says how to drop it
+  ansible.builtin.debug:
+    msg: >-
+      notice: {{ item[0] }}/{{ item[1] }} (port {{ item[2] }}, {{ item[3] }}) is an older major left on disk and is never dropped here;
+      when its data is no longer worth the space, run `pg_dropcluster {{ item[0] }} {{ item[1] }}`
+  loop: "{{ (lagrange_loop_others + ([lagrange_loop_found] if lagrange_loop_upgraded | default(false) else [])) | rejectattr('0', 'equalto', lagrange_pg_version) | list }}"
+  loop_control:
+    label: "{{ item[0] }}/{{ item[1] }}"

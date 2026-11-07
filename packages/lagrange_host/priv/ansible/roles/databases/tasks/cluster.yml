@@ -6,6 +6,7 @@
     creates: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/postgresql.conf"
 
 - name: Sized against this host's MemTotal
+  when: lagrange_dbc.sized | default(true) | bool
   ansible.builtin.template:
     src: cluster.conf.j2
     dest: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/conf.d/10-{{ lagrange_product }}.conf"

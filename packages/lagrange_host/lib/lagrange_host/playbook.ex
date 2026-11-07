@@ -57,6 +57,7 @@ defmodule LagrangeHost.Playbook do
     lagrange_mise_list: "/etc/apt/sources.list.d/mise.list",
     lagrange_pin_file: "mise.toml",
     lagrange_toolchain_link: true,
+    lagrange_db_loop: true,
     lagrange_toolchain_link_accounts:
       "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
   ]
