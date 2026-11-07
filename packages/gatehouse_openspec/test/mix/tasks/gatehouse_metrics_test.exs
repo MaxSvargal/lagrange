@@ -102,6 +102,22 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
   end
 
   @tag :tmp_dir
+  @tag subject: "verification/FR-1134/S2"
+  test "raising a metric with no row names the targets file, not a module attribute", %{
+    tmp_dir: root
+  } do
+    path = targets!(root, "lead_time_median\tlower\t60\tthis-change\n")
+
+    error =
+      assert_raise Mix.Error, fn ->
+        metrics(["--raise", "no_such_metric", "70", "--change", "some-change", "--targets", path])
+      end
+
+    assert error.message == "metrics: --raise no_such_metric: no such row in the targets file"
+    assert File.read!(path) == "lead_time_median\tlower\t60\tthis-change\n"
+  end
+
+  @tag :tmp_dir
   @tag subject: "verification/FR-1134/S3"
   test "a thin week and the data line", %{tmp_dir: root} do
     repo!(root, at(-30, 0))

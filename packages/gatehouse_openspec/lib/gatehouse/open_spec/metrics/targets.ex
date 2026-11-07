@@ -86,7 +86,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Targets do
         {:error, "metrics: --raise #{metric}: #{value} is not a number"}
 
       {_, nil} ->
-        {:error, "metrics: --raise #{metric}: no such row in #{@path}"}
+        {:error, "metrics: --raise #{metric}: no such row in the targets file"}
 
       {n, {^metric, t}} ->
         {:ok, List.keyreplace(targets, metric, 0, {metric, %{t | target: n, owner: change}})}
