@@ -1,0 +1,274 @@
+# protects: `mix host.probe --loop` reads, as each loop account and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per account and item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails (deployment/FR-251/S1 to S5, SCR-003 S6)
+defmodule LagrangeHost.HostProbeLoopTest do
+  # Sync: cwd -- the task reads the declaration from the working directory
+  use ExUnit.Case, async: false
+
+  import ExUnit.CaptureIO
+
+  @moduletag :tmp_dir
+
+  @fixtures Path.expand("fixtures", __DIR__)
+
+  @defaults %{
+    "uv" => ~S|echo "uv 0.10.9 (abc 2026-01-01)"|,
+    "node" => "echo v22.23.4",
+    "openspec" => "echo 1.11.0",
+    "erl" => "echo 29",
+    "elixir" => ~S|echo "Elixir 1.20.4 (compiled with Erlang/OTP 29)"|,
+    "inotifywait" => "exit 0",
+    "sysctl" => "echo 524288",
+    "bwrap" => "exit 0",
+    "psql" => "echo 1",
+    "git" => "echo 'abc refs/heads/develop'",
+    "socat" => "exit 0",
+    "mix" => "echo '* phx_new-1.8.14'",
+    "claude" => ~S|echo '{"loggedIn": true}'|,
+    "docker" => """
+    case "$1" in
+      info) echo "[name=seccomp,profile=builtin name=rootless]" ;;
+      buildx) [ -n "$DOCKER_HOST" ] && echo "github.com/docker/buildx v0.30.1" || { echo "unknown command buildx" >&2; exit 1; } ;;
+    esac
+    """
+  }
+
+  @sudo """
+  #!/bin/sh
+  acct=$3
+  shift 4
+  [ -e "$STUB_DIR/testenv_$acct" ] && export LAGRANGE_TEST_DATABASE_URL=ecto://x
+  exec env "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:/usr/bin:/bin" "$@"
+  """
+
+  defp setup_host(dir, opts) do
+    root = Path.join(dir, "repo")
+    File.cp_r!(Path.join(@fixtures, "loop_host"), root)
+
+    File.write!(Path.join(root, "mise.toml"), """
+    [tools]
+    erlang = "29.1.2"
+    elixir = "1.20.4-otp-29"
+    node = "22.23.4"
+    uv = "0.10.9"
+    "npm:@fission-ai/openspec" = "1.11.0"
+    """)
+
+    if floor = opts[:floor] do
+      File.write!(
+        Path.join(root, "ops/ansible/inventory/group_vars/all/sysctls.yml"),
+        "lagrange_sysctls:\n  fs.inotify.max_user_watches: \"#{floor}\"\n"
+      )
+    end
+
+    File.mkdir_p!(Path.join(dir, "sudo"))
+    File.write!(Path.join(dir, "sudo/sudo"), @sudo)
+    File.chmod!(Path.join(dir, "sudo/sudo"), 0o755)
+    File.write!(Path.join(dir, "log"), "")
+
+    for acct <- ["dev1", "dev2"] do
+      File.mkdir_p!(Path.join(dir, "homes/#{acct}/loops/lagrange/.git"))
+      File.mkdir_p!(Path.join(dir, "homes/#{acct}/.local/state/lagrange"))
+      File.touch!(Path.join(dir, "homes/#{acct}/.local/state/lagrange/loop_setup.lagrange"))
+      bin = Path.join(dir, "bin/#{acct}")
+      File.mkdir_p!(bin)
+
+      for {name, default} <- @defaults,
+          name not in Map.get(opts[:missing] || %{}, acct, []) do
+        body = Map.get(opts[:answers] || %{}, {acct, name}, default)
+        path = Path.join(bin, name)
+        File.write!(path, "#!/bin/sh\necho \"#{acct} #{name} $*\" >> \"$STUB_LOG\"\n#{body}\n")
+        File.chmod!(path, 0o755)
+      end
+    end
+
+    for acct <- opts[:test_env] || [], do: File.touch!(Path.join(dir, "testenv_#{acct}"))
+    root
+  end
+
+  # Runs the task in `root` with a remote that executes each ssh command locally against the stubs.
+  defp probe(dir, root, args) do
+    runner = fn "ssh", [_target, command], opts ->
+      env = [{"STUB_DIR", dir}, {"STUB_LOG", Path.join(dir, "log")}]
+      path = Path.join(dir, "sudo") <> ":" <> System.get_env("PATH")
+
+      System.cmd("sh", ["-c", command],
+        env: [{"PATH", path} | env],
+        into: Keyword.fetch!(opts, :into),
+        stderr_to_stdout: true
+      )
+    end
+
+    File.cd!(root, fn ->
+      out =
+        capture_io(fn ->
+          result =
+            try do
+              Mix.Tasks.Host.Probe.run(["--loop" | args], runner: runner)
+              :ok
+            rescue
+              e in Mix.Error -> {:error, e.message}
+            end
+
+          send(self(), {:result, result})
+        end)
+
+      receive do
+        {:result, result} -> {out, result}
+      end
+    end)
+  end
+
+  defp calls(dir), do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+
+  describe "deployment/FR-251/S3" do
+    @describetag scenario: "deployment/FR-251/S3"
+
+    test "a ready host prints one ok object per account and item and succeeds", %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+
+      {out, result} = probe(dir, root, ["--json"])
+
+      assert result == :ok, out
+      rows = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+      assert Enum.all?(rows, &(&1["status"] == "ok")), out
+
+      for acct <- ["dev1", "dev2"],
+          item <- ["uv", "node", "bwrap", "docker", "buildx", "socat"] do
+        assert Enum.any?(rows, &(&1["item"] == "#{acct}:#{item}")), "#{acct}:#{item} in #{out}"
+      end
+    end
+  end
+
+  describe "deployment/FR-251/S1" do
+    @describetag scenario: "deployment/FR-251/S1"
+
+    test "a tool missing for one account names the account, the tool and the pin", %{tmp_dir: dir} do
+      root = setup_host(dir, missing: %{"dev2" => ["uv"]})
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev2:uv .*0\.10\.9/m, out
+      assert out =~ "next: mix host.converge --host dev"
+      refute out =~ ~r/^fail dev1:/m
+      assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-251/S2" do
+    @describetag scenario: "deployment/FR-251/S2"
+
+    test "a signed-out agent CLI fails naming the login, and no other agent command runs", %{
+      tmp_dir: dir
+    } do
+      root = setup_host(dir, answers: %{{"dev1", "claude"} => ~S|echo '{"loggedIn": false}'|})
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:agent-cli /m, out
+      assert out =~ "next: sudo -u dev1 -i claude auth login", out
+      assert {:error, _} = result
+
+      claude = Enum.filter(calls(dir), &(&1 =~ " claude "))
+
+      assert Enum.sort(Enum.uniq(claude)) == [
+               "dev1 claude auth status --json",
+               "dev2 claude auth status --json"
+             ]
+    end
+  end
+
+  describe "deployment/FR-251/S4" do
+    @describetag scenario: "deployment/FR-251/S4"
+
+    test "a low watch limit and a bwrap that cannot create a namespace fail with the numbers", %{
+      tmp_dir: dir
+    } do
+      root =
+        setup_host(dir,
+          answers: %{
+            {"dev1", "sysctl"} => "echo 8192",
+            {"dev2", "sysctl"} => "echo 8192",
+            {"dev2", "bwrap"} => "echo 'bwrap: Operation not permitted' >&2; exit 1"
+          }
+        )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:inotify-watches .*8192.*524288/m, out
+      assert out =~ ~r/^fail dev2:bwrap .*kernel\.apparmor_restrict_unprivileged_userns/m, out
+      assert {:error, _} = result
+    end
+
+    test "the floor is the role's value from the declaration, not a constant", %{tmp_dir: dir} do
+      root = setup_host(dir, floor: 1_048_576)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:inotify-watches .*524288.*1048576/m, out
+      assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-251/S5" do
+    @describetag scenario: "deployment/FR-251/S5"
+
+    test "docker that does not answer, one that is not rootless, and a named test server", %{
+      tmp_dir: dir
+    } do
+      root =
+        setup_host(dir,
+          test_env: ["dev1"],
+          answers: %{
+            {"dev2", "docker"} => "echo 'Cannot connect to the Docker daemon' >&2; exit 1",
+            {"dev1", "docker"} =>
+              "case \"$1\" in info) echo '[name=seccomp]' ;; buildx) echo ok ;; esac"
+          }
+        )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev2:docker .*docker\.service/m, out
+      assert out =~ ~r/^fail dev1:docker .*rootless/m, out
+      assert out =~ ~r/^warn dev1:test-server .*LAGRANGE_TEST_DATABASE_URL/m, out
+      assert out =~ "next: mix host.converge --host dev"
+      assert {:error, _} = result
+    end
+  end
+
+  describe "SCR-003 S6" do
+    @describetag scenario: "SCR-003/S6"
+
+    test "socat, buildx for the rootless engine and the phx_new archive are read back", %{
+      tmp_dir: dir
+    } do
+      root =
+        setup_host(dir,
+          missing: %{"dev2" => ["socat"]},
+          answers: %{
+            {"dev2", "mix"} => "echo '* hex-2.4.1'",
+            {"dev2", "docker"} => """
+            case "$1" in
+              info) echo "[name=rootless]" ;;
+              buildx) echo "unknown command buildx" >&2; exit 1 ;;
+            esac
+            """
+          }
+        )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev2:socat /m, out
+      assert out =~ ~r/^fail dev2:buildx /m, out
+      assert out =~ ~r/^fail dev2:phx_new /m, out
+      refute out =~ ~r/^fail dev1:/m
+      assert {:error, _} = result
+    end
+
+    test "buildx is read with the account's own engine socket", %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+
+      {_out, :ok} = probe(dir, root, [])
+
+      assert Enum.any?(calls(dir), &(&1 =~ "dev1 docker buildx version"))
+    end
+  end
+end

@@ -187,6 +187,12 @@ defmodule LagrangeHost.Inventory do
     )
   end
 
+  @doc false
+  @spec loop_var(LagrangeHost.config(), Path.t(), String.t()) :: term()
+  def loop_var(config, root, name) do
+    config.inventory |> Path.expand(root) |> inventory_vars() |> var(name)
+  end
+
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
   defp inventory_vars(path) do

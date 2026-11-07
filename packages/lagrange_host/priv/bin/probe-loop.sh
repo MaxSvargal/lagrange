@@ -1,0 +1,154 @@
+#!/bin/sh
+# Read-only probe of one loop account (deployment/FR-251), sent over ssh by
+# `mix host.probe --loop` and run as that account through `sudo -u ACCOUNT -i`:
+#   sh -c "$(cat probe-loop.sh)" probe ACCOUNT FLOOR DBPORT SPEC...
+# It prints one `ok|warn|fail ACCOUNT:ITEM DETAIL` row per item and changes nothing.
+# It reads the clone and the host profile under the account's home and nothing
+# else there, and runs one agent CLI command, `claude auth status --json`.
+acct=$1
+floor=$2
+dbport=$3
+shift 3
+
+row() { printf '%s %s:%s %s\n' "$1" "$acct" "$2" "$3"; }
+head1() { sed -n '1p'; }
+home_path() {
+  rest=${1#\~/}
+  if [ "$rest" != "$1" ]; then printf '%s/%s' "$HOME" "$rest"; else printf '%s' "$1"; fi
+}
+
+# The engine socket of the account: the host profile's docker_host, else the account's rootless default.
+docker_host() {
+  profile="$HOME/.config/lagrange/loop_host.exs"
+  found=$(sed -n 's/.*docker_host: *"\([^"]*\)".*/\1/p' "$profile" 2>/dev/null | head1)
+  if [ -n "$found" ]; then printf '%s' "$found"; else printf 'unix:///run/user/%s/docker.sock' "$(id -u)"; fi
+}
+
+for spec; do
+  IFS='|' read -r kind a b c d <<EOS
+$spec
+EOS
+  case "$kind" in
+    tool)
+      # a=exe b=needle c=pin d=command
+      if ! command -v "$a" >/dev/null 2>&1; then
+        row fail "$a" "$a is not on the PATH of $acct; the pin is $c"
+        continue
+      fi
+      out=$(eval "$d" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        row fail "$a" "$d failed: $(printf '%s' "$out" | head1); the pin is $c"
+      elif printf '%s\n' "$out" | grep -F -- "$b" >/dev/null 2>&1; then
+        row ok "$a" "$c"
+      else
+        row fail "$a" "reported $(printf '%s' "$out" | head1), the pin is $c"
+      fi
+      ;;
+    inotify)
+      if ! command -v inotifywait >/dev/null 2>&1; then
+        row fail inotifywait "inotifywait is not on the PATH of $acct"
+      else
+        row ok inotifywait "on the PATH"
+      fi
+      watches=$(sysctl -n fs.inotify.max_user_watches 2>&1)
+      case "$watches" in
+        '' | *[!0-9]*) row fail inotify-watches "fs.inotify.max_user_watches did not read as a number: $watches" ;;
+        *)
+          if [ "$watches" -lt "$floor" ]; then
+            row fail inotify-watches "fs.inotify.max_user_watches is $watches, below the floor $floor"
+          else
+            row ok inotify-watches "$watches, floor $floor"
+          fi
+          ;;
+      esac
+      ;;
+    bwrap)
+      if err=$(bwrap --unshare-user --ro-bind / / /bin/true 2>&1); then
+        row ok bwrap "creates a user namespace"
+      else
+        row fail bwrap "bwrap cannot create a user namespace: $(printf '%s' "$err" | head1); check kernel.apparmor_restrict_unprivileged_userns and the AppArmor profile"
+      fi
+      ;;
+    database)
+      # a=database
+      if err=$(psql -p "$dbport" -d "$a" -tAc 'select 1' 2>&1); then
+        row ok database "$a answers"
+      else
+        row fail database "$a does not answer: $(printf '%s' "$err" | head1)"
+      fi
+      ;;
+    mirror)
+      # a=name b=path
+      if ! err=$(git ls-remote "$b" 2>&1); then
+        row fail "mirror:$a" "git ls-remote $b failed: $(printf '%s' "$err" | head1)"
+      elif [ -z "$err" ]; then
+        row warn "mirror:$a" "$b holds no branch yet; push one to it"
+      else
+        row ok "mirror:$a" "$b answers"
+      fi
+      ;;
+    clone)
+      # a=name b=path
+      path=$(home_path "$b")
+      if [ ! -d "$path/.git" ]; then
+        row fail "clone:$a" "$path is not a checkout"
+      elif [ ! -e "$HOME/.local/state/lagrange/loop_setup.$a" ]; then
+        row warn "clone:$a" "$path has had no successful setup yet"
+      else
+        row ok "clone:$a" "$path, set up"
+      fi
+      ;;
+    docker)
+      host=$(docker_host)
+      if ! out=$(DOCKER_HOST="$host" docker info --format '{{.SecurityOptions}}' 2>&1); then
+        row fail docker "docker at $host does not answer: $(printf '%s' "$out" | head1); the user unit docker.service of $acct"
+      else
+        case "$out" in
+          *rootless*) row ok docker "rootless at $host" ;;
+          *) row fail docker "docker at $host is not rootless: $out" ;;
+        esac
+      fi
+      ;;
+    buildx)
+      host=$(docker_host)
+      if out=$(DOCKER_HOST="$host" docker buildx version 2>&1); then
+        row ok buildx "$(printf '%s' "$out" | head1)"
+      else
+        row fail buildx "docker buildx version failed at $host: $(printf '%s' "$out" | head1)"
+      fi
+      ;;
+    exe)
+      # a=executable
+      if command -v "$a" >/dev/null 2>&1; then
+        row ok "$a" "on the PATH"
+      else
+        row fail "$a" "$a is not on the PATH of $acct"
+      fi
+      ;;
+    archive)
+      # a=archive name
+      if mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
+        row ok "$a" "the Hex archive is installed"
+      else
+        row fail "$a" "$acct holds no $a archive in mix archive"
+      fi
+      ;;
+    test-server)
+      if [ -n "${LAGRANGE_TEST_DATABASE_URL:-}" ]; then
+        row warn test-server "LAGRANGE_TEST_DATABASE_URL is set for $acct; no gate reads it, remove it"
+      else
+        row ok test-server "no variable names a test server"
+      fi
+      ;;
+    agent)
+      if ! command -v claude >/dev/null 2>&1; then
+        row fail agent-cli "claude is not on the PATH of $acct"
+      elif out=$(claude auth status --json 2>&1) && printf '%s' "$out" | grep -E '"loggedIn"[[:space:]]*:[[:space:]]*true' >/dev/null 2>&1; then
+        row ok agent-cli "signed in"
+      else
+        row fail agent-cli "the agent CLI is signed out for $acct"
+      fi
+      ;;
+  esac
+done
