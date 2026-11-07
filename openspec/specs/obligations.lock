@@ -2743,6 +2743,11 @@ verification/FR-1012	c25912f96e1a
 	verification/FR-1012/S1	8a0ac566ffbb
 	verification/FR-1012/S2	18a107ecbec7
 	verification/FR-1012/S3	e24fae3a6608
+verification/FR-1105	8d93e1528608
+	verification/FR-1105/S1	fd21188fa6f9
+	verification/FR-1105/S2	72b81d2e9ba8
+	verification/FR-1105/S3	ab45f9a7b2bb
+	verification/FR-1105/S4	75c648644887
 verification/FR-901	926374c63367
 	verification/FR-901/S1	a97fe1289e31
 verification/FR-902	215b3da5db0a
