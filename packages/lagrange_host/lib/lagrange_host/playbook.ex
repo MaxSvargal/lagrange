@@ -42,11 +42,14 @@ defmodule LagrangeHost.Playbook do
   @allocation "group_vars/all/allocation.yml"
   # What the loop play sets for the roles it reuses (`deployment/FR-247`): no tenant, a neutral
   # product name for every path a role writes, no masked service, no product slice, and a
-  # toolchain that root owns under the directory the acceptance host already uses.
+  # toolchain that root owns under the directory the acceptance host already uses. A handler
+  # restarts journald on a change, which no tenant is waiting on, so `lagrange_restart_services`
+  # is true; left unset the handler fails the converge when the journal drop-in changes.
   @loop_vars [
     lagrange_host_tenant: false,
     lagrange_product: "lagrange-loop",
     lagrange_masked_services: [],
+    lagrange_restart_services: true,
     lagrange_confinement_slices: [],
     lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session),
     lagrange_toolchain_owner: "root",

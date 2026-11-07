@@ -188,6 +188,7 @@ defmodule LagrangeHost.HostPlaysTest do
       play = loop_play(root)
 
       assert play["vars"]["lagrange_masked_services"] == []
+      assert play["vars"]["lagrange_restart_services"] == true
       assert play["vars"]["lagrange_host_tenant"] == false
       assert play["vars"]["lagrange_toolchain_owner"] == "root"
       assert play["vars"]["lagrange_mise_data"] == "/opt/mise"
