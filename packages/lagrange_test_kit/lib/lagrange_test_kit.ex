@@ -416,6 +416,7 @@ defmodule LagrangeTestKit do
   end
 
   defp use_bucket({app, key}, env) do
+    env = LagrangeTestKit.ObjectStore.env(env)
     config = LagrangeTestKit.Bucket.connection(Application.get_env(app, key, []), env)
     Application.put_env(app, key, config)
 
