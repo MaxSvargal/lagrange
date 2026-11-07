@@ -16,6 +16,8 @@ defmodule Gatehouse.OpenSpec.PersonQueueEventsTest do
   ## What Changes
 
   - One thing changes.
+
+  Recommended: approve it, the change is small.
   """
 
   setup %{tmp_dir: root} do
