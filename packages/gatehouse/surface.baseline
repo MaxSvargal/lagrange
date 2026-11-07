@@ -18,5 +18,3 @@ test-only Gatehouse.PackageSurface.check/3
 test-only Gatehouse.PackageSurface.unused/2
 test-only Gatehouse.PackageSurface.unused_options/2
 test-only Gatehouse.Tests.Quarantine.exclude/0
-env lib/gatehouse/source_cache.ex 1
-env lib/gatehouse/base.ex 2
