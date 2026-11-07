@@ -1,6 +1,7 @@
 lagrange_pgdg_key_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
 lagrange_pgdg_keyring: /etc/apt/keyrings/pgdg-archive-keyring.gpg
 lagrange_pgdg_list: /etc/apt/sources.list.d/pgdg.list
+lagrange_apt_sources_dir: /etc/apt/sources.list.d
 
 lagrange_db_socket: /var/run/postgresql
 lagrange_db_extra_clusters: []

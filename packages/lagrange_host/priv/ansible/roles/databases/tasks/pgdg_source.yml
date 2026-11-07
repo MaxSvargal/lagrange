@@ -1,0 +1,50 @@
+# A host that already serves PGDG from a source of its own (the hand setup, `apt.postgresql.org.sh`)
+# keeps it: a second source for the same repository with another key makes apt refuse both.
+- name: The apt files other than the platform's that already serve PGDG
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'grep -rlE "apt\.postgresql\.org" "$1" 2>/dev/null | grep -v -x "$2"; true'
+      - sh
+      - "{{ lagrange_apt_sources_dir }}"
+      - "{{ lagrange_pgdg_list }}"
+  register: lagrange_pgdg_foreign
+  changed_when: false
+  check_mode: false
+
+- name: A PGDG source the platform did not write is used as it is
+  ansible.builtin.debug:
+    msg: >-
+      notice: {{ lagrange_pgdg_foreign.stdout_lines | join(', ') }} already serves PGDG, so the platform
+      adds no second source of its own
+  when: lagrange_pgdg_foreign.stdout_lines | length > 0
+
+- name: The platform's PGDG key and source
+  when: lagrange_pgdg_foreign.stdout_lines | length == 0
+  block:
+    - name: The PGDG signing key
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          install -d -m 0755 /etc/apt/keyrings
+          && curl -fsSL {{ lagrange_pgdg_key_url }} | gpg --dearmor > {{ lagrange_pgdg_keyring }}
+          && chmod 0644 {{ lagrange_pgdg_keyring }}
+        creates: "{{ lagrange_pgdg_keyring }}"
+        executable: /bin/bash
+
+    - name: The PGDG apt source
+      ansible.builtin.copy:
+        content: >-
+          deb [signed-by={{ lagrange_pgdg_keyring }}] https://apt.postgresql.org/pub/repos/apt
+          {{ ansible_facts.distribution_release }}-pgdg main
+        dest: "{{ lagrange_pgdg_list }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: lagrange_pgdg_source
+
+    - name: Refresh the package index after the source changed
+      ansible.builtin.apt:
+        update_cache: true
+      when: lagrange_pgdg_source is changed
