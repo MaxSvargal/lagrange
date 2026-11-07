@@ -1,7 +1,6 @@
 # SCR-001: `coding-loop/FR-002` sees a skill only under `.claude/skills/`
 
-Status: decided
-Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -81,7 +80,9 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): a skill an
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): a skill an
 enabled plugin provides counts as present. Applied to
 `specs/coding-loop/spec.md` (`coding-loop/FR-002`'s fallback sentence,
 the plugin-qualified name, and S3's GIVEN) and to `design.md`'s

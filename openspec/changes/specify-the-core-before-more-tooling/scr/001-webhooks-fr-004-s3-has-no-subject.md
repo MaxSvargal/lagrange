@@ -2,8 +2,7 @@
 
 Recommended: accept: remove `webhooks/FR-004` and add `webhooks/FR-006` with S1 and S2 word for word; no code implements S3.
 
-Status: decided
-Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -98,7 +97,9 @@ Until it is decided, `webhooks/FR-004/S3` keeps its row in
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). Applied to
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). Applied to
 this change's `specs/webhooks/spec.md`: `webhooks/FR-004` is REMOVED and
 `webhooks/FR-006` ADDED with its text and its scenarios S1 and S2 word
 for word; `webhooks/FR-005` is MODIFIED to cite `webhooks/FR-006`. The

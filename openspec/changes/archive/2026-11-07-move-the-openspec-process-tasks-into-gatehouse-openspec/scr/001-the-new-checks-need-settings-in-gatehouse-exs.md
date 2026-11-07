@@ -3,8 +3,7 @@
 Recommended: accept the revised replacement: the person applies `patches/scr-001-settings.patch` to `.gatehouse.exs`; a relative consumer root resolves against the main checkout, and a root not on disk is reported `not checked: <root>`; behaviour NO.
 Covers: openspec/changes/move-the-openspec-process-tasks-into-gatehouse-openspec/tasks.md#1.2, openspec/changes/move-the-openspec-process-tasks-into-gatehouse-openspec/tasks.md#1.4
 
-Status: decided
-Decision: accepted as revised (orchestrator under standing permission 1, 2026-11-06); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -53,4 +52,6 @@ Capabilities affected: verification
 
 ## Decision
 
-Decided 2026-11-06: accepted in principle by the orchestrator under the owner's standing permission 1 (behaviour-neutral), on condition that the result not depend on where the checkout sits. Revised as above. The code, the `tag.exs` move and the `gates.ex` step are committed on `lane/axonn-tools`. The orchestrator applies `patches/scr-001-settings.patch` to `.gatehouse.exs`. Until then, `change files` fails on the ten files above.
+By: orchestrator under standing permission 1
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted in principle by the orchestrator under the owner's standing permission 1 (behaviour-neutral), on condition that the result not depend on where the checkout sits. Revised as above. The code, the `tag.exs` move and the `gates.ex` step are committed on `lane/axonn-tools`. The orchestrator applies `patches/scr-001-settings.patch` to `.gatehouse.exs`. Until then, `change files` fails on the ten files above.

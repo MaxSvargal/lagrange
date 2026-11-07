@@ -1,5 +1,7 @@
 # SCR-001: the price table of design D10 lives in `.gatehouse.exs`, which a lane may not edit
 
+Status: proposed
+
 Recommended: the owner applies the patch below to `.gatehouse.exs`; the code reads it as is.
 
 ## Trigger

@@ -1,7 +1,6 @@
 # SCR-001: the platform has no magic-link sign-in to keep on or switch off
 
-Status: accepted by the orchestrator as reviewer, 2026-11-05. Applied to
-`specs/accounts/spec.md`; `contract.yaml` lists no `:magic_link`.
+Status: accepted
 
 ## Trigger
 
@@ -73,3 +72,10 @@ Capabilities affected: accounts
 - Drop `:magic_link` from the option type now: rejected until the spec
   is amended, since a product following the current text would stop
   compiling.
+
+## Decision
+
+By: the orchestrator as reviewer
+Date: 2026-11-05
+Rationale: accepted by the orchestrator as reviewer, 2026-11-05. Applied to
+`specs/accounts/spec.md`; `contract.yaml` lists no `:magic_link`.

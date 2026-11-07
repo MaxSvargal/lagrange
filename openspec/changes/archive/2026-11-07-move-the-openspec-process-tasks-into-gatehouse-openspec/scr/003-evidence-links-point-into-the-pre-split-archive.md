@@ -3,8 +3,7 @@
 Recommended: accept: a person rewrites the 33 lines; `gatehouse.openspec.evidence --check` stays out of Lagrange's gate list until then; behaviour NO.
 Covers: openspec/changes/move-the-openspec-process-tasks-into-gatehouse-openspec/tasks.md#2.3
 
-Status: decided
-Decision: accepted (orchestrator under standing permission 1, 2026-11-06); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -44,7 +43,9 @@ Capabilities affected: accounts, assets, deployment, metering, model-access
 
 ## Decision
 
-Decided 2026-11-06: accepted by the orchestrator under the owner's
+By: orchestrator under standing permission 1
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted by the orchestrator under the owner's
 standing permission 1 (behaviour-neutral). The count is 33 findings: 32
 links into the pre-split archive and the bare `Evidence: .` at
 `deployment/spec.md:371`. `patches/scr-003-evidence.patch` rewrites each

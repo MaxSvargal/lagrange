@@ -1,7 +1,6 @@
 # SCR-001: the testing spec is 160060 bytes, over its ceiling of 160000
 
 Status: rejected
-Decision: rejected, superseded by `split-the-testing-capability` (orchestrator, 2026-11-06); see `## Decision`.
 
 Recommended: split the testing capability through this draft change (gates out of testing); do not raise the ceiling.
 
@@ -47,7 +46,6 @@ Capabilities affected: testing, gates (new)
 
 By: orchestrator
 Date: 2026-11-06
-Status: rejected
 
 Rationale: superseded by `split-the-testing-capability`, which splits the
 testing capability by subject and keeps every id, and which the owner

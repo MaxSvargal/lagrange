@@ -2,8 +2,7 @@
 
 Recommended: B, reword the THEN: a payment that reaches an abandoned checkout is refunded and starts nothing, so no member is charged for a plan they left; A stays open as a later change per provider.
 
-Status: decided
-Decision: both A and B (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -86,7 +85,9 @@ Until it is decided, `billing/FR-016/S3` keeps its row in
 
 ## Decision
 
-Decided 2026-11-05: both A and B (owner, 2026-11-05). Providers get an
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: both A and B (owner, 2026-11-05). Providers get an
 optional `cancel/1` callback: Stripe expires the Checkout Session,
 AmeriaBank and YooKassa cancel the order, and a provider without it
 keeps the local abandon. And a payment that still reaches an abandoned

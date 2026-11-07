@@ -3,7 +3,6 @@
 Recommended: narrow the text to what the code does: a flow declared with `flow do step ... end` and no model step takes process defaults.
 
 Status: accepted
-Decision: accepted as proposed, the narrowing (owner, 2026-11-06); see `## Decision`.
 
 ## Trigger
 
@@ -43,7 +42,9 @@ Capabilities affected: engine
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (owner, 2026-11-06). The text
+By: owner
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (owner, 2026-11-06). The text
 narrows to step-declared flows: a flow declared with
 `flow do step ... end` and no `:model` step or `model` section takes
 process defaults, and a role and stage flow keeps its agent defaults.
