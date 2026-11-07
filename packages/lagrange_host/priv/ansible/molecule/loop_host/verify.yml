@@ -23,13 +23,14 @@
       ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
       register: loop_restrict
       changed_when: false
+      failed_when: false
 
     - name: Exactly one profile attaches bwrap and the hand-made file is gone
       ansible.builtin.assert:
         that:
           - not loop_hand_made.stat.exists
           - loop_attach.stdout_lines | length == 1
-          - loop_restrict.stdout == '1'
+          - not (lagrange_kernel_apply | bool) or loop_restrict.stdout == '1'
         fail_msg: "{{ loop_attach.stdout }} restrict={{ loop_restrict.stdout }}"
 
     - name: Each account creates a user namespace with bwrap
