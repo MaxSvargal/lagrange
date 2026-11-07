@@ -1,0 +1,126 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-212/S1
+    test: test/lagrange/loop/adoption_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-212/S2
+    test: test/lagrange/loop/adoption_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-212/S3
+    test: test/lagrange/loop/adoption_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S1
+    test: test/lagrange/loop/gate_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S2
+    test: test/lagrange/loop/gate_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S3
+    test: test/lagrange/loop/gate_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S4
+    test: test/lagrange/loop/gate_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S5
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S6
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S7
+    test: test/lagrange/loop/product_settings_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-213/S8
+    test: test/lagrange/loop/gate_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S1
+    test: test/lagrange/loop/branch_landing_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S2
+    test: test/lagrange/loop/branch_landing_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S3
+    test: test/lagrange/loop/branch_landing_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S4
+    test: test/lagrange/loop/branch_landing_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S5
+    test: test/lagrange/loop/gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-214/S6
+    test: test/lagrange/loop/product_settings_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S1
+    test: test/lagrange/loop/push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S2
+    test: test/lagrange/loop/push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S3
+    test: test/host_profile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S4
+    test: test/host_profile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S5
+    test: test/lagrange/loop/push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-215/S6
+    test: test/lagrange/loop/push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-216/S1
+    test: test/lagrange/loop/prepare_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-216/S2
+    test: test/lagrange/loop/prepare_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-216/S3
+    test: test/lagrange/loop/prepare_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-216/S4
+    test: test/lagrange/loop/prepare_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-216/S5
+    test: test/lagrange/loop/product_settings_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-217/S1
+    test: test/lagrange/loop/task_picker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-217/S2
+    test: test/lagrange/loop/task_picker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-217/S3
+    test: test/lagrange/loop/task_picker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-217/S4
+    test: test/lagrange/loop/task_picker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-217/S5
+    test: test/lagrange/loop/product_settings_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-218/S1
+    test: test/role_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-218/S2
+    test: test/role_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-218/S3
+    test: test/lagrange/loop/text_rules_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-218/S4
+    test: test/lagrange/loop/text_rules_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-218/S5
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-218/S6
+    test: test/lagrange/loop/product_settings_test.exs
+    app: lagrange_loop
