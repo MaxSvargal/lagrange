@@ -63,6 +63,11 @@ Code that signals a process group calls `Gatehouse.Signal.group/2`, never a
 `kill` binary. procps-ng 4.0.4 `/usr/bin/kill -TERM -<pgid>` sends
 `kill(-1, SIGTERM)` and ends every process of the user; the helper runs the
 shell builtin and refuses a group below 2 and the caller's own group.
+The same gate reads the shell scripts, Ansible YAML, Jinja templates and
+systemd units: a `kill` there takes a literal positive pid, `$MAINPID`, a
+variable an earlier `[ "$v" -gt 0 ]` proved positive, or a templated list kept
+by `select('gt', 0)`; `pkill` and `killall` are refused. Signal 0 sends
+nothing and passes.
 (check: ops/test/gates/group_kill_test.exs)
 
 Host for the loops: each loop is a systemd unit under `systemd-run --user` with
