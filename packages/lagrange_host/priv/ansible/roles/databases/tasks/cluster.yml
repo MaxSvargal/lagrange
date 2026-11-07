@@ -22,14 +22,7 @@
   failed_when: false
 
 - name: The cluster's state and port
-  ansible.builtin.shell:
-    cmd: >-
-      set -o pipefail;
-      pg_lsclusters -h | awk -v n={{ lagrange_dbc.name }} '$2 == n {print $3, $4}'
-    executable: /bin/bash
-  register: lagrange_cluster_state
-  changed_when: lagrange_cluster_state.stdout.split()[-1:] != ['online']
-  check_mode: false
+  ansible.builtin.import_tasks: cluster_state.yml
 
 - name: Start the cluster
   ansible.builtin.command: pg_ctlcluster {{ lagrange_pg_version }} {{ lagrange_dbc.name }} start

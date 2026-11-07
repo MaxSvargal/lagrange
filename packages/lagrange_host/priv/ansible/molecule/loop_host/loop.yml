@@ -1,0 +1,36 @@
+# What the loop play sets for the roles it reuses and the rows a declaration holds,
+# as `LagrangeHost.Playbook` writes them for `kind: :loop_host` (`deployment/FR-247`).
+lagrange_host_tenant: false
+lagrange_product: lagrange-loop
+lagrange_masked_services: []
+lagrange_confinement_slices: []
+lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session]
+lagrange_toolchain_owner: root
+lagrange_toolchain_root: /opt/lagrange-loop
+lagrange_mise_data: /opt/mise
+lagrange_mise_config: /etc/lagrange-loop/mise.toml
+lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+lagrange_pin_file: mise.toml
+lagrange_toolchain_link: true
+lagrange_db_loop: true
+lagrange_toolchain_link_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
+lagrange_toolchain_phx_new_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
+
+# The pins a repository's mise.toml would give, and the platform's service pins.
+lagrange_toolchain_pins:
+  uv: 0.10.9
+lagrange_toolchain_tools: "{{ lagrange_toolchain_pins | list }}"
+
+lagrange_loop_group: loopers
+lagrange_loop_repos:
+  - name: demo
+    branch: main
+  - name: fresh
+    branch: main
+lagrange_loop_accounts:
+  - name: dev1
+    repos: [demo, fresh]
+  - name: dev2
+    repos: [demo]
+lagrange_restart_services: true

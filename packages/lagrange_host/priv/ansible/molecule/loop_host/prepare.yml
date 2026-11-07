@@ -1,0 +1,59 @@
+- name: A clean Ubuntu 24.04 host with two accounts and one hand-made profile
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Git, AppArmor tools and the packages the roles expect to find
+      ansible.builtin.apt:
+        name: [git, apparmor, apparmor-utils, dpkg-dev, python3-psycopg2, acl, bubblewrap]
+        state: present
+        update_cache: true
+
+    - name: The accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /bin/bash
+        create_home: true
+      loop: [dev1, dev2]
+
+    - name: The hand-made profile that attaches bwrap, which the converge must replace
+      ansible.builtin.copy:
+        dest: /etc/apparmor.d/bwrap
+        mode: "0644"
+        content: |
+          # written by hand
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+            include if exists <local/bwrap>
+          }
+
+    - name: A Mix stand-in on the PATH of every account, and the log it writes
+      ansible.builtin.copy:
+        src: mix
+        dest: /usr/local/bin/mix
+        mode: "0755"
+
+    - name: The stand-in's log, writable by the accounts
+      ansible.builtin.file:
+        path: /var/log/loop-mix.log
+        state: touch
+        mode: "0666"
+        modification_time: preserve
+        access_time: preserve
+
+    - name: A repository the mirror is seeded from, with a lock file
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf /root/seed /srv/git/demo.git
+          mkdir -p /root/seed /srv/git
+          cd /root/seed
+          git init -q --initial-branch=main .
+          printf '%s\n' '%{}' > mix.lock
+          printf '%s\n' 'defmodule Demo.MixProject do end' > mix.exs
+          git add -A
+          git -c user.name=seed -c user.email=seed@example.com commit -q -m seed
+          git init -q --bare --initial-branch=main /srv/git/demo.git
+          git push -q /srv/git/demo.git main
+      changed_when: true

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stands in for Mix so the scenario proves what the converge runs, as whom and in which order,
+# without compiling the framework in a container. The real compile is a hand run.
+printf '%s %s %s\n' "$(id -un)" "$PWD" "$*" >> /var/log/loop-mix.log
+case "$1" in
+  archive) ls "$HOME/.mix/archives" 2>/dev/null ;;
+  archive.install)
+    mkdir -p "$HOME/.mix/archives"
+    : > "$HOME/.mix/archives/phx_new-1.8.0"
+    ;;
+esac
+exit 0

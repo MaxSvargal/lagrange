@@ -22,7 +22,7 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
   }
 
   @dump ~S"""
-  {{ {"clusters": lagrange_db_clusters, "version": lagrange_pg_version, "found": lagrange_loop_found} | to_json }}
+  {{ {"clusters": lagrange_db_clusters, "version": lagrange_pg_version, "found": lagrange_loop_found, "state": (lagrange_cluster_state.stdout | default('')) | trim} | to_json }}
   """
 
   defp play(dir, clusters, opts \\ []) do
@@ -59,7 +59,8 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
     }
 
     upgrade = if Keyword.get(opts, :upgrade, false), do: [from.("loop_upgrade.yml")], else: []
-    tasks = [from.("loop_find.yml")] ++ upgrade ++ [from.("loop_notice.yml"), dump]
+    state = if Keyword.get(opts, :state, false), do: [from.("cluster_state.yml")], else: []
+    tasks = [from.("loop_find.yml")] ++ upgrade ++ state ++ [from.("loop_notice.yml"), dump]
 
     File.write!(
       Path.join(dir, "play.yml"),
@@ -71,6 +72,7 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
             "lagrange_postgres_version" => "18.6",
             "lagrange_total_mb" => 8192,
             "lagrange_loop_db_port" => 5432,
+            "lagrange_dbc" => %{"name" => "main", "port" => 5432},
             "lagrange_pg_etc" => Path.join(dir, "etc")
           },
           tasks: tasks
@@ -117,6 +119,18 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
                result["clusters"]
 
       assert result["version"] == "18", out
+    end
+  end
+
+  describe "deployment/FR-249/S1 read-back" do
+    @describetag scenario: "deployment/FR-249/S1"
+
+    test "the state read names the pinned major's cluster when the older one is also called main",
+         %{tmp_dir: dir} do
+      {out, 0, result, _} =
+        play(dir, [{"17", "main", 5433, "down"}, {"18", "main", 5432, "online"}], state: true)
+
+      assert result["state"] == "5432 online", out
     end
   end
 
