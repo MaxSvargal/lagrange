@@ -84,6 +84,23 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert out =~ "MISE_STATE_DIR=/inherited/home/.local/state/mise\n"
     end
 
+    test "both branches set LANG=C.UTF-8 and drop LC_ALL", ctx do
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+      {user, 0} = System.cmd("id", ["-un"])
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} =
+          System.cmd(ctx.helper, flags ++ [String.trim(user), "env"],
+            env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"LC_ALL", "C"}],
+            stderr_to_stdout: true
+          )
+
+        lines = String.split(out, "\n", trim: true)
+        assert "LANG=C.UTF-8" in lines
+        refute Enum.any?(lines, &String.starts_with?(&1, "LC_ALL="))
+      end
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 

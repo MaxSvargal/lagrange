@@ -67,6 +67,6 @@ if [ "${switch[0]}" != env ] && ! "${switch[@]}" test -r . -a -x . 2>/dev/null; 
 fi
 
 if [ "$plain" -eq 1 ]; then
-  exec "${switch[@]}" env "HOME=$home" "$@"
+  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "$@"
 fi
-exec "${switch[@]}" env "HOME=$home" "${env_vars[@]}" mise exec -- "$@"
+exec "${switch[@]}" env -u LC_ALL "HOME=$home" "${env_vars[@]}" mise exec -- "$@"
