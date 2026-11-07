@@ -1,5 +1,9 @@
 # SCR-NNN: <one line, the problem — not the proposed fix>
 
+Status: proposed
+
+Recommended: <the answer you would give, in one line>
+
 <!-- Written by the agent that detected the problem. Never a direct edit to
      contract.yaml, specs/, openspec/principles.md, or openspec/config.yaml.
      File to:
@@ -56,3 +60,14 @@ Capabilities affected: <list>
 
 <At least one, with why it was rejected. If you cannot name an alternative,
 you have not understood the problem well enough to escalate it.>
+
+## Decision
+
+<!-- Left empty until the person decides. `mix gatehouse.needs_person
+     --accept <this file>` sets `Status: accepted` and fills the lines;
+     otherwise set `Status:` to accepted, rejected or superseded and fill
+     them, with `Superseded-by: <SCR path or change>` for superseded. -->
+
+By:
+Date:
+Rationale:

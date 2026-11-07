@@ -41,7 +41,8 @@ defmodule Gatehouse.OpenSpec do
     ash_sync: [],
     archive_ready: [],
     ash_verify: [],
-    metrics_targets: "metrics.tsv"
+    metrics_targets: "metrics.tsv",
+    scr_statuses: %{}
   ]
 
   @impl true
@@ -110,6 +111,9 @@ defmodule Gatehouse.OpenSpec do
   * `metrics_targets` -- the file, relative to the root, holding the
     weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
     default.
+  * `scr_statuses` -- a map from a product's own word on an SCR's
+    `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
+    (`verification/FR-1121`); `%{}`, the four words only.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -159,7 +163,9 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.CitedIds,
       Gatehouse.OpenSpec.CitedIds.Lowered,
       Gatehouse.OpenSpec.ArchivedScenarios,
-      Gatehouse.OpenSpec.GraderRefs
+      Gatehouse.OpenSpec.GraderRefs,
+      Gatehouse.OpenSpec.PersonFiles,
+      Gatehouse.OpenSpec.ScrStatus
     ]
   end
 end

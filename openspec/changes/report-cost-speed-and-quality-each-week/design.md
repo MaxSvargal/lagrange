@@ -157,7 +157,7 @@ Decided (orchestrator, 2026-11-06). `--write` moves a target only to
 the worst of the last four weeks, and only when that is stricter;
 `--raise METRIC VALUE --change NAME` is the one way to loosen, and the
 change is written in the owner column. Rationale: the ladder's ratchet
-rule (`gates/FR-006`) for the same reason: a target drifts only down,
+rule (`gates/FR-014`) for the same reason: a target drifts only down,
 and a looser one names the work that justifies it, so the report never
 quietly lowers its own bar.
 

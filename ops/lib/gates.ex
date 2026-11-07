@@ -221,6 +221,14 @@ defmodule Ops.Gates do
           {:edit,
            "each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph"}
       },
+      spec_check("person files", Gatehouse.OpenSpec.PersonFiles,
+        fix: {:run, "mix gatehouse.needs_person --migrate --write"}
+      ),
+      spec_check("scr status", Gatehouse.OpenSpec.ScrStatus,
+        fix:
+          {:edit,
+           "each SCR printed above: `mix gatehouse.needs_person --migrate --write` for an old status, else fill its `## Decision` lines"}
+      ),
       %Step{
         name: "gates.check",
         run: task("gates.check"),

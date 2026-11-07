@@ -5,12 +5,13 @@ defmodule Gatehouse.OpenSpec.Escalation do
   principles or the OpenSpec settings, a `critical` change, and a proposed
   contract naming a resource or a scenario app its proposal does not.
 
-  A change edits the principles when a patch at its folder's top targets a
-  `principles.md` or a line of its `tasks.md` names one. It edits the
-  settings when a patch targets `.gatehouse.exs` or `openspec/config.yaml`,
-  or a task line names `openspec/config.yaml` or an `openspec:` key. A
-  proposal names a resource by its module, or by the module's last segment
-  in backticks, and an app by its name as a word.
+  A change edits the principles when a patch at its folder's top, under
+  `patches/` or under `person/` targets a `principles.md` or a line of its
+  `tasks.md` names one. It edits the settings when a patch targets
+  `.gatehouse.exs` or `openspec/config.yaml`, or a task line names
+  `openspec/config.yaml` or an `openspec:` key. A proposal names a resource
+  by its module, or by the module's last segment in backticks, and an app
+  by its name as a word.
   """
   @moduledoc tier: :internal
 
@@ -92,7 +93,8 @@ defmodule Gatehouse.OpenSpec.Escalation do
   end
 
   defp patch_targets(dir) do
-    for file <- Path.wildcard(Path.join(dir, "*.{patch,diff}")),
+    for glob <- ["*.{patch,diff}", "patches/*.{patch,diff}", "person/*.{patch,diff}"],
+        file <- Path.wildcard(Path.join(dir, glob)),
         line <- file |> File.read!() |> String.split("\n"),
         [_, path] <- [Regex.run(~r/^\+\+\+ b\/(\S+)/, line)],
         uniq: true,

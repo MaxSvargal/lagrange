@@ -41,6 +41,7 @@ defmodule Gatehouse.Config do
     :sessions,
     :prices,
     :prices_as_of,
+    :lanes,
     :extensions
   ]
 
