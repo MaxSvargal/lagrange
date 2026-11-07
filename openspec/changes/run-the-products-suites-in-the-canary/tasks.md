@@ -17,6 +17,9 @@
 - [x] 3.1 Run `mix lagrange.canary` at this checkout and record each product's line in the PR; oracle: each product's line names its `test` step's result.
   Result at c4e68b03: `fail axonn precommit: assets.stale, graph, openspec.ash.sync, test`, with Axonn's suite at 244 of 247 tests; `fail reelsberry precommit: host playbook, test`, with Reelsberry's suite stopped building its test database template on a lock mismatch.
 
+- [x] 3.2 Confirm the canary runs a product's `graph` and `framework_tier` steps; verify `Ops.Canary`'s checks run `precommit --all`, which holds every step of the product's gate, and Axonn's `fail` line names `graph` (task 3.1).
+  {no-behavior: a reading; no step list needs an entry, because `precommit --all` already runs `graph`}
+
 ## 4. Every precommit step (added 2026-11-08)
 
 - [ ] 4.1 Find why the canary did not report Axonn's `graph` failures on 2026-11-08, by running the canary and Axonn's `mix precommit --all` at the same commit and diffing the step lists. Verify: the cause, with file and line, is recorded in this change. {no-behavior: a recorded finding}

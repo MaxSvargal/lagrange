@@ -28,12 +28,6 @@ dead LagrangeWeb.Shell.UI.Tabs.tabs_list/1
 dead LagrangeWeb.Shell.UI.Tabs.tabs_trigger/1
 dead LagrangeWeb.Shell.UI.ToggleGroup.toggle_group/1
 dead LagrangeWeb.Shell.UI.ToggleGroup.toggle_group_item/1
-dead LagrangeWeb.channel/0
-dead LagrangeWeb.controller/1
-dead LagrangeWeb.html/1
-dead LagrangeWeb.live_component/1
-dead LagrangeWeb.live_view/1
-dead LagrangeWeb.router/0
 test-only LagrangeWeb.Shell.UI.Checkbox.checkbox/1
 test-only LagrangeWeb.Shell.UI.IllustratedMessage.illustrated_message/1
 test-only LagrangeWeb.Shell.UI.InlineAlert.inline_alert/1
