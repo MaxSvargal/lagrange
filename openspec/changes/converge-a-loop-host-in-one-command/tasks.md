@@ -96,3 +96,4 @@
 ## 10. Gates
 
 - [ ] 10.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix host.scenarios affected` and `openspec validate converge-a-loop-host-in-one-command --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Progress: precommit, gatehouse.openspec.ids, openspec.check and openspec validate --strict exit 0. host.scenarios affected is not green: the sandbox_databases Molecule scenario fails on this Docker Desktop host (the platform cluster is not running in the container; the scenario uses no file this change touched). Left open until it runs on a Linux host.
