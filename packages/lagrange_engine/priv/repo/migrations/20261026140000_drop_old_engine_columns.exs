@@ -7,6 +7,8 @@ defmodule Lagrange.Repo.Migrations.DropOldEngineColumns do
 
   use Ecto.Migration
 
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
+  Module.register_attribute(__MODULE__, :moves, persist: true)
   @contraction true
   @moves [Lagrange.Engine.RunFactsMove]
 

@@ -1,5 +1,7 @@
 # SCR-005: framework packages cite 13 `design` ids of a product's spec
 
+Status: proposed
+
 Recommended: remove the citations: a framework package does not cite a product's spec.
 Covers: ops/baselines/cited_ids.tsv#design
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeHost.LocalPlay.cmd/2` is how a test runs Ansible on the machine that runs the suite: it refuses `become` and a working directory that is not scratch.
 - `mix host.rehearse FIXTURE` takes the machine's heavy-run turn when Gatehouse is loaded, so a release build waits for a prepush and a prepush names the rehearsal it waits for (`testing/FR-1008`).
 ### Breaking
 

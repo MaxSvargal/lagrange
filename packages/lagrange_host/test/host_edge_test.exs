@@ -112,8 +112,7 @@ defmodule LagrangeHost.HostEdgeTest do
 
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
         ["-c", "local", "play.yml", "--check", "--diff"],
       cd: root,
@@ -268,8 +267,7 @@ defmodule LagrangeHost.HostEdgeTest do
   defp rerun(root) do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
         ["-c", "local", "play.yml", "--check", "--diff"],
       cd: root,

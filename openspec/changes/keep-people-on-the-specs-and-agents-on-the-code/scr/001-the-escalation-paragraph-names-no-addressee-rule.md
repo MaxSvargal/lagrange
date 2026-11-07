@@ -2,8 +2,7 @@
 
 Recommended: accept the proposed replacement: six roles, each with the rule that addresses it.
 
-Status: decided
-Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -122,7 +121,9 @@ the orchestrator applying this SCR.
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): six roles,
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed (owner, 2026-11-05): six roles,
 the runner computes each item's addressee per `coding-loop/FR-054`, a
 staging deploy is the orchestrator's, and a production deploy and a
 push are the person's. Applied to `design.md`: the decision "Three

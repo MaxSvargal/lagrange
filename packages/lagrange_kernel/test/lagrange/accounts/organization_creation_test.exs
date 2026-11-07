@@ -415,6 +415,9 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
     end
   end
 
+  defp founded_id({:ok, created}), do: [created.tenant.id]
+  defp founded_id({:error, _refused}), do: []
+
   describe "racing for one name - the security bound still holds" do
     @tag timeout: 120_000
     @tag subject: "Lagrange.Accounts.OrganizationCreation/one-account-racing-itself-founds"
@@ -428,9 +431,16 @@ defmodule Lagrange.Accounts.OrganizationCreationTest do
           timeout: :infinity,
           max_concurrency: 3
         )
-        |> Enum.map(fn {:ok, {:ok, created}} -> created.tenant.id end)
+        |> Enum.map(fn {:ok, result} -> result end)
 
-      assert [_one] = Enum.uniq(results)
+      # A loser arriving between `provision` and `activate` cannot adopt the row yet and is
+      # refused `:organization_provisioning`, the one legitimate refusal (see the five-way race
+      # above); a slow database makes that likely. Nothing else may come back.
+      for {:error, error} <- results do
+        assert OrganizationCreation.refusal(error) == :organization_provisioning
+      end
+
+      assert [_one] = results |> Enum.flat_map(&founded_id/1) |> Enum.uniq()
       assert organization_count(name) == 1
     end
 

@@ -115,7 +115,9 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
         {:error, _} -> []
       end
 
+    # `kill -- -1` signals every process the user owns, so a group below 2 is never ended.
     for group <- groups,
+        match?({n, ""} when n > 1, Integer.parse(group)),
         do: System.cmd("kill", ["-TERM", "--", "-" <> group], stderr_to_stdout: true)
   end
 

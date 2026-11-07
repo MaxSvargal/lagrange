@@ -56,8 +56,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
         lagrange_env_renames: Keyword.get(opts, :renames, [])
       })
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local -e) ++
         [vars, "play.yml"] ++ Keyword.get(opts, :flags, []),
       cd: dir,

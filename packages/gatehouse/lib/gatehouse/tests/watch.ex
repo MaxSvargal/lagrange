@@ -33,8 +33,22 @@ defmodule Gatehouse.Tests.Watch do
         env: Enum.map(Keyword.get(opts, :env, []), &port_env/1)
       ])
 
-    {:os_pid, pid} = Port.info(port, :os_pid)
-    watch(port, pid, cap, 0)
+    # A command that exits before this line closes its port: `Port.info/2`
+    # answers nil, but the exit status is already in the mailbox.
+    case Port.info(port, :os_pid) do
+      {:os_pid, pid} -> watch(port, pid, cap, 0)
+      nil -> exited(port)
+    end
+  end
+
+  @doc false
+  def exited(port) do
+    receive do
+      {^port, {:exit_status, status}} -> {status, 0, :ok}
+      {^port, {:data, _}} -> exited(port)
+    after
+      5000 -> {1, 0, :ok}
+    end
   end
 
   defp port_env({key, nil}), do: {~c"#{key}", false}

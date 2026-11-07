@@ -26,7 +26,8 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
   defp ansible(root, args, env) do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd("uvx", ["--from", "ansible-core==#{version}" | args],
+    LagrangeHost.LocalPlay.cmd(
+      ["--from", "ansible-core==#{version}" | args],
       cd: root,
       stderr_to_stdout: true,
       env: [

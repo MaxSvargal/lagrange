@@ -52,3 +52,14 @@ A test line adds no pattern above; use the practice's entry. (check: source_rule
 A module that sets `async: false` must carry `# Sync: <name> -- <cause>` on
 the line above, the name a `test/shares.exs` resource or intrinsic reason
 (`testing/FR-081`). (check: package_tests)
+
+A test that runs Ansible (`uvx`, `ansible`, `ansible-playbook`) calls
+`LagrangeHost.LocalPlay.cmd/2`, not `System.cmd`. A play on `localhost` runs
+every module as the developer on the real machine, so the call refuses
+`become` (sudo is `false`) and a working directory that is not scratch.
+(check: ops/test/gates/local_play_test.exs)
+
+Host for the loops: each loop is a systemd unit under `systemd-run --user` with
+`loginctl enable-linger` for its user, because the end of an ssh or xrdp
+session signals every process of that user and a prepush held by one dies with
+it (`Connection closed`, then `SIGTERM received` in every lane).

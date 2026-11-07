@@ -2,8 +2,7 @@
 
 Recommended: accept the proposed text: a named branch at the base commit is checked; the code already follows it and S5 passes under both texts.
 
-Status: decided
-Decision: accepted as proposed (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -81,7 +80,9 @@ Capabilities affected: verification
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). The text
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed (owner, 2026-11-05). The text
 narrows to the design: the three steps skip on the base branch and on a
 detached HEAD at the base commit, and a named work branch at the base
 commit is checked. Applied to `specs/verification/spec.md`

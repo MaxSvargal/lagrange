@@ -109,7 +109,9 @@ reads them. Typing the argument `:map` in the code: rejected, because
 
 ## Decision
 
-Accepted on 2026-11-06 by the orchestrator under standing permission 1
+By: orchestrator
+Date: 2026-11-06
+Rationale: Accepted on 2026-11-06 by the orchestrator under standing permission 1
 (~/.claude/standing-permissions.md): the replacement narrows the
 contract to the shipped behavior; code and tests are unchanged. The
 patch is applied to contract.yaml.

@@ -49,8 +49,7 @@ defmodule LagrangeHost.ServingLinkTest do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, 0} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "play.yml"],
         cd: dir,

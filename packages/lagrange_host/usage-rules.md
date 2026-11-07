@@ -33,3 +33,7 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
 - A package role names no product: no product name, no path under `apps/`,
   no tenant concept. Put product-specific steps in the product's own roles.
 - The library reads no application environment.
+- A test that runs Ansible calls `LagrangeHost.LocalPlay.cmd/2`, not
+  `System.cmd("uvx", ...)`. `LagrangeHost.LocalPlay.local?/1` names the runs it
+  guards: it refuses `become`, so a task never runs as root on the machine that
+  runs the suite, and a working directory that is not scratch.

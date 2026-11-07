@@ -1,5 +1,7 @@
 # SCR-001: platform/FR-214/S1 grades a module task 2.3 deletes
 
+Status: accepted
+
 ## Trigger
 
 Signature: contradiction
@@ -86,7 +88,9 @@ deleted in the next commit.
 
 ## Decision
 
-Accepted by the owner on 2026-11-05: `LagrangeAi.Knowledge` is deleted
+By: owner
+Date: 2026-11-05
+Rationale: Accepted by the owner on 2026-11-05: `LagrangeAi.Knowledge` is deleted
 and FR-214 keeps only the chat. `specs/platform/spec.md` carries the
 replacement text, and the chat's escaping test is keyed
 `platform/FR-214/S1`. `contract.yaml` is read-only to the lane, so

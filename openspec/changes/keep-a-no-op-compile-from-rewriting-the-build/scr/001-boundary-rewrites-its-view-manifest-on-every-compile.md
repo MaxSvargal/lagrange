@@ -1,5 +1,7 @@
 # SCR-001: Boundary rewrites its view manifest on every compile, with the same bytes
 
+Status: proposed
+
 Recommended: allow `compile.boundary_view_v2` to be rewritten when its bytes do not change; every other file under `_build/test` keeps the rule.
 
 ## Trigger

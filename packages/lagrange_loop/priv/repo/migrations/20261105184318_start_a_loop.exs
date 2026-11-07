@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Repo.Migrations.StartALoop do
   # `modify` reads as a narrowing type change, but this one only drops
   # NOT NULL from `events.loop_id`: a serving release that always writes
   # the column survives it, and no data has to move first.
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
   @contraction true
 
   def up do

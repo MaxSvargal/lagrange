@@ -9,8 +9,7 @@ defmodule Lagrange.Loop.ServiceUnitTest do
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   defp mix_loop(root, args) do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    LagrangeTestKit.Shell.capture()
     File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
   end
 

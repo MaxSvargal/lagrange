@@ -2,8 +2,7 @@
 
 Recommended: accept the proposed text: this change gives way, `encapsulate-the-sandbox-libraries` owns the lift as `mix host.gateway` (task 4.1 done, task 5.1 deletes Axonn's branch), and `host.deploy` hooks no longer cover `--gateway`; behaviour NO.
 
-Status: decided
-Decision: accepted as proposed (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
+Status: accepted
 Covers: openspec/changes/keep-one-copy-of-the-tooling/tasks.md#4.3
 
 ## Trigger
@@ -135,7 +134,9 @@ Capabilities affected: deployment
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (orchestrator, standing
+By: orchestrator
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (orchestrator, standing
 permission 1: behaviour NO). `--gateway` leaves this change's hooks:
 applied to `design.md` D3 (the hook list, and task 3.1's proof now
 counts Axonn's diff without the `--gateway` branch), `proposal.md:12`

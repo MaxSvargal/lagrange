@@ -147,8 +147,7 @@ defmodule Lagrange.Loop.HostParityTest do
       "PATH" => manager.bin <> ":" <> System.get_env("PATH")
     })
 
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    LagrangeTestKit.Shell.capture()
     File.cd!(host.checkout, fn -> Mix.Tasks.Lagrange.Loop.run(["setup"]) end)
     assert ServiceManagerStub.calls(manager) == []
 
