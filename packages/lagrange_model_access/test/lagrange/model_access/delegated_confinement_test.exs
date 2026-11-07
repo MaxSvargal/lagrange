@@ -301,9 +301,10 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
     # ⚠️ WHAT THIS TASK MAY AND MAY NOT CLAIM.
     #
     # `FR-011` says no process survives its run. T038 MEASURED that this is
-    # already false on a host without cgroups: `sh -c "cmd &"` leaks every
-    # background job, because `sh` does not forward SIGTERM to its job table.
-    # Confinement does not fix that and must not pretend to.
+    # false on a host without cgroups for a descendant that leaves the
+    # wrapper's child's process group (`setsid`). Jobs that stay in the group
+    # are reaped, since the wrapper signals the group rather than one pid.
+    # Confinement does not fix the escape and must not pretend to.
     #
     # The question here is strictly narrower: wrapping the launch in a profile
     # could ADD A PROCESS LEVEL between the wrapper and the CLI, and a signal
@@ -374,16 +375,66 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
              """
     end
 
-    @tag subject: "Lagrange.ModelAccess.Cli.Launch/background-jobs-worse-t038-measured"
-    test "⚠️ background jobs are NO WORSE than T038 measured", %{
+    @tag subject: "Lagrange.ModelAccess.Cli.Launch/narrowed-egress-launch-leaves-nothing"
+    test "🔒 a narrowed-egress launch leaves neither its child nor its bridge", %{
       tenant_a: tenant_a
     } do
-      # ⚠️ This asserts the DEFECT, deliberately, exactly as T038 does.
-      #
-      # It exists so the two halves stay distinguishable. Without it, a
-      # confinement that silently made reaping WORSE could hide behind the
-      # foreground test above, and a host that started reaping correctly would
-      # go unnoticed -- and that is the news worth having.
+      # On Linux a narrowed egress puts a shell between the wrapper and
+      # `bwrap`: it starts the host half of the loopback bridge in the
+      # background, runs `bwrap` as a foreground child and stops the bridge
+      # from an EXIT trap, so it cannot exec. dash dies of SIGTERM without
+      # running that trap. MEASURED 2026-11-07 on Ubuntu 24.04, before the
+      # wrapper signalled its child's process group: `--die-with-parent` took
+      # `bwrap` and the sleep down with the shell, and the host-half `socat`
+      # outlived the cancel, reparented to pid 1, one per cancelled run. On
+      # macOS there is no bridge and this is the foreground case above
+      # through a narrowed profile.
+      duration = unique_duration()
+      bridge_port = 20_000 + rem(duration, 40_000)
+
+      port =
+        spawn_confined("/bin/sleep", [to_string(duration)], tenant_a,
+          egress: {:loopback_only, bridge_port}
+        )
+
+      on_exit(fn ->
+        reap(duration)
+        System.cmd("pkill", ["-f", bridge_pattern(bridge_port)])
+      end)
+
+      assert wait_until(fn -> pids(duration) != [] end),
+             "the probe process never started -- this test would pass vacuously"
+
+      # Linux builds the bridge; a launch that silently did not would make the
+      # last assertion vacuous.
+      if pid_namespace?(tenant_a) do
+        assert wait_until(fn -> length(bridge_pids(bridge_port)) == 2 end),
+               "the loopback bridge never started: #{inspect(bridge_pids(bridge_port))}"
+      end
+
+      close(port)
+
+      assert wait_until(fn -> pids(duration) == [] and confiner_pids(duration) == [] end),
+             """
+             A narrowed-egress launch outlived its cancel: the child or the shell
+             and confiner around it is still running.
+
+             The bridge shell runs `bwrap` as a child, so only a signal to the
+             wrapper's child's whole process group reaches it.
+             """
+
+      assert wait_until(fn -> bridge_pids(bridge_port) == [] end),
+             "the loopback bridge outlived its launch: #{inspect(bridge_pids(bridge_port))}"
+    end
+
+    @tag subject: "Lagrange.ModelAccess.Cli.Launch/background-jobs-worse-t038-measured"
+    test "🔒 background jobs are NO WORSE than T038 measured", %{
+      tenant_a: tenant_a
+    } do
+      # T038 measures background jobs reaped without a profile, through the
+      # wrapper's process-group signal. Without this, a confinement that
+      # silently made reaping WORSE could hide behind the foreground test
+      # above. Each branch names the mechanism that reaps on that host.
       duration = unique_duration()
       other = duration + 1
 
@@ -419,7 +470,7 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
 
         pid_namespace?(tenant_a) ->
           # ⚠️ MEASURED 2026-08-23, and this branch is the promotion the
-          # `refute` below was written to force.
+          # leak assertion that then closed this `cond` was written to force.
           #
           # T038 measured the leak on a host with no cgroup and concluded the
           # guarantee was unreachable there. That was measured WITHOUT a
@@ -448,15 +499,19 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
                  """
 
         true ->
-          # No cgroup: T038's measured leak. Asserted as a limit, and written
-          # to FAIL THE DAY IT STOPS LEAKING so the guarantee can be promoted.
-          refute wait_until(fn -> pids(duration) == [] and pids(other) == [] end),
+          # No cgroup and no PID namespace (macOS: `sandbox-exec` execs into
+          # the shell). The wrapper signals its child's process group, and the
+          # background job never left it. MEASURED 2026-11-07: before the
+          # group signal this branch leaked both sleeps.
+          assert wait_until(fn -> pids(duration) == [] and pids(other) == [] end),
                  """
-                 Background jobs are now reaped on a host WITHOUT a cgroup.
+                 Background jobs survived a confined launch on a host WITHOUT a
+                 cgroup, although they share the shell's process group.
 
-                 That is GOOD NEWS and this test is what should change -- but
-                 check `delegated_cancellation_test.exs` first: T038 records the
-                 same measurement, and the two must agree about the host.
+                 `delegated_cancellation_test.exs` measures the same case without
+                 the profile; if it passes, the profile is what made reaping
+                 worse, most likely by moving the shell out of the group the
+                 wrapper signals.
                  """
       end
     end
@@ -469,8 +524,8 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
   # compared against; a change to a shared helper would move both readings at
   # once and the comparison would silently stop meaning anything.
 
-  defp spawn_confined(command, args, storage_path) do
-    port_opts = Launch.port_options(command, args, storage_path: storage_path)
+  defp spawn_confined(command, args, storage_path, opts \\ []) do
+    port_opts = Launch.port_options(command, args, [storage_path: storage_path] ++ opts)
     Port.open({:spawn_executable, Launch.wrapper_path()}, port_opts)
   end
 
@@ -564,6 +619,22 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementTest do
       {_out, status} -> flunk("pgrep failed with status #{status}; the probe is broken")
     end
   end
+
+  # Both halves of the loopback bridge for `bridge_port`: the host half dials
+  # `TCP:127.0.0.1:<port>`, the namespace half listens on `TCP-LISTEN:<port>,`.
+  # The bridge shell carries the port only as a bare argument, so it is not
+  # counted here; `confiner_pids/1` counts it. Pids only, as there. The
+  # launch resolves `socat`, and Ubuntu's resolves to `socat1`.
+  defp bridge_pids(bridge_port) do
+    case System.cmd("pgrep", ["-f", bridge_pattern(bridge_port)]) do
+      {out, 0} -> String.split(out, "\n", trim: true)
+      {_out, 1} -> []
+      {_out, status} -> flunk("pgrep failed with status #{status}; the probe is broken")
+    end
+  end
+
+  defp bridge_pattern(bridge_port),
+    do: "socat1? .*(127\\.0\\.0\\.1:#{bridge_port}$|LISTEN:#{bridge_port},)"
 
   # Whether the shipping profile puts this launch in its own PID namespace,
   # asked of the profile itself rather than inferred from `:os.type()`.

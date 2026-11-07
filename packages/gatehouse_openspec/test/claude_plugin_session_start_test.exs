@@ -105,20 +105,16 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
   # A port's child leads its own process group and the hook's background step
   # stays in it, so ending the groups the stub saw ends whatever the hook left
-  # running, however the test ended. The BEAM's own group is never one of them.
+  # running, however the test ended. `Gatehouse.Signal` never ends a group
+  # below 2 or the BEAM's own.
   defp end_groups(dir) do
-    {own, 0} = System.cmd("ps", ["-o", "pgid=", "-p", System.pid()])
+    case File.read(Path.join(dir, "pgids")) do
+      {:ok, text} ->
+        for group <- Enum.uniq(String.split(text)), do: Gatehouse.Signal.group(group, "TERM")
 
-    groups =
-      case File.read(Path.join(dir, "pgids")) do
-        {:ok, text} -> Enum.uniq(String.split(text)) -- String.split(own)
-        {:error, _} -> []
-      end
-
-    # `kill -- -1` signals every process the user owns, so a group below 2 is never ended.
-    for group <- groups,
-        match?({n, ""} when n > 1, Integer.parse(group)),
-        do: System.cmd("kill", ["-TERM", "--", "-" <> group], stderr_to_stdout: true)
+      {:error, _} ->
+        []
+    end
   end
 
   defp context(""), do: nil

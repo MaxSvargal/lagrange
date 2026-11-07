@@ -5,35 +5,40 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
 
   ## What this file actually measures
 
-  It measures the **mechanism**, not our wrapper. `FR-011` says no process
-  survives its run; whether that is achievable on this host is a property of
-  `muontrap` plus the OS, and it is not currently achievable here. So these
-  tests pin the real boundary rather than asserting a guarantee the platform
-  cannot keep:
+  It measures the **mechanism**, not our wrapper: `MuonTrap.Daemon` plus the
+  OS, with no cgroup. `FR-011` says no process survives its run; whether that
+  is achievable without a cgroup is a property of the wrapper, so these tests
+  pin the real boundary rather than asserting a guarantee it cannot keep:
 
-    - the immediate child is reaped (it is, reliably), and
-    - a **backgrounded** child is not (it is not, on macOS without cgroups).
+    - the immediate child is reaped,
+    - so is everything left in the child's process group, foreground or
+      background, and
+    - a descendant that **leaves** the group is not.
 
-  Recording the second as a passing test would be the over-claim this repo
+  Recording the third as a passing test would be the over-claim this repo
   keeps producing. It is recorded as a **measured limit** instead, and the
   guarantee is what `FR-003` requires: named, not silently absent.
 
-  ## ⚠️ Why every process here is backgrounded
+  ## ⚠️ Why a shell's foreground child is tested twice
 
-  MEASURED (R18): under `MuonTrap.Daemon` + `GenServer.stop` on macOS,
+  MEASURED 2026-11-07, no cgroup, `MuonTrap.Daemon` + `GenServer.stop`, on
+  macOS 26 (`/bin/sh` is bash 3.2) and Ubuntu 24.04 (`/bin/sh` is dash
+  0.5.12):
 
       /bin/sleep N                        -> reaped
-      sh -c "exec /bin/sleep N"           -> reaped
       sh -c "/bin/sleep N"                -> reaped
-      sh -c "/bin/sleep A & /bin/sleep B" -> BOTH SURVIVE
-      sh -c "/bin/sleep A & wait"         -> A SURVIVES
+      sh -c "/bin/sleep N; :"             -> reaped
+      sh -c "/bin/sleep A & /bin/sleep B" -> reaped
+      sh -c "setsid-ed A & /bin/sleep B"  -> B reaped, A SURVIVES
 
-  A test that launches a single foreground child therefore **passes against a
-  mechanism that leaks every background job**. Since an agent CLI backgrounds
-  its tool subprocesses, that shape is the one that matters, and the first
-  three rows are worthless as evidence. `reaps_immediate_child` below exists
-  only to keep the two halves distinguishable -- so a future regression in the
-  part that *does* work cannot hide inside the part that does not.
+  The wrapper used to signal only its child's pid, and on macOS rows 2 and 1
+  were the same measurement: bash execs the last command of `sh -c`, so the
+  sleep *was* the immediate child. dash forks it, and on Ubuntu the sleep
+  survived its cancelled shell. The macOS result never meant "a shell's
+  foreground child is reaped"; it meant "bash did not leave one". Row 3 forks
+  under both shells, so the claim is measured on every host. The wrapper now
+  leads its child into a process group of its own and signals the group
+  (`packages/vendor/muontrap/c_src/muontrap.c`, `signal_child/2`).
 
   ## Counting
 
@@ -55,6 +60,10 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
   # into the developer's machine for an hour.
   @sleep_seconds 3600
 
+  # Leaves the shell's process group, then becomes `/bin/sleep N`, so the
+  # anchored count still finds it. perl because macOS ships no `setsid(1)`.
+  @setsid ~S|perl -MPOSIX -e 'POSIX::setsid() > 0 or die "setsid: $!"; exec @ARGV'|
+
   describe "🔒 cancellation reaps the immediate child (FR-010)" do
     @tag subject: "Lagrange.ModelAccess/directly-launched-process-survive-genserver"
     test "a directly-launched process does not survive GenServer.stop" do
@@ -70,23 +79,57 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
 
       assert wait_until(fn -> pids(duration) == [] end),
              "the immediate child survived cancellation. stdin-EOF -> SIGTERM -> SIGKILL " <>
-               "(muontrap.c:864-868) is the one part of FR-011 that works without cgroups; " <>
-               "if this fails, delegated cancellation has no working path at all"
+               "(muontrap.c, kill_child_nicely) is the one part of FR-011 that works " <>
+               "without cgroups; if this fails, delegated cancellation has no working path at all"
     end
   end
 
-  describe "⚠️ MEASURED LIMIT: a backgrounded child is NOT reaped here (FR-011, R18)" do
-    @describetag :measured_limit
+  describe "🔒 cancellation reaps the child's process group (FR-011, R18)" do
+    @tag subject: "Lagrange.ModelAccess/limit-background-job-shell-itself"
+    test "🔒 the limit is the background job, not the shell itself" do
+      # Distinguishes "shells are never reaped" from "a shell's jobs are never
+      # reaped". Under bash this child is exec'd, so it is the row below that
+      # measures a forked one on every host.
+      duration = unique_duration()
 
-    @tag subject: "Lagrange.ModelAccess/background-job-survives-cancellation-host"
-    test "a background job survives cancellation on a host without cgroups" do
-      # ⚠️ This test asserts the DEFECT, deliberately.
-      #
-      # `FR-011` requires no process to survive its run. That does not hold on
-      # this host, and a test asserting it does would fail; a test skipped on
-      # macOS would leave the gap invisible. So this pins the actual behaviour,
-      # and it is written to FAIL THE DAY IT STOPS LEAKING -- at which point
-      # the guarantee can be promoted and this test replaced by its inverse.
+      {:ok, daemon} = MuonTrap.Daemon.start_link("/bin/sh", ["-c", "/bin/sleep #{duration}"], [])
+      on_exit(fn -> reap(duration) end)
+
+      assert wait_until(fn -> pids(duration) != [] end)
+
+      :ok = GenServer.stop(daemon)
+
+      assert wait_until(fn -> pids(duration) == [] end),
+             "a shell's single FOREGROUND child now survives too, so the gap is wider " <>
+               "than R18 records -- re-measure before relying on any part of FR-011"
+    end
+
+    @tag subject: "Lagrange.ModelAccess/forked-foreground-child-reaped"
+    test "🔒 a foreground child the shell forks rather than execs is reaped" do
+      # The trailing `:` keeps bash from exec-ing the sleep, so macOS measures
+      # what dash does everywhere: the sleep is a grandchild of the wrapper.
+      duration = unique_duration()
+
+      {:ok, daemon} =
+        MuonTrap.Daemon.start_link("/bin/sh", ["-c", "/bin/sleep #{duration}; :"], [])
+
+      on_exit(fn -> reap(duration) end)
+
+      assert wait_until(fn -> pids(duration) != [] end),
+             "the probe process never started -- this test would pass vacuously"
+
+      :ok = GenServer.stop(daemon)
+
+      assert wait_until(fn -> pids(duration) == [] end),
+             "a grandchild in the wrapper's child's process group survived " <>
+               "cancellation: the wrapper signalled one pid, not the group"
+    end
+
+    @tag subject: "Lagrange.ModelAccess/background-job-reaped-with-its-shell"
+    test "a background job is reaped with its shell on a host without cgroups" do
+      # The inverse of the test this replaced, which asserted the leak and was
+      # written to fail the day it stopped leaking. It did, once the wrapper
+      # signalled the group; what still leaks is the limit below.
       duration = unique_duration()
       other = duration + 1
 
@@ -107,11 +150,53 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
 
       :ok = GenServer.stop(daemon)
 
+      assert wait_until(fn -> pids(duration) == [] and pids(other) == [] end),
+             "a background job survived cancellation although it shares its " <>
+               "shell's process group: survivors #{inspect(pids(duration) ++ pids(other))}"
+    end
+  end
+
+  describe "⚠️ MEASURED LIMIT: a descendant that leaves the group is NOT reaped here (FR-011, R18)" do
+    @describetag :measured_limit
+
+    @tag subject: "Lagrange.ModelAccess/background-job-survives-cancellation-host"
+    test "a descendant that calls setsid survives cancellation on a host without cgroups" do
+      # ⚠️ This test asserts the DEFECT, deliberately.
+      #
+      # `FR-011` requires no process to survive its run. Without a cgroup that
+      # does not hold for a process that leaves the group, and a test asserting
+      # it does would fail; a test skipped here would leave the gap invisible.
+      # So this pins the actual behaviour, and it is written to FAIL THE DAY IT
+      # STOPS LEAKING -- at which point the guarantee can be promoted and this
+      # test replaced by its inverse.
+      duration = unique_duration()
+      escaped = duration + 1
+
+      {:ok, daemon} =
+        MuonTrap.Daemon.start_link(
+          "/bin/sh",
+          ["-c", "#{@setsid} /bin/sleep #{escaped} & /bin/sleep #{duration}"],
+          []
+        )
+
+      on_exit(fn ->
+        reap(duration)
+        reap(escaped)
+      end)
+
+      assert wait_until(fn -> pids(duration) != [] and pids(escaped) != [] end),
+             "the probe processes never started -- this test would pass vacuously"
+
+      :ok = GenServer.stop(daemon)
+
+      assert wait_until(fn -> pids(duration) == [] end),
+             "the group member survived, so this test no longer isolates the escape"
+
       # Give the mechanism every chance to reap before declaring a survivor.
-      refute wait_until(fn -> pids(duration) == [] and pids(other) == [] end),
+      refute wait_until(fn -> pids(escaped) == [] end),
              """
-             Background jobs are now reaped on this host. That is GOOD NEWS and this
-             test is what should change:
+             A descendant in a session of its own is now reaped on this host. That is
+             GOOD NEWS and this test is what should change:
 
                - if `:cgroup_base` was set (Linux), FR-011 is met via cgroup.kill and
                  this test belongs behind an OS guard;
@@ -120,30 +205,6 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
              Either way, promote the guarantee and replace this with its inverse.
              Do NOT delete it -- the guarantee it names is the one FR-011 asks for.
              """
-
-      survivors = pids(duration) ++ pids(other)
-
-      assert survivors != [],
-             "inconsistent: wait_until reported a leak but no survivors are listed"
-    end
-
-    @tag subject: "Lagrange.ModelAccess/limit-background-job-shell-itself"
-    test "🔒 the limit is the background job, not the shell itself" do
-      # Distinguishes "shells are never reaped" from "a shell's jobs are never
-      # reaped". Without this, the test above could be satisfied by a much
-      # broader (and differently-fixed) defect.
-      duration = unique_duration()
-
-      {:ok, daemon} = MuonTrap.Daemon.start_link("/bin/sh", ["-c", "/bin/sleep #{duration}"], [])
-      on_exit(fn -> reap(duration) end)
-
-      assert wait_until(fn -> pids(duration) != [] end)
-
-      :ok = GenServer.stop(daemon)
-
-      assert wait_until(fn -> pids(duration) == [] end),
-             "a shell's single FOREGROUND child now survives too, so the gap is wider " <>
-               "than R18 records -- re-measure before relying on any part of FR-011"
     end
   end
 

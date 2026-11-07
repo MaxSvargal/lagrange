@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Gatehouse.Signal.group/2` signals a process group through the shell's
+  builtin `kill`, and refuses a group below 2 and the caller's own group.
+  The mutation runner ends a mutant's suite with it: procps-ng 4.0.4
+  `/usr/bin/kill -TERM -<pgid>` sent `kill(-1, SIGTERM)` and ended every
+  process of the user. `Gatehouse.Mutation.Runner.group_target/1`
+  (`@doc false`) is gone.
 - The four test seams read from the `:gatehouse` application env, `:root`,
   `:base`, `:cache_dir` and `:docker_free_bytes`, are now keys of the one
   `:gatehouse, :overrides` keyword. A test sets one with

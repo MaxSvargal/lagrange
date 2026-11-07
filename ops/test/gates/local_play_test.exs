@@ -11,8 +11,12 @@ defmodule Ops.LocalPlayGateTest do
   @root Path.expand("../../..", __DIR__)
   @direct ~r/System\.cmd\(\s*"(uvx|ansible|ansible-playbook)"|Port\.open\(\{:spawn_executable[^)]*uvx/
 
-  defp tests,
-    do: Path.wildcard(Path.join(@root, "packages/*/test/**/*.exs"))
+  # Files git lists, so a tree an install drops into the checkout (and
+  # `.gitignore` keeps out) is not read.
+  defp tests do
+    for rel <- Gatehouse.SourceRules.listed(@root, "packages/*/test/**/*.exs", excluded: true),
+        do: Path.join(@root, rel)
+  end
 
   test "no test runs uvx or Ansible except through LagrangeHost.LocalPlay" do
     offenders =

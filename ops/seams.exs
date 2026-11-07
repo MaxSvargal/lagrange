@@ -482,6 +482,12 @@
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
       "the package's wait primitive, which the subprocess tests use where no event is emitted",
+    "packages/lagrange_model_access/test/lagrange/model_access/delegated_cancellation_test.exs" =>
+      "waits for OS processes the wrapper signalled to leave the process table; " <>
+        "an OS process's death emits no BEAM event",
+    "packages/lagrange_model_access/test/lagrange/model_access/delegated_confinement_test.exs" =>
+      "waits for a confined child, its confiner and its loopback bridge to leave " <>
+        "the process table; an OS process's death emits no BEAM event",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },
