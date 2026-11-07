@@ -490,11 +490,10 @@ defmodule LagrangeTestKit.Database do
   defp await_server(name), do: await_server(name, System.monotonic_time(:millisecond) + 60_000)
 
   defp await_server(name, deadline) do
-    with {:ok, _} <- docker(["exec", name, "pg_isready", "-q", "-h", "127.0.0.1"], &System.cmd/3),
-         {:ok, port} <- published_port(name),
-         {:ok, conn} <- connect(port) do
-      %{id: name, port: port, conn: conn}
-    else
+    case probe(name, &System.cmd/3) do
+      {:ok, server} ->
+        server
+
       _ ->
         if System.monotonic_time(:millisecond) < deadline and server_state(name) == :running do
           receive do
@@ -509,8 +508,18 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp published_port(name) do
-    with {:ok, out} <- docker(["port", name, "5432/tcp"], &System.cmd/3),
+  # The entrypoint's init server listens on no TCP address, so only the
+  # final server answers `pg_isready -h 127.0.0.1`.
+  defp probe(name, run) do
+    with {:ok, _} <- docker(["exec", name, "pg_isready", "-q", "-h", "127.0.0.1"], run),
+         {:ok, port} <- published_port(name, run),
+         {:ok, conn} <- connect(port) do
+      {:ok, %{id: name, port: port, conn: conn}}
+    end
+  end
+
+  defp published_port(name, run) do
+    with {:ok, out} <- docker(["port", name, "5432/tcp"], run),
          [first | _] <- String.split(out, "\n", trim: true),
          {port, ""} <- first |> String.split(":") |> List.last() |> Integer.parse() do
       {:ok, port}
@@ -519,27 +528,52 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp connect(port) do
+  @doc false
+  def connect(port) do
     {:ok, _} = Application.ensure_all_started(:postgrex)
-    trapping = Process.flag(:trap_exit, true)
 
-    try do
-      Postgrex.start_link(
-        hostname: "localhost",
-        port: port,
-        username: "postgres",
-        password: "postgres",
-        database: "postgres",
-        pool_size: 1,
-        sync_connect: true,
-        backoff_type: :stop,
-        timeout: :timer.minutes(5)
-      )
-    after
-      Process.flag(:trap_exit, trapping)
+    with {:ok, conn} <- start_unlinked(port) do
+      case Postgrex.query(conn, "SELECT 1", []) do
+        {:ok, _} ->
+          {:ok, conn}
+
+        {:error, _} ->
+          stop_conn(%{conn: conn})
+          :error
+      end
     end
   rescue
     _ -> :error
+  catch
+    :exit, _ -> :error
+  end
+
+  defp start_unlinked(port) do
+    trapping = Process.flag(:trap_exit, true)
+
+    try do
+      with {:ok, conn} <-
+             Postgrex.start_link(
+               hostname: "localhost",
+               port: port,
+               username: "postgres",
+               password: "postgres",
+               database: "postgres",
+               pool_size: 1,
+               backoff_type: :stop,
+               timeout: :timer.minutes(5)
+             ) do
+        Process.unlink(conn)
+
+        receive do
+          {:EXIT, ^conn, _} -> :error
+        after
+          0 -> {:ok, conn}
+        end
+      end
+    after
+      Process.flag(:trap_exit, trapping)
+    end
   end
 
   defp stop_conn(%{conn: conn}) do
@@ -625,18 +659,17 @@ defmodule LagrangeTestKit.Database do
   label once it has exited. Never raises.
   """
   @spec reap((-> MapSet.t())) :: :ok
-  def reap(live) do
-    reap_servers()
+  def reap(live), do: reap(live, &System.cmd/3)
 
-    with :running <- server_state(@shared_name),
-         {:ok, port} <- published_port(@shared_name),
-         {:ok, conn} <- connect(port) do
-      server = %{id: @shared_name, port: port, conn: conn}
+  @doc false
+  def reap(live, run) do
+    reap_servers(run)
 
+    with {:ok, server} <- probe(@shared_name, run) do
       try do
         reap_databases(server, live)
       after
-        GenServer.stop(conn)
+        stop_conn(server)
       end
     end
 
