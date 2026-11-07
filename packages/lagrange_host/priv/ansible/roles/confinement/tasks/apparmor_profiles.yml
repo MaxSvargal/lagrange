@@ -24,6 +24,9 @@
     - name: One profile attaches unshare
       ansible.builtin.import_tasks: apparmor_unshare_attachments.yml
 
+    - name: No other profile file attaches bwrap
+      ansible.builtin.import_tasks: apparmor_foreign.yml
+
     - name: Enable apparmor.service so it loads the profiles at boot
       ansible.builtin.systemd_service:
         name: apparmor.service

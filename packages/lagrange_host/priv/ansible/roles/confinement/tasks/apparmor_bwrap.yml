@@ -1,35 +1,44 @@
-- name: Create a user namespace with bwrap as the serving account
-  ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ lagrange_accounts.serve.name }} bwrap --unshare-user --ro-bind / / /bin/true
+- name: Create a user namespace with bwrap as each account
+  ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} bwrap --unshare-user --ro-bind / / /bin/true
   register: lagrange_bwrap_userns
+  loop: "{{ lagrange_bwrap_accounts }}"
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Read-back, bwrap creates a user namespace as the serve account
+- name: Read-back, bwrap creates a user namespace as each account
   ansible.builtin.assert:
-    that: lagrange_bwrap_userns.rc == 0
+    that: item.rc == 0
     fail_msg: >-
-      bwrap cannot create a user namespace as the serve account -- run
-      `bwrap --unshare-user --ro-bind / / /bin/true` and read the error; setting
+      bwrap cannot create a user namespace as {{ item.item }} -- run
+      `bwrap --unshare-user --ro-bind / / /bin/true` as that account and read the error
+      ({{ item.stderr | default('') | trim }}); setting
       kernel.apparmor_restrict_unprivileged_userns=0 would make this pass and is the failure D9 rejects
     quiet: true
+  loop: "{{ lagrange_bwrap_userns.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
-- name: The netns-first launch composes as the serving account
+- name: The netns-first launch composes as each account
   ansible.builtin.command: >-
-    /usr/local/bin/lagrange-as -n {{ lagrange_accounts.serve.name }} unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
+    /usr/local/bin/lagrange-as -n {{ item }} unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
   register: lagrange_netns_launch
+  loop: "{{ lagrange_bwrap_accounts }}"
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Read-back, unshare then bwrap composes as the serve account
+- name: Read-back, unshare then bwrap composes as each account
   ansible.builtin.assert:
-    that: lagrange_netns_launch.rc == 0
+    that: item.rc == 0
     fail_msg: >-
       the composed launch `unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true`
-      fails as the serve account; the {{ lagrange_product }}-unshare profile is what grants it, and ExSandbox reports this as
+      fails as {{ item.item }}; the {{ lagrange_product }}-unshare profile is what grants it, and ExSandbox reports this as
       `a policed launch cannot be composed`
     quiet: true
+  loop: "{{ lagrange_netns_launch.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: The host-wide userns restriction
   ansible.builtin.command: sysctl -n kernel.apparmor_restrict_unprivileged_userns
