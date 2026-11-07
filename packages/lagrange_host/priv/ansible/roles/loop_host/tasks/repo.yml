@@ -1,0 +1,105 @@
+- name: The repository row, the mirror and the checkout path
+  ansible.builtin.set_fact:
+    lagrange_repo: "{{ lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first }}"
+    lagrange_repo_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_repo_name }}.git"
+    lagrange_repo_path: "{{ (lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first).path | default('~/loops/' ~ lagrange_repo_name) | regex_replace('^~', lagrange_acct_home) }}"
+    lagrange_repo_stamp: "{{ lagrange_acct_home }}/.local/state/lagrange/loop_setup.{{ lagrange_repo_name }}"
+
+- name: Whether the mirror holds a branch to clone
+  ansible.builtin.set_fact:
+    lagrange_repo_filled: "{{ (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_repo_name) | first).stdout | default('') | length > 0 }}"
+
+- name: Whether the checkout exists
+  ansible.builtin.stat:
+    path: "{{ lagrange_repo_path }}/.git"
+    get_checksum: false
+  register: lagrange_repo_git
+
+# An existing checkout is never reset, cleaned or checked out (design D6).
+- name: A missing checkout is cloned from the mirror, as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
+    creates: "{{ lagrange_repo_path }}/.git"
+  when: lagrange_repo_filled
+
+- name: Whether the checkout exists now
+  ansible.builtin.stat:
+    path: "{{ lagrange_repo_path }}/.git"
+    get_checksum: false
+  register: lagrange_repo_git
+
+- name: The checkout's origin, read as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', '-C', lagrange_repo_path, 'remote', 'get-url', 'origin'] }}"
+  register: lagrange_repo_origin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_repo_git.stat.exists
+
+- name: An origin that is not the mirror is kept and named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} has origin
+      {{ lagrange_repo_origin.stdout }}, not the mirror {{ lagrange_repo_mirror }};
+      the origin is kept as it is
+  when:
+    - lagrange_repo_origin is not skipped
+    - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
+
+- name: What the setup last ran against, and what the checkout and profile hold now
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        lock=$1; profile=$2; stamp=$3
+        printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")"
+        cat "$stamp" 2>/dev/null || true
+      - sh
+      - "{{ lagrange_repo_path }}/mix.lock"
+      - "{{ lagrange_acct_profile }}"
+      - "{{ lagrange_repo_stamp }}"
+  register: lagrange_repo_state
+  changed_when: false
+  check_mode: false
+  when: lagrange_repo_git.stat.exists
+
+- name: Whether the setup is due
+  ansible.builtin.set_fact:
+    lagrange_repo_setup_due: "{{ lagrange_repo_git.stat.exists and ((lagrange_repo_state.stdout_lines[0] | default('')) != (lagrange_repo_state.stdout_lines[1] | default('')) or lagrange_acct_profile_written is changed) }}"
+
+# The stamp is written after setup exits 0, so a failed setup runs again (design D7).
+- name: Dependencies and setup run as the account when the lock file or profile changed
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - cd "$1" && mix deps.get && mix lagrange.loop setup
+      - sh
+      - "{{ lagrange_repo_path }}"
+  when: lagrange_repo_setup_due
+  changed_when: true
+
+# The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
+- name: The stamp records what the setup ran against
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - printf '%s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" > "$3"
+      - sh
+      - "{{ lagrange_repo_path }}/mix.lock"
+      - "{{ lagrange_acct_profile }}"
+      - "{{ lagrange_repo_stamp }}"
+  when: lagrange_repo_setup_due
+  changed_when: true

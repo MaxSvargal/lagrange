@@ -1,0 +1,8 @@
+# Per account: its host profile, a clone of each mirror it works in, and the setup
+# that runs when the clone's lock file or the profile changed (design D6, D7).
+- name: Each loop account's profile, checkouts and setup
+  ansible.builtin.include_tasks: account.yml
+  loop: "{{ lagrange_loop_accounts }}"
+  loop_control:
+    loop_var: lagrange_acct
+    label: "{{ lagrange_acct.name }}"

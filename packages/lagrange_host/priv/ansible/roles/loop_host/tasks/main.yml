@@ -30,3 +30,6 @@
 
 - name: Each loop account's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
+
+- name: Each loop account's profile, checkouts and setup
+  ansible.builtin.import_tasks: checkouts.yml

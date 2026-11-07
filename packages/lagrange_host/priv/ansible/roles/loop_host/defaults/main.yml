@@ -15,3 +15,8 @@ lagrange_subid_start: 200000
 lagrange_subid_count: 65536
 lagrange_subuid_file: /etc/subuid
 lagrange_subgid_file: /etc/subgid
+
+# Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
+# command that touches an account's files runs as that account.
+lagrange_loop_as: /usr/local/bin/lagrange-as
+lagrange_loop_database_socket_dir: /var/run/postgresql
