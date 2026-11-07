@@ -299,8 +299,20 @@ defmodule Gatehouse.Mutation.Runner do
 
   defp signal(pidfile, signal) do
     with {:ok, body} <- File.read(pidfile),
-         {pid, _} <- Integer.parse(String.trim(body)) do
-      System.cmd("kill", ["-#{signal}", "-#{pid}"], stderr_to_stdout: true)
+         {:ok, group} <- group_target(body) do
+      System.cmd("kill", ["-#{signal}", group], stderr_to_stdout: true)
+    end
+  end
+
+  @doc false
+  # The process group a pid file names, as `kill` takes it. `kill -1` signals
+  # every process the user owns and `kill -0` the caller's own group, so a
+  # pid file that holds 0 or 1 (or less) names no group and nothing is signalled.
+  @spec group_target(String.t()) :: {:ok, String.t()} | :refuse
+  def group_target(body) do
+    case Integer.parse(String.trim(body)) do
+      {pid, ""} when pid > 1 -> {:ok, "-#{pid}"}
+      _ -> :refuse
     end
   end
 
