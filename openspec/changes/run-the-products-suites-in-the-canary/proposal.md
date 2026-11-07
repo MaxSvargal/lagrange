@@ -10,6 +10,8 @@ Reading the products' gates turned up a second gap. Reelsberry's `precommit` has
 - After a clean compile, `usage_rules.sync`, `precommit --all` and a new `test` step each run whatever the others did. A product's line names every failed step and prints the tail of each output.
 - A product in `ops/canary.exs` may say `blocking: true`. A blocking product that fails, or that cannot be fetched, fails the canary step and the push. No product is blocking yet.
 
+- **Every precommit step.** The canary missed `graph` failures in Axonn on 2026-11-08. A task finds why (a step the canary skips or a cached pass), and the canary runs every step a product's `precommit --all` runs, so a failure in any of them shows in the product's line.
+
 ## Non-Goals
 
 - Making a product blocking now. Each turns blocking in its own one-line change once its canary has passed on a few pushes in a row.

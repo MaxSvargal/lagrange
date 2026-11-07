@@ -54,6 +54,8 @@ multi-domain work. Reactor appears in two framework `lib` files
   `close-the-tenant-gaps-of-durable-listeners` calls the runner's
   `compensate/2`.
 
+- **The run internals products still name** (added 2026-11-08): `Flow.Runner`, `Workers.StageWorker`, `Admission` and `Run.Request.Refused` get public replacements or move behind `Flow` and `Port.AgentRuns`. The other four internals products need are in `name-public-replacements-for-the-internals-products-use`.
+
 ## Non-Goals
 
 - Replacing `Flow.Runner` with Reactor. Reactor has no durable park and

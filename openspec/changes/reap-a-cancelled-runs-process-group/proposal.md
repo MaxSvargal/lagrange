@@ -22,7 +22,7 @@ SCR-001 asks for the `015-FR-011` text to follow, since it still says `sh -c "A 
 
 ## Non-Goals
 
-- Reaping a descendant that leaves the group without a cgroup. Linux could do it with `PR_SET_CHILD_SUBREAPER`; macOS has no equivalent.
+- Reaping a descendant that leaves the group on macOS, which has no equivalent. On Linux, task 3.3 does it with `PR_SET_CHILD_SUBREAPER` or a cgroup.
 - Changing `ex_sandbox`'s bridge shell. It dies of `SIGTERM` without running its EXIT trap, so each cancelled narrowed launch still leaves an empty 0700 directory under the temp dir (task 3.1).
 - Sweeping the group when the child exits on its own. Only cancellation changes.
 
