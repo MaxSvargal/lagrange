@@ -108,6 +108,53 @@ defmodule LagrangeHost.LagrangeAsTest do
     end
   end
 
+  describe "a switched account whose working directory is closed to it" do
+    setup ctx do
+      script(ctx.bin, "id", """
+      #!/bin/sh
+      [ "$1" = "-u" ] && { echo 0; exit 0; }
+      exec /usr/bin/id "$@"
+      """)
+
+      script(ctx.bin, "setpriv", """
+      #!/bin/sh
+      while [ "${1#--}" != "$1" ]; do
+        case "$1" in --reuid|--regid) shift ;; esac
+        shift
+      done
+      [ "$1" = test ] && [ -n "$DENY_CWD" ] && exit 1
+      exec "$@"
+      """)
+
+      :ok
+    end
+
+    defp pwd(ctx, deny) do
+      cwd = Path.join(ctx.home, "..") |> Path.expand()
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+
+      {out, 0} =
+        System.cmd(ctx.helper, ["-n", "other", "pwd"],
+          cd: cwd,
+          env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"DENY_CWD", deny}],
+          stderr_to_stdout: true
+        )
+
+      {String.trim(out), cwd}
+    end
+
+    test "starts in the account's HOME", ctx do
+      {out, _} = pwd(ctx, "1")
+      assert Path.basename(out) == "account"
+      assert File.stat!(out).type == :directory
+    end
+
+    test "keeps the caller's directory when the account can enter it", ctx do
+      {out, cwd} = pwd(ctx, "")
+      assert File.stat!(out).inode == File.stat!(cwd).inode
+    end
+  end
+
   describe "deployment/FR-202/S15" do
     @describetag scenario: "deployment/FR-202/S15"
 
