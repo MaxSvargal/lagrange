@@ -49,9 +49,12 @@ defmodule Ops.TierLanes do
   @doc """
   The globs of the files outside the Elixir closure that the tests of `tier`
   (its entry or its tag) in `dir` read, or `:all`: its `inputs:`, `:all` or a
-  map from each gate lane directory to either.
+  map from each gate lane directory to either, or to `{:scenario, fallback}`
+  for a directory whose Molecule files key over their own scenario's inputs
+  and any other file over `fallback` (`testing/FR-1072`).
   """
-  @spec inputs(keyword() | atom(), String.t()) :: [String.t()] | :all
+  @spec inputs(keyword() | atom(), String.t()) ::
+          [String.t()] | :all | {:scenario, [String.t()] | :all}
   def inputs(tag, dir) when is_atom(tag), do: inputs(Enum.find(tiers(), &(&1[:tag] == tag)), dir)
 
   def inputs(tier, dir) do
@@ -61,6 +64,9 @@ defmodule Ops.TierLanes do
 
       %{^dir => globs} when globs == :all or is_list(globs) ->
         globs
+
+      %{^dir => {:scenario, fallback} = scenario} when fallback == :all or is_list(fallback) ->
+        scenario
 
       _ ->
         raise ArgumentError, "tier #{tier[:tag]} declares no inputs: for #{dir} (testing/FR-1041)"
@@ -160,6 +166,34 @@ defmodule Ops.TierLanes do
   @doc "Whether `source` tags a module, describe or test with `tag`."
   @spec tagged?(String.t(), atom() | String.t()) :: boolean()
   def tagged?(source, tag), do: to_string(tag) in names(source, [:moduletag, :describetag, :tag])
+
+  @doc """
+  The Molecule scenarios `source` runs by a literal name in `LagrangeHost.Molecule.run/4`, sorted,
+  or `nil` when a call names its scenario by anything but a literal, passes fewer or more arguments
+  than a direct call, or the source does not parse (`testing/FR-1072`). A source with no such call
+  names `[]`.
+  """
+  @spec scenarios(String.t()) :: [String.t()] | nil
+  def scenarios(source) do
+    with {:ok, ast} <- Code.string_to_quoted(source) do
+      {_ast, calls} =
+        Macro.prewalk(ast, [], fn
+          {{:., _, [{:__aliases__, _, aliases}, :run]}, _, args} = node, acc ->
+            if List.last(aliases) == :Molecule, do: {node, [args | acc]}, else: {node, acc}
+
+          node, acc ->
+            {node, acc}
+        end)
+
+      names = for [_config, _root, name | _opts] <- calls, is_binary(name), do: name
+
+      if length(names) == length(calls) and Enum.all?(calls, &(length(&1) in [3, 4])),
+        do: names |> Enum.uniq() |> Enum.sort(),
+        else: nil
+    else
+      _unparsed -> nil
+    end
+  end
 
   defp names(source, attributes) do
     case Code.string_to_quoted(source) do

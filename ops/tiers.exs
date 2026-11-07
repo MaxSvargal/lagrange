@@ -2,7 +2,9 @@ defmodule Ops.Tiers do
   @moduledoc """
   Where each generic tier runs in this repository (`testing/FR-031`). A tier
   with a gate lane names, for each lane directory, the files outside the
-  Elixir closure its tests read, or `:all` (`testing/FR-1041`). A tier's
+  Elixir closure its tests read, or `:all` (`testing/FR-1041`), or
+  `{:scenario, fallback}` for Molecule files that key over their own
+  scenario's inputs (`testing/FR-1072`). A tier's
   `preflight:` runs before its first lane and starts no container
   (`testing/FR-1074`).
   """
@@ -23,12 +25,15 @@ defmodule Ops.Tiers do
         runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
         lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
         inputs: %{
-          "packages/lagrange_host" => [
-            "packages/lagrange_host/priv/ansible/**",
-            "packages/lagrange_host/priv/molecule/**",
-            "packages/lagrange_host/priv/bin/**",
-            "services.env"
-          ],
+          # A Molecule file keys over its scenario's inputs; any other file over all of these.
+          "packages/lagrange_host" =>
+            {:scenario,
+             [
+               "packages/lagrange_host/priv/ansible/**",
+               "packages/lagrange_host/priv/molecule/**",
+               "packages/lagrange_host/priv/bin/**",
+               "services.env"
+             ]},
           "packages/lagrange_browser" => ["packages/lagrange_browser/priv/**"],
           "ops" => [
             "packages/lagrange_host/priv/ansible/roles/**",
