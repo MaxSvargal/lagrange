@@ -1,4 +1,4 @@
-# protects: a host that already serves PostgreSQL from a PGDG apt source of its own keeps it and gets no second source, and a host with none still gets the platform's key and source (SCR-004, task 3.7)
+# protects: a host that already serves PostgreSQL from a PGDG apt source of its own keeps it and gets no second source, a host with none still gets the platform's key and source, and a key download that fails leaves no keyring for the next converge to trust (SCR-004, task 3.7)
 defmodule LagrangeHost.LoopHostPgdgSourceTest do
   use ExUnit.Case, async: false
 
@@ -20,7 +20,7 @@ defmodule LagrangeHost.LoopHostPgdgSourceTest do
 
   # Only the first three tasks of the role's source part run: the key and the source are
   # written under the test directory, and `apt` is a stub.
-  defp converge(dir, sources) do
+  defp converge(dir, sources, opts \\ []) do
     apt = Path.join(dir, "apt")
     File.mkdir_p!(apt)
     for {name, body} <- sources, do: File.write!(Path.join(apt, name), body)
@@ -31,7 +31,8 @@ defmodule LagrangeHost.LoopHostPgdgSourceTest do
     for tool <- ~w(curl gpg install) do
       File.write!(
         Path.join(bin, tool),
-        "#!/bin/sh\ncat >/dev/null 2>&1\necho \"#{tool} $*\" >> \"$STUB_LOG\"\n"
+        Keyword.get(opts, String.to_atom(tool)) ||
+          "#!/bin/sh\ncat >/dev/null 2>&1\necho \"#{tool} $*\" >> \"$STUB_LOG\"\n"
       )
 
       File.chmod!(Path.join(bin, tool), 0o755)
@@ -66,7 +67,7 @@ defmodule LagrangeHost.LoopHostPgdgSourceTest do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     LagrangeHost.LocalPlay.cmd(
-      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local --check play.yml),
+      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local #{if Keyword.get(opts, :check, true), do: "--check "}play.yml),
       cd: dir,
       stderr_to_stdout: true,
       env: [
@@ -77,6 +78,32 @@ defmodule LagrangeHost.LoopHostPgdgSourceTest do
         {"PATH", bin <> ":" <> System.get_env("PATH")}
       ]
     )
+  end
+
+  test "a key download that fails leaves no keyring behind", %{tmp_dir: dir} do
+    {out, status} =
+      converge(dir, [{"ubuntu.sources", "Types: deb\n"}],
+        check: false,
+        curl: "#!/bin/sh\necho 'curl: (22) The requested URL returned error' >&2\nexit 22\n"
+      )
+
+    assert status != 0, out
+    assert out =~ "The PGDG signing key", out
+    assert Path.wildcard(Path.join(dir, "pgdg.gpg*")) == [], out
+  end
+
+  test "a key that downloads whole is installed with mode 0644", %{tmp_dir: dir} do
+    # The source task after the key needs root, so the play's exit status says nothing here.
+    {out, _status} =
+      converge(dir, [{"ubuntu.sources", "Types: deb\n"}],
+        check: false,
+        curl: "#!/bin/sh\necho key-bytes\n",
+        gpg: "#!/bin/sh\ncat\n"
+      )
+
+    assert File.read!(Path.join(dir, "pgdg.gpg")) == "key-bytes\n"
+    assert File.stat!(Path.join(dir, "pgdg.gpg")).mode |> Bitwise.band(0o777) == 0o644
+    assert Path.wildcard(Path.join(dir, "pgdg.gpg.*")) == [], out
   end
 
   test "a PGDG source another tool wrote is kept, named, and not duplicated", %{tmp_dir: dir} do

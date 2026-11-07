@@ -25,11 +25,15 @@
   block:
     - name: The PGDG signing key
       ansible.builtin.shell:
+        # The key lands in a temporary file and is moved into place only whole: a download
+        # that fails midway must not leave an empty keyring that `creates` then trusts.
         cmd: >-
           set -o pipefail;
-          install -d -m 0755 /etc/apt/keyrings
-          && curl -fsSL {{ lagrange_pgdg_key_url }} | gpg --dearmor > {{ lagrange_pgdg_keyring }}
-          && chmod 0644 {{ lagrange_pgdg_keyring }}
+          install -d -m 0755 "$(dirname {{ lagrange_pgdg_keyring }})"
+          && t=$(mktemp {{ lagrange_pgdg_keyring }}.XXXXXX)
+          && { curl -fsSL --retry 3 --retry-all-errors {{ lagrange_pgdg_key_url }} | gpg --dearmor > "$t"
+          && [ -s "$t" ] && chmod 0644 "$t" && mv "$t" {{ lagrange_pgdg_keyring }}; }
+          || { rm -f "$t"; exit 1; }
         creates: "{{ lagrange_pgdg_keyring }}"
         executable: /bin/bash
 
