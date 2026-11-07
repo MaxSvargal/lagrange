@@ -44,7 +44,10 @@ Do this group first among the new ones.
 
 Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.1) lands on `main`.
 
-- [ ] 7.1 Add `LagrangeHost.Molecule.inputs/2`, a scenario's folder, reached roles, Ansible files under no role and harness files, as design.md Decision 7 lists them. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1072/S1` to `S3` green over a fixture Ansible tree, with no container started; oracle: S1's `cohost` file is due on `main`.
+- [x] 7.1 Add `LagrangeHost.Molecule.inputs/2`, a scenario's folder, reached roles, Ansible files under no role and harness files, as design.md Decision 7 lists them. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1072/S1` to `S3` green over a fixture Ansible tree, with no container started; oracle: S1's `cohost` file is due on `main`.
+  As built: `inputs(root, name)` takes the Lagrange checkout and returns `{:ok, globs}`, or `:error` when no package keeps the scenario. The function itself landed in the commit of `reaches/3`, which it calls; this task adds its grading. "Ansible files under no role" are the files and directories of the scenario's own `priv/ansible` tree other than `roles/` and `molecule/`, and the files directly under `roles/`. No other scenario's folder is an input.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/molecule.ex -- replaced the reached roles' globs in `inputs/2` with every role's (`roles/**`), so a scenario keys over all roles
+  Caught-by: ops/test/tier_inputs_test.exs -- "testing/FR-1072/S1 a role only escrow reaches is no input of cohost"
 - [ ] 7.2 Accept `{:scenario, fallback}` in `ops/tiers.exs`, use it for `packages/lagrange_host`, and key each tagged file over its scenario's inputs in `due_tier/4`. Done when `tier_inputs_test.exs` grades `testing/FR-1072/S4` and `S5` green against a fixture store and a two-commit merge; oracle: S5's file with no literal name stays due on any fallback change.
 - [ ] 7.3 With the orchestrator's go-ahead, land a lane that ran `mix test.tiers` for one scenario after a `main` change to an unreached role. Done when the landing's log prints the lane's file as recorded passing. Needs a Docker-heavy run.
 

@@ -1,6 +1,8 @@
 defmodule Ops.TierInputsTest do
   use ExUnit.Case, async: true
 
+  # protects: a Molecule test file keys over its own scenario's inputs and no other scenario's role (testing/FR-1072)
+
   alias Gatehouse.Tests.{Closure, Settings, Store}
 
   @moduletag :tmp_dir
@@ -52,6 +54,100 @@ defmodule Ops.TierInputsTest do
   end
 
   defp run(file), do: file |> File.read!() |> :erlang.binary_to_term()
+
+  @ansible "packages/lagrange_host/priv/ansible"
+
+  # A host package's Ansible tree with two scenarios: `cohost` reaches `shared` by `roles:` and
+  # `viainc` by `include_role` alone, `escrow` reaches `shared` and `escrowkit`. No container.
+  defp ansible_tree(root) do
+    put(root, @ansible <> "/roles/roles.exs", "%{roles: []}\n")
+    put(root, @ansible <> "/group_vars/all/main.yml", "lagrange_x: 1\n")
+    put(root, @ansible <> "/tools.pin", "ANSIBLE_CORE=2.18.6\n")
+
+    for role <- ~w(shared viainc escrowkit stray) do
+      put(
+        root,
+        "#{@ansible}/roles/#{role}/tasks/main.yml",
+        "- name: #{role}\n  ansible.builtin.ping:\n"
+      )
+    end
+
+    put(root, @ansible <> "/roles/viainc/templates/unit.j2", "unit\n")
+
+    put(root, @ansible <> "/molecule/cohost/converge.yml", """
+    - hosts: all
+      roles: [shared]
+      tasks:
+        - ansible.builtin.include_role:
+            name: viainc
+    """)
+
+    put(root, @ansible <> "/molecule/escrow/converge.yml", """
+    - hosts: all
+      roles:
+        - shared
+        - role: escrowkit
+    """)
+
+    put(root, "packages/lagrange_host/priv/molecule/Dockerfile.molecule", "FROM scratch\n")
+    put(root, "packages/lagrange_host/priv/bin/render.sh", "#!/bin/sh\n")
+    put(root, "services.env", "LAGRANGE_X=1\n")
+  end
+
+  defp touches?({:ok, globs}, path), do: Gatehouse.Glob.match?(globs, path)
+
+  @tag scenario: "testing/FR-1072/S1"
+  test "testing/FR-1072/S1 a role only escrow reaches is no input of cohost", %{root: root} do
+    ansible_tree(root)
+    role = @ansible <> "/roles/escrowkit/tasks/main.yml"
+
+    assert touches?(LagrangeHost.Molecule.inputs(root, "escrow"), role)
+    refute touches?(LagrangeHost.Molecule.inputs(root, "cohost"), role)
+
+    refute touches?(
+             LagrangeHost.Molecule.inputs(root, "cohost"),
+             @ansible <> "/roles/stray/tasks/main.yml"
+           )
+
+    refute touches?(
+             LagrangeHost.Molecule.inputs(root, "cohost"),
+             @ansible <> "/molecule/escrow/converge.yml"
+           )
+  end
+
+  @tag scenario: "testing/FR-1072/S2"
+  test "testing/FR-1072/S2 a role reached by include_role alone is an input", %{root: root} do
+    ansible_tree(root)
+    template = @ansible <> "/roles/viainc/templates/unit.j2"
+
+    assert touches?(LagrangeHost.Molecule.inputs(root, "cohost"), template)
+    refute touches?(LagrangeHost.Molecule.inputs(root, "escrow"), template)
+  end
+
+  @tag scenario: "testing/FR-1072/S3"
+  test "testing/FR-1072/S3 a file under no role is an input of every scenario", %{root: root} do
+    ansible_tree(root)
+
+    for scenario <- ~w(cohost escrow),
+        file <- ["group_vars/all/main.yml", "tools.pin", "roles/roles.exs"] do
+      assert touches?(LagrangeHost.Molecule.inputs(root, scenario), "#{@ansible}/#{file}")
+    end
+  end
+
+  test "the harness a scenario runs in is an input of every scenario", %{root: root} do
+    ansible_tree(root)
+
+    for scenario <- ~w(cohost escrow),
+        file <- ~w(packages/lagrange_host/priv/molecule/Dockerfile.molecule
+                   packages/lagrange_host/priv/bin/render.sh services.env) do
+      assert touches?(LagrangeHost.Molecule.inputs(root, scenario), file)
+    end
+  end
+
+  test "a name no package keeps as a scenario has no inputs", %{root: root} do
+    ansible_tree(root)
+    assert :error == LagrangeHost.Molecule.inputs(root, "nope")
+  end
 
   @tag scenario: "testing/FR-1041/S1"
   test "testing/FR-1041/S1 a role edit makes the host tier due", %{root: root, passes: passes} do
