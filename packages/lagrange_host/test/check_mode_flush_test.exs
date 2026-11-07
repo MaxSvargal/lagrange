@@ -38,8 +38,7 @@ defmodule LagrangeHost.CheckModeFlushTest do
             msg: past the flush
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{ansible_core()}", "ansible-playbook", "-i", "localhost,"] ++
         ["--check", "play.yml"],
       cd: dir,

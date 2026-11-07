@@ -56,8 +56,7 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
   defp playbook(dir, flag) do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook #{flag} -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,

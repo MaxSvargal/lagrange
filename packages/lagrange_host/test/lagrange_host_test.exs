@@ -55,7 +55,8 @@ defmodule LagrangeHostTest do
       """)
 
       {exe, args, opts} = LagrangeHost.converge(config, root, check: true)
-      {out, status} = System.cmd(exe, args, opts)
+      assert exe == "uvx"
+      {out, status} = LagrangeHost.LocalPlay.cmd(args, opts)
 
       assert status == 0, out
       assert out =~ "ran the product base"

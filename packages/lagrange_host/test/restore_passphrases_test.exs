@@ -50,8 +50,7 @@ defmodule LagrangeHost.RestorePassphrasesTest do
         lagrange_backup_rclone_env: Path.join(dir, "rclone.env")
       })
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local -e) ++
         [vars, "play.yml"] ++ flags,
       cd: dir,

@@ -46,8 +46,7 @@ defmodule LagrangeHost.PlaybookPinsTest do
             msg: "postgres={{ lagrange_postgres_version }} caddy={{ lagrange_caddy_version }}"
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       [
         "--from",
         "ansible-core==#{ansible_core()}",
