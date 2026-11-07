@@ -194,9 +194,9 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
         assert :cancellation in names, """
         The static table declares :cancellation provided ("SIGTERM then tree
         teardown"). MEASURED on a host without cgroups, tree teardown does not
-        happen -- backgrounded children survive. Recording it as provided is
-        exactly the indistinguishability FR-014 forbids: the run's record would
-        assert a teardown that did not occur.
+        happen -- a child that left the process group survives. Recording it
+        as provided is exactly the indistinguishability FR-014 forbids: the
+        run's record would assert a teardown that did not occur.
         """
 
         assert {_, %{level: :not_provided, note: note}} =

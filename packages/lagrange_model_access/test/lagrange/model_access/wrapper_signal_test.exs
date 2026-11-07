@@ -32,6 +32,14 @@ defmodule Lagrange.ModelAccess.WrapperSignalTest do
              {"kill calls 0 bad target 0", 0}
   end
 
+  # guards: unstated -- the wrapper signals its child's process group only when the child leads one, never pid 0 or -1
+  test "the group signal targets only a group the child leads", %{binary: binary} do
+    # pgid 0 and 1 fall back to the child's own pid; 42 is signalled as -42,
+    # and the sweep after it probes and then kills the same group.
+    assert System.cmd(binary, ["group"], stderr_to_stdout: true) ==
+             {"targets 42 42 -42 -42 -42", 0}
+  end
+
   # guards: unstated -- the launch wrapper stops when fork fails and never carries -1 on as the child pid
   test "fork_exec stops when fork fails", %{binary: binary} do
     assert {out, status} = System.cmd(binary, ["fork"], stderr_to_stdout: true)

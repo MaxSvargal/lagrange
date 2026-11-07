@@ -82,6 +82,14 @@ static const char *cgroup_path = NULL;
 static char *full_cgroup_path = NULL;
 static char *cgroup_procs_file = NULL;
 static int brutal_kill_wait_ms = 500;
+
+// Lagrange patch: the immediate child leads its own process group, and a
+// cancellation signals that group rather than the one pid. Without a cgroup
+// the pid alone was the whole reach: a child that forks (dash runs the last
+// command of `sh -c` as a child instead of exec-ing it) left that grandchild
+// running. 0 when the child could not be made a group leader, in which case
+// only its pid is signalled, as upstream does.
+static pid_t child_pgid = 0;
 static uid_t run_as_uid = 0; // 0 means don't set, since we don't support privilege escalation
 static gid_t run_as_gid = 0; // 0 means don't set, since we don't support privilege escalation
 static const char *run_as_user_name = NULL; // set when --uid was a name; triggers initgroups()
@@ -182,6 +190,10 @@ static int fork_exec(const char *path, char *const *argv)
     if (pid == 0) {
         // child
 
+        // Its own process group, so a cancellation reaches what it forks.
+        // Also set by the parent below; whichever runs first wins.
+        (void) setpgid(0, 0);
+
         // Move to the container
         if (cgroup_path)
             move_pid_to_cgroups(getpid());
@@ -261,6 +273,12 @@ static int fork_exec(const char *path, char *const *argv)
         // Not supposed to reach here.
         exit(EXIT_FAILURE);
     } else {
+        // EACCES once the child has exec'd, by which time it set the group
+        // itself. getpgid() is what decides, so a failure in both leaves the
+        // pid-only signal rather than a guess.
+        (void) setpgid(pid, pid);
+        if (pid > 1 && getpgid(pid) == pid)
+            child_pgid = pid;
 
         return pid;
     }
@@ -627,6 +645,31 @@ static void cleanup_all_children()
     }
 }
 
+// The child's whole process group when it leads one, else the child alone.
+// child_pgid is never 0 or 1 here, so this cannot become kill(0) or kill(-1).
+static int signal_child(pid_t child, int sig)
+{
+    pid_t target = child_pgid > 1 ? -child_pgid : child;
+    int rc = kill(target, sig);
+    INFO("kill -%d %d -> %d (%s)", sig, target, rc, rc < 0 ? strerror(errno) : "success");
+    return rc;
+}
+
+// Members of the child's group that outlived it: the same grace the child
+// had, then SIGKILL. The group outlives its leader while any member does, so
+// its id still names only processes this wrapper started.
+static void sweep_child_group()
+{
+    if (child_pgid <= 1)
+        return;
+
+    for (int waited_ms = 0; waited_ms < brutal_kill_wait_ms && kill(-child_pgid, 0) == 0; waited_ms++)
+        usleep(1000);
+
+    if (kill(-child_pgid, SIGKILL) == 0)
+        INFO("kill -%d %d -> 0 (success)", SIGKILL, -child_pgid);
+}
+
 static void kill_child_nicely(pid_t child)
 {
     // kill(-1, SIG) signals every process of the user; kill(0, SIG) the whole group.
@@ -634,22 +677,22 @@ static void kill_child_nicely(pid_t child)
         return;
 
     // Start with SIGTERM
-    int rc = kill(child, SIGTERM);
-    INFO("kill -%d %d -> %d (%s)", SIGTERM, child, rc, rc < 0 ? strerror(errno) : "success");
+    int rc = signal_child(child, SIGTERM);
     if (rc < 0)
         return;
 
     // Wait a little for the child to exit
     if (wait_for_sigchld(child, brutal_kill_wait_ms) < 0) {
         // Child didn't exit, so SIGKILL it.
-        rc = kill(child, SIGKILL);
-        INFO("kill -%d %d -> %d (%s)", SIGKILL, child, rc, rc < 0 ? strerror(errno) : "success");
+        rc = signal_child(child, SIGKILL);
         if (rc < 0)
             return;
 
         if (wait_for_sigchld(child, brutal_kill_wait_ms) < 0)
             WARNX("SIGKILL didn't work on %d", child);
     }
+
+    sweep_child_group();
 }
 
 static struct controller_info *add_controller(const char *name)
