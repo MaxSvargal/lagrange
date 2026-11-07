@@ -36,6 +36,7 @@
   when:
     - lagrange_aa_remove_foreign | bool
     - not ansible_check_mode
+    - lagrange_kernel_apply | default(true) | bool
 
 - name: Remove a profile file no package owns that attaches bwrap
   ansible.builtin.file:
@@ -63,3 +64,4 @@
   when:
     - lagrange_aa_removed is changed
     - not ansible_check_mode
+    - lagrange_kernel_apply | default(true) | bool

@@ -42,6 +42,7 @@
   check_mode: false
 
 - name: Read-back, the kernel holds each value
+  when: lagrange_kernel_apply | default(true) | bool
   ansible.builtin.assert:
     that: lagrange_kernel_values[item.key] | default('') == item.value
     fail_msg: >-

@@ -3,11 +3,14 @@
 # daemon the package starts is turned off.
 - name: The Docker signing key
   ansible.builtin.shell:
+    # Whole or not at all: see the PGDG key task.
     cmd: >-
       set -o pipefail;
-      install -d -m 0755 /etc/apt/keyrings
-      && curl -fsSL {{ lagrange_docker_key_url }} | gpg --dearmor > {{ lagrange_docker_keyring }}
-      && chmod 0644 {{ lagrange_docker_keyring }}
+      install -d -m 0755 "$(dirname {{ lagrange_docker_keyring }})"
+      && t=$(mktemp {{ lagrange_docker_keyring }}.XXXXXX)
+      && { curl -fsSL --retry 3 --retry-all-errors {{ lagrange_docker_key_url }} | gpg --dearmor > "$t"
+      && [ -s "$t" ] && chmod 0644 "$t" && mv "$t" {{ lagrange_docker_keyring }}; }
+      || { rm -f "$t"; exit 1; }
     creates: "{{ lagrange_docker_keyring }}"
     executable: /bin/bash
 
@@ -87,11 +90,14 @@
 
 - name: The profile is loaded
   ansible.builtin.command: apparmor_parser -r -W {{ lagrange_docker_rootlesskit_profile }}
-  when: lagrange_rootlesskit_profile is changed
+  when:
+    - lagrange_rootlesskit_profile is changed
+    - lagrange_kernel_apply | default(true) | bool
   changed_when: true
 
 - name: Each account's engine
   ansible.builtin.include_tasks: docker_account.yml
+  when: lagrange_kernel_apply | default(true) | bool
   loop: "{{ lagrange_loop_accounts }}"
   loop_control:
     loop_var: lagrange_loop_acct

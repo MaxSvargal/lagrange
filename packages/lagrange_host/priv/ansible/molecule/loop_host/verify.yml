@@ -35,6 +35,7 @@
       ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} bwrap --unshare-user --ro-bind / / /bin/true
       loop: [dev1, dev2]
       changed_when: false
+      when: lagrange_kernel_apply | bool
 
     # deployment/FR-247 renamed foreign file: a profile the platform does not own, renamed, is kept out of the way
     - name: A hand-made profile renamed to bwrap-local is not attached to bwrap
@@ -241,11 +242,13 @@
         DOCKER_HOST=unix:///run/user/{{ loop_dev2_uid.stdout }}/docker.sock docker info --format json
       register: loop_docker_info
       changed_when: false
+      when: lagrange_kernel_apply | bool
 
     - name: Its security options include rootless
       ansible.builtin.assert:
         that: "'name=rootless' in loop_docker_info.stdout"
         fail_msg: "{{ loop_docker_info.stdout }}"
+      when: lagrange_kernel_apply | bool
 
     - name: dev2's engine refuses dev1's socket
       ansible.builtin.command: >-
@@ -256,6 +259,7 @@
       register: loop_cross
       failed_when: loop_cross.rc == 0
       changed_when: false
+      when: lagrange_kernel_apply | bool
 
     - name: The subordinate ranges of dev1 and dev2 are at least 65536 and do not overlap
       ansible.builtin.shell:

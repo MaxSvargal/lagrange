@@ -34,3 +34,10 @@ lagrange_loop_accounts:
   - name: dev2
     repos: [demo]
 lagrange_restart_services: true
+
+# Whether this scenario may write the kernel it runs on and use user namespaces. A container
+# shares its kernel with the Docker host, so the scenario leaves the sysctl load, the AppArmor
+# policy, bwrap and the rootless engines alone unless LAGRANGE_MOLECULE_OWN_KERNEL=1 says the
+# Docker host is a disposable machine (a VM). The loop host's own converge sets it true.
+lagrange_kernel_apply: "{{ lookup('ansible.builtin.env', 'LAGRANGE_MOLECULE_OWN_KERNEL', default='') == '1' }}"
+

@@ -22,3 +22,10 @@ lagrange_loop_as: /usr/local/bin/lagrange-as
 lagrange_loop_database_socket_dir: /var/run/postgresql
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
+
+# Whether this converge may write the running kernel and rely on what only a real kernel
+# gives: sysctl load, AppArmor policy, user namespaces for the rootless engine and bwrap.
+# A rehearsal container shares its kernel with its Docker host, so a rehearsal on a host
+# that is not disposable sets it false and the steps that would write that kernel are
+# skipped (design D3a, D5a). Every other task, and every file the steps read, runs.
+lagrange_kernel_apply: true

@@ -22,6 +22,7 @@
     lagrange_aa_remove_foreign: true
 
 - name: Bwrap creates a user namespace as each loop account
+  when: lagrange_kernel_apply | default(true) | bool
   ansible.builtin.include_role:
     name: confinement
     tasks_from: apparmor_bwrap
