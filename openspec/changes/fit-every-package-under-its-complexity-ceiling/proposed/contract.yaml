@@ -49,6 +49,9 @@ scenarios:
   - id: verification/FR-1148/S3
     test: test/gatehouse/env_surface_test.exs
     app: gatehouse
+  - id: verification/FR-1148/S4
+    test: test/gatehouse/env_test.exs
+    app: gatehouse
   - id: verification/FR-1149/S1
     test: test/gatehouse/limits_diff_test.exs
     app: gatehouse

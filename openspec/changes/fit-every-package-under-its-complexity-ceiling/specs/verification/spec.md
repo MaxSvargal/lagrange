@@ -5,20 +5,20 @@
 A package directory under the `complexity:` `packages:` glob whose `lib`
 holds source and which has no `complexity.ceiling` SHALL get one from
 `mix gatehouse.complexity --write`, with one row for each of the six
-measures at its current value. A first row SHALL need no `# change:` tail
-(`verification/FR-1093`) and SHALL NOT be written by hand. A row already
-present SHALL be left to the lowering rules of `verification/FR-1090`; a
-second write with nothing to lower SHALL write no path.
+measures at its current value, never above it. A first row SHALL carry no
+comment on any row and SHALL NOT be written by hand. A row already present
+SHALL be left to the lowering rules of `verification/FR-1090`; a second
+write with nothing to lower SHALL write no path.
 
 #### Scenario: a package with no file {#verification/FR-1145/S1}
 - **GIVEN** a fixture project with a package `p` whose `lib` holds one module of 410 lines and no `complexity.ceiling`
 - **WHEN** `mix gatehouse.complexity --write` runs
-- **THEN** `p/complexity.ceiling` holds the six rows with `modules_over_400 1` and no tail, and the next `mix gatehouse.complexity` prints no finding for `p`
+- **THEN** `p/complexity.ceiling` holds the six rows with `modules_over_400 1`, and the next `mix gatehouse.complexity` prints no finding for `p`
 
-#### Scenario: a first row needs no tail {#verification/FR-1145/S2}
-- **GIVEN** the file of S1 committed on a branch whose base has no such file
-- **WHEN** the raise check of `verification/FR-1093` runs over that diff
-- **THEN** it reports no finding for `p/complexity.ceiling`
+#### Scenario: a first row is at the measure and says nothing more {#verification/FR-1145/S2}
+- **GIVEN** the file of S1
+- **WHEN** its rows are read
+- **THEN** each of the six rows equals the measure of `p` and no line holds a comment
 
 #### Scenario: a second write changes nothing {#verification/FR-1145/S3}
 - **GIVEN** the project after S1
@@ -60,8 +60,9 @@ value of `CLAUDE_CONFIG_DIR` in the environment it is given (the process
 environment by default) when that value is not empty, else `.claude` under
 the user's home. An empty value SHALL count as unset. No module of the
 `gatehouse`, `gatehouse_openspec` or `lagrange_loop` package other than
-`Gatehouse.ClaudeDir` SHALL read `CLAUDE_CONFIG_DIR` from the process
-environment, and each SHALL ask it for the directory.
+`Gatehouse.ClaudeDir` SHALL read `CLAUDE_CONFIG_DIR`, and each SHALL ask it
+for the directory. `Gatehouse.ClaudeDir` SHALL read the variable through
+`Gatehouse.Env` (`verification/FR-1148`).
 
 #### Scenario: unset {#verification/FR-1147/S1}
 - **GIVEN** an environment with no `CLAUDE_CONFIG_DIR`
@@ -81,46 +82,59 @@ environment, and each SHALL ask it for the directory.
 #### Scenario: one reader {#verification/FR-1147/S4}
 - **GIVEN** the three packages' `lib` trees
 - **WHEN** `Gatehouse.Complexity.measure/1` lists their environment variables
-- **THEN** `CLAUDE_CONFIG_DIR` appears for `gatehouse` and for no other package, and `gatehouse_openspec` reads none
+- **THEN** `CLAUDE_CONFIG_DIR` appears for none of the three packages, and no `lib` file other than `claude_dir.ex` and `env.ex` of `gatehouse` holds the name as a literal in a call
 
-### Requirement: `verification/FR-1148` - the gatehouse lists the environment variables it reads
+### Requirement: `verification/FR-1148` - the gatehouse reads its environment through one table
 
-The README of the `gatehouse` package SHALL hold a section `## Environment`
-with one table row for each environment variable the package reads, giving
-its name, who sets it (the operator, a parent process, the gate itself) and
-its effect. `Gatehouse.EnvSurface.check/1` SHALL compare the names in that
-table with the names `Gatehouse.Complexity.measure/1` counts for the
-package, and the package's tests SHALL fail when the two differ, naming
-each variable read and not listed and each listed and no longer read. A
-variable SHALL be dropped from the package only by a requirement that
+`Gatehouse.Env` SHALL hold one table of the environment variables the
+`gatehouse` package reads, giving for each a key, its name, who sets it (the
+operator, a parent process, the gate itself) and its effect.
+`Gatehouse.Env.get/2` SHALL take a key of the table and an environment map
+(the process environment by default) and return the value under that key's
+name, or `nil`; a key not in the table SHALL fail with a function clause
+error. No module of the package other than `Gatehouse.Env` SHALL read the
+process environment under a literal name. The README of the package SHALL
+hold a section `## Environment` with one row for each name in the table.
+`Gatehouse.EnvSurface.check/1` SHALL compare the README rows with the table
+and scan the package's `lib` for a read of the process environment under a
+literal name outside `Gatehouse.Env`, and the package's tests SHALL fail
+when it returns an error, naming each name in the table and not in the
+README, each in the README and not in the table, and each read outside the
+table. A variable SHALL be dropped from the table only by a requirement that
 changes the behaviour it controlled.
 
-#### Scenario: the table equals the reads {#verification/FR-1148/S1}
+#### Scenario: the table, the README and the reads agree {#verification/FR-1148/S1}
 - **GIVEN** the `gatehouse` package at head
 - **WHEN** `Gatehouse.EnvSurface.check/1` runs over it
-- **THEN** it returns `:ok`, and the table holds all twelve names the complexity measure counts
+- **THEN** it returns `:ok`, and the table holds the twelve names the complexity measure counted before this change, each with a README row
 
-#### Scenario: a read nobody listed {#verification/FR-1148/S2}
-- **GIVEN** a fixture package whose `lib` reads `System.get_env("FOO_BAR")` and whose README table lists nothing
+#### Scenario: a read outside the table {#verification/FR-1148/S2}
+- **GIVEN** a fixture package whose `lib` reads `System.get_env("FOO_BAR")` outside a module named `Gatehouse.Env`
 - **WHEN** `Gatehouse.EnvSurface.check/1` runs over it
-- **THEN** it returns an error naming `FOO_BAR` as read and not listed
+- **THEN** it returns an error naming `FOO_BAR` as read outside the table
 
-#### Scenario: a row nobody reads {#verification/FR-1148/S3}
-- **GIVEN** a fixture package whose README table lists `OLD_KNOB` and whose `lib` no longer reads it
+#### Scenario: a README row nobody holds {#verification/FR-1148/S3}
+- **GIVEN** a fixture package whose README lists `OLD_KNOB` and whose table does not
 - **WHEN** `Gatehouse.EnvSurface.check/1` runs over it
-- **THEN** it returns an error naming `OLD_KNOB` as listed and not read
+- **THEN** it returns an error naming `OLD_KNOB` as in the README and not in the table
+
+#### Scenario: the reader answers from the map it is given {#verification/FR-1148/S4}
+- **GIVEN** the key of `GATEHOUSE_HEAP_CAP` and the maps `%{"GATEHOUSE_HEAP_CAP" => "512"}` and `%{}`
+- **WHEN** `Gatehouse.Env.get/2` is called with each
+- **THEN** it returns `"512"` for the first and `nil` for the second, and with no map it answers from the process environment
 
 ### Requirement: `verification/FR-1149` - the limits report can list only what a diff made worse
 
 `mix gatehouse.limits --diff [--base REF]` SHALL list each complexity row
 of a package the diff of HEAD against the base (`Gatehouse.Base` by
-default) touches whose measure at HEAD is above its row at HEAD and above
-its measure at the base. Each line SHALL name the package, the row key,
-the base and head counts, the row and the counted files the diff touched.
-A package absent at the base, a package whose measure did not rise and a
-package whose measure fits its row at HEAD SHALL NOT be listed, so a row
-raised under `verification/FR-1093` lists nothing while the measure fits
-it. With at least one line the command SHALL exit 1; with none it SHALL
+default) touches whose measure at HEAD is above its row at the base (a
+package with no row at the base has the row 0) and above its measure at the
+base. The row is read at the base, so an edit of the row in the diff never
+clears a line. Each line SHALL name the package, the row key, the base and
+head counts, the row and the counted files the diff touched. A package
+absent at the base, a package whose measure did not rise and a package
+whose measure fits its row at the base SHALL NOT be listed. With at least
+one line the command SHALL exit 1; with none it SHALL
 print `limits: no limit got worse` and exit 0. A REF that does not resolve
 SHALL exit 1 naming it. The report without `--diff` SHALL stay as
 `verification/FR-1092` says and never fail.
@@ -145,10 +159,10 @@ SHALL exit 1 naming it. The report without `--diff` SHALL stay as
 - **WHEN** `mix gatehouse.limits --diff` runs
 - **THEN** it exits 0 and lists nothing for that package
 
-#### Scenario: a decided raise {#verification/FR-1149/S5}
-- **GIVEN** the growth of S1 and a diff that also raises the row to `2 # change: <id>`
+#### Scenario: an edited row does not clear the line {#verification/FR-1149/S5}
+- **GIVEN** the growth of S1 and a diff that also edits the package's `complexity.ceiling` to `modules_over_400 2`
 - **WHEN** `mix gatehouse.limits --diff` runs
-- **THEN** it exits 0 and lists nothing for that package
+- **THEN** it exits 1 with the line of S1, naming row 1, the base's
 
 #### Scenario: no such base {#verification/FR-1149/S6}
 - **WHEN** `mix gatehouse.limits --diff --base no-such-ref` runs

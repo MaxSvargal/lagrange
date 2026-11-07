@@ -42,69 +42,72 @@ next landing meets it as its own.
 
 ## What Changes
 
-- **Every package meets its row, package by package.** One task group
-  per package, each ending with `mix gatehouse.limits` listing no
+- **Every package meets the row it has, package by package.** One task
+  group per package, each ending with `mix gatehouse.limits` listing no
   complexity row of that package, so a landing can take the packages one
   at a time. A measure over its row is refactored away with behaviour
   unchanged, characterization tests first where coverage is thin (D1).
+  **No ceiling row goes up.** That is the owner's condition for approving
+  this change, and it covers the seven overruns an earlier draft meant to
+  absorb (D3): each is removed by refactoring, not by moving the row.
 - **A package with no row gets it from the tool, not by hand** (D2,
   `verification/FR-1145`): `mix gatehouse.complexity --write` adds the
-  six rows at the measure, and a new row needs no tail
-  (`verification/FR-1093`). `--write --package DIR` writes one package
+  six rows at the measure, never above it. `--write --package DIR` writes one package
   only (`verification/FR-1146`), because the unscoped write touches every
   package and would put every package's change into one commit.
-- **A ceiling that is wrong by design is raised, once, by a decision in
-  `design.md` D3** that names each row's file and key and, for an
-  environment variable or a config key, each name with a keep-or-drop
-  reason. Seven rows in six packages are raised, each ending in
-  `# change: fit-every-package-under-its-complexity-ceiling`. No
-  documented knob is dropped, so no requirement here changes a knob's
-  behaviour. The gatehouse's environment surface is listed in its
-  README, and a test holds the list equal to what the package reads
-  (`verification/FR-1148`), so the twelfth variable cannot become the
-  thirteenth unseen.
+- **The seven overruns that looked unavoidable are refactored away**
+  (D3, the owner's condition). `gatehouse` reads its twelve environment
+  variables, and the names it reads through attributes, through one
+  table, `Gatehouse.Env`, listed in its README and held equal to the
+  reads by a test (`verification/FR-1148`). `lagrange_engine` reads
+  `ash_domains` through the platform reader `Lagrange.Config`;
+  `lagrange_gen` and `lagrange_site` read their one key from the app
+  environment taken whole; `lagrange_host` reads `LAGRANGE_PATH` and
+  `LAGRANGE_SERVICES_FILE` from the `vars` map its tasks already pass;
+  `lagrange_test_kit` reads the repositories through the kit's own
+  reader and `LOOP_REPORT` from an `env` map. No name is dropped and no
+  knob changes, so no requirement here changes a knob's behaviour.
 - **One reader for the Claude directory** (D4, `verification/FR-1147`):
   `Gatehouse.ClaudeDir.path/1` replaces four copies of the same
   `CLAUDE_CONFIG_DIR` read in `gatehouse`, `gatehouse_openspec` and
   `lagrange_loop`. This keeps `gatehouse_openspec` at its row of 0
-  instead of raising it, and gives `lagrange_loop` a first row of 1
-  instead of 2. An empty value is unset, as two of the four copies
+  and gives `lagrange_loop` a first row of 1 instead of 2. An empty value is unset, as two of the four copies
   already treat it.
 - **Debt cannot reach a landing again** (D5 to D7,
   `verification/FR-1149`, `coding-loop/FR-208`, `FR-209`): `mix
   gatehouse.limits --diff` lists each row the lane's own diff made worse
-  than its base and its row, and `mix gatehouse.handback` runs it in the
-  trial merge and refuses a hand-back it lists, naming the two ways out:
-  lower the measure, or decide the raise in the lane's own design. The
-  lane protocol and the landing reference say so. Overruns the diff did
-  not worsen never refuse.
+  than its base and the row at the base, and `mix gatehouse.handback` runs
+  it in the trial merge and refuses a hand-back it lists, naming the one
+  way out: lower the measure. Because the row is read at the base,
+  editing a row never clears a line. The lane protocol and the landing
+  reference say so. Overruns the diff did not worsen never refuse.
 
 ## Capabilities
 
 ### Modified Capabilities
 
 - `verification`: `verification/FR-1145` to `FR-1149` (first rows, a
-  scoped write, the Claude directory reader, the listed environment
-  surface, the diff form of the limits report).
+  scoped write, the Claude directory reader, the environment table of the
+  gatehouse, the diff form of the limits report).
 - `coding-loop`: `coding-loop/FR-208` (the hand-back refuses a lane
   that worsened a limit) and `FR-209` (the skills say so).
 
 ## Impact
 
-- Source: `packages/gatehouse` (`Gatehouse.ClaudeDir`, `Gatehouse.EnvSurface`,
+- Source: `packages/gatehouse` (`Gatehouse.ClaudeDir`, `Gatehouse.Env`, `Gatehouse.EnvSurface`,
   `Gatehouse.Limits`, `Gatehouse.Handback`, the `gatehouse.complexity` and
   `gatehouse.limits` tasks, its README), and a refactor in each of the
   eighteen packages named in `tasks.md`. No product behaviour changes;
   the one visible difference is that an empty `CLAUDE_CONFIG_DIR` falls
   back to `~/.claude` in `lagrange_loop`'s skill lookup, as it already
   does in the hook check (D4).
-- Ratchets: seven rows rise with a tail (D3); five packages gain a
-  `complexity.ceiling`; rows that fall are lowered by the existing writer
+- Ratchets: no row goes up; five packages gain a `complexity.ceiling` at
+  their measured counts; rows that fall are lowered by the existing writer
   (`verification/FR-1090`), not by hand.
 - Skills: `lagrange-lane-protocol/SKILL.md` and
   `lagrange-reviewer/references/landing.md`.
-- Depends on `budget-the-ratchets-with-headroom` (the diff attribution,
-  the raise tail and the band), `hand-back-a-lane-after-a-trial-merge`
+- Depends on `budget-the-ratchets-with-headroom` (the diff attribution
+  and the band), `hand-back-a-lane-after-a-trial-merge`
   (the trial merge this refusal extends) and
   `give-each-loop-role-a-versioned-skill` (the lane protocol skill).
   `start-and-hand-back-a-lane-by-command` is a draft that also edits
