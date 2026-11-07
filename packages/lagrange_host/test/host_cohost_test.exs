@@ -1074,15 +1074,17 @@ defmodule LagrangeHost.HostCohostTest do
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
+      ansible/roles/loop_host/tasks/repo.yml
       ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
       bin/host-health.sh
       bin/pg-upgrade.sh
+      bin/probe-loop.sh
     )
 
-    # Those files use the words as a Python variable, Garage's secret, git's remote config and a
+    # Those files use the words as a Python variable, Garage's secret, git's remote config (also `git remote get-url` in repo.yml and `git ls-remote` in probe-loop.sh) and a
     # shell variable, and
     # the stand-in release sets ERL_EPMD_PORT itself; host-health.sh sources the slot's env,
     # which host_health_script_test.exs proves.

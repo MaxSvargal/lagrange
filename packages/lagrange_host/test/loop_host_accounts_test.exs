@@ -40,6 +40,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
       gather_facts: false
       vars:
         lagrange_loop_accounts: #{JSON.encode!(Enum.map(accounts, &%{"name" => &1}))}
+        lagrange_loop_repos: []
       tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
