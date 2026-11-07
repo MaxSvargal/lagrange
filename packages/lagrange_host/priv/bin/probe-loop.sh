@@ -1,6 +1,6 @@
 #!/bin/sh
 # Read-only probe of one loop account (deployment/FR-251), sent over ssh by
-# `mix host.probe --loop` and run as that account through `sudo -u ACCOUNT -i`:
+# `mix host.probe --loop` and run as that account through `sudo -n lagrange-as ACCOUNT`:
 #   sh -c "$(cat probe-loop.sh)" probe ACCOUNT FLOOR DBPORT SPEC...
 # It prints one `ok|warn|fail ACCOUNT:ITEM DETAIL` row per item and changes nothing.
 # It reads the clone and the host profile under the account's home and nothing

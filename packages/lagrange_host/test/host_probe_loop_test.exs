@@ -33,8 +33,9 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
   @sudo """
   #!/bin/sh
+  [ "$1" = "-n" ] && [ "$2" = "/usr/local/bin/lagrange-as" ] || { echo "sudo: unexpected argv: $*" >&2; exit 64; }
   acct=$3
-  shift 4
+  shift 3
   [ -e "$STUB_DIR/testenv_$acct" ] && export LAGRANGE_TEST_DATABASE_URL=ecto://x
   exec env "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:$STUB_DIR/sys" "$@"
   """
@@ -280,6 +281,20 @@ defmodule LagrangeHost.HostProbeLoopTest do
       {_out, :ok} = probe(dir, root, [])
 
       assert Enum.any?(calls(dir), &(&1 =~ "dev1 docker buildx version"))
+    end
+  end
+
+  describe "LagrangeHost.LoopProbe.items/4" do
+    @tag subject: "LagrangeHost.LoopProbe.items/4/script-as-plain-argument"
+    test "the script reaches the account as a plain argument, with no login shell to expand it",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+
+      {out, :ok} = probe(dir, root, [])
+
+      refute out =~ "unexpected argv", out
+      refute out =~ "no row", out
+      assert out =~ ~r/^ok dev1:uv /m, out
     end
   end
 
