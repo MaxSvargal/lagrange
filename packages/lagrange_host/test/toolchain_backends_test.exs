@@ -21,7 +21,10 @@ defmodule LagrangeHost.ToolchainBackendsTest do
       case "$2" in
         npm:*) [ -d "$state/installs/node" ] || { echo "npm needs node, which is not installed" >&2; exit 1; } ;;
       esac
-      mkdir -p "$(dir "$2")" && echo "$2" >> "$state/log" ;;
+      case "$2" in node@*) names="node npm" ;; npm:*) names=openspec ;; *) names="${2%@*}" ;; esac
+      mkdir -p "$(dir "$2")/bin" && echo "$2" >> "$state/log"
+      for n in $names; do printf '#!/bin/sh\necho %s\n' "$2" > "$(dir "$2")/bin/$n"; chmod +x "$(dir "$2")/bin/$n"; done ;;
+    bin-paths) echo "$(dir "$2")/bin" ;;
     *) exit 64 ;;
   esac
   """
@@ -35,13 +38,14 @@ defmodule LagrangeHost.ToolchainBackendsTest do
     {bin, Path.join(dir, "state")}
   end
 
-  defp converge(dir, tools, extra \\ []) do
+  defp converge(dir, tools, opts \\ []) do
     {bin, state} = stub(dir)
 
     pins =
       Map.new(tools, fn tool ->
         {tool, if(String.starts_with?(tool, "npm:"), do: "1.11.0", else: "22.1.0")}
       end)
+      |> Map.merge(opts[:pins] || %{})
 
     File.write!(
       Path.join(dir, "play.yml"),
@@ -49,20 +53,23 @@ defmodule LagrangeHost.ToolchainBackendsTest do
         %{
           hosts: "localhost",
           gather_facts: false,
-          vars: %{
-            "lagrange_toolchain_tools" => tools,
-            "lagrange_toolchain_pins" => pins,
-            "lagrange_mise_data" => Path.join(dir, "data"),
-            "lagrange_mise_config" => Path.join(dir, "mise.toml")
-          },
-          tasks: [
-            %{
-              "ansible.builtin.include_role" => %{
-                "name" => "toolchain",
-                "tasks_from" => "install.yml"
+          vars:
+            Map.merge(
+              %{
+                "lagrange_toolchain_tools" => tools,
+                "lagrange_toolchain_pins" => pins,
+                "lagrange_mise_data" => Path.join(dir, "data"),
+                "lagrange_mise_config" => Path.join(dir, "mise.toml"),
+                "lagrange_toolchain_link_dir" => Path.join(dir, "links")
+              },
+              opts[:vars] || %{}
+            ),
+          tasks:
+            for from <- opts[:from] || ["install.yml"] do
+              %{
+                "ansible.builtin.include_role" => %{"name" => "toolchain", "tasks_from" => from}
               }
-            }
-          ]
+            end
         }
       ])
     )
@@ -70,7 +77,7 @@ defmodule LagrangeHost.ToolchainBackendsTest do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     LagrangeHost.LocalPlay.cmd(
-      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml) ++ extra,
+      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,
       env: [
@@ -114,6 +121,60 @@ defmodule LagrangeHost.ToolchainBackendsTest do
 
       assert status != 0
       assert out =~ "npm needs node", out
+    end
+  end
+
+  describe "deployment/FR-248/S1" do
+    @describetag scenario: "deployment/FR-248/S1"
+
+    @both ["install.yml", "links.yml"]
+    @tools ["node", "npm:@fission-ai/openspec", "age"]
+
+    defp linked(dir, name),
+      do: dir |> Path.join("links/#{name}") |> File.read_link()
+
+    test "every executable of every tool is linked, whatever the backend", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "links"))
+
+      {out, 0, _} = converge(dir, @tools, from: @both)
+
+      for name <- ~w(node npm openspec age) do
+        assert {:ok, target} = linked(dir, name), "no link for #{name}\n#{out}"
+        assert File.exists?(target)
+      end
+
+      assert {:ok, target} = linked(dir, "openspec")
+      assert target =~ "npm--fission-ai-openspec/1.11.0/bin/openspec"
+    end
+
+    test "a link to another version is replaced and a second converge changes nothing", %{
+      tmp_dir: dir
+    } do
+      File.mkdir_p!(Path.join(dir, "links"))
+      {_, 0, _} = converge(dir, @tools, from: @both)
+      {:ok, before} = linked(dir, "node")
+
+      {out, 0, _} = converge(dir, @tools, from: @both)
+      assert {:ok, ^before} = linked(dir, "node")
+      assert out =~ "changed=0", out
+
+      {out, 0, _} = converge(dir, @tools, from: @both, pins: %{"node" => "22.2.0"})
+      assert {:ok, bumped} = linked(dir, "node")
+      assert bumped =~ "node/22.2.0/bin/node", out
+    end
+
+    test "a regular file under an executable's name stops the converge, naming it", %{
+      tmp_dir: dir
+    } do
+      File.mkdir_p!(Path.join(dir, "links"))
+      File.write!(Path.join(dir, "links/age"), "#!/bin/sh\n")
+
+      {out, status, _} = converge(dir, @tools, from: @both)
+
+      assert status != 0
+      assert out =~ "regular file named", out
+      assert out =~ "age", out
+      assert File.read!(Path.join(dir, "links/age")) == "#!/bin/sh\n"
     end
   end
 

@@ -61,6 +61,10 @@
 - name: The pinned toolchain is installed
   ansible.builtin.import_tasks: install.yml
 
+- name: The executables of the pinned tools, on the PATH of a non-interactive command
+  ansible.builtin.import_tasks: links.yml
+  when: lagrange_toolchain_link | bool
+
 - name: Directories under the toolchain holding a file not owned by the toolchain owner, read once
   ansible.builtin.command:
     argv:

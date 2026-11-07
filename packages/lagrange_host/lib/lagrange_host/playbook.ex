@@ -55,7 +55,10 @@ defmodule LagrangeHost.Playbook do
     lagrange_mise_config: "/etc/lagrange-loop/mise.toml",
     lagrange_mise_keyring: "/etc/apt/keyrings/mise-archive-keyring.gpg",
     lagrange_mise_list: "/etc/apt/sources.list.d/mise.list",
-    lagrange_pin_file: "mise.toml"
+    lagrange_pin_file: "mise.toml",
+    lagrange_toolchain_link: true,
+    lagrange_toolchain_link_accounts:
+      "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
   ]
 
   @doc """
