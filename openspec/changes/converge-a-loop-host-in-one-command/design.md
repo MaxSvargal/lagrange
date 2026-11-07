@@ -22,7 +22,7 @@ What already exists and is reused, role by role:
 
 | Need | Existing piece | What this change adds |
 |---|---|---|
-| Base packages, unattended updates, journal | `base` (`lagrange_base_packages`, `inotify-tools` on `lane/host-inotify`) | `tmux` and `docker.io` on the loop play's list; masking turned off |
+| Base packages, unattended updates, journal | `base` (`lagrange_base_packages`, `inotify-tools` on `lane/host-inotify`) | `tmux` and `dbus-user-session` on the loop play's list; masking turned off |
 | mise and the pinned toolchain | `toolchain` (`tasks/host.yml`, `mise.yml`, `lagrange_toolchain_tools`, `lagrange_toolchain_pins`, the shared `MIX_HOME` hex and rebar) | pins read from `mise.toml`; links into `/usr/local/bin` |
 | sshd hardening | `access` (`00-<product>-hardening.conf`) | nothing |
 | PGDG source, pinned packages, held, cluster create, size, start, port read-back | `databases` (`packages.yml`, `cluster.yml`, `detect_version.yml`) | adoption by port, upgrade keeping the old cluster, account roles and loop databases |
@@ -254,23 +254,71 @@ server: a host variable would be a second database path, which the
 reference-environment change removes. This replaces the earlier D5a,
 which wrote a `SetEnv` drop-in and an `environment.d` file (SCR-001).
 
-What the host owes instead is a Docker engine each account can reach.
-`loop_host` installs `docker.io`, enables `docker.service`, and puts each
-loop account in the group `docker`. The group is root-equivalent, and the
-owner has decided that a loop account needs it; the row has no
-`docker:` key, since every account has it. A group change reaches a
-process only when it starts, so the read-back runs `sudo -u <account>
-docker info`, which reads the groups afresh, and the converge prints a
-notice when it just added an account, saying a running `systemd --user`
-manager and open sessions need a new login. `mix host.probe --loop`
-runs `docker info` as the account over SSH and reports `fail` with the
-group when the socket refuses, and `warn` when the account's SSH
-environment holds `LAGRANGE_TEST_DATABASE_URL`, which no gate reads.
+What the host owes instead is a Docker engine each account can reach
+without root. The group `docker` is root-equivalent, so the owner chose
+(2026-11-07, SCR-001) a rootless `dockerd` per loop account and no
+account in that group. `loop_host` therefore, per account:
+
+- installs the rootless packages once: `docker-ce`, `docker-ce-cli`,
+  `docker-ce-rootless-extras`, `containerd.io` from Docker's apt
+  repository, pinned in `services.env` and held as the PostgreSQL
+  packages are, with `uidmap` (already in `lagrange_base_packages`),
+  `dbus-user-session` and `slirp4netns` from Ubuntu. Which package
+  provides `dockerd-rootless-setuptool.sh` on 24.04 is read on the Lima
+  VM in task 3.5 before the source is fixed;
+- disables and stops the system `docker.service` and `docker.socket`,
+  since the package starts a rootful daemon whose socket is
+  `root:docker`;
+- keeps a subordinate uid range and gid range of at least 65536 ids
+  for the account in `/etc/subuid` and `/etc/subgid`. An existing range
+  is read and kept; a missing one is added with `usermod --add-subuids`
+  and `--add-subgids` above the highest end in either file and not below
+  `lagrange_subid_start`, so ranges never overlap;
+- runs `dockerd-rootless-setuptool.sh install` as the account, under its
+  user manager (`XDG_RUNTIME_DIR=/run/user/<uid>`; lingering is already
+  on, D6), and enables `docker.service` as a user unit. The setup tool
+  also writes a `rootless` Docker context, so a non-interactive `ssh
+  host docker ...` reaches the account's socket with no variable;
+- writes `docker_host: "unix:///run/user/<uid>/docker.sock"` into the
+  host profile (D6), for what the loop starts and what the probe reads.
+  `Lagrange.Loop.HostProfile` has a closed key list today, so task 4.4
+  adds the key and has the loop pass it as `DOCKER_HOST`; if
+  `coding-loop/FR-140` needs a changed block for that, task 4.4 writes
+  the SCR and stops, as task 3.3 does for `database`.
+
+Ubuntu 24.04's `apparmor_restrict_unprivileged_userns=1` restricts
+`rootlesskit` as it restricts bwrap. Task 3.5 reads whether the
+unconfined `rootlesskit` fails to create its namespace; if it does, it
+gets a profile of the kind D3a describes, rendered by `confinement` from
+a template beside `product-bwrap.j2`, attached to the package's
+`/usr/bin/rootlesskit` with `userns` and `flags=(unconfined)`, one file
+per binary. The sysctl stays 1.
+
+The read-back runs `docker info --format '{{.SecurityOptions}}'` as the
+account with the profile's `docker_host` and asserts `name=rootless`.
+`mix host.probe --loop` runs the same over SSH and reports `fail` with
+`rootless` or with the user unit when the socket refuses, and `warn` when
+the account's SSH environment holds `LAGRANGE_TEST_DATABASE_URL`, which
+no gate reads.
+
+Rootless changes what the kit's containers see, so task 3.6 starts
+`lagrange-test-pg` and `lagrange-test-garage` through the kit as an
+account and checks what the kit relies on: the tuned flags
+(`fsync=off` and the other `-c` settings the kit passes), the tmpfs on
+`/var/lib/postgresql` and `--shm-size`, the `-p 127.0.0.1:<picked
+port>:5432` binding that `published_port/1` reads back (rootlesskit's
+port driver forwards loopback binds), and the sizing the kit derives from
+`docker info`, whose memory is the host's, not a cgroup's, unless the
+user manager has the memory controller delegated. A flag that rootless
+refuses is not weakened here; it becomes a change to the kit under
+`testing/FR-1107`'s owner.
 
 The account's database role is as D5 gives it and no more; no test
 database, role or cluster exists on the host.
 
-Rejected: exporting the URL and having the kit ignore it under
+Rejected: the group `docker` (root-equivalent; the owner's decision),
+rootful Docker with a socket proxy (a second daemon to keep), and
+exporting the URL and having the kit ignore it under
 `GATEHOUSE_HERMETIC=1` (a variable every lane ignores and a bare `mix
 test` obeys), and leaving the group to a person (`usermod` by hand on
 every account). Left to `run-every-gate-in-one-reference-environment`:
@@ -364,8 +412,8 @@ the printed path; `tmux` stays installed for people's own sessions.
   Elixir before Ansible runs; `deployment/FR-251/S2` asserts the probe's
   only agent CLI command.
 - Tools before a gate: `testing/FR-1106/S1` and `S3`.
-- Docker and no test URL: `deployment/FR-252/S1` runs `docker info` as an
-  account over SSH, `S2` finds no variable naming a test server, and
+- Rootless Docker and no test URL: `deployment/FR-252/S1` runs `docker
+  info` as an account over SSH and asserts `rootless`, `S2` finds no variable naming a test server, and
   `deployment/FR-251/S5` names a refused socket before a gate spends its
   minutes.
 - Namespaces for bwrap: `deployment/FR-247/S1` runs bwrap as each
@@ -383,7 +431,8 @@ name the existing paths. A `--check` converge first shows what would
 change: the `/usr/local/bin` links, the account databases if their
 names differ, the profiles, the removal of the hand-made
 `/etc/apparmor.d/bwrap` (the platform's `lagrange-loop-bwrap` replaces
-it), the `docker` group, the `safe.directory` lines and lingering. The
+it), the stopped system `docker.service`, the rootless engine of each
+account, the `safe.directory` lines and lingering. The
 hand-made `~/.profile.loop` of each account draws a notice, not a
 change.
 Hand installs under `/usr/local/bin` that are regular files are refused
@@ -403,11 +452,20 @@ kept old cluster and named in the notice.
 - `pg_upgradecluster -m upgrade` needs space for a full copy. The task
   reads the cluster's size and the free space on its filesystem first
   and refuses, naming both, when the copy would not fit.
-- The `docker` group is root-equivalent on a machine whose accounts also
-  run agents. The owner's rule (test services only from the kit's
-  containers) requires it; the probe names an account that lacks it, and
-  a later rootless-Docker change can replace it without touching the
-  scenarios, which grade `docker info` and not the group.
+- Rootless Docker is not the engine the kit's author may have tried.
+  Its port driver, its `slirp4netns` or `pasta` networking, its
+  unprivileged `sysctl` and the missing cgroup memory limit can each
+  refuse a flag the kit passes. Task 3.6 starts both containers as an
+  account before anything depends on them, and a refused flag becomes
+  a change to the kit, never a weaker flag here.
+- A rootless engine needs a running user manager. Lingering (D6) keeps
+  it across logout; the probe's `rootless` row names the user unit when
+  the socket refuses, and a reboot with a failing `docker.service` user
+  unit shows there first.
+- Docker's apt repository is a new source of packages on the host. The
+  pin and hold in `services.env` and the repository's key, fetched once
+  and checked against a recorded fingerprint, are the same discipline as
+  PostgreSQL's; the converge never installs an unpinned engine.
 - A published container port bypasses `ufw`. The loop play leaves the
   firewall alone, and where the kit binds its ports is
   `testing/FR-1107`'s.

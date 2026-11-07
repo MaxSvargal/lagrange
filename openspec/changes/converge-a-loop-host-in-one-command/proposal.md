@@ -33,7 +33,9 @@ read-back role:
   host's accounts reach a test database. The answer is not a URL: tests
   take their services from the test kit's containers
   (`run-every-gate-in-one-reference-environment`, `testing/FR-1107`), so
-  the host owes only a Docker engine each account can reach (SCR-001).
+  the host owes only a Docker engine each account can reach without root
+  (SCR-001): a rootless one per account, not the group `docker`, which
+  is root-equivalent.
 
 `lagrange_host` already converges production hosts with idempotent,
 read-back Ansible roles (`base`, `toolchain`, `access`, `databases`,
@@ -62,8 +64,10 @@ not a fourth script.
   started at boot. Each account gets its own role and loop database
   over peer authentication on the local socket, so no password exists.
 - **Each account runs the test kit's containers, and the host names no
-  test server** (`deployment/FR-252`). The converge installs `docker.io`
-  and puts every loop account in the group `docker`; it exports no
+  test server** (`deployment/FR-252`). The converge gives every loop
+  account its own rootless Docker engine (packages, subordinate id
+  ranges, a user unit with lingering, `docker_host` in the host profile)
+  and puts no account in the group `docker`; it exports no
   `LAGRANGE_TEST_DATABASE_URL` and creates no test database, role or
   cluster. Test services come only from `lagrange-test-pg` and
   `lagrange-test-garage`.
@@ -81,7 +85,7 @@ not a fourth script.
   setup` run when its inputs changed.
 - **`mix host.probe --loop` names what a run would miss**
   (`deployment/FR-251`): each tool against its pin, the inotify limit,
-  `bwrap`, the database, Docker for the account, the mirror and
+  `bwrap`, the database, rootless Docker for the account, the mirror and
   the checkout per account, and whether the
   agent CLI is present and signed in, read from `claude auth status
   --json` alone. It installs nothing and reads no credential.
@@ -124,9 +128,11 @@ None.
   already runs. The `loop` play leaves `ufw` and the desktop services
   alone; a loop host's firewall is a later change once `firewall` can
   render a host with no tenant rows.
-- Rootless Docker or any engine other than Ubuntu's `docker.io`. The
-  group `docker` is root-equivalent; the owner decided each loop account
-  needs it (SCR-001), and a later change may replace it.
+- Any Docker setup that puts an account in the group `docker`, or runs
+  one rootful daemon for all accounts. The group is root-equivalent; the
+  owner chose a rootless engine per account (SCR-001, 2026-11-07).
+- Changing the test kit. If rootless refuses a flag the kit passes,
+  task 3.6 writes an SCR on `testing/FR-1107` and stops.
 - Creating the accounts, as `bootstrap.sh` did. `deployment/FR-238` does.
 - A product's own per-account environment, such as RESHER's
   `~/.resher_env`, and each account's git identity.
@@ -160,7 +166,12 @@ None.
 - `packages/gatehouse`: `Gatehouse.Step` gains `tools:`, and the gate
   runner checks them before the first step.
 - `packages/lagrange_loop`: `mix lagrange.loop run --detach` runs the
-  dry run first and reports a running line.
+  dry run first and reports a running line; `HostProfile` gains
+  `docker_host`, passed to loop processes as `DOCKER_HOST` (task 4.4;
+  an SCR on `coding-loop/FR-140` if that block must change).
+- The `loop` play adds Docker's apt repository and its pinned rootless
+  packages, one user unit per account, and a `confinement` profile for
+  `rootlesskit` if task 3.6 shows 24.04 restricts it.
 - `mise.toml`: two pins. `ops/lib/gates.ex`: `tools:` on the steps that
   run `uvx` and `openspec`.
 - The scratchpad scripts are retired once the acceptance host converges.

@@ -111,33 +111,44 @@ password, and a database `lagrange_loop_<account>` it owns.
 - **WHEN** the loop play converges
 - **THEN** no cluster is created, upgraded, started or stopped, `lagrange_loop_dev1` and `lagrange_loop_dev2` exist on `18/main`, and the notice names `17/main`
 
-### Requirement: `deployment/FR-252` - each loop account runs the test kit's containers, and the host names no test server
+### Requirement: `deployment/FR-252` - each loop account runs its own rootless Docker for the test kit's containers, and the host names no test server
 
 Test services come only from the test kit's containers
-(`testing/FR-1107`). The `loop` play SHALL therefore install the
-`docker.io` package, enable and start `docker.service`, and put every
-loop account in the group `docker`, reading back as each account through
-`sudo -u <account>` that `docker info` answers. It SHALL export no
-`LAGRANGE_TEST_DATABASE_URL` and no other variable that names a test
-database, object store or server, to SSH sessions, to a `systemd --user`
-manager or in any file it writes, and SHALL create no test database, test
-role or test cluster. The account's database role keeps only the rights
+(`testing/FR-1107`), and the group `docker` is root-equivalent. The
+`loop` play SHALL therefore give every loop account its own rootless
+`dockerd`, and SHALL put no account in the group `docker`. For each
+account it SHALL install the engine's rootless packages, keep a
+subordinate uid range and a subordinate gid range of at least 65536 ids
+in `/etc/subuid` and `/etc/subgid` that overlaps no other account's,
+install and enable the account's `docker.service` as a `systemd --user`
+unit with lingering on, and write `docker_host:
+"unix:///run/user/<uid>/docker.sock"` into the account's host profile
+(`deployment/FR-250`). It SHALL disable and stop the system
+`docker.service` and `docker.socket`, and SHALL read back as each
+account that `docker info` answers and reports `rootless` among its
+security options. It SHALL export no `LAGRANGE_TEST_DATABASE_URL` and no
+other variable that names a test database, object store or server, to SSH
+sessions, to a `systemd --user` manager or in any file it writes, and
+SHALL create no test database, test role or test cluster. The test kit's
+containers `lagrange-test-pg` and `lagrange-test-garage` SHALL start and
+answer under each account's rootless `dockerd` with the kit's own
+arguments, unweakened. The account's database role keeps only the rights
 of `deployment/FR-249`.
 
-#### Scenario: an account starts the kit's containers over SSH {#deployment/FR-252/S1}
+#### Scenario: an account has its own rootless dockerd {#deployment/FR-252/S1}
 - **GIVEN** the converged host of `deployment/FR-247/S1`
-- **WHEN** `ssh dev2@host 'id -nG; docker info --format {{.ServerVersion}}'` runs
-- **THEN** it exits 0, the groups include `docker`, a server version prints, and no `sudo` or password prompt appears
+- **WHEN** `ssh dev2@host 'id -nG; docker info --format "{{.SecurityOptions}}"'` runs, `dev2`'s host profile is read, and the loop play converges again
+- **THEN** it exits 0 with no `sudo` or password prompt, the groups do not include `docker`, the security options include `name=rootless`, the profile names `docker_host` as `unix:///run/user/<uid of dev2>/docker.sock`, `/etc/subuid` and `/etc/subgid` hold a range of at least 65536 for `dev1` and for `dev2` that do not overlap, and the second run reports `changed=0`
 
-#### Scenario: the host exports no test database {#deployment/FR-252/S2}
+#### Scenario: the kit's containers run under rootless {#deployment/FR-252/S2}
 - **GIVEN** the converged host of `deployment/FR-247/S1`
-- **WHEN** `ssh dev1@host 'printenv LAGRANGE_TEST_DATABASE_URL'` runs and `sshd -T -C user=dev1,host=probe,addr=127.0.0.1` is read
-- **THEN** the first prints nothing and exits 1, the second holds no `setenv` line naming a database, and no file under `/etc/ssh/sshd_config.d` or `~/.config/environment.d` names `LAGRANGE_TEST_DATABASE_URL`
+- **WHEN** `dev2` starts `lagrange-test-pg` through the test kit and `lagrange-test-garage` through `LagrangeTestKit.ObjectStore`, then reads each
+- **THEN** `SHOW fsync` is `off` and `SHOW shared_buffers` is `256MB`, `/var/lib/postgresql` in the container is a tmpfs, each published port is bound to `127.0.0.1` on a port Docker picked, `pg_isready` answers on the published port, and the object store answers on its published port
 
-#### Scenario: an account outside the group is put in it {#deployment/FR-252/S3}
-- **GIVEN** a host where the group `docker` exists and `dev2` is not in it
-- **WHEN** the loop play converges, then converges again
-- **THEN** `sudo -u dev2 docker info` exits 0 after the first run, and the second run reports `changed=0`
+#### Scenario: no root-equivalent path and no named test server {#deployment/FR-252/S3}
+- **GIVEN** the converged host of `deployment/FR-247/S1`
+- **WHEN** `getent group docker`, `systemctl is-enabled docker.socket docker.service`, `ssh dev1@host 'printenv LAGRANGE_TEST_DATABASE_URL'` and `sshd -T -C user=dev1,host=probe,addr=127.0.0.1` run
+- **THEN** no loop account is a member of `docker` (the group may be absent or empty), neither unit is enabled or active, `printenv` prints nothing and exits 1, `sshd -T` holds no `setenv` line naming a database, and no file under `/etc/ssh/sshd_config.d` or `~/.config/environment.d` names `LAGRANGE_TEST_DATABASE_URL`
 
 ### Requirement: `deployment/FR-250` - each loop account works from one shared mirror
 
@@ -154,7 +165,8 @@ absent, and SHALL never reset, clean or check out an existing clone; an
 existing clone whose `origin` is not the mirror SHALL keep its `origin`
 and draw a warning naming both URLs. The play SHALL write the account's
 host profile (`coding-loop/FR-140`) from its row, with `database`
-naming the account's loop database, and SHALL run `mix deps.get` and
+naming the account's loop database and `docker_host` naming the
+account's rootless socket (`deployment/FR-252`), and SHALL run `mix deps.get` and
 `mix lagrange.loop setup` as the account only when the clone's
 `mix.lock` or the profile changed since the last successful setup. A
 file `~/.profile.loop` left by the hand setup SHALL draw a notice naming
@@ -189,8 +201,9 @@ each loop account over SSH and changing nothing, each executable of
 `PATH` and `fs.inotify.max_user_watches` against the floor the
 `confinement` role sets, `bwrap --unshare-user --ro-bind / / /bin/true`
 exiting 0, the account's loop database answering, a fetch from each
-mirror, each clone and its last setup, `docker info` answering for the
-account (`deployment/FR-252`), no `LAGRANGE_TEST_DATABASE_URL` in its
+mirror, each clone and its last setup, `docker info`, run with the
+`docker_host` of the account's host profile, answering and reporting
+`rootless` (`deployment/FR-252`), no `LAGRANGE_TEST_DATABASE_URL` in its
 SSH environment (a `warn` when one is set, since no gate reads it), and
 the agent CLI: present, and signed in as `claude auth status --json`
 reports in `loggedIn`. It SHALL run no other
@@ -221,7 +234,7 @@ signed-out CLI), and SHALL exit non-zero when any row fails.
 - **WHEN** `mix host.probe --loop` runs
 - **THEN** it prints `fail` naming 8192 and 524288, then `fail` naming `dev2`, `bwrap` and `kernel.apparmor_restrict_unprivileged_userns`, each followed by `next: mix host.converge --host NAME`, and exits non-zero
 
-#### Scenario: Docker an account cannot reach, and a test server named by the host {#deployment/FR-251/S5}
-- **GIVEN** a stubbed remote where `dev2`'s `docker info` fails with `permission denied` on the socket, and `dev1`'s SSH environment holds `LAGRANGE_TEST_DATABASE_URL`
+#### Scenario: Docker an account cannot reach, one that is not rootless, and a test server named by the host {#deployment/FR-251/S5}
+- **GIVEN** a stubbed remote where `dev2`'s `docker info` fails with `Cannot connect to the Docker daemon` at its rootless socket, and `dev1`'s `docker info` answers without `rootless` among its security options and its SSH environment holds `LAGRANGE_TEST_DATABASE_URL`
 - **WHEN** `mix host.probe --loop` runs
-- **THEN** it prints `fail` naming `dev2` and the group `docker`, then `next: mix host.converge --host NAME`, prints `warn` naming `dev1` and the variable, and exits non-zero
+- **THEN** it prints `fail` naming `dev2` and its user unit `docker.service`, `fail` naming `dev1` and `rootless`, each followed by `next: mix host.converge --host NAME`, prints `warn` naming `dev1` and the variable, and exits non-zero
