@@ -138,7 +138,7 @@ of `deployment/FR-249`.
 #### Scenario: an account has its own rootless dockerd {#deployment/FR-252/S1}
 - **GIVEN** the converged host of `deployment/FR-247/S1`
 - **WHEN** `ssh dev2@host 'id -nG; docker info --format "{{.SecurityOptions}}"'` runs, `dev2`'s host profile is read, and the loop play converges again
-- **THEN** it exits 0 with no `sudo` or password prompt, the groups do not include `docker`, the security options include `name=rootless`, the profile names `docker_host` as `unix:///run/user/<uid of dev2>/docker.sock`, `/etc/subuid` and `/etc/subgid` hold a range of at least 65536 for `dev1` and for `dev2` that do not overlap, and the second run reports `changed=0`
+- **THEN** it exits 0 with no `sudo` or password prompt, the groups do not include `docker` even when the account was in it before the converge, the security options include `name=rootless`, the profile names `docker_host` as `unix:///run/user/<uid of dev2>/docker.sock`, `/etc/subuid` and `/etc/subgid` hold a range of at least 65536 for `dev1` and for `dev2` that do not overlap, and the second run reports `changed=0`
 
 #### Scenario: the kit's containers run under rootless {#deployment/FR-252/S2}
 - **GIVEN** the converged host of `deployment/FR-247/S1`

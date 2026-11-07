@@ -143,4 +143,15 @@ defmodule LagrangeHost.LoopHostToolsTest do
       assert Enum.any?(readback, &(inspect(&1) =~ "buildx"))
     end
   end
+
+  describe "deployment/FR-252 group docker" do
+    test "each loop account is removed from the group docker before its engine is set up" do
+      tasks = yaml!("loop_host/tasks/docker.yml")
+      index = fn needle -> Enum.find_index(tasks, &(inspect(&1) =~ needle)) end
+
+      assert removal = index.("gpasswd -d")
+      assert removal < index.("docker_account.yml")
+      assert Enum.at(tasks, removal)["changed_when"] == true
+    end
+  end
 end

@@ -95,6 +95,20 @@
     - lagrange_kernel_apply | default(true) | bool
   changed_when: true
 
+- name: Who is in the group docker, before the engines
+  ansible.builtin.command: getent group docker
+  register: lagrange_docker_members
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: No loop account stays in the group docker
+  ansible.builtin.command: gpasswd -d {{ item }} docker
+  loop: >-
+    {{ (lagrange_docker_members.stdout.split(':')[3] | default('')).split(',')
+       | intersect(lagrange_loop_accounts | map(attribute='name') | list) }}
+  changed_when: true
+
 - name: Each account's engine
   ansible.builtin.include_tasks: docker_account.yml
   when: lagrange_kernel_apply | default(true) | bool
@@ -119,3 +133,4 @@
       {{ (lagrange_docker_group.stdout.split(':')[3] | default('')).split(',') | intersect(lagrange_loop_accounts | map(attribute='name') | list) | join(', ') }}
       is in the group docker, which is root on this host; remove it with `gpasswd -d ACCOUNT docker`
     quiet: true
+  when: not ansible_check_mode

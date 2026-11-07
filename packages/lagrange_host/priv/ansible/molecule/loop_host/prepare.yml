@@ -16,6 +16,18 @@
         create_home: true
       loop: [dev1, dev2]
 
+    - name: The group docker, with both accounts in it
+      ansible.builtin.group:
+        name: docker
+        state: present
+
+    - name: Both accounts join the group docker
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+      loop: [dev1, dev2]
+
     - name: The hand-made profile that attaches bwrap, which the converge must replace
       ansible.builtin.copy:
         dest: /etc/apparmor.d/bwrap
