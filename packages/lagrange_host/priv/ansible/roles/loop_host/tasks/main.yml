@@ -1,0 +1,7 @@
+- name: The declaration holds at least one loop account
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_accounts is defined
+      - lagrange_loop_accounts | length > 0
+    fail_msg: lagrange_loop_accounts lists no account; a loop host with no account has no loop to run
+    quiet: true

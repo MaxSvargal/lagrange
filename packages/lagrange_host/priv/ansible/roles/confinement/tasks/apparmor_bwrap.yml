@@ -1,4 +1,4 @@
-- name: Create a user namespace with bwrap as each account
+- name: Create a user namespace with bwrap as the serving account
   ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} bwrap --unshare-user --ro-bind / / /bin/true
   register: lagrange_bwrap_userns
   loop: "{{ lagrange_bwrap_accounts }}"
@@ -6,7 +6,7 @@
   failed_when: false
   check_mode: false
 
-- name: Read-back, bwrap creates a user namespace as each account
+- name: Read-back, bwrap creates a user namespace as the serve account
   ansible.builtin.assert:
     that: item.rc == 0
     fail_msg: >-
@@ -19,7 +19,7 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: The netns-first launch composes as each account
+- name: The netns-first launch composes as the serving account
   ansible.builtin.command: >-
     /usr/local/bin/lagrange-as -n {{ item }} unshare --user --map-root-user --net -- bwrap --dev-bind / / -- /bin/true
   register: lagrange_netns_launch
@@ -28,7 +28,7 @@
   failed_when: false
   check_mode: false
 
-- name: Read-back, unshare then bwrap composes as each account
+- name: Read-back, unshare then bwrap composes as the serve account
   ansible.builtin.assert:
     that: item.rc == 0
     fail_msg: >-

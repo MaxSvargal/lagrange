@@ -1,0 +1,3 @@
+# The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
+lagrange_loop_group: loopers
+lagrange_loop_repos: []

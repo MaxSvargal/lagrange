@@ -8,6 +8,9 @@ defmodule LagrangeHost do
 
   * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
     machine and its tenants and has no release (`deployment/FR-227`).
+  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
+    its inventory lists it under the `loop` group, and `lagrange_loop_accounts` and
+    `lagrange_loop_repos` hold its rows (`deployment/FR-247`).
   * `release` -- the Mix release name, required of a product and refused of a host.
   * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
@@ -38,7 +41,7 @@ defmodule LagrangeHost do
   }
 
   @type config :: %{
-          kind: :product | :host,
+          kind: :product | :host | :loop_host,
           release: String.t() | nil,
           inventory: String.t(),
           playbook: String.t(),
@@ -65,6 +68,11 @@ defmodule LagrangeHost do
     {data, _binding} = Code.eval_file(path)
     config = Map.merge(@defaults, Map.new(data))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+
+    with %{kind: :loop_host} <- config,
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         do: raise(ArgumentError, message)
+
     config
   end
 
@@ -94,8 +102,22 @@ defmodule LagrangeHost do
   defp declared!(%{kind: :host}, path, _plays),
     do: raise(ArgumentError, "#{path} declares a host, which has no `release`; remove it")
 
+  defp declared!(%{kind: :loop_host, release: nil}, _path, plays),
+    do: with({:error, message} <- plays, do: raise(ArgumentError, message))
+
+  defp declared!(%{kind: :loop_host}, path, _plays),
+    do:
+      raise(
+        ArgumentError,
+        "#{path} declares a loop host, and a loop host has no `release`; remove it"
+      )
+
   defp declared!(%{kind: kind}, path, _plays),
-    do: raise(ArgumentError, "#{path} sets kind #{inspect(kind)}; a kind is :product or :host")
+    do:
+      raise(
+        ArgumentError,
+        "#{path} sets kind #{inspect(kind)}; a kind is :product, :host or :loop_host"
+      )
 
   @doc false
   @spec deploy_script(config(), Path.t()) :: {Path.t(), [{String.t(), String.t()}]}
