@@ -24,6 +24,14 @@
         state: absent
       notify: Reload ssh
 
+    - name: The cloud-init drop-in directory
+      ansible.builtin.file:
+        path: /etc/cloud/cloud.cfg.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Keep cloud-init from re-enabling password logins
       ansible.builtin.copy:
         src: 99-product-no-pwauth.cfg
