@@ -31,3 +31,12 @@ SCR-001 asks for the `015-FR-011` text to follow, since it still says `sh -c "A 
 - `packages/vendor/muontrap/c_src/muontrap.c`: the only caller in the repository is `lagrange_model_access`'s delegated launch. `lagrange_hosting` declares the dependency and calls nothing in it.
 - `packages/lagrange_model_access`: the cancellation, confinement, termination and wrapper signal tests and the `:cancellation` note.
 - `ops/seams.exs`: permits the `polls` hits in the cancellation and confinement tests, which wait for OS processes to leave the process table, where no BEAM event exists.
+
+## Consumers
+
+- `packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex`:
+  every delegated CLI run the loops start. Cost: one more `setpgid` and a
+  group signal per cancellation. Escape hatch: a run that must outlive
+  cancellation calls `setsid`, the limit the tests record.
+- RESHER, axonn and Reelsberry through the loop: none; they see only that
+  a cancelled run leaves no process behind.
