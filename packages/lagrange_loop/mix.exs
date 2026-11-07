@@ -53,6 +53,7 @@ defmodule LagrangeLoop.MixProject do
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
+      {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:yaml_elixir, "~> 2.11"},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:boundary, "~> 0.10", runtime: false},

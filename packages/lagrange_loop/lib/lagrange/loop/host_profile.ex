@@ -270,19 +270,10 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   @doc """
-  The OS environment the loop reads its profile, home and `PATH` from:
-  under test, the variables the test declared over the node's.
+  The OS environment the loop reads its profile, home and `PATH` from: the
+  platform's reader, so under test the variables the test declared over the
+  node's.
   """
   @spec os_env() :: %{String.t() => String.t()}
-  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Env) do
-    def os_env do
-      LagrangeTestKit.Env.overrides()
-      |> Enum.reduce(System.get_env(), fn
-        {name, value}, env when is_binary(value) -> Map.put(env, name, value)
-        {name, _unset}, env -> Map.delete(env, name)
-      end)
-    end
-  else
-    def os_env, do: System.get_env()
-  end
+  def os_env, do: Lagrange.Env.all()
 end
