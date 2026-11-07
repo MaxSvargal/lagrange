@@ -233,7 +233,8 @@ defmodule Gatehouse.SourceRules do
       not match?({_, 0}, git(dir, ~w(check-ignore -q .)))
   end
 
-  defp git(dir, args), do: System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+  defp git(dir, args),
+    do: System.cmd("git", args, cd: dir, stderr_to_stdout: true, env: [{"LC_ALL", "C"}])
 
   @doc """
   The files git lists under `root`, tracked or untracked but not ignored,

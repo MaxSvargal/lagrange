@@ -7,6 +7,12 @@ defmodule Ops.GroupKillGateTest do
   reaches a `kill` binary with a group target, names the binary by path,
   or runs `kill` through `:os.cmd`.
 
+  Only files git lists are read: tracked, or new and not ignored. A tree
+  that an install drops into the checkout (the Ansible collections under
+  `packages/lagrange_host/priv/ansible/.collections`) is gitignored and is
+  not ours to police; walking the disk read it and failed the suite on the
+  server only.
+
   The same holds outside Elixir: Ansible YAML, Jinja templates, systemd
   units and shell scripts. A `kill` there may signal a literal positive
   pid, `$MAINPID`, a shell variable that an earlier `[ "$v" -gt 0 ]` proved
@@ -30,14 +36,18 @@ defmodule Ops.GroupKillGateTest do
   @by_path ~r{"/(usr/)?bin/kill"}
   @os_cmd ~r/:os\.cmd\(\s*(~c)?['"]\s*kill\b/
 
-  defp sources do
-    for pattern <- [
-          "packages/*/{lib,test,test_kit,priv}/**/*.{ex,exs}",
-          "ops/*.exs",
-          "ops/{lib,test}/**/*.{ex,exs}"
-        ],
-        path <- Path.wildcard(Path.join(@root, pattern)),
-        rel = Path.relative_to(path, @root),
+  @source_patterns [
+    "packages/*/{lib,test,test_kit,priv}/**/*.{ex,exs}",
+    "ops/*.exs",
+    "ops/{lib,test}/**/*.{ex,exs}"
+  ]
+
+  # The files git lists under `root`, never a walk of the disk: `git ls-files`
+  # with the C locale skips what `.gitignore` keeps out of the checkout.
+  defp listed(root, globs), do: Gatehouse.SourceRules.listed(root, globs, excluded: true)
+
+  defp sources(root \\ @root) do
+    for rel <- listed(root, @source_patterns),
         rel != @helper,
         rel != "ops/test/gates/group_kill_test.exs",
         do: rel
@@ -92,23 +102,17 @@ defmodule Ops.GroupKillGateTest do
   ]
   @skipped_dirs ["/static/", "/node_modules/", "/deps/", "/_build/", "/tmp/"]
 
-  defp script_sources do
-    listed =
-      for pattern <- @script_patterns,
-          path <- Path.wildcard(Path.join(@root, pattern), match_dot: true),
-          do: path
+  defp script_sources(root \\ @root) do
+    named = listed(root, @script_patterns)
 
     # An executable with no extension and a shell shebang, under a priv tree.
     shebang =
-      for path <- Path.wildcard(Path.join(@root, "packages/*/priv/**/*")),
-          Path.extname(path) == "",
-          File.regular?(path),
-          shell_shebang?(path),
-          do: path
+      for rel <- listed(root, "packages/*/priv/**"),
+          Path.extname(rel) == "",
+          shell_shebang?(Path.join(root, rel)),
+          do: rel
 
-    for path <- Enum.uniq(listed ++ shebang),
-        File.regular?(path),
-        rel = Path.relative_to(path, @root),
+    for rel <- Enum.uniq(named ++ shebang),
         not String.contains?("/" <> rel, @skipped_dirs),
         do: rel
   end
@@ -383,6 +387,64 @@ defmodule Ops.GroupKillGateTest do
     assert offenders == [],
            "signal one literal positive pid, $MAINPID or a variable tested with [ \"$v\" -gt 0 ]:\n" <>
              Enum.join(offenders, "\n")
+  end
+
+  @tag :tmp_dir
+  test "a file git ignores or has not seen is not scanned, a tracked one is", %{tmp_dir: dir} do
+    bad = "kill $(cat x)\n"
+    ex_bad = ~s|System.cmd("kill", ["-TERM", "--", group])\n|
+
+    tracked = %{
+      "packages/p/priv/ansible/roles/r/tasks/main.yml" =>
+        "- name: a\n  ansible.builtin.shell: #{bad}",
+      "packages/p/priv/run.sh" => bad,
+      "packages/p/priv/bin/stop" => "#!/bin/sh\n#{bad}",
+      "packages/p/lib/p.ex" => ex_bad
+    }
+
+    # The shape of the server failure: an install drops a third-party tree
+    # that `.gitignore` keeps out of the checkout.
+    ignored = %{
+      "packages/p/priv/ansible/.collections/ansible_collections/c/g/tests/run.sh" => bad,
+      "packages/p/priv/ansible/.collections/ansible_collections/c/g/plugins/x.ex" => ex_bad,
+      "packages/p/lib/gen.ex" => ex_bad
+    }
+
+    File.write!(
+      Path.join(dir, ".gitignore"),
+      "/packages/p/priv/ansible/.collections*/\n/packages/p/lib/gen.ex\n"
+    )
+
+    for {rel, text} <- Map.merge(tracked, ignored) do
+      path = Path.join(dir, rel)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, text)
+    end
+
+    File.chmod!(Path.join(dir, "packages/p/priv/bin/stop"), 0o755)
+
+    git = fn args -> {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
+    git.(~w(init -q))
+    git.(["add", "-f", "--"] ++ Map.keys(tracked))
+
+    scripts = script_sources(dir)
+    elixir = sources(dir)
+
+    assert Enum.sort(scripts) ==
+             Enum.sort(~w(
+               packages/p/priv/ansible/roles/r/tasks/main.yml
+               packages/p/priv/bin/stop
+               packages/p/priv/run.sh
+             ))
+
+    assert elixir == ["packages/p/lib/p.ex"]
+
+    # And what is listed is refused: the guard still bites on a tracked file.
+    assert Enum.all?(scripts, fn rel ->
+             findings(File.read!(Path.join(dir, rel)), kind(rel)) != []
+           end)
+
+    assert offends?(File.read!(Path.join(dir, "packages/p/lib/p.ex")))
   end
 
   test "the scan reaches the Ansible roles, the unit templates and the scenario scripts" do
