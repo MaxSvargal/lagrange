@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-07
-status: draft
+status: approved
 level: process
 depends_on: [budget-the-ratchets-with-headroom, hand-back-a-lane-after-a-trial-merge, give-each-loop-role-a-versioned-skill]
 blast_radius: coupled
