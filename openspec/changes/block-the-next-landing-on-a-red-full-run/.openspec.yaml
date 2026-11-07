@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-07
-status: draft
+status: approved
 level: process
 depends_on: [speed-up-the-dev-loop, report-what-the-canary-and-molecule-keys-miss, land-every-lane-through-one-queue, run-the-loop-the-same-on-every-host]
 blast_radius: coupled
