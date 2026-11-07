@@ -14,6 +14,11 @@ Shop.Basket
 Shop.Orders
 docs/agents/new-topic.md
 packages/lagrange_engine/lib/lagrange/engine/x.ex
+docs/agents/a.md
+packages/x/usage-rules.md
+Shop.SalesOrders
+openspec/specs/sales-orders/contract.md
+openspec/specs/sales/contract.md
 
 # Planned: arrives with register-billing-as-an-extension.
 
@@ -67,7 +72,6 @@ Axonn.Design.Reference
 Axonn.Design.Variant
 Axonn.Hosting
 Axonn.Hosting.Project
-Axonn.OpenspecCheck.Consumers.check/1
 Axonn.Release
 Axonn.Repo
 Axonn.Sandbox
