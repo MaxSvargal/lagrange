@@ -36,10 +36,10 @@ Every new key goes into `Lagrange.Loop.Config`'s `@defaults` and
 `validate/1`, the section `.gatehouse.exs` already carries under
 `extensions: [Lagrange.Loop.Config]`. The loop reads it from the base, so
 every host sees the same values (`coding-loop/FR-140`). Each default is
-today's behaviour: `gate_commands` is `%{}`, `mutation_command` is
+today's behaviour, except `wait_on` (D6): `gate_commands` is `%{}`, `mutation_command` is
 `"mix gatehouse.mutate"`, `landing` is `:merge`, `remote` is `"origin"`,
 `prepare` is the three commands of `Worktree.prepare/1`, `wait_on` is
-`[markers: ["operator"], prefixes: []]`, `text` is
+`[markers: ["operator", "person"], prefixes: []]`, `text` is
 `[language: nil, dashes: :any]`. The scenarios named in the proposal's
 Consumers check them against the loop's existing tests, which stay
 unedited.
@@ -175,12 +175,15 @@ is the parser's own definition. The caller passes
 `config[:wait_on]`; `Tasks.open/2` takes it as an argument with the
 default list, so the existing calls compile and behave as before.
 
-Finding recorded for the owner (Open Questions): `{person: ...}` is the
-marker `verification/FR-1118` introduced when it retired `{operator:}`,
-but the picker still skips only `operator`. A task waiting on a person
-file is started by the loop today. `wait_on: [markers: ["operator",
-"person"]]` fixes it for a product; whether the default changes is not
-decided here, because it changes Lagrange's own loop.
+Decided by the owner on 2026-11-07: the default of `wait_on` is
+`[markers: ["operator", "person"], prefixes: []]`. `{person: ...}` is
+the marker `verification/FR-1118` introduced when it retired
+`{operator:}`, but the picker skipped only `operator`, so a task waiting
+on a person file was started by the loop. The default now skips both, so
+Lagrange's own loop stops starting such tasks. This is the one default
+that is not today's behaviour; a product that wants the old picker sets
+`wait_on: [markers: ["operator"]]`. Task 7.1 carries the test and
+`FR-217/S1` is written for the new default.
 
 ### D7. Text rules are a prompt field and a subject filter
 
@@ -235,6 +238,15 @@ build rather than the reader. A second test lists
 `Config.validate([])`'s keys and requires each to appear in the README or
 usage-rules, which is the check that keeps G1 from reopening the next
 time a key is added.
+
+### D10. A branch-ready run opens no inbox item
+
+Decided by the owner on 2026-11-07. The `branch_ready` event is the
+record: it holds the branch, head, tree and base, and `status` shows it.
+An inbox item (`Lagrange.Loop.Inbox`) would add a second place to read
+the same fact, so none is opened. Nothing in the spec or the tasks
+changes; scenario `coding-loop/FR-214/S1` already names the events a
+branch-ready run holds.
 
 ## Reuse record
 
@@ -308,10 +320,4 @@ needs to its `loop:`; a product that adds none sees no difference.
 
 ## Open Questions
 
-- Whether the default of `wait_on: [markers:]` gains `"person"` so
-  Lagrange's own loop stops starting tasks that wait on a person file
-  (D6). It changes Lagrange's behaviour, so it is for the owner; a
-  one-line change if the answer is yes, with `FR-217/S1` edited to match.
-- Whether a branch-ready run should open an inbox item for the
-  orchestrator (`Lagrange.Loop.Inbox`). The event is the record; an item
-  would add a second place to read. Left out until an orchestrator asks.
+None. Both questions raised by the first draft are decided in D6 and D10.

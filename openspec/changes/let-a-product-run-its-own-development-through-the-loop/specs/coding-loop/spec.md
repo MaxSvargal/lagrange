@@ -226,7 +226,7 @@ strings SHALL raise `ArgumentError` naming `prepare`.
 ### Requirement: `coding-loop/FR-217` - a product names which tasks wait on a person
 
 `loop: [wait_on:]` SHALL be a keyword list with `markers:`, a list of
-marker keys, default `["operator"]`, and `prefixes:`, a list of
+marker keys, default `["operator", "person"]`, and `prefixes:`, a list of
 non-empty strings, default empty. The task picker SHALL start no run for
 an open task that carries a marker whose key is in `markers`, or whose
 text after its number begins with a string in `prefixes`. A prefix SHALL
@@ -235,15 +235,15 @@ start of the text. The picker SHALL be unchanged for every task that
 neither matches. A value of another shape SHALL raise `ArgumentError`
 naming `wait_on`.
 
-#### Scenario: the default skips only the operator marker {#coding-loop/FR-217/S1}
+#### Scenario: the default skips the operator and the person marker {#coding-loop/FR-217/S1}
 - **GIVEN** no `wait_on` and a `tasks.md` with an open task carrying `{operator: sign}`, one carrying `{person: person/a.md}` and one plain
 - **WHEN** the picker lists the runnable tasks
-- **THEN** it lists the second and the third, as it does today
-
-#### Scenario: a product's marker {#coding-loop/FR-217/S2}
-- **GIVEN** `wait_on: [markers: ["operator", "person"]]` and the tasks of S1
-- **WHEN** the picker lists the runnable tasks
 - **THEN** it lists only the plain one
+
+#### Scenario: a product narrows the markers {#coding-loop/FR-217/S2}
+- **GIVEN** `wait_on: [markers: ["operator"]]` and the tasks of S1
+- **WHEN** the picker lists the runnable tasks
+- **THEN** it lists the person-marked one and the plain one, as the picker did before this requirement
 
 #### Scenario: a prefix in another script {#coding-loop/FR-217/S3}
 - **GIVEN** `wait_on: [prefixes: [P]]` where P is a word of non-ASCII letters followed by a colon, written as Unicode escapes in the test, and open tasks "1.1 P do this", "1.2 do this" and "1.3 do P this"
@@ -251,7 +251,7 @@ naming `wait_on`.
 - **THEN** it lists 1.2 and 1.3
 
 #### Scenario: a ticked task is never picked {#coding-loop/FR-217/S4}
-- **GIVEN** the settings of S2 and a ticked task carrying `{person: person/a.md}`
+- **GIVEN** the default settings and a ticked task carrying `{person: person/a.md}`
 - **WHEN** the picker lists the runnable tasks
 - **THEN** it lists none of them, and a run over only such tasks ends as a run with no open task ends today
 

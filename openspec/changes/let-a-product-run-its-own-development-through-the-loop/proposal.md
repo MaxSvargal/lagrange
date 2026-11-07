@@ -47,7 +47,8 @@ was dropped:
   the key `operator`. The marker reader accepts keys of `[a-z_]+`
   (`gatehouse_openspec` `tasks.ex:13`), so a marker or a prefix in
   another script cannot be named. A side finding: the person marker
-  `{person: ...}` of `verification/FR-1118` is not skipped either.
+  `{person: ...}` of `verification/FR-1118` is not skipped either; the owner decided on 2026-11-07 that the
+  default now skips it.
 - **G7, text rules are the skill's.** The runner's own commit texts are
   fixed English words, but the task commit's subject carries the task's
   own text (`TaskCommit.message/3`), and `lagrange-lane-protocol` says
@@ -64,8 +65,9 @@ was dropped:
 
 One rule shapes every item: **product behaviour lives in the `loop:`
 section of the product's `.gatehouse.exs`, and every new key defaults to
-what the loop does today.** Lagrange's own loop, which sets none of
-them, runs unchanged. The only addition outside `loop:` is two host
+what the loop does today, with one decided exception: the person marker
+is skipped by default (`coding-loop/FR-217`).** Lagrange's own loop,
+which sets none of them, runs unchanged apart from that. The only addition outside `loop:` is two host
 profile keys, because push is what differs between hosts.
 
 - **Adoption is written down and tested (`coding-loop/FR-212`).** The
@@ -167,8 +169,10 @@ None.
 Cost: for RESHER, a `loop:` section of about twelve lines and a host
 profile on the server that sets `push` and `remote`; for Lagrange's own loop, none.
 
-Escape hatch: delete the keys and the loop behaves as before. Every
-default is today's behaviour, and scenarios `coding-loop/FR-213/S2`,
+Escape hatch: delete the keys and the loop behaves as before, except
+that a task waiting on a person file is no longer started (set
+`wait_on: [markers: ["operator"]]` to start it). Every other default is
+today's behaviour, and scenarios `coding-loop/FR-213/S2`,
 `coding-loop/FR-214/S3` and `coding-loop/FR-218/S1` check it.
 
 ## Evidence
