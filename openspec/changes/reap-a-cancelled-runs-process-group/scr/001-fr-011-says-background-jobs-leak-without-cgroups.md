@@ -1,6 +1,6 @@
 # SCR-001: 015-FR-011 says a shell's background jobs leak without cgroups, and they no longer do
 
-Status: proposed
+Status: accepted
 
 Recommended: restate the limit as a descendant that leaves the child's process group, and make S2 record that case.
 
@@ -72,6 +72,6 @@ Capabilities affected: model-access
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-08
+Rationale: as recommended
