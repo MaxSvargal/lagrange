@@ -21,6 +21,7 @@ defmodule LagrangeWeb do
   A module outside the kit translates with the backend `config
   :lagrange_web_kit, gettext:` names, and the kit's own with `LagrangeWeb.Gettext`.
   """
+  @moduledoc tier: :public
 
   @endpoint Application.compile_env!(:lagrange_web_kit, :endpoint)
   @gettext Application.compile_env(:lagrange_web_kit, :gettext, LagrangeWeb.Gettext)

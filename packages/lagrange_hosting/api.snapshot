@@ -260,6 +260,11 @@ fun Lagrange.Hosting.Routing.Address.for_environment/1
 fun Lagrange.Hosting.Routing.Address.for_environment/2
 fun Lagrange.Hosting.Routing.Address.for_environments/1
 fun Lagrange.Hosting.Routing.Address.for_environments/2
+fun Lagrange.Hosting.Routing.Allocate.allocate/1
+fun Lagrange.Hosting.Routing.Allocate.allocate/2
+fun Lagrange.Hosting.Routing.Allocate.candidates/2
+fun Lagrange.Hosting.Routing.Allocate.postfix_attempts/0
+fun Lagrange.Hosting.Routing.Allocate.tail/2
 fun Lagrange.Hosting.Routing.AuthorizationLedger.flush/0
 fun Lagrange.Hosting.Routing.AuthorizationLedger.flush/1
 fun Lagrange.Hosting.Routing.AuthorizationLedger.flush_window_ms/0
@@ -578,6 +583,7 @@ module Lagrange.Hosting.Restore
 module Lagrange.Hosting.RestoreGaps
 module Lagrange.Hosting.Routing
 module Lagrange.Hosting.Routing.Address
+module Lagrange.Hosting.Routing.Allocate
 module Lagrange.Hosting.Routing.AuthorizationLedger
 module Lagrange.Hosting.Routing.AuthorizationRecord
 module Lagrange.Hosting.Routing.CaddyClient

@@ -7,7 +7,6 @@ dead Lagrange.Hosting.Routing.Ensures.verified?/2
 dead Lagrange.Hosting.SandboxProbe.run/0
 test-only Lagrange.Hosting.Beam.Admission.register/1
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
-test-only Lagrange.Hosting.Routing.Allocate.postfix_attempts/0
 test-only Lagrange.Hosting.Routing.CaddyMetrics.parse/2
 test-only Lagrange.Hosting.Routing.PostfixWords.count/0
 test-only Lagrange.Hosting.StoreSnapshots.list/1
