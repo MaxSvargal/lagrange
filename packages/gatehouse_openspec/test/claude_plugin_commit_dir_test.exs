@@ -57,6 +57,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     end
   end
 
+  @tag scenario: "verification/FR-1050/S1"
   test "verification/FR-1050/S1 a commit into another checkout is graded there", ctx do
     session = plain!(Path.join(ctx.dir, "session"))
     w = gated!(Path.join(ctx.dir, "w"))
@@ -66,6 +67,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     assert graded(ctx) == [w]
   end
 
+  @tag scenario: "verification/FR-1050/S2"
   test "verification/FR-1050/S2 the session's checkout is not graded for another's commit",
        ctx do
     a = gated!(Path.join(ctx.dir, "a"))
@@ -75,6 +77,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     assert graded(ctx) == []
   end
 
+  @tag scenario: "verification/FR-1050/S3"
   test "verification/FR-1050/S3 chained -C options apply in order", ctx do
     r = plain!(Path.join(ctx.dir, "r"))
     w = gated!(Path.join(r, "w"))
