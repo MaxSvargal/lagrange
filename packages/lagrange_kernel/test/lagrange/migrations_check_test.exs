@@ -54,6 +54,8 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
   test "the same drop marked as a contraction and naming its move passes", %{tmp_dir: dir} do
     guarded =
       String.replace(@drop_notes, "  def change do\n", """
+        Module.register_attribute(__MODULE__, :contraction, persist: true)
+        Module.register_attribute(__MODULE__, :moves, persist: true)
         @contraction true
         @moves [Shop.Moves.CopyNotes]
 
@@ -64,6 +66,36 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
     shop(dir, %{}, %{"20261101000000_drop_notes.exs" => guarded})
 
     assert in_shop(dir, []) == :ok
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Migrations.Check.unregistered/1"
+  test "a marker nothing reads must be registered, or a fresh database fails the suite" do
+    set = "  @contraction true\n  @moves [Shop.Moves.CopyNotes]\n"
+    migration = "defmodule Shop.M do\n  use Ecto.Migration\n#{set}  def change, do: :ok\nend\n"
+
+    assert Check.unregistered(migration) == [
+             "@contraction is set and never read: add " <>
+               "`Module.register_attribute(__MODULE__, :contraction, persist: true)` before it",
+             "@moves is set and never read: add " <>
+               "`Module.register_attribute(__MODULE__, :moves, persist: true)` before it"
+           ]
+
+    registered =
+      String.replace(
+        migration,
+        set,
+        "  Module.register_attribute(__MODULE__, :contraction, persist: true)\n" <>
+          "  Module.register_attribute(__MODULE__, :moves, persist: true)\n" <> set
+      )
+
+    assert Check.unregistered(registered) == []
+
+    assert Check.unregistered(
+             String.replace(migration, "def change, do: :ok", "def change, do: @moves")
+           ) ==
+             [hd(Check.unregistered(migration))]
+
+    assert Check.unregistered(@add_total) == []
   end
 
   @tag scenario: "deployment/FR-235/S3"

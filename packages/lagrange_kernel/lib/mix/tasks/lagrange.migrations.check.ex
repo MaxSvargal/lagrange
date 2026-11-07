@@ -9,7 +9,11 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
   cannot read fails unless the migration declares `@contraction true`; so
   does an index created without `concurrently: true` on a table the
   migration did not create. A contraction that raises on the data it finds
-  names its move, `@moves [Module]` (`deployment/FR-090`).
+  names its move, `@moves [Module]` (`deployment/FR-090`). Those two markers
+  are read from the source, never by the module, so a migration that sets one
+  registers it with `Module.register_attribute(__MODULE__, :contraction, persist: true)`
+  (or `:moves`); a fresh test database compiles the migration, and
+  `--warnings-as-errors` fails the suite on a marker nothing reads.
 
       mix lagrange.migrations.check
       mix lagrange.migrations.check --base origin/main --paths 'packages/*/priv/repo/migrations'
@@ -42,7 +46,7 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
     failures =
       for path <- paths,
           {:ok, source} <- [File.read(path)],
-          finding <- findings(source),
+          finding <- unregistered(source) ++ findings(source),
           do: "  #{path}: #{finding}"
 
     if failures != [] do
@@ -63,6 +67,41 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
   def findings(source) do
     if Regex.match?(@contraction, source), do: unnamed_move(source), else: unmarked(source)
   end
+
+  # A marker the classifier reads from the source is set, never read, and not registered.
+  @doc false
+  @spec unregistered(String.t()) :: [String.t()]
+  def unregistered(source) do
+    case Code.string_to_quoted(source) do
+      {:ok, ast} ->
+        nodes = ast |> Macro.prewalker() |> Enum.to_list()
+
+        for name <- [:contraction, :moves],
+            Enum.any?(nodes, &marker_set?(&1, name)),
+            not Enum.any?(nodes, &marker_read?(&1, name)),
+            not Enum.any?(nodes, &marker_registered?(&1, name)),
+            do:
+              "@#{name} is set and never read: add " <>
+                "`Module.register_attribute(__MODULE__, :#{name}, persist: true)` before it"
+
+      {:error, _unreadable} ->
+        []
+    end
+  end
+
+  defp marker_set?({:@, _, [{name, _, [_value]}]}, name), do: true
+  defp marker_set?(_node, _name), do: false
+
+  defp marker_read?({:@, _, [{name, _, context}]}, name) when context in [nil, []], do: true
+  defp marker_read?(_node, _name), do: false
+
+  defp marker_registered?(
+         {{:., _, [{:__aliases__, _, [:Module]}, :register_attribute]}, _, [_module, name | _]},
+         name
+       ),
+       do: true
+
+  defp marker_registered?(_node, _name), do: false
 
   defp dirs([]) do
     apps = Mix.Project.apps_paths() || %{Mix.Project.config()[:app] => "."}
