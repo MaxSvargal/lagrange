@@ -157,6 +157,7 @@ fun Gatehouse.Refusal.fix/1
 fun Gatehouse.Refusal.friction/1
 fun Gatehouse.Refusal.keys/0
 fun Gatehouse.Refusal.lines/1
+fun Gatehouse.Signal.group/2
 fun Gatehouse.SkillBudget.ceiling/0
 fun Gatehouse.SkillBudget.ceiling/1
 fun Gatehouse.SkillBudget.inventory/1
@@ -368,6 +369,7 @@ module Gatehouse.Handback
 module Gatehouse.Planner
 module Gatehouse.PromptNames
 module Gatehouse.Refusal
+module Gatehouse.Signal
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
