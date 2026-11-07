@@ -1,6 +1,6 @@
 # SCR-001: the orchestrator's hand-off fires after its session compacted, when the summary has already replaced the work
 
-Status: proposed
+Status: accepted
 
 Recommended: keep the three triggers, make `due: context` the first-line trigger at a size below the client's compaction size, and keep `due: compaction` only as the late fallback that reports a compaction that already happened.
 
@@ -59,11 +59,6 @@ Delete `due: compaction`. Rejected: a client can compact without being asked, an
 
 ## Decision
 
-<!-- Left empty until the person decides. `mix gatehouse.needs_person
-     --accept <this file>` sets `Status: accepted` and fills the lines;
-     otherwise set `Status:` to accepted, rejected or superseded and fill
-     them, with `Superseded-by: <SCR path or change>` for superseded. -->
-
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-07
+Rationale: as recommended
