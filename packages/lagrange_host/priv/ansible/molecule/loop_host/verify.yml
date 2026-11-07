@@ -189,7 +189,8 @@
     - name: The profile names dev1's own engine socket
       ansible.builtin.shell:
         executable: /bin/bash
-        cmd: grep -q "docker_host: \"unix:///run/user/$(id -u dev1)/docker.sock\"" /home/dev1/.config/lagrange/loop_host.exs
+        cmd: |
+          grep -qF "docker_host: \"unix:///run/user/$(id -u dev1)/docker.sock\"" /home/dev1/.config/lagrange/loop_host.exs
       changed_when: false
 
     - name: The setup ran once for dev1 and not for dev2
