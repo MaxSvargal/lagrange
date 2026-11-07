@@ -117,6 +117,28 @@ defmodule Mix.Tasks.Host.Converge do
       end
 
     Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+    if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
+  end
+
+  # A converged loop host ends with the probe of `mix host.probe --loop` in warning mode
+  # (`deployment/FR-251`, design D8): its rows print after the converge's own, and none of them,
+  # a signed-out agent CLI included, fails the converge.
+  defp probe_loop(config, root, opts, deps) do
+    rows =
+      try do
+        LagrangeHost.LoopProbe.items(
+          config,
+          root,
+          [host: opts[:host]],
+          Keyword.take(deps, [:remote_runner])
+          |> Enum.map(fn {_, runner} -> {:runner, runner} end)
+        )
+      rescue
+        error in Mix.Error ->
+          [Report.item("warn", "probe", "the loop probe did not run: #{error.message}")]
+      end
+
+    Report.print(rows, opts)
   end
 
   defp plays(config, root) do
