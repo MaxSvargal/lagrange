@@ -644,7 +644,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
       note:
         "descendant reaping requires cgroups and this host has none " <>
           "(`cleanup_all_children()` is guarded by `if (cgroup_path)`, " <>
-          "muontrap.c:1168-1171). The immediate child is reaped, but processes " <>
+          "muontrap.c:1174-1177). The immediate child is reaped, but processes " <>
           "the harness backgrounded survive cancellation, so the harness's own " <>
           "SIGTERM teardown is load-bearing rather than a backstop (FR-011, R18)"
     }

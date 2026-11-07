@@ -177,6 +177,8 @@ static int fork_exec(const char *path, char *const *argv)
     }
 
     pid_t pid = fork();
+    if (pid < 0)
+        FATAL("fork");
     if (pid == 0) {
         // child
 
@@ -627,6 +629,10 @@ static void cleanup_all_children()
 
 static void kill_child_nicely(pid_t child)
 {
+    // kill(-1, SIG) signals every process of the user; kill(0, SIG) the whole group.
+    if (child <= 0)
+        return;
+
     // Start with SIGTERM
     int rc = kill(child, SIGTERM);
     INFO("kill -%d %d -> %d (%s)", SIGTERM, child, rc, rc < 0 ? strerror(errno) : "success");

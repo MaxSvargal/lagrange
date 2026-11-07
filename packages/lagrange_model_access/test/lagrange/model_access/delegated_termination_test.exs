@@ -109,7 +109,7 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
       # actually enforceable -- which is the one place it matters.
       assert "--group" in args == (Launch.cgroup_base() != nil),
              "--group must be present iff the host delegates cgroup controllers; " <>
-               "without it `cleanup_all_children()` is skipped (muontrap.c:1168-1171)"
+               "without it `cleanup_all_children()` is skipped (muontrap.c:1174-1177)"
     end
 
     # ⚠️ Added because the assertion above was NOT enough, and the gap it left

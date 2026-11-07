@@ -70,7 +70,7 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
 
       assert wait_until(fn -> pids(duration) == [] end),
              "the immediate child survived cancellation. stdin-EOF -> SIGTERM -> SIGKILL " <>
-               "(muontrap.c:864-868) is the one part of FR-011 that works without cgroups; " <>
+               "(muontrap.c:870-874) is the one part of FR-011 that works without cgroups; " <>
                "if this fails, delegated cancellation has no working path at all"
     end
   end
