@@ -1,6 +1,6 @@
 # SCR-001: deployment/FR-252 exports a test database URL that testing/FR-1107 forbids
 
-Status: proposed
+Status: accepted
 
 Recommended: drop the export, give every loop account its own rootless Docker engine (no account in the group `docker`), and probe `docker info` for `rootless` instead of the URL.
 
@@ -195,8 +195,6 @@ coordinator accepts it.
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-07
+Rationale: as recommended
