@@ -73,3 +73,26 @@
       read `systemctl --user status docker` as that account
     quiet: true
   when: not ansible_check_mode
+
+- name: The account's engine builds with BuildKit
+  ansible.builtin.command:
+    argv: >-
+      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home,
+          'DOCKER_HOST=unix:///run/user/' ~ lagrange_acct_uid ~ '/docker.sock',
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin',
+          'docker', 'buildx', 'version'] }}
+  register: lagrange_acct_buildx
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, docker buildx answers for the account's engine
+  ansible.builtin.assert:
+    that: lagrange_acct_buildx.rc == 0
+    fail_msg: >-
+      docker buildx version as {{ lagrange_loop_acct.name }} failed
+      ({{ lagrange_acct_buildx.stdout | default('') }}{{ lagrange_acct_buildx.stderr | default('') }});
+      an image whose Dockerfile uses RUN --mount cannot build without it
+    quiet: true
+  when: not ansible_check_mode

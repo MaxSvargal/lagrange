@@ -81,7 +81,7 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - cd "$1" && mix deps.get && mix lagrange.loop setup
+      - cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix lagrange.loop setup
       - sh
       - "{{ lagrange_repo_path }}"
   when: lagrange_repo_setup_due

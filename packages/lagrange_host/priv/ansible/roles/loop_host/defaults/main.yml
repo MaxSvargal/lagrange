@@ -20,3 +20,5 @@ lagrange_subgid_file: /etc/subgid
 # command that touches an account's files runs as that account.
 lagrange_loop_as: /usr/local/bin/lagrange-as
 lagrange_loop_database_socket_dir: /var/run/postgresql
+# The docker-buildx-plugin package version; empty installs the newest and holds nothing.
+lagrange_docker_buildx_apt: ""

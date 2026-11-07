@@ -125,6 +125,10 @@
     creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives"
   when: "'elixir' in lagrange_toolchain_tools"
 
+- name: The Hex archive phx_new, per account
+  ansible.builtin.import_tasks: phx_new.yml
+  when: lagrange_toolchain_phx_new_accounts | length > 0
+
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
     src: product-mise.j2

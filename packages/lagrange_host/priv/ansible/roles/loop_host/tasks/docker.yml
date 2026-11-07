@@ -35,6 +35,9 @@
       - "docker-ce-cli={{ lagrange_docker_apt }}"
       - "docker-ce-rootless-extras={{ lagrange_docker_apt }}"
       - "containerd.io={{ lagrange_containerd_apt }}"
+      # BuildKit, for an image whose Dockerfile uses RUN --mount; the plugin is
+      # system-wide, so each account's rootless engine builds with it.
+      - "docker-buildx-plugin{{ ('=' ~ lagrange_docker_buildx_apt) if lagrange_docker_buildx_apt else '' }}"
       - uidmap
       - slirp4netns
       - dbus-user-session
@@ -45,7 +48,7 @@
   ansible.builtin.dpkg_selections:
     name: "{{ item }}"
     selection: hold
-  loop: [docker-ce, docker-ce-cli, docker-ce-rootless-extras, containerd.io]
+  loop: "{{ ['docker-ce', 'docker-ce-cli', 'docker-ce-rootless-extras', 'containerd.io'] + (['docker-buildx-plugin'] if lagrange_docker_buildx_apt else []) }}"
 
 # The package starts a rootful daemon whose socket is root:docker.
 - name: The system daemon and its socket are off
