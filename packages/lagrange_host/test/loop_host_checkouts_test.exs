@@ -150,7 +150,8 @@ if [ "$1 $2" = "lagrange.loop setup" ] && [ -e "$STUB_MIX_FAIL" ]; then exit 1; 
 
       assert terms[:lanes] == 3
       assert terms[:plan] == :max_5x
-      refute Keyword.has_key?(terms, :docker_host)
+      {uid, 0} = System.cmd("id", ["-u"])
+      assert terms[:docker_host] == "unix:///run/user/#{String.trim(uid)}/docker.sock"
       assert out =~ "superseded", out
       assert File.read!(old) == "export LAGRANGE_LOOP_DATABASE_URL=x\n"
       assert setups(dir) == 1

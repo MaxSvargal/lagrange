@@ -3,11 +3,13 @@ defmodule Lagrange.Loop.HostProfile do
   The host profile (`coding-loop/FR-140`): the only values that may differ
   between two hosts running one product's loop, read from the file
   `LAGRANGE_LOOP_HOST` names, else `$XDG_CONFIG_HOME/lagrange/loop_host.exs`.
-  A missing file gives every default; any other key refuses.
+  A missing file gives every default; any other key refuses. A `docker_host`
+  is the account's own container engine socket and reaches every process the
+  loop starts as `DOCKER_HOST` (`export/1`).
   """
   @moduledoc tier: :internal
 
-  @keys [:name, :root, :database, :service, :lanes, :plan, :weekly_tokens, :reserve]
+  @keys [:name, :root, :database, :service, :docker_host, :lanes, :plan, :weekly_tokens, :reserve]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
@@ -88,6 +90,14 @@ defmodule Lagrange.Loop.HostProfile do
     end)
   end
 
+  @doc """
+  Puts the profile's `docker_host` into the OS environment as `DOCKER_HOST`, so every
+  process the loop starts inherits it; a profile without one leaves the environment alone.
+  """
+  @spec export(t()) :: :ok
+  def export(%__MODULE__{docker_host: nil}), do: :ok
+  def export(%__MODULE__{docker_host: host}), do: System.put_env("DOCKER_HOST", host)
+
   @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
@@ -125,7 +135,8 @@ defmodule Lagrange.Loop.HostProfile do
         else: "Host profile: none (no file at #{profile.path}), every default"
 
     values =
-      for key <- [:name, :root, :database, :service] do
+      for key <- [:name, :root, :database, :service, :docker_host],
+          key != :docker_host or Map.has_key?(profile.given, :docker_host) do
         source = if Map.has_key?(profile.given, key), do: "profile", else: "default"
         value = if key == :database, do: redact(profile.database), else: Map.fetch!(profile, key)
         "  #{key}: #{value} (#{source})"
@@ -188,6 +199,7 @@ defmodule Lagrange.Loop.HostProfile do
         root: Path.join(Path.dirname(checkout), "_loop"),
         database: env["LAGRANGE_LOOP_DATABASE_URL"] || @default_database,
         service: :none,
+        docker_host: nil,
         lanes: nil,
         plan: nil,
         weekly_tokens: nil,
@@ -236,7 +248,9 @@ defmodule Lagrange.Loop.HostProfile do
     end)
   end
 
-  defp value(key, v) when key in [:name, :database] and is_binary(v) and v != "", do: {:ok, v}
+  defp value(key, v) when key in [:name, :database, :docker_host] and is_binary(v) and v != "",
+    do: {:ok, v}
+
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}
 

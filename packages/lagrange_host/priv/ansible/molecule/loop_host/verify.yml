@@ -1,7 +1,8 @@
 - name: Verify deployment/FR-247, FR-248, FR-249, FR-250 and FR-252
   hosts: all
   become: true
-  gather_facts: false
+  gather_facts: true
+  gather_subset: [min]
   vars_files: [loop.yml]
   pre_tasks:
     - name: The service pins
@@ -183,6 +184,12 @@
     - name: The profile names lagrange_loop_dev1 again
       ansible.builtin.command: grep -c lagrange_loop_dev1 /home/dev1/.config/lagrange/loop_host.exs
       register: loop_profile
+      changed_when: false
+
+    - name: The profile names dev1's own engine socket
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: grep -q "docker_host: \"unix:///run/user/$(id -u dev1)/docker.sock\"" /home/dev1/.config/lagrange/loop_host.exs
       changed_when: false
 
     - name: The setup ran once for dev1 and not for dev2
