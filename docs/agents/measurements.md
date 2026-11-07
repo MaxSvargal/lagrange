@@ -53,3 +53,8 @@ MEASURED 2026-11-06 over 40 lane transcripts, to the first edit: a median of 11.
 ### The agent CLI's real turns (task 2.7)
 
 MEASURED 2026-11-06, Claude Code 2.1.280: `record.sh` 33 s, the CLI tier tests 27 s. Record: `2026.md`.
+
+## From converge-a-loop-host-in-one-command (task 8.1)
+
+MEASURED 2026-11-07, Ubuntu 24.04 dev server, Docker, Molecule in a systemd container, warm Hex cache and image: `loop_host` 406 s wall (403.4 s test), `loop_host_adopt` 158 s (156.3 s), `sandbox_databases` 112 s, and `kernel_only`, `products` and `names` together 419 s. The kernel-bound steps of `loop_host` are gated off in a container (`lagrange_kernel_apply`), so its wall excludes AppArmor and the rootless engines.
+

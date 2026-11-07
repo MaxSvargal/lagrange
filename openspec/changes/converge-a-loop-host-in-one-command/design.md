@@ -444,7 +444,7 @@ kept old cluster and named in the notice.
 - A Molecule run that clones and sets up a real checkout compiles the
   framework in the container, which is slow. The scenario seeds its
   mirror from a bundle of `HEAD` and reuses a mounted Hex cache; task 8
-  records the wall as `MEASURED`, and over 30 minutes the setup half
+  records the wall as `MEASURED` (2026-11-07: `loop_host` 406 s, `loop_host_adopt` 158 s, so the setup half stays in the scenario), and over 30 minutes the setup half
   moves to a second scenario run by hand.
 - `/usr/local/bin` links shadow apt packages of the same name (an apt
   `nodejs`). That is the intent on a loop host, and the probe names a
