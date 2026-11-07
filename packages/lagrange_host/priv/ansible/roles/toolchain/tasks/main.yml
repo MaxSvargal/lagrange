@@ -1,7 +1,7 @@
 - name: What mise, its source and the toolchain hold now, read once
   ansible.builtin.command:
     argv: >-
-      {{ ['sh', '-c', lagrange_toolchain_read, 'sh'] + (['/etc/apt/keyrings', lagrange_mise_keyring, lagrange_mise_list, lagrange_mise_config | dirname, lagrange_mise_config, lagrange_toolchain_root, lagrange_mise_data, lagrange_toolchain_wrapper | default('')] + (lagrange_toolchain_tools | map('extract', lagrange_toolchain_pins) | zip(lagrange_toolchain_tools) | map('reverse') | map('join', '/') | map('regex_replace', '^', lagrange_mise_data ~ '/installs/') | map('regex_replace', '$', '/bin') | list) + ([lagrange_mise_data ~ '/installs/elixir/' ~ lagrange_toolchain_pins.elixir ~ '/.mix/archives'] if 'elixir' in lagrange_toolchain_tools else [])) }}
+      {{ ['sh', '-c', lagrange_toolchain_read, 'sh', '/etc/apt/keyrings', lagrange_mise_keyring, lagrange_mise_list, lagrange_mise_config | dirname, lagrange_mise_config, lagrange_toolchain_root, lagrange_mise_data, lagrange_toolchain_wrapper | default('')] }}
   vars:
     lagrange_toolchain_read: >-
       echo "mise $(dpkg-query -W -f='${Version} ${db:Status-Want}' mise 2>/dev/null)";
@@ -14,7 +14,6 @@
 - name: The mise package and the toolchain directories as they are now
   ansible.builtin.set_fact:
     lagrange_mise_before: "{{ (lagrange_toolchain_now.stdout_lines | first | default('mise')).split()[1:] }}"
-    lagrange_toolchain_dirs_now: "{{ lagrange_toolchain_now.stdout_lines | select('search', ':dir  ') | map('regex_replace', '^.*:dir  ', '') | list }}"
 
 - name: Mise, held at the pin or at the repository's version
   ansible.builtin.import_tasks: mise.yml
@@ -60,15 +59,7 @@
   when: ('755:' ~ lagrange_toolchain_owner ~ ':' ~ lagrange_toolchain_owner ~ ':dir  ' ~ item) not in lagrange_toolchain_now.stdout_lines
 
 - name: The pinned toolchain is installed
-  ansible.builtin.command:
-    cmd: mise install {{ item }}@{{ lagrange_toolchain_pins[item] }}
-    creates: "{{ lagrange_mise_data }}/installs/{{ item }}/{{ lagrange_toolchain_pins[item] }}/bin"
-  environment:
-    MISE_DATA_DIR: "{{ lagrange_mise_data }}"
-    MISE_GLOBAL_CONFIG_FILE: "{{ lagrange_mise_config }}"
-    MISE_YES: "1"
-  loop: "{{ lagrange_toolchain_tools }}"
-  when: (lagrange_mise_data ~ '/installs/' ~ item ~ '/' ~ lagrange_toolchain_pins[item] ~ '/bin') not in lagrange_toolchain_dirs_now
+  ansible.builtin.import_tasks: install.yml
 
 - name: Directories under the toolchain holding a file not owned by the toolchain owner, read once
   ansible.builtin.command:
@@ -96,7 +87,7 @@
 
 - name: The OTP release the installed erl reports
   ansible.builtin.command: >-
-    {{ lagrange_mise_data }}/installs/erlang/{{ lagrange_toolchain_pins.erlang }}/bin/erl -noshell
+    {{ lagrange_toolchain_home.erlang }}/bin/erl -noshell
     -eval 'io:put_chars(erlang:system_info(otp_release)), halt().'
   register: lagrange_toolchain_otp
   changed_when: false
@@ -127,10 +118,8 @@
       - -c
       - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
     chdir: "{{ lagrange_toolchain_root }}"
-    creates: "{{ lagrange_mise_data }}/installs/elixir/{{ lagrange_toolchain_pins.elixir }}/.mix/archives"
-  when:
-    - "'elixir' in lagrange_toolchain_tools"
-    - (lagrange_mise_data ~ '/installs/elixir/' ~ lagrange_toolchain_pins.elixir ~ '/.mix/archives') not in lagrange_toolchain_dirs_now
+    creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives"
+  when: "'elixir' in lagrange_toolchain_tools"
 
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
