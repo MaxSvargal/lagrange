@@ -98,3 +98,9 @@ The gain is unmeasured. Task 9.2 measures it.
 ## 11. Whole change
 
 - [ ] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing.
+
+## 12. Slow spots measured on 2026-11-07 and 2026-11-08
+
+- [ ] 12.1 Break the `affected` run of 2243 s (MEASURED 2026-11-07) down by lane and tier from the pass store and the gate ledger, and record the largest three. Verify: the table is in `docs/agents/measurements.md` with `MEASURED <date>`. {no-behavior: a recorded measurement}
+- [ ] 12.2 Find why Axonn's `version_agent_prompts_test.exs` took 1339 s (MEASURED 2026-11-08), by running it with the per-test timings, and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run.
+- [ ] 12.3 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step, or record why not. Verify: the before and after figures are in `docs/agents/measurements.md`.

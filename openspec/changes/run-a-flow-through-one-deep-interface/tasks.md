@@ -4,6 +4,9 @@
 - [ ] 1.2 Add `Flow.start/3` over `Flow.Runner.start/3` (admission and first step, with `scope`, `actor` and `subject`), keep `Flow.runs_for/2` and `Flow.status/2`, and `Flow.signal/4` calling `Flow.Signals` directly. Verify 1.1. Oracle: a `signal/4` that returns `:ok` without writing passes a test that only checks the answer, so S1 asserts the run reached `:done`.
 - [ ] 1.3 Write `test/lagrange/engine/api_signal_test.exs` for `engine/FR-574/S2` and the upgrader test `packages/lagrange_kernel/test/lagrange/product/upgrade/engine_entry_test.exs` for `S3`, then remove `Lagrange.Engine.signal/4`, the five `defdelegate`s and the port's pass-throughs, with one upgrade step. Verify both and `mix test` in the engine, kernel and web kit.
 
+- [ ] 1.4 List where Axonn and Reelsberry name `Flow.Runner`, `Workers.StageWorker`, `Admission` and `Run.Request.Refused`, and give each a public replacement behind `Flow` or `Port.AgentRuns` (a refusal is the facade's `%Refused{}`). Verify: after the upgrader runs, `mix gatehouse.tier --consumers` in both products lists none of the four; oracle: a refused start still leaves no run row.
+
+
 ## 2. Three domains
 
 - [ ] 2.1 Print the D2 split (threads, runs, decisions, tuning) and read list from `Gatehouse.Graph.References` over Axonn and Reelsberry, saved in this change as `domains.tsv`. Verify every `define` Axonn calls is on a list.

@@ -18,6 +18,9 @@
 - [ ] 3.1 Make `ex_sandbox`'s outer bridge shell run its EXIT trap on `SIGTERM`, so a cancelled narrowed launch removes its socket directory. Verify: after `delegated_confinement_test.exs` on Linux, no new `ex_sandbox-*` directory is left under the temp dir.
 - [ ] 3.2 Once SCR-001 is decided, bring `015-FR-011` and its S2 scenario in line through a spec delta, and link S1 and S2 to the tests in 1.1 so they leave `ops/baselines/unlinked_scenarios.baseline`. {no-behavior: spec text and test links only}
 
+- [ ] 3.3 On Linux, reap a descendant that calls `setsid`: make the wrapper a child subreaper with `PR_SET_CHILD_SUBREAPER` (or place the launch in a cgroup where the host has one) and kill what reparents to it after the child exits. Verify: a test whose child starts `setsid sleep N` leaves no `sleep` after cancellation on the dev server, and the macOS row still records the limit.
+- [ ] 3.4 Remove leftover empty `/tmp/ex_sandbox-*` directories: besides 3.1, sweep a directory older than the launch that created it when the next launch starts. Verify: after ten cancelled narrowed launches on Linux, `ls /tmp/ex_sandbox-*` lists none.
+
 ## 4. Gates
 
 - [x] 4.1 Run `mix precommit` and `openspec validate reap-a-cancelled-runs-process-group --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

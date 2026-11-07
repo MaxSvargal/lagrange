@@ -34,6 +34,8 @@ Cut, because no saving could be shown:
 - A per-partition result cache. The per-file pass store is that cache, and a relanding after a failure already selected 191 files, not 1020.
 - A Spotlight check in `mix lagrange.doctor`. That task runs the release's boot checks (`lagrange.doctor.ex:5`), and no doctor in the repository checks the workstation.
 
+- **Measured slow spots to cut** (added 2026-11-08). `affected` took 2243 s, MEASURED 2026-11-07. Axonn's `version_agent_prompts_test.exs` took 1339 s, MEASURED 2026-11-08. An agent's precommit has a cost nobody has measured. Tasks 12.1 to 12.3 measure each and cut the largest.
+
 ## Capabilities
 
 ### New Capabilities
