@@ -235,7 +235,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
   end
 
   describe "SCR-003 S6" do
-    @describetag scenario: "SCR-003/S6"
+    @describetag subject: "LagrangeHost.LoopProbe.items/4"
 
     test "socat, buildx for the rootless engine and the phx_new archive are read back", %{
       tmp_dir: dir
