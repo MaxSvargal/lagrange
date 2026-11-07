@@ -149,6 +149,159 @@ defmodule Ops.TierInputsTest do
     assert :error == LagrangeHost.Molecule.inputs(root, "nope")
   end
 
+  @scenario_inputs {:scenario, @globs}
+  @cohost "packages/lagrange_host/test/host_cohost_molecule_test.exs"
+  @escrow "packages/lagrange_host/test/host_escrow_molecule_test.exs"
+  @stray "packages/lagrange_host/test/host_named_by_env_molecule_test.exs"
+
+  # A checkout under `base` with both Molecule files, one that names its scenario by the
+  # environment, and the setup's file that runs no scenario.
+  defp checkout(base, name) do
+    root = Path.join(base, name)
+    put(root, "mix.lock", "%{}\n")
+    put(root, "packages/lagrange_host/lib/lagrange_host.ex", "defmodule LagrangeHost do\nend\n")
+    put(root, "packages/lagrange_host/test/scenario_test.exs", File.read!(Path.join(base, @test)))
+    ansible_tree(root)
+
+    for {file, call} <- [
+          {@cohost, ~s|LagrangeHost.Molecule.run(%{}, "/", "cohost")|},
+          {@escrow, ~s|LagrangeHost.Molecule.run(%{}, "/", "escrow", runner: nil)|},
+          {@stray, ~s|LagrangeHost.Molecule.run(%{}, "/", System.get_env("SCENARIO"))|}
+        ] do
+      put(root, file, """
+      defmodule #{Macro.camelize(Path.basename(file, ".exs"))} do
+        use ExUnit.Case
+        @moduletag :integration_docker
+        test "converges", do: assert(#{call})
+      end
+      """)
+    end
+
+    root
+  end
+
+  defp planned(root, passes) do
+    case Ops.Lanes.due_tier(@lane, @scenario_inputs, graph(root), passes) do
+      [] -> []
+      [{_, @dir, ["--only", "integration_docker" | files], _}] -> Enum.sort(files)
+    end
+  end
+
+  defp stamp(root, rel), do: put(root, rel, File.read!(Path.join(root, rel)) <> "# changed\n")
+
+  defp test_file(path), do: Path.relative_to(path, @dir)
+
+  defp git(root, args) do
+    identity = [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.test",
+      "-c",
+      "commit.gpgsign=false"
+    ]
+
+    {_, 0} = System.cmd("git", identity ++ args, cd: root, stderr_to_stdout: true)
+  end
+
+  @tag scenario: "testing/FR-1072/S1"
+  test "testing/FR-1072/S1 a role only escrow reaches makes the escrow file due and not cohost",
+       %{
+         root: root,
+         passes: passes
+       } do
+    lane = checkout(root, "lane")
+    record_passing(lane, passes, @scenario_inputs)
+    assert [] == planned(lane, passes)
+
+    stamp(lane, @ansible <> "/roles/escrowkit/tasks/main.yml")
+
+    due = planned(lane, passes)
+    assert test_file(@escrow) in due
+    refute test_file(@cohost) in due
+  end
+
+  @tag scenario: "testing/FR-1072/S2"
+  test "testing/FR-1072/S2 a template of a role reached by include_role makes the scenario due",
+       %{
+         root: root,
+         passes: passes
+       } do
+    lane = checkout(root, "lane")
+    record_passing(lane, passes, @scenario_inputs)
+
+    stamp(lane, @ansible <> "/roles/viainc/templates/unit.j2")
+
+    due = planned(lane, passes)
+    assert test_file(@cohost) in due
+    refute test_file(@escrow) in due
+  end
+
+  @tag scenario: "testing/FR-1072/S3"
+  test "testing/FR-1072/S3 a group_vars file makes every Molecule file due", %{
+    root: root,
+    passes: passes
+  } do
+    lane = checkout(root, "lane")
+    record_passing(lane, passes, @scenario_inputs)
+
+    stamp(lane, @ansible <> "/group_vars/all/main.yml")
+
+    assert Enum.all?([@cohost, @escrow], &(test_file(&1) in planned(lane, passes)))
+  end
+
+  @tag scenario: "testing/FR-1072/S4"
+  test "testing/FR-1072/S4 a lane's pass holds on a merge that moved only roles it does not reach",
+       %{
+         root: root,
+         passes: passes
+       } do
+    lane = checkout(root, "lane")
+    record_passing(lane, passes, @scenario_inputs)
+
+    # The merge: the lane's tree, then what `main` changed since, in another checkout.
+    merged = checkout(root, "merged")
+    git(merged, ["init", "-q", "-b", "main"])
+    git(merged, ["add", "-A"])
+    git(merged, ["commit", "-q", "-m", "lane"])
+    stamp(merged, @ansible <> "/roles/escrowkit/tasks/main.yml")
+    git(merged, ["commit", "-q", "-am", "main"])
+
+    due = planned(merged, passes)
+    refute test_file(@cohost) in due
+    assert test_file(@escrow) in due
+  end
+
+  @tag scenario: "testing/FR-1072/S5"
+  test "testing/FR-1072/S5 a file with no literal scenario name is due on any fallback change", %{
+    root: root,
+    passes: passes
+  } do
+    lane = checkout(root, "lane")
+    record_passing(lane, passes, @scenario_inputs)
+
+    stamp(lane, @ansible <> "/roles/stray/tasks/main.yml")
+
+    due = planned(lane, passes)
+    assert test_file(@stray) in due
+    assert "test/scenario_test.exs" in due
+    refute test_file(@cohost) in due
+  end
+
+  test "a Molecule file of a scenario no package keeps keys over the fallback", %{
+    root: root,
+    passes: passes
+  } do
+    lane = checkout(root, "lane")
+    path = Path.join(lane, @cohost)
+    File.write!(path, String.replace(File.read!(path), "cohost", "missing"))
+    record_passing(lane, passes, @scenario_inputs)
+
+    stamp(lane, @ansible <> "/roles/stray/tasks/main.yml")
+
+    assert test_file(@cohost) in planned(lane, passes)
+  end
+
   @tag scenario: "testing/FR-1041/S1"
   test "testing/FR-1041/S1 a role edit makes the host tier due", %{root: root, passes: passes} do
     record_passing(root, passes, @globs)
