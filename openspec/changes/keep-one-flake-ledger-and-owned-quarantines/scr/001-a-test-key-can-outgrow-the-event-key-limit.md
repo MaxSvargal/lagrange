@@ -3,7 +3,6 @@
 Recommended: accept the replacement below; it states the hashed form the code already writes and closes the two cases it still drops.
 
 Status: accepted
-Decision: accepted as proposed (owner, 2026-11-06)
 
 ## Trigger
 
@@ -149,7 +148,9 @@ Capabilities affected: testing
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (owner, 2026-11-06, in the
+By: owner
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (owner, 2026-11-06, in the
 orchestrator's chat). Behavior changes as the SCR says: a test in an
 app whose directory name holds whitespace, or makes the hashed-path
 key too long, is now recorded under `~<hash>/~<hash>:<hash>` where it

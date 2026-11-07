@@ -68,6 +68,8 @@ rename would only move the mismatch.
 
 ## Decision
 
-Accepted 2026-11-06 by the orchestrator under standing permission 1
+By: orchestrator
+Date: 2026-11-06
+Rationale: Accepted 2026-11-06 by the orchestrator under standing permission 1
 (behaviour-neutral: the contract now names the file where the FR-122
 scenarios already live, signal_listing_test.exs, tags S1 and S2).

@@ -2,8 +2,7 @@
 
 Recommended: accept; add scenario S5 and task 1.5 below, which wait for `mix gatehouse.flake` to reach the base, and drop the hypothesis key from D2.
 
-Status: decided
-Decision: accepted as proposed (orchestrator, 2026-11-06, standing permission 1); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -126,7 +125,9 @@ already lists in `depends_on`.
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (orchestrator, 2026-11-06,
+By: orchestrator
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (orchestrator, 2026-11-06,
 under standing permission 1, since the behavior does not change).
 Applied: `testing/FR-1083/S5` added to `specs/testing/spec.md`; D2's
 `load` row now reads "fails a test in one or more of its runs" with

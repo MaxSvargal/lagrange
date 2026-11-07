@@ -1,5 +1,7 @@
 # SCR-002: a task's run is the loop's own row, not an engine run
 
+Status: proposed
+
 ## Trigger
 
 Signature: infeasible-as-written

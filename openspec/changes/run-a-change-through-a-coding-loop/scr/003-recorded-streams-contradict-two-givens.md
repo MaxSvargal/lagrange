@@ -1,7 +1,6 @@
 # SCR-003: the real agent CLI's recordings contradict the GIVENs of FR-052/S4 and FR-053/S7
 
 Status: accepted
-Decision: owner, 2026-11-06: accepted as proposed; see `## Decision`.
 
 ## Trigger
 
@@ -109,7 +108,9 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (owner, 2026-11-06): the
+By: owner
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (owner, 2026-11-06): the
 recorded wording replaces the GIVENs and THENs of
 `coding-loop/FR-052/S4` and `coding-loop/FR-053/S7`. Applied to
 `specs/coding-loop/spec.md`, where both requirements are added by this

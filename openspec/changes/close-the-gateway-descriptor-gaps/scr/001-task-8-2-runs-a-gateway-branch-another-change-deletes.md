@@ -2,8 +2,7 @@
 
 Recommended: accept the proposed text: 8.2 runs the gateway step of the Lagrange pin the product deployed, `mix host.gateway` once the pin carries `encapsulate-the-sandbox-libraries` task 4.1 and `ops/host/deploy.sh --gateway` before that; behaviour NO.
 
-Status: decided
-Decision: accepted as proposed (orchestrator, standing permission 1, 2026-11-06); see `## Decision`.
+Status: accepted
 Covers: openspec/changes/close-the-gateway-descriptor-gaps/tasks.md#8.2
 
 ## Trigger
@@ -105,6 +104,8 @@ Capabilities affected: deployment
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed (orchestrator, standing
+By: orchestrator
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed (orchestrator, standing
 permission 1: behaviour NO). Applied to tasks.md 8.2 and design.md
 Migration Plan step 4.

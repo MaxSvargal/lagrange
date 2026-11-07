@@ -1,5 +1,7 @@
 # SCR-001: the task commit subject `CHANGE TASK: TEXT` fails this repository's commit-msg hook
 
+Status: proposed
+
 ## Trigger
 
 Signature: contradiction

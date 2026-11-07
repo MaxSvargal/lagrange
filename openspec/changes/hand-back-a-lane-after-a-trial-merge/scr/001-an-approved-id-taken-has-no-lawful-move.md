@@ -1,6 +1,6 @@
 # SCR-001: an approved change whose id is taken has no lawful way to move
 
-Status: open
+Status: proposed
 
 ## Trigger
 

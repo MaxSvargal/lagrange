@@ -1,5 +1,7 @@
 # SCR-004: framework code cites `agents`, `deployment`, `assets` and `api` ids that no spec holds
 
+Status: proposed
+
 Recommended: draft one adoption change per capability, each orchestrator-approvable, starting with the most cited (`agents/FR-277`, `agents/FR-250`, `agents/FR-272`).
 Covers: ops/baselines/cited_ids.tsv#agents
 Covers: ops/baselines/cited_ids.tsv#deployment

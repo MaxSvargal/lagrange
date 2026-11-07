@@ -1,5 +1,7 @@
 # SCR-001: a lane cannot edit the `.githooks/**` files this change edits
 
+Status: accepted
+
 ## Trigger
 
 Signature: contradiction
@@ -114,7 +116,9 @@ Capabilities affected: verification
 
 ## Decision
 
-Decided 2026-11-06: accepted as proposed, by the orchestrator under
+By: orchestrator
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted as proposed, by the orchestrator under
 standing permission 3 and the approval of this change. The orchestrator
 applied `001-commit-msg-hook.patch` to `.githooks/commit-msg` and added
 `.githooks/pre-commit` from `001-pre-commit-hook.patch`, unchanged;
