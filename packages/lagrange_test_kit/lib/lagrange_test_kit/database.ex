@@ -124,7 +124,8 @@ defmodule LagrangeTestKit.Database do
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
         own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
         server = if own?, do: own_server(), else: shared_server()
-        {server, database} = clone_with_retry(server, template, opts[:build], name, own?)
+        restart = if not own?, do: &shared_server/0
+        {server, database} = clone_with_retry(server, template, opts[:build], name, restart)
         {:run, %{url: url(server.port, database), database: database, server: server}}
     end
   end
@@ -346,20 +347,23 @@ defmodule LagrangeTestKit.Database do
 
   defp sha256(data), do: :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
 
-  defp clone_with_retry(server, template, build, name, own?) do
+  @doc false
+  def clone_with_retry(server, template, build, name, restart) do
     {server, clone(server, template, build, name)}
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
-      if own? do
-        reraise error, __STACKTRACE__
-      else
-        Mix.shell().info(
-          "==> the test server failed (#{Exception.message(error)}); starting it again"
-        )
+      if is_nil(restart), do: reraise(error, __STACKTRACE__)
+      clone_again(Exception.message(error), template, build, name, restart)
+  catch
+    :exit, reason ->
+      if is_nil(restart), do: exit(reason)
+      clone_again(Exception.format_exit(reason), template, build, name, restart)
+  end
 
-        server = shared_server()
-        {server, clone(server, template, build, name)}
-      end
+  defp clone_again(failure, template, build, name, restart) do
+    Mix.shell().info("==> the test server failed (#{failure}); starting it again")
+    server = restart.()
+    {server, clone(server, template, build, name)}
   end
 
   defp clone(server, template, build, name) do

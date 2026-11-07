@@ -63,4 +63,32 @@ defmodule LagrangeTestKit.DatabaseProbeTest do
     assert_received {:ran, ["exec", "lagrange-test-pg", "pg_isready", "-q", "-h", "127.0.0.1"]}
     refute_received :accepted
   end
+
+  defp stopped_pool do
+    {:ok, pid} = Task.start(fn -> :ok end)
+    ref = Process.monitor(pid)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}
+    %{id: "lagrange-test-pg", port: 1, conn: pid}
+  end
+
+  @tag subject: "LagrangeTestKit.Database.clone_with_retry/5/pool-gone"
+  test "a shared server whose pool is gone after the probe is started again" do
+    test = self()
+
+    restart = fn ->
+      send(test, :restarted)
+      stopped_pool()
+    end
+
+    assert {:noproc, _} =
+             catch_exit(Database.clone_with_retry(stopped_pool(), nil, nil, "t", restart))
+
+    assert_received :restarted
+  end
+
+  @tag subject: "LagrangeTestKit.Database.clone_with_retry/5/own-pool-gone"
+  test "a server of the run's own whose pool is gone ends the run" do
+    assert {:noproc, _} =
+             catch_exit(Database.clone_with_retry(stopped_pool(), nil, nil, "t", nil))
+  end
 end
