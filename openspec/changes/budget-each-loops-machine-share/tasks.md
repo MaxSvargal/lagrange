@@ -7,8 +7,8 @@
 
 ## 2. Test kit and sizing
 
-- [ ] 2.1 Write `testing/FR-1086/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/database_named_server_test.exs` against a server started without Docker's network alias; red while the named path migrates. Then build and clone templates on a named server, named with the role. Verify S1 to S3 and the existing database tests. Fault-injection plan: drop the role from the template name; S3 shares one. Oracle: cloning without checking `CREATEDB` passes S1 and S3 and fails S2.
-- [ ] 2.2 Write `testing/FR-1087/S1` and `S2` first in `packages/gatehouse/test/gatehouse/machine_limits_test.exs` over a fixture cgroup tree; red with no cgroup read. Then read `cpu.max` and `memory.max` along the path in the load sizing. Verify S1, S2 and the existing sizing tests. Fault-injection plan: read only the leaf cgroup; a fixture with the limit on the parent fails S1. Oracle: rounding cores up passes S2 and fails S1 with `350000 100000` in its companion case.
+- [ ] 2.1 Write `testing/FR-1104/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/database_named_server_test.exs` against a server started without Docker's network alias; red while the named path migrates. Then build and clone templates on a named server, named with the role. Verify S1 to S3 and the existing database tests. Fault-injection plan: drop the role from the template name; S3 shares one. Oracle: cloning without checking `CREATEDB` passes S1 and S3 and fails S2.
+- [ ] 2.2 Write `testing/FR-1105/S1` and `S2` first in `packages/gatehouse/test/gatehouse/machine_limits_test.exs` over a fixture cgroup tree; red with no cgroup read. Then read `cpu.max` and `memory.max` along the path in the load sizing. Verify S1, S2 and the existing sizing tests. Fault-injection plan: read only the leaf cgroup; a fixture with the limit on the parent fails S1. Oracle: rounding cores up passes S2 and fails S1 with `350000 100000` in its companion case.
 
 ## 3. Loop worktrees
 

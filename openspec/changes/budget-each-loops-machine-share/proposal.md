@@ -41,9 +41,9 @@ database. Nothing divides the machine between tenants' loops:
   (`deployment/FR-243`): one separate test cluster per host with one
   `CREATEDB` role and a connection limit per tenant, no Docker for loop
   accounts, and each tenant's heavy runs on its own port.
-- **Template clones on a named server** (`testing/FR-1086`): the kit
+- **Template clones on a named server** (`testing/FR-1104`): the kit
   builds and clones templates wherever its role may create databases.
-- **Load sizing reads the slice** (`testing/FR-1087`): slots and memory
+- **Load sizing reads the slice** (`testing/FR-1105`): slots and memory
   come from the cgroup's `cpu.max` and `memory.max` when they are lower
   than the machine's.
 - **Loop worktrees start from the tenant's prepared build**
@@ -95,7 +95,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: adds `deployment/FR-241` to `deployment/FR-243`.
-- `testing`: adds `testing/FR-1086` and `testing/FR-1087`.
+- `testing`: adds `testing/FR-1104` and `testing/FR-1105`.
 - `coding-loop`: adds `coding-loop/FR-176` and `coding-loop/FR-177`.
 
 ## Impact

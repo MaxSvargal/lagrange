@@ -126,7 +126,7 @@ tenant's slice already bounds what its heavy run can take, so the turn
 is needed within a tenant, not across. The host sets
 `GATEHOUSE_HEAVY_PORT` per tenant from its allocation; no code changes
 in `Gatehouse.HeavyRun`. The slot sizing reads the slice's `cpu.max` and
-`memory.max` (`testing/FR-1087`), or a tenant capped at 4 cores would
+`memory.max` (`testing/FR-1105`), or a tenant capped at 4 cores would
 start 14 test partitions.
 
 ### D5. Seed from the base checkout, per worktree clone
