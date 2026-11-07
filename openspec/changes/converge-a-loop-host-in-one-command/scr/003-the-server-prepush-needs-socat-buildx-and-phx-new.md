@@ -1,6 +1,6 @@
 # SCR-003: the server prepush needs socat, docker-buildx and the phx_new archive, which no requirement names
 
-Status: proposed
+Status: accepted
 
 Recommended: add the three tools to `deployment/FR-248` (socat and the `phx_new` archive), `deployment/FR-252` (buildx for each rootless engine) and `deployment/FR-251` (their read-back), and let tasks 4.5 and 5.2 land them.
 
@@ -50,3 +50,9 @@ The converge installs one more apt package, one more apt package for Docker, and
 ## Consequence until accepted
 
 Tasks 4.5 and 5.2 implement the proposal and are graded by their own tests, not by a scenario of the specs. The `docker-buildx-plugin` version is not pinned: `services.env` has no value for it because the Docker repository's version string was not read on a VM (`apt-cache madison docker-buildx-plugin`); the role takes `lagrange_docker_buildx_apt` when set and installs the newest otherwise. Everything else proceeds.
+
+## Decision
+
+By: person
+Date: 2026-11-07
+Rationale: as recommended

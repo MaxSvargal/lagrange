@@ -1,6 +1,6 @@
 # SCR-004: a second PGDG source makes apt refuse both, and no requirement says to keep the host's own
 
-Status: proposed
+Status: accepted
 
 Recommended: add one sentence to `deployment/FR-249` and let task 3.7 land it.
 
@@ -38,3 +38,9 @@ A host with a PGDG source of its own keeps it and no longer receives the platfor
 ## Consequence until accepted
 
 Task 3.7 implements the proposal and its test is graded by itself, not by a scenario of the specs. Everything else proceeds.
+
+## Decision
+
+By: person
+Date: 2026-11-07
+Rationale: as recommended

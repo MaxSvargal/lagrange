@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-140 lists the host profile's keys, so docker_host cannot be added by a task
 
-Status: proposed
+Status: accepted
 
 Recommended: add `docker_host` as a ninth key of the host profile in `coding-loop/FR-140`, with the loop exporting it as `DOCKER_HOST` to every process it starts, and let task 4.4 land it.
 
@@ -71,3 +71,9 @@ Blocked: 4.4; the `docker_host` write of 3.5; the profile row of 4.2;
 the `docker` row of 5.1 reads the account's default rootless socket
 `/run/user/<uid>/docker.sock` instead of the profile until then.
 Everything else in 3.5, 4.1, 4.2 and 5.1 proceeds.
+
+## Decision
+
+By: person
+Date: 2026-11-07
+Rationale: as recommended
