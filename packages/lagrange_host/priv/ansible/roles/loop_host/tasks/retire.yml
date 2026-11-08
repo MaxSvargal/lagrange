@@ -28,14 +28,14 @@
       - sh
       - -c
       - |
-        home=$1; apply=$2; limit=$3
+        home=$1; apply=$2; limit=$3; engine=$4
         systemctl --user show-environment >/dev/null || { echo "its user manager does not answer" >&2; exit 1; }
         loops=""
         for f in "$home"/.config/systemd/user/lagrange-loop-*.service; do
           [ -e "$f" ] && loops="$loops ${f##*/}"
         done
         on=""
-        for u in lagrange-green.path lagrange-green.service docker.service $loops; do
+        for u in lagrange-green.path lagrange-green.service $engine $loops; do
           systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
           on="$on $u"
           echo "retired: $u"
@@ -82,6 +82,7 @@
       - "{{ item.stdout.split(':')[5] }}"
       - "{{ '0' if ansible_check_mode else '1' }}"
       - "{{ lagrange_loop_retire_wait }}"
+      - "{{ '' if item.item in lagrange_loop_pool_users else 'docker.service' }}"
   loop: "{{ lagrange_retire_passwd.results | default([]) | selectattr('rc', 'equalto', 0) | list }}"
   loop_control:
     label: "{{ item.item }}"

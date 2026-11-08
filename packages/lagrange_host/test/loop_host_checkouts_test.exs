@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped(deployment/FR-265/S1 to S4); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -906,6 +906,51 @@ done
              out
 
       refute File.exists?(Path.join([home(dir, "dev1"), "loops", "demo"]))
+    end
+  end
+
+  describe "deployment/FR-265/S5" do
+    @describetag scenario: "deployment/FR-265/S5"
+
+    test "a retired account that stays a pool account keeps its engine and its sign-in",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      units = Path.join(home(dir, "dev2"), ".config/systemd/user")
+      File.mkdir_p!(units)
+      File.mkdir_p!(Path.join(home(dir, "dev2"), "loops/demo"))
+      File.write!(Path.join(units, "lagrange-loop-demo.service"), "[Service]\n")
+      theirs = Path.join(home(dir, "dev2"), ".claude")
+      File.mkdir_p!(theirs)
+      File.write!(Path.join(theirs, "settings.json"), "{}\n")
+      before = File.ls!(theirs) |> Enum.map(&File.stat!(Path.join(theirs, &1), time: :posix))
+
+      for unit <- ~w(lagrange-loop-demo.service lagrange-green.path docker.service),
+          do: File.touch!(Path.join([dir, "homes", "on.dev2.#{unit}"]))
+
+      File.write!(Path.join([dir, "homes", "run.dev2.docker.service"]), "")
+
+      opts = [
+        members: ~w(dev1 dev2),
+        retired: ["dev2"],
+        claude: [%{"name" => "dev1"}, %{"user" => "dev2"}]
+      ]
+
+      {out, status} = converge(dir, %{"name" => "dev1"}, opts)
+      assert status == 0, out
+
+      refute unit_on?(dir, "dev2", "lagrange-loop-demo.service"), out
+      refute unit_on?(dir, "dev2", "lagrange-green.path"), out
+      assert unit_on?(dir, "dev2", "docker.service"), out
+      assert File.exists?(Path.join([dir, "homes", "run.dev2.docker.service"])), out
+
+      refute File.read!(Path.join(dir, "log")) =~
+               ~r/systemctl --user (disable|stop) .*docker\.service/
+
+      assert File.ls!(theirs) |> Enum.map(&File.stat!(Path.join(theirs, &1), time: :posix)) ==
+               before
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+      assert out =~ "changed=0", out
     end
   end
 
