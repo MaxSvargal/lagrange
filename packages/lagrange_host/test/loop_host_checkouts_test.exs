@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a former loop account's units stop and its data stays (deployment/FR-265/S1)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused (deployment/FR-265/S1 to S3)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -36,14 +36,28 @@ if [ "$1 $2" = "lagrange.loop setup" ] && [ -e "$STUB_MIX_FAIL" ]; then echo "se
 |,
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
-for unit; do :; done
-state="$STUB_HOMES/on.$STUB_USER.$unit"
 if [ -e "$STUB_BUS_DOWN.$STUB_USER" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
-case "$2" in
-  is-enabled | is-active) [ -e "$state" ] ;;
-  enable) if [ -e "$STUB_UNIT_FAIL" ]; then echo "Failed to connect to bus" >&2; exit 1; fi; touch "$state" ;;
-  disable) rm -f "$state" ;;
-esac
+cmd=$2
+shift 2
+for unit; do
+  case "$unit" in -*) continue ;; esac
+  state="$STUB_HOMES/on.$STUB_USER.$unit"
+  run="$STUB_HOMES/run.$STUB_USER.$unit"
+  case "$cmd" in
+    is-enabled) [ -e "$state" ] || exit 1 ;;
+    is-active)
+      if [ -s "$run" ]; then
+        n=$(cat "$run")
+        if [ "$n" -le 0 ]; then rm -f "$run"; echo "ended: $unit" >> "$STUB_LOG"; exit 1; fi
+        echo $((n - 1)) > "$run"
+        exit 0
+      fi
+      [ -e "$state" ] || [ -e "$run" ] || exit 1 ;;
+    enable) if [ -e "$STUB_UNIT_FAIL" ]; then echo "Failed to connect to bus" >&2; exit 1; fi; touch "$state" ;;
+    disable) rm -f "$state" ;;
+    stop) rm -f "$run" ;;
+  esac
+done
 }
   }
 
@@ -134,14 +148,16 @@ esac
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],
             "lagrange_loop_owner" => owner,
-            "lagrange_loop_claude_accounts" => opts[:claude] || []
+            "lagrange_loop_claude_accounts" => opts[:claude] || [],
+            "lagrange_loop_retired" => opts[:retired] || [],
+            "lagrange_loop_retire_wait" => opts[:wait] || 30
           },
-          tasks: [
-            include.("accounts_exist.yml"),
-            include.("mirrors.yml"),
-            include.("checkouts.yml"),
-            include.("retire.yml")
-          ]
+          tasks:
+            Enum.map(
+              opts[:tasks] ||
+                ~w(accounts_exist.yml retire.yml mirrors.yml checkouts.yml),
+              include
+            )
         }
       ])
     )
@@ -701,12 +717,30 @@ esac
     end
   end
 
+  defp log_index(dir, pattern) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.find_index(&(&1 =~ pattern))
+  end
+
+  defp running(dir, calls) do
+    File.mkdir_p!(Path.join(dir, "homes"))
+
+    for unit <- ~w(lagrange-green.path docker.service),
+        do: File.touch!(Path.join([dir, "homes", "on.dev2.#{unit}"]))
+
+    File.write!(Path.join([dir, "homes", "run.dev2.docker.service"]), "")
+    File.write!(Path.join([dir, "homes", "run.dev2.lagrange-green.service"]), "#{calls}")
+  end
+
   describe "deployment/FR-265/S1" do
     @describetag scenario: "deployment/FR-265/S1"
 
     @former ~w(lagrange-loop-demo.service lagrange-green.path docker.service)
 
-    test "the units of a former loop account stop and its clone keeps an unpushed commit",
+    test "the units of a listed account stop, its clone keeps an unpushed commit and a member not listed is untouched",
          %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
       old = Path.join([home(dir, "dev2"), "loops", "demo"])
@@ -714,33 +748,93 @@ esac
       git(~w(clone --branch develop #{mirror} #{old}))
       git(~w(commit --allow-empty -m unpushed), cd: old)
       head = git(~w(rev-parse HEAD), cd: old)
-      units = Path.join(home(dir, "dev2"), ".config/systemd/user")
-      File.mkdir_p!(units)
-      File.write!(Path.join(units, "lagrange-loop-demo.service"), "[Service]\n")
-      for unit <- @former, do: File.touch!(Path.join([dir, "homes", "on.dev2.#{unit}"]))
 
-      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev1 dev2))
+      for user <- ~w(dev2 dev3) do
+        units = Path.join(home(dir, user), ".config/systemd/user")
+        File.mkdir_p!(units)
+        File.write!(Path.join(units, "lagrange-loop-demo.service"), "[Service]\n")
+        for unit <- @former, do: File.touch!(Path.join([dir, "homes", "on.#{user}.#{unit}"]))
+      end
 
-      for unit <- @former, do: refute(unit_on?(dir, "dev2", unit), out)
+      retire = [members: ~w(dev1 dev2 dev3), retired: ["dev2"]]
+      {out, 0} = converge(dir, %{"name" => "dev1"}, retire)
+
+      for unit <- @former do
+        refute unit_on?(dir, "dev2", unit), out
+        assert unit_on?(dir, "dev3", unit), out
+      end
+
       assert git(~w(rev-parse HEAD), cd: old) == head
       assert out =~ "#{home(dir, "dev2")}/loops and #{home(dir, "dev2")}/prepush", out
-      refute out =~ "former loop account dev1", out
+      refute out =~ "dev3 is no longer", out
 
-      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev1 dev2))
+      {out, 0} = converge(dir, %{"name" => "dev1"}, retire)
       assert out =~ "changed=0", out
     end
 
-    test "a former account whose user manager does not answer is named and the converge goes on",
+    test "a listed account whose user manager does not answer fails the converge before the owner checkouts",
          %{tmp_dir: dir} do
       seed_mirror(dir)
       File.touch!(Path.join(dir, "bus_down.dev2"))
 
-      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev2))
+      {out, 2} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"])
 
-      assert out =~ ~r/warning: the units of the former loop account dev2[^"]*Failed to connect/s,
+      assert out =~
+               ~r/the retired loop account dev2 could not be retired: its user manager does not answer/,
              out
 
-      assert File.exists?(Path.join([home(dir, "dev1"), "loops", "demo", "mix.lock"]))
+      refute File.exists?(Path.join([home(dir, "dev1"), "loops", "demo"]))
+    end
+  end
+
+  describe "deployment/FR-265/S2" do
+    @describetag scenario: "deployment/FR-265/S2"
+
+    test "a running proof is waited for: the path stops first, the engine after it, the owner checkouts last",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      running(dir, 3)
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"])
+
+      path = log_index(dir, ~r/systemctl --user stop lagrange-green.path/)
+      ended = log_index(dir, ~r/^ended: lagrange-green.service/)
+      engine = log_index(dir, ~r/systemctl --user stop .*docker.service/)
+      setup = log_index(dir, ~r/lagrange.loop setup/)
+      assert path && ended && engine && setup, out
+      assert path < ended and ended < engine and engine < setup, out
+      refute File.exists?(Path.join([dir, "homes", "run.dev2.docker.service"])), out
+    end
+
+    test "a proof that outlasts the wait fails the converge naming the account and the proof",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      running(dir, 1000)
+
+      {out, 2} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"], wait: 2)
+
+      assert out =~
+               ~r/the retired loop account dev2 could not be retired: still running after 2s: lagrange-green.service/,
+             out
+
+      assert File.exists?(Path.join([dir, "homes", "run.dev2.docker.service"])), out
+      refute log_index(dir, ~r/lagrange.loop setup/), out
+      refute File.exists?(Path.join([home(dir, "dev1"), "loops", "demo"])), out
+    end
+  end
+
+  describe "deployment/FR-265/S3" do
+    @describetag scenario: "deployment/FR-265/S3"
+
+    test "the owner listed as retired fails the converge before any task changes the host",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+
+      {out, 2} = converge(dir, %{"name" => "dev1"}, retired: ["dev1"], tasks: ["main.yml"])
+
+      assert out =~ ~r/lagrange_loop_retired names the loop owner dev1/, out
+      assert File.read!(Path.join(dir, "log")) == "", out
+      refute File.exists?(home(dir, "dev1")), out
     end
   end
 end

@@ -10,8 +10,20 @@
       watch belongs on the repository row and further sign-ins in lagrange_loop_claude_accounts (deployment/FR-264)
     quiet: true
 
+- name: The loop owner is not retired
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_owner.name not in lagrange_loop_retired
+    fail_msg: >-
+      lagrange_loop_retired names the loop owner {{ lagrange_loop_owner.name }};
+      it lists only former loop accounts (deployment/FR-265)
+    quiet: true
+
 - name: The loop group, its members and their lingering
   ansible.builtin.import_tasks: group.yml
+
+- name: The loops of retired loop accounts, stopped once their work ends, with their data kept
+  ansible.builtin.import_tasks: retire.yml
 
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
@@ -38,6 +50,3 @@
 
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
-
-- name: The loops of former loop accounts, stopped with their data kept
-  ansible.builtin.import_tasks: retire.yml

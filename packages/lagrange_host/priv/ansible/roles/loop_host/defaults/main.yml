@@ -3,6 +3,9 @@ lagrange_loop_group: loopers
 lagrange_loop_repos: []
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
 lagrange_loop_claude_accounts: []
+# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
+lagrange_loop_retired: []
+lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root

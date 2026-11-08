@@ -1,28 +1,22 @@
-# The loops of former loop accounts stop; their homes, clones, seats, databases and sign-ins stay (`deployment/FR-265`).
-- name: The loop group's members, read once
-  ansible.builtin.command:
-    argv: [getent, group, "{{ lagrange_loop_group }}"]
-  register: lagrange_retire_group
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: The members other than the owner, and where each lives
-  ansible.builtin.set_fact:
-    lagrange_retire_members: >-
-      {{ ((lagrange_retire_group.stdout | default('')).split(':')[3] | default('')).split(',')
-         | map('trim') | select | reject('equalto', lagrange_loop_owner.name) | list }}
-
-- name: What the passwd database holds for each former loop account
+# The loops of the accounts in lagrange_loop_retired stop once their running work ends; their homes, clones, seats, databases and sign-ins stay (`deployment/FR-265`).
+- name: What the passwd database holds for each retired loop account
   ansible.builtin.command:
     argv: [getent, passwd, "{{ item }}"]
-  loop: "{{ lagrange_retire_members }}"
+  loop: "{{ lagrange_loop_retired }}"
   register: lagrange_retire_passwd
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: A former loop account's green, engine and loop units are stopped and disabled, as the account
+- name: A retired loop account the host does not have is named
+  ansible.builtin.debug:
+    msg: "notice: lagrange_loop_retired names {{ item.item }}, which this host does not have; nothing to retire"
+  loop: "{{ lagrange_retire_passwd.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+
+- name: A retired loop account's units are disabled, its running work waited for, then stopped, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -34,21 +28,43 @@
       - sh
       - -c
       - |
-        home=$1; apply=$2
-        systemctl --user show-environment >/dev/null || exit 1
-        units="lagrange-green.path lagrange-green.service docker.service"
+        home=$1; apply=$2; limit=$3
+        systemctl --user show-environment >/dev/null || { echo "its user manager does not answer" >&2; exit 1; }
+        loops=""
         for f in "$home"/.config/systemd/user/lagrange-loop-*.service; do
-          [ -e "$f" ] && units="$units ${f##*/}"
+          [ -e "$f" ] && loops="$loops ${f##*/}"
         done
-        for u in $units; do
+        on=""
+        for u in lagrange-green.path lagrange-green.service docker.service $loops; do
           systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
-          if [ "$apply" = 1 ]; then systemctl --user disable --now "$u" >/dev/null || exit 1; fi
+          on="$on $u"
           echo "retired: $u"
         done
+        [ -n "$on" ] && [ "$apply" = 1 ] || exit 0
+        systemctl --user disable $on >/dev/null || exit 1
+        systemctl --user stop lagrange-green.path || exit 1
+        running() {
+          systemctl --user is-active --quiet lagrange-green.service && echo lagrange-green.service
+          systemctl --user list-units --state=active --plain --no-legend 'lagrange-prepush-*' | awk '{print $1}'
+          for u in $loops; do
+            cg=$(systemctl --user show -p ControlGroup --value "$u")
+            [ -n "$cg" ] && [ -d "/sys/fs/cgroup$cg" ] || continue
+            for pid in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} +); do
+              [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = claude ] && echo "an agent turn in $u" && break
+            done
+          done
+        }
+        end=$(( $(date +%s) + limit ))
+        while busy=$(running | paste -sd, -); [ -n "$busy" ]; do
+          [ "$(date +%s)" -lt "$end" ] || { echo "still running after ${limit}s: $busy" >&2; exit 1; }
+          sleep 1
+        done
+        systemctl --user stop $loops docker.service || exit 1
       - sh
       - "{{ item.stdout.split(':')[5] }}"
       - "{{ '0' if ansible_check_mode else '1' }}"
-  loop: "{{ lagrange_retire_passwd.results | selectattr('rc', 'equalto', 0) | list }}"
+      - "{{ lagrange_loop_retire_wait }}"
+  loop: "{{ lagrange_retire_passwd.results | default([]) | selectattr('rc', 'equalto', 0) | list }}"
   loop_control:
     label: "{{ item.item }}"
   register: lagrange_retire_units
@@ -56,21 +72,21 @@
   failed_when: false
   check_mode: false
 
-- name: A former loop account whose user manager does not answer is named
-  ansible.builtin.debug:
+- name: A retired loop account that could not be retired fails the converge
+  ansible.builtin.fail:
     msg: >-
-      warning: the units of the former loop account {{ item.item.item }} could not be read or stopped:
-      {{ ((item.stderr | default('')) | trim).split('\n')[-1] }}
+      the retired loop account {{ item.item.item }} could not be retired:
+      {{ item.stderr_lines | default([''], true) | last }}
   loop: "{{ lagrange_retire_units.results | default([]) }}"
   loop_control:
     label: "{{ item.item.item }}"
   when: item.rc != 0
 
-- name: A former loop account's clones and seats are named as no longer used
+- name: A retired loop account's clones and seats are named as no longer used
   ansible.builtin.debug:
     msg: >-
       notice: {{ item.item }} is no longer a loop account; its {{ item.stdout.split(':')[5] }}/loops and
       {{ item.stdout.split(':')[5] }}/prepush are not used by the loop and are left as they are
-  loop: "{{ lagrange_retire_passwd.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop: "{{ lagrange_retire_passwd.results | default([]) | selectattr('rc', 'equalto', 0) | list }}"
   loop_control:
     label: "{{ item.item }}"
