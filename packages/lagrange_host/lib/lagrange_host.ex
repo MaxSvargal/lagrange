@@ -9,8 +9,8 @@ defmodule LagrangeHost do
   * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
     machine and its tenants and has no release (`deployment/FR-227`).
   * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
-    its inventory lists it under the `loop` group, and `lagrange_loop_accounts` and
-    `lagrange_loop_repos` hold its rows (`deployment/FR-247`).
+    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
+    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
   * `release` -- the Mix release name, required of a product and refused of a host.
   * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.

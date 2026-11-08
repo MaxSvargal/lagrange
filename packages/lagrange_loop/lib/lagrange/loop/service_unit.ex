@@ -87,6 +87,7 @@ defmodule Lagrange.Loop.ServiceUnit do
 
     [Service]
     Type=simple
+    UMask=0002
     WorkingDirectory=#{unit.checkout}
     #{Enum.map_join(unit.env, "\n", fn {k, v} -> "Environment=\"#{k}=#{v}\"" end)}
     EnvironmentFile=-#{unit.env_file}

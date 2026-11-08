@@ -1,4 +1,4 @@
-# protects: `mix host.probe --loop` reads, as each loop account and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per account and item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails (deployment/FR-251/S1 to S5, SCR-003 S6, deployment/FR-255/S4)
+# protects: `mix host.probe --loop` reads, as the loop owner and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails, asking a pool account that is another user's sign-in as that user (deployment/FR-251/S1 to S6, SCR-003 S6, deployment/FR-255/S4)
 defmodule LagrangeHost.HostProbeLoopTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -53,14 +53,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
     "npm:@fission-ai/openspec" = "1.11.0"
     """)
 
-    if opts[:watch] do
-      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
-
-      File.write!(
-        loop,
-        String.replace(File.read!(loop), "name: dev1,", "name: dev1, watch: true,")
-      )
-    end
+    if opts[:watch], do: watch!(root)
 
     if floor = opts[:floor] do
       File.write!(
@@ -85,7 +78,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
     File.chmod!(Path.join(dir, "sudo/sudo"), 0o755)
     File.write!(Path.join(dir, "log"), "")
 
-    for acct <- ["dev1", "dev2"] do
+    for acct <- ["dev1"] do
       proc = Path.join(dir, "proc/#{acct}/sys/fs/inotify")
       File.mkdir_p!(proc)
 
@@ -112,6 +105,15 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     for acct <- opts[:test_env] || [], do: File.touch!(Path.join(dir, "testenv_#{acct}"))
     root
+  end
+
+  defp watch!(root) do
+    loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+    File.write!(
+      loop,
+      String.replace(File.read!(loop), "branch: develop}", "branch: develop, watch: true}")
+    )
   end
 
   defp seed_skill(_dir, _acct, :none), do: :ok
@@ -201,24 +203,26 @@ defmodule LagrangeHost.HostProbeLoopTest do
       rows = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
       assert Enum.all?(rows, &(&1["status"] == "ok")), out
 
-      for acct <- ["dev1", "dev2"],
+      for acct <- ["dev1"],
           item <- ["uv", "node", "bwrap", "docker", "buildx", "socat"] do
         assert Enum.any?(rows, &(&1["item"] == "#{acct}:#{item}")), "#{acct}:#{item} in #{out}"
       end
+
+      refute Enum.any?(rows, &String.starts_with?(&1["item"], "dev2:")), out
     end
   end
 
   describe "deployment/FR-251/S1" do
     @describetag scenario: "deployment/FR-251/S1"
 
-    test "a tool missing for one account names the account, the tool and the pin", %{tmp_dir: dir} do
-      root = setup_host(dir, missing: %{"dev2" => ["uv"]})
+    test "a missing tool names the loop owner, the tool and the pin", %{tmp_dir: dir} do
+      root = setup_host(dir, missing: %{"dev1" => ["uv"]})
 
       {out, result} = probe(dir, root, [])
 
-      assert out =~ ~r/^fail dev2:uv .*0\.10\.9/m, out
+      assert out =~ ~r/^fail dev1:uv .*0\.10\.9/m, out
       assert out =~ "next: mix host.converge --host dev"
-      refute out =~ ~r/^fail dev1:/m
+      assert out =~ ~r/^ok dev1:node /m, out
       assert {:error, _} = result
     end
   end
@@ -226,22 +230,31 @@ defmodule LagrangeHost.HostProbeLoopTest do
   describe "deployment/FR-251/S2" do
     @describetag scenario: "deployment/FR-251/S2"
 
-    test "a signed-out agent CLI fails naming the login, and no other agent command runs", %{
-      tmp_dir: dir
-    } do
-      root = setup_host(dir, answers: %{{"dev1", "claude"} => ~S|echo '{"loggedIn": false}'|})
+    test "each Claude account is asked once with its directory, and a signed-out one names its sign-in",
+         %{tmp_dir: dir} do
+      answer = ~S"""
+      echo "dir=${CLAUDE_CONFIG_DIR-unset}" >> "$STUB_LOG"
+      case "$CLAUDE_CONFIG_DIR" in
+        */claude/dev2) echo '{"loggedIn": false}' ;;
+        *) echo '{"loggedIn": true}' ;;
+      esac
+      """
+
+      root = setup_host(dir, answers: %{{"dev1", "claude"} => answer})
+      fresh = Path.join(dir, "homes/dev1/.config/lagrange/claude/dev2")
 
       {out, result} = probe(dir, root, [])
 
-      assert out =~ ~r/^fail dev1:agent-cli /m, out
-      assert out =~ "next: sudo -u dev1 -i claude auth login", out
+      assert out =~ ~r/^ok dev1:agent-cli:dev1 /m, out
+      assert out =~ ~r/^fail dev1:agent-cli:dev2 /m, out
+      assert out =~ "next: sudo -u dev1 -i env CLAUDE_CONFIG_DIR=#{fresh} claude /login", out
       assert {:error, _} = result
 
-      claude = Enum.filter(calls(dir), &(&1 =~ " claude "))
-
-      assert Enum.sort(Enum.uniq(claude)) == [
+      assert Enum.filter(calls(dir), &(&1 =~ ~r/^(dev1 claude |dir=)/)) == [
                "dev1 claude auth status --json",
-               "dev2 claude auth status --json"
+               "dir=unset",
+               "dev1 claude auth status --json",
+               "dir=#{fresh}"
              ]
     end
   end
@@ -255,15 +268,15 @@ defmodule LagrangeHost.HostProbeLoopTest do
       root =
         setup_host(dir,
           answers: %{
-            {"dev2", "bwrap"} => "echo 'bwrap: Operation not permitted' >&2; exit 1"
+            {"dev1", "bwrap"} => "echo 'bwrap: Operation not permitted' >&2; exit 1"
           },
-          watches: %{"dev1" => 8192, "dev2" => 8192}
+          watches: %{"dev1" => 8192}
         )
 
       {out, result} = probe(dir, root, [])
 
       assert out =~ ~r/^fail dev1:inotify-watches .*8192.*524288/m, out
-      assert out =~ ~r/^fail dev2:bwrap .*kernel\.apparmor_restrict_unprivileged_userns/m, out
+      assert out =~ ~r/^fail dev1:bwrap .*kernel\.apparmor_restrict_unprivileged_userns/m, out
       assert {:error, _} = result
     end
 
@@ -280,14 +293,27 @@ defmodule LagrangeHost.HostProbeLoopTest do
   describe "deployment/FR-251/S5" do
     @describetag scenario: "deployment/FR-251/S5"
 
-    test "docker that does not answer, one that is not rootless, and a named test server", %{
-      tmp_dir: dir
-    } do
+    test "docker that does not answer and a named test server", %{tmp_dir: dir} do
       root =
         setup_host(dir,
           test_env: ["dev1"],
           answers: %{
-            {"dev2", "docker"} => "echo 'Cannot connect to the Docker daemon' >&2; exit 1",
+            {"dev1", "docker"} => "echo 'Cannot connect to the Docker daemon' >&2; exit 1"
+          }
+        )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:docker .*docker\.service/m, out
+      assert out =~ ~r/^warn dev1:test-server .*LAGRANGE_TEST_DATABASE_URL/m, out
+      assert out =~ "next: mix host.converge --host dev"
+      assert {:error, _} = result
+    end
+
+    test "docker that is not rootless", %{tmp_dir: dir} do
+      root =
+        setup_host(dir,
+          answers: %{
             {"dev1", "docker"} =>
               "case \"$1\" in info) echo '[name=seccomp]' ;; buildx) echo ok ;; esac"
           }
@@ -295,11 +321,47 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       {out, result} = probe(dir, root, [])
 
-      assert out =~ ~r/^fail dev2:docker .*docker\.service/m, out
       assert out =~ ~r/^fail dev1:docker .*rootless/m, out
-      assert out =~ ~r/^warn dev1:test-server .*LAGRANGE_TEST_DATABASE_URL/m, out
-      assert out =~ "next: mix host.converge --host dev"
       assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-251/S6" do
+    @describetag scenario: "deployment/FR-251/S6"
+
+    test "a pool account that is the sign-in of another user is asked as that user alone",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+      File.write!(loop, String.replace(File.read!(loop), "  - {name: dev2}", "  - {user: dev2}"))
+
+      bin = Path.join(dir, "bin/dev2")
+      File.mkdir_p!(bin)
+      File.mkdir_p!(Path.join(dir, "homes/dev2"))
+
+      File.write!(Path.join(bin, "claude"), ~S"""
+      #!/bin/sh
+      echo "dev2 claude $* dir=${CLAUDE_CONFIG_DIR-unset}" >> "$STUB_LOG"
+      echo '{"loggedIn": false}'
+      """)
+
+      File.chmod!(Path.join(bin, "claude"), 0o755)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:agent-cli:dev1 /m, out
+      refute out =~ "dev1:agent-cli:dev2", out
+      assert out =~ ~r/^fail dev2:agent-cli:dev2 /m, out
+      assert out =~ "next: sudo -u dev2 -i claude /login", out
+      assert {:error, _} = result
+
+      assert Enum.filter(calls(dir), &(&1 =~ ~r/^dev[12] claude /)) == [
+               "dev1 claude auth status --json",
+               "dev2 claude auth status --json dir=unset"
+             ]
+
+      assert Enum.filter(calls(dir), &String.starts_with?(&1, "dev2 ")) ==
+               ["dev2 claude auth status --json dir=unset"]
     end
   end
 
@@ -311,10 +373,10 @@ defmodule LagrangeHost.HostProbeLoopTest do
     } do
       root =
         setup_host(dir,
-          missing: %{"dev2" => ["socat"]},
+          missing: %{"dev1" => ["socat"]},
           answers: %{
-            {"dev2", "mix"} => "echo '* hex-2.4.1'",
-            {"dev2", "docker"} => """
+            {"dev1", "mix"} => "echo '* hex-2.4.1'",
+            {"dev1", "docker"} => """
             case "$1" in
               info) echo "[name=rootless]" ;;
               buildx) echo "unknown command buildx" >&2; exit 1 ;;
@@ -325,10 +387,10 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       {out, result} = probe(dir, root, [])
 
-      assert out =~ ~r/^fail dev2:socat /m, out
-      assert out =~ ~r/^fail dev2:buildx /m, out
-      assert out =~ ~r/^fail dev2:phx_new /m, out
-      refute out =~ ~r/^fail dev1:/m
+      assert out =~ ~r/^fail dev1:socat /m, out
+      assert out =~ ~r/^fail dev1:buildx /m, out
+      assert out =~ ~r/^fail dev1:phx_new /m, out
+      assert out =~ ~r/^ok dev1:uv /m, out
       assert {:error, _} = result
     end
 
@@ -359,8 +421,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
     @describetag subject: "LagrangeHost.LoopProbe.items/4/unit"
 
     @inactive %{
-      {"dev1", "systemctl"} => ~S|[ "$1 $2" = "--user is-active" ] && { echo inactive; exit 3; }|,
-      {"dev2", "systemctl"} => ~S|[ "$1 $2" = "--user is-active" ] && { echo inactive; exit 3; }|
+      {"dev1", "systemctl"} => ~S|[ "$1 $2" = "--user is-active" ] && { echo inactive; exit 3; }|
     }
 
     test "an active unit is ok and is read under the checkout's unit name", %{tmp_dir: dir} do
@@ -377,12 +438,14 @@ defmodule LagrangeHost.HostProbeLoopTest do
     end
 
     test "an inactive unit warns without watch and fails with it", %{tmp_dir: dir} do
-      root = setup_host(dir, watch: true, answers: @inactive)
+      root = setup_host(dir, answers: @inactive)
 
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^warn dev1:unit:lagrange .*inactive/m, out
+
+      watch!(root)
       {out, result} = probe(dir, root, [])
-
       assert out =~ ~r/^fail dev1:unit:lagrange .*inactive.*watch/m, out
-      assert out =~ ~r/^warn dev2:unit:lagrange .*inactive/m, out
       assert {:error, _} = result
     end
   end
@@ -409,20 +472,20 @@ defmodule LagrangeHost.HostProbeLoopTest do
          %{tmp_dir: dir} do
       root = setup_host(dir, [])
       File.rm!(stamp(dir, "dev1"))
-      write_state(dir, "dev2", fn _, _ -> "stale\n" end)
 
-      {out, result} = probe(dir, root, [])
-
+      {out, :ok} = probe(dir, root, [])
       assert out =~ ~r/^warn dev1:clone:lagrange .*no successful setup/m, out
-      assert out =~ ~r/^warn dev2:clone:lagrange .*changed since its last successful setup/m, out
-      assert result == :ok
 
-      write_state(dir, "dev2", fn lock, profile ->
+      write_state(dir, "dev1", fn _, _ -> "stale\n" end)
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^warn dev1:clone:lagrange .*changed since its last successful setup/m, out
+
+      write_state(dir, "dev1", fn lock, profile ->
         digest(lock) <> " " <> digest(profile) <> "\n"
       end)
 
       {out, :ok} = probe(dir, root, [])
-      assert out =~ ~r/^ok dev2:clone:lagrange /m, out
+      assert out =~ ~r/^ok dev1:clone:lagrange /m, out
     end
   end
 
@@ -430,12 +493,11 @@ defmodule LagrangeHost.HostProbeLoopTest do
     @describetag scenario: "deployment/FR-255/S4"
 
     test "single-line JSON in settings and the plugin list resolves the skill", %{tmp_dir: dir} do
-      root = setup_host(dir, skill: %{"dev1" => :plugin_compact, "dev2" => :plugin})
+      root = setup_host(dir, skill: %{"dev1" => :plugin_compact})
 
       {out, :ok} = probe(dir, root, [])
 
       assert out =~ ~r/^ok dev1:skill:lagrange .*installed plugin demo-plugin@demo-market/m, out
-      assert out =~ ~r/^ok dev2:skill:lagrange /m, out
     end
   end
 
@@ -444,18 +506,24 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     test "the skill from a local copy or an installed enabled plugin is ok, anything else fails",
          %{tmp_dir: dir} do
-      root = setup_host(dir, skill: %{"dev1" => :plugin, "dev2" => :none})
-      File.mkdir_p!(Path.join(dir, "homes/dev2/loops/lagrange/.claude"))
+      root = setup_host(dir, skill: %{"dev1" => :plugin})
+
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^ok dev1:skill:lagrange .*installed plugin demo-plugin@demo-market/m, out
+
+      bare = Path.join(dir, "bare")
+      File.mkdir_p!(bare)
+      root = setup_host(bare, skill: %{"dev1" => :none})
+      File.mkdir_p!(Path.join(bare, "homes/dev1/loops/lagrange/.claude"))
 
       File.write!(
-        Path.join(dir, "homes/dev2/loops/lagrange/.claude/settings.json"),
+        Path.join(bare, "homes/dev1/loops/lagrange/.claude/settings.json"),
         ~s({\n  "enabledPlugins": {\n    "demo-plugin@demo-market": true\n  }\n}\n)
       )
 
-      {out, result} = probe(dir, root, [])
+      {out, result} = probe(bare, root, [])
 
-      assert out =~ ~r/^ok dev1:skill:lagrange .*installed plugin demo-plugin@demo-market/m, out
-      assert out =~ ~r/^fail dev2:skill:lagrange .*lagrange-lane-protocol/m, out
+      assert out =~ ~r/^fail dev1:skill:lagrange .*lagrange-lane-protocol/m, out
       assert out =~ "next: mix host.converge --host dev"
       assert {:error, _} = result
     end

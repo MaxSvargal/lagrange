@@ -4,7 +4,7 @@
 #   sh -c "$(cat probe-loop.sh)" probe ACCOUNT FLOOR DBPORT SPEC...
 # It prints one `ok|warn|fail ACCOUNT:ITEM DETAIL` row per item and changes nothing.
 # It reads the clone and the host profile under the account's home and nothing
-# else there (the plugin lists under ~/.claude/plugins included), and runs one agent CLI command, `claude auth status --json`.
+# else there (the plugin lists under ~/.claude/plugins included), and runs one agent CLI command, `claude auth status --json`, once per Claude account.
 acct=$1
 floor=$2
 dbport=$3
@@ -202,12 +202,16 @@ for key, on in enabled.items():
       fi
       ;;
     agent)
+      cfg=$(home_path "$b")
       if ! command -v claude >/dev/null 2>&1; then
-        row fail agent-cli "claude is not on the PATH of $acct"
-      elif out=$(claude auth status --json 2>&1) && printf '%s' "$out" | grep -E '"loggedIn"[[:space:]]*:[[:space:]]*true' >/dev/null 2>&1; then
-        row ok agent-cli "signed in"
+        row fail "agent-cli:$a" "claude is not on the PATH of $acct"
+      elif out=$(if [ -n "$b" ]; then CLAUDE_CONFIG_DIR=$cfg claude auth status --json; else env -u CLAUDE_CONFIG_DIR claude auth status --json; fi 2>&1) &&
+        printf '%s' "$out" | grep -E '"loggedIn"[[:space:]]*:[[:space:]]*true' >/dev/null 2>&1; then
+        row ok "agent-cli:$a" "signed in"
+      elif [ -n "$b" ]; then
+        row fail "agent-cli:$a" "the agent CLI account $a is signed out in $cfg"
       else
-        row fail agent-cli "the agent CLI is signed out for $acct"
+        row fail "agent-cli:$a" "the agent CLI account $a is signed out"
       fi
       ;;
   esac

@@ -258,8 +258,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
       put(root, @loop_rows, """
       lagrange_loop_group: loopers
-      lagrange_loop_accounts:
-        - {name: dev1, repos: [lagrange], token: abc}
+      lagrange_loop_owner: {name: dev1, token: abc}
       lagrange_loop_repos:
         - {name: lagrange, branch: develop}
       """)
@@ -284,8 +283,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
       for key <- ~w(password api_key SECRET_name passphrase github_token) do
         put(root, @loop_rows, """
-        lagrange_loop_accounts:
-          - {name: dev2, repos: [lagrange], #{key}: x}
+        lagrange_loop_owner: {name: dev2, #{key}: x}
         """)
 
         error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
@@ -299,8 +297,7 @@ defmodule LagrangeHost.HostDeclarationTest do
       copy("loop_host", root)
 
       put(root, @loop_rows, """
-      lagrange_loop_accounts:
-        - {name: dev1, repos: [lagrange]}
+      lagrange_loop_owner: {name: dev1}
       lagrange_loop_repos:
         - {name: lagrange, branch: develop, secret: x}
       """)
@@ -311,6 +308,87 @@ defmodule LagrangeHost.HostDeclarationTest do
       put(root, @loop_rows, "lagrange_tenants:\n  - {name: shop, index: 1}\n")
       error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
       assert error.message =~ "a loop host serves no tenant"
+    end
+  end
+
+  describe "deployment/FR-264/S2" do
+    @describetag scenario: "deployment/FR-264/S2"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    test "the old list of loop accounts is refused naming the owner and the Claude account rows, and nothing runs",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_group: loopers
+      lagrange_loop_accounts:
+        - {name: dev1}
+        - {name: dev2}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      """)
+
+      error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+      assert error.message =~ "lagrange_loop_owner"
+      assert error.message =~ "lagrange_loop_claude_accounts"
+      refute_received {:ran, _exe, _args}
+    end
+
+    test "the owner row's repos and watch are refused naming where each belongs", %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      for {key, where} <- [
+            {"repos: [lagrange]", "every repository"},
+            {"watch: true", "repository row"}
+          ] do
+        put(root, @loop_rows, """
+        lagrange_loop_owner: {name: dev1, #{key}}
+        lagrange_loop_repos:
+          - {name: lagrange, branch: develop}
+        """)
+
+        error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+        assert error.message =~ "dev1" and error.message =~ where
+      end
+    end
+
+    test "a Claude account row is checked for credentials too", %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_claude_accounts:
+        - {name: dev2, oauth_token: x}
+      """)
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "dev2" and error.message =~ "oauth_token"
+      refute error.message =~ ": x"
+    end
+  end
+
+  describe "deployment/FR-264/S4" do
+    @describetag scenario: "deployment/FR-264/S4"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    test "a Claude account row with both user and dir is refused naming the row, and nothing runs",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      lagrange_loop_claude_accounts:
+        - {name: dev2, user: dev2, dir: /srv/claude/dev2}
+      """)
+
+      error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+      assert error.message =~ "dev2"
+      assert error.message =~ "`user`" and error.message =~ "`dir`"
+      refute_received {:ran, _exe, _args}
     end
   end
 

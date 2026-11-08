@@ -3,6 +3,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   The ids claimed on the shared remote (`verification/FR-1158`): one ref,
   `refs/ids/<capability>/<FR-n>`, per id. A claim pushes a blob that names
   its claimant, without force, so a second claimant's push is rejected.
+  Every function takes an optional ref `prefix` for other claims kept the
+  same way, such as `refs/claims/` (`coding-loop/FR-241`).
   Every git call gives up after #{div(10_000, 1000)} s.
   """
   @moduledoc tier: :public
@@ -24,14 +26,15 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   end
 
   @doc "The ids claimed on `remote`, as `{:ok, ids}`, or `:error` when it does not answer."
-  @spec list(Path.t(), String.t()) :: {:ok, [String.t()]} | :error
-  def list(root, remote) do
-    case git(root, ["ls-remote", remote, @prefix <> "*"]) do
+  @spec list(Path.t(), String.t(), String.t()) :: {:ok, [String.t()]} | :error
+  def list(root, remote, prefix \\ @prefix) do
+    case git(root, ["ls-remote", remote, prefix <> "*"]) do
       {:ok, out} ->
         ids =
           for line <- String.split(out, "\n", trim: true),
-              [_sha, @prefix <> id] <- [String.split(line, "\t")],
-              do: id
+              [_sha, ref] <- [String.split(line, "\t")],
+              String.starts_with?(ref, prefix),
+              do: String.replace_prefix(ref, prefix, "")
 
         {:ok, ids}
 
@@ -44,14 +47,14 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   Claims `id` for `branch` on `remote`: `:ok`, `:taken` when a ref already
   holds it, or `:error` when the remote does not answer.
   """
-  @spec claim(Path.t(), String.t(), String.t(), String.t()) :: :ok | :taken | :error
-  def claim(root, remote, id, branch) do
+  @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t()) :: :ok | :taken | :error
+  def claim(root, remote, id, branch, prefix \\ @prefix) do
     with {:ok, sha} <- blob(root, branch),
-         {:ok, _} <- git(root, ["push", "-q", remote, "#{sha}:#{@prefix}#{id}"]) do
+         {:ok, _} <- git(root, ["push", "-q", remote, "#{sha}:#{prefix}#{id}"]) do
       :ok
     else
       _ ->
-        case list(root, remote) do
+        case list(root, remote, prefix) do
           {:ok, ids} -> if id in ids, do: :taken, else: :error
           :error -> :error
         end
@@ -59,14 +62,64 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   end
 
   @doc "Who holds `id` on `remote`, as `branch on host`, or nil."
-  @spec holder(Path.t(), String.t(), String.t()) :: String.t() | nil
-  def holder(root, remote, id) do
-    with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, @prefix <> id]),
-         {:ok, text} <- git(root, ["cat-file", "-p", "FETCH_HEAD"]),
-         [branch, host | _] <- String.split(text, "\n") do
-      "#{branch} on #{host}"
+  @spec holder(Path.t(), String.t(), String.t(), String.t()) :: String.t() | nil
+  def holder(root, remote, id, prefix \\ @prefix) do
+    case info(root, remote, id, prefix) do
+      %{branch: branch, host: host} -> "#{branch} on #{host}"
+      nil -> nil
+    end
+  end
+
+  @doc """
+  The claim on `id`: its object `sha`, `branch`, `host`, the claimant's
+  `root`, `time` (nil when unreadable) and OS `pid` (nil when the claim
+  predates it), or nil when there is none or the remote does not answer.
+  """
+  @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
+  def info(root, remote, id, prefix \\ @prefix) do
+    with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, prefix <> id]),
+         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]),
+         {:ok, text} <- git(root, ["cat-file", "-p", sha]),
+         [branch, host | rest] <- String.split(text, "\n") do
+      %{
+        sha: sha,
+        branch: branch,
+        host: host,
+        root: Enum.at(rest, 0),
+        time: time(Enum.at(rest, 1)),
+        pid: Enum.at(rest, 3)
+      }
     else
       _ -> nil
+    end
+  end
+
+  defp time(text) do
+    case DateTime.from_iso8601(text || "") do
+      {:ok, at, _} -> at
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Replaces the claim on `id`, which must still be the object `sha`, with
+  one for `branch`: `:ok`, `:taken` when the ref moved, or `:error`.
+  """
+  @spec replace(Path.t(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | :taken | :error
+  def replace(root, remote, id, branch, sha, prefix \\ @prefix) do
+    ref = prefix <> id
+
+    with {:ok, new} <- blob(root, branch),
+         {:ok, _} <-
+           git(root, ["push", "-q", "--force-with-lease=#{ref}:#{sha}", remote, "#{new}:#{ref}"]) do
+      :ok
+    else
+      _ ->
+        case list(root, remote, prefix) do
+          {:ok, _} -> :taken
+          :error -> :error
+        end
     end
   end
 
@@ -79,11 +132,13 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     end
   end
 
-  @doc "Deletes the claim on `id`; best effort."
-  @spec release(Path.t(), String.t(), String.t()) :: :ok
-  def release(root, remote, id) do
-    git(root, ["push", "-q", remote, ":" <> @prefix <> id])
-    :ok
+  @doc "Deletes the claim on `id`: `:ok`, or `:error` when the remote does not take the push."
+  @spec release(Path.t(), String.t(), String.t(), String.t()) :: :ok | :error
+  def release(root, remote, id, prefix \\ @prefix) do
+    case git(root, ["push", "-q", remote, ":" <> prefix <> id]) do
+      {:ok, _} -> :ok
+      :error -> :error
+    end
   end
 
   # A blob that differs per claimant: pushing one object twice would
@@ -92,7 +147,11 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     {host, _} = System.cmd("hostname", [])
     nonce = Base.encode16(:crypto.strong_rand_bytes(8))
     time = DateTime.utc_now() |> DateTime.to_iso8601()
-    text = Enum.join([branch, String.trim(host), Path.expand(root), time, nonce], "\n") <> "\n"
+
+    text =
+      Enum.join([branch, String.trim(host), Path.expand(root), time, nonce, System.pid()], "\n") <>
+        "\n"
+
     file = Path.join(System.tmp_dir!(), "id-claim-#{nonce}")
 
     try do

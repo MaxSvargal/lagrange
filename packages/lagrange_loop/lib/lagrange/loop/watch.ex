@@ -4,8 +4,9 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-017`, `coding-loop/FR-038`): each tick fetches the
   base, reads the change metadata at its commit through the product's
   dialect, and starts a loop for each approved, planned change whose
-  dependencies are archived and whose locks are free, and a plan run for
-  each change that needs a plan. Last, it hands the base head to the staging deploy
+  dependencies are archived, whose locks are free and that no one else
+  claims (`coding-loop/FR-241`), and a plan run for each change that needs
+  a plan. Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
   radius is not in it.
@@ -15,7 +16,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Config, Git, Inbox, Locks, PriorityHold, StreamCost, Tasks}
+  alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks, PriorityHold, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @type row :: %{
@@ -56,6 +57,7 @@ defmodule Lagrange.Loop.Watch do
     rows = read(view, settings)
     orphans(root)
     live = live(root)
+    claimed = claimed(root, live)
 
     ctx = %{
       paused: paused(root),
@@ -67,10 +69,24 @@ defmodule Lagrange.Loop.Watch do
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
       ran: ran(root),
-      planning: planning(root)
+      planning: planning(root),
+      claimed: claimed
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
+
+    {lines, lost} = Enum.split_with(decision.start, &Enum.all?(&1, fn c -> claim(root, c) end))
+    {plans, lost_plans} = Enum.split_with(decision.plan, &claim(root, &1))
+
+    decision = %{
+      decision
+      | start: lines,
+        plan: plans,
+        waiting:
+          decision.waiting ++
+            for(c <- List.flatten(lost) ++ lost_plans, do: {c, "claimed elsewhere"})
+    }
+
     started = Enum.map(decision.start, &launch(root, "code", &1, rows, commit, base, opts))
     planned = Enum.map(decision.plan, &launch(root, "plan", [&1], rows, commit, base, opts))
     Inbox.waits(root, decision.waiting)
@@ -89,7 +105,7 @@ defmodule Lagrange.Loop.Watch do
   The start rule over the base's `rows` and `ctx` (`:live` loops as
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
   `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
-  optionally `:unprioritized`, the reason `coding-loop/FR-233` holds changes
+  optionally `:claimed`, the holders of changes others claim, `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, and `:streams`, the reason by stream name that
   `coding-loop/FR-031` holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
@@ -125,6 +141,9 @@ defmodule Lagrange.Loop.Watch do
           ctx.paused ->
             {starts, [{r.id, ctx.paused} | waiting], held}
 
+          holder = ctx[:claimed][r.id] ->
+            {starts, [{r.id, "waiting on the claim held by #{holder}"} | waiting], held}
+
           reason = unprioritized(r, ctx) ->
             {starts, [{r.id, reason} | waiting], held}
 
@@ -159,19 +178,26 @@ defmodule Lagrange.Loop.Watch do
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
 
-    plans =
+    {plan_rows, plan_claimed} =
       if ctx.paused,
-        do: [],
+        do: {[], []},
         else:
-          rows
-          |> Enum.filter(&plan?(&1, ctx))
-          |> Enum.reject(&(unprioritized(&1, ctx) || StreamCost.held(&1, ctx)))
-          |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
-          |> Enum.sort_by(&order/1)
-          |> Enum.map(& &1.id)
-          |> then(fn ids ->
-            if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
-          end)
+          rows |> Enum.filter(&plan?(&1, ctx)) |> Enum.split_with(&is_nil(ctx[:claimed][&1.id]))
+
+    waiting =
+      for r <- plan_claimed, !List.keymember?(waiting, r.id, 0), reduce: waiting do
+        acc -> [{r.id, "waiting on the claim held by #{ctx.claimed[r.id]}"} | acc]
+      end
+
+    plans =
+      plan_rows
+      |> Enum.reject(&(unprioritized(&1, ctx) || StreamCost.held(&1, ctx)))
+      |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
+      |> Enum.sort_by(&order/1)
+      |> Enum.map(& &1.id)
+      |> then(fn ids ->
+        if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
+      end)
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
   end
@@ -385,6 +411,9 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  defp claim(root, change),
+    do: not match?({:taken, _}, Claims.claim(root, change, Claims.loop(root)))
+
   @doc "The live loops of `root`: `%{loop, changes, locks, kind}`."
   @spec live(Path.t()) :: [map()]
   def live(root) do
@@ -392,6 +421,26 @@ defmodule Lagrange.Loop.Watch do
     |> Ash.Query.for_read(:live, %{repo_root: root})
     |> Ash.read!()
     |> Enum.map(&%{loop: &1, changes: &1.changes, locks: &1.locks, kind: &1.kind})
+  end
+
+  defp claimed(root, live) do
+    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
+    loop = Claims.loop(root)
+
+    for {change, holder} <- Claims.read(root), reduce: %{} do
+      acc ->
+        cond do
+          not Claims.mine?(holder, loop) ->
+            Map.put(acc, change, holder)
+
+          MapSet.member?(running, change) ->
+            acc
+
+          true ->
+            Claims.release(root, change, loop)
+            acc
+        end
+    end
   end
 
   defp ran(root) do

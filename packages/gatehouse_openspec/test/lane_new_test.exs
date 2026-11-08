@@ -4,6 +4,7 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
+  alias Gatehouse.OpenSpec.IdClaims
   alias Gatehouse.OpenSpec.LaneNew
 
   @moduletag :tmp_dir
@@ -79,5 +80,36 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert msg =~ ctx.wt
     assert msg =~ "mix deps.get"
     assert File.dir?(ctx.wt)
+  end
+
+  @tag scenario: "coding-loop/FR-241/S7"
+  test "a lane created for a change claims it, and a taken change creates nothing", ctx do
+    remote = Path.join(ctx.tmp_dir, "shared.git")
+    {_, 0} = System.cmd("git", ["init", "-q", "--bare", remote])
+    {_, 0} = System.cmd("git", ["-C", ctx.main, "remote", "add", "server", remote])
+    assert :ok = IdClaims.claim(ctx.main, "server", "d", "lane/other", "refs/claims/")
+
+    assert {:ok, _} =
+             LaneNew.create(ctx.main, "a", base: "main", dir: ctx.wt, env: ctx.env, change: "c")
+
+    assert IdClaims.holder(ctx.main, "server", "c", "refs/claims/") =~ ~r/^lane\/a on /
+
+    other = Path.join(ctx.tmp_dir, "wt/b")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "b", base: "main", dir: other, env: ctx.env, change: "d")
+
+    assert msg =~ "lane/other on "
+    refute File.exists?(other)
+    {out, 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/b"])
+    assert out == ""
+
+    third = Path.join(ctx.tmp_dir, "wt/c")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "c", base: "nothing", dir: third, env: ctx.env, change: "e")
+
+    assert msg =~ "git worktree add failed"
+    assert IdClaims.holder(ctx.main, "server", "e", "refs/claims/") == nil
   end
 end

@@ -28,7 +28,7 @@ defmodule LagrangeHost.HostConvergeLoopProbeTest do
 
       rows =
         for acct <- ["dev1", "dev2"], into: "" do
-          "ok #{acct}:uv 0.10.9\nfail #{acct}:agent-cli the agent CLI is signed out for #{acct}\n"
+          "ok #{acct}:uv 0.10.9\nfail #{acct}:agent-cli:#{acct} the agent CLI account #{acct} is signed out\n"
         end
 
       {rows, 0}
@@ -68,8 +68,8 @@ defmodule LagrangeHost.HostConvergeLoopProbeTest do
 
     assert result == :ok, out
     assert out =~ ~r/^ok converge converged/m
-    assert out =~ ~r/^fail dev1:agent-cli /m, out
-    assert out =~ "next: sudo -u dev1 -i claude auth login", out
+    assert out =~ ~r/^fail dev1:agent-cli:dev1 /m, out
+    assert out =~ "next: sudo -u dev1 -i claude /login", out
     assert_received {:remote, _}
   end
 

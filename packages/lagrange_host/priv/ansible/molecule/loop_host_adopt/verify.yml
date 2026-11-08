@@ -45,7 +45,7 @@
           pg_createcluster 17 main --port 5433
           echo manual > /etc/postgresql/17/main/start.conf
           pg_createcluster 18 main --port 5432 --start
-          sudo -u postgres psql -p 5432 -c 'create role dev1 login createdb' -c 'create role dev2 login createdb'
+          sudo -u postgres psql -p 5432 -c 'create role dev1 login createdb'
       changed_when: true
 
     - name: Converge again
@@ -63,7 +63,7 @@
         cmd: |
           set -euo pipefail
           test "$(pg_lsclusters -h | wc -l)" = 2
-          sudo -u postgres psql -p 5432 -tAc "select datname from pg_database where datname like 'lagrange_loop_%' order by 1" | tr '\n' ' ' | grep -qx 'lagrange_loop_dev1 lagrange_loop_dev2 '
+          sudo -u postgres psql -p 5432 -tAc "select datname from pg_database where datname like 'lagrange_loop_%' order by 1" | tr '\n' ' ' | grep -qx 'lagrange_loop_dev1 '
       changed_when: false
       register: adopt_s4
 

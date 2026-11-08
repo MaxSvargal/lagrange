@@ -1,7 +1,6 @@
 lagrange_host_tenant: false
 lagrange_product: lagrange-loop
 lagrange_db_loop: true
-lagrange_loop_accounts:
-  - name: dev1
-  - name: dev2
+lagrange_loop_owner:
+  name: dev1
 lagrange_restart_services: true

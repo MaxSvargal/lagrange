@@ -31,7 +31,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
     File.chmod!(Path.join(bin, "getent"), 0o755)
   end
 
-  defp converge(dir, accounts, flags \\ []) do
+  defp converge(dir, owner, flags \\ [], claude \\ []) do
     File.write!(Path.join(dir, "tasks.yml"), File.read!(@tasks))
 
     File.write!(Path.join(dir, "play.yml"), """
@@ -39,8 +39,9 @@ defmodule LagrangeHost.LoopHostAccountsTest do
       connection: local
       gather_facts: false
       vars:
-        lagrange_loop_accounts: #{JSON.encode!(Enum.map(accounts, &%{"name" => &1}))}
+        lagrange_loop_owner: #{JSON.encode!(%{"name" => owner})}
         lagrange_loop_repos: []
+        lagrange_loop_claude_accounts: #{JSON.encode!(claude)}
       tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
@@ -61,7 +62,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
 
   test "accounts that exist pass, and nothing changes", %{tmp_dir: dir} do
     stubs(dir, ~w(dev1 dev2))
-    assert {out, 0} = converge(dir, ~w(dev1 dev2))
+    assert {out, 0} = converge(dir, "dev1")
     assert out =~ ~r/failed=0/
     assert out =~ ~r/changed=0/
   end
@@ -69,7 +70,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
   test "a missing account is named with the command that adds it, and none is created",
        %{tmp_dir: dir} do
     stubs(dir, ~w(dev1 dev2))
-    assert {out, status} = converge(dir, ~w(dev1 dev3))
+    assert {out, status} = converge(dir, "dev3")
 
     assert status != 0
     assert out =~ "The account dev3 does not exist on this host"
@@ -78,13 +79,23 @@ defmodule LagrangeHost.LoopHostAccountsTest do
     assert File.read!(Path.join(dir, "created.log")) == ""
   end
 
-  test "several missing accounts are all named, in check mode too", %{tmp_dir: dir} do
+  test "a missing owner is named in check mode too", %{tmp_dir: dir} do
     stubs(dir, ~w(dev1))
-    assert {out, status} = converge(dir, ~w(dev1 dev2 dev3), ["--check"])
+    assert {out, status} = converge(dir, "dev2", ["--check"])
 
     assert status != 0
-    assert out =~ "The accounts dev2, dev3 do not exist"
+    assert out =~ "The account dev2 does not exist"
     assert out =~ "mix host.person add dev2"
+  end
+
+  test "a missing owner and a missing pool user are both named", %{tmp_dir: dir} do
+    stubs(dir, ~w(dev1))
+    claude = [%{"name" => "dev2"}, %{"user" => "dev3"}, %{"name" => "four", "user" => "dev4"}]
+    assert {out, status} = converge(dir, "dev5", [], claude)
+
+    assert status != 0
+    assert out =~ "The accounts dev5, dev3, dev4 do not exist"
     assert out =~ "mix host.person add dev3"
+    refute out =~ "mix host.person add dev2"
   end
 end

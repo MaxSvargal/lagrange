@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.LimitHold do
   The hold a refused usage or rate limit puts on an account's coder turns
   (`coding-loop/FR-013`): the target `limit:<account>`, where the account
   is the agent CLI's configuration directory, and its end in `lifts`. A
-  turn waits for it before it starts, never once running.
+  turn waits for it before it starts (`Lagrange.Loop.Accounts`), never once
+  running.
   """
   @moduledoc tier: :internal
 
@@ -37,6 +38,20 @@ defmodule Lagrange.Loop.LimitHold do
     :ok
   end
 
+  @doc "The reason of a hold on `account` for not being signed in."
+  @spec signed_out(String.t()) :: String.t()
+  def signed_out(account), do: "not signed in on #{account}"
+
+  @doc "Whether a standing hold on `account` is for not being signed in."
+  @spec signed_out?(String.t()) :: boolean()
+  def signed_out?(account) do
+    until(account) != nil and
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == ^(@prefix <> account) and reason == ^signed_out(account))
+      |> Ash.exists?()
+  end
+
   @doc "When `account`'s turns may start again, or `nil` when no hold stands; lifts the ended ones."
   @spec until(String.t()) :: DateTime.t() | nil
   def until(account) do
@@ -60,37 +75,19 @@ defmodule Lagrange.Loop.LimitHold do
     |> Enum.max(DateTime, fn -> nil end)
   end
 
-  @doc "Blocks until `account` has no hold; calls `waiting` with the end once, when it has to wait."
-  @spec wait(String.t(), (DateTime.t() -> any())) :: :ok
-  def wait(account, waiting), do: wait(account, waiting, false)
-
-  defp wait(account, waiting, waited?) do
-    case until(account) do
-      nil ->
-        :ok
-
-      at ->
-        unless waited?, do: waiting.(at)
-        Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
-        wait(account, waiting, true)
-    end
-  end
-
   @doc """
-  Runs `call` (an agent turn) once `account`'s hold allows, and again after
-  each limit refusal: holds the account until the refusal's reset (at once
-  when it is already past, `limit_wait` seconds when none), telling `notify`
-  `{:waiting, until}`, `{:held, kind, until, text}` and `{:fault, text}`.
+  Runs `call` (an agent turn that answers `{account, result}`), and again
+  after each limit refusal: holds the refused account until the refusal's
+  reset (at once when it is already past, `limit_wait` seconds when none),
+  telling `notify` `{:held, account, kind, until, text}` and `{:fault, text}`.
   A refusal with no future reset in a structured event, three in a row,
   returns `{:error, text}` instead of holding again.
   """
-  @spec guard((-> term()), pos_integer(), (term() -> any())) :: term()
+  @spec guard((-> {String.t(), term()}), pos_integer(), (term() -> any())) :: term()
   def guard(call, limit_wait, notify), do: guard(call, limit_wait, notify, 0)
 
   defp guard(call, limit_wait, notify, strikes) do
-    account = account()
-    wait(account, &notify.({:waiting, &1}))
-    result = call.()
+    {account, result} = call.()
 
     with {:ok, turn} <- result,
          %{} = refusal <- Stream.limit(turn.events) do
@@ -122,6 +119,6 @@ defmodule Lagrange.Loop.LimitHold do
 
   defp hold(account, refusal, until, notify) do
     place(account, until, "#{refusal.kind} refused on #{account}", "loop")
-    notify.({:held, refusal.kind, until, refusal.text})
+    notify.({:held, account, refusal.kind, until, refusal.text})
   end
 end
