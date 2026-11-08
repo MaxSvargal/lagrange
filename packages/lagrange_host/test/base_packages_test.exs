@@ -12,7 +12,7 @@ defmodule LagrangeHost.BasePackagesTest do
             YamlElixir.read_from_file!(Path.join(@role, "tasks/base_packages.yml")),
           do: name
 
-    [_, var] = Regex.run(~r/^\{\{\s*(\w+)\s*\}\}$/, name)
+    [_, var] = Regex.run(~r/^\{\{\s*(\w+)/, name)
     Map.fetch!(defaults, var)
   end
 
