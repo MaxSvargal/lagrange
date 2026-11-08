@@ -77,7 +77,26 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
 
     assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
-    assert text =~ "#{@test_file}: an existing test changed while no file under lib/ did"
+    assert text =~ "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
+  end
+
+  @tag scenario: "verification/FR-1002/S4"
+  test "an agent's test edit with a changed priv file and no lib file passes", %{tmp_dir: dir} do
+    put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
+    put!(dir, "priv/ansible/roles/web/tasks/main.yml", "- name: serve\n")
+
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
+  @tag scenario: "verification/FR-1002/S5"
+  test "a test edit with only docs and priv test files changed still blocks", %{tmp_dir: dir} do
+    put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
+    put!(dir, "docs/notes.md", "notes\n")
+    put!(dir, "priv/ansible/test/fixtures/host.yml", "host: a\n")
+    put!(dir, "priv/ansible/roles/web/test_main.yml", "- name: t\n")
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
   end
 
   test "a new test file alone is no rewrite", %{tmp_dir: dir} do
@@ -92,7 +111,7 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
 
     assert {:warned, text} = TestIntegrity.run(dir, actor: Actor.parse(nil))
     assert text =~ "3 assertion lines removed and 1 added"
-    assert text =~ "an existing test changed while no file under lib/ did"
+    assert text =~ "an existing test changed while no file under lib/ or priv/ did"
     assert_received {:mix_shell, :info, ["test_integrity: reported\n" <> _]}
   end
 
