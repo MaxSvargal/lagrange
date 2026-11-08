@@ -1,0 +1,76 @@
+# The loops of former loop accounts stop; their homes, clones, seats, databases and sign-ins stay (`deployment/FR-265`).
+- name: The loop group's members, read once
+  ansible.builtin.command:
+    argv: [getent, group, "{{ lagrange_loop_group }}"]
+  register: lagrange_retire_group
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The members other than the owner, and where each lives
+  ansible.builtin.set_fact:
+    lagrange_retire_members: >-
+      {{ ((lagrange_retire_group.stdout | default('')).split(':')[3] | default('')).split(',')
+         | map('trim') | select | reject('equalto', lagrange_loop_accounts[0].name) | list }}
+
+- name: What the passwd database holds for each former loop account
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ lagrange_retire_members }}"
+  register: lagrange_retire_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A former loop account's green, engine and loop units are stopped and disabled, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item.item }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ item.stdout.split(':')[2] }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ item.stdout.split(':')[2] }}/bus"
+      - sh
+      - -c
+      - |
+        home=$1; apply=$2
+        systemctl --user show-environment >/dev/null || exit 1
+        units="lagrange-green.path lagrange-green.service docker.service"
+        for f in "$home"/.config/systemd/user/lagrange-loop-*.service; do
+          [ -e "$f" ] && units="$units ${f##*/}"
+        done
+        for u in $units; do
+          systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
+          if [ "$apply" = 1 ]; then systemctl --user disable --now "$u" >/dev/null || exit 1; fi
+          echo "retired: $u"
+        done
+      - sh
+      - "{{ item.stdout.split(':')[5] }}"
+      - "{{ '0' if ansible_check_mode else '1' }}"
+  loop: "{{ lagrange_retire_passwd.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: lagrange_retire_units
+  changed_when: "lagrange_retire_units.stdout_lines | select('match', 'retired: ') | list | length > 0"
+  failed_when: false
+  check_mode: false
+
+- name: A former loop account whose user manager does not answer is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the units of the former loop account {{ item.item.item }} could not be read or stopped:
+      {{ ((item.stderr | default('')) | trim).split('\n')[-1] }}
+  loop: "{{ lagrange_retire_units.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.item }}"
+  when: item.rc != 0
+
+- name: A former loop account's clones and seats are named as no longer used
+  ansible.builtin.debug:
+    msg: >-
+      notice: {{ item.item }} is no longer a loop account; its {{ item.stdout.split(':')[5] }}/loops and
+      {{ item.stdout.split(':')[5] }}/prepush are not used by the loop and are left as they are
+  loop: "{{ lagrange_retire_passwd.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item }}"

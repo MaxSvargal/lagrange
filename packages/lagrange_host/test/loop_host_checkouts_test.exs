@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a former loop account's units stop and its data stays (deployment/FR-265/S1)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -139,7 +139,8 @@ esac
           tasks: [
             include.("accounts_exist.yml"),
             include.("mirrors.yml"),
-            include.("checkouts.yml")
+            include.("checkouts.yml"),
+            include.("retire.yml")
           ]
         }
       ])
@@ -695,6 +696,49 @@ esac
 
       {out, 0} = converge(dir, [%{"name" => "dev1"}], opts)
       assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-265/S1" do
+    @describetag scenario: "deployment/FR-265/S1"
+
+    @former ~w(lagrange-loop-demo.service lagrange-green.path docker.service)
+
+    test "the units of a former loop account stop and its clone keeps an unpushed commit",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      old = Path.join([home(dir, "dev2"), "loops", "demo"])
+      File.mkdir_p!(Path.dirname(old))
+      git(~w(clone --branch develop #{mirror} #{old}))
+      git(~w(commit --allow-empty -m unpushed), cd: old)
+      head = git(~w(rev-parse HEAD), cd: old)
+      units = Path.join(home(dir, "dev2"), ".config/systemd/user")
+      File.mkdir_p!(units)
+      File.write!(Path.join(units, "lagrange-loop-demo.service"), "[Service]\n")
+      for unit <- @former, do: File.touch!(Path.join([dir, "homes", "on.dev2.#{unit}"]))
+
+      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev1 dev2))
+
+      for unit <- @former, do: refute(unit_on?(dir, "dev2", unit), out)
+      assert git(~w(rev-parse HEAD), cd: old) == head
+      assert out =~ "#{home(dir, "dev2")}/loops and #{home(dir, "dev2")}/prepush", out
+      refute out =~ "former loop account dev1", out
+
+      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev1 dev2))
+      assert out =~ "changed=0", out
+    end
+
+    test "a former account whose user manager does not answer is named and the converge goes on",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      File.touch!(Path.join(dir, "bus_down.dev2"))
+
+      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev2))
+
+      assert out =~ ~r/warning: the units of the former loop account dev2[^"]*Failed to connect/s,
+             out
+
+      assert File.exists?(Path.join([home(dir, "dev1"), "loops", "demo", "mix.lock"]))
     end
   end
 end

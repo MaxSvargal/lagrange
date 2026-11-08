@@ -38,3 +38,6 @@
 
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
+
+- name: The loops of former loop accounts, stopped with their data kept
+  ansible.builtin.import_tasks: retire.yml
