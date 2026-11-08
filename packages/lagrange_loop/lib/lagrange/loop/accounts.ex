@@ -5,8 +5,11 @@ defmodule Lagrange.Loop.Accounts do
   slot and an account slot together, on the unheld account with the
   fewest running turns, or the account holding the session it resumes,
   and runs with that account's `CLAUDE_CONFIG_DIR`, or with none for the
-  default sign-in. With no `accounts` in the profile the pool is the
-  process's own account and the turn's environment is left alone.
+  default sign-in. An account naming a Unix `user` is that user's default
+  sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
+  sessions it holds are the ones its slots directory records. With no
+  `accounts` in the profile the pool is the process's own account and the
+  turn's environment is left alone.
   """
   @moduledoc tier: :internal
 
@@ -22,6 +25,7 @@ defmodule Lagrange.Loop.Accounts do
   @type account :: %{
           name: String.t(),
           dir: Path.t(),
+          user: String.t() | nil,
           turns: pos_integer() | nil,
           slots: Path.t() | nil,
           env: [{String.t(), String.t() | false}],
@@ -34,18 +38,27 @@ defmodule Lagrange.Loop.Accounts do
     Enum.map(accounts, fn a ->
       %{
         name: a.name,
-        dir: a.dir || Path.join(System.user_home!(), ".claude"),
+        dir: dir(a),
+        user: Map.get(a, :user),
         turns: a.turns,
         slots: Path.join([root, "accounts", a.name]),
         env: [{"CLAUDE_CONFIG_DIR", a.dir || false} | Enum.map(@unset, &{&1, false})],
-        login: if(a.dir, do: "CLAUDE_CONFIG_DIR=#{a.dir} claude /login", else: "claude /login")
+        login: login(a)
       }
     end)
   end
 
   def pool(_profile),
     do: [
-      %{name: "default", dir: LimitHold.account(), turns: nil, slots: nil, env: [], login: nil}
+      %{
+        name: "default",
+        dir: LimitHold.account(),
+        user: nil,
+        turns: nil,
+        slots: nil,
+        env: [],
+        login: nil
+      }
     ]
 
   @doc """
@@ -77,7 +90,9 @@ defmodule Lagrange.Loop.Accounts do
       {account, slots} ->
         result =
           try do
-            run.(%{request | env: request.env ++ account.env})
+            request = %{request | env: request.env ++ account.env}
+            request = if account.user, do: Map.put(request, :as, account.user), else: request
+            run.(request) |> tap(&record(account, &1))
           after
             Enum.each(slots, &File.rm/1)
           end
@@ -109,14 +124,32 @@ defmodule Lagrange.Loop.Accounts do
   defp candidates(pool, nil), do: pool
 
   defp candidates(pool, session) do
-    case Enum.filter(pool, &holds?(&1.dir, session)) do
+    case Enum.filter(pool, &holds?(&1, session)) do
       [] -> pool
       [account | _] -> [account]
     end
   end
 
-  defp holds?(dir, session),
+  defp holds?(%{user: nil, dir: dir}, session),
     do: Path.wildcard(Path.join([dir, "projects", "*", session <> ".jsonl"])) != []
+
+  defp holds?(%{slots: slots}, session), do: File.exists?(Path.join([slots, "sessions", session]))
+
+  defp record(%{user: user, slots: slots}, {:ok, %{session_id: id}})
+       when is_binary(user) and is_binary(id) do
+    sessions = Path.join(slots, "sessions")
+    File.mkdir_p!(sessions)
+    File.touch!(Path.join(sessions, id))
+  end
+
+  defp record(_account, _result), do: :ok
+
+  defp dir(%{user: user}) when is_binary(user), do: "~#{user}/.claude"
+  defp dir(a), do: a.dir || Path.join(System.user_home!(), ".claude")
+
+  defp login(%{user: user}) when is_binary(user), do: "sudo -u #{user} -i claude /login"
+  defp login(%{dir: nil}), do: "claude /login"
+  defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
 
   defp take(candidates, opts, held?, waited?) do
     holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})

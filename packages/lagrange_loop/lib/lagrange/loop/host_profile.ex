@@ -264,8 +264,9 @@ defmodule Lagrange.Loop.HostProfile do
           {:halt,
            {:error,
             "the host profile #{path} holds the `accounts` entry #{entry}, " <>
-              "expected [name: \"...\"] with an optional absolute `dir` and an optional " <>
-              "positive `turns`, no two with the same name or dir and at most one without dir"}}
+              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user` and an " <>
+              "optional positive `turns`, no two with the same name, dir or user and at most " <>
+              "one with neither"}}
 
         :error ->
           {:halt,
@@ -293,12 +294,14 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp accounts([entry | rest], acc) do
     with true <- Keyword.keyword?(entry),
-         [] <- Keyword.keys(entry) -- [:name, :dir, :turns],
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
          name when is_binary(name) and name != "" <- entry[:name],
          {:ok, dir} <- account_dir(entry[:dir]),
+         {:ok, user} <- account_user(entry[:user], dir),
          turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
-         false <- Enum.any?(acc, &(&1.name == name or &1.dir == dir)) do
-      accounts(rest, [%{name: name, dir: dir, turns: turns} | acc])
+         account = %{name: name, dir: dir, user: user, turns: turns},
+         false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
+      accounts(rest, [account | acc])
     else
       _ ->
         {:error,
@@ -312,6 +315,18 @@ defmodule Lagrange.Loop.HostProfile do
   defp account_dir(nil), do: {:ok, nil}
   defp account_dir("/" <> _ = dir), do: {:ok, Path.expand(dir)}
   defp account_dir(_dir), do: :error
+
+  defp account_user(nil, _dir), do: {:ok, nil}
+
+  defp account_user(user, nil) when is_binary(user) do
+    if Regex.match?(~r/\A[a-z_][a-z0-9_-]{0,31}\z/, user), do: {:ok, user}, else: :error
+  end
+
+  defp account_user(_user, _dir), do: :error
+
+  defp sign_in(%{dir: nil, user: nil}), do: :default
+  defp sign_in(%{dir: nil, user: user}), do: {:user, user}
+  defp sign_in(%{dir: dir}), do: dir
 
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"

@@ -223,4 +223,23 @@ defmodule Lagrange.Loop.HostProfileTest do
     assert {:ok, profile} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => one})
     assert [%{name: "own", dir: nil}, %{name: "two", dir: "/b"}] = profile.accounts
   end
+
+  @tag scenario: "coding-loop/FR-140/S6"
+  test "an account naming another user loads with that user, and one with a user and a dir refuses",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    pool = profile!(dir, ~S|[accounts: [[name: "own"], [name: "dev2", user: "dev2"]]]|)
+    assert {:ok, profile} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => pool})
+
+    assert [%{name: "own", dir: nil, user: nil}, %{name: "dev2", dir: nil, user: "dev2"}] =
+             profile.accounts
+
+    both = profile!(dir, ~S|[accounts: [[name: "dev2", user: "dev2", dir: "/srv/claude/dev2"]]]|)
+    with_env(%{"LAGRANGE_LOOP_HOST" => both})
+
+    error = assert_raise Mix.Error, fn -> mix_loop(root, ["watch"]) end
+    assert error.message =~ "`accounts`"
+    assert error.message =~ "`dev2`"
+    assert Ash.read!(Loop) == []
+  end
 end

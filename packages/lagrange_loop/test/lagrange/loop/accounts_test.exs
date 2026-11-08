@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.AccountsTest do
   # CLI accounts: a new session takes the least busy unheld account, a
   # resumed one stays on the account holding it, an account at its turns
   # or held makes a turn wait without a machine slot, and an account that
-  # refuses (limit or sign-in) is held while the turn moves on.
+  # refuses (limit or sign-in) is held while the turn moves on; an account
+  # naming another Unix user runs its turns as that user and keeps its
+  # sessions there.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Accounts, HostProfile, Inbox, LimitHold}
@@ -460,5 +462,56 @@ defmodule Lagrange.Loop.AccountsTest do
       end)
 
     assert log =~ pick
+  end
+
+  @tag scenario: "coding-loop/FR-240/S10"
+  test "a turn on the default sign-in of another user runs as that user and its session stays there",
+       %{dir: dir} do
+    profile = profile!(dir, [[name: "own"], [name: "dev2", user: "dev2"]])
+    own = Path.join(System.user_home!(), ".claude")
+    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 1, :second), "quota refused", "loop")
+    seen = Path.join(dir, "seen")
+    work = Path.join(dir, "work") |> tap(&File.mkdir_p!/1)
+
+    sudo =
+      Path.join(dir, "sudo")
+      |> tap(
+        &File.write!(&1, """
+        #!/bin/sh
+        echo "sudo $1 $2 $3" >> "#{seen}"
+        shift 3
+        exec "$@"
+        """)
+      )
+
+    cli =
+      Path.join(dir, "claude")
+      |> tap(
+        &File.write!(&1, """
+        #!/bin/sh
+        echo "$(pwd) $(umask) ${CLAUDE_CONFIG_DIR:-unset} $GATEHOUSE_ACTOR $GIT_CONFIG_KEY_0=$GIT_CONFIG_VALUE_0 $(cat) $*" >> "#{seen}"
+        echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
+        """)
+      )
+
+    for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
+    request = %{request(work) | env: [{"CLAUDE_CONFIG_DIR", "/elsewhere"}], prompt: "the-prompt"}
+    run = &Cli.turn(&1, executable: cli, sudo: sudo)
+
+    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
+    Process.sleep(1_100)
+    assert LimitHold.until(own) == nil
+    assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
+
+    assert [as, new, as, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
+
+    for line <- [new, resumed] do
+      assert line =~
+               ~r/^#{Regex.escape(work)} 0?002 unset agent safe\.directory=\* the-prompt -p /
+    end
+
+    assert new =~ "--session-id"
+    assert resumed =~ "--resume s1"
   end
 end
