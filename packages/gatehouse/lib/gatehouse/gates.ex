@@ -484,7 +484,9 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp clean_head(root) do
+  @doc false
+  @spec clean_head(Path.t()) :: String.t() | nil
+  def clean_head(root) do
     with {"", 0} <- System.cmd("git", ~w(status --porcelain --untracked-files=no), cd: root),
          {head, 0} <- System.cmd("git", ~w(rev-parse HEAD), cd: root) do
       String.trim(head)

@@ -18,7 +18,7 @@ defmodule Mix.Tasks.Gatehouse.Passed do
       Mix.shell().info("#{gate}: passed on #{commit}")
     else
       Mix.shell().error(
-        "#{gate} has no recorded pass on #{commit}; run `mix #{gate}` on a clean tree at it, then push again"
+        "#{gate} has no recorded pass on #{commit}; run `mix #{gate}` on a clean tree at it, or import a pass proven on a loop host with `mix gatehouse.passed.import #{gate} #{commit} --from <ssh-target>:<checkout-path>`, then push again"
       )
 
       exit({:shutdown, 1})
