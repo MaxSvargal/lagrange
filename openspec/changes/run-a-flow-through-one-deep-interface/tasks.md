@@ -1,6 +1,6 @@
 ## 1. One entry
 
-- [ ] 1.1 Write `packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs` first for `engine/FR-574/S1`, red because `Flow.start/3` and `Flow.signal/4` do not exist. Verify it fails on the missing function only.
+- [x] 1.1 Write `packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs` first for `engine/FR-574/S1`, red because `Flow.start/3` and `Flow.signal/4` do not exist. Verify it fails on the missing function only.
 - [ ] 1.2 Add `Flow.start/3` over `Flow.Runner.start/3` (admission and first step, with `scope`, `actor` and `subject`), keep `Flow.runs_for/2` and `Flow.status/2`, and `Flow.signal/4` calling `Flow.Signals` directly. Verify 1.1. Oracle: a `signal/4` that returns `:ok` without writing passes a test that only checks the answer, so S1 asserts the run reached `:done`.
 - [ ] 1.3 Write `test/lagrange/engine/api_signal_test.exs` for `engine/FR-574/S2` and the upgrader test `packages/lagrange_kernel/test/lagrange/product/upgrade/engine_entry_test.exs` for `S3`, then remove `Lagrange.Engine.signal/4`, the five `defdelegate`s and the port's pass-throughs, with one upgrade step. Verify both and `mix test` in the engine, kernel and web kit.
 
