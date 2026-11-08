@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused (deployment/FR-265/S1 to S3)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped (deployment/FR-265/S1 to S4)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -33,12 +33,37 @@ esac
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 if [ "$1 $2" = "lagrange.loop setup" ] && [ -e "$STUB_MIX_FAIL" ]; then echo "setup refused: boom" >&2; exit 1; fi
+live="$STUB_HOMES/live.$STUB_USER"
+if [ "$1 $2" = "lagrange.loop status" ]; then
+  if [ -s "$live" ] && [ "$(cat "$live")" -gt 0 ]; then
+    echo $(($(cat "$live") - 1)) > "$live"
+    echo '{"loops":[{"id":"l1","changes":["c"],"outcome":null}],"runs":[]}'
+  else
+    [ -e "$live" ] && { rm -f "$live"; echo "ended: live loops" >> "$STUB_LOG"; }
+    echo '{"loops":[],"runs":[]}'
+  fi
+fi
+|,
+    "ps" => ~S|#!/bin/sh
+turn="$STUB_HOMES/turn.$STUB_USER"
+if [ ! -s "$turn" ]; then exit 0; fi
+n=$(head -n 1 "$turn")
+if [ "$n" -le 0 ]; then rm -f "$turn"; echo "ended: turn" >> "$STUB_LOG"; exit 0; fi
+{ echo $((n - 1)); tail -n +2 "$turn"; } > "$turn.next" && mv "$turn.next" "$turn"
+tail -n +2 "$turn"
 |,
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
 if [ -e "$STUB_BUS_DOWN.$STUB_USER" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
 cmd=$2
 shift 2
+if [ "$cmd" = show ]; then
+  case "$2" in
+    WorkingDirectory) echo "$STUB_HOMES/$STUB_USER/loops/demo" ;;
+    Environment) echo "MIX_ENV=dev" ;;
+  esac
+  exit 0
+fi
 for unit; do
   case "$unit" in -*) continue ;; esac
   state="$STUB_HOMES/on.$STUB_USER.$unit"
@@ -820,6 +845,56 @@ done
       assert File.exists?(Path.join([dir, "homes", "run.dev2.docker.service"])), out
       refute log_index(dir, ~r/lagrange.loop setup/), out
       refute File.exists?(Path.join([home(dir, "dev1"), "loops", "demo"])), out
+    end
+  end
+
+  describe "deployment/FR-265/S4" do
+    @describetag scenario: "deployment/FR-265/S4"
+
+    @loop "lagrange-loop-demo.service"
+
+    defp live_loop(dir, polls, turn_polls) do
+      units = Path.join(home(dir, "dev2"), ".config/systemd/user")
+      File.mkdir_p!(units)
+      File.mkdir_p!(Path.join(home(dir, "dev2"), "loops/demo"))
+      File.write!(Path.join(units, @loop), "[Service]\n")
+      File.touch!(Path.join([dir, "homes", "on.dev2.#{@loop}"]))
+      File.write!(Path.join([dir, "homes", "live.dev2"]), "#{polls}")
+
+      File.write!(
+        Path.join([dir, "homes", "turn.dev2"]),
+        "#{turn_polls}\n#{@loop} node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js -p\n"
+      )
+    end
+
+    test "a live loop and a turn run by node are waited for after the pause, and no engine is stopped",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      live_loop(dir, 2, 4)
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"])
+
+      pause = log_index(dir, ~r/^mix lagrange.loop pause .* in .*homes\/dev2\/loops\/demo$/)
+      loops = log_index(dir, ~r/^ended: live loops/)
+      turn = log_index(dir, ~r/^ended: turn/)
+      stop = log_index(dir, ~r/systemctl --user stop .*#{@loop}/)
+      assert pause && loops && turn && stop, out
+      assert pause < loops and loops < stop and turn < stop, out
+      refute log_index(dir, ~r/systemctl --user stop .*docker.service/), out
+      refute unit_on?(dir, "dev2", @loop), out
+      assert out =~ "paused", out
+      assert out =~ "mix lagrange.loop release --force CHANGE", out
+    end
+
+    test "a live loop that outlasts the wait fails the converge naming it, with the unit still on",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      live_loop(dir, 1000, 0)
+
+      {out, 2} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"], wait: 2)
+
+      assert out =~ ~r/could not be retired: still running after 2s: a live loop in /, out
+      refute log_index(dir, ~r/systemctl --user stop .*#{@loop}/), out
     end
   end
 

@@ -1,4 +1,4 @@
-# The loops of the accounts in lagrange_loop_retired stop once their running work ends; their homes, clones, seats, databases and sign-ins stay (`deployment/FR-265`).
+# The loops of the accounts in lagrange_loop_retired are paused and stop once their running work ends; their homes, clones, seats, databases and sign-ins stay (`deployment/FR-265`).
 - name: What the passwd database holds for each retired loop account
   ansible.builtin.command:
     argv: [getent, passwd, "{{ item }}"]
@@ -41,25 +41,43 @@
           echo "retired: $u"
         done
         [ -n "$on" ] && [ "$apply" = 1 ] || exit 0
+        active=""
+        for u in $loops; do
+          systemctl --user is-active --quiet "$u" && active="$active $u"
+        done
+        in_unit() {
+          u=$1; shift
+          dir=$(systemctl --user show -p WorkingDirectory --value "$u") || return 1
+          vars=$(systemctl --user show -p Environment --value "$u") || return 1
+          (cd "$dir" && env $vars "$@")
+        }
         systemctl --user disable $on >/dev/null || exit 1
-        systemctl --user stop lagrange-green.path || exit 1
+        case " $on " in *" lagrange-green.path "*) systemctl --user stop lagrange-green.path || exit 1 ;; esac
+        for u in $active; do
+          err=$(in_unit "$u" mix lagrange.loop pause --reason "its account is retired from the loop host" 2>&1 >/dev/null) ||
+            { echo "the watch of $u could not be paused: $(printf '%s' "$err" | tail -n 1)" >&2; exit 1; }
+        done
         running() {
           systemctl --user is-active --quiet lagrange-green.service && echo lagrange-green.service
           systemctl --user list-units --state=active --plain --no-legend 'lagrange-prepush-*' | awk '{print $1}'
-          for u in $loops; do
-            cg=$(systemctl --user show -p ControlGroup --value "$u")
-            [ -n "$cg" ] && [ -d "/sys/fs/cgroup$cg" ] || continue
-            for pid in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} +); do
-              [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = claude ] && echo "an agent turn in $u" && break
-            done
+          for u in $active; do
+            case "$(in_unit "$u" mix lagrange.loop status --json 2>/dev/null)" in
+              *'"outcome":null'*) echo "a live loop in $u" ;;
+              *'"loops":'*) ;;
+              *) echo "the loop database of $u does not answer" ;;
+            esac
           done
+          [ -z "$loops" ] && return
+          ps -U "$(id -u)" -o uunit=,args= | awk -v units="$loops " '
+            { u = $1; $1 = "" }
+            index(units, " " u " ") && /claude/ { print "an agent turn in " u; exit }'
         }
         end=$(( $(date +%s) + limit ))
         while busy=$(running | paste -sd, -); [ -n "$busy" ]; do
           [ "$(date +%s)" -lt "$end" ] || { echo "still running after ${limit}s: $busy" >&2; exit 1; }
           sleep 1
         done
-        systemctl --user stop $loops docker.service || exit 1
+        systemctl --user stop $on || exit 1
       - sh
       - "{{ item.stdout.split(':')[5] }}"
       - "{{ '0' if ansible_check_mode else '1' }}"
@@ -86,7 +104,9 @@
   ansible.builtin.debug:
     msg: >-
       notice: {{ item.item }} is no longer a loop account; its {{ item.stdout.split(':')[5] }}/loops and
-      {{ item.stdout.split(':')[5] }}/prepush are not used by the loop and are left as they are
+      {{ item.stdout.split(':')[5] }}/prepush are not used by the loop and are left as they are, its checkouts
+      paused; a claim its watch still holds lapses after an hour, or drop it now with
+      mix lagrange.loop release --force CHANGE
   loop: "{{ lagrange_retire_passwd.results | default([]) | selectattr('rc', 'equalto', 0) | list }}"
   loop_control:
     label: "{{ item.item }}"
