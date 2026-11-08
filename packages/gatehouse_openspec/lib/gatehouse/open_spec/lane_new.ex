@@ -7,7 +7,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   installs the githooks. Refuses an existing branch or directory before
   touching anything. With a change, claims it for the lane on the claims
   remote first (`coding-loop/FR-241`) and creates nothing when the claim is
-  taken or the remote does not answer.
+  taken or the remote does not answer, dropping the claim when the
+  worktree is not added.
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -38,7 +39,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     with :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
-         :ok <- add(root, branch, dir, base),
+         :ok <- add(root, branch, dir, base) |> unclaim(root, opts[:change]),
          :ok <- clone_in(root, dir) do
       prepare(dir, opts[:env] || [])
     end
@@ -75,6 +76,14 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       :ok -> :ok
       :error -> {:error, "no claim taken: remote did not answer; nothing created"}
     end
+  end
+
+  defp unclaim(:ok, _root, _change), do: :ok
+  defp unclaim(error, _root, nil), do: error
+
+  defp unclaim(error, root, change) do
+    if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
+    error
   end
 
   defp add(root, branch, dir, base) do

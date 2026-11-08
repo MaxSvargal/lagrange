@@ -103,5 +103,13 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     refute File.exists?(other)
     {out, 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/b"])
     assert out == ""
+
+    third = Path.join(ctx.tmp_dir, "wt/c")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "c", base: "nothing", dir: third, env: ctx.env, change: "e")
+
+    assert msg =~ "git worktree add failed"
+    assert IdClaims.holder(ctx.main, "server", "e", "refs/claims/") == nil
   end
 end
