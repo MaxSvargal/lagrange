@@ -1,8 +1,9 @@
 defmodule LagrangeHost.LoopRows do
   @moduledoc """
-  The rows a loop host declares (`deployment/FR-247`): `lagrange_loop_accounts`, one row per
-  account with its `name`, the `repos` it works in and optionally the host profile's budget
-  keys, and `lagrange_loop_repos`, one row per shared repository.
+  The rows a loop host declares (`deployment/FR-247`, `deployment/FR-264`):
+  `lagrange_loop_accounts`, exactly one row, the loop owner, with its `name` and optionally
+  the host profile's budget keys; `lagrange_loop_repos`, one row per product the owner loops
+  on; and `lagrange_loop_claude_accounts`, the agent CLI accounts every loop shares.
 
   A key that names a credential refuses the declaration before any command runs. The refusal
   names the row and the key and never the value, so a pasted secret does not reach a log.
@@ -14,15 +15,17 @@ defmodule LagrangeHost.LoopRows do
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
 
-  @type rows :: %{accounts: [map()], repos: [map()]}
+  @type rows :: %{accounts: [map()], repos: [map()], claude: [map()]}
 
   @doc "The rows, or the first refusal, naming `path`, the inventory they came from."
-  @spec check(term(), term(), Path.t()) :: {:ok, rows()} | {:error, String.t()}
-  def check(accounts, repos, path) do
+  @spec check(term(), term(), term(), Path.t()) :: {:ok, rows()} | {:error, String.t()}
+  def check(accounts, repos, claude, path) do
     with {:ok, accounts} <- rows(accounts, "lagrange_loop_accounts", path),
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
-         :ok <- accounts(accounts, path) do
-      {:ok, %{accounts: accounts, repos: repos}}
+         {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
+         :ok <- accounts(accounts, path),
+         :ok <- owner(accounts, path) do
+      {:ok, %{accounts: accounts, repos: repos, claude: claude}}
     end
   end
 
@@ -62,4 +65,25 @@ defmodule LagrangeHost.LoopRows do
         else: {:error, "#{path}: a row of lagrange_loop_accounts has no usable account `name`"}
     end)
   end
+
+  defp owner([_, %{} = second | _], path) do
+    {:error,
+     "#{path}: lagrange_loop_accounts lists #{label(second, 2)} after the loop owner; " <>
+       "a loop host has one owner, so list the owner alone and name every further sign-in " <>
+       "in lagrange_loop_claude_accounts"}
+  end
+
+  defp owner([%{"repos" => _} = row], path),
+    do:
+      {:error,
+       "#{path}: the loop owner #{label(row, 1)} has `repos`; the owner works in every " <>
+         "repository of lagrange_loop_repos, so remove the key"}
+
+  defp owner([%{"watch" => _} = row], path),
+    do:
+      {:error,
+       "#{path}: the loop owner #{label(row, 1)} has `watch`; a product's loop runs when its " <>
+         "repository row sets `watch: true`, so move the key there"}
+
+  defp owner(_accounts, _path), do: :ok
 end

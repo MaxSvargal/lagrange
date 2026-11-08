@@ -171,11 +171,11 @@ defmodule LagrangeHost.Inventory do
     end)
   end
 
-  # The rows of a loop host's `lagrange_loop_accounts` and `lagrange_loop_repos`
-  # (`deployment/FR-247`), after the refusal of a row key that names a credential.
+  # The rows of a loop host's `lagrange_loop_accounts`, `lagrange_loop_repos` and
+  # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`).
   @doc false
   @spec loop_rows(LagrangeHost.config(), Path.t()) ::
-          {:ok, %{accounts: [map()], repos: [map()]}} | {:error, String.t()}
+          {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
   def loop_rows(config, root) do
     path = Path.expand(config.inventory, root)
     vars = inventory_vars(path)
@@ -183,6 +183,7 @@ defmodule LagrangeHost.Inventory do
     LagrangeHost.LoopRows.check(
       var(vars, "lagrange_loop_accounts") || [],
       var(vars, "lagrange_loop_repos") || [],
+      var(vars, "lagrange_loop_claude_accounts") || [],
       path
     )
   end

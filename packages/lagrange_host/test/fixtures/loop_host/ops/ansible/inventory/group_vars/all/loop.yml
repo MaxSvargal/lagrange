@@ -1,6 +1,8 @@
 lagrange_loop_group: loopers
 lagrange_loop_accounts:
-  - {name: dev1, repos: [lagrange], weekly_tokens: 1000000}
-  - {name: dev2, repos: [lagrange]}
+  - {name: dev1, weekly_tokens: 1000000}
 lagrange_loop_repos:
-  - {name: lagrange, branch: develop}
+  - {name: lagrange, branch: develop, watch: true}
+lagrange_loop_claude_accounts:
+  - {name: dev1, dir: ~/.claude}
+  - {name: dev2}
