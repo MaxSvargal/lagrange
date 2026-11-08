@@ -1,10 +1,14 @@
 ## 1. Gateway switch
 
-- [ ] 1.1 Replace `current` with `mv -Tf` and read it back before the restart in `priv/bin/gateway-switch.sh`; verify `deployment/FR-266/S1` and `S2` with a test that runs the script against a temporary gateway root and stub `systemctl`/launch commands; oracle: with `mv -f` S1 leaves `current` on the old release.
+- [x] 1.1 Replace `current` with `mv -Tf` and read it back before the restart in `priv/bin/gateway-switch.sh`; verify `deployment/FR-266/S1` and `S2` with a test that runs the script against a temporary gateway root and stub `systemctl`/launch commands; oracle: with `mv -f` S1 leaves `current` on the old release.
+  Fault-injection: packages/lagrange_host/priv/bin/gateway-switch.sh -- the `perl` rename became `mv -f current.new current`
+  Caught-by: packages/lagrange_host/test/host_gateway_test.exs -- a current link to an older release directory is replaced, not entered
 
 ## 2. Executable scripts
 
-- [ ] 2.1 Test that every script `host_command/2,3`, `host.graders` and `host.pg_upgrade` run is executable; verify `deployment/FR-269/S1`; oracle: `git update-index --chmod=-x priv/bin/gateway-switch.sh` fails it.
+- [x] 2.1 Test that every script `host_command/2,3`, `host.graders` and `host.pg_upgrade` run is executable; verify `deployment/FR-269/S1`; oracle: `git update-index --chmod=-x priv/bin/gateway-switch.sh` fails it.
+  Fault-injection: `chmod -x packages/lagrange_host/priv/bin/gateway-switch.sh`
+  Caught-by: packages/lagrange_host/test/host_scripts_executable_test.exs -- every script with a shebang under priv/bin is executable
 
 ## 3. A product with no host scripts
 

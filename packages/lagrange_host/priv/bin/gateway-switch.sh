@@ -58,7 +58,9 @@ before="$(running_sandboxes)"
 adopted=1
 systemctl is-active --quiet "$UNIT" || adopted=0
 ln -sfn "$locked" "$GATEWAY_ROOT/current.new"
-mv -f "$GATEWAY_ROOT/current.new" "$GATEWAY_ROOT/current"
+perl -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' "$GATEWAY_ROOT/current.new" "$GATEWAY_ROOT/current"
+[ "$(readlink "$GATEWAY_ROOT/current")" = "$locked" ] ||
+	die "$GATEWAY_ROOT/current names $(readlink "$GATEWAY_ROOT/current"), not $locked; nothing is restarted"
 say "switch to $locked with $before sandboxes running"
 systemctl restart "$UNIT"
 socket="$RUN_ROOT/$serve_uid/ex-sandbox/gateway.sock"

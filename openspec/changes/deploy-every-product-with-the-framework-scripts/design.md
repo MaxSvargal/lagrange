@@ -29,9 +29,9 @@ The motivation is in proposal.md, under Why. Here is how a deploy runs today.
 
 ## Decisions
 
-### D1. Replace the link with `mv -T`, then read it back
+### D1. Replace the link with `rename(2)`, then read it back
 
-`ln -sfn locked current.new && mv -Tf current.new current`, then compare `readlink current` with the locked id. A mismatch exits 1 before `systemctl restart`. GNU `mv -T` is on every supported host (Debian, Ubuntu). This is the same line Axonn's script has run since `deployment/FR-091`.
+`ln -sfn locked current.new`, then `rename(current.new, current)` through `perl -e`, the way `release.sh`'s `repoint` already swaps `deployed/current`; then compare `readlink current` with the locked id. A mismatch exits 1 before `systemctl restart`. `rename(2)` replaces the link itself whatever it points to, on Linux and on the macOS machines the suite runs on, where BSD `mv` has no `-T`.
 
 Alternative: `ln -sfn locked current`. This is not atomic, and on some coreutils builds it has the same follow-the-link behaviour. Rejected.
 

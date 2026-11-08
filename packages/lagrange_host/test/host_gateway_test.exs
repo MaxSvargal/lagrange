@@ -158,6 +158,29 @@ defmodule LagrangeHost.HostGatewayTest do
     assert outcome(ctx) == "failed"
   end
 
+  @tag scenario: "deployment/FR-266/S1"
+  test "a current link to an older release directory is replaced, not entered", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    File.rm!(Path.join(ctx.gateway, "current"))
+    File.mkdir_p!(Path.join(ctx.gateway, "1.10.0-aaaa"))
+    File.ln_s!("1.10.0-aaaa", Path.join(ctx.gateway, "current"))
+
+    assert {_out, 0} = switch(ctx)
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == @locked
+    assert File.ls!(Path.join(ctx.gateway, "1.10.0-aaaa")) == []
+  end
+
+  @tag scenario: "deployment/FR-266/S2"
+  test "a link that does not move stops the switch before the restart", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    bin = Path.join(ctx.dir, "bin")
+    stub(bin, "perl", "#!/bin/sh\nexit 0\n")
+
+    assert {out, 1} = switch(ctx)
+    assert out =~ "current names 0.9.0-000000000000, not #{@locked}; nothing is restarted"
+    refute "restart #{@unit}" in calls(ctx)
+  end
+
   test "the task runs the script under the build's framework checkout as the product" do
     config = %{release: "product"}
 
