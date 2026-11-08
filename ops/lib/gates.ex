@@ -624,6 +624,7 @@ defmodule Ops.Gates do
 
   defp fan_out(steps) do
     alone = for step <- steps, @classes[step.name] == :alone, do: step.name
+    writers = for step <- steps, @classes[step.name] == :writes, do: step.name
 
     steps
     |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
@@ -632,7 +633,7 @@ defmodule Ops.Gates do
           {%{step | after: [@compile_step | alone_so_far]}, {writer, alone_so_far ++ [step.name]}}
 
         :reads ->
-          {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},
+          {%{step | after: alone ++ writers, needs: Enum.uniq(step.needs ++ [@compile_step])},
            {writer, alone_so_far}}
 
         :writes when step.name == @compile_step ->

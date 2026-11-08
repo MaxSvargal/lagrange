@@ -75,6 +75,11 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
       for name <- reads -- ["dead_paths"],
           do: assert(at.(:end, "compile") < at.(:start, name))
 
+      for name <- reads -- ["dead_paths"],
+          writer <- writers,
+          at.(:end, writer),
+          do: assert(at.(:end, writer) < at.(:start, name), "#{name} started beside #{writer}")
+
       alone = for s <- steps, Ops.Gates.classes()[s.name] == :alone, do: s.name
 
       for alone_name <- alone,

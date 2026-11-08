@@ -37,3 +37,7 @@ A `:reads` step that in fact writes would race. The table is the one place to mo
 ## Measurements
 
 `mix precommit --all` on the author's Mac, once before and once after (tasks 3.1). `mix prepush`: UNMEASURED until the loop host run.
+
+## Correction, 2026-11-08
+
+The first cut let a `reads` step run beside the writers. On the Mac, three readers then failed at random. `deps.unlock` read the lock of `lagrange_storage`, because a writer had pushed that project onto the stack through `Mix.Project.in_project`. `described_actions` and `package_surface` named actions as gone while the build was being rewritten. Each passed when run alone. A reader now waits for the writers as well, and the readers still run side by side with each other.

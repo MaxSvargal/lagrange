@@ -45,10 +45,8 @@ defmodule Lagrange.Loop.Status do
   """
   @spec red_main(Path.t()) :: String.t() | nil
   def red_main(root) do
-    with {origin, 0} <-
-           System.cmd("git", ["-C", root, "remote", "get-url", "origin"], stderr_to_stdout: true),
-         {:ok, text} <-
-           origin |> String.trim() |> Path.join("lagrange-green-failed") |> File.read() do
+    with {:ok, origin} <- Lagrange.Loop.Git.run(root, ["remote", "get-url", "origin"]),
+         {:ok, text} <- File.read(Path.join(origin, "lagrange-green-failed")) do
       case text |> String.trim() |> String.split("\t", parts: 2) do
         [sha, why] -> "#{sha} #{why}"
         [""] -> nil

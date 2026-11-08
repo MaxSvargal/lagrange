@@ -48,15 +48,16 @@ defmodule Ops.DescribedActions do
     root = Path.expand(root)
     packages = Path.join(root, "packages")
 
-    for {app, path} <- Mix.Project.deps_paths(),
-        Path.dirname(path) == packages,
+    for dir <- File.ls!(packages),
+        File.regular?(Path.join([packages, dir, "mix.exs"])),
+        app = String.to_atom(dir),
         :ok <- [app |> Application.load() |> loaded()],
         {:ok, modules} <- [:application.get_key(app, :modules)],
         module <- modules,
         Code.ensure_loaded?(module),
         Spark.Dsl.is?(module, Ash.Resource),
         file = Path.relative_to(source(module), root),
-        String.starts_with?(file, "packages/#{Path.basename(path)}/lib/") do
+        String.starts_with?(file, "packages/#{dir}/lib/") do
       {module, file}
     end
     |> Enum.sort()
