@@ -5,11 +5,24 @@ defmodule Lagrange.Loop.HostProfile do
   `LAGRANGE_LOOP_HOST` names, else `$XDG_CONFIG_HOME/lagrange/loop_host.exs`.
   A missing file gives every default; any other key refuses. A `docker_host`
   is the account's own container engine socket and reaches every process the
-  loop starts as `DOCKER_HOST` (`export/1`).
+  loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
+  CLI accounts every loop reading the profile spreads its turns over
+  (`coding-loop/FR-240`).
   """
   @moduledoc tier: :internal
 
-  @keys [:name, :root, :database, :service, :docker_host, :lanes, :plan, :weekly_tokens, :reserve]
+  @keys [
+    :name,
+    :root,
+    :database,
+    :service,
+    :docker_host,
+    :lanes,
+    :plan,
+    :weekly_tokens,
+    :reserve,
+    :accounts
+  ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
@@ -117,6 +130,7 @@ defmodule Lagrange.Loop.HostProfile do
       "root" => profile.root,
       "database" => redact(profile.database),
       "service" => Atom.to_string(profile.service),
+      "accounts" => Enum.map(profile.accounts, & &1.name),
       "supplied" => profile.given |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
       "budgets" =>
         Map.new(budgets(profile, config), fn {key, b} ->
@@ -152,7 +166,12 @@ defmodule Lagrange.Loop.HostProfile do
         end
       end
 
-    [head | values ++ budgets]
+    accounts =
+      if profile.accounts == [],
+        do: [],
+        else: ["  accounts: #{Enum.map_join(profile.accounts, ", ", & &1.name)} (profile)"]
+
+    [head | values ++ accounts ++ budgets]
   end
 
   defp shown(nil), do: "none"
@@ -203,7 +222,8 @@ defmodule Lagrange.Loop.HostProfile do
         lanes: nil,
         plan: nil,
         weekly_tokens: nil,
-        reserve: nil
+        reserve: nil,
+        accounts: []
       }
 
       fields = Map.merge(defaults, supplied)
@@ -240,6 +260,13 @@ defmodule Lagrange.Loop.HostProfile do
         {:ok, v} ->
           {:cont, {:ok, Map.put(acc, key, v)}}
 
+        {:error, entry} ->
+          {:halt,
+           {:error,
+            "the host profile #{path} holds the `accounts` entry #{entry}, " <>
+              "expected [name: \"...\", dir: \"/absolute/dir\"] with an optional positive " <>
+              "`turns`, no two with the same name or dir"}}
+
         :error ->
           {:halt,
            {:error,
@@ -259,8 +286,32 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
+  defp value(:accounts, v) when is_list(v), do: accounts(v, [])
   defp value(_key, _v), do: :error
 
+  defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
+
+  defp accounts([entry | rest], acc) do
+    with true <- Keyword.keyword?(entry),
+         [] <- Keyword.keys(entry) -- [:name, :dir, :turns],
+         name when is_binary(name) and name != "" <- entry[:name],
+         dir when is_binary(dir) <- entry[:dir],
+         "/" <> _ <- dir,
+         turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
+         dir = Path.expand(dir),
+         false <- Enum.any?(acc, &(&1.name == name or &1.dir == dir)) do
+      accounts(rest, [%{name: name, dir: dir, turns: turns} | acc])
+    else
+      _ ->
+        {:error,
+         if(Keyword.keyword?(entry) and is_binary(entry[:name]),
+           do: "`#{entry[:name]}`",
+           else: inspect(entry)
+         )}
+    end
+  end
+
+  defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"
   defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
   defp expected(:plan), do: "expected an atom such as :max_5x"

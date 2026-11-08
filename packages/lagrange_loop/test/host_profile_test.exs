@@ -172,4 +172,39 @@ defmodule Lagrange.Loop.HostProfileTest do
 
     assert reason =~ "`docker_host`"
   end
+
+  @tag scenario: "coding-loop/FR-140/S5"
+  test "a malformed account refuses the watch, naming accounts, the entry and the file", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    path = profile!(dir, ~S|[accounts: [[name: "one", dir: "relative/dir"]]]|)
+    with_env(%{"LAGRANGE_LOOP_HOST" => path})
+
+    error = assert_raise Mix.Error, fn -> mix_loop(root, ["watch"]) end
+    assert error.message =~ "`accounts`"
+    assert error.message =~ "`one`"
+    assert error.message =~ path
+    assert Ash.read!(Loop) == []
+  end
+
+  @tag scenario: "coding-loop/FR-140/S5"
+  test "two accounts on one dir refuse, and a well-formed pool reaches status", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    same =
+      profile!(dir, ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/a"]]]|)
+
+    assert {:error, reason} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => same})
+    assert reason =~ "`two`"
+
+    path =
+      profile!(
+        dir,
+        ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/b", turns: 2]]]|
+      )
+
+    with_env(%{"LAGRANGE_LOOP_HOST" => path})
+    assert %{"profile" => %{"accounts" => ["one", "two"]}} = status_json(root)
+  end
 end

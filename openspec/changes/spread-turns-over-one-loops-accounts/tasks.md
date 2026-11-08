@@ -15,9 +15,11 @@
 
 ## 3. Turns over the pool
 
-- [ ] 3.1 Write `coding-loop/FR-140/S5` in `packages/lagrange_loop/test/host_profile_test.exs`, red while `accounts` is refused as an unknown key; then accept and validate `accounts` in `Lagrange.Loop.HostProfile`. Oracle: a well-formed pool loads with expanded directories, and a relative directory, a duplicate or a non-positive `turns` is refused naming the entry.
+- [x] 3.1 Write `coding-loop/FR-140/S5` in `packages/lagrange_loop/test/host_profile_test.exs`, red while `accounts` is refused as an unknown key; then accept and validate `accounts` in `Lagrange.Loop.HostProfile`. Oracle: a well-formed pool loads with expanded directories, and a relative directory, a duplicate or a non-positive `turns` is refused naming the entry.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_profile.ex -- `accounts/2` dropped the absolute-directory match and the duplicate-directory test; the file passed 7 of 9 and the restored file 9 of 9.
+  Caught-by: packages/lagrange_loop/test/host_profile_test.exs -- "a malformed account refuses the watch, naming accounts, the entry and the file" and "two accounts on one dir refuse, and a well-formed pool reaches status"
 - [ ] 3.2 Write `coding-loop/FR-240/S1` to S6 in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while no module picks an account; then add `Lagrange.Loop.Accounts`, the try-take and free of `Lagrange.Loop.TurnSlots`, the unset of an environment variable in `Lagrange.Loop.Agent.Cli`, and route the runner's and the reviewer's turns through it by design D3 and D4. Oracle: the fewest-turns unheld account is taken, a resumed session waits for its account, a waiting turn holds no machine slot, a not-signed-in account is held and skipped, and no pool changes nothing.
-- [ ] 3.3 Write `coding-loop/FR-013/S6` in `packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs`, red while `LimitHold.guard/3` holds the process's default account; then hold the account the turn ran on. Oracle: a refused new session holds `one` and runs again on `two` at once; S1 to S5 stay green.
+- [ ] 3.3 Write `coding-loop/FR-013/S6` in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while `LimitHold.guard/3` holds the process's default account; then hold the account the turn ran on. Oracle: a refused new session holds `one` and runs again on `two` at once; S1 to S5 stay green.
 
 ## 4. Several orchestrators
 

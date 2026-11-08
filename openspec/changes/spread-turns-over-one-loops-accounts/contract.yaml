@@ -41,7 +41,7 @@ scenarios:
     test: test/lagrange/loop/accounts_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-013/S6
-    test: test/lagrange/loop/subscription_limit_test.exs
+    test: test/lagrange/loop/accounts_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-241/S1
     test: test/lagrange/loop/claims_test.exs
