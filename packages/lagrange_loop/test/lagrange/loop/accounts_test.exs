@@ -388,6 +388,37 @@ defmodule Lagrange.Loop.AccountsTest do
   end
 
   @tag scenario: "coding-loop/FR-240/S9"
+  test "a slot a live turn takes while another turn finds the old one free is kept", %{dir: dir} do
+    slots = Path.join(dir, "slots")
+    slot = Path.join(slots, "slot-0")
+    File.mkdir_p!(slots)
+    File.write!(slot, "999999 <0.1.0>")
+    live = "#{System.pid()} #{:erlang.pid_to_list(self())}"
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "kill"), """
+    #!/bin/sh
+    if [ ! -e '#{dir}/raced' ]; then
+      touch '#{dir}/raced'
+      rm -f '#{slot}'
+      printf '%s' '#{live}' > '#{slot}'
+    fi
+    exit 1
+    """)
+
+    File.chmod!(Path.join(bin, "kill"), 0o755)
+    path = System.get_env("PATH")
+    System.put_env("PATH", bin <> ":" <> path)
+    on_exit(fn -> System.put_env("PATH", path) end)
+
+    assert Lagrange.Loop.TurnSlots.count(slots) == 1
+    assert File.exists?(Path.join(dir, "raced"))
+    assert File.read!(slot) == live
+    assert Path.wildcard(Path.join(slots, "*")) == [slot]
+  end
+
+  @tag scenario: "coding-loop/FR-240/S9"
   test "empty slot and choice files left by a crash are free, and an old choice file is taken over",
        %{dir: dir} do
     profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one"), turns: 1]])

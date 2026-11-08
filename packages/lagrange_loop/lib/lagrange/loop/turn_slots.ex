@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.TurnSlots do
   exclusively and naming its owner, so loops in other processes on the
   same machine see it. A slot whose owner is gone is free, and so is one
   that names no owner (its writer died before writing) once it is older
-  than 1 s.
+  than 1 s; a free slot is moved aside and checked again before it is
+  deleted, so a slot taken meanwhile is put back.
   """
   @moduledoc tier: :internal
 
@@ -69,10 +70,21 @@ defmodule Lagrange.Loop.TurnSlots do
     dir
     |> Path.join("slot-*")
     |> Path.wildcard()
-    |> Enum.reject(fn path ->
-      if stale?(path), do: File.rm(path) == :ok, else: false
-    end)
+    |> Enum.reject(&(stale?(&1) and freed?(&1)))
   end
+
+  defp freed?(path) do
+    aside = Path.join(Path.dirname(path), ".stale-#{System.pid()}-#{unique()}")
+
+    cond do
+      File.rename(path, aside) != :ok -> true
+      stale?(aside) -> File.rm(aside) == :ok
+      File.ln(aside, path) == :ok -> File.rm(aside) != :ok
+      true -> File.rename(aside, Path.join(Path.dirname(path), "slot-r#{unique()}")) != :ok
+    end
+  end
+
+  defp unique, do: System.unique_integer([:positive])
 
   defp claim(path) do
     case File.open(path, [:write, :exclusive]) do
