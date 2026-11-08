@@ -379,6 +379,23 @@ defmodule Gatehouse.Tests.LanesTest do
       refute File.exists?(Path.join(root, "tmp/old"))
     end
 
+    @tag :tmp_dir
+    test "a lane runs its suite with no actor, whatever env it is handed",
+         %{root: root, tmp_dir: tmp} do
+      out = Path.join(tmp, "actor")
+
+      [{name, dir, command, _}] =
+        script(root, "actor.sh", "printf %s \"${GATEHOUSE_ACTOR-unset}\" > \"#{out}\"\n")
+
+      assert :ok =
+               Lanes.run([{name, dir, command, [{"GATEHOUSE_ACTOR", "agent"}]}], nil,
+                 root: root,
+                 compile: false
+               )
+
+      assert File.read!(out) == "unset"
+    end
+
     test "a lane's TMPDIR leaves room for a Unix socket a tool makes under it", %{root: root} do
       out = Path.join(System.tmp_dir!(), "lane-tmpdir-#{System.unique_integer([:positive])}")
       lanes = script(root, "tmpdir.sh", "printf %s \"$TMPDIR\" > \"#{out}\"\n")
