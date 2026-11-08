@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-233/S1
+    test: test/lagrange/loop/priority_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-233/S2
+    test: test/lagrange/loop/priority_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-233/S3
+    test: test/lagrange/loop/priority_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-233/S4
+    test: test/lagrange/loop/priority_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-233/S5
+    test: test/lagrange/loop/priority_hold_test.exs
+    app: lagrange_loop

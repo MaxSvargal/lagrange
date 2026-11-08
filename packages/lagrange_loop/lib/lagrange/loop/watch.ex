@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Config, Git, Inbox, Locks, Tasks}
+  alias Lagrange.Loop.{Config, Git, Inbox, Locks, PriorityHold, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @type row :: %{
@@ -58,6 +58,7 @@ defmodule Lagrange.Loop.Watch do
 
     ctx = %{
       paused: paused(root),
+      unprioritized: PriorityHold.reason(root),
       limit: Lagrange.Loop.Limits.turns(),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
@@ -85,7 +86,9 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   The start rule over the base's `rows` and `ctx` (`:live` loops as
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
-  `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`).
+  `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
+  optionally `:unprioritized`, the reason `coding-loop/FR-233` holds changes
+  without a priority).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -118,6 +121,9 @@ defmodule Lagrange.Loop.Watch do
         cond do
           ctx.paused ->
             {starts, [{r.id, ctx.paused} | waiting], held}
+
+          reason = unprioritized(r, ctx) ->
+            {starts, [{r.id, reason} | waiting], held}
 
           backlog and not MapSet.member?(ctx.followups, r.id) ->
             {starts,
@@ -153,6 +159,7 @@ defmodule Lagrange.Loop.Watch do
         else:
           rows
           |> Enum.filter(&plan?(&1, ctx))
+          |> Enum.reject(&unprioritized(&1, ctx))
           |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
           |> Enum.sort_by(&order/1)
           |> Enum.map(& &1.id)
@@ -162,6 +169,11 @@ defmodule Lagrange.Loop.Watch do
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
   end
+
+  defp unprioritized(%{priority: nil}, %{unprioritized: reason}) when is_binary(reason),
+    do: reason
+
+  defp unprioritized(_row, _ctx), do: nil
 
   defp room(%{limit: nil}), do: :infinity
   defp room(%{limit: n, live: live}), do: max(n - length(live), 0)

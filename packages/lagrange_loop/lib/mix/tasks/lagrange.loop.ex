@@ -20,6 +20,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
+      mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
@@ -63,7 +65,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     reason: :string,
     turns: :string,
     json: :boolean,
-    staging: :boolean
+    staging: :boolean,
+    unprioritized: :boolean
   ]
 
   @impl Mix.Task
@@ -72,6 +75,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
+    unprioritized = opts[:unprioritized] == true
     profile = HostProfile.load!(File.cwd!())
 
     case rest do
@@ -118,6 +122,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["resume"] when staging ->
         with_repo(fn -> resume_staging(opts) end)
 
+      ["pause"] when unprioritized ->
+        with_repo(fn -> pause_unprioritized(opts) end)
+
+      ["resume"] when unprioritized ->
+        with_repo(fn -> resume_unprioritized(opts) end)
+
       ["pause"] ->
         with_repo(fn -> pause(opts) end)
 
@@ -132,7 +142,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging] | resume [--staging] | limits | gc [--dry-run]"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized] | limits | gc [--dry-run]"
         )
     end
   end
@@ -242,6 +252,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_staging(opts) do
     {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
     Mix.shell().info("lifted #{n} staging hold(s)")
+  end
+
+  defp pause_unprioritized(opts) do
+    Lagrange.Loop.PriorityHold.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
+
+    Mix.shell().info(
+      "only changes with a priority start until mix lagrange.loop resume --unprioritized"
+    )
+  end
+
+  defp resume_unprioritized(opts) do
+    {:ok, n} = Lagrange.Loop.PriorityHold.resume(File.cwd!(), by(opts))
+    Mix.shell().info("lifted #{n} unprioritized hold(s)")
   end
 
   defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
