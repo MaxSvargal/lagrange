@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush BRANCH [SHA]     start; print the unit, log and exit file, return at once
@@ -79,6 +79,21 @@ fi
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
 
+umask 002
+if [ -d "${PREPUSH_PASSES:-}" ]; then
+  for n in passes skipped failed durations steady; do
+    link="$clone/.git/lagrange-test-$n" target="$PREPUSH_PASSES/$n"
+    [ -L "$link" ] && continue
+    mkdir -p "$target"
+    if [ -d "$link" ]; then
+      chmod -R g+w "$link"
+      for f in "$link"/*; do [ -e "$f" ] && { [ -e "$target/${f##*/}" ] || mv "$f" "$target/"; }; done
+      rm -rf "$link"
+    fi
+    ln -s "$target" "$link"
+  done
+fi
+
 if [ $# -eq 2 ]; then
   sha="$2"
 else
@@ -99,6 +114,7 @@ systemd-run --user --quiet --collect --unit="$unit" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   "$PREPUSH_AS" -e -s sh -c '
+    umask 002
     branch=$1 sha=$2 log=$3 done_file=$4
     ( git fetch -q origin "$branch" \
       && git checkout -q --detach "$sha" \

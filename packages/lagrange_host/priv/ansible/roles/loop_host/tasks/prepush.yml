@@ -4,6 +4,7 @@
   ansible.builtin.set_fact:
     lagrange_acct_prepush_path: "{{ lagrange_loop_prepush_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_acct_prepush_repo }}"
     lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+    lagrange_acct_passes: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.passes"
 
 - name: Where each seat's prepush clone is, the first at the base path and the others suffixed with their number
   ansible.builtin.set_fact:
@@ -17,6 +18,14 @@
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
   loop: "{{ [lagrange_acct_prepush_path | dirname, lagrange_acct_logs] | unique }}"
+
+- name: The recorded-pass directory every seat clone of every account links its stores to (`deployment/FR-263`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_passes }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
 
 - name: The helper's settings, written from the row
   ansible.builtin.template:

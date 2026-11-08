@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7), and every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
   import Bitwise
@@ -1035,6 +1035,72 @@ esac
 
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-263" do
+    @describetag scenario: "deployment/FR-263"
+    setup :ready
+
+    @stores ~w(passes skipped failed durations steady)
+
+    defp shared(dir), do: Path.join(dir, "srv/git/demo.passes")
+    defp store(dir, seat, name), do: Path.join(clone(dir, seat), ".git/lagrange-test-#{name}")
+
+    defp two_seats(%{tmp_dir: dir, short: short}) do
+      {_, 0} = helper(dir, ["develop"])
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
+      {_, 0} = helper(dir, ["develop"])
+      :ok
+    end
+
+    test "S1 the converge makes one group-writable setgid directory per repository",
+         %{tmp_dir: dir} do
+      assert File.dir?(shared(dir))
+      stat = File.stat!(shared(dir))
+      assert (stat.mode &&& 0o7777) == 0o2775
+      assert File.read!(settings(dir)) =~ "PREPUSH_PASSES=#{shared(dir)}"
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    test "S2 two seat clones keep their stores in the same directory, and a pass shows in both",
+         %{tmp_dir: dir} = ctx do
+      two_seats(ctx)
+
+      for name <- @stores, seat <- [1, 2] do
+        link = store(dir, seat, name)
+        assert {:ok, %File.Stat{type: :symlink}} = File.lstat(link)
+        assert File.read_link!(link) == Path.join(shared(dir), name)
+        assert File.dir?(link)
+      end
+
+      File.touch!(Path.join(store(dir, 1, "passes"), "key1"))
+      assert File.regular?(Path.join(store(dir, 2, "passes"), "key1"))
+      assert File.regular?(Path.join(shared(dir), "passes/key1"))
+    end
+
+    test "S3 an existing real store is merged into the shared one, then replaced by the link",
+         %{tmp_dir: dir, short: short} do
+      File.mkdir_p!(store(dir, 1, "passes"))
+      File.write!(Path.join(store(dir, 1, "passes"), "old1"), "")
+      File.mkdir_p!(Path.join(shared(dir), "passes"))
+      File.write!(Path.join(shared(dir), "passes/new1"), "")
+      File.mkdir_p!(store(dir, 1, "durations"))
+      File.write!(Path.join(store(dir, 1, "durations"), "d1"), "x")
+
+      {_, 0} = helper(dir, ["develop"])
+
+      assert {:ok, %File.Stat{type: :symlink}} = File.lstat(store(dir, 1, "passes"))
+      assert File.regular?(Path.join(shared(dir), "passes/old1"))
+      assert File.regular?(Path.join(shared(dir), "passes/new1"))
+      assert File.read!(Path.join(shared(dir), "durations/d1")) == "x"
+
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
+      File.write!(Path.join(dir, "active"), "")
+      {_, 0} = helper(dir, ["develop"])
+      assert File.regular?(Path.join(store(dir, 1, "passes"), "old1"))
     end
   end
 end
