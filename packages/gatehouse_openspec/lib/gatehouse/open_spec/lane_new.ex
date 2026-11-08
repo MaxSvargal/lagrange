@@ -5,8 +5,12 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   `_build/` cloned in (copy-on-write where the OS allows), then the session
   hook's once-per-lock preparation (`testing/FR-1003`) run on it, which also
   installs the githooks. Refuses an existing branch or directory before
-  touching anything.
+  touching anything. With a change, claims it for the lane on the claims
+  remote first (`coding-loop/FR-241`) and creates nothing when the claim is
+  taken or the remote does not answer.
   """
+
+  alias Gatehouse.OpenSpec.IdClaims
 
   @script "priv/claude_plugin/scripts/session-start.sh"
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
@@ -21,8 +25,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Creates and prepares the worktree for `name` from checkout `root`. Options:
-  `:base` (default `origin/main`), `:dir` (default `default_dir/2`) and `:env`
-  (extra environment for the preparation).
+  `:base` (default `origin/main`), `:dir` (default `default_dir/2`), `:env`
+  (extra environment for the preparation) and `:change` (the change the lane
+  claims).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do
@@ -32,6 +37,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
     with :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
+         :ok <- claim(root, branch, opts[:change]),
          :ok <- add(root, branch, dir, base),
          :ok <- clone_in(root, dir) do
       prepare(dir, opts[:env] || [])
@@ -54,6 +60,20 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
       true ->
         :ok
+    end
+  end
+
+  defp claim(_root, _branch, nil), do: :ok
+
+  defp claim(root, branch, change) do
+    with remote when is_binary(remote) <- IdClaims.remote(root),
+         :taken <- IdClaims.claim(root, remote, change, branch, "refs/claims/") do
+      holder = IdClaims.holder(root, remote, change, "refs/claims/") || "an unknown holder"
+      {:error, "#{change} is claimed by #{holder}; nothing created"}
+    else
+      nil -> :ok
+      :ok -> :ok
+      :error -> {:error, "no claim taken: remote did not answer; nothing created"}
     end
   end
 

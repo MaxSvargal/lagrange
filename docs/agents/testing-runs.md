@@ -78,10 +78,11 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
-**Make a lane worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH]`**
+**Make a lane worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--change CHANGE]`**
 (`testing/FR-1109`): it adds `lane/NAME` under `<repo>-wt/`, clones `deps/` and
 `_build/` from the invoking checkout, prepares it once per lock and installs the
-githooks. Do not run `git worktree add` and copy by hand.
+githooks. Do not run `git worktree add` and copy by hand. `--change` first claims
+the change for the lane, so the loop does not start it too (`coding-loop/FR-241`).
 (check: packages/gatehouse_openspec/test/lane_new_test.exs)
 
 **A lane worktree's `deps/` comes from the gates' preparation**
