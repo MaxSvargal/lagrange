@@ -103,8 +103,9 @@ where they say more, follow them too.
   and clones hold ids you cannot see. Add `--count N` for several.
 - It reserves what it prints, so do not run it twice for one id.
   `--peek` only looks and reserves nothing.
-- An id already written by hand: ask for the next id of its capability
-  and renumber to it when yours differs.
+- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
+  --claim ID`** reserves it for your branch, here and on the shared
+  remote, or names the branch that holds it and the next free id.
 
 ## Budget
 

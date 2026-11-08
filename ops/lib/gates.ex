@@ -212,6 +212,11 @@ defmodule Ops.Gates do
           {:edit,
            "the colliding id printed above in the open change; `mix openspec.id.next` gives a free one"}
       ),
+      spec_check("unreserved ids", Gatehouse.OpenSpec.UnreservedIds,
+        fix:
+          {:edit,
+           "each id printed above: run the `mix gatehouse.openspec.id_next --claim ID` it names, or renumber to the free id it names"}
+      ),
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}

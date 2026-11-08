@@ -148,4 +148,12 @@ defmodule Lagrange.Loop.CoderPromptTest do
 
     assert File.read!(actors) == "runner\nrunner\n"
   end
+
+  @tag scenario: "verification/FR-1159/S3"
+  test "every role's prompt names the lane protocol" do
+    for role <- [:coder, :planner, :reviewer] do
+      lines = Lagrange.Loop.RolePrompt.lines(%Lagrange.Loop.RolePrompt{role: role, change: "c"})
+      assert {:protocol, "Follow `lagrange-lane-protocol`."} in lines
+    end
+  end
 end

@@ -27,10 +27,8 @@ offline call work.
 ### D2. Ending a claim
 
 A call deletes `refs/ids/CAP/FR-N` (a push of the empty source) when the
-id is declared on the base branch, and when its claimant's branch is
-absent from the remote and the blob is older than 7 days. Both are best
-effort; a stale ref only leaves a gap, which monotonic ids already
-allow.
+id is declared on the base branch. It is best effort; a ref left by an
+abandoned branch only leaves a gap, which monotonic ids already allow.
 
 ### D3. Offline degrades, never blocks
 
@@ -94,7 +92,7 @@ fixture repositories with a bare remote and two clones.
   remote is never the default. A person can point the setting elsewhere.
 - **A mirror that rejects non-branch refs** makes every call degrade to
   D3; task 1.1 proves the push on a bare repository first.
-- **Abandoned claims** leave gaps; D2 prunes them.
+- **Abandoned claims** leave gaps, which monotonic ids already allow.
 
 ## Open Questions
 

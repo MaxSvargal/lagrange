@@ -34,12 +34,22 @@ fun Gatehouse.OpenSpec.GraderRefs.refs/1
 fun Gatehouse.OpenSpec.GraderRefs.report/1
 fun Gatehouse.OpenSpec.GraderRefs.stale/1
 fun Gatehouse.OpenSpec.Hygiene.write/1
+fun Gatehouse.OpenSpec.IdClaims.claim/4
+fun Gatehouse.OpenSpec.IdClaims.holder/3
+fun Gatehouse.OpenSpec.IdClaims.holder_branch/3
+fun Gatehouse.OpenSpec.IdClaims.list/2
+fun Gatehouse.OpenSpec.IdClaims.release/3
+fun Gatehouse.OpenSpec.IdClaims.remote/1
+fun Gatehouse.OpenSpec.IdNext.claim/1
+fun Gatehouse.OpenSpec.IdNext.claim/2
+fun Gatehouse.OpenSpec.IdNext.claim/3
 fun Gatehouse.OpenSpec.IdNext.next/2
 fun Gatehouse.OpenSpec.IdNext.next/3
 fun Gatehouse.OpenSpec.IdNext.next/4
 fun Gatehouse.OpenSpec.IdNext.reserve/2
 fun Gatehouse.OpenSpec.IdNext.reserve/3
 fun Gatehouse.OpenSpec.IdNext.reserve/4
+fun Gatehouse.OpenSpec.IdReservations.branch/1
 fun Gatehouse.OpenSpec.IdReservations.declared_on_base/2
 fun Gatehouse.OpenSpec.IdReservations.live/2
 fun Gatehouse.OpenSpec.IdReservations.number/1
@@ -131,6 +141,7 @@ module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze
 module Gatehouse.OpenSpec.GraderRefs
 module Gatehouse.OpenSpec.Hygiene
+module Gatehouse.OpenSpec.IdClaims
 module Gatehouse.OpenSpec.IdNext
 module Gatehouse.OpenSpec.IdReservations
 module Gatehouse.OpenSpec.Ids
@@ -151,4 +162,5 @@ module Gatehouse.OpenSpec.TaskLedger
 module Gatehouse.OpenSpec.Tasks
 module Gatehouse.OpenSpec.TickedWithoutContract
 module Gatehouse.OpenSpec.Tree
+module Gatehouse.OpenSpec.UnreservedIds
 module Gatehouse.OpenSpec.Validity
