@@ -1,0 +1,10 @@
+## MODIFIED Requirements
+
+### Requirement: `deployment/FR-262` - the mirror hook records a request and the prepush account proves it
+
+For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the prepush account a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. `lagrange-green` SHALL record the sha it proves in `lagrange-green-proving` while the proof runs. A `lagrange-green` run that starts SHALL cancel the recorded proof with `lagrange-prepush --cancel` when its sha is a strict ancestor of the mirror's current `main` tip, and the cancelled run SHALL write no marker and move no `green`. A prepush without such a record SHALL be left running.
+
+#### Scenario: a newer main cancels an older green proof {#deployment/FR-262/S6}
+- **GIVEN** `lagrange-green` is proving a main sha, and a descendant of it becomes the mirror's `main` tip
+- **WHEN** `lagrange-green` starts for the descendant
+- **THEN** the older proof is cancelled, writes no marker, and `green` reaches the descendant; a recorded sha that is not an ancestor, and a prepush `lagrange-green` did not start, are not cancelled

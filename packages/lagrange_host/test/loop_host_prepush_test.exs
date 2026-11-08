@@ -680,6 +680,115 @@ esac
     end
   end
 
+  describe "deployment/FR-262/S6 a newer main supersedes an older proof" do
+    @describetag scenario: "deployment/FR-262/S6"
+
+    @cancel_helper ~S"""
+    #!/bin/sh
+    case "$1" in
+      --cancel)
+        echo "$2" >> "$STUB_CANCELLED"
+        touch "$STUB_DIR/cancel-$2"
+        exit 0 ;;
+      --wait)
+        i=0
+        while [ ! -e "$STUB_DIR/cancel-$2" ] && [ "$i" -lt 15 ]; do sleep 0.1; i=$((i+1)); done
+        if [ -e "$STUB_DIR/cancel-$2" ]; then
+          echo "prepush $2 failed with 130; log /x"
+          exit 130
+        fi
+        exit 0 ;;
+      *)
+        echo "$2" >> "$STUB_PROVED"
+        touch "$STUB_DIR/started-$(echo "$2" | cut -c1-8)"
+        exit 0 ;;
+    esac
+    """
+
+    defp cancel_run(dir, mirror, helper, sha) do
+      Task.async(fn ->
+        System.cmd(
+          Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-green"),
+          [mirror, sha, helper],
+          stderr_to_stdout: true,
+          env: [
+            {"STUB_DIR", dir},
+            {"STUB_CANCELLED", Path.join(dir, "cancelled")},
+            {"STUB_PROVED", Path.join(dir, "proved")},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
+        )
+      end)
+    end
+
+    defp cancelled(dir) do
+      case File.read(Path.join(dir, "cancelled")) do
+        {:ok, body} -> String.split(body, "\n", trim: true)
+        _ -> []
+      end
+    end
+
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      work = Path.join(dir, "work")
+      first = git(~w(rev-parse develop), cd: mirror)
+      git(~w(checkout -q -b side #{first}), cd: work)
+      File.write!(Path.join(work, "side.txt"), "side\n")
+      git(~w(add side.txt), cd: work)
+      git(~w(commit -qm side), cd: work)
+      side = git(~w(rev-parse HEAD), cd: work)
+      git(~w(checkout -q develop), cd: work)
+      File.write!(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      git(~w(commit -qam second), cd: work)
+      second = git(~w(rev-parse HEAD), cd: work)
+      git(~w(push #{mirror} develop side), cd: work)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
+      File.chmod!(Path.join(bin, "flock"), 0o755)
+      helper = Path.join(bin, "helper")
+      File.write!(helper, @cancel_helper)
+      File.chmod!(helper, 0o755)
+      git(~w(update-ref refs/heads/main #{first}), cd: mirror)
+      %{mirror: mirror, helper: helper, first: first, second: second, side: side}
+    end
+
+    test "a running proof of an ancestor is cancelled and leaves no marker",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
+      a = cancel_run(dir, mirror, helper, first)
+      await(fn -> File.exists?(Path.join(dir, "started-#{String.slice(first, 0, 8)}")) end)
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      b = cancel_run(dir, mirror, helper, second)
+
+      assert {_, 0} = Task.await(a, 30_000)
+      assert {_, 0} = Task.await(b, 30_000)
+      assert cancelled(dir) == [String.slice(first, 0, 8)]
+      assert green(mirror) == second
+      refute File.exists?(marker(mirror))
+    end
+
+    test "a proof of a sha that is not an ancestor is left alone",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, side: side, second: second} do
+      git(~w(update-ref refs/heads/main #{side}), cd: mirror)
+      a = cancel_run(dir, mirror, helper, side)
+      await(fn -> File.exists?(Path.join(dir, "started-#{String.slice(side, 0, 8)}")) end)
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      b = cancel_run(dir, mirror, helper, second)
+
+      assert {_, 0} = Task.await(a, 30_000)
+      Task.await(b, 30_000)
+      assert cancelled(dir) == []
+    end
+
+    test "a proof the green service did not start is left alone",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, second: second} do
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+
+      assert {_, 0} = Task.await(cancel_run(dir, mirror, helper, second), 30_000)
+      assert cancelled(dir) == []
+    end
+  end
+
   describe "deployment/FR-262/S5" do
     @describetag scenario: "deployment/FR-262/S5"
 
