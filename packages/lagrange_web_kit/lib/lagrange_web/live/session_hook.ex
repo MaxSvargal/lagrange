@@ -6,8 +6,8 @@ defmodule LagrangeWeb.Live.SessionHook do
     * An event the person sends counts as a request on the session
       (`Lagrange.Accounts.BoundSessions.seen/4`), recorded off the page's
       process at most once per `BoundSessions.interval/0`, so a press never
-      waits on the database (`studio/FR-335`); a heartbeat sends none, so it
-      keeps nothing alive.
+      waits on the database; a heartbeat sends none, so it keeps nothing
+      alive.
     * A timer fires at the organization's idle deadline; if no request came
       in the meantime the session ends and the page goes to that same page,
       whose request finds no session and asks for sign-in, remembering it.
