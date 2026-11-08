@@ -46,6 +46,8 @@ defmodule Lagrange.Hosting.Reconcile do
 
   Returns counts: `reconciled` is records moved to `failed` because the
   mechanism no longer has them; `orphans` is unrecorded sandboxes terminated.
+  Then, even when a mechanism raised, releases the placements whose holder is
+  gone and recounts each gateway (`sandbox/FR-307`, `sandbox/FR-309`).
   """
   @spec reconcile_sandboxes(keyword()) ::
           {:ok, %{reconciled: non_neg_integer(), orphans: non_neg_integer()}} | {:error, term()}
@@ -65,6 +67,9 @@ defmodule Lagrange.Hosting.Reconcile do
       end)
 
     {:ok, totals}
+  after
+    Lagrange.Hosting.Beam.Placements.release_dead()
+    Lagrange.Hosting.Beam.Placements.recount()
   end
 
   @doc """
