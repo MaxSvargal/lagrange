@@ -32,6 +32,9 @@ done
 echo "systemd-run unit=$unit in $(pwd)" >> "$STUB_LOG"
 exec "$@"
 |,
+    "flock" => ~S|#!/bin/sh
+exec python3 -c 'import fcntl, sys; fcntl.flock(int(sys.argv[-1]), fcntl.LOCK_EX)' "$@"
+|,
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
   list-units) [ -s "$STUB_ACTIVE" ] && echo "$(cat "$STUB_ACTIVE") loaded active running prepush" ;;
@@ -432,7 +435,7 @@ esac
     end
 
     test "a pass after a failure clears the marker", %{tmp_dir: dir, mirror: mirror, sha: sha} do
-      File.write!(marker(mirror), "old\tlog\n")
+      File.write!(marker(mirror), "#{sha}\tlog\n")
       push_main(dir)
 
       await(fn -> green(mirror) == sha end)
@@ -466,6 +469,82 @@ esac
       push_main(dir, second)
 
       await(fn -> green(mirror) == second end)
+    end
+  end
+
+  describe "deployment/FR-258/S2 serialised proofs" do
+    @describetag scenario: "deployment/FR-258/S2"
+
+    @serial_helper ~S"""
+    #!/bin/sh
+    busy="$STUB_BUSY"
+    if [ "$1" = main ]; then
+      [ -e "$busy" ] && { echo "still running"; exit 2; }
+      echo "$2" >> "$STUB_PROVED"
+      touch "$busy"
+      exit 0
+    fi
+    sleep 1
+    rm -f "$busy"
+    """
+
+    defp green_run(dir, mirror, helper, sha) do
+      Task.async(fn ->
+        System.cmd(
+          Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-green"),
+          [mirror, sha, helper],
+          stderr_to_stdout: true,
+          env: [
+            {"STUB_BUSY", Path.join(dir, "busy")},
+            {"STUB_PROVED", Path.join(dir, "proved")},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
+        )
+      end)
+    end
+
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      work = Path.join(dir, "work")
+      first = git(~w(rev-parse develop), cd: mirror)
+      File.write!(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      git(~w(commit -am second), cd: work)
+      second = git(~w(rev-parse HEAD), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
+      File.chmod!(Path.join(bin, "flock"), 0o755)
+      helper = Path.join(bin, "helper")
+      File.write!(helper, @serial_helper)
+      File.chmod!(helper, 0o755)
+      git(~w(update-ref refs/heads/main #{first}), cd: mirror)
+      %{mirror: mirror, helper: helper, first: first, second: second}
+    end
+
+    test "a second push during a proof is proven after it, and green reaches the newest main",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
+      a = green_run(dir, mirror, helper, first)
+
+      await(fn -> File.exists?(Path.join(dir, "busy")) end)
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      b = green_run(dir, mirror, helper, second)
+
+      assert {_, 0} = Task.await(a, 30_000)
+      assert {_, 0} = Task.await(b, 30_000)
+      assert green(mirror) == second
+      refute File.exists?(marker(mirror))
+    end
+
+    test "a run for a sha green already covers proves nothing and writes no marker",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      git(~w(update-ref refs/heads/green #{second}), cd: mirror)
+
+      assert {_, 0} = Task.await(green_run(dir, mirror, helper, first), 30_000)
+      refute File.exists?(Path.join(dir, "proved"))
+      refute File.exists?(marker(mirror))
+      assert green(mirror) == second
     end
   end
 end
