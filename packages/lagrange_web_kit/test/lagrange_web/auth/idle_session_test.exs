@@ -9,6 +9,7 @@ defmodule LagrangeWeb.Auth.IdleSessionTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
   import LagrangeTestKit.Config, only: [with_config: 2]
+  import LagrangeTestKit.Events, only: [listen: 1, assert_event: 2]
 
   alias AshAuthentication.{Info, Strategy}
   alias AshAuthentication.Plug.Helpers
@@ -135,7 +136,10 @@ defmodule LagrangeWeb.Auth.IdleSessionTest do
       )
 
     idle_for(ctx, 14)
+    tenant_id = ctx.tenant.id
+    listen([:lagrange, :accounts, :binding, :seen])
     render_click(view, "touch", %{})
+    assert_event([:lagrange, :accounts, :binding, :seen], %{tenant_id: ^tenant_id})
     send(view.pid, {SessionHook, :idle_due})
 
     assert render(view) =~ "bound"

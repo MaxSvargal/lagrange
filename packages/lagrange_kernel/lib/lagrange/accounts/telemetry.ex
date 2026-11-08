@@ -11,6 +11,7 @@ defmodule Lagrange.Accounts.Telemetry do
   | `[:lagrange, :accounts, :session, :ended]` | a sign-out completed | `user_id` |
   | `[:lagrange, :accounts, :access, :refused]` | a surface refused an unauthenticated request | `surface`, `reason` |
   | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :binding, :seen]` | a request on a bound session was recorded | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
   | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason`, and `ended_by` when a member ended it |
@@ -83,6 +84,12 @@ defmodule Lagrange.Accounts.Telemetry do
   @spec binding_established(term(), term()) :: :ok
   def binding_established(user_id, tenant_id) do
     emit([:binding, :established], %{user_id: user_id, tenant_id: tenant_id})
+  end
+
+  @doc "A request on a bound session was recorded, at most once per interval."
+  @spec binding_seen(term(), term()) :: :ok
+  def binding_seen(user_id, tenant_id) do
+    emit([:binding, :seen], %{user_id: user_id, tenant_id: tenant_id})
   end
 
   @doc """
@@ -226,6 +233,7 @@ defmodule Lagrange.Accounts.Telemetry do
       @prefix ++ [:session, :ended],
       @prefix ++ [:access, :refused],
       @prefix ++ [:binding, :established],
+      @prefix ++ [:binding, :seen],
       @prefix ++ [:binding, :switched],
       @prefix ++ [:binding, :refused],
       @prefix ++ [:binding, :ended],
