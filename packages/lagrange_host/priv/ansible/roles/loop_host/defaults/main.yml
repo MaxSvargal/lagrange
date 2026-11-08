@@ -26,6 +26,8 @@ lagrange_loop_prepush_owner: root
 # Proves a landed main and moves the mirror's green, started by the mirror's post-receive hook (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
 lagrange_loop_prepush_dir: "~/prepush"
+# How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
+lagrange_loop_prepush_seats: 2
 lagrange_loop_logs_dir: "~/loops/logs"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2

@@ -34,8 +34,9 @@ exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
-  list-units) [ -s "$STUB_ACTIVE" ] && echo "$(cat "$STUB_ACTIVE") loaded active running prepush" ;;
-  is-active) [ -s "$STUB_ACTIVE" ] && [ "$4" = "$(cat "$STUB_ACTIVE")" ] ;;
+  list-units) [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
+  is-active) [ -s "$STUB_ACTIVE" ] && grep -qx "$4" "$STUB_ACTIVE" ;;
+  stop) [ -f "$STUB_ACTIVE" ] && { grep -vx "$3" "$STUB_ACTIVE" > "$STUB_ACTIVE.new"; mv "$STUB_ACTIVE.new" "$STUB_ACTIVE"; }; exit 0 ;;
 esac
 |
   }
@@ -160,7 +161,10 @@ esac
 
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
   defp settings(dir), do: Path.join(home(dir), ".config/lagrange/prepush.env")
-  defp clone(dir), do: Path.join(home(dir), "prepush/demo")
+
+  defp clone(dir, seat \\ 1),
+    do: Path.join(home(dir), if(seat == 1, do: "prepush/demo", else: "prepush/demo-#{seat}"))
+
   defp logs(dir), do: Path.join(home(dir), "loops/logs")
 
   defp log_lines(dir),
@@ -190,6 +194,7 @@ esac
       assert body =~ "PREPUSH_DOCKER_HOST=unix:///run/user/#{String.trim(uid)}/docker.sock", body
       assert File.dir?(Path.join(clone(dir), ".git"))
       assert File.dir?(logs(dir))
+      assert body =~ "PREPUSH_SEATS=2", body
 
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out
@@ -267,15 +272,111 @@ esac
     @describetag scenario: "deployment/FR-256/S3"
     setup :ready
 
-    test "a start while a unit is active is refused, naming it, and starts nothing",
+    test "a start while every seat is busy is refused, naming the units, and starts nothing",
          %{tmp_dir: dir} do
-      File.write!(Path.join(dir, "active"), "lagrange-prepush-deadbeef\n")
+      File.write!(
+        Path.join(dir, "active"),
+        "lagrange-prepush-deadbeef\nlagrange-prepush-feedface\n"
+      )
+
+      File.write!(Path.join(logs(dir), "prepush-deadbeef.seat"), "1\n")
+      File.write!(Path.join(logs(dir), "prepush-feedface.seat"), "2\n")
 
       {out, code} = helper(dir, ["develop"])
 
-      assert code != 0
-      assert out =~ "lagrange-prepush-deadbeef is still running", out
+      assert code != 0, out
+      assert out =~ "all 2 seats", out
+      assert out =~ "lagrange-prepush-deadbeef", out
+      assert out =~ "lagrange-prepush-feedface", out
       refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run"))
+    end
+  end
+
+  describe "deployment/FR-259/S1" do
+    @describetag scenario: "deployment/FR-259/S1"
+
+    test "the converge makes one clone per seat with the server remote, and settles",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      {out, 0} = converge(dir, @marked)
+
+      for seat <- [1, 2] do
+        assert File.dir?(Path.join(clone(dir, seat), ".git")), out
+        assert git(~w(remote get-url server), cd: clone(dir, seat)) == mirror, out
+      end
+
+      refute File.exists?(clone(dir, 3))
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-259/S2" do
+    @describetag scenario: "deployment/FR-259/S2"
+    setup :ready
+
+    test "a second run starts in the second seat while the first is active",
+         %{tmp_dir: dir, mirror: mirror, sha: sha, short: short} do
+      {_, 0} = helper(dir, ["develop"])
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
+
+      other = git(~w(commit-tree -m other develop^{tree} -p #{sha}), cd: Path.join(dir, "work"))
+      git(~w(push #{mirror} #{other}:refs/heads/other), cd: Path.join(dir, "work"))
+      other_short = String.slice(other, 0, 8)
+
+      {out, 0} = helper(dir, ["other"])
+
+      assert out =~ "unit lagrange-prepush-#{other_short}", out
+      assert git(~w(rev-parse HEAD), cd: clone(dir, 2)) == other
+      assert git(~w(rev-parse HEAD), cd: clone(dir)) == sha
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~ "systemd-run unit=lagrange-prepush-#{other_short} in #{clone(dir, 2)}")
+             )
+
+      seat = Path.join(logs(dir), "prepush-#{other_short}.seat")
+      assert seat |> File.read!() |> String.trim() == "2"
+    end
+
+    test "a freed first seat is taken again", %{tmp_dir: dir, short: short} do
+      {_, 0} = helper(dir, ["develop"])
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
+      File.write!(Path.join(dir, "active"), "")
+
+      {_, 0} = helper(dir, ["develop"])
+
+      refute Enum.any?(log_lines(dir), &(&1 =~ "in #{clone(dir, 2)}"))
+    end
+  end
+
+  describe "deployment/FR-261/S1" do
+    @describetag scenario: "deployment/FR-261/S1"
+    setup :ready
+
+    test "cancel stops the unit and records a distinct code that wait returns",
+         %{tmp_dir: dir, short: short} do
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
+
+      {out, 0} = helper(dir, ["--cancel", short])
+      assert out =~ "cancelled", out
+      assert dir |> Path.join("active") |> File.read!() |> String.trim() == ""
+
+      exit_file = Path.join(logs(dir), "prepush-#{short}.exit")
+      assert exit_file |> File.read!() |> String.trim() == "130"
+
+      {out, code} = helper(dir, ["--wait", short])
+      assert code == 130, out
+      assert out =~ "failed with 130", out
+    end
+
+    test "cancel of a unit that is not running is refused", %{tmp_dir: dir} do
+      {out, code} = helper(dir, ["--cancel", "feedface"])
+
+      assert code != 0
+      assert out =~ "is not running", out
+      refute File.exists?(Path.join(logs(dir), "prepush-feedface.exit"))
     end
   end
 
