@@ -148,7 +148,7 @@
           - loop_claude_dev2.stat.isdir
           - loop_claude_dev2.stat.pw_name == 'dev1'
           - loop_claude_dev2.stat.mode == '0700'
-        fail_msg: "{{ loop_claude_dev2.stat }}"
+        fail_msg: "dev2's directory: {{ loop_claude_dev2.stat | to_json }}"
 
     - name: The owner's profile names the default sign-in with no directory and dev2 with its own
       ansible.builtin.shell:
