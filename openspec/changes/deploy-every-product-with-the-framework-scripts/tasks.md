@@ -12,14 +12,15 @@
 
 ## 3. A product with no host scripts
 
-- [ ] 3.1 Move the pre-build converge into `priv/bin/deploy.sh --push`, reading `release_roles:` from `ops/host.exs` (default: today's Axonn list); verify a `--push` against a fixture product logs the converge before the bundle build, and that a failed converge stops it; oracle: without the step, no converge line.
-- [ ] 3.2 Move the browser-inputs check into `deploy.sh --host`; verify `deployment/FR-267/S2` with a fixture whose `.inputs` differ; oracle: without the check, the activate stub runs.
+- [ ] 3.1 Converge before the build in `priv/bin/deploy.sh --push`: tags from `push_tags:` or `runtime`, passed by `mix host.deploy`; tag the kernel's `toolchain` role `runtime`; verify `deployment/FR-267/S2` and `S3` in `host_deploy_test.exs` with a stub `mix`; oracle: without the step, no converge call is logged.
+- [ ] 3.2 Drop the browser-inputs check from the draft (D2); nothing to verify.
 - [ ] 3.3 Add `priv/bin/graders.sh` from Axonn's `ops/host/graders.sh` with the product from `LAGRANGE_PRODUCT`, and let `mix host.graders` prefer a product's own; verify `deployment/FR-267/S1` on a fixture product with no `ops/host`; oracle: on main `host.graders` fails with a missing file.
 
-## 4. Gateway upgrade inside the deploy
+## 4. Deploy steps
 
-- [ ] 4.1 Add `deploy_held` to `deploy-lock.sh` and let `gateway-switch.sh` run under a held lock; verify with `deploy_lock_test.exs`; oracle: without it the nested switch is refused as "another deploy runs".
-- [ ] 4.2 Compare wire versions after the build and switch the gateway before the activate in `deploy.sh --host`; verify `deployment/FR-268/S1` and `S2` with stubbed release and gateway directories; oracle: without the switch, S1 stops at the cutover's wire refusal.
+- [ ] 4.1 Read `deploy: [before_cutover: …]` from the roles manifests in `LagrangeHost.Playbook`'s order and pass them as `LAGRANGE_DEPLOY_STEPS` from `mix host.deploy` and `mix host.rollback`; verify with a dry-run report test; oracle: an extension's step missing from the dry-run line.
+- [ ] 4.2 Run the steps in `deploy.sh --host` before the activate and in `--rollback` before the switch, and let `deploy-lock.sh` honour `LAGRANGE_DEPLOY_HELD`; verify `deployment/FR-273/S1`–`S3` with stub release and step scripts; oracle: S2's activate stub runs without the step loop.
+- [ ] 4.3 Add `lagrange_hosting/priv/bin/gateway-upgrade.sh` and declare it in hosting's `roles.exs`; remove the gateway block from `deploy.sh`; verify `deployment/FR-268/S1` and `S2` with stub release and gateway directories; oracle: without the step, S1 stops at the cutover's wire refusal.
 
 ## 5. Converge guards
 

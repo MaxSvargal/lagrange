@@ -16,21 +16,26 @@ The gateway switch SHALL point the gateway's `current` link at the locked releas
 
 ### Requirement: `deployment/FR-267` — a product deploys with no host script of its own
 
-A product that ships no `ops/host` scripts SHALL deploy, roll back, switch its gateway and run its host graders through the framework's tasks. Before the build, the deploy SHALL converge the host roles the release reads. The deploy SHALL refuse the cutover when those roles' inputs were not installed from the commit being deployed. A failed converge SHALL stop the deploy before anything is built.
+A product that ships no `ops/host` scripts SHALL deploy, roll back, switch its gateway and run its host graders through the framework's tasks. Before anything is built, a push deploy SHALL converge the roles the product's manifests tag `runtime`, or the tags the product's `push_tags` names when it names any, from the commit being deployed. A failed converge SHALL stop the deploy before anything is built.
 
 #### Scenario: a product with no host scripts {#deployment/FR-267/S1}
 - **GIVEN** a product checkout with no `ops/host` directory
 - **WHEN** the operator runs `mix host.deploy`, `mix host.gateway`, `mix host.rollback` and `mix host.graders`
 - **THEN** each runs the framework's script for that product
 
-#### Scenario: the browser install is from another commit {#deployment/FR-267/S2}
-- **GIVEN** a host whose browser install records the inputs of a commit other than the one being deployed
-- **WHEN** the deploy reaches the cutover
-- **THEN** it refuses, names the converge that installs them, and the serving release is untouched
+#### Scenario: the runtime roles converge before the build {#deployment/FR-267/S2}
+- **GIVEN** a product whose host declaration names no `push_tags`
+- **WHEN** the operator runs `mix host.deploy`
+- **THEN** the roles tagged `runtime` converge on that host before the build, and a converge that fails stops the deploy with the serving release untouched
+
+#### Scenario: a product overrides the tags {#deployment/FR-267/S3}
+- **GIVEN** a product whose host declaration names `push_tags: ~w(browser toolchain)`
+- **WHEN** the operator runs `mix host.deploy`
+- **THEN** the converge runs with `browser,toolchain` and not `runtime`
 
 ### Requirement: `deployment/FR-268` — a deploy upgrades a gateway its release needs
 
-A deploy SHALL compare the wire versions of the release it builds and the running gateway before the build. When they share none, it SHALL switch the gateway to the locked release in the same run (`deployment/FR-266`) before the cutover. A deploy whose gateway switch fails SHALL stop before the cutover, with the serving release untouched.
+lagrange_hosting SHALL declare a `before_cutover` deploy step (`deployment/FR-273`) that compares the wire versions of the release about to serve and the running gateway. When they share none, it SHALL switch the gateway to the locked release (`deployment/FR-266`) and fail unless the gateway serves afterwards. When they share one, it SHALL restart nothing.
 
 #### Scenario: the new release needs a newer gateway {#deployment/FR-268/S1}
 - **GIVEN** a running gateway that speaks wire 2 and 1, and a release that speaks only 3
@@ -87,3 +92,22 @@ The cutover's health check SHALL reach the serving release from a node that take
 - **GIVEN** a serving release that listens on a fixed distribution port
 - **WHEN** the health check runs
 - **THEN** it reports the release's answer, not `eaddrinuse`
+
+### Requirement: `deployment/FR-273` — an extension declares a step a deploy runs before the cutover
+
+A package's or product's roles manifest MAY name `before_cutover` deploy steps. A deploy, and a rollback, SHALL run every declared step after the build and before the serving release changes, as root under the deploy lock it holds, in manifest order (kernel, registered extensions, libraries, product), each told the product and the release about to serve. A step that exits non-zero SHALL stop the deploy before the cutover with the serving release untouched. `deploy.sh` SHALL name no package's step.
+
+#### Scenario: a declared step runs before the cutover {#deployment/FR-273/S1}
+- **GIVEN** a registered extension whose manifest names a `before_cutover` step
+- **WHEN** the operator runs `mix host.deploy`
+- **THEN** the step runs after the build and before the activate, with the release directory it is about to serve
+
+#### Scenario: a failing step stops the deploy {#deployment/FR-273/S2}
+- **GIVEN** a declared `before_cutover` step that exits 1
+- **WHEN** the deploy runs
+- **THEN** it stops naming the step, and the activate does not run
+
+#### Scenario: a step takes the lock the deploy holds {#deployment/FR-273/S3}
+- **GIVEN** a deploy holding the lock for its commit
+- **WHEN** a step runs a script that takes the deploy lock
+- **THEN** that script proceeds under the held lock, and the same script run outside a deploy while one holds the lock is refused

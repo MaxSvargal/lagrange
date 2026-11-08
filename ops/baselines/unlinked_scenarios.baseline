@@ -1023,7 +1023,6 @@ verification/FR-087/S1  # owner: @maxsvargal until: 2027-01-26
 verification/FR-087/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-1069/S3  # owner: @maxsvargal until: 2026-12-07
 deployment/FR-077/S1  # owner: @maxsvargal until: 2027-01-30
-deployment/FR-077/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-078/S1  # owner: @maxsvargal until: 2027-01-30
 model-access/FR-055/S1  # owner: @maxsvargal until: 2027-01-30
 model-access/FR-055/S2  # owner: @maxsvargal until: 2027-01-30

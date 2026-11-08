@@ -35,19 +35,29 @@ The motivation is in proposal.md, under Why. Here is how a deploy runs today.
 
 Alternative: `ln -sfn locked current`. This is not atomic, and on some coreutils builds it has the same follow-the-link behaviour. Rejected.
 
-### D2. Move Axonn's two extra steps into the framework's `deploy.sh`
+### D2. A push deploy converges the roles tagged `runtime`
 
-- The pre-build converge runs `site.yml --tags <release-read roles>` from the product's `ops/ansible`, with the Ansible pin read through `pins.sh`.
-- The roles come from the product's host declaration (`ops/host.exs`, a new `release_roles:` key). The default is `browser, sandbox_prewarm, tenant_storage, accounts_env, toolchain`, which is today's Axonn list.
-- The browser-inputs check moves as is. A product without a browser role skips it.
+- `deploy.sh --push` runs `mix host.converge --host H -- --tags T` from the product checkout after it has refused a dirty tree, so the converge reads the commit being shipped (`deployment/FR-077`). A failed converge stops the deploy before the bundle is sent.
+- `T` is `runtime` by default. `runtime` is the tag the manifests already give the roles a release reads: `browser` (lagrange_browser) and `sandbox_prewarm` (lagrange_hosting). The kernel's `toolchain` gains it, because the build reads the toolchain the commit pins. A product joins by tagging its own role `runtime` in `ops/ansible/roles/roles.exs`; nothing in `deploy.sh` names a role.
+- `push_tags:` in `ops/host.exs`, which no code read until now, replaces `T` when it names any. It is the escape hatch, not the extension point.
+- `mix host.deploy` passes `T` and the host name as `LAGRANGE_PUSH_TAGS` and `LAGRANGE_HOST`.
 
-Alternative: `mix host.deploy` runs `mix host.converge --tags …` before sending the bundle. Rejected, because Axonn converges from the commit being deployed. That keeps a converge and its build on the same tree, and the bundle is what carries the tree to the host.
+Axonn's browser-inputs check does not move. It guarded a converge that ran apart from the deploy; with the converge inside the push and fatal, the browser role rebuilds when its inputs change and the deploy cannot pass a failed one. A converge stamp was considered and dropped for the same reason.
 
-### D3. The deploy upgrades the gateway between build and cutover
+Alternative: run the converge on the host from the pushed bundle. Rejected: Ansible runs from the operator's machine everywhere else, and the clean-tree check already ties the local checkout to the shipped commit.
 
-After the build and before `release.sh activate`, `deploy.sh --host` compares wire versions (`gateway_compatible`) between the built release and the gateway `current` points at. When they share none, it runs `gateway-switch.sh` under the lock it already holds. `deploy-lock.sh` gets a re-entrant `deploy_held` check, so the switch does not try to take the lock again.
+### D3. Extensions declare deploy steps; lagrange_hosting declares the gateway upgrade
 
-A deploy where the wire versions are compatible never restarts the gateway, as today.
+- A roles manifest may name `deploy: [before_cutover: [path, ...]]`, paths relative to the package (or, for the product's manifest, the product) root. This is the manifest the playbook is already derived from (`deployment/FR-095`), read the same way: kernel, registered extensions in registration order, libraries, product.
+- `mix host.deploy` and `mix host.rollback` resolve the steps to paths inside the build checkout and pass them as `LAGRANGE_DEPLOY_STEPS`, one `phase path` per line.
+- `deploy.sh --host`, after the build and before `release.sh activate`, runs each `before_cutover` step as root from the build checkout under the lock it holds, with `LAGRANGE_PRODUCT`, `LAGRANGE_RELEASE_DIR` (the release about to serve) and `LAGRANGE_DEPLOY_HELD` (the lock holder). The first step that exits non-zero stops the deploy; the serving release is untouched. `--rollback` runs the same steps for the release it switches back to.
+- `deploy-lock.sh` honours `LAGRANGE_DEPLOY_HELD`: `deploy_begin` succeeds without taking the lock when the lock is held and names that holder, and refuses otherwise.
+- lagrange_hosting declares `priv/bin/gateway-upgrade.sh`: when the release shares no wire version with the gateway `current` names (`gateway_compatible`), it runs the gateway switch with `LAGRANGE_GATEWAY_CLIENT` set to the release, so the switch's own check compares the release about to serve, then requires the gateway unit active. A compatible release restarts nothing.
+- Only `before_cutover` exists. A phase is added when a step needs one.
+
+The step reaches `gateway.sh` and `gateway-switch.sh` in lagrange_host through `LAGRANGE_HOST_BIN`, which `deploy.sh` exports. That seam goes away when the gateway's scripts move into lagrange_hosting (a separate change).
+
+Alternative: `deploy.sh` compares wire versions and switches the gateway itself. Rejected: it makes lagrange_host know more of a package it does not own, and a third package with a cutover precondition would edit `deploy.sh` again.
 
 Alternative: switch the gateway on every deploy whose lock moved ex_sandbox. Rejected, because a restart relaunches every sandbox, and a compatible gateway does not need one.
 
@@ -76,28 +86,30 @@ If 6.1 finds a different cause, the requirement still holds and only the fix cha
 
 ### Reuse record
 
-- `priv/bin/gateway.sh` (`gateway_id`, `gateway_compatible`): reused for D3's wire check.
-- `priv/bin/pins.sh`: reused for D2's Ansible pin. Axonn's `lagrange-pin.sh` is not adopted; the framework's `deploy.sh` already checks the pin at lines 75–85.
+- `priv/bin/gateway.sh` (`gateway_id`, `gateway_compatible`): reused by D3's hosting step.
+- The `runtime` tag and `LagrangeHost.Playbook`'s manifest order: reused for D2 and D3.
+- `push_tags:` and `mix host.converge`: reused for D2; `push_tags` had no reader.
+- Axonn's `lagrange-pin.sh` is not adopted; the framework's `deploy.sh` already checks the pin.
 - `priv/bin/probe-capabilities.sh`: replaces Axonn's `probe.sh` unchanged.
-- `priv/bin/deploy-lock.sh`: reused; gains `deploy_held` for D3.
-- `mix host.converge`: considered for D2 and rejected (see D2).
+- `priv/bin/deploy-lock.sh`: reused; honours `LAGRANGE_DEPLOY_HELD` for D3.
 - Axonn's `ops/host/graders.sh`: becomes the framework's `priv/bin/graders.sh`, with the product read from `LAGRANGE_PRODUCT`. `mix host.graders` prefers a product's own `graders.sh`, the same rule as `deploy_script/2`.
 
 ### Enforcement
 
-- `deployment/FR-266`, `FR-268` and `FR-272` are graded by shell-level tests in `packages/lagrange_host/test` that run the scripts against a temporary root, as `host_gateway_test.exs` does.
+- `deployment/FR-266`, `FR-268`, `FR-272` and `FR-273` are graded by shell-level tests in `packages/lagrange_host/test` that run the scripts against a temporary root, as `host_gateway_test.exs` does.
 - `FR-269` is graded by D4's test.
 - `FR-270` and `FR-271` are graded by `ansible-playbook --check` on the roles' fixtures, as `host_cohost_test.exs` does.
-- `FR-267/S1` is graded by `host_command` tests on a fixture product with no `ops/host`.
+- `FR-267/S1` is graded by `host_command` tests on a fixture product with no `ops/host`; `FR-267/S2` and `S3` by `host_deploy_test.exs` with a stub `mix`.
 
 ## Risks / Trade-offs
 
 - [The default pool of 2 makes a sandbox app wait on a burst] → pgbouncer queues in transaction mode; the gateway's ceiling, not the pool, bounds the host. Raise the pool together with `max_connections` within the memory preflight.
-- [The pre-build converge lengthens every deploy by about a minute] → it is the same converge Axonn runs today; Reelsberry gains it.
+- [The pre-build converge lengthens every deploy by about a minute] → it is the converge Axonn runs today; Reelsberry gains it.
+- [A deploy step runs as root from the build checkout] → the same trust `deploy.sh --host` already has; steps come only from manifests in the checkout, never from the inventory.
 - [A gateway switch inside the deploy relaunches every sandbox] → only when the wire versions are incompatible, which is exactly when the cutover would otherwise fail.
 
 ## Migration Plan
 
 1. Land in Lagrange.
-2. Axonn takes the pin, sets nothing (the defaults match), deletes `ops/host/*.sh`, and deploys with `mix host.deploy`. That is Axonn change `deploy-axonn-with-the-framework-scripts`.
+2. Axonn takes the pin, tags its `tenant_storage` and `accounts_env` roles `runtime`, drops `push_tags`, deletes `ops/host/*.sh`, and deploys with `mix host.deploy`. That is Axonn change `deploy-axonn-with-the-framework-scripts`.
 3. Rollback: re-pin the previous Lagrange commit. Axonn's scripts come back with `git revert` of that Axonn change.

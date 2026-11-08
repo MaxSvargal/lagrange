@@ -15,7 +15,10 @@ scenarios:
     test: test/host_without_scripts_test.exs
     app: lagrange_host
   - id: deployment/FR-267/S2
-    test: test/host_without_scripts_test.exs
+    test: test/host_deploy_test.exs
+    app: lagrange_host
+  - id: deployment/FR-267/S3
+    test: test/host_deploy_test.exs
     app: lagrange_host
   - id: deployment/FR-268/S1
     test: test/deploy_gateway_upgrade_test.exs
@@ -40,4 +43,13 @@ scenarios:
     app: lagrange_host
   - id: deployment/FR-272/S1
     test: test/host_deploy_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-273/S1
+    test: test/deploy_steps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-273/S2
+    test: test/deploy_steps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-273/S3
+    test: test/deploy_steps_test.exs
     app: lagrange_host

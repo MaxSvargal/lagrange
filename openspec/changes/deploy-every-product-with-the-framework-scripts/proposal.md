@@ -7,11 +7,11 @@ A product should deploy through the framework's tasks with no host scripts of it
 ## What Changes
 
 - **The gateway switch moves `current` and checks it.** The link is replaced in place, and the switch fails if `current` does not resolve to the locked release afterwards.
-- **The framework's scripts deploy a product that ships none.** Lagrange's `deploy.sh` does what Axonn's does today:
-  - before the build, it converges the host roles the release reads;
-  - it refuses a cutover whose host inputs (the browser install) were not installed from the commit being deployed;
+- **The framework's scripts deploy a product that ships none.**
+  - Before the build, a push deploy converges the roles the manifests tag `runtime` (`push_tags:` overrides), so a package or product extends the converge by tagging its role, not by editing a script;
   - `mix host.graders` gets a framework runner.
-- **A deploy upgrades the gateway when the new release needs it.** The wire check runs before the build. A deploy whose release needs a newer gateway switches the gateway in the same run, instead of failing at the cutover and leaving the operator to run `mix host.gateway`.
+- **Extensions declare deploy steps.** A roles manifest may name `before_cutover` steps; the deploy and the rollback run them under the lock, and a failing one stops the cutover. `deploy.sh` names no package's step.
+- **A deploy upgrades the gateway when the new release needs it,** through a step lagrange_hosting declares, instead of failing at the cutover and leaving the operator to run `mix host.gateway`.
 - **Every script a host task runs is executable in the package,** and a package test fails if one is not.
 - **A declared guest passes the foreign-product guard,** covered by a test.
 - **The converge refuses a tenant connection budget the sandboxes can overrun.** The most sandboxes the host admits, times the server connections each one's pool holds, plus the reserved connections, must fit `max_connections`.
@@ -25,14 +25,16 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: the gateway switch takes effect or fails; a product needs no host script of its own; a deploy upgrades a gateway its release needs; host scripts are executable; a declared guest converges; the tenant connection budget covers the sandbox ceiling; the health check does not collide with the serving node.
+- `deployment`: the gateway switch takes effect or fails; a product needs no host script of its own; extensions declare deploy steps; a deploy upgrades a gateway its release needs; host scripts are executable; a declared guest converges; the tenant connection budget covers the sandbox ceiling; the health check does not collide with the serving node.
 
 ## Impact
 
 - `lagrange_host`:
   - `priv/bin/gateway-switch.sh`, `deploy.sh`, `host-health.sh`;
   - a new `graders.sh`;
-  - `LagrangeHost.host_command/2,3`;
+  - `LagrangeHost.host_command/2,3` and `LagrangeHost.Playbook` (the `deploy:` manifest key);
+  - the kernel's `toolchain` role gains the `runtime` tag;
+- `lagrange_hosting`: a `gateway-upgrade.sh` step declared in its `roles.exs`;
   - `mix host.graders` and `mix host.deploy`;
   - `priv/ansible/roles/databases/tasks/preflight.yml` and `roles/sandbox_databases` (pgbouncer pool per sandbox database);
   - tests under `packages/lagrange_host/test`.
@@ -53,7 +55,7 @@ None.
 ## Consumers
 
 - Axonn deploys through `ops/host/deploy.sh` today. It moves to `mix host.deploy`, `mix host.gateway` and `mix host.graders` running the framework's scripts.
-- Reelsberry already deploys through the framework's `deploy.sh` and gains the gateway upgrade, the input check and the budget check.
+- Reelsberry already deploys through the framework's `deploy.sh` and gains the runtime converge, the gateway upgrade and the budget check.
 
-Cost: one fixed `mv`, two steps moved from Axonn's script into the framework's, a graders runner, one preflight assertion, one package test.
+Cost: one fixed `mv`, a converge call, a `deploy:` manifest key with one step loop, one hosting step, a graders runner, one preflight assertion, one package test.
 Escape hatch: a product that ships `ops/host/deploy.sh` or `ops/host/graders.sh` still runs its own.
