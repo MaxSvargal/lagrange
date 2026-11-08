@@ -2734,11 +2734,14 @@ lock that serializes test-role setup SHALL be `lagrange_test_roles`.
 ### Requirement: `testing/FR-935` — heavy runs on one machine take turns
 
 A full run of the test lanes, a push gate, a Molecule scenario and a test's image build SHALL run
-one at a time across every worktree on the machine, the second waiting and printing who holds the
-lock. Inside a run, its container scenarios and image builds SHALL take turns with each other, so
-the Docker VM's peak is the largest of them and not their sum, while its lanes still run side by
-side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
-moment that process dies, with nothing left for anyone to kill or clean up.
+across every worktree on the machine no more than `GATEHOUSE_HEAVY_RUNS` at a time (default 1;
+an unset value, a non-integer or a value below 1 is 1), the next waiting and printing who holds
+the lock. Inside a run, its container scenarios and image builds SHALL take turns with each
+other, so the Docker VM's peak is the largest of them and not their sum, while its lanes still
+run side by side. The lock SHALL be held only by the process doing the work, and the kernel SHALL
+free it the moment that process dies, with nothing left for anyone to kill or clean up. A light
+run, `mix test`, `mix test.affected` without `--gate` and `mix precommit` among them, SHALL start
+and finish while a heavy run holds the machine and SHALL NOT wait on one.
 
 #### Scenario: a second test while one runs {#testing/FR-935/S1}
 - **WHEN** a caller holds the lock and a second caller asks for it
@@ -2767,6 +2770,14 @@ moment that process dies, with nothing left for anyone to kill or clean up.
 #### Scenario: a Molecule scenario takes a turn and a stub does not {#testing/FR-935/S7}
 - **WHEN** `LagrangeHost.Molecule.run/4` runs while another run holds the lock
 - **THEN** with a fake `docker` on the path it calls nothing until the lock frees, and with a stub `:runner` it does not wait
+
+#### Scenario: a light run waits on no heavy run {#testing/FR-935/S19}
+- **WHEN** a heavy run holds the machine and a test suite starts, and a `mix precommit` runs
+- **THEN** the suite starts at once and every step of the precommit runs, each without waiting
+
+#### Scenario: the count of heavy runs is configurable {#testing/FR-935/S20}
+- **WHEN** `GATEHOUSE_HEAVY_RUNS` is 2 and three heavy runs ask for the lock, and again with the variable unset, 0 or not an integer and two ask
+- **THEN** the first two of the three run side by side, the third waits until one is out, a child of the second holder is inside its run, and with the variable unset, 0 or not an integer the second waits for the first
 
 ### Requirement: `testing/FR-934` — a seeded build is finished and whole
 

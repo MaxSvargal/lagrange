@@ -1772,3 +1772,11 @@ For each account whose row works in a repository marked `prepush: true`, the loo
 - **GIVEN** a run whose `mix prepush` fails
 - **WHEN** `lagrange-prepush --wait SHORTSHA` runs
 - **THEN** it exits with the recorded code and prints the log's failing lines, and for a passing run exits 0
+
+### Requirement: `deployment/FR-257` - the loop host proves a push with two heavy runs allowed
+
+The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config/lagrange/prepush.env` from `lagrange_loop_heavy_runs` (default 2), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_HEAVY_RUNS` set to that value, or to 1 when the file holds none (`testing/FR-935`).
+
+#### Scenario: the unit carries the heavy count {#deployment/FR-257/S1}
+- **WHEN** the play converges a repository marked `prepush` and `lagrange-prepush` starts a unit
+- **THEN** the settings hold `PREPUSH_HEAVY_RUNS=2` and the unit's `mix prepush` runs with `GATEHOUSE_HEAVY_RUNS=2`
