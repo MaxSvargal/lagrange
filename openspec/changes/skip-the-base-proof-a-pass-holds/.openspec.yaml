@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-08
-status: draft
+status: approved
 level: process
 depends_on:
   - prove-main-on-the-loop-host-after-it-lands
