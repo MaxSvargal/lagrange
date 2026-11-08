@@ -4,8 +4,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   ref (`Gatehouse.Base`), a test file that loses more lines matching the
   assertion pattern than it gains is a finding naming both counts, and so
   is an existing test file changed while no implementation file changes,
-  meaning a file under a `lib/` directory or under a `priv/` directory
-  outside its `test*` and `fixtures` entries. A new test file is never a rewrite. An agent's finding blocks;
+  meaning a file under a `lib/` directory, under the repository's
+  `.githooks/` directory, or under a `priv/` directory outside its `test*`
+  and `fixtures` entries. A new test file is never a rewrite. An agent's finding blocks;
   anyone else's is reported (`Gatehouse.Actor`).
 
   A line counts once however many assertions it holds, and an assertion
@@ -114,7 +115,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     dirs = path |> Path.split() |> Enum.drop(-1)
     name = Path.basename(path)
 
-    "lib" in dirs or
+    "lib" in dirs or List.first(dirs) == ".githooks" or
       case Enum.drop_while(dirs, &(&1 != "priv")) do
         [] -> false
         [_priv | rest] -> not Enum.any?([name | rest], &support?/1)

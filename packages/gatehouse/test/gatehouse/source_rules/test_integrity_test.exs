@@ -88,6 +88,14 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     assert TestIntegrity.run(dir, actor: :agent) == :ok
   end
 
+  @tag scenario: "verification/FR-1002/S6"
+  test "an agent's test edit with a changed hook file and no lib file passes", %{tmp_dir: dir} do
+    put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
+    put!(dir, ".githooks/pre-push", "#!/bin/sh\nexit 0\n")
+
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
   @tag scenario: "verification/FR-1002/S5"
   test "a test edit with only docs and priv test files changed still blocks", %{tmp_dir: dir} do
     put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
