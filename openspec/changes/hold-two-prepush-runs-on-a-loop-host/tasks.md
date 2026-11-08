@@ -1,0 +1,3 @@
+## 1. Seats and cancel
+
+- [ ] 1.1 Write `deployment/FR-259/S1`, `S2` and `deployment/FR-261/S1` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red with one clone and no `--cancel`; change `deployment/FR-256/S3` to fill every seat. Then add `lagrange_loop_prepush_seats`, the seat loop in `tasks/prepush.yml`, `PREPUSH_SEATS` in `prepush.env.j2` and the seat choice and `--cancel` in `files/lagrange-prepush` by design D1 to D3. Verify the file. Oracle: two starts run in two clones, a start with every seat busy is refused naming both units, a cancel writes 130 and `--wait` returns it, and a second converge changes nothing.

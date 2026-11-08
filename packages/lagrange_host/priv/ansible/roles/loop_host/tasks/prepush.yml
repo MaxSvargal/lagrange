@@ -5,6 +5,10 @@
     lagrange_acct_prepush_path: "{{ lagrange_loop_prepush_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_acct_prepush_repo }}"
     lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
 
+- name: Where each seat's prepush clone is, the first at the base path and the others suffixed with their number
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_seat_paths: "{{ [lagrange_acct_prepush_path] + (range(2, (lagrange_loop_prepush_seats | int) + 1) | map('string') | map('regex_replace', '^', lagrange_acct_prepush_path ~ '-') | list) }}"
+
 - name: The directories above the clone and the logs, created as the account
   ansible.builtin.file:
     path: "{{ item }}"
@@ -22,13 +26,14 @@
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
 
-- name: A missing prepush clone is made from the mirror, as the account, when the mirror holds a branch
+- name: A missing prepush clone, one per seat, is made from the mirror, as the account, when the mirror holds a branch
   ansible.builtin.command:
-    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git', lagrange_acct_prepush_path] }}"
-    creates: "{{ lagrange_acct_prepush_path }}/.git"
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git', item] }}"
+    creates: "{{ item }}/.git"
+  loop: "{{ lagrange_acct_prepush_seat_paths }}"
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
 
-- name: The prepush checkout's server remote points at the mirror, for shared requirement-id claims
+- name: Each prepush checkout's server remote points at the mirror, for shared requirement-id claims
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -41,8 +46,9 @@
         cur=$(git -C "$path" remote get-url server 2>/dev/null) || { git -C "$path" remote add server "$mirror" && echo added; exit; }
         [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
       - sh
-      - "{{ lagrange_acct_prepush_path }}"
+      - "{{ item }}"
       - "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
+  loop: "{{ lagrange_acct_prepush_seat_paths }}"
   register: lagrange_prepush_server
   changed_when: lagrange_prepush_server.stdout | trim != ''
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0

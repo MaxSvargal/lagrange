@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259).
 #
-# Run `mix prepush` for a branch in the account's own prepush clone, detached:
+# Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush BRANCH [SHA]     start; print the unit, log and exit file, return at once
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
+#   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
 #
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager.
 set -euo pipefail
@@ -16,6 +17,11 @@ conf="${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}"
 . "$conf"
 
 short() { printf '%s' "${1:0:8}"; }
+
+seats="${PREPUSH_SEATS:-1}"
+seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$PREPUSH_CLONE"; else printf '%s-%s' "$PREPUSH_CLONE" "$1"; fi; }
+active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{print $1}' || true; }
+unit_seat() { local f="$PREPUSH_LOGS/prepush-${1#lagrange-prepush-}.seat"; if [ -s "$f" ]; then tr -d '[:space:]' < "$f"; else printf 1; fi; }
 
 if [ "${1:-}" = "--wait" ]; then
   [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA"
@@ -42,17 +48,41 @@ if [ "${1:-}" = "--wait" ]; then
   exit "$code"
 fi
 
-[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: lagrange-prepush BRANCH [SHA] | --wait SHORTSHA"
-branch="$1"
-[ -d "$PREPUSH_CLONE/.git" ] || die "no clone at $PREPUSH_CLONE; converge the loop host"
+if [ "${1:-}" = "--cancel" ]; then
+  [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --cancel SHORTSHA"
+  s="$(short "$2")"
+  unit="lagrange-prepush-$s"
+  done_file="$PREPUSH_LOGS/prepush-$s.exit"
+  systemctl --user is-active --quiet "$unit" || die "$unit is not running"
+  systemctl --user stop "$unit"
+  if [ ! -s "$done_file" ]; then
+    echo 130 > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
+  fi
+  printf 'prepush %s cancelled; exit file %s\n' "$s" "$done_file"
+  exit 0
+fi
 
-running="$(systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk 'NR==1 {print $1}' || true)"
-[ -z "$running" ] || die "$running is still running for $(id -un); wait for it with 'lagrange-prepush --wait ${running#lagrange-prepush-}' (a second run would share the clone)"
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: lagrange-prepush BRANCH [SHA] | --wait SHORTSHA | --cancel SHORTSHA"
+branch="$1"
+
+running="$(active_units)"
+busy=" "
+for u in $running; do busy="$busy$(unit_seat "$u") "; done
+seat=""
+for n in $(seq 1 "$seats"); do
+  case "$busy" in *" $n "*) ;; *) seat="$n"; break ;; esac
+done
+if [ -z "$seat" ]; then
+  names="$(printf '%s' "$running" | tr '\n' ' ')"
+  die "all $seats seats of $(id -un) are busy: ${names% } still running; wait for one with 'lagrange-prepush --wait SHORTSHA' or stop one with 'lagrange-prepush --cancel SHORTSHA'"
+fi
+clone="$(seat_clone "$seat")"
+[ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
 
 if [ $# -eq 2 ]; then
   sha="$2"
 else
-  sha="$(git -C "$PREPUSH_CLONE" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
+  sha="$(git -C "$clone" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
   [ -n "$sha" ] || die "the mirror holds no branch $branch"
 fi
 s="$(short "$sha")"
@@ -62,9 +92,10 @@ done_file="$PREPUSH_LOGS/prepush-$s.exit"
 
 mkdir -p "$PREPUSH_LOGS"
 rm -f "$log" "$done_file"
+echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
 
 systemd-run --user --quiet --collect --unit="$unit" \
-  --working-directory="$PREPUSH_CLONE" \
+  --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   "$PREPUSH_AS" -e -s sh -c '
