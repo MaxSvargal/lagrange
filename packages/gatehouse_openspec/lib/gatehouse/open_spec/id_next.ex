@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.IdNext do
   too: `reserve/4` records what it answers, under a lock, so lanes of one
   clone asking at once get distinct ids, and claims each on the shared remote
   (`Gatehouse.OpenSpec.IdClaims`, `verification/FR-1158`) so other clones skip
-  it; `claim/3` does the same for ids written by hand. `next/4` only looks.
+  it; `claim/3` does the same for ids written by hand. `next/4` only looks, remote claims included.
   """
   @moduledoc tier: :public
 
@@ -27,7 +27,17 @@ defmodule Gatehouse.OpenSpec.IdNext do
           {:ok, [String.t()]} | {:error, String.t()}
   def next(capability, count, root \\ File.cwd!(), dir \\ "openspec") do
     with {:ok, taken} <- taken(capability, root, dir) do
-      {:ok, ids(capability, count, taken, IdReservations.live(root, dir))}
+      {:ok, ids(capability, count, taken, IdReservations.live(root, dir) ++ listed(root))}
+    end
+  end
+
+  # Read-only: the ids the remote holds, none when there is no remote or it does not answer.
+  defp listed(root) do
+    with remote when remote != nil <- IdClaims.remote(root),
+         {:ok, ids} <- IdClaims.list(root, remote) do
+      for id <- ids, do: %{id: id, branch: nil}
+    else
+      _ -> []
     end
   end
 

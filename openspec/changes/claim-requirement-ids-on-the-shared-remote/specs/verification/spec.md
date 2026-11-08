@@ -37,6 +37,16 @@ file, warn on stderr, and exit 0.
 - **WHEN** `a` runs `id_next --claim verification/FR-011`, then `id_next --claim verification/FR-020`
 - **THEN** the first fails naming `b` and `verification/FR-012`, and the second succeeds and creates `refs/ids/verification/FR-020`
 
+#### Scenario: a loop checkout has a server remote {#verification/FR-1158/S6}
+- **GIVEN** a loop account whose checkout, or whose prepush clone, has only `origin` or a `server` remote at another URL
+- **WHEN** the `loop_host` role converges twice
+- **THEN** the first run adds or re-points `server` to the repository's mirror path and the second changes nothing
+
+#### Scenario: a peek lists remote claims {#verification/FR-1158/S7}
+- **GIVEN** the fixture of S1 after `b` claimed `verification/FR-011`
+- **WHEN** `a` runs `id_next verification --peek`
+- **THEN** it shows `verification/FR-012` and creates no ref and no row
+
 ### Requirement: `verification/FR-1159` - the lane protocol tells every role to run id_next
 
 `lagrange-lane-protocol`, the skill every role prompt names, SHALL have

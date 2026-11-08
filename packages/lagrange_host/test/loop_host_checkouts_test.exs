@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -240,6 +240,27 @@ esac
 
       assert out =~ "https://example.invalid/demo.git", out
       assert out =~ mirror, out
+    end
+  end
+
+  describe "verification/FR-1158/S6" do
+    @describetag scenario: "verification/FR-1158/S6"
+
+    test "a checkout gets a server remote at its mirror, a wrong one is re-pointed, and a second converge changes nothing",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+
+      {out, 0} = converge(dir, @accounts)
+      assert git(~w(remote get-url server), cd: clone(dir, "dev1")) == mirror, out
+
+      git(~w(remote set-url server /elsewhere.git), cd: clone(dir, "dev1"))
+      {out, 0} = converge(dir, @accounts)
+      assert git(~w(remote get-url server), cd: clone(dir, "dev1")) == mirror, out
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
+      assert git(~w(remote get-url origin), cd: clone(dir, "dev1")) == mirror
     end
   end
 

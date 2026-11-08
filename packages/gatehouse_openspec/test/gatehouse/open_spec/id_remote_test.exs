@@ -125,4 +125,15 @@ defmodule Gatehouse.OpenSpec.IdRemoteTest do
     assert "refs/ids/verification/FR-020" in claimed(remote)
     assert claimed(remote) |> length() == 2
   end
+
+  @tag scenario: "verification/FR-1158/S7"
+  test "a peek skips remote claims and records nothing", %{tmp_dir: root} do
+    {a, b, remote} = fixture!(root)
+
+    assert IdNext.claim(["verification/FR-011"], b) == {:ok, ["verification/FR-011"]}
+
+    assert IdNext.next("verification", 1, a) == {:ok, ["verification/FR-012"]}
+    assert claimed(remote) == ["refs/ids/verification/FR-011"]
+    assert IdNext.next("verification", 1, a) == {:ok, ["verification/FR-012"]}
+  end
 end
