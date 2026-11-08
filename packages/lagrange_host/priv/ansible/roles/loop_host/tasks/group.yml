@@ -5,14 +5,12 @@
     name: "{{ lagrange_loop_group }}"
     state: present
 
-- name: Each loop account is in the loop group
+- name: The loop owner and each pool user are in the loop group
   ansible.builtin.user:
-    name: "{{ item.name }}"
+    name: "{{ item }}"
     groups: "{{ lagrange_loop_group }}"
     append: true
-  loop: "{{ [lagrange_loop_owner] }}"
-  loop_control:
-    label: "{{ item.name }}"
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
 
 - name: Each loop account lingers
   ansible.builtin.command:

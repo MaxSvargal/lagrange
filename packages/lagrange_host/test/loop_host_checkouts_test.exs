@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped (deployment/FR-265/S1 to S4)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped(deployment/FR-265/S1 to S4); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -51,6 +51,19 @@ n=$(head -n 1 "$turn")
 if [ "$n" -le 0 ]; then rm -f "$turn"; echo "ended: turn" >> "$STUB_LOG"; exit 0; fi
 { echo $((n - 1)); tail -n +2 "$turn"; } > "$turn.next" && mv "$turn.next" "$turn"
 tail -n +2 "$turn"
+|,
+    "visudo" => ~S|#!/bin/sh
+echo "visudo $*" >> "$STUB_LOG"
+|,
+    "setfacl" => ~S|#!/bin/sh
+echo "setfacl $*" >> "$STUB_LOG"
+g=${2#g:}
+echo "${g%%:*}" > "$STUB_HOMES/acl$(printf %s "$3" \| tr / _)"
+|,
+    "getfacl" => ~S|#!/bin/sh
+f="$STUB_HOMES/acl$(printf %s "$2" \| tr / _)"
+[ -e "$f" ] && echo "group:$(cat "$f"):--x"
+exit 0
 |,
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
@@ -144,6 +157,7 @@ done
     end
 
     File.mkdir_p!(Path.join(dir, "homes"))
+    File.mkdir_p!(Path.join(dir, "sudoers.d"))
     File.touch!(Path.join(dir, "log"))
     unit_fail = Path.join(dir, "unit_fails")
     if opts[:unit_fails], do: File.touch!(unit_fail), else: File.rm(unit_fail)
@@ -171,6 +185,7 @@ done
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
+            "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
             "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],
             "lagrange_loop_owner" => owner,
             "lagrange_loop_claude_accounts" => opts[:claude] || [],
@@ -739,6 +754,88 @@ done
 
       {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
       assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-264/S3" do
+    @describetag scenario: "deployment/FR-264/S3"
+
+    defp tree(root) do
+      root
+      |> Path.join("**")
+      |> Path.wildcard(match_dot: true)
+      |> Enum.reject(&(File.lstat!(&1).type == :symlink))
+    end
+
+    defp snapshot(root),
+      do:
+        Map.new(
+          tree(root),
+          &{&1, File.stat!(&1, time: :posix) |> Map.take([:mtime, :mode, :size])}
+        )
+
+    test "the default sign-in of another user joins the pool and the checkouts of the owner are shared with the group",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+
+      theirs = Path.join(home(dir, "dev2"), ".claude")
+      File.mkdir_p!(theirs)
+      File.write!(Path.join(theirs, "settings.json"), "{}\n")
+      before = snapshot(home(dir, "dev2"))
+      bin = Path.join(dir, "bin")
+      sudoers = Path.join(dir, "sudoers.d/lagrange-loop-pool")
+      opts = [claude: [%{"name" => "dev1"}, %{"user" => "dev2"}]]
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+
+      assert {terms, _} = Code.eval_file(profile(dir, "dev1"))
+      assert terms[:accounts] == [[name: "dev1"], [name: "dev2", user: "dev2"]], out
+      refute File.exists?(Path.join(home(dir, "dev1"), ".config/lagrange/claude/dev2")), out
+      assert snapshot(home(dir, "dev2")) == before
+
+      assert out =~
+               "the Claude account dev2 holds no sign-in; sign it in once, as dev2: claude /login",
+             out
+
+      refute out =~ "CLAUDE_CONFIG_DIR=", out
+
+      assert File.read!(sudoers) =~
+               ~r/^dev1 ALL=\(root\) NOPASSWD: #{Regex.escape(bin)}\/lagrange-as dev2 \*$/m
+
+      assert length(Regex.scan(~r/NOPASSWD/, File.read!(sudoers))) == 1
+      assert Bitwise.band(File.stat!(sudoers).mode, 0o777) == 0o440
+
+      {gid, 0} = System.cmd("id", ["-g"])
+      gid = String.to_integer(String.trim(gid))
+      loops = Path.dirname(clone(dir, "dev1"))
+
+      for path <- tree(loops) do
+        stat = File.stat!(path)
+        assert stat.gid == gid, path
+        assert Bitwise.band(stat.mode, 0o060) == 0o060, path
+        if stat.type == :directory, do: assert(Bitwise.band(stat.mode, 0o2000) != 0, path)
+      end
+
+      assert git(~w(-C #{clone(dir, "dev1")} config core.sharedRepository)) == "group"
+
+      assert File.read!(Path.join(dir, "log")) =~
+               "setfacl -m g:#{group()}:x #{home(dir, "dev1")}\n"
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+      assert out =~ "changed=0", out
+      assert snapshot(home(dir, "dev2")) == before
+    end
+
+    test "with no user row the sudoers file of the pool is removed", %{tmp_dir: dir} do
+      seed_mirror(dir)
+      sudoers = Path.join(dir, "sudoers.d/lagrange-loop-pool")
+      File.mkdir_p!(Path.dirname(sudoers))
+      File.write!(sudoers, "dev1 ALL=(root) NOPASSWD: /usr/local/bin/lagrange-as dev2 *\n")
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, claude: [%{"name" => "dev1"}])
+      refute File.exists?(sudoers), out
+      refute File.read!(Path.join(dir, "log")) =~ "setfacl", out
     end
   end
 

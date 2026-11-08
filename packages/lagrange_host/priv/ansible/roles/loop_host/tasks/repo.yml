@@ -140,7 +140,7 @@
          + (['env', 'CLAUDE_CONFIG_DIR=' ~ item] if item else [])
          + ['python3', '-I', '-', lagrange_repo_path, lagrange_acct_home] }}
     stdin: "{{ lookup('ansible.builtin.file', 'loop_plugins.py') }}"
-  loop: "{{ (lagrange_acct_claude | map(attribute='dir') | list) or [''] }}"
+  loop: "{{ (lagrange_acct_claude | rejectattr('user') | map(attribute='dir') | list) or [''] }}"
   register: lagrange_repo_plugins
   changed_when: "lagrange_repo_plugins.stdout_lines | select('match', 'changed: ') | list | length > 0"
   failed_when: false
@@ -159,6 +159,43 @@
   when: >-
     item.rc != 0 or
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
+
+# A pool user works in the owner's checkouts through the loop group (deployment/FR-264, design D8).
+- name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
+        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o -type d ! -perm -2070 \) -print | head -n 1)" ]; then
+          find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
+          find "$shared" -user "$me" ! -type l -exec chmod g+rwX {} +
+          find "$shared" -user "$me" -type d -exec chmod g+s {} +
+          echo "changed: $shared is shared with $grp"
+        fi
+        if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
+          git -C "$repo" config core.sharedRepository group && echo "changed: $repo is a shared repository"
+        fi
+        case "$shared" in "$home"/*) d=$(dirname "$shared") ;; *) d= ;; esac
+        while [ -n "$d" ]; do
+          getfacl -p "$d" 2>/dev/null | grep -q "^group:$grp:..x" || { setfacl -m "g:$grp:x" "$d" && echo "changed: $grp may pass $d"; }
+          [ "$d" = "$home" ] && break
+          d=$(dirname "$d")
+        done
+      - sh
+      - "{{ lagrange_loop_group }}"
+      - "{{ lagrange_acct_home }}"
+      - "{{ lagrange_repo_path | dirname }}"
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_shared
+  changed_when: "lagrange_repo_shared.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  when:
+    - lagrange_repo_git.stat.exists
+    - lagrange_acct_claude | selectattr('user') | list | length > 0
 
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:

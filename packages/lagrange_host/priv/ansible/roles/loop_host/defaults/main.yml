@@ -3,6 +3,9 @@ lagrange_loop_group: loopers
 lagrange_loop_repos: []
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
 lagrange_loop_claude_accounts: []
+# The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
+lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
+lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 # Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600

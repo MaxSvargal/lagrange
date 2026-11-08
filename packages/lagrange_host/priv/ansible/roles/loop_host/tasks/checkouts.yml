@@ -20,3 +20,23 @@
     dest: "{{ lagrange_loop_green }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+
+# A pool row naming another user is run as that user through lagrange-as, and nothing else is granted (deployment/FR-264, design D8).
+- name: The loop owner runs lagrange-as as each pool user and nothing else
+  ansible.builtin.copy:
+    content: |
+      # Managed by ops/ansible (role loop_host, deployment/FR-264).
+      {% for u in lagrange_loop_pool_users %}
+      {{ lagrange_loop_owner.name }} ALL=(root) NOPASSWD: {{ lagrange_loop_as }} {{ u }} *
+      {% endfor %}
+    dest: "{{ lagrange_loop_pool_sudoers }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0440"
+    validate: visudo -cf %s
+  when: lagrange_loop_pool_users | length > 0
+
+- name: With no pool user, the owner may run lagrange-as as no one
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_pool_sudoers }}"
+    state: absent
+  when: lagrange_loop_pool_users | length == 0
