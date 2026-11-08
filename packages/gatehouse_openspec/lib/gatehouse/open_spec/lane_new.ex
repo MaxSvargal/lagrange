@@ -1,0 +1,131 @@
+defmodule Gatehouse.OpenSpec.LaneNew do
+  @moduledoc """
+  Creates a lane worktree ready to commit in (`testing/FR-1109`): `git
+  worktree add -b lane/NAME DIR BASE`, the invoking checkout's `deps/` and
+  `_build/` cloned in (copy-on-write where the OS allows), then the session
+  hook's once-per-lock preparation (`testing/FR-1003`) run on it, which also
+  installs the githooks. Refuses an existing branch or directory before
+  touching anything.
+  """
+
+  @script "priv/claude_plugin/scripts/session-start.sh"
+  @name ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
+  @unset ~w(CLAUDE_PROJECT_DIR MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
+
+  @doc false
+  @spec default_dir(Path.t(), String.t()) :: Path.t()
+  def default_dir(root, name) do
+    main = main_checkout(root)
+    Path.join([Path.dirname(main), Path.basename(main) <> "-wt", name])
+  end
+
+  @doc """
+  Creates and prepares the worktree for `name` from checkout `root`. Options:
+  `:base` (default `origin/main`), `:dir` (default `default_dir/2`) and `:env`
+  (extra environment for the preparation).
+  """
+  @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
+  def create(root, name, opts \\ []) do
+    branch = "lane/" <> name
+    dir = Path.expand(opts[:dir] || default_dir(root, name))
+    base = opts[:base] || "origin/main"
+
+    with :ok <- check_name(name),
+         :ok <- check_free(root, branch, dir),
+         :ok <- add(root, branch, dir, base),
+         :ok <- clone_in(root, dir) do
+      prepare(dir, opts[:env] || [])
+    end
+  end
+
+  defp check_name(name) do
+    if Regex.match?(@name, name),
+      do: :ok,
+      else: {:error, "#{inspect(name)} is not a lane name: use letters, digits, `.`, `_` and `-`"}
+  end
+
+  defp check_free(root, branch, dir) do
+    cond do
+      File.exists?(dir) ->
+        {:error, "#{dir} already exists; pick another name or --dir"}
+
+      match?({_, 0}, git(root, ["show-ref", "--verify", "--quiet", "refs/heads/" <> branch])) ->
+        {:error, "branch #{branch} already exists; pick another name or delete the branch"}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp add(root, branch, dir, base) do
+    File.mkdir_p!(Path.dirname(dir))
+
+    case git(root, ["worktree", "add", "-q", "-b", branch, dir, base]) do
+      {_, 0} -> :ok
+      {out, _} -> {:error, "git worktree add failed:\n" <> String.trim(out)}
+    end
+  end
+
+  defp clone_in(root, dir) do
+    for name <- ~w(deps _build), File.dir?(Path.join(root, name)) do
+      File.rm_rf!(Path.join(dir, name))
+      copy(Path.join(root, name), Path.join(dir, name))
+    end
+
+    :ok
+  end
+
+  defp copy(source, target) do
+    case System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      _ ->
+        File.rm_rf!(target)
+        {_, 0} = System.cmd("cp", ["-R", source, target], stderr_to_stdout: true)
+        :ok
+    end
+  end
+
+  defp fast_flags do
+    case :os.type() do
+      {:unix, :darwin} -> ["-c", "-R"]
+      {:unix, :linux} -> ["-R", "--reflink=auto"]
+      _ -> ["-R"]
+    end
+  end
+
+  defp prepare(dir, env) do
+    script = Application.app_dir(:gatehouse_openspec, @script)
+    input = Path.join(System.tmp_dir!(), "lane-new-#{System.unique_integer([:positive])}.json")
+    File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: dir}))
+
+    try do
+      {out, status} =
+        System.shell("#{script} < #{input}",
+          env: Enum.map(@unset, &{&1, nil}) ++ [{"GATEHOUSE_PREPARE_WAIT", "86400"}] ++ env,
+          stderr_to_stdout: true
+        )
+
+      case context(out) do
+        nil when status == 0 -> {:ok, dir}
+        text -> {:error, "#{dir} was created but not prepared:\n" <> (text || out)}
+      end
+    after
+      File.rm(input)
+    end
+  end
+
+  defp context(out) do
+    with {:ok, %{"hookSpecificOutput" => %{"additionalContext" => text}}} <- JSON.decode(out),
+         do: text,
+         else: (_ -> nil)
+  end
+
+  defp main_checkout(root) do
+    {common, 0} = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    common |> String.trim() |> Path.dirname()
+  end
+
+  defp git(root, args), do: System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
+end

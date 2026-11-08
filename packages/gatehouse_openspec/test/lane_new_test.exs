@@ -1,0 +1,83 @@
+defmodule Gatehouse.OpenSpec.LaneNewTest do
+  # protects: a lane worktree is created, cloned from the invoking checkout and prepared in one command (testing/FR-1109)
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.LaneNew
+
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: dir} do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    stub = Path.join(bin, "mix")
+
+    File.write!(stub, """
+    #!/usr/bin/env bash
+    printf '%s %s\\n' "$(basename "$PWD")" "$*" >> "#{dir}/mix.log"
+    if [ "$1" = deps.get ] && [ -n "${STUB_FAIL:-}" ]; then echo 'could not reach hex.pm'; exit 1; fi
+    exit 0
+    """)
+
+    File.chmod!(stub, 0o755)
+
+    main = Path.join(dir, "repo")
+    config(main, [])
+    put(main, "mix.exs", "")
+    put(main, "mix.lock", "%{}\n")
+    put(main, ".gitignore", "deps/\n_build/\n")
+    git_init(main)
+    commit(main, "init")
+    put(main, "deps/dep_x/marker", "x")
+    put(main, "_build/test/marker", "built")
+
+    env = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+    {:ok, main: main, env: env, log: Path.join(dir, "mix.log"), wt: Path.join(dir, "wt/one")}
+  end
+
+  @tag scenario: "testing/FR-1109/S1"
+  test "a lane worktree is created, cloned from the checkout and prepared", ctx do
+    assert {:ok, path} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+    assert path == ctx.wt
+    assert File.read!(Path.join(path, "deps/dep_x/marker")) == "x"
+    assert File.read!(Path.join(path, "_build/test/marker")) == "built"
+    assert File.exists?(Path.join(path, "_build/gatehouse_prepared"))
+    assert File.read!(ctx.log) =~ "one deps.get"
+    assert File.read!(ctx.log) =~ "one gatehouse.githooks"
+
+    {branch, 0} = System.cmd("git", ["-C", path, "branch", "--show-current"])
+    assert String.trim(branch) == "lane/one"
+  end
+
+  @tag scenario: "testing/FR-1109/S1"
+  test "the default directory is <repo>-wt/NAME beside the main checkout", ctx do
+    assert LaneNew.default_dir(ctx.main, "one") ==
+             Path.join(Path.dirname(ctx.main), "repo-wt/one")
+  end
+
+  @tag scenario: "testing/FR-1109/S2"
+  test "an existing branch or directory is refused and nothing is created", ctx do
+    assert {:ok, _} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+
+    other = Path.join(ctx.tmp_dir, "wt/other")
+    assert {:error, branch_msg} = LaneNew.create(ctx.main, "one", base: "main", dir: other)
+    assert branch_msg =~ "branch lane/one already exists"
+    refute File.exists?(other)
+
+    assert {:error, dir_msg} = LaneNew.create(ctx.main, "two", base: "main", dir: ctx.wt)
+    assert dir_msg =~ "#{ctx.wt} already exists"
+
+    {out, 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/two"])
+    assert out == ""
+  end
+
+  @tag scenario: "testing/FR-1109/S3"
+  test "a failed preparation names the worktree and keeps it", ctx do
+    env = [{"STUB_FAIL", "1"} | ctx.env]
+    assert {:error, msg} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: env)
+    assert msg =~ ctx.wt
+    assert msg =~ "mix deps.get"
+    assert File.dir?(ctx.wt)
+  end
+end

@@ -40,6 +40,9 @@ three steps are their own no-op. The measurements show they are not.
 - **Lane preparation brings a worktree's `deps/` to its lock** before a
   package's suite: clone what the main checkout has, then `mix deps.get`,
   under the same stamp.
+- **One command makes a lane worktree.** `mix gatehouse.lane.new NAME`
+  adds the worktree, clones `deps/` and `_build/`, runs the session hook's
+  preparation and installs the githooks.
 - **The `lagrange_hosting` suite is run** in a prepared worktree, and
   `extension_test.exs` is fixed if it fails.
 
@@ -57,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: modifies `testing/FR-1003`; adds `testing/FR-1045`.
+- `testing`: modifies `testing/FR-1003`; adds `testing/FR-1045` and `testing/FR-1109`.
 
 ## Impact
 
