@@ -1,34 +1,18 @@
 #!/usr/bin/env sh
-# A push to `main` needs a recorded `mix prepush` pass on its head, any other push `mix openspec.check`: docs/agents/gates.md. Bypass: --no-verify.
+# Every push runs `mix openspec.check`; `main` is proved on the loop host after it lands: docs/agents/gates.md. Bypass: --no-verify.
 set -e
 
 # `--show-toplevel` is right for a worktree push too, where `--git-dir` points elsewhere.
 cd "$(git rev-parse --show-toplevel)"
 
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
-trunk_heads=""
-while read -r _local_ref local_sha remote_ref _remote_sha; do
-  case "$remote_ref" in
-    refs/heads/main | refs/heads/master)
-      # An all-zero sha deletes the branch and pushes no commit.
-      case "$local_sha" in *[!0]*) trunk_heads="$trunk_heads $local_sha" ;; esac
-      ;;
-  esac
-done
+cat > /dev/null
 
 # ⚠️ Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
 
-if [ -n "$trunk_heads" ]; then
-  # `mix prepush` recorded each clean pass; the hook reads the record and runs no suite.
-  for head in $trunk_heads; do
-    echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
-    mix gatehouse.passed prepush "$head"
-  done
-else
-  # The process check holds on a feature branch as much as on trunk.
-  echo "pre-push: mix openspec.check (not trunk -- the suite runs when this lands on main)"
-  exec mix openspec.check
-fi
+# `precommit` records no pass per commit, so there is none to read; `prepush` runs on the loop host after the push.
+echo "pre-push: mix openspec.check"
+exec mix openspec.check

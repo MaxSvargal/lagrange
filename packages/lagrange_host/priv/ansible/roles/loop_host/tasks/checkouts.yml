@@ -13,3 +13,10 @@
     dest: "{{ lagrange_loop_prepush }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+
+- name: The helper that proves a landed main and moves the mirror's green
+  ansible.builtin.copy:
+    src: lagrange-green
+    dest: "{{ lagrange_loop_green }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
