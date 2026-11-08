@@ -3,12 +3,16 @@
 ### Requirement: `coding-loop/FR-240` - every loop on a host spreads its turns over one pool of accounts
 
 A host profile's `accounts` SHALL name the agent CLI accounts every
-loop reading that profile uses, each with a `name`, its configuration
-directory `dir`, and optionally `turns`, the most turns that run on it
-at once. Every coder and reviewer turn of every loop on the host SHALL
-run on one account of the pool, with `CLAUDE_CONFIG_DIR` set to its
-`dir` and `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` removed from
-the turn's environment, so the directory alone selects the sign-in. A
+loop reading that profile uses, each with a `name`, optionally its
+configuration directory `dir`, and optionally `turns`, the most turns
+that run on it at once. Every coder and reviewer turn of every loop on
+the host SHALL run on one account of the pool, with
+`CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` removed from the
+turn's environment, so the account alone selects the sign-in: an account
+with a `dir` SHALL run with `CLAUDE_CONFIG_DIR` set to it, and the
+account with no `dir`, at most one, is the default sign-in of the loop's
+user and SHALL run with `CLAUDE_CONFIG_DIR` removed, its directory being
+`~/.claude` for holds and sessions. A
 turn that starts a new session SHALL take, among the accounts with no
 limit hold (`coding-loop/FR-013`) and fewer running turns than their
 `turns`, the one with the fewest running turns, the first in the
@@ -17,12 +21,21 @@ whose directory holds that session, and wait for that account. Running
 turns SHALL be counted across every loop that reads the same profile,
 one file per running turn under the profile's `root`, as the machine
 limit of `coding-loop/FR-012` counts them, and a turn SHALL take its
-machine slot and its account slot together or neither. A turn the agent
+machine slot and its account slot together or neither. A slot file, or
+the file that serialises the choice of an account, that is empty or
+does not name its owner and is older than one second SHALL count as
+free, and a choice file older than ten seconds SHALL be taken over with
+a warning naming it, so a turn never waits silently on a file nobody
+will remove. A turn the agent
 CLI refuses as not signed in SHALL, in a pool of two or more accounts
 and when it resumes no session, hold that account for `limit_wait`, open
 a notice for the orchestrator naming the account, and start again on
-another account. A profile with no `accounts` SHALL run every turn on
-the loop's own environment as before, with its tokens untouched.
+another account. When every account a turn may run on is held for not
+being signed in, the turn SHALL wait for none of them: it SHALL end
+refused as not signed in, with one notice for the orchestrator that
+names those accounts and the command that signs one in. A profile with
+no `accounts` SHALL run every turn on the loop's own environment as
+before, with its tokens untouched.
 
 #### Scenario: two turns go to two accounts {#coding-loop/FR-240/S1}
 - **GIVEN** a profile whose `accounts` name `one` and `two`, and two loops on two changes reading it
@@ -54,6 +67,21 @@ the loop's own environment as before, with its tokens untouched.
 - **WHEN** the loop starts a coder turn
 - **THEN** the turn's environment keeps `CLAUDE_CODE_OAUTH_TOKEN` and sets no `CLAUDE_CONFIG_DIR`
 
+#### Scenario: the default sign-in has no directory {#coding-loop/FR-240/S7}
+- **GIVEN** a pool whose account `own` has no `dir` and whose account `two` has one, and `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` in the loop's environment
+- **WHEN** a turn runs on `own` and is refused for quota
+- **THEN** the turn's environment holds neither variable, and the hold names the loop user's `~/.claude`
+
+#### Scenario: no account is signed in {#coding-loop/FR-240/S8}
+- **GIVEN** the pool `one` and `two`, neither signed in
+- **WHEN** a loop's new-session turn runs, and a second turn starts while both holds stand
+- **THEN** the first turn ends refused as not signed in after trying both, the orchestrator's inbox holds one notice naming `one` and `two` and the sign-in command and no notice saying turns move to another account, and the second turn ends the same way at once without running the agent CLI
+
+#### Scenario: a slot or choice file left by a crash {#coding-loop/FR-240/S9}
+- **GIVEN** an empty slot file and an empty choice file under the profile's `root`, both two seconds old, and separately a choice file a live process wrote eleven seconds ago
+- **WHEN** a turn takes its slots
+- **THEN** the empty files count as free and the turn starts, and the old choice file is taken over with a warning naming it
+
 ### Requirement: `coding-loop/FR-241` - several orchestrators drive one product loop and dispatch nothing twice
 
 A product SHALL have one loop per host that runs it, and that loop's
@@ -66,14 +94,28 @@ branch, or as a loop command, never as an edit in the loop's checkout. A
 change SHALL be claimed on the shared remote that holds the requirement
 id claims (`verification/FR-1158`) as the ref `refs/claims/<change>`,
 pushed without force, so that a second claimant's push is rejected. The
-watch SHALL claim a change before it starts the change's loop, SHALL
-start no change whose claim it does not hold, naming the holder in
-`status`, and SHALL delete its own claim when the change's loop ends.
+watch SHALL claim a change before it starts the change's loop or its
+plan run, SHALL start neither for a change whose claim it does not hold,
+naming the holder in `status`, and SHALL delete its own claim when the
+change has no running loop or plan run. A claim older than one hour
+whose holder is on this host and is gone (a loop claim whose checkout no
+longer exists, a lane claim whose checkout or branch no longer exists)
+SHALL count as no claim, and a claimant SHALL replace it only if the
+ref still names the claim it read. A claim whose holder is elsewhere
+SHALL never count as gone.
 `mix lagrange.loop claim CHANGE` and `mix lagrange.loop release CHANGE`
-SHALL take and drop a claim for a lane outside the loop, `claim`
-refusing with the holder's name when another holds it. A remote that
-does not answer SHALL leave the watch starting changes as it does
-without claims. Each run branch SHALL have one writer, its run's
+SHALL take and drop a claim for the lane checked out where they run,
+`claim` refusing with the holder's name when another holds it, and
+`release --force CHANGE` SHALL drop the claim whoever holds it, naming
+the holder it dropped. Both SHALL refuse, taking or dropping nothing,
+when the checkout's `HEAD` names no branch. When the remote does not
+answer, `claim` and `release` SHALL say `no claim taken: remote did not
+answer` (or `no claim dropped`) and exit non-zero, while the watch SHALL
+go on starting changes as it does without claims.
+`mix gatehouse.lane.new NAME --change CHANGE` SHALL claim CHANGE for
+`lane/NAME` before it creates the worktree, and SHALL create nothing
+when the claim is taken or the remote does not answer, saying which.
+Each run branch SHALL have one writer, its run's
 worktree, and the base SHALL move only through the lander
 (`coding-loop/FR-155`).
 
@@ -91,6 +133,26 @@ worktree, and the base SHALL move only through the lander
 - **GIVEN** the watch holds the claim on C
 - **WHEN** C's loop ends and the watch ticks again
 - **THEN** `refs/claims/C` no longer exists on the shared remote
+
+#### Scenario: a plan run honours a claim {#coding-loop/FR-241/S4}
+- **GIVEN** an approved change C with tasks to plan, claimed by a lane
+- **WHEN** the watch ticks
+- **THEN** it starts no plan run for C and `status` names the holder; once the lane releases C, the next tick claims C and starts the plan run
+
+#### Scenario: a claim whose holder is gone, and a forced release {#coding-loop/FR-241/S5}
+- **GIVEN** a claim on C made two hours ago by a lane on this host whose branch has since been deleted, and a claim on D held by a lane on another host
+- **WHEN** a second lane runs `mix lagrange.loop claim C` and `mix lagrange.loop claim D`, then `mix lagrange.loop release --force D`
+- **THEN** C is claimed by the second lane, D is refused naming the other host, and the forced release drops D naming its former holder
+
+#### Scenario: a remote that does not answer, and a detached HEAD {#coding-loop/FR-241/S6}
+- **GIVEN** a checkout whose claims remote does not answer, and a second checkout with a detached `HEAD`
+- **WHEN** `mix lagrange.loop claim C` runs in each
+- **THEN** the first prints `no claim taken: remote did not answer` and exits non-zero, the second refuses naming the detached `HEAD`, and the remote holds no claim from either
+
+#### Scenario: a lane created for a change claims it {#coding-loop/FR-241/S7}
+- **GIVEN** a remote holding the claim on D by another branch, and no claim on C
+- **WHEN** `mix gatehouse.lane.new a --change C` and `mix gatehouse.lane.new b --change D` run
+- **THEN** `lane/a` exists and holds the claim on C, and `lane/b` is refused naming D's holder and no worktree or branch for it exists
 
 ## MODIFIED Requirements
 
@@ -156,9 +218,9 @@ only the keys `name`, `root`, `database`, `service`, `docker_host`,
 `lanes`, `plan`, `weekly_tokens`, `reserve` and `accounts`; the loop
 SHALL refuse to start on a profile holding any other key, naming the key
 and the file. `accounts` SHALL be a list of keyword lists, each with a
-`name` and an absolute `dir` and optionally a positive integer `turns`,
-no two with the same `name` or `dir`; the loop SHALL refuse any other
-shape, naming the entry. A profile `docker_host`, a non-empty string,
+`name`, optionally an absolute `dir` and optionally a positive integer
+`turns`, no two with the same `name` or `dir` and at most one without
+`dir`; the loop SHALL refuse any other shape, naming the entry. A profile `docker_host`, a non-empty string,
 SHALL be exported as `DOCKER_HOST` to every process the loop starts, and
 a profile without it SHALL export none. A profile value for `lanes`,
 `plan`, `weekly_tokens` or `reserve` SHALL replace the `loop:` value on
@@ -186,6 +248,6 @@ it supplied beside the value it replaced, and each account's name.
 - **THEN** that process's environment holds `DOCKER_HOST` with that value, and a profile without `docker_host` leaves `DOCKER_HOST` as it was
 
 #### Scenario: a malformed account {#coding-loop/FR-140/S5}
-- **GIVEN** a host profile whose `accounts` hold `[name: "one", dir: "relative/dir"]`
-- **WHEN** `mix lagrange.loop watch` starts
-- **THEN** it refuses, naming `accounts`, the entry `one` and the profile's path
+- **GIVEN** a host profile whose `accounts` hold `[name: "one", dir: "relative/dir"]`, and another whose `accounts` hold two entries with no `dir`
+- **WHEN** `mix lagrange.loop watch` starts on each
+- **THEN** each refuses, naming `accounts`, the entry (`one`, then the second entry with no `dir`) and the profile's path; a profile with one entry with no `dir` loads
