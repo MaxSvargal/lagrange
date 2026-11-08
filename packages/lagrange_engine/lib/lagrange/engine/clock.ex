@@ -6,7 +6,7 @@ defmodule Lagrange.Engine.Clock do
   `Lagrange.Engine.Clock.Fake`. Compiled for `:test`, a clock the test froze
   with the test kit's `LagrangeTestKit.Clock` is read when no fake is bound.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :public
 
   alias Lagrange.Engine.Binding
 

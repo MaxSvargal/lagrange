@@ -19,6 +19,7 @@ defmodule Lagrange.Engine.Executors.Tool do
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.TerminalCause
   alias Lagrange.Engine.Tool.Context, as: ToolContext
+  alias Lagrange.Engine.StageProducts
 
   @type result :: {:ok, %{atom() => term()}} | {:failed, atom(), term()}
 
@@ -60,7 +61,7 @@ defmodule Lagrange.Engine.Executors.Tool do
   def run(%Context{stage: %{outcome: outcome} = stage} = context, _pipeline, _decl)
       when not is_nil(outcome),
       do: %{
-        outcome: {:finished, outcome, Engine.stage_product(stage, :output), context},
+        outcome: {:finished, outcome, StageProducts.get(stage, :output), context},
         harness: nil
       }
 

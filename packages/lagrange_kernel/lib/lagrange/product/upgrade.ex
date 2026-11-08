@@ -76,6 +76,12 @@ if Code.ensure_loaded?(Igniter) do
           {true, {{:., dot, [_module, ^function]}, meta, args}} ->
             Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
 
+          {true, {:|>, pipe, [left, {{:., dot, [_module, ^function]}, meta, args}]}} ->
+            Zipper.replace(
+              zipper,
+              {:|>, pipe, [left, {{:., dot, [new_module, new_function]}, meta, args}]}
+            )
+
           _other ->
             zipper
         end

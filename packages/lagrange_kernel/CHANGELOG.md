@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Flow.signal/4`, and its `Lagrange.Engine.stage_product/2`, `load_stage_products/1`, `stage_products_of/2`, `run_environment_id/1` and `now/0` calls to `StageProducts`, `RunWorkspace` and `Clock`, piped calls included, with one notice per call (`engine/FR-574`).
 - `mix lagrange_kernel.upgrade` prints one notice per call it moves from `Lagrange.Engine.signal/4` to `Lagrange.Engine.Port.AgentRuns.signal/4`, naming the file, the line and the new `{:error, %Refused{reason: :run_finished}}` answer (`platform/FR-141`).
 - `Lagrange.Outbox.recorded?/3` answers for one tenant: a key recorded in another tenant is not recorded, and an effect the outbox holds per tenant, asked about without one, raises naming it (`platform/FR-140`). `recorded?/2` asks about a platform effect. The upgrade prints a notice naming each file and line that calls `recorded?/2`, and each product module that implements the `Lagrange.Resource.Effects.Outbox.recorded?/2` callback.
 - The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Port.AgentRuns.signal/4`, touching only the files that make one (`engine/FR-547`). A signal to a run already over now answers `{:error, %Refused{reason: :run_finished}}` where it answered `:ok`.

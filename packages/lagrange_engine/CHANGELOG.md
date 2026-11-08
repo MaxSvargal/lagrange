@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- BREAKING: `Lagrange.Engine.signal/4` is gone; signal a process run with `Lagrange.Engine.Flow.signal/4` and a chat run with `Lagrange.Engine.Port.AgentRuns.signal/4`. `Lagrange.Engine.stage_product/2`, `load_stage_products/1` and `stage_products_of/2` move to `Lagrange.Engine.StageProducts.get/2`, `load/1` and `of/2`, `run_environment_id/1` to `Lagrange.Engine.RunWorkspace.environment_id/1` and `now/0` to `Lagrange.Engine.Clock.now/0`; `mix lagrange_kernel.upgrade` moves each call (`engine/FR-574`).
 - `Lagrange.Engine.Flow.start/3` admits a process run and queues its first step, taking `scope:`, `actor:` and `subject:`, and `Lagrange.Engine.Flow.signal/4` signals it (`engine/FR-574`).
 - Replay keys move for roles that use `Lagrange.Engine.Roles.Method`, whose `__using__` injects the `sends:` class check on call variables (`model-access/FR-064`); re-record with `mix fix --golden`.
 - `Lagrange.Engine.signal/4` answers `{:error, {:run_finished, state}}` for a run it finds over under the run's lock, in place of `:ok`, and `Lagrange.Engine.Port.AgentRuns.signal/4` refuses it with `%Refused{reason: :run_finished, detail: state}` also when the run ended between its read and the lock (`engine/FR-572`).

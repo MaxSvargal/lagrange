@@ -363,7 +363,7 @@ defmodule Lagrange.Engine.Test.Flows.Approval do
   flow do
     step(:approval_draft,
       run: B.Mark,
-      label: "Drafting",
+      label: "Drafting for approval",
       description: "The step before the run waits for approval."
     )
 

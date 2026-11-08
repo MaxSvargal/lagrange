@@ -25,6 +25,7 @@ defmodule Lagrange.Engine.Escalation do
   alias Lagrange.Engine.Profiles.Loader
   alias Lagrange.Engine.Routes
   alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.StageProducts
 
   @type trigger :: %{String.t() => term()}
   @type verdict :: :proceed | {:escalate, trigger()}
@@ -37,7 +38,7 @@ defmodule Lagrange.Engine.Escalation do
   @spec check(Run.t(), Stage.t()) :: verdict()
   def check(%Run{} = run, %Stage{} = stage) do
     with :size <- Pipelines.capability(run, stage.role, :measured_by),
-         %{} = size <- Engine.stage_product(stage, :size) do
+         %{} = size <- StageProducts.get(stage, :size) do
       measured(run, stage, size)
     else
       _unmeasured -> :proceed

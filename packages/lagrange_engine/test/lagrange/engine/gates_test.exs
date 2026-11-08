@@ -13,6 +13,7 @@ defmodule Lagrange.Engine.GatesTest do
   alias Lagrange.Engine.Gates
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.Engine.Workers.StageWorker
+  alias Lagrange.Engine.StageProducts
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
@@ -131,7 +132,7 @@ defmodule Lagrange.Engine.GatesTest do
       assert run.current_stage == :say, "resumed at the gate's stage rather than after it"
 
       # Prior stages' outputs are intact: they are rows, not process state.
-      assert Lagrange.Engine.stage_product(Engine.get_stage!(stage.id, scope: ctx.scope), :output) ==
+      assert StageProducts.get(Engine.get_stage!(stage.id, scope: ctx.scope), :output) ==
                %{"replies" => ["a", "b"]}
 
       assert [job] = stage_jobs_for(ctx.run)

@@ -53,6 +53,7 @@ defmodule Lagrange.Engine.Pipeline do
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.RunWorkspace
   alias Lagrange.Engine.Workspace
+  alias Lagrange.Engine.StageProducts
 
   @type pipeline :: Pipelines.pipeline()
 
@@ -475,7 +476,7 @@ defmodule Lagrange.Engine.Pipeline do
         "from" => to_string(stage.role),
         "stage_id" => stage.id,
         "attempt" => stage.attempt,
-        "output" => Engine.stage_product(stage, :output) || %{}
+        "output" => StageProducts.get(stage, :output) || %{}
       }
     })
   end
@@ -779,7 +780,7 @@ defmodule Lagrange.Engine.Pipeline do
       |> Map.put(
         "draft",
         Map.take(
-          Engine.stage_product(stage, :plan) || %{},
+          StageProducts.get(stage, :plan) || %{},
           Pipelines.capability(run, stage.role, :draft_keys)
         )
       )
@@ -847,7 +848,7 @@ defmodule Lagrange.Engine.Pipeline do
   end
 
   defp prior(%Engine.Stage{} = stage) do
-    case Engine.stage_product(stage, :output) do
+    case StageProducts.get(stage, :output) do
       %{} = output -> if writes?(stage), do: output, else: handed_on(stage)
       _none -> handed_on(stage)
     end
@@ -860,7 +861,7 @@ defmodule Lagrange.Engine.Pipeline do
   defp handed_on(%Engine.Stage{}), do: %{}
 
   defp plan(%Engine.Stage{} = stage) do
-    case Engine.stage_product(stage, :plan) do
+    case StageProducts.get(stage, :plan) do
       %{"steps" => [_ | _] = steps} -> if writes?(stage), do: steps, else: planned(stage)
       _none -> planned(stage)
     end

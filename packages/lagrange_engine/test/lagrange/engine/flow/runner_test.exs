@@ -71,7 +71,9 @@ defmodule Lagrange.Engine.Flow.RunnerTest do
     assert done.run.state == :completed
 
     assert {:error, {:run_finished, :completed}} ==
-             Lagrange.Engine.signal(done.run.id, :answered, %{"answer" => "late"}, scope: scope)
+             Lagrange.Engine.Flow.signal(done.run.id, :answered, %{"answer" => "late"},
+               scope: scope
+             )
 
     after_end = Test.resume(done)
 

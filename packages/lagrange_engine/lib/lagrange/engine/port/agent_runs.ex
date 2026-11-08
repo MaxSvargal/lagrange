@@ -240,7 +240,7 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   def signal(run_id, name, payload, opts) do
     with {:ok, run} <- Lagrange.Engine.get_run(run_id, opts),
          :ok <- running(run),
-         :ok <- Lagrange.Engine.signal(run.id, name, payload, opts) do
+         :ok <- Lagrange.Engine.Flow.Signals.deliver(run.id, name, payload) do
       :ok
     else
       {:error, error} -> {:error, Refused.from(error)}
