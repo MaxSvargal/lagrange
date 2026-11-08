@@ -132,19 +132,15 @@
     - lagrange_repo_merged is not skipped
     - lagrange_repo_merged.rc != 0
 
-# A checkout that holds a marketplace becomes the account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`).
+# A checkout that holds a marketplace becomes each Claude account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`, `deployment/FR-264`).
 - name: The checkout's own marketplace and the plugins its settings enable, installed as the account
   ansible.builtin.command:
-    argv:
-      - "{{ lagrange_loop_as }}"
-      - -n
-      - "{{ lagrange_acct.name }}"
-      - python3
-      - -I
-      - "-"
-      - "{{ lagrange_repo_path }}"
-      - "{{ lagrange_acct_home }}"
+    argv: >-
+      {{ [lagrange_loop_as, '-n', lagrange_acct.name]
+         + (['env', 'CLAUDE_CONFIG_DIR=' ~ item] if item else [])
+         + ['python3', '-I', '-', lagrange_repo_path, lagrange_acct_home] }}
     stdin: "{{ lookup('ansible.builtin.file', 'loop_plugins.py') }}"
+  loop: "{{ (lagrange_acct_claude | map(attribute='dir') | list) or [''] }}"
   register: lagrange_repo_plugins
   changed_when: "lagrange_repo_plugins.stdout_lines | select('match', 'changed: ') | list | length > 0"
   failed_when: false
@@ -155,13 +151,14 @@
 - name: A marketplace or plugin that could not be set up is named
   ansible.builtin.debug:
     msg: >-
-      warning: the plugins of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} are not set up:
-      {{ ((lagrange_repo_plugins.stdout_lines | select('match', 'warning: ') | list) + (lagrange_repo_plugins.stderr_lines | default([]) | select | list)[-1:]) | join(' | ') }}
-  when:
-    - lagrange_repo_plugins is not skipped
-    - >-
-      lagrange_repo_plugins.rc != 0 or
-      (lagrange_repo_plugins.stdout_lines | select('match', 'warning: ') | list | length > 0)
+      warning: the plugins of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }}{{ ' in ' ~ item.item if item.item else '' }} are not set up:
+      {{ ((item.stdout_lines | select('match', 'warning: ') | list) + (item.stderr_lines | default([]) | select | list)[-1:]) | join(' | ') }}
+  loop: "{{ lagrange_repo_plugins.results | default([]) | rejectattr('skipped', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item or 'default' }}"
+  when: >-
+    item.rc != 0 or
+    (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:
@@ -288,7 +285,7 @@
   changed_when: true
   failed_when: false
   when:
-    - lagrange_acct.watch | default(false) | bool
+    - lagrange_repo.watch | default(false) | bool
     - lagrange_repo_unit_file.stat.exists
     - (lagrange_repo_setup is skipped) or lagrange_repo_setup.rc == 0
     - lagrange_repo_unit_state.stdout | trim != '11'
@@ -311,7 +308,7 @@
   changed_when: true
   failed_when: false
   when:
-    - not (lagrange_acct.watch | default(false) | bool)
+    - not (lagrange_repo.watch | default(false) | bool)
     - lagrange_repo_unit_file.stat.exists
     - lagrange_repo_unit_state.stdout | trim != '00'
 

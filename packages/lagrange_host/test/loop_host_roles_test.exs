@@ -54,7 +54,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
           hosts: "localhost",
           gather_facts: false,
           vars: %{
-            "lagrange_loop_accounts" => Enum.map(accounts, &%{"name" => &1, "repos" => []}),
+            "lagrange_loop_accounts" => Enum.map(accounts, &%{"name" => &1}),
             "lagrange_db_socket" => "/var/run/postgresql",
             "lagrange_db_clusters" => [%{"name" => "loop", "port" => 5432}]
           },

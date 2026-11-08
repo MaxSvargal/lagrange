@@ -18,6 +18,49 @@
     mode: "0755"
   loop: [.config, .config/lagrange, .local, .local/state, .local/state/lagrange]
 
+- name: No Claude account directory is carried over from an earlier include
+  ansible.builtin.set_fact:
+    lagrange_acct_claude: []
+
+- name: The Claude accounts' directories, under the owner's home unless a row names one
+  ansible.builtin.set_fact:
+    lagrange_acct_claude: >-
+      {{ lagrange_acct_claude + [{'name': item.name,
+         'dir': (item.dir | default('~/.config/lagrange/claude/' ~ item.name)) | regex_replace('^~', lagrange_acct_home),
+         'turns': item.turns | default(none)}] }}
+  loop: "{{ lagrange_loop_claude_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Each Claude account's directory, created as the owner when absent
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'mkdir', '-p', '-m', '0700', item.dir] }}"
+    creates: "{{ item.dir }}"
+  loop: "{{ lagrange_acct_claude }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Whether each Claude account holds a sign-in, by the file's name alone
+  ansible.builtin.stat:
+    path: "{{ item.dir }}/.credentials.json"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ lagrange_acct_claude }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_acct_signins
+
+- name: An account with no sign-in is named with the command that signs it in
+  ansible.builtin.debug:
+    msg: >-
+      notice: the Claude account {{ item.item.name }} holds no sign-in; sign it in once, as {{ lagrange_acct.name }}:
+      CLAUDE_CONFIG_DIR={{ item.item.dir }} claude /login
+  loop: "{{ lagrange_acct_signins.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: not item.stat.exists
+
 # The profile names where this loop's data lives; the row is the only source, so a hand edit is restored.
 - name: The host profile, written from the account's row
   ansible.builtin.template:
@@ -41,16 +84,16 @@
       which the loop reads first; the file is neither read nor deleted here, remove it when you no longer need it
   when: lagrange_acct_old_profile.stat.exists
 
-- name: The repository the account proves with prepush, if its row names one marked prepush
+- name: The repository the owner proves with prepush, the row marked prepush
   ansible.builtin.set_fact:
-    lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | select('in', lagrange_acct.repos | default([])) | first | default('') }}"
+    lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | first | default('') }}"
 
 - name: The prepush clone, the logs directory and the helper's settings
   ansible.builtin.include_tasks: prepush.yml
   when: lagrange_acct_prepush_repo != ''
 
-- name: Each repository the account works in
+- name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml
-  loop: "{{ lagrange_acct.repos | default([]) }}"
+  loop: "{{ lagrange_loop_repos | map(attribute='name') | list }}"
   loop_control:
     loop_var: lagrange_repo_name

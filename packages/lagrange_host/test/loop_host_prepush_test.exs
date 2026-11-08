@@ -41,7 +41,7 @@ esac
 |
   }
 
-  @accounts [%{"name" => "dev1", "repos" => ["demo"]}]
+  @accounts [%{"name" => "dev1"}]
   @marked [%{"name" => "demo", "branch" => "develop", "prepush" => true}]
   @plain [%{"name" => "demo", "branch" => "develop"}]
 

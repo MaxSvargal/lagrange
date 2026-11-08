@@ -1,12 +1,14 @@
 # The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
 lagrange_loop_group: loopers
 lagrange_loop_repos: []
+# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
+lagrange_loop_claude_accounts: []
 lagrange_loop_mirror_root: /srv/git
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 
-# Each account's own rootless Docker engine (`deployment/FR-252`). The group
-# `docker` is root-equivalent, so no account joins it.
+# The loop owner's rootless Docker engine, one per host (`deployment/FR-252`, `deployment/FR-264`).
+# The group `docker` is root-equivalent, so no account joins it.
 lagrange_docker_key_url: https://download.docker.com/linux/ubuntu/gpg
 lagrange_docker_keyring: /etc/apt/keyrings/docker-archive-keyring.gpg
 lagrange_docker_list: /etc/apt/sources.list.d/docker.list

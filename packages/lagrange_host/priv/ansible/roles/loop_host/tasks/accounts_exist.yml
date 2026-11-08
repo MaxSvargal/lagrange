@@ -22,15 +22,3 @@
   vars:
     lagrange_loop_missing: "{{ lagrange_loop_passwd.results | rejectattr('rc', 'equalto', 0) | map(attribute='item.name') | list }}"
   tags: [always]
-
-- name: Read-back, every repository a row names is declared
-  ansible.builtin.assert:
-    that: lagrange_loop_undeclared | length == 0
-    fail_msg: >-
-      {{ lagrange_loop_undeclared | join(', ') }} {{ 'is' if lagrange_loop_undeclared | length == 1 else 'are' }}
-      named by an account row and not declared in lagrange_loop_repos; add a row with its name and branch
-    quiet: true
-  vars:
-    lagrange_loop_declared: "{{ lagrange_loop_repos | map(attribute='name') | list }}"
-    lagrange_loop_undeclared: "{{ lagrange_loop_accounts | map(attribute='repos', default=[]) | flatten | unique | difference(lagrange_loop_declared) }}"
-  tags: [always]

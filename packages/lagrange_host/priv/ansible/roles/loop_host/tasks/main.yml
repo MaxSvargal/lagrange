@@ -1,9 +1,13 @@
-- name: The declaration holds at least one loop account
+- name: The declaration holds exactly one loop account, the owner
   ansible.builtin.assert:
     that:
       - lagrange_loop_accounts is defined
-      - lagrange_loop_accounts | length > 0
-    fail_msg: lagrange_loop_accounts lists no account; a loop host with no account has no loop to run
+      - lagrange_loop_accounts | length == 1
+      - lagrange_loop_accounts[0].repos is not defined
+      - lagrange_loop_accounts[0].watch is not defined
+    fail_msg: >-
+      lagrange_loop_accounts holds exactly one row, the loop owner, which works in every repository;
+      watch belongs on the repository row and further sign-ins in lagrange_loop_claude_accounts (deployment/FR-264)
     quiet: true
 
 - name: The loop group, its members and their lingering
@@ -21,7 +25,7 @@
     lagrange_bwrap_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
     lagrange_aa_remove_foreign: true
 
-- name: Bwrap creates a user namespace as each loop account
+- name: Bwrap creates a user namespace as the loop owner
   when: lagrange_kernel_apply | default(true) | bool
   ansible.builtin.include_role:
     name: confinement
@@ -29,8 +33,8 @@
   vars:
     lagrange_bwrap_accounts: "{{ lagrange_loop_accounts | map(attribute='name') | list }}"
 
-- name: Each loop account's rootless Docker engine
+- name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
-- name: Each loop account's profile, checkouts and setup
+- name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml

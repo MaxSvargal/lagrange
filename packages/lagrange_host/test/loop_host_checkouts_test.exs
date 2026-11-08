@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -8,16 +8,20 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
 
   @bins %{
     "getent" => ~S|#!/bin/sh
-echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
+case "$1" in
+  group) echo "$2:x:$(id -g):$STUB_MEMBERS" ;;
+  *) echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh" ;;
+esac
 |,
     "lagrange-as" => ~S|#!/bin/sh
+export STUB_USER="$2"
 shift 2
 exec "$@"
 |,
     "claude" => ~S|#!/bin/sh
 echo "claude $*" >> "$STUB_LOG"
 if [ -e "$STUB_CLAUDE_FAIL" ]; then echo "marketplace refused: offline" >&2; exit 1; fi
-d="$PWD/.claude/plugins"
+d="${CLAUDE_CONFIG_DIR:-$PWD/.claude}/plugins"
 mkdir -p "$d"
 case "$2 $3" in
   "marketplace add") printf '{"demo-market":{"source":{"source":"directory","path":"%s"}}}\n' "$4" > "$d/known_marketplaces.json" ;;
@@ -32,7 +36,9 @@ if [ "$1 $2" = "lagrange.loop setup" ] && [ -e "$STUB_MIX_FAIL" ]; then echo "se
 |,
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
-state="$STUB_HOMES/unit_on"
+for unit; do :; done
+state="$STUB_HOMES/on.$STUB_USER.$unit"
+if [ -e "$STUB_BUS_DOWN.$STUB_USER" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
 case "$2" in
   is-enabled | is-active) [ -e "$state" ] ;;
   enable) if [ -e "$STUB_UNIT_FAIL" ]; then echo "Failed to connect to bus" >&2; exit 1; fi; touch "$state" ;;
@@ -126,8 +132,9 @@ esac
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
-            "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop"}],
-            "lagrange_loop_accounts" => accounts
+            "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],
+            "lagrange_loop_accounts" => accounts,
+            "lagrange_loop_claude_accounts" => opts[:claude] || []
           },
           tasks: [
             include.("accounts_exist.yml"),
@@ -156,6 +163,8 @@ esac
         {"STUB_MIX_FAIL", fail},
         {"STUB_CLAUDE_FAIL", claude_fail},
         {"STUB_UNIT_FAIL", Path.join(dir, "unit_fails")},
+        {"STUB_MEMBERS", Enum.join(opts[:members] || [], ",")},
+        {"STUB_BUS_DOWN", Path.join(dir, "bus_down")},
         {"PATH", bin <> ":" <> System.get_env("PATH")}
       ]
     )
@@ -173,7 +182,7 @@ esac
   defp clone(dir, name), do: Path.join([home(dir, name), "loops", "demo"])
   defp profile(dir, name), do: Path.join([home(dir, name), ".config/lagrange/loop_host.exs"])
 
-  @accounts [%{"name" => "dev1", "repos" => ["demo"], "lanes" => 3, "plan" => "max_5x"}]
+  @accounts [%{"name" => "dev1", "lanes" => 3, "plan" => "max_5x"}]
 
   describe "deployment/FR-250/S4" do
     @describetag scenario: "deployment/FR-250/S4"
@@ -392,8 +401,8 @@ esac
     @describetag subject: "LagrangeHost.LocalPlay.cmd/2/watch-unit"
 
     @unit "lagrange-loop-demo.service"
-    @watching [%{"name" => "dev1", "repos" => ["demo"], "watch" => true}]
-    @idle [%{"name" => "dev1", "repos" => ["demo"]}]
+    @owner [%{"name" => "dev1"}]
+    @watching [repos: [%{"name" => "demo", "branch" => "develop", "watch" => true}]]
 
     defp unit_file(dir) do
       path = Path.join(home(dir, "dev1"), ".config/systemd/user/#{@unit}")
@@ -416,23 +425,23 @@ esac
     end
 
     test "watch enables and starts the unit once and a second converge leaves it", %{tmp_dir: dir} do
-      {out, 0} = converge(dir, @watching)
+      {out, 0} = converge(dir, @owner, @watching)
 
       assert systemctl(dir, "enable --now #{@unit}") == 1, out
       refute out =~ "warning:", out
 
-      {out, 0} = converge(dir, @watching)
+      {out, 0} = converge(dir, @owner, @watching)
 
       assert systemctl(dir, "enable --now") == 1, out
     end
 
     test "no watch stops and disables a unit that runs, and leaves a stopped one", %{tmp_dir: dir} do
-      {_, 0} = converge(dir, @watching)
-      {out, 0} = converge(dir, @idle)
+      {_, 0} = converge(dir, @owner, @watching)
+      {out, 0} = converge(dir, @owner)
 
       assert systemctl(dir, "disable --now #{@unit}") == 1, out
 
-      {out, 0} = converge(dir, @idle)
+      {out, 0} = converge(dir, @owner)
 
       assert systemctl(dir, "disable --now") == 1, out
     end
@@ -440,25 +449,25 @@ esac
     test "no unit written means nothing to enable", %{tmp_dir: dir} do
       File.rm!(Path.join(home(dir, "dev1"), ".config/systemd/user/#{@unit}"))
 
-      {out, 0} = converge(dir, @watching)
+      {out, 0} = converge(dir, @owner, @watching)
 
       assert systemctl(dir, "enable") == 0, out
     end
 
     test "a failed enable is named and does not fail the converge", %{tmp_dir: dir} do
-      {out, 0} = converge(dir, @watching, unit_fails: true)
+      {out, 0} = converge(dir, @owner, [unit_fails: true] ++ @watching)
 
       assert out =~ ~r/warning: the loop unit #{@unit} of dev1[^"]*Failed to connect to bus/s, out
     end
 
     test "a failed setup leaves the unit alone", %{tmp_dir: dir} do
-      {out, 0} = converge(dir, @watching, mix_fails: true)
+      {out, 0} = converge(dir, @owner, [mix_fails: true] ++ @watching)
 
       assert systemctl(dir, "enable") == 0, out
     end
 
     test "a check run changes no unit", %{tmp_dir: dir} do
-      {out, 0} = converge(dir, @watching, check: true)
+      {out, 0} = converge(dir, @owner, [check: true] ++ @watching)
 
       assert systemctl(dir, "enable") == 0, out
       assert systemctl(dir, "disable") == 0, out
@@ -622,6 +631,70 @@ esac
       {out, 0} = converge(dir, @accounts)
       assert out =~ "changed=0", out
       assert setups(dir) == 1
+    end
+  end
+
+  defp mirror_copy(dir, name) do
+    mirror = Path.join(dir, "srv/git/#{name}.git")
+    git(~w(init --bare --initial-branch=develop #{mirror}))
+    git(~w(push #{mirror} develop), cd: Path.join(dir, "work"))
+    mirror
+  end
+
+  defp unit_on?(dir, user, unit),
+    do: File.exists?(Path.join([dir, "homes", "on.#{user}.#{unit}"]))
+
+  describe "deployment/FR-264/S1" do
+    @describetag scenario: "deployment/FR-264/S1"
+
+    test "one owner holds a checkout of every product and a directory per Claude account",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      mirror_copy(dir, "fresh")
+      publish_marketplace(dir, mirror)
+
+      for name <- ~w(demo fresh) do
+        path = Path.join(home(dir, "dev1"), ".config/systemd/user/lagrange-loop-#{name}.service")
+        File.mkdir_p!(Path.dirname(path))
+        File.write!(path, "[Service]\n")
+      end
+
+      signed = Path.join(home(dir, "dev1"), ".claude")
+      File.mkdir_p!(signed)
+      File.touch!(Path.join(signed, ".credentials.json"))
+      fresh = Path.join(home(dir, "dev1"), ".config/lagrange/claude/dev2")
+
+      opts = [
+        repos: [
+          %{"name" => "demo", "branch" => "develop", "watch" => true},
+          %{"name" => "fresh", "branch" => "develop"}
+        ],
+        claude: [%{"name" => "dev1", "dir" => "~/.claude"}, %{"name" => "dev2"}]
+      ]
+
+      {out, 0} = converge(dir, [%{"name" => "dev1"}], opts)
+
+      for name <- ~w(demo fresh) do
+        assert File.exists?(Path.join([home(dir, "dev1"), "loops", name, "mix.lock"])), out
+      end
+
+      assert unit_on?(dir, "dev1", "lagrange-loop-demo.service"), out
+      refute unit_on?(dir, "dev1", "lagrange-loop-fresh.service"), out
+      assert %File.Stat{type: :directory, mode: mode} = File.stat!(fresh)
+      assert Bitwise.band(mode, 0o777) == 0o700
+
+      assert {terms, _} = Code.eval_file(profile(dir, "dev1"))
+      assert terms[:accounts] == [[name: "dev1", dir: signed], [name: "dev2", dir: fresh]]
+
+      assert out =~ "CLAUDE_CONFIG_DIR=#{fresh} claude /login", out
+      refute out =~ "CLAUDE_CONFIG_DIR=#{signed} claude /login", out
+
+      for config <- [signed, fresh] do
+        assert File.exists?(Path.join(config, "plugins/installed_plugins.json")), out
+      end
+
+      {out, 0} = converge(dir, [%{"name" => "dev1"}], opts)
+      assert out =~ "changed=0", out
     end
   end
 end
