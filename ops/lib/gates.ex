@@ -34,6 +34,7 @@ defmodule Ops.Gates do
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
+    "replay_keys" => :reads,
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
     "package_tests" => :reads,
@@ -458,6 +459,16 @@ defmodule Ops.Gates do
       prompt_names(),
       doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
+      step(
+        "replay_keys",
+        "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
+        command: "Ops.ReplayKeys.run/1",
+        run: fn _argv -> Ops.ReplayKeys.run(@root) end,
+        paths: ["packages/lagrange_engine/{lib/**,CHANGELOG.md}"],
+        fix:
+          {:edit,
+           "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
+      ),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
