@@ -126,3 +126,4 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-09	hold-starts-to-prioritized-changes	process	coding-loop	coding-loop/FR-233				The owner's hardening pause (2026-11-07) lets loops take only chosen hardening changes.
 2026-11-09	install-the-checkouts-plugins-for-a-loop-account	platform	deployment	deployment/FR-255				On the dev server `mix lagrange.loop run` refused: no skill `lagrange-lane-protocol` under `.claude/skills/` or in a plugin the project settings enable.
 2026-11-09	park-a-blocked-task-with-its-blocker	process	coding-loop	coding-loop/FR-234				An unattended loop on the server parked a task whose blocker was another change not yet landed.
+2026-11-09	show-a-loop-run-as-it-goes	process	coding-loop	coding-loop/FR-236,coding-loop/FR-237				`mix lagrange.loop run CHANGE` printed nothing for 47 minutes, so a person could not tell a working loop from a hung one.

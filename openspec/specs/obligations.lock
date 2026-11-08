@@ -557,6 +557,13 @@ coding-loop/FR-234	c08b8427085f
 	coding-loop/FR-234/S3	a1892308e1b9
 	coding-loop/FR-234/S4	27644619349a
 	coding-loop/FR-234/S5	966bb3f63b4b
+coding-loop/FR-236	6c2df47e1ba3
+	coding-loop/FR-236/S1	4013a32f62e8
+	coding-loop/FR-236/S2	493afccb733d
+	coding-loop/FR-236/S3	50b02e399e11
+coding-loop/FR-237	fdc625f33704
+	coding-loop/FR-237/S1	8dec93b4ffbe
+	coding-loop/FR-237/S2	cb0eecd5de6f
 deployment/FR-004	199a173a101d
 	deployment/FR-004/S1	9e33dbe7814c
 deployment/FR-006	d01ff33f7f23
