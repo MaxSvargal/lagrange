@@ -171,7 +171,8 @@ write_sbom() {
 		say "the product does not depend on sbom; $rel has no bom.json"
 		return 0
 	fi
-	mix sbom.cyclonedx ${recurse[@]+"${recurse[@]}"} --force --no-enhance-metadata --no-vulnerabilities --output "$rel/bom.json" >&2 ||
+	mix "do" eval 'Enum.each([:inets, :ssl, :ssh], &Mix.ensure_application!/1)' + \
+		sbom.cyclonedx ${recurse[@]+"${recurse[@]}"} --force --no-enhance-metadata --no-vulnerabilities --output "$rel/bom.json" >&2 ||
 		say "the SBOM could not be written; $rel has no bom.json"
 }
 
