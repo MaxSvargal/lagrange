@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S4)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
   import Bitwise
@@ -567,7 +567,7 @@ esac
     end
 
     test "a pass after a failure clears the marker", %{tmp_dir: dir, mirror: mirror, sha: sha} do
-      File.write!(marker(mirror), "#{sha}\tlog\n")
+      File.write!(marker(mirror), "0000000\tlog\n")
       push_main(dir)
 
       await(fn -> green(mirror) == sha end)
@@ -786,6 +786,76 @@ esac
       assert {_, 0} = Task.await(a, 30_000)
       assert cancelled(dir) == []
       assert first != side
+    end
+  end
+
+  describe "deployment/FR-262/S7 a second account does not prove a sha that has a verdict" do
+    @describetag scenario: "deployment/FR-262/S7"
+
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      work = Path.join(dir, "work")
+      first = git(~w(rev-parse develop), cd: mirror)
+      File.write!(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      git(~w(commit -qam second), cd: work)
+      second = git(~w(rev-parse HEAD), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
+      File.chmod!(Path.join(bin, "flock"), 0o755)
+      helper = Path.join(bin, "helper")
+
+      File.write!(helper, """
+      #!/bin/sh
+      if [ "$1" = main ]; then echo "$2" >> "$STUB_PROVED"; exit 0; fi
+      exit 0
+      """)
+
+      File.chmod!(helper, 0o755)
+      git(~w(update-ref refs/heads/main #{first}), cd: mirror)
+      %{mirror: mirror, helper: helper, first: first, second: second}
+    end
+
+    defp verdict_run(dir, mirror, helper, sha) do
+      System.cmd(
+        Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-green"),
+        [mirror, sha, helper],
+        stderr_to_stdout: true,
+        env: [
+          {"STUB_PROVED", Path.join(dir, "proved")},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ]
+      )
+    end
+
+    test "a sha that failed on the other account is not proved again",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      File.write!(marker(mirror), "#{first}\t/x/log\n")
+
+      assert {_, 0} = verdict_run(dir, mirror, helper, first)
+      refute File.exists?(Path.join(dir, "proved"))
+      assert File.read!(marker(mirror)) == "#{first}\t/x/log\n"
+      assert green(mirror) == nil
+    end
+
+    test "a sha that already moved green is not proved again",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      git(~w(update-ref refs/heads/green #{first}), cd: mirror)
+
+      assert {_, 0} = verdict_run(dir, mirror, helper, first)
+      refute File.exists?(Path.join(dir, "proved"))
+    end
+
+    test "a new sha is proved although an older sha failed",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
+      File.write!(marker(mirror), "#{first}\t/x/log\n")
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+
+      assert {_, 0} = verdict_run(dir, mirror, helper, second)
+      assert File.read!(Path.join(dir, "proved")) == second <> "\n"
+      assert green(mirror) == second
+      refute File.exists?(marker(mirror))
     end
   end
 
