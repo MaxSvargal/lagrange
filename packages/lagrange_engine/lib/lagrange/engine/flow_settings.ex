@@ -17,6 +17,10 @@ defmodule Lagrange.Engine.FlowSettings do
 
   postgres do
     table("engine_flow_settings")
+
+    custom_indexes do
+      index([:tenant_id, :id])
+    end
   end
 
   tenant_isolation do
