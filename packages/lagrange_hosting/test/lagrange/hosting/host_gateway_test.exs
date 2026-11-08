@@ -1,11 +1,11 @@
-defmodule LagrangeHost.HostGatewayTest do
+defmodule Lagrange.Hosting.HostGatewayTest do
   @moduledoc "The platform's gateway step switches, probes and reports (`deployment/FR-233/S1`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
   @moduletag scenario: "deployment/FR-233/S1"
 
-  @script Path.join(LagrangeHost.priv(), "bin/gateway-switch.sh")
+  @script Path.expand("../../../priv/bin/gateway-switch.sh", __DIR__)
   @locked "1.2.3-abcdef123456"
   @unit "ex-sandbox-gateway.service"
 

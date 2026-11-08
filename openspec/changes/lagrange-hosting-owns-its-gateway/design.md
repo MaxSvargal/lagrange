@@ -28,6 +28,8 @@ Alternative: `release.sh build` runs `after_build` itself. Rejected: `release.sh
 
 `record_wire` moves whole. The step writes `GATEWAY_WIRE` into the built product release and builds the gateway release when the gateway root lacks it. `before_cutover` (`gateway-upgrade.sh`) reads both, as `gateway_serves` did.
 
+The file lands after `release.sh build` printed the digest, so `deploy.sh` recomputes the digest (`release.sh digest`) when any `after_build` step ran, and that digest is the one it prints and seals. `gateway-switch.sh` finds `deploy-lock.sh` and `accounts.sh` in `lagrange_host/priv/bin` beside the package in the framework checkout, so no step or command needs `LAGRANGE_HOST_BIN`.
+
 ### D3. `gateway_serves` is replaced by the `before_cutover` step on activate and rollback
 
 `deploy.sh --rollback` runs `before_cutover` steps for the release it switches to (`deployment/FR-273`), so the refusal on rollback stays. A product that ships its own `ops/host/deploy.sh` and calls `release.sh activate` directly loses the refusal; none does today (Axonn drops its script in `deploy-axonn-with-the-framework-scripts`).

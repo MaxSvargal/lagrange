@@ -1,11 +1,14 @@
-defmodule LagrangeHost.DeployGatewayUpgradeTest do
-  @moduledoc "lagrange_hosting's deploy step upgrades the gateway a release needs (`deployment/FR-268`)."
+defmodule Lagrange.Hosting.GatewayUpgradeTest do
+  @moduledoc """
+  The before_cutover step upgrades the gateway a release needs (`deployment/FR-268`) and
+  refuses a cutover onto a release no gateway it can switch to speaks (`deployment/FR-222`).
+  """
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
 
-  @step Path.expand("../../lagrange_hosting/priv/bin/gateway-upgrade.sh", __DIR__)
-  @host_bin Path.join(LagrangeHost.priv(), "bin")
+  @bin Path.expand("../../../priv/bin", __DIR__)
+  @step Path.join(@bin, "gateway-upgrade.sh")
   @locked "1.2.3-abcdef123456"
   @unit "ex-sandbox-gateway.service"
 
@@ -71,7 +74,6 @@ defmodule LagrangeHost.DeployGatewayUpgradeTest do
       {"PATH", bin <> ":" <> System.get_env("PATH")},
       {"LAGRANGE_PRODUCT", "product"},
       {"LAGRANGE_RELEASE_DIR", release},
-      {"LAGRANGE_HOST_BIN", @host_bin},
       {"LAGRANGE_DEPLOY_HELD", sha},
       {"LAGRANGE_BUILD_DIR", build},
       {"LAGRANGE_GATEWAY_ROOT", gateway},
@@ -89,13 +91,17 @@ defmodule LagrangeHost.DeployGatewayUpgradeTest do
       Port.open({:spawn_executable, System.find_executable("bash")}, [
         :binary,
         env: Enum.map(env, fn {k, v} -> {to_charlist(k), to_charlist(v)} end),
-        args: ["-c", "exec 9>>#{dir}/deploy.lock; flock -n 9 || exit 9; echo held; read -r _"]
+        args: [
+          "-c",
+          ~s(exec 9>>"$0"; flock -n 9 || exit 9; echo held; read -r _),
+          Path.join(dir, "deploy.lock")
+        ]
       ])
 
     assert_receive {^holder, {:data, "held\n"}}, 30_000
     on_exit(fn -> if Port.info(holder), do: Port.close(holder) end)
 
-    {:ok, env: env, dir: dir, gateway: gateway, release: release}
+    {:ok, env: env, dir: dir, gateway: gateway, release: release, locked: locked}
   end
 
   defp stub(bin, name, body) do
@@ -118,7 +124,7 @@ defmodule LagrangeHost.DeployGatewayUpgradeTest do
     assert ["restart #{@unit}", "launch probe", "enable #{@unit}"] -- calls(ctx) == []
   end
 
-  @tag scenario: "deployment/FR-268/S1"
+  @tag scenario: "deployment/FR-222/S2"
   test "a release the running gateway speaks restarts nothing", ctx do
     File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "2\n")
 
@@ -138,11 +144,68 @@ defmodule LagrangeHost.DeployGatewayUpgradeTest do
     assert out =~ "is not active after the switch"
   end
 
-  test "lagrange_hosting declares the step before the cutover" do
-    manifest =
-      LagrangeHost.Playbook.manifest(Path.dirname(Path.dirname(@step)) <> "/ansible/roles")
+  @tag scenario: "deployment/FR-222/S1"
+  test "a release no switchable gateway speaks stops the cutover naming both", ctx do
+    File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
+    File.write!(Path.join(ctx.locked, "GATEWAY_WIRE"), "2 1\n")
 
-    assert manifest.deploy == [before_cutover: ["priv/bin/gateway-upgrade.sh"]]
-    assert File.stat!(@step).mode |> Bitwise.band(0o111) != 0
+    assert {out, 1} = step(ctx)
+    assert out =~ "speaks gateway wire 3 and the gateway speaks 2 1"
+    assert out =~ "nothing is switched"
+    refute "restart #{@unit}" in calls(ctx)
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+  end
+
+  @tag scenario: "deployment/FR-222/S4"
+  test "with the gateway unit inactive the step compares nothing", ctx do
+    File.rm!(Path.join(ctx.dir, "active"))
+    File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
+
+    assert {out, 0} = step(ctx)
+    assert out =~ "is not running; nothing to upgrade"
+    assert calls(ctx) == ["is-active --quiet #{@unit}"]
+  end
+
+  @tag scenario: "deployment/FR-222/S3"
+  test "a gateway that drops the serving release's version is not compatible", ctx do
+    serving = Path.join(ctx.dir, "serving")
+    next = Path.join(ctx.dir, "next")
+    File.mkdir_p!(serving)
+    File.mkdir_p!(next)
+    File.write!(Path.join(serving, "GATEWAY_WIRE"), "2\n")
+    File.write!(Path.join(next, "GATEWAY_WIRE"), "4 3\n")
+
+    assert {out, 1} = gateway_sh("gateway_compatible", [serving, next])
+    assert out =~ "gateway wire 2 and the gateway speaks 4 3"
+
+    File.write!(Path.join(next, "GATEWAY_WIRE"), "3 2\n")
+    assert {"", 0} = gateway_sh("gateway_compatible", [serving, next])
+  end
+
+  test "a release that records no version reads as 2 1", ctx do
+    assert gateway_sh("gateway_wire", [ctx.release]) == {"2 1\n", 0}
+    File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
+    assert gateway_sh("gateway_wire", [ctx.release]) == {"3\n", 0}
+  end
+
+  test "lagrange_hosting declares its deploy steps and the gateway command" do
+    manifest = LagrangeHost.Playbook.manifest(Path.expand("../ansible/roles", @bin))
+
+    assert manifest.deploy == [
+             after_build: ["priv/bin/gateway-build.sh"],
+             before_cutover: ["priv/bin/gateway-upgrade.sh"],
+             commands: %{"gateway" => "priv/bin/gateway-switch.sh"}
+           ]
+
+    for script <- ~w(gateway-build.sh gateway-upgrade.sh gateway-switch.sh) do
+      assert Bitwise.band(File.stat!(Path.join(@bin, script)).mode, 0o111) != 0, script
+    end
+  end
+
+  defp gateway_sh(fun, args) do
+    System.cmd("bash", ["-c", ~s(. "$0"; "$@"), Path.join(@bin, "gateway.sh"), fun | args],
+      env: [{"LAGRANGE_PRODUCT", "demo"}],
+      stderr_to_stdout: true
+    )
   end
 end

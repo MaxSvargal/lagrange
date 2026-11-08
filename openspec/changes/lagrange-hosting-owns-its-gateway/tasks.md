@@ -13,13 +13,25 @@
 
 ## 2. The gateway moves to lagrange_hosting
 
-- [ ] 2.1 Move `gateway.sh` and `gateway-switch.sh` to `lagrange_hosting/priv/bin` and declare `commands: %{"gateway" => …}`; move `host_gateway_test.exs`; verify `deployment/FR-266`, `FR-233/S1` in hosting's suite; oracle: the moved test fails against an unchanged `host_command(:gateway)` path.
-- [ ] 2.2 Move `build_gateway`, `smoke_gateway` and `record_wire` into `lagrange_hosting/priv/bin/gateway-build.sh`, declared `after_build`; move `release_gateway_wire_test.exs` and the gateway half of `release_build_test.exs`; verify `deployment/FR-091`, `FR-222` in hosting's suite; oracle: a release built without the step has no `GATEWAY_WIRE`.
-- [ ] 2.3 Remove `gateway_serves` from `release.sh`; `gateway-upgrade.sh` now sources hosting's `gateway.sh` and drops `LAGRANGE_HOST_BIN`; verify `deployment/FR-268/S1`, `S2` and the rollback refusal; oracle: a rollback to an incompatible release goes through without the step.
+- [x] 2.1 Move `gateway.sh` and `gateway-switch.sh` to `lagrange_hosting/priv/bin` and declare `commands: %{"gateway" => …}`; move `host_gateway_test.exs`; verify `deployment/FR-266`, `FR-233/S1` in hosting's suite; oracle: the moved test fails against an unchanged `host_command(:gateway)` path.
+  Moved: `test/lagrange/hosting/host_gateway_test.exs`; `deploy_gateway_upgrade_test.exs` went too, as `gateway_upgrade_test.exs`.
+  Fault-injection: pointed `gateway-switch.sh` at a wrong `lagrange_host/priv/bin`.
+  Caught-by: `host_gateway_test.exs`, all five switch tests, and `gateway_upgrade_test.exs` FR-268/S1, S2.
+- [x] 2.2 Move `build_gateway`, `smoke_gateway` and `record_wire` into `lagrange_hosting/priv/bin/gateway-build.sh`, declared `after_build`; move `release_gateway_wire_test.exs` and the gateway half of `release_build_test.exs`; verify `deployment/FR-091`, `FR-222` in hosting's suite; oracle: a release built without the step has no `GATEWAY_WIRE`.
+  Moved into `gateway_build_test.exs`; `deploy.sh` recomputes the digest after the step (design D2).
+  Fault-injection: dropped the step's `record_wire "$RELEASE" client_version`; separately, dropped the digest recompute.
+  Caught-by: `gateway_build_test.exs` (no `GATEWAY_WIRE`); `deploy_steps_test.exs` FR-274/S1 (activate got `digest-1`).
+- [x] 2.3 Remove `gateway_serves` from `release.sh`; `gateway-upgrade.sh` now sources hosting's `gateway.sh` and drops `LAGRANGE_HOST_BIN`; verify `deployment/FR-268/S1`, `S2` and the rollback refusal; oracle: a rollback to an incompatible release goes through without the step.
+  `release_gateway_wire_test.exs` is gone: FR-222/S1–S4 are keyed in `gateway_upgrade_test.exs` against the step, and the rollback runs it (`deploy_steps_test.exs` FR-273/S1, S2).
+  Fault-injection: made `gateway-upgrade.sh` skip the wire comparison.
+  Caught-by: `gateway_upgrade_test.exs` FR-222/S1 (exit 0, nothing refused).
 
 ## 3. Guard
 
-- [ ] 3.1 Add `host_names_no_package_test.exs` (design D5); verify `deployment/FR-276/S2`; oracle: re-adding `ex-sandbox-gateway.service` to `logs.ex` fails it.
+- [x] 3.1 Add `host_names_no_package_test.exs` (design D5); verify `deployment/FR-276/S2`; oracle: re-adding `ex-sandbox-gateway.service` to `logs.ex` fails it.
+  The test reads `lib/**/*.ex` and `priv/bin/*` itself, not `git grep`, so it runs from a hex checkout too. `ex_sandbox`/`ex-sandbox` is allowed nowhere; `gateway` is allowed in five files, each with its reason, and a second test fails a row with no hit left.
+  Fault-injection: re-added `ex-sandbox-gateway.service` to `Logs.units/2`.
+  Caught-by: `host_names_no_package_test.exs`, naming `lib/lagrange_host/logs.ex:38`.
 
 ## 4. Gates
 

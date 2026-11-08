@@ -5,15 +5,16 @@
 # active afterwards. A compatible release, or no running gateway, restarts nothing.
 #
 # deploy.sh runs it as root under the lock it holds, with LAGRANGE_PRODUCT,
-# LAGRANGE_RELEASE_DIR, LAGRANGE_DEPLOY_HELD and LAGRANGE_HOST_BIN, the lagrange_host
-# scripts of the build.
+# LAGRANGE_RELEASE_DIR and LAGRANGE_DEPLOY_HELD; a rollback runs it for the release it
+# switches back to, so a release the running gateway cannot speak is never switched to
+# with the gateway left behind.
 set -euo pipefail
 
 : "${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 RELEASE="${LAGRANGE_RELEASE_DIR:?LAGRANGE_RELEASE_DIR names the release about to serve}"
-HOST_BIN="${LAGRANGE_HOST_BIN:?LAGRANGE_HOST_BIN names the lagrange_host scripts}"
-# shellcheck source=packages/lagrange_host/priv/bin/gateway.sh
-. "$HOST_BIN/gateway.sh"
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=packages/lagrange_hosting/priv/bin/gateway.sh
+. "$HERE/gateway.sh"
 
 say() { printf 'gateway-upgrade: %s\n' "$*"; }
 
@@ -26,7 +27,7 @@ if why="$(gateway_compatible "$RELEASE" "$GATEWAY_ROOT/current")"; then
 	exit 0
 fi
 say "$(basename -- "$RELEASE") $why; switching the gateway before the cutover"
-LAGRANGE_GATEWAY_CLIENT="$RELEASE" "$HOST_BIN/gateway-switch.sh"
+LAGRANGE_GATEWAY_CLIENT="$RELEASE" "$HERE/gateway-switch.sh"
 systemctl is-active --quiet "$GATEWAY_UNIT" || {
 	say "$GATEWAY_UNIT is not active after the switch, so $(basename -- "$RELEASE") could not launch sandboxes; the cutover stops and the serving release is untouched" >&2
 	exit 1

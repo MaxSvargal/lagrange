@@ -1,0 +1,4 @@
+defmodule ExSandbox.Gateway.Protocol do
+  def client_version, do: 3
+  def versions, do: [3, 2]
+end

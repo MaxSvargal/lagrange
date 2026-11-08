@@ -80,11 +80,11 @@ run_steps() {
 		step="${line#* }"
 		say "$phase $step"
 		if [ "$phase" = after_build ]; then
-			(cd "$BUILD_DIR" && "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
+			(cd "$BUILD_DIR" && ${slice[@]+"${slice[@]}"} "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
 				LAGRANGE_RELEASE_DIR="$release" "$step" </dev/null)
 		else
 			LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_RELEASE_DIR="$release" LAGRANGE_DEPLOY_HELD="$_deploy_sha" \
-				LAGRANGE_HOST_BIN="$BIN" "$step" </dev/null
+				"$step" </dev/null
 		fi || die "the $phase step $step exited $?; the serving release is untouched"
 	done <<<"${LAGRANGE_DEPLOY_STEPS:-}"
 }
@@ -177,9 +177,13 @@ say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
 slice=()
 [ ! -d "/sys/fs/cgroup/$PRODUCT.slice/$PRODUCT-build.slice" ] || slice=(systemd-run --scope --quiet --collect "--slice=$PRODUCT-build.slice" --)
 digest="$(${slice[@]+"${slice[@]}"} "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+if grep -q '^after_build ' <<<"${LAGRANGE_DEPLOY_STEPS:-}"; then
+	run_steps after_build "$ROOT/releases/$HOST_SHA"
+	digest="$("$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" digest "$ROOT/releases/$HOST_SHA")"
+fi
+digest="${digest##*$'\n'}"
 # The content digest a promotion checks; mix host.deploy --json reads this line.
-printf 'digest: %s\n' "${digest##*$'\n'}"
-run_steps after_build "$ROOT/releases/$HOST_SHA"
+printf 'digest: %s\n' "$digest"
 run_steps before_cutover "$ROOT/releases/$HOST_SHA"
 
 say "activate $HOST_SHA as $LAGRANGE_CUTOVER_USER"

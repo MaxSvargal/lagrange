@@ -90,8 +90,7 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
           {"LAGRANGE_ROOT", Path.join(root, "opt")},
           {"LAGRANGE_RELEASE", "demo"},
           {"LAGRANGE_PRODUCT_ENV", Path.join(root, "none.env")},
-          {"LAGRANGE_CGROUP_ROOT", Path.join(root, "cgroup")},
-          {"LAGRANGE_GATEWAY_ROOT", Path.join(root, "gateway")}
+          {"LAGRANGE_CGROUP_ROOT", Path.join(root, "cgroup")}
         ]
       )
 

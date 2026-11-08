@@ -9,13 +9,16 @@
 # LAGRANGE_GATEWAY_CLIENT names another release to compare, the one a deploy is about to
 # cut over to (deployment/FR-268).
 #
-# Runs as root on the host; `mix host.gateway` runs it. LAGRANGE_PRODUCT names
-# the product.
+# Runs as root on the host; `mix host.run gateway` runs it, as the command
+# lagrange_hosting's roles manifest declares (deployment/FR-275). LAGRANGE_PRODUCT
+# names the product. The deploy lock and the accounts come from lagrange_host's
+# scripts beside this package in the framework checkout.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
-HOST_BIN="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+HOST_BIN="$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
 SERVING="${LAGRANGE_GATEWAY_CLIENT:-${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
@@ -32,12 +35,12 @@ die() {
 }
 
 [ "$(id -u)" -eq 0 ] || die "runs as root on the host"
-# shellcheck source=deploy-lock.sh
+# shellcheck source=packages/lagrange_host/priv/bin/deploy-lock.sh
 . "$HOST_BIN/deploy-lock.sh"
-# shellcheck source=accounts.sh
+# shellcheck source=packages/lagrange_host/priv/bin/accounts.sh
 . "$HOST_BIN/accounts.sh" || die "$LAGRANGE_ACCOUNTS_ENV is missing"
-# shellcheck source=gateway.sh
-. "$HOST_BIN/gateway.sh"
+# shellcheck source=packages/lagrange_hosting/priv/bin/gateway.sh
+. "$HERE/gateway.sh"
 SERVE_USER="${LAGRANGE_SERVE_USER:?accounts.env names no LAGRANGE_SERVE_USER}"
 serve_uid="$(id -u "$SERVE_USER")"
 

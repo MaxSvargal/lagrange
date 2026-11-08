@@ -20,6 +20,7 @@ defmodule LagrangeHost.DeployStepsTest do
   #!/bin/sh
   echo "release $*" >>"$CALLS"
   [ "$1" = build ] && echo digest-1
+  [ "$1" = digest ] && echo digest-2
   exit 0
   """
 
@@ -158,7 +159,11 @@ defmodule LagrangeHost.DeployStepsTest do
     built = "after after.sh builder #{ctx.build} shop #{release}"
     first = "step first.sh shop #{release} #{ctx.sha}"
 
-    assert ["release build " <> _, ^built, ^first, "release activate " <> _] = calls(ctx), out
+    digest = "release digest #{release}"
+    activate = "release activate #{ctx.sha} digest-2"
+
+    assert ["release build " <> _, ^built, ^digest, ^first, ^activate] = calls(ctx), out
+    assert out =~ "digest: digest-2"
   end
 
   @tag scenario: "deployment/FR-274/S2"
