@@ -11,7 +11,7 @@
   ansible.builtin.set_fact:
     lagrange_retire_members: >-
       {{ ((lagrange_retire_group.stdout | default('')).split(':')[3] | default('')).split(',')
-         | map('trim') | select | reject('equalto', lagrange_loop_accounts[0].name) | list }}
+         | map('trim') | select | reject('equalto', lagrange_loop_owner.name) | list }}
 
 - name: What the passwd database holds for each former loop account
   ansible.builtin.command:

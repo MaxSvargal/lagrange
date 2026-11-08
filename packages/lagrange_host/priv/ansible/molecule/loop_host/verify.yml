@@ -150,14 +150,15 @@
           - loop_claude_dev2.stat.mode == '0700'
         fail_msg: "{{ loop_claude_dev2.stat }}"
 
-    - name: The owner's profile names both accounts with absolute directories
+    - name: The owner's profile names the default sign-in with no directory and dev2 with its own
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           p=/home/dev1/.config/lagrange/loop_host.exs
-          grep -qF 'dir: "/home/dev1/.claude"' "$p"
+          grep -qF '[name: "dev1"],' "$p"
           grep -qF 'dir: "/home/dev1/.config/lagrange/claude/dev2"' "$p"
+          test ! -e /home/dev1/.config/lagrange/claude/dev1
       changed_when: false
 
     - name: dev2 holds no clone and no loop
@@ -323,8 +324,8 @@
             name: loop_host
             tasks_from: accounts_exist
           vars:
-            lagrange_loop_accounts:
-              - name: dev3
+            lagrange_loop_owner:
+              name: dev3
 
         - name: The refusal did not fire
           ansible.builtin.fail:

@@ -22,12 +22,17 @@
   ansible.builtin.set_fact:
     lagrange_acct_claude: []
 
+# The owner's row with no dir is its default sign-in: no directory, CLAUDE_CONFIG_DIR unset.
 - name: The Claude accounts' directories, under the owner's home unless a row names one
   ansible.builtin.set_fact:
     lagrange_acct_claude: >-
       {{ lagrange_acct_claude + [{'name': item.name,
-         'dir': (item.dir | default('~/.config/lagrange/claude/' ~ item.name)) | regex_replace('^~', lagrange_acct_home),
+         'dir': none if lagrange_acct_default else
+                (item.dir | default('~/.config/lagrange/claude/' ~ item.name)) | regex_replace('^~', lagrange_acct_home),
+         'signin': (lagrange_acct_home ~ '/.claude') if lagrange_acct_default else none,
          'turns': item.turns | default(none)}] }}
+  vars:
+    lagrange_acct_default: "{{ item.name == lagrange_acct.name and item.dir is not defined }}"
   loop: "{{ lagrange_loop_claude_accounts }}"
   loop_control:
     label: "{{ item.name }}"
@@ -36,13 +41,13 @@
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'mkdir', '-p', '-m', '0700', item.dir] }}"
     creates: "{{ item.dir }}"
-  loop: "{{ lagrange_acct_claude }}"
+  loop: "{{ lagrange_acct_claude | rejectattr('dir', 'none') | list }}"
   loop_control:
     label: "{{ item.name }}"
 
 - name: Whether each Claude account holds a sign-in, by the file's name alone
   ansible.builtin.stat:
-    path: "{{ item.dir }}/.credentials.json"
+    path: "{{ item.dir or item.signin }}/.credentials.json"
     get_checksum: false
     get_mime: false
     get_attributes: false
@@ -55,7 +60,7 @@
   ansible.builtin.debug:
     msg: >-
       notice: the Claude account {{ item.item.name }} holds no sign-in; sign it in once, as {{ lagrange_acct.name }}:
-      CLAUDE_CONFIG_DIR={{ item.item.dir }} claude /login
+      {{ ('CLAUDE_CONFIG_DIR=' ~ item.item.dir ~ ' ') if item.item.dir else '' }}claude /login
   loop: "{{ lagrange_acct_signins.results }}"
   loop_control:
     label: "{{ item.item.name }}"

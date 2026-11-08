@@ -2,7 +2,7 @@
 # and the setup that runs when a clone's lock file or the profile changed (deployment/FR-250, FR-264).
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.include_tasks: account.yml
-  loop: "{{ lagrange_loop_accounts }}"
+  loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     loop_var: lagrange_acct
     label: "{{ lagrange_acct.name }}"

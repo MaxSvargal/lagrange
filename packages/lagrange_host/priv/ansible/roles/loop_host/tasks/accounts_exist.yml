@@ -1,7 +1,7 @@
 - name: What the passwd database holds for each account a row names, read once
   ansible.builtin.command:
     argv: [getent, passwd, "{{ item.name }}"]
-  loop: "{{ lagrange_loop_accounts }}"
+  loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     label: "{{ item.name }}"
   register: lagrange_loop_passwd

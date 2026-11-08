@@ -95,7 +95,7 @@ esac
     git(~w(clone --branch develop #{mirror} #{clone(dir, "dev1")}))
   end
 
-  defp converge(dir, accounts, opts \\ []) do
+  defp converge(dir, owner, opts \\ []) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -133,7 +133,7 @@ esac
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],
-            "lagrange_loop_accounts" => accounts,
+            "lagrange_loop_owner" => owner,
             "lagrange_loop_claude_accounts" => opts[:claude] || []
           },
           tasks: [
@@ -183,7 +183,7 @@ esac
   defp clone(dir, name), do: Path.join([home(dir, name), "loops", "demo"])
   defp profile(dir, name), do: Path.join([home(dir, name), ".config/lagrange/loop_host.exs"])
 
-  @accounts [%{"name" => "dev1", "lanes" => 3, "plan" => "max_5x"}]
+  @accounts %{"name" => "dev1", "lanes" => 3, "plan" => "max_5x"}
 
   describe "deployment/FR-250/S4" do
     @describetag scenario: "deployment/FR-250/S4"
@@ -402,7 +402,7 @@ esac
     @describetag subject: "LagrangeHost.LocalPlay.cmd/2/watch-unit"
 
     @unit "lagrange-loop-demo.service"
-    @owner [%{"name" => "dev1"}]
+    @owner %{"name" => "dev1"}
     @watching [repos: [%{"name" => "demo", "branch" => "develop", "watch" => true}]]
 
     defp unit_file(dir) do
@@ -664,16 +664,17 @@ esac
       File.mkdir_p!(signed)
       File.touch!(Path.join(signed, ".credentials.json"))
       fresh = Path.join(home(dir, "dev1"), ".config/lagrange/claude/dev2")
+      made = Path.join(home(dir, "dev1"), ".config/lagrange/claude/dev1")
 
       opts = [
         repos: [
           %{"name" => "demo", "branch" => "develop", "watch" => true},
           %{"name" => "fresh", "branch" => "develop"}
         ],
-        claude: [%{"name" => "dev1", "dir" => "~/.claude"}, %{"name" => "dev2"}]
+        claude: [%{"name" => "dev1"}, %{"name" => "dev2"}]
       ]
 
-      {out, 0} = converge(dir, [%{"name" => "dev1"}], opts)
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
 
       for name <- ~w(demo fresh) do
         assert File.exists?(Path.join([home(dir, "dev1"), "loops", name, "mix.lock"])), out
@@ -685,16 +686,17 @@ esac
       assert Bitwise.band(mode, 0o777) == 0o700
 
       assert {terms, _} = Code.eval_file(profile(dir, "dev1"))
-      assert terms[:accounts] == [[name: "dev1", dir: signed], [name: "dev2", dir: fresh]]
+      assert terms[:accounts] == [[name: "dev1"], [name: "dev2", dir: fresh]]
+      refute File.exists?(made), out
 
       assert out =~ "CLAUDE_CONFIG_DIR=#{fresh} claude /login", out
-      refute out =~ "CLAUDE_CONFIG_DIR=#{signed} claude /login", out
+      refute out =~ "account dev1 holds no sign-in", out
 
       for config <- [signed, fresh] do
         assert File.exists?(Path.join(config, "plugins/installed_plugins.json")), out
       end
 
-      {out, 0} = converge(dir, [%{"name" => "dev1"}], opts)
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
       assert out =~ "changed=0", out
     end
   end
@@ -717,14 +719,14 @@ esac
       File.write!(Path.join(units, "lagrange-loop-demo.service"), "[Service]\n")
       for unit <- @former, do: File.touch!(Path.join([dir, "homes", "on.dev2.#{unit}"]))
 
-      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev1 dev2))
+      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev1 dev2))
 
       for unit <- @former, do: refute(unit_on?(dir, "dev2", unit), out)
       assert git(~w(rev-parse HEAD), cd: old) == head
       assert out =~ "#{home(dir, "dev2")}/loops and #{home(dir, "dev2")}/prepush", out
       refute out =~ "former loop account dev1", out
 
-      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev1 dev2))
+      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev1 dev2))
       assert out =~ "changed=0", out
     end
 
@@ -733,7 +735,7 @@ esac
       seed_mirror(dir)
       File.touch!(Path.join(dir, "bus_down.dev2"))
 
-      {out, 0} = converge(dir, [%{"name" => "dev1"}], members: ~w(dev2))
+      {out, 0} = converge(dir, %{"name" => "dev1"}, members: ~w(dev2))
 
       assert out =~ ~r/warning: the units of the former loop account dev2[^"]*Failed to connect/s,
              out

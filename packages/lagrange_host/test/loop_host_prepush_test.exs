@@ -41,7 +41,7 @@ esac
 |
   }
 
-  @accounts [%{"name" => "dev1"}]
+  @owner %{"name" => "dev1"}
   @marked [%{"name" => "demo", "branch" => "develop", "prepush" => true}]
   @plain [%{"name" => "demo", "branch" => "develop"}]
 
@@ -111,7 +111,7 @@ esac
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => repos,
-            "lagrange_loop_accounts" => @accounts
+            "lagrange_loop_owner" => @owner
           },
           tasks: [
             include.("accounts_exist.yml"),

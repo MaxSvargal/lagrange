@@ -44,7 +44,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
     Path.join(dir, "collections")
   end
 
-  defp converge(dir, accounts) do
+  defp converge(dir, owner) do
     File.write!(Path.join(dir, "log"), "")
 
     File.write!(
@@ -54,7 +54,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
           hosts: "localhost",
           gather_facts: false,
           vars: %{
-            "lagrange_loop_accounts" => Enum.map(accounts, &%{"name" => &1}),
+            "lagrange_loop_owner" => %{"name" => owner},
             "lagrange_db_socket" => "/var/run/postgresql",
             "lagrange_db_clusters" => [%{"name" => "loop", "port" => 5432}]
           },
@@ -99,11 +99,11 @@ defmodule LagrangeHost.LoopHostRolesTest do
 
     test "each account is a login role that creates databases and nothing more, with no password",
          %{tmp_dir: dir} do
-      {out, status, calls} = converge(dir, ["dev1", "dev2"])
+      {out, status, calls} = converge(dir, "dev1")
 
       assert status == 0, out
       roles = Enum.filter(calls, &(&1["module"] == "postgresql_user"))
-      assert Enum.map(roles, & &1["name"]) == ["dev1", "dev2"]
+      assert Enum.map(roles, & &1["name"]) == ["dev1"]
 
       for role <- roles do
         assert role["role_attr_flags"] == "LOGIN,CREATEDB,NOSUPERUSER,NOCREATEROLE", out
@@ -114,12 +114,12 @@ defmodule LagrangeHost.LoopHostRolesTest do
     end
 
     test "each account owns a database named for it, and no other account's", %{tmp_dir: dir} do
-      {out, 0, calls} = converge(dir, ["dev1", "dev2"])
+      {out, 0, calls} = converge(dir, "dev1")
 
       dbs =
         for %{"module" => "postgresql_db"} = call <- calls, do: {call["name"], call["owner"]}
 
-      assert dbs == [{"lagrange_loop_dev1", "dev1"}, {"lagrange_loop_dev2", "dev2"}], out
+      assert dbs == [{"lagrange_loop_dev1", "dev1"}], out
     end
   end
 end

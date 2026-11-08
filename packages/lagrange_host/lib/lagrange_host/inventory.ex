@@ -171,7 +171,7 @@ defmodule LagrangeHost.Inventory do
     end)
   end
 
-  # The rows of a loop host's `lagrange_loop_accounts`, `lagrange_loop_repos` and
+  # The rows of a loop host's `lagrange_loop_owner`, `lagrange_loop_repos` and
   # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`).
   @doc false
   @spec loop_rows(LagrangeHost.config(), Path.t()) ::
@@ -181,7 +181,8 @@ defmodule LagrangeHost.Inventory do
     vars = inventory_vars(path)
 
     LagrangeHost.LoopRows.check(
-      var(vars, "lagrange_loop_accounts") || [],
+      var(vars, "lagrange_loop_owner"),
+      var(vars, "lagrange_loop_accounts"),
       var(vars, "lagrange_loop_repos") || [],
       var(vars, "lagrange_loop_claude_accounts") || [],
       path

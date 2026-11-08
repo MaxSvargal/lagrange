@@ -40,7 +40,7 @@ defmodule LagrangeHost.LoopProbe do
 
     with {:ok, rows} <- Inventory.loop_rows(config, root),
          {:ok, pins} <- LoopPins.read(root) do
-      accounts = accounts(rows.accounts, opts[:account])
+      accounts = accounts([rows.owner], opts[:account])
       specs = specs(config, root, rows, pins)
 
       Enum.flat_map(accounts, fn account ->
@@ -62,7 +62,7 @@ defmodule LagrangeHost.LoopProbe do
 
   defp accounts(rows, name) do
     case Enum.filter(rows, &(&1["name"] == name)) do
-      [] -> Mix.raise("host.probe: no account #{name} in lagrange_loop_accounts")
+      [] -> Mix.raise("host.probe: no account #{name} in lagrange_loop_owner")
       found -> found
     end
   end

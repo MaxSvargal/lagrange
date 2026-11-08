@@ -8,7 +8,7 @@
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_db_clusters[0].port }}"
     db: postgres
-  loop: "{{ lagrange_loop_accounts }}"
+  loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
@@ -20,7 +20,7 @@
     owner: "{{ item.name }}"
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_db_clusters[0].port }}"
-  loop: "{{ lagrange_loop_accounts }}"
+  loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
