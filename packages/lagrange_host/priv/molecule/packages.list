@@ -8,6 +8,7 @@ ca-certificates
 curl
 ffmpeg
 git
+inotify-tools
 jq
 libgmp-dev
 libncurses-dev
