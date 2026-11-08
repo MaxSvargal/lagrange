@@ -40,8 +40,8 @@ its holds, such as the change-request breaker.
   the design's Deferred section.
 - **A spent subscription is a wait.** `:delegated_cli` reads the harness's
   usage-limit message as refused for `:quota` (`model-access/FR-066`),
-  and the loop holds every loop on the machine until the reset time
-  without spending a repair.
+  and the loop holds the loops on that account until the reset time
+  without spending a repair; a loop on another account keeps running.
 - **Several chats, one decision.** The loop's database decides each
   command, so a second answer to an ask is refused, not applied.
 

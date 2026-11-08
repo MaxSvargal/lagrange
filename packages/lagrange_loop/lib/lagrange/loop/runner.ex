@@ -31,6 +31,7 @@ defmodule Lagrange.Loop.Runner do
     HostProfile,
     Inbox,
     Land,
+    LimitHold,
     PlanRun,
     Preflight,
     Progress,
@@ -826,16 +827,53 @@ defmodule Lagrange.Loop.Runner do
     }
 
     lanes = st.config[:lanes]
+    account = LimitHold.account()
 
-    TurnSlots.hold(
-      HostProfile.turns_dir(st.profile),
-      lanes,
-      fn -> st.agent.turn(request, st.agent_opts) end,
-      fn ->
-        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
-        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
-      end
-    )
+    LimitHold.wait(account, fn at ->
+      record(st, nil, st.change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
+    end)
+
+    result =
+      TurnSlots.hold(
+        HostProfile.turns_dir(st.profile),
+        lanes,
+        fn -> st.agent.turn(request, st.agent_opts) end,
+        fn ->
+          source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+          record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
+        end
+      )
+
+    with {:ok, refused} <- result,
+         {kind, reset} <- Stream.limit(refused.events) do
+      hold_for_limit(st, account, kind, reset)
+      turn(st, a)
+    else
+      _ -> result
+    end
+  end
+
+  defp hold_for_limit(st, account, kind, reset) do
+    now = DateTime.utc_now()
+
+    until =
+      case reset && DateTime.from_unix!(reset) do
+        %DateTime{} = at -> if DateTime.compare(at, now) == :gt, do: at
+        _ -> nil
+      end || DateTime.add(now, st.config[:limit_wait], :second)
+
+    at = DateTime.to_iso8601(until)
+    reason = "#{kind} refused on #{account}; coder turns resume at #{at}"
+    LimitHold.place(account, until, reason, "loop")
+    record(st, nil, st.change, "limit_hold", %{"kind" => Atom.to_string(kind), "until" => at})
+
+    Inbox.open(st.root, %{
+      kind: "notice",
+      addressee: "orchestrator",
+      change: st.change,
+      reason: reason,
+      key: "limit:#{account}:#{at}"
+    })
   end
 
   defp record_turn(st, run, task, a, turn, figures) do

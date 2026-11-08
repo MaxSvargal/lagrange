@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.Config do
     migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
     followups_max: 10,
     on_wait: nil,
+    limit_wait: 1800,
     review_rounds: 2,
     finish_repairs: 1,
     push: nil,

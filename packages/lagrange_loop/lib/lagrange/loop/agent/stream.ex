@@ -97,6 +97,48 @@ defmodule Lagrange.Loop.Agent.Stream do
     end
   end
 
+  @doc """
+  The usage or rate limit that refused the turn `events` end: `{kind,
+  resets_at}` with `kind` `:quota` for the weekly limit and `:rate_limit`
+  for any other, `resets_at` in epoch seconds or `nil`; `nil` when the turn
+  was not refused for a limit.
+  """
+  @spec limit([map()]) :: {:quota | :rate_limit, integer() | nil} | nil
+  def limit(events) do
+    rejected =
+      Enum.find_value(events, fn
+        %{"type" => "rate_limit_event", "rate_limit_info" => %{"status" => "rejected"} = info} ->
+          info
+
+        _ ->
+          nil
+      end)
+
+    case {rejected, result(events)} do
+      {%{} = info, _} ->
+        {kind(info["rateLimitType"]), info["resetsAt"]}
+
+      {nil, %{"is_error" => true, "result" => text}} when is_binary(text) ->
+        if Regex.match?(~r/(hit|reached).{0,20}limit|limit reached|usage limit/i, text),
+          do: {kind(text), reset_in(text)}
+
+      _ ->
+        nil
+    end
+  end
+
+  defp kind(text) when is_binary(text),
+    do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)
+
+  defp kind(_), do: :rate_limit
+
+  defp reset_in(text) do
+    case Regex.run(~r/\|(\d{10})\b/, text) do
+      [_, epoch] -> String.to_integer(epoch)
+      _ -> nil
+    end
+  end
+
   @doc "The session id `events` name."
   @spec session_id([map()]) :: String.t() | nil
   def session_id(events), do: Enum.find_value(events, & &1["session_id"])

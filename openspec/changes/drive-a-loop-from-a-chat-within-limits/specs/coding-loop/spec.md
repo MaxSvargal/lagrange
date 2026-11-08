@@ -123,13 +123,16 @@ An unset limit SHALL show as none, not as a number.
 - **WHEN** a person lowers the limit to 1
 - **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
 
-### Requirement: `coding-loop/FR-013` — a spent subscription pauses the machine, it does not fail the task
+### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
 
 When a coder turn ends refused for `:rate_limit` or `:quota`
 (`model-access/FR-066`), the loop SHALL NOT count the turn against the
 task's repair bound and SHALL NOT end as harness fault. It SHALL hold
-every loop on the machine (`coding-loop/FR-011`) until the refusal's reset
-time, or for the configured `limit_wait` when the refusal names none,
+every loop running on the refused turn's account (`coding-loop/FR-011`)
+until the refusal's reset time, or for the configured `limit_wait` when
+the refusal names none, and SHALL NOT hold a loop on another account. An
+account is the agent CLI's configuration directory (`CLAUDE_CONFIG_DIR`,
+else `~/.claude`), where its sign-in and its usage limit live. It SHALL
 open a notice for the orchestrator (`coding-loop/FR-054`) with the
 reason and the time it resumes, and then resume the refused turn's
 coder session.
@@ -139,8 +142,8 @@ coder session.
 - **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
 - **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
 
-#### Scenario: the other loops on the machine {#coding-loop/FR-013/S2}
-- **GIVEN** two loops on one machine
+#### Scenario: the other loops on the account {#coding-loop/FR-013/S2}
+- **GIVEN** two loops on one account
 - **WHEN** a coder turn of the first is refused for `:quota`
 - **THEN** the second starts no coder turn until the same reset time, and its turn in progress completes
 
@@ -148,6 +151,11 @@ coder session.
 - **GIVEN** `limit_wait` set to 30 minutes
 - **WHEN** a coder turn is refused for `:rate_limit` with no reset time
 - **THEN** the loops wait 30 minutes and then resume the refused session
+
+#### Scenario: a loop on another account keeps running {#coding-loop/FR-013/S4}
+- **GIVEN** a hold for a refusal on one account and a loop running on another account
+- **WHEN** the second loop starts a coder turn
+- **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
 
 ### Requirement: `coding-loop/FR-014` — several chats drive one loop without a race
 
