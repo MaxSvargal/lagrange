@@ -286,6 +286,14 @@ nothing. A heavy run's own children SHALL NOT wait. `GATEHOUSE_HEAVY_YIELD=0` SH
 - **WHEN** a heavy run takes the lock while a `mix precommit` is inside a step
 - **THEN** that step finishes, the next waits until the lock frees, and with `GATEHOUSE_HEAVY_YIELD=0` it does not wait
 
+#### Scenario: a light run waits on no heavy run {#testing/FR-935/S19}
+- **WHEN** a heavy run holds the machine and a test suite starts, and a `mix precommit` runs
+- **THEN** the suite starts at once and every step of the precommit runs, each without waiting
+
+#### Scenario: the count of heavy runs is configurable {#testing/FR-935/S20}
+- **WHEN** `GATEHOUSE_HEAVY_RUNS` is 2 and three heavy runs ask for the lock, and again with the variable unset, 0 or not an integer and two ask
+- **THEN** the first two of the three run side by side, the third waits until one is out, a child of the second holder is inside its run, and with the variable unset, 0 or not an integer the second waits for the first
+
 ### Requirement: `testing/FR-901` — the test and gate load is sized from the machine it runs on
 
 The lane runner SHALL size its load at run time from one budget: the CPU

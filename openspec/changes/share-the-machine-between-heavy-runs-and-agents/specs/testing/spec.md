@@ -111,6 +111,14 @@ and directory, take nothing, and exit 0 at once.
 - **WHEN** `mix gatehouse.heavy -- true` starts
 - **THEN** it exits 1 within 10 seconds, naming the port and that its listener wrote no holder record, and the command does not run
 
+#### Scenario: a light run waits on no heavy run {#testing/FR-935/S19}
+- **WHEN** a heavy run holds the machine and a test suite starts, and a `mix precommit` runs
+- **THEN** the suite starts at once and every step of the precommit runs, each without waiting
+
+#### Scenario: the count of heavy runs is configurable {#testing/FR-935/S20}
+- **WHEN** `GATEHOUSE_HEAVY_RUNS` is 2 and three heavy runs ask for the lock, and again with the variable unset, 0 or not an integer and two ask
+- **THEN** the first two of the three run side by side, the third waits until one is out, a child of the second holder is inside its run, and with the variable unset, 0 or not an integer the second waits for the first
+
 
 ### Requirement: `testing/FR-901` — the test and gate load is sized from the machine it runs on
 
