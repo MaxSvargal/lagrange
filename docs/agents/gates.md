@@ -76,6 +76,10 @@ from them; `mix gates.check` fails on a step with no fix.
   Linux, naming skips.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
+- **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
+  main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
+  tree, and it pushes again, at most three times; a conflict aborts the
+  rebase and names the files.
 - **A push to `main` needs ssh keepalives**, or it dies silently with exit
   141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
   ServerAliveCountMax=200"`.
