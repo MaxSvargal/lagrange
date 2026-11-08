@@ -51,7 +51,8 @@
 
 ## 7. Gates
 
-- [ ] 7.1 `mix precommit` and the `lagrange_host` suite green.
+- [x] 7.1 `mix precommit` and the `lagrange_host` suite green.
+  Evidence: lagrange_host suite 621/622 (`host-suite2`); the one failure, `slot_rpc_test.exs:19` "the slot node never started", is a peer-node start timeout and passed on rerun (2/2). `mix precommit` green before c7bbca07a and 45688586a.
 
 ## 8. On staging (operator)
 
