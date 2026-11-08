@@ -76,6 +76,12 @@ if Code.ensure_loaded?(Igniter) do
           {true, {{:., dot, [_module, ^function]}, meta, args}} ->
             Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
 
+          {true, {:|>, pipe, [left, {{:., dot, [_module, ^function]}, meta, args}]}} ->
+            Zipper.replace(
+              zipper,
+              {:|>, pipe, [left, {{:., dot, [new_module, new_function]}, meta, args}]}
+            )
+
           _other ->
             zipper
         end
@@ -102,6 +108,81 @@ if Code.ensure_loaded?(Igniter) do
           )
       end
     end
+
+    # Rewrites every other reference to `module`, aliased or written in full, into
+    # `replacement`, the expression naming its public home, and adds one notice
+    # per reference naming its file and line (`engine/FR-574`). With no
+    # replacement it only adds the notices. A product's `alias module` line goes
+    # once nothing in its file names the module. Run it after the module's
+    # `rename_call/4`s.
+    @doc false
+    @spec retarget_module(Igniter.t(), module(), Macro.t() | nil) :: Igniter.t()
+    def retarget_module(igniter, module, replacement \\ nil) do
+      igniter = include_sources(igniter)
+      short = module |> Module.split() |> List.last()
+      reference? = &module_reference?(&1, module)
+      directive? = &alias_directive?(&1.node, module)
+
+      files =
+        for source <- Rewrite.sources(igniter.rewrite),
+            path = Rewrite.Source.get(source, :path),
+            String.ends_with?(path, [".ex", ".exs"]),
+            String.contains?(Rewrite.Source.get(source, :content), short),
+            do: {path, source |> call_lines(reference?) |> Enum.uniq() |> Enum.sort()}
+
+      for {path, _lines} <- files, reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            zipper =
+              zipper
+              |> Zipper.traverse(
+                &if(replacement && reference?.(&1), do: Zipper.replace(&1, replacement), else: &1)
+              )
+              |> Zipper.top()
+
+            if Zipper.find(zipper, &named_by_alias?(&1, short)),
+              do: {:ok, zipper},
+              else:
+                {:ok,
+                 zipper |> Igniter.Code.Common.remove_all_matches(directive?) |> Zipper.top()}
+          end)
+      end
+      |> notice_references(files, module, replacement)
+    end
+
+    defp notice_references(igniter, files, module, replacement) do
+      named =
+        if replacement,
+          do: "names #{inspect(module)}; now #{Macro.to_string(replacement)}",
+          else: "names #{inspect(module)}, which a product may not name: call its public home"
+
+      for {path, lines} <- files, line <- lines, reduce: igniter do
+        igniter -> Igniter.add_notice(igniter, "#{path}:#{line} #{named}")
+      end
+    end
+
+    defp module_reference?(%Zipper{node: {:__aliases__, _, parts}} = zipper, module) do
+      parent = Zipper.up(zipper)
+
+      Enum.all?(parts, &is_atom/1) and not match?(%Zipper{node: {:alias, _, _}}, parent) and
+        Igniter.Code.Common.nodes_equal?(zipper, module)
+    end
+
+    defp module_reference?(_zipper, _module), do: false
+
+    defp named_by_alias?({:alias, _, _}, _short), do: false
+
+    defp named_by_alias?({:__aliases__, _, [head | _]}, short) when is_atom(head),
+      do: Atom.to_string(head) == short
+
+    defp named_by_alias?(_node, _short), do: false
+
+    defp alias_directive?({:alias, _, [{:__aliases__, _, parts}]}, module),
+      do:
+        Enum.all?(parts, &is_atom/1) and
+          Enum.map(parts, &Atom.to_string/1) == Module.split(module)
+
+    defp alias_directive?(_node, _module), do: false
 
     # Adds one notice per call of `module.function/arity` in the product's Elixir
     # sources, naming its file and line, the call, and `answer`: what the caller

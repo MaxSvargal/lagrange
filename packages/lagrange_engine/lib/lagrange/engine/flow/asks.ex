@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Flow.Asks do
   alias Lagrange.Engine.Gates
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.StageProducts
 
   @doc "Whether `gate` is the `ask:` of the flow step `stage` recorded."
   @spec asked?(map(), Stage.t(), map()) :: boolean()
@@ -51,7 +52,7 @@ defmodule Lagrange.Engine.Flow.Asks do
         attempt: stage.attempt,
         item: stage.item,
         input: Map.put(chosen.input || %{}, "variant", chosen.variant),
-        output: Engine.stage_product(chosen, :output),
+        output: StageProducts.get(chosen, :output),
         key: chosen.key,
         reused_from_stage_id: chosen.id,
         step_kind: :step,
@@ -172,7 +173,7 @@ defmodule Lagrange.Engine.Flow.Asks do
       %{
         id: to_string(variant.variant),
         label: "Variant #{variant.variant + 1}",
-        preview: Engine.stage_product(variant, :output)
+        preview: StageProducts.get(variant, :output)
       }
     end
   end
@@ -187,7 +188,7 @@ defmodule Lagrange.Engine.Flow.Asks do
     )
     |> Ash.Query.sort(variant: :asc)
     |> Ash.read!(authorize?: false)
-    |> Engine.load_stage_products()
+    |> StageProducts.load()
   end
 
   defp chosen(stage, id) do

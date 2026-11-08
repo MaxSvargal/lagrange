@@ -14,6 +14,7 @@ defmodule Lagrange.Engine.Successor do
   alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Gates
   alias Lagrange.Engine.Run
+  alias Lagrange.Engine.StageProducts
   alias Lagrange.AshOpts
 
   @spec build(Run.t(), Gate.t(), String.t(), keyword()) ::
@@ -78,7 +79,7 @@ defmodule Lagrange.Engine.Successor do
       Engine.finish_stage(
         stage,
         asked_at.outcome || :ok,
-        %{output: Engine.stage_product(asked_at, :output)},
+        %{output: StageProducts.get(asked_at, :output)},
         AshOpts.take(opts)
       )
     end
