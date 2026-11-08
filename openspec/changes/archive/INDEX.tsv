@@ -125,3 +125,4 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-09	fast-forward-a-loop-checkout-and-record-a-failed-setup	platform	deployment	deployment/FR-253				`converge-a-loop-host-in-one-command` clones a loop checkout once and never moves it (its design D6).
 2026-11-09	hold-starts-to-prioritized-changes	process	coding-loop	coding-loop/FR-233				The owner's hardening pause (2026-11-07) lets loops take only chosen hardening changes.
 2026-11-09	install-the-checkouts-plugins-for-a-loop-account	platform	deployment	deployment/FR-255				On the dev server `mix lagrange.loop run` refused: no skill `lagrange-lane-protocol` under `.claude/skills/` or in a plugin the project settings enable.
+2026-11-09	park-a-blocked-task-with-its-blocker	process	coding-loop	coding-loop/FR-234				An unattended loop on the server parked a task whose blocker was another change not yet landed.
