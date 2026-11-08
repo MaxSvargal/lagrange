@@ -135,7 +135,12 @@ account is the agent CLI's configuration directory (`CLAUDE_CONFIG_DIR`,
 else `~/.claude`), where its sign-in and its usage limit live. It SHALL
 open a notice for the orchestrator (`coding-loop/FR-054`) with the
 reason and the time it resumes, and then resume the refused turn's
-coder session.
+coder session. A reset already past SHALL retry at once. Reviewer turns
+SHALL wait on the same hold and be held by the same refusal. A turn
+refused three times in a row with no future reset from a rejected
+`rate_limit_event` (a reset past or none, or a refusal read only from the
+result text) SHALL end as a harness fault and a notice naming the
+refusal's text; a rejected event with a future reset SHALL keep waiting.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
 - **GIVEN** a task whose first check failed
@@ -156,6 +161,11 @@ coder session.
 - **GIVEN** a hold for a refusal on one account and a loop running on another account
 - **WHEN** the second loop starts a coder turn
 - **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
+
+#### Scenario: a refusal that repeats past its reset ends as a fault {#coding-loop/FR-013/S5}
+- **GIVEN** a coder turn refused for a limit three times in a row, each with no future reset
+- **WHEN** the third refusal arrives
+- **THEN** the turn ends as a harness fault naming the refusal's text, the orchestrator's inbox holds a notice with it, and the loop holds no longer
 
 ### Requirement: `coding-loop/FR-014` — several chats drive one loop without a race
 

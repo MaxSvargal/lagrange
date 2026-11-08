@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.LimitHold do
 
   require Ash.Query
 
+  alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.Hold
+  @strikes 3
 
   @prefix "limit:"
 
@@ -72,5 +74,54 @@ defmodule Lagrange.Loop.LimitHold do
         Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
         wait(account, waiting, true)
     end
+  end
+
+  @doc """
+  Runs `call` (an agent turn) once `account`'s hold allows, and again after
+  each limit refusal: holds the account until the refusal's reset (at once
+  when it is already past, `limit_wait` seconds when none), telling `notify`
+  `{:waiting, until}`, `{:held, kind, until, text}` and `{:fault, text}`.
+  A refusal with no future reset in a structured event, three in a row,
+  returns `{:error, text}` instead of holding again.
+  """
+  @spec guard((-> term()), pos_integer(), (term() -> any())) :: term()
+  def guard(call, limit_wait, notify), do: guard(call, limit_wait, notify, 0)
+
+  defp guard(call, limit_wait, notify, strikes) do
+    account = account()
+    wait(account, &notify.({:waiting, &1}))
+    result = call.()
+
+    with {:ok, turn} <- result,
+         %{} = refusal <- Stream.limit(turn.events) do
+      now = DateTime.utc_now()
+      reset = refusal.resets_at && DateTime.from_unix!(refusal.resets_at)
+      future? = reset != nil and DateTime.compare(reset, now) == :gt
+      strikes = if future? and refusal.source == :event, do: 0, else: strikes + 1
+
+      cond do
+        strikes >= @strikes ->
+          notify.({:fault, refusal.text})
+          {:error, "usage limit refusal repeated past its reset: #{refusal.text}"}
+
+        future? ->
+          hold(account, refusal, reset, notify)
+          guard(call, limit_wait, notify, strikes)
+
+        is_nil(reset) ->
+          hold(account, refusal, DateTime.add(now, limit_wait, :second), notify)
+          guard(call, limit_wait, notify, strikes)
+
+        true ->
+          guard(call, limit_wait, notify, strikes)
+      end
+    else
+      _ -> result
+    end
+  end
+
+  defp hold(account, refusal, until, notify) do
+    place(account, until, "#{refusal.kind} refused on #{account}", "loop")
+    notify.({:held, refusal.kind, until, refusal.text})
   end
 end

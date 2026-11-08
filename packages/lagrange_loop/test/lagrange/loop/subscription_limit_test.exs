@@ -43,8 +43,11 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     do: send(self(), {:turn_at, System.system_time(:millisecond), request.resume})
 
   test "a rejected rate_limit_event reads as a refusal of its kind with the reset time" do
-    assert {:quota, 1_700_000_000} = Stream.limit(rejected("seven_day", 1_700_000_000))
-    assert {:rate_limit, 1_700_000_000} = Stream.limit(rejected("five_hour", 1_700_000_000))
+    assert %{kind: :quota, resets_at: 1_700_000_000} =
+             Stream.limit(rejected("seven_day", 1_700_000_000))
+
+    assert %{kind: :rate_limit, resets_at: 1_700_000_000, source: :event} =
+             Stream.limit(rejected("five_hour", 1_700_000_000))
   end
 
   test "a result with the usage-limit message and no event reads as a refusal with no reset" do
@@ -57,7 +60,8 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
       }
     ]
 
-    assert {:rate_limit, nil} = Stream.limit(events)
+    assert %{kind: :rate_limit, resets_at: nil, source: :text, text: "5-hour limit reached"} =
+             Stream.limit(events)
   end
 
   test "an allowed event, a warning and a plain error are no refusal" do
@@ -181,5 +185,116 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     )
 
     assert Enum.any?(Lagrange.Loop.PriorityHold.lines(root), &(&1 =~ "limit:/home/two/.claude"))
+  end
+
+  defp text_refusal,
+    do: [
+      %{
+        "type" => "result",
+        "is_error" => true,
+        "result" => "5-hour limit reached",
+        "session_id" => "s"
+      }
+    ]
+
+  test "a reset already past retries at once without limit_wait", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 60]")
+
+    steps = [
+      %{replay: rejected("five_hour", now_s() - 100), run: &stamp/1},
+      %{write: %{"lib/a.ex" => "a"}, run: &stamp/1}
+    ]
+
+    {{:ok, :converged, _loop}, script} = run_loop(root, ["c"], steps)
+    assert_received {:turn_at, first, _}
+    assert_received {:turn_at, second, _}
+    assert second - first < 5_000
+    assert length(ScriptedAgent.requests(script)) == 2
+  end
+
+  @tag scenario: "coding-loop/FR-013/S5"
+  test "a refusal that repeats past its reset ends as a fault naming the text", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 1]")
+    steps = List.duplicate(%{replay: text_refusal()}, 3)
+
+    {{:ok, :failed, loop}, script} = run_loop(root, ["c"], steps)
+    assert length(ScriptedAgent.requests(script)) == 3
+    assert [%{data: %{"reason" => reason}}] = events(loop, "harness_fault")
+    assert reason =~ "5-hour limit reached"
+
+    assert Enum.any?(
+             Inbox.items(root),
+             &(&1.kind == "notice" and &1.reason =~ "5-hour limit reached")
+           )
+  end
+
+  @tag scenario: "coding-loop/FR-013/S5"
+  test "a past reset repeated three times is a fault too", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    steps = List.duplicate(%{replay: rejected("five_hour", now_s() - 100)}, 3)
+
+    {{:ok, :failed, loop}, _} = run_loop(root, ["c"], steps)
+    assert [_] = events(loop, "harness_fault")
+  end
+
+  @tag scenario: "coding-loop/FR-013/S5"
+  test "a rejected event with a future reset keeps waiting past three refusals", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    base = now_s()
+
+    steps =
+      [
+        %{replay: rejected("five_hour", base + 1)},
+        %{replay: rejected("five_hour", base + 2)},
+        %{replay: rejected("five_hour", base + 3)},
+        %{write: %{"lib/a.ex" => "a"}}
+      ]
+
+    {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
+    assert length(ScriptedAgent.requests(script)) == 4
+    assert events(loop, "harness_fault") == []
+  end
+
+  test "a refused review holds the account and is asked again, not graded", %{dir: dir} do
+    config = Lagrange.Loop.Config.validate(limit_wait: 1)
+    reset = now_s() + 2
+
+    script =
+      ScriptedAgent.start([
+        %{replay: rejected("five_hour", reset), run: &stamp/1},
+        %{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}
+      ])
+
+    ctx = %{
+      config: config,
+      radius: :contained,
+      agent: ScriptedAgent,
+      agent_opts: [script: script]
+    }
+
+    assert %{verdict: :pass} = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    assert_received {:turn_at, _, _}
+    assert_received {:turn_at, at, _}
+    assert at >= reset * 1000
+    assert length(ScriptedAgent.requests(script)) == 2
+  end
+
+  test "a review waits for a hold already placed on its account", %{dir: dir} do
+    reset = now_s() + 2
+    LimitHold.place(@account, DateTime.from_unix!(reset), "quota", "loop")
+
+    script =
+      ScriptedAgent.start([%{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}])
+
+    ctx = %{
+      config: Lagrange.Loop.Config.validate([]),
+      radius: :contained,
+      agent: ScriptedAgent,
+      agent_opts: [script: script]
+    }
+
+    assert %{verdict: :pass} = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    assert_received {:turn_at, at, _}
+    assert at >= reset * 1000
   end
 end
