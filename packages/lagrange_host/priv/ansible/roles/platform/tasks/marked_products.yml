@@ -11,5 +11,5 @@
   ansible.builtin.set_fact:
     lagrange_unlisted_products: >-
       {{ lagrange_marked.files | map(attribute='path') | map('dirname') | map('basename')
-      | reject('in', lagrange_host_products | map(attribute='name') | list + lagrange_host_named + [lagrange_host_marker | dirname | basename])
+      | reject('in', lagrange_host_products | map(attribute='name') | list + (lagrange_host_guests | default([]) | map(attribute='name') | list) + lagrange_host_named + [lagrange_host_marker | dirname | basename])
       | sort | list }}
