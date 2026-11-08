@@ -11,7 +11,8 @@
 # A start refused because every seat is busy waits for a running proof and starts again from the
 # mirror's current main tip; any other refusal fails at once.
 # Runs are serialised on MIRROR/lagrange-green.lock; the holder proves the mirror's current main
-# tip, not SHA, and skips when green already equals or descends from it.
+# tip, not SHA, and skips when green already equals or descends from it or the marker already
+# names that tip (another account's proof failed; deployment/FR-262/S7).
 # While a proof runs, the mirror's main is checked every LAGRANGE_GREEN_SUPERSEDE_POLL seconds
 # (30). When it is a strict descendant of the sha being proven, the proof is cancelled and the
 # run exits 0 without a marker; the service then proves the new request (deployment/FR-262).
@@ -41,6 +42,7 @@ while :; do
   if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
     exit 0
   fi
+  [ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit 0
 
   started="$("$helper" main "$sha" 2>&1)" && break
   running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
@@ -84,5 +86,5 @@ if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$
   fail "green $old is not an ancestor of $sha; green stays"
 fi
 git --git-dir="$mirror" update-ref refs/heads/green "$sha" "$old" || fail "green could not move to $sha"
-[ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && rm -f "$marker"
+rm -f "$marker"
 exit 0
