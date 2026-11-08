@@ -4,13 +4,13 @@ The green proof of a main tip (`deployment/FR-258`, `deployment/FR-262`) holds t
 
 ## Decisions
 
-### D1. A record of what lagrange-green proves
+### D1. Supersede inside the running proof
 
-The helper takes a branch and a sha and leaves no mark telling a proof of `main` from a lane's, and unit names carry only the short sha. `lagrange-green` writes the full sha to `MIRROR/lagrange-green-proving` after a successful start and removes it when its own wait ends. Only that file names a proof that may be cancelled, so a lane's or a person's prepush is never touched.
+`lagrange-green.service` is one oneshot unit whose loop runs `lagrange-green` calls one after another, and `PathChanged` on an active unit starts nothing, so a second `lagrange-green` never runs beside the first. The check therefore lives in the run that holds the proof: it starts `"$helper" --wait SHORT` in the background and, every `LAGRANGE_GREEN_SUPERSEDE_POLL` seconds (30), compares the mirror's `main` with the sha it proves. Only the proof this run waits on can be cancelled, so a lane's or a person's prepush is never touched and no record file is needed.
 
-### D2. Cancel before taking the lock
+### D2. Cancel, write nothing, exit 0
 
-A new run reads the record before it waits on the lock, because the holder keeps the lock until its proof ends. When the record's sha is a strict ancestor of the mirror's current `main` tip (the run's sha when the mirror holds no `main`), it runs `"$helper" --cancel SHORT` and removes the record. The cancelled run's wait returns 130; it finds the record gone, exits 0 and writes no marker, so a person's `--cancel` (record still present) still writes the marker. A failed cancel, such as a proof that already ended, is ignored.
+When `main` is a strict descendant of the sha, the run calls `"$helper" --cancel SHORT`, reaps the waiter, writes no marker and exits 0. The service loop reads the new request and proves it. A `main` moved to a non-descendant, or equal to the sha, does not cancel. A cancel by a person still returns 130 to the waiter and writes the marker. The busy-seat retry is unchanged.
 
 ## Enforcement
 

@@ -680,7 +680,7 @@ esac
     end
   end
 
-  describe "deployment/FR-262/S6 a newer main supersedes an older proof" do
+  describe "deployment/FR-262/S6 a newer main supersedes the running proof" do
     @describetag scenario: "deployment/FR-262/S6"
 
     @cancel_helper ~S"""
@@ -692,7 +692,7 @@ esac
         exit 0 ;;
       --wait)
         i=0
-        while [ ! -e "$STUB_DIR/cancel-$2" ] && [ "$i" -lt 15 ]; do sleep 0.1; i=$((i+1)); done
+        while [ ! -e "$STUB_DIR/cancel-$2" ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i+1)); done
         if [ -e "$STUB_DIR/cancel-$2" ]; then
           echo "prepush $2 failed with 130; log /x"
           exit 130
@@ -715,6 +715,7 @@ esac
             {"STUB_DIR", dir},
             {"STUB_CANCELLED", Path.join(dir, "cancelled")},
             {"STUB_PROVED", Path.join(dir, "proved")},
+            {"LAGRANGE_GREEN_SUPERSEDE_POLL", "1"},
             {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
           ]
         )
@@ -727,6 +728,8 @@ esac
         _ -> []
       end
     end
+
+    defp started(dir, sha), do: File.exists?(Path.join(dir, "started-#{String.slice(sha, 0, 8)}"))
 
     setup %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
@@ -753,39 +756,36 @@ esac
       %{mirror: mirror, helper: helper, first: first, second: second, side: side}
     end
 
-    test "a running proof of an ancestor is cancelled and leaves no marker",
+    test "main moving to a descendant during the wait cancels the proof without a marker",
          %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
       a = cancel_run(dir, mirror, helper, first)
-      await(fn -> File.exists?(Path.join(dir, "started-#{String.slice(first, 0, 8)}")) end)
+      await(fn -> started(dir, first) end)
       git(~w(update-ref refs/heads/main #{second}), cd: mirror)
-      b = cancel_run(dir, mirror, helper, second)
 
       assert {_, 0} = Task.await(a, 30_000)
-      assert {_, 0} = Task.await(b, 30_000)
       assert cancelled(dir) == [String.slice(first, 0, 8)]
-      assert green(mirror) == second
+      assert green(mirror) == nil
       refute File.exists?(marker(mirror))
     end
 
-    test "a proof of a sha that is not an ancestor is left alone",
-         %{tmp_dir: dir, mirror: mirror, helper: helper, side: side, second: second} do
-      git(~w(update-ref refs/heads/main #{side}), cd: mirror)
-      a = cancel_run(dir, mirror, helper, side)
-      await(fn -> File.exists?(Path.join(dir, "started-#{String.slice(side, 0, 8)}")) end)
-      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
-      b = cancel_run(dir, mirror, helper, second)
-
-      assert {_, 0} = Task.await(a, 30_000)
-      Task.await(b, 30_000)
+    test "main unchanged until the end proves as before",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      assert {_, 0} = Task.await(cancel_run(dir, mirror, helper, first), 30_000)
       assert cancelled(dir) == []
+      assert green(mirror) == first
+      refute File.exists?(marker(mirror))
     end
 
-    test "a proof the green service did not start is left alone",
-         %{tmp_dir: dir, mirror: mirror, helper: helper, second: second} do
+    test "a main moved to a non-descendant does not cancel",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second, side: side} do
       git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      a = cancel_run(dir, mirror, helper, second)
+      await(fn -> started(dir, second) end)
+      git(~w(update-ref refs/heads/main #{side}), cd: mirror)
 
-      assert {_, 0} = Task.await(cancel_run(dir, mirror, helper, second), 30_000)
+      assert {_, 0} = Task.await(a, 30_000)
       assert cancelled(dir) == []
+      assert first != side
     end
   end
 

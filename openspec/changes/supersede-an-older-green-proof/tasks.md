@@ -1,6 +1,6 @@
 ## 1. Supersede
 
-- [ ] 1.1 Write `deployment/FR-262/S6` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red while `lagrange-green` waits behind an older proof. Then change `files/lagrange-green` by design D1 and D2. Oracle: an older running main proof is cancelled when a descendant starts and writes no marker; a non-ancestor and a proof without a record are left alone.
+- [ ] 1.1 Write `deployment/FR-262/S6` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red while `lagrange-green` never checks main during its wait. Then change `files/lagrange-green` by design D1 and D2. Oracle: main moving to a descendant during the wait cancels the proof with exit 0 and no marker; main unchanged proves as before; a non-descendant main does not cancel.
 
 ## 2. Gates
 
