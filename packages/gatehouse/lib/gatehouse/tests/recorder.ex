@@ -17,16 +17,10 @@ defmodule Gatehouse.Tests.Recorder do
   use GenServer
 
   @doc """
-  Waits while a heavy run holds the machine (`Gatehouse.HeavyRun.yield/1`,
-  `testing/FR-935`), then adds the recorder to ExUnit's formatters when
-  `GATEHOUSE_TEST_PASSES` is set. A suite that started runs to its end: it
-  sets `GATEHOUSE_HEAVY_YIELD=0`, so a gate or a child it runs does not stop
-  midway for a heavy run that started after it.
+  Adds the recorder to ExUnit's formatters when `GATEHOUSE_TEST_PASSES` is
+  set. A light run never waits on a heavy run (`testing/FR-935`).
   """
   def attach do
-    Gatehouse.HeavyRun.yield("mix test")
-    System.put_env("GATEHOUSE_HEAVY_YIELD", "0")
-
     if System.get_env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])

@@ -16,7 +16,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST" >> "$STUB_LOG"
+echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
 if [ "$1" = prepush ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
 |,
     "systemd-run" => ~S|#!/bin/sh
@@ -246,6 +246,18 @@ esac
 
       assert out =~ "unit lagrange-prepush-#{String.slice(sha, 0, 8)}", out
       assert git(~w(rev-parse HEAD), cd: clone(dir)) == sha
+    end
+  end
+
+  describe "deployment/FR-257/S1" do
+    @describetag scenario: "deployment/FR-257/S1"
+    setup :ready
+
+    test "the settings hold the heavy count and the prepush unit runs with it", %{tmp_dir: dir} do
+      assert File.read!(settings(dir)) =~ "PREPUSH_HEAVY_RUNS=2"
+
+      {_, 0} = helper(dir, ["develop"])
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* heavy=2$/))
     end
   end
 

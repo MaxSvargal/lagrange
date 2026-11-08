@@ -387,8 +387,7 @@ defmodule Gatehouse.Gates do
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine; any other gate
-  waits before each step while a heavy run holds it, unless
-  `GATEHOUSE_HEAVY_YIELD=0` (`testing/FR-935`).
+  is a light run and never waits on one (`testing/FR-935`).
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
   (`Gatehouse.Base`); `on_result:` called with each result as it lands.
   """
@@ -409,8 +408,7 @@ defmodule Gatehouse.Gates do
 
     step_opts = [
       planner: Gatehouse.Planner.function(config),
-      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
-      before_step: before_step(gate)
+      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end)
     ]
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
@@ -447,12 +445,6 @@ defmodule Gatehouse.Gates do
       do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
       else: run
   end
-
-  # A heavy gate holds the machine; any other stops between steps for one.
-  defp before_step(:prepush), do: fn _step -> :ok end
-
-  defp before_step(gate),
-    do: fn step -> Gatehouse.HeavyRun.yield("mix #{gate} (before #{step.name})") end
 
   defp say_recorded(gate, start, :recorded),
     do: Mix.shell().info("#{gate}: recorded this pass on #{start}; a push of it runs no suite")

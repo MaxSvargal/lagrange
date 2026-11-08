@@ -66,6 +66,7 @@ rm -f "$log" "$done_file"
 systemd-run --user --quiet --collect --unit="$unit" \
   --working-directory="$PREPUSH_CLONE" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
+  --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   "$PREPUSH_AS" -e -s sh -c '
     branch=$1 sha=$2 log=$3 done_file=$4
     ( git fetch -q origin "$branch" \

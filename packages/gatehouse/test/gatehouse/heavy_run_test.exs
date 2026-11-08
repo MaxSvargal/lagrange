@@ -2,7 +2,7 @@ defmodule Gatehouse.HeavyRunTest do
   # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
-  # protects: testing/FR-935, one heavy run at a time on the machine;
+  # protects: testing/FR-935, heavy runs on the machine take turns, a light run waits on none;
   # coding-loop/FR-169, each wait for the lock is recorded with its length
 
   @moduletag :tmp_dir
@@ -40,7 +40,7 @@ defmodule Gatehouse.HeavyRunTest do
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_HEAVY_YIELD", nil},
+      {"GATEHOUSE_HEAVY_RUNS", nil},
       {"GATEHOUSE_TEST_PASSES", nil}
     ]
 
@@ -388,8 +388,7 @@ defmodule Gatehouse.HeavyRunTest do
       first = holder(context, "another run")
       assert_in(first)
 
-      # Another gate yields between steps (S9); with the yield off it shows it holds nothing.
-      {_, 0} = run(context, main.(:other), [{"GATEHOUSE_HEAVY_YIELD", "0"}])
+      {_, 0} = run(context, main.(:other))
       File.rm!(Path.join(context.dir, "ran"))
 
       prepush = beam(context, main.(:prepush))
@@ -483,16 +482,8 @@ defmodule Gatehouse.HeavyRunTest do
   defmodule Gate do
     def steps(_gate) do
       [
-        %Gatehouse.Step{
-          name: "one",
-          run: fn _ ->
-            IO.puts("one in")
-            IO.gets("")
-            File.write!("one", "")
-          end,
-          fix: {:edit, "x"}
-        },
-        %Gatehouse.Step{name: "two", run: fn _ -> IO.puts("in") end, fix: {:edit, "x"}}
+        %Gatehouse.Step{name: "one", run: fn _ -> IO.puts("one in") end, fix: {:edit, "x"}},
+        %Gatehouse.Step{name: "two", run: fn _ -> File.write!("two", "") end, fix: {:edit, "x"}}
       ]
     end
   end
@@ -501,94 +492,93 @@ defmodule Gatehouse.HeavyRunTest do
   Gatehouse.Gates.main(:precommit, gates: Gate)
   """
 
-  describe "testing/FR-935/S8" do
-    @tag subject: "testing/FR-935/S8"
-    test "testing/FR-935/S8 a light run waits for a heavy run and not for another light run",
+  describe "testing/FR-935/S19" do
+    @describetag scenario: "testing/FR-935/S19"
+
+    test "a light run starts and a precommit finishes while a heavy run holds the machine",
          context do
       heavy = holder(context, "mix prepush")
       assert_in(heavy)
 
-      first = beam(context, @light)
-      second = beam(context, @light)
+      light = beam(context, @light)
+      assert_in(light, 10_000)
+      release(light)
 
-      line = heard(first, "is waiting for")
-      assert line =~ "light run: mix test is waiting for mix prepush"
-      assert line =~ "pid #{heavy.pid}"
-      assert line =~ context.dir
-      heard(second, "is waiting for")
-      refute_in(first, 2_000)
+      gate = beam(context, @precommit)
+      heard(gate, "one in")
+      heard(gate, "two  ")
+      assert File.exists?(Path.join(context.dir, "two"))
 
       release(heavy)
+    end
+  end
+
+  describe "testing/FR-935/S20" do
+    @describetag scenario: "testing/FR-935/S20"
+
+    test "GATEHOUSE_HEAVY_RUNS=2 lets two heavy runs in and makes a third wait", context do
+      env = [{"GATEHOUSE_HEAVY_RUNS", "2"}]
+      first = beam(context, held("first"), env)
       assert_in(first)
+      second = beam(context, held("second"), env)
       assert_in(second)
+
+      third = beam(context, held("third"), env)
+      refute_in(third, 2_500)
+
+      release(first)
+      assert_in(third)
+      release(second)
+      release(third)
+    end
+
+    test "a child of the second holder is inside its run and a turn waits for the other turn",
+         context do
+      env = [{"GATEHOUSE_HEAVY_RUNS", "2"}]
+      first = beam(context, held("first"), env)
+      assert_in(first)
+      second = beam(context, held("second"), env)
+      assert_in(second)
+
+      record = Path.join(context.dir, "gatehouse/heavy-#{context.port - 2}")
+      %{"token" => token} = record |> File.read!() |> JSON.decode!()
+      inside = env ++ [{"GATEHOUSE_HEAVY_RUN", token}]
+
+      child = beam(context, ~s|Gatehouse.HeavyRun.hold("child", fn -> IO.puts("in") end)|, inside)
+      assert_in(child, 10_000)
+
+      turn = fn -> beam(context, held("turn", "turn"), inside) end
+      one = turn.()
+      assert_in(one)
+      two = turn.()
+      refute_in(two, 2_000)
+      release(one)
+      assert_in(two)
+      release(two)
       release(first)
       release(second)
     end
 
-    @tag subject: "testing/FR-935/S8"
-    test "testing/FR-935/S8 a heavy run's child and GATEHOUSE_HEAVY_YIELD=0 do not wait",
-         context do
-      child =
-        beam(context, """
-        Gatehouse.HeavyRun.hold("run", fn ->
-          Gatehouse.HeavyRun.yield("child")
-          IO.puts("in")
-        end)
-        """)
-
-      assert_in(child, 10_000)
-
-      heavy = holder(context, "mix prepush")
-      assert_in(heavy)
-      off = beam(context, @light, [{"GATEHOUSE_HEAVY_YIELD", "0"}])
-      assert_in(off, 10_000)
-      release(off)
-      release(heavy)
-    end
-
-    @tag subject: "testing/FR-935/S8"
-    test "testing/FR-935/S8 a started suite does not stop midway for a later heavy run",
-         context do
-      {output, 0} =
-        run(context, """
-        Gatehouse.Tests.Recorder.attach()
-        IO.puts("yield=" <> System.get_env("GATEHOUSE_HEAVY_YIELD", "unset"))
-        """)
-
-      assert output =~ "yield=0"
+    test "an unset or invalid count is one heavy run", context do
+      for value <- [nil, "0", "x", "-1"] do
+        env = [{"GATEHOUSE_HEAVY_RUNS", value}]
+        first = beam(context, held("first"), env)
+        assert_in(first)
+        second = beam(context, held("second"), env)
+        refute_in(second, 1_500)
+        release(first)
+        assert_in(second)
+        release(second)
+      end
     end
   end
 
-  describe "testing/FR-935/S9" do
-    @tag subject: "testing/FR-935/S9"
-    test "testing/FR-935/S9 a precommit finishes its step and waits before the next", context do
-      gate = beam(context, @precommit)
-      heard(gate, "one in")
-
-      heavy = holder(context, "mix prepush")
-      assert_in(heavy)
-      release(gate)
-
-      line = heard(gate, "is waiting for")
-      assert line =~ "mix precommit (before two) is waiting for mix prepush"
-      assert File.exists?(Path.join(context.dir, "one"))
-      refute_in(gate, 2_000)
-
-      release(heavy)
-      assert_in(gate)
-    end
-
-    @tag subject: "testing/FR-935/S9"
-    test "testing/FR-935/S9 with GATEHOUSE_HEAVY_YIELD=0 the next step does not wait", context do
-      gate = beam(context, @precommit, [{"GATEHOUSE_HEAVY_YIELD", "0"}])
-      heard(gate, "one in")
-
-      heavy = holder(context, "mix prepush")
-      assert_in(heavy)
-      release(gate)
-
-      assert_in(gate, 10_000)
-      release(heavy)
-    end
+  defp held(label, call \\ "hold") do
+    """
+    Gatehouse.HeavyRun.#{call}(#{inspect(label)}, fn ->
+      IO.puts("in")
+      IO.gets("")
+    end)
+    """
   end
 end
