@@ -115,9 +115,19 @@ defmodule Lagrange.Loop.Status do
         complete: Enum.all?(recent, &(&1.data["complete"] != false))
       },
       overflows: Enum.map(overflows, & &1.data),
+      skipped: skipped(events),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
+  end
+
+  defp skipped(events) do
+    events
+    |> Enum.filter(&(&1.kind == "skipped"))
+    |> Enum.reverse()
+    |> Enum.uniq_by(&{&1.change, &1.data["task"]})
+    |> Enum.reverse()
+    |> Enum.map(&%{change: &1.change, task: &1.data["task"], reason: &1.data["reason"]})
   end
 
   defp decided_overflows(events) do
@@ -307,6 +317,11 @@ defmodule Lagrange.Loop.Status do
   defp mark(true), do: ""
   defp mark(_), do: " (incomplete)"
 
+  defp skipped_lines([]), do: []
+
+  defp skipped_lines(skipped),
+    do: ["", "Skipped:" | Enum.map(skipped, &"  #{&1.change} #{&1.task}: #{&1.reason}")]
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -323,6 +338,7 @@ defmodule Lagrange.Loop.Status do
               "    run #{short(run.id)} #{run.change} #{run.task}: #{run.state}#{ask}"
             end
         end) ++
+        skipped_lines(m.skipped) ++
         ["", "Per change (per closed task):"] ++
         Enum.map(m.changes, fn c ->
           "  #{c.change} (loop #{short(c.loop_id)}): #{c.closed} closed, #{c.tokens} tokens (input #{c.input}, cache-creation #{c.cache_creation}, cache-read #{c.cache_read}, output #{c.output}), $#{c.cost_usd}, #{c.wall_ms} ms, ramp-up #{c.ramp}#{mark(c.complete)}"
