@@ -94,9 +94,21 @@ CLI is signed in with.
   for `--from`; `pause` keeps the process and its place, so `resume`
   needs no run id. Both take effect between steps, for the reason `stop`
   does: a turn cut in half leaves a worktree no check graded.
-- **Limits are the machine's, not a loop's.** A subscription belongs to
-  the account the coder's CLI is signed in with, and every loop on the
-  machine draws on it, so the turn limit lives in the loop database, one
+- **A limit belongs to an account.** The owner's direction of 2026-11-08:
+  there are several agent accounts, and a refusal names one. The loop
+  knows its account from the agent CLI's configuration directory
+  (`CLAUDE_CONFIG_DIR`, else `~/.claude`), where the CLI keeps its
+  sign-in and its usage state. Each OS account has its own home, its own
+  host profile (`$XDG_CONFIG_HOME/lagrange/loop_host.exs`), its own
+  credential in its environment and, by the profile's `database`, its own
+  loop database, so the loops of one account share a database and a
+  configuration directory and the loops of another share neither. The hold
+  is a row of `holds` with the target `limit:<configuration directory>`,
+  checked before each coder turn against the loop's own account, so it
+  holds the loops of that account and no others even when two accounts
+  point at one database (`coding-loop/FR-013/S4`).
+- **Limits are the machine's, not a loop's.** The turn limit, unlike the
+  refusal's hold, draws on the machine's lanes, so it lives in the loop database, one
   row per machine. A limit is checked before a turn starts: the runner
   cannot stop a CLI turn halfway without losing it. An unset limit is
   shown as none, as `metering/FR-005` asks of a cap nobody enforces. The
@@ -123,7 +135,12 @@ CLI is signed in with.
   classifies as `{:ok, :success}`, and the check that follows fails on
   an unchanged diff and spends a repair. `model-access/FR-066` reads it as
   `:quota` with the reset time in `retry_after_ms`, and the loop waits the
-  whole machine, since every other turn would be refused the same way.
+  refused turn's account, since every other turn on it would be refused the
+  same way. The stream names the refusal as a `rate_limit_event` with status
+  `rejected`, its `resetsAt` (epoch seconds) and its `rateLimitType`
+  (`seven_day` is `:quota`, any other `:rate_limit`); a `result` with
+  `is_error` and the usage-limit message is read the same way when no such
+  event came.
 - **The loop's database is the one place a command is decided.** Several
   chats are several MCP servers over several SSH connections, all
   writing to one database. Each command takes the run's row lock, reads

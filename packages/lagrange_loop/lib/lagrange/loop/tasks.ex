@@ -84,6 +84,20 @@ defmodule Lagrange.Loop.Tasks do
     end
   end
 
+  @doc "The stream `change`'s `.openspec.yaml` names, the change itself when it names none."
+  @spec stream(Path.t(), String.t()) :: String.t()
+  def stream(root, change) do
+    path = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
+
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"stream" => name}} when is_binary(name) and name != "" <-
+           YamlElixir.read_from_string(body) do
+      name
+    else
+      _ -> change
+    end
+  end
+
   defp skip_reason(root, task) do
     cond do
       Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") ->

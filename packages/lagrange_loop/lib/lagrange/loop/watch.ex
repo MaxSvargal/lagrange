@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Config, Git, Inbox, Locks, PriorityHold, Tasks}
+  alias Lagrange.Loop.{Config, Git, Inbox, Locks, PriorityHold, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @type row :: %{
@@ -26,6 +26,7 @@ defmodule Lagrange.Loop.Watch do
           open: [String.t()],
           dangling: [String.t()],
           priority: integer() | nil,
+          stream: String.t() | nil,
           locks: [String.t()],
           apps: [String.t()],
           tasks: non_neg_integer(),
@@ -59,6 +60,7 @@ defmodule Lagrange.Loop.Watch do
     ctx = %{
       paused: paused(root),
       unprioritized: PriorityHold.reason(root),
+      streams: StreamCost.check(root, rows, config),
       limit: Lagrange.Loop.Limits.turns(),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
@@ -88,7 +90,8 @@ defmodule Lagrange.Loop.Watch do
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
   `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
   optionally `:unprioritized`, the reason `coding-loop/FR-233` holds changes
-  without a priority).
+  without a priority, and `:streams`, the reason by stream name that
+  `coding-loop/FR-031` holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -125,6 +128,9 @@ defmodule Lagrange.Loop.Watch do
           reason = unprioritized(r, ctx) ->
             {starts, [{r.id, reason} | waiting], held}
 
+          reason = StreamCost.held(r, ctx) ->
+            {starts, [{r.id, reason} | waiting], held}
+
           backlog and not MapSet.member?(ctx.followups, r.id) ->
             {starts,
              [
@@ -159,7 +165,7 @@ defmodule Lagrange.Loop.Watch do
         else:
           rows
           |> Enum.filter(&plan?(&1, ctx))
-          |> Enum.reject(&unprioritized(&1, ctx))
+          |> Enum.reject(&(unprioritized(&1, ctx) || StreamCost.held(&1, ctx)))
           |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
           |> Enum.sort_by(&order/1)
           |> Enum.map(& &1.id)
@@ -314,6 +320,7 @@ defmodule Lagrange.Loop.Watch do
         open: row.open_dependencies,
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),
+        stream: Metadata.text(change.metadata, "stream"),
         locks: Locks.of(keys, row.exclusive),
         apps: apps(keys),
         tasks: length(Tasks.open(view, row.id)),

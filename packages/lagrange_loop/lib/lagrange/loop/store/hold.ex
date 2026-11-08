@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Store.Hold do
   @moduledoc """
   A hold on starts (`coding-loop/FR-011`, used by the watch of
   `coding-loop/FR-016`): its target (`all`, `loop:<id>`, `change:<name>`
-  or `breaker:<change>`), its reason, who set it and what lifts it.
+  `breaker:<change>` or `stream:<name>`, `coding-loop/FR-031`), its reason, who set it and what lifts it.
   """
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
