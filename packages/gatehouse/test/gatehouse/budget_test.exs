@@ -74,6 +74,9 @@ defmodule Gatehouse.BudgetTest do
 
   # testing/FR-901/S5, S6: real lane runners in their own BEAMs, on slot
   # ports moved by GATEHOUSE_HEAVY_PORT, so no slot of this machine is taken.
+  # Each runs in its own git repository (its files under tmp/, which the lane
+  # watch allows) and its own pool, so neither a whole-checkout `git status`
+  # nor this machine's free memory paces its lanes.
 
   @runner """
   Application.ensure_all_started(:mix)
@@ -83,6 +86,11 @@ defmodule Gatehouse.BudgetTest do
     def split(_name), do: :single
     def at_once, do: 3
   end
+
+  Process.register(
+    Gatehouse.Tests.Lanes.slot_pool(units: Table.at_once(), free: fn -> nil end),
+    :gatehouse_lane_slots
+  )
 
   [prefix, script, count] = System.argv()
 
@@ -96,7 +104,7 @@ defmodule Gatehouse.BudgetTest do
 
   defp slot_env(dir, slots) do
     [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(free_ports(slots + 2))},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.free_block(slots + 2))},
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
@@ -105,19 +113,9 @@ defmodule Gatehouse.BudgetTest do
     ]
   end
 
-  # A first port with the `count` after it free.
-  defp free_ports(count) do
-    {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, first} = :inet.port(probe)
-    :gen_tcp.close(probe)
-    taken = for port <- first..(first + count - 1), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1})
-    for {:ok, socket} <- taken, do: :gen_tcp.close(socket)
-    if Enum.all?(taken, &match?({:ok, _}, &1)), do: first, else: free_ports(count)
-  end
-
   defp script(dir, name, body) do
     path = Path.join(dir, name)
-    File.write!(path, "#!/bin/sh\n" <> body)
+    File.write!(path, "#!/bin/sh\nmkdir -p tmp\ncd tmp\n" <> body)
     File.chmod!(path, 0o755)
     "./" <> name
   end
@@ -125,6 +123,8 @@ defmodule Gatehouse.BudgetTest do
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
   defp runner(dir, env, args) do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+
     port =
       Port.open({:spawn_executable, System.find_executable("elixir")}, [
         :binary,
@@ -147,9 +147,9 @@ defmodule Gatehouse.BudgetTest do
         if line =~ text, do: line, else: heard(port, text, timeout)
 
       {^port, {:exit_status, status}} ->
-        flunk("exited #{status} before saying #{text}")
+        flunk("exited #{status} before saying #{inspect(text)}")
     after
-      timeout -> flunk("nothing said #{text}")
+      timeout -> flunk("nothing said #{inspect(text)}")
     end
   end
 
@@ -189,10 +189,14 @@ defmodule Gatehouse.BudgetTest do
     runners = for prefix <- ~w(a b), do: runner(dir, env, [prefix, lane, "3"])
     for port <- runners, do: assert(heard(port, ~r/^in$/) == "in")
 
-    assert length(lines(Path.join(dir, "ran"))) == 6
+    assert length(lines(Path.join([dir, "tmp", "ran"]))) == 6
 
     peak =
-      dir |> Path.join("live-counts") |> lines() |> Enum.map(&String.to_integer/1) |> Enum.max()
+      dir
+      |> Path.join("tmp/live-counts")
+      |> lines()
+      |> Enum.map(&String.to_integer/1)
+      |> Enum.max()
 
     assert peak <= 4, "#{peak} lanes ran at once on 4 slots"
   end
@@ -206,15 +210,15 @@ defmodule Gatehouse.BudgetTest do
     env = slot_env(dir, 2)
 
     runner(dir, env, ["hold", hold, "2"])
-    [killed, other] = until_lines(Path.join(dir, "held"), 2)
+    [killed, other] = until_lines(Path.join([dir, "tmp", "held"]), 2)
     on_exit(fn -> System.cmd("kill", ["-9", other], stderr_to_stdout: true) end)
 
     waiter = runner(dir, env, ["wait", wait, "1"])
     heard(waiter, "waits, all 2 are held")
-    refute File.exists?(Path.join(dir, "waited"))
+    refute File.exists?(Path.join([dir, "tmp", "waited"]))
 
     {_, 0} = System.cmd("kill", ["-9", killed])
     assert heard(waiter, ~r/^in$/, 5_000) == "in"
-    assert File.read!(Path.join(dir, "waited")) == "ran\n"
+    assert File.read!(Path.join([dir, "tmp", "waited"])) == "ran\n"
   end
 end

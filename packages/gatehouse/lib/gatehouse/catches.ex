@@ -28,12 +28,13 @@ defmodule Gatehouse.Catches do
   """
   @spec record(Path.t(), String.t(), [Result.t()], keyword()) :: :ok
   def record(root, gate, results, opts \\ []) do
-    write_rows(root, gate, results)
-    write_events(root, gate, results, opts)
+    at = DateTime.utc_now()
+    write_rows(root, gate, results, at)
+    write_events(root, gate, results, [at: at] ++ opts)
   end
 
-  defp write_rows(root, gate, results) do
-    with rows when rows != "" <- rows(root, gate, results),
+  defp write_rows(root, gate, results, at) do
+    with rows when rows != "" <- rows(root, gate, results, at),
          path when is_binary(path) <- path(root),
          :ok <- File.mkdir_p(Path.dirname(path)),
          :ok <- File.write(path, rows, [:append]) do
@@ -56,7 +57,7 @@ defmodule Gatehouse.Catches do
           do: result
 
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
-    opts = [source: gate] ++ Keyword.take(opts, [:env])
+    opts = [source: gate] ++ Keyword.take(opts, [:env, :at])
     steps = write_steps(root, gate, ran, opts)
 
     failed =
@@ -169,8 +170,8 @@ defmodule Gatehouse.Catches do
     _ -> {"", 1}
   end
 
-  defp rows(root, gate, results) do
-    time = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp rows(root, gate, results, at) do
+    time = at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
     head = head(root)
 
     for %Result{status: status} = result <- results,

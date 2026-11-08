@@ -192,9 +192,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
   """
 
   defp runner(dir, scripts, extra \\ []) do
-    {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(probe)
-    :gen_tcp.close(probe)
+    port = Gatehouse.Ports.free_block(3)
 
     env =
       [

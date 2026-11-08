@@ -97,18 +97,9 @@ defmodule Gatehouse.GatesBesideTest do
   if Enum.all?(Gatehouse.Gates.run(steps), &(&1.status == :ok)), do: IO.puts("ok \#{name}")
   """
 
-  defp free_ports(count) do
-    {:ok, probe} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, first} = :inet.port(probe)
-    :gen_tcp.close(probe)
-    taken = for port <- first..(first + count - 1), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1})
-    for {:ok, socket} <- taken, do: :gen_tcp.close(socket)
-    if Enum.all?(taken, &match?({:ok, _}, &1)), do: first, else: free_ports(count)
-  end
-
   defp lines(dir, units, slots) do
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(free_ports(slots + 2))},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.free_block(slots + 2))},
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_HEAVY_RUN", nil},
