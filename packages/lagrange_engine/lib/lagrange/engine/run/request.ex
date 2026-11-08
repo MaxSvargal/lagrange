@@ -18,6 +18,9 @@ defmodule Lagrange.Engine.Run.Request do
     @moduledoc tier: :internal
     use Splode.Error, fields: [:reason], class: :invalid
 
+    def message(%{reason: :no_pipeline_registered}),
+      do: "the run could not start: #{Lagrange.Engine.Pipelines.none_registered()}"
+
     def message(%{reason: reason}), do: "the run could not start: #{inspect(reason)}"
   end
 
@@ -47,7 +50,7 @@ defmodule Lagrange.Engine.Run.Request do
          {:ok, _job} <- enqueue(run, first_step(run, start, opts), instruction, conversation) do
       {:ok, run}
     else
-      {:error, reason} -> {:error, AgentRuns.Refused.from(reason)}
+      {:error, reason} -> {:error, AgentRuns.Refused.run_not_started(reason)}
     end
   end
 

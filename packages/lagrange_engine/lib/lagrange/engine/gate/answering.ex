@@ -20,7 +20,7 @@ defmodule Lagrange.Engine.Gate.Answering do
          {:ok, gate} <- Lagrange.Engine.get_gate(gate.id, scope: scope) do
       {:ok, Ash.Resource.put_metadata(gate, :run, run)}
     else
-      {:error, reason} -> {:error, Refused.from(reason)}
+      {:error, reason} -> {:error, Refused.run_not_started(reason)}
     end
   end
 

@@ -29,6 +29,11 @@ defmodule Lagrange.Engine.RefusalReasonTest do
 
     assert [%Refused{reason: :thread_not_open, detail: {:thread_not_open, id, state}}] = errors
     assert {id, state} == {thread.id, thread.state}
+
+    assert Exception.message(hd(errors)) ==
+             crumbs("Run.request") <>
+               "the run could not start: #{inspect({:thread_not_open, id, state})}"
+
     assert Engine.list_runs_for_thread!(thread.id, scope: ctx.scope) == []
   end
 
@@ -43,7 +48,14 @@ defmodule Lagrange.Engine.RefusalReasonTest do
              errors
 
     assert gate_id == gate.id
+
+    assert Exception.message(hd(errors)) ==
+             crumbs("Gate.answer") <>
+               "the run could not start: #{inspect({:gate_not_open, gate.id, :decided})}"
   end
+
+  defp crumbs(action),
+    do: "Bread Crumbs:\n  > Error returned from: Lagrange.Engine.#{action}\n\n\n"
 
   defp decided_gate(%{scope: scope, tenant: tenant, project: project, thread: thread}) do
     run =
