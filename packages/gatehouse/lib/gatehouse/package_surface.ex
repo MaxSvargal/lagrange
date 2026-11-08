@@ -909,7 +909,8 @@ defmodule Gatehouse.PackageSurface do
           fn {package, uses} ->
             SourceCache.memoized(memo, fn -> run_package(package, uses, argv, root, exempt) end)
           end,
-          timeout: :infinity
+          timeout: :infinity,
+          max_concurrency: 4
         )
         |> Enum.map(fn {:ok, result} -> result end)
         |> tap(fn _ -> SourceCache.save() end)
