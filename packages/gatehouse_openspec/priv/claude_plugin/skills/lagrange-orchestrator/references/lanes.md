@@ -19,8 +19,9 @@ runner changes nothing a reviewer reads. You never push.
 3. Before a lane, run `mix gatehouse.disk prepush`; on status 75 wait
    and start nothing until it exits 0. Each lane: a new worktree and
    branch from the local base (`loop/CHANGE/lane-N`, N counting from 1
-   per change), one sub-agent, the model the settings pin for the change's blast radius. Its prompt
-   is fields, not instructions, in this order:
+   per change), one sub-agent, the model the settings pin for the
+   change's blast radius. Its prompt is fields, not instructions, in
+   this order:
    - the skill invocation line, if the role has a skill;
    - `role` (coder for a lane), `change`, the worktree path and branch;
    - `tasks`: the task ids of this lane's batch;
