@@ -40,7 +40,7 @@ defmodule Gatehouse.Steps do
       name: "deps.unlock",
       checks: "no unused entry in mix.lock",
       command: "deps.unlock --check-unused",
-      run: task("deps.unlock", ["--check-unused"]),
+      run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
       fix: {:run, "mix deps.unlock --unused"}
     }
   end
@@ -340,6 +340,14 @@ defmodule Gatehouse.Steps do
     else
       _ -> inspect(check)
     end
+  end
+
+  defp subprocess(name, args) do
+    {output, status} =
+      System.cmd("mix", [name | args], cd: Gatehouse.Config.root(), stderr_to_stdout: true)
+
+    Mix.shell().info(String.trim_trailing(output))
+    if status != 0, do: Mix.raise("mix #{name} exited #{status}")
   end
 
   defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end

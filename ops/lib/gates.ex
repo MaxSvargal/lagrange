@@ -88,10 +88,32 @@ defmodule Ops.Gates do
   def wrap(:prepush, run) do
     System.put_env("LAGRANGE_PREPUSH", "1")
     Ops.Canary.print_last(@root)
-    run.()
+    guarded(run)
   end
 
-  def wrap(_gate, run), do: run.()
+  def wrap(_gate, run), do: guarded(run)
+
+  defp guarded(run) do
+    guard = Ops.Gates.Guard.start()
+
+    try do
+      run.()
+    else
+      result ->
+        case Ops.Gates.Guard.stop(guard) do
+          [] ->
+            result
+
+          moved ->
+            Mix.raise(
+              "the Mix project or working directory changed while a step ran beside others: " <>
+                inspect(moved)
+            )
+        end
+    after
+      Ops.Gates.Guard.stop(guard)
+    end
+  end
 
   @impl true
   def fixes(_argv) do
@@ -404,11 +426,7 @@ defmodule Ops.Gates do
         run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
-      step("deps.unlock", "no unused entry in mix.lock",
-        command: "deps.unlock --check-unused",
-        run: task("deps.unlock", ["--check-unused"]),
-        fix: {:run, "mix deps.unlock --unused"}
-      ),
+      Gatehouse.Steps.step(:"deps.unlock"),
       step("format", "the formatter would change nothing",
         command: "format --check-formatted",
         scope: "format",
@@ -624,16 +642,16 @@ defmodule Ops.Gates do
 
   defp fan_out(steps) do
     alone = for step <- steps, @classes[step.name] == :alone, do: step.name
-    writers = for step <- steps, @classes[step.name] == :writes, do: step.name
 
     steps
     |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
       case @classes[step.name] do
         :alone ->
-          {%{step | after: [@compile_step | alone_so_far]}, {writer, alone_so_far ++ [step.name]}}
+          step = %{step | run: guard_alone(step.run), after: [@compile_step | alone_so_far]}
+          {step, {writer, alone_so_far ++ [step.name]}}
 
         :reads ->
-          {%{step | after: alone ++ writers, needs: Enum.uniq(step.needs ++ [@compile_step])},
+          {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},
            {writer, alone_so_far}}
 
         :writes when step.name == @compile_step ->
@@ -647,6 +665,11 @@ defmodule Ops.Gates do
     end)
     |> elem(0)
   end
+
+  defp guard_alone(run) when is_function(run, 1),
+    do: fn argv -> Ops.Gates.Guard.alone(fn -> run.(argv) end) end
+
+  defp guard_alone(run), do: run
 
   defp beside_suites(step) do
     step =
