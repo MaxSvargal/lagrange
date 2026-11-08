@@ -37,6 +37,7 @@ defmodule LagrangeHost.HostRehearseLockTest do
       {~c"GATEHOUSE_HEAVY_PORT", to_charlist(port)},
       {~c"XDG_STATE_HOME", to_charlist(root)},
       {~c"GATEHOUSE_HEAVY_RUN", false},
+      {~c"GATEHOUSE_HEAVY_RUNS", false},
       {~c"PATH", to_charlist(bin <> ":" <> System.get_env("PATH"))}
     ]
 
