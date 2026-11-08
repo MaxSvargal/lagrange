@@ -400,11 +400,28 @@ defmodule Gatehouse.Gates do
       else: run.()
   end
 
-  defp run_gate(gate, config, opts) do
+  defp run_gate(:precommit, config, opts) do
+    tree = if !opts[:all] and !opts[:base], do: tree_hash(Config.root())
+
+    case tree && Gatehouse.Verdicts.fetch(Config.root(), tree, "precommit") do
+      %{"status" => "ok"} ->
+        Mix.shell().info(
+          "precommit: passed on tree #{String.slice(tree, 0, 12)}, nothing to rerun"
+        )
+
+      _ ->
+        run_steps(:precommit, config, opts)
+    end
+  end
+
+  defp run_gate(gate, config, opts), do: run_steps(gate, config, opts)
+
+  defp run_steps(gate, config, opts) do
     started = System.monotonic_time(:millisecond)
     Gatehouse.Budget.export_child_env()
     root = Config.root()
     start = clean_head(root)
+    checked = if gate == :precommit, do: tree_hash(root)
     steps = steps(gate, config)
 
     step_opts = [
@@ -429,6 +446,7 @@ defmodule Gatehouse.Gates do
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
     report(Atom.to_string(gate), results)
+    if gate == :precommit, do: record_tree_pass(root, checked)
 
     if green? and gate == :prepush,
       do: say_recorded(gate, start, record_commit(gate, start, root))
@@ -462,6 +480,17 @@ defmodule Gatehouse.Gates do
       Mix.shell().info(
         "#{gate}: no pass recorded, since a tracked file differs from the commit or HEAD moved during the run; commit, then run `mix #{gate}` again before pushing"
       )
+
+  # A green precommit is a verdict on the tree it checked (`testing/FR-1113`),
+  # kept only when the working tree is that tree again after the run.
+  @doc false
+  @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
+  def record_tree_pass(root, checked) do
+    if checked != nil and tree_hash(root) == checked,
+      do: Gatehouse.Verdicts.record(root, %{tree: checked, gate: "precommit", status: "ok"})
+
+    :ok
+  end
 
   @doc false
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)

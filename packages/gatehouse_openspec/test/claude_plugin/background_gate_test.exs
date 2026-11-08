@@ -195,6 +195,69 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert gate_runs(ctx) == []
   end
 
+  # A green `mix precommit` of the staged tree, recorded as it records it,
+  # then the commit and the PostToolUse hook: the tree it checked and the
+  # hook's output.
+  defp land_after_precommit(ctx, edit) do
+    File.write!(Path.join(ctx.project, "lib/b.ex"), "b\n")
+    git!(ctx.project, ["add", "-A"])
+    checked = git!(ctx.project, ["write-tree"])
+    :ok = Verdicts.record(ctx.project, %{tree: checked, gate: "precommit", status: "ok"})
+    edit.()
+    git!(ctx.project, ["commit", "-qm", "b"])
+    {out, 0} = hook(ctx, "background-gate.sh", "git commit -qm b", [])
+    {checked, out}
+  end
+
+  defp await_runs(ctx, until \\ System.monotonic_time(:millisecond) + 30_000) do
+    cond do
+      gate_runs(ctx) != [] ->
+        :ran
+
+      System.monotonic_time(:millisecond) > until ->
+        :idle
+
+      true ->
+        Process.sleep(200)
+        await_runs(ctx, until)
+    end
+  end
+
+  @tag scenario: "testing/FR-1113/S1"
+  test "testing/FR-1113/S1 a tree mix precommit passed is not run again on commit", ctx do
+    {checked, out} = land_after_precommit(ctx, fn -> :ok end)
+
+    assert tree(ctx) == checked
+    assert out =~ "precommit: passed on tree #{String.slice(checked, 0, 12)}"
+    queue = Path.join(Path.dirname(Verdicts.path(ctx.project)), "background")
+    refute File.exists?(queue)
+    assert gate_runs(ctx) == []
+  end
+
+  @tag scenario: "testing/FR-1113/S2"
+  test "testing/FR-1113/S2 an extra staged edit makes the commit run the gate", ctx do
+    {checked, out} =
+      land_after_precommit(ctx, fn ->
+        File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
+        git!(ctx.project, ["add", "-A"])
+      end)
+
+    refute tree(ctx) == checked
+    refute out =~ "passed on tree"
+    assert await_runs(ctx) == :ran
+  end
+
+  @tag scenario: "testing/FR-1113/S3"
+  test "testing/FR-1113/S3 an unstaged edit to a tracked file makes the commit run the gate",
+       ctx do
+    {checked, out} =
+      land_after_precommit(ctx, fn -> File.write!(Path.join(ctx.project, "lib/a.ex"), "x\n") end)
+
+    assert tree(ctx) == checked
+    refute out =~ "passed on tree"
+    assert await_runs(ctx) == :ran
+  end
+
   test "a commit through `git -C` is judged in the checkout it names", ctx do
     File.write!(Path.join(ctx.project, "lib/b.ex"), "b\n")
     git!(ctx.project, ["add", "-A"])
