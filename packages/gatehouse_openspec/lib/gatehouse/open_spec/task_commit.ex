@@ -1,8 +1,9 @@
 defmodule Gatehouse.OpenSpec.TaskCommit do
   @moduledoc """
   The one task commit shape a lane and the loop's runner both write
-  (`coding-loop/FR-145`): the subject `CHANGE TASK: TEXT`, TEXT being the
-  task's first line cut to 72 characters, then the trailers `Change:` and
+  (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject `CHANGE TASK:
+  TEXT`, TEXT being the task's first sentence cut at a word boundary to
+  50 characters, then the trailers `Change:` and
   `Task:`, then those the caller passes from `Test-Rewrite:` and
   `Co-Authored-By:`.
 
@@ -16,7 +17,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   alias Gatehouse.OpenSpec.Tasks
 
   @trailers ~w(Test-Rewrite Co-Authored-By)
-  @text_limit 72
+  @text_limit 50
 
   @type task :: %{
           required(:id) => String.t(),
@@ -31,9 +32,27 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   """
   @spec message(String.t(), task(), [String.t()]) :: String.t()
   def message(change, %{id: id, text: text}, trailers) do
-    subject = "#{change} #{id}: #{text |> String.slice(0, @text_limit) |> String.trim_trailing()}"
+    subject = "#{change} #{id}: #{summary(text)}"
 
     Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
+  end
+
+  defp summary(text) do
+    sentence =
+      text |> String.split("\n", parts: 2) |> hd() |> String.split(~r/\.(\s|$)/, parts: 2) |> hd()
+
+    sentence = String.trim(sentence)
+
+    if String.length(sentence) <= @text_limit do
+      sentence
+    else
+      head = String.slice(sentence, 0, @text_limit + 1)
+
+      case Regex.run(~r/^(.+)\s\S*$/, head, capture: :all_but_first) do
+        [words] -> String.trim_trailing(words, ",;: ")
+        nil -> String.slice(sentence, 0, @text_limit)
+      end
+    end
   end
 
   @doc """
