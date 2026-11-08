@@ -10,13 +10,14 @@ defmodule Gatehouse.HeavyRun do
   `mix precommit`, takes no seat and waits on none.
 
   `hold/2` is a whole run, `turn/2` one scenario or image build and `slot/2` a
-  test lane's seat (`testing/FR-901`). `GATEHOUSE_HEAVY_PORT` moves the first
+  test lane's seat (`testing/FR-901`); a run's turns take one of its turn
+  slots, past the lane slots (`testing/FR-1094`). `GATEHOUSE_HEAVY_PORT` moves the first
   seat and the slots after it, for a test. Holding a seat, a run first refuses
   below the Docker VM's free-disk floor (`Gatehouse.HeavyRun.DockerDisk`,
   `testing/FR-945`).
   """
 
-  alias Gatehouse.HeavyRun.DockerDisk
+  alias Gatehouse.HeavyRun.{DockerDisk, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -52,14 +53,18 @@ defmodule Gatehouse.HeavyRun do
   end
 
   @doc """
-  Runs `fun` once no other scenario of this run, or else no other heavy run
-  beyond the machine's seats, is inside: inside a run it takes turns with the
-  run's other scenarios on the port after its seat, and alone it takes a seat.
+  Runs `fun` once a turn is free: inside a run, one of the run's turn slots
+  (`Gatehouse.HeavyRun.Turns.count/0`, `testing/FR-1094`), the first the
+  port after its seat and the rest above the lane slots; alone, a seat. Every
+  turn first refuses below the Docker VM's free-disk floor.
   """
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
     if seat = inside() do
-      locked([seat + 1], label, [], fn _token -> fun.() end)
+      locked(turn_ports(seat), label, [], fn _token ->
+        DockerDisk.check!()
+        fun.()
+      end)
     else
       locked(seats(), label, [], fn _token ->
         DockerDisk.check!()
@@ -92,6 +97,12 @@ defmodule Gatehouse.HeavyRun do
         :gen_tcp.close(socket)
       end
     end
+  end
+
+  defp turn_ports(seat) do
+    extra = Turns.count() - 1
+    first = port() + 2 + slots() + div(port() - seat, 2) * extra
+    [seat + 1 | Enum.to_list(first..(first + extra - 1)//1)]
   end
 
   defp slots do

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Gatehouse.HeavyRun.turn/2` inside a run takes one of the run's turn
+  slots (`testing/FR-1094`): the port after its seat, then ports above the
+  lane slots. The count is `GATEHOUSE_DOCKER_TURNS`, else the smaller of the
+  Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs
+  (`docker info`), at least one; with neither set it stays one. Every turn
+  now checks the Docker VM's free-disk floor, inside a run too.
 - `Gatehouse.Signal.group/2` signals a process group through the shell's
   builtin `kill`, and refuses a group below 2 and the caller's own group.
   The mutation runner ends a mutant's suite with it: procps-ng 4.0.4
