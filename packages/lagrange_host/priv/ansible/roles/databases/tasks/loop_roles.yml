@@ -1,7 +1,7 @@
-# One login role per loop account, peer-authenticated over the local socket and
+# One login role for the loop owner, peer-authenticated over the local socket and
 # holding no password, and one database it owns (design D5). The role can create
 # databases and nothing else; no test database exists on the host.
-- name: Each loop account is a login role without superuser or role creation
+- name: The loop owner is a login role without superuser or role creation
   community.postgresql.postgresql_user:
     name: "{{ item.name }}"
     role_attr_flags: LOGIN,CREATEDB,NOSUPERUSER,NOCREATEROLE
@@ -14,7 +14,7 @@
   become: true
   become_user: postgres
 
-- name: Each loop account owns its loop database
+- name: The loop owner owns its loop database
   community.postgresql.postgresql_db:
     name: "lagrange_loop_{{ item.name }}"
     owner: "{{ item.name }}"

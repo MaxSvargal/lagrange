@@ -73,7 +73,7 @@
 - [x] 5.12 Extend `coding-loop/FR-240/S9` in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while a stale check deletes a slot another turn took meanwhile; then move a stale slot aside, check it again and put it back when it is taken. Oracle: the live turn's slot is kept and counted.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn_slots.ex -- `live/1` deleting a stale path in place again; the race test failed (count 0) and the restored file passed 11 of 11.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/accounts_test.exs -- "a slot a live turn takes while another turn finds the old one free is kept"
-- [ ] 5.13 Name the loop owner, not each loop account, in `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/docker.yml` and `packages/lagrange_host/priv/ansible/roles/databases/tasks/loop_roles.yml`. Verify `mix test` in `packages/lagrange_host` passes. {no-behavior: task names and comments only}
+- [x] 5.13 Name the loop owner, not each loop account, in `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/docker.yml` and `packages/lagrange_host/priv/ansible/roles/databases/tasks/loop_roles.yml`. Verify `mix test` in `packages/lagrange_host` passes. {no-behavior: task names and comments only}
 
 ## 6. Gates
 

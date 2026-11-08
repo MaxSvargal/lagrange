@@ -1,4 +1,4 @@
-# Each loop account's own rootless Docker engine (`deployment/FR-252`, design D5a).
+# The loop owner's own rootless Docker engine (`deployment/FR-252`, design D5a).
 # The group `docker` is root-equivalent, so no account joins it and the system
 # daemon the package starts is turned off.
 - name: The Docker signing key
@@ -71,14 +71,14 @@
   failed_when: false
   check_mode: false
 
-- name: No loop account stays in the group docker
+- name: The loop owner does not stay in the group docker
   ansible.builtin.command: gpasswd -d {{ item }} docker
   loop: >-
     {{ (lagrange_docker_members.stdout.split(':')[3] | default('')).split(',')
        | intersect([lagrange_loop_owner.name]) }}
   changed_when: true
 
-- name: Each account's engine
+- name: The loop owner's engine
   ansible.builtin.include_tasks: docker_account.yml
   when: lagrange_kernel_apply | default(true) | bool
   loop: "{{ [lagrange_loop_owner] }}"
@@ -93,7 +93,7 @@
   failed_when: false
   check_mode: false
 
-- name: Read-back, no loop account is in the group docker
+- name: Read-back, the loop owner is not in the group docker
   ansible.builtin.assert:
     that: >-
       (lagrange_docker_group.stdout.split(':')[3] | default('')).split(',')
