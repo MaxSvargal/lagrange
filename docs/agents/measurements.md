@@ -30,6 +30,10 @@ MEASURED 2026-11-06: 235.40 s to 72.65 s (median of 3), the same findings. Table
 
 MEASURED 2026-11-05: 12.77 s to 2.92 s warm (median of 3), the same findings. Table: `cache-the-package-surface-scan-by-content` design.
 
+### Disk floors and lane footprint (`testing/FR-1057`)
+
+MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned `_build` 470 MiB. Table: `keep-lanes-from-filling-the-disk` design, "Measurements".
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit

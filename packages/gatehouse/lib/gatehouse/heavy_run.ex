@@ -249,9 +249,9 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp port do
-    case System.get_env(@port_env) do
+    case Gatehouse.Config.override(:heavy_port) || System.get_env(@port_env) do
       nil -> @port
-      port -> String.to_integer(port)
+      port -> String.to_integer(to_string(port))
     end
   end
 

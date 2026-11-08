@@ -12,6 +12,7 @@ defmodule Gatehouse.Gates do
 
   @compile_step "compile"
   @note_width 120
+  @tempfail 75
 
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
@@ -25,7 +26,9 @@ defmodule Gatehouse.Gates do
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
   where a binary is the warning recorded with it, reported `:earlier` without
   running; `on_result:` called with each result as it lands; `before_step:`
-  called with each step that runs, before it starts.
+  called with each step that runs, before it starts; `classify:` called with a
+  failed step's message, a kind other than `nil` ends the step `:environment`
+  (`testing/FR-1059`).
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -40,6 +43,7 @@ defmodule Gatehouse.Gates do
       passed: passed_fun(Keyword.get(opts, :passed, [])),
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
+      classify: Keyword.get(opts, :classify, fn _message -> nil end),
       waits: waits(steps)
     }
 
@@ -100,15 +104,30 @@ defmodule Gatehouse.Gates do
   defp passed_fun(names) when is_list(names), do: &(&1.name in names)
 
   defp settle(step, done, ctx) do
-    blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
+    blockers =
+      Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked, :environment]))
+
+    environmental? = Enum.any?(blockers, &(done[&1].status == :environment or done[&1].kind))
 
     earlier = ctx.passed.(step)
 
     cond do
-      is_binary(earlier) -> %Result{step: step, status: :earlier, message: earlier}
-      earlier -> %Result{step: step, status: :earlier}
-      blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
-      true -> nil
+      is_binary(earlier) ->
+        %Result{step: step, status: :earlier, message: earlier}
+
+      earlier ->
+        %Result{step: step, status: :earlier}
+
+      blockers != [] ->
+        %Result{
+          step: step,
+          status: :blocked,
+          blocked_by: blockers,
+          kind: if(environmental?, do: :environment)
+        }
+
+      true ->
+        nil
     end
   end
 
@@ -183,11 +202,11 @@ defmodule Gatehouse.Gates do
 
       {:run, argv} ->
         ctx.before_step.(step)
-        timed(step, argv)
+        timed(step, argv, ctx)
     end
   end
 
-  defp timed(step, argv) do
+  defp timed(step, argv, ctx) do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
@@ -205,8 +224,18 @@ defmodule Gatehouse.Gates do
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    if status == :failed and message, do: Mix.shell().error(message)
-    %Result{step: step, status: status, seconds: seconds, message: message, peak: peak}
+    kind = if status == :failed and message, do: ctx.classify.(message)
+    status = if kind, do: :environment, else: status
+    if status in [:failed, :environment] and message, do: Mix.shell().error(message)
+
+    %Result{
+      step: step,
+      status: status,
+      seconds: seconds,
+      message: message,
+      peak: peak,
+      kind: kind
+    }
   end
 
   defp attempt(step, argv) do
@@ -275,8 +304,10 @@ defmodule Gatehouse.Gates do
     "#{rows}\n"
   end
 
-  defp status_text(%Result{status: :blocked, blocked_by: by}),
-    do: "skipped, #{Enum.join(by, ", ")} failed"
+  defp status_text(%Result{status: :blocked, blocked_by: by, kind: kind}),
+    do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
+
+  defp status_text(%Result{status: :environment}), do: "ENVIRONMENT"
 
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
   defp status_text(%Result{status: :failed}), do: "FAILED"
@@ -287,6 +318,10 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :skipped}), do: "skipped"
 
   defp note(%Result{status: :failed, step: step}), do: "  " <> fix_text(step.fix)
+
+  defp note(%Result{status: :environment, kind: kind}),
+    do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
+
   defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
   defp note(_result), do: ""
 
@@ -402,15 +437,18 @@ defmodule Gatehouse.Gates do
 
   defp run_gate(gate, config, opts) do
     started = System.monotonic_time(:millisecond)
-    Gatehouse.Budget.export_child_env()
     root = Config.root()
+    free = Keyword.take(opts, [:free])
+    refuse_below_floor(gate, [root: root] ++ free)
+    Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     steps = steps(gate, config)
 
     step_opts = [
       planner: Gatehouse.Planner.function(config),
       on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
-      before_step: before_step(gate)
+      before_step: before_step(gate),
+      classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
     ]
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
@@ -421,7 +459,10 @@ defmodule Gatehouse.Gates do
         do: module.wrap(gate, run),
         else: run.()
 
-    green? = gate != :precommit and Enum.all?(results, &(&1.status not in [:failed, :blocked]))
+    green? =
+      gate != :precommit and
+        Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment]))
+
     if green?, do: File.rm(ledger(gate, root))
 
     Gatehouse.Memory.record(root, results)
@@ -432,6 +473,13 @@ defmodule Gatehouse.Gates do
 
     if green? and gate == :prepush,
       do: say_recorded(gate, start, record_commit(gate, start, root))
+  end
+
+  defp refuse_below_floor(gate, opts) do
+    with {:environment, _kind, line} <- Gatehouse.Disk.check(gate, opts) do
+      Mix.shell().error(line)
+      exit({:shutdown, @tempfail})
+    end
   end
 
   # The thunk that runs `steps` for `gate`: scoped by the diff for a
@@ -543,6 +591,7 @@ defmodule Gatehouse.Gates do
     run(steps,
       passed: passed,
       before_step: Keyword.get(opts, :before_step, fn _step -> :ok end),
+      classify: Keyword.get(opts, :classify, fn _message -> nil end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         on_result.(result)
@@ -634,16 +683,29 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "Prints the summary of `results`; raises when a step failed or was blocked; else `{:warned, names}` when a step warned, or `:ok`."
+  @doc """
+  Prints the summary of `results`; raises when a step failed or was blocked,
+  and exits 75 when a step ended `environment`, after printing the failures
+  as well (`testing/FR-1059`); else `{:warned, names}` when a step warned, or
+  `:ok`.
+  """
   @spec report(String.t(), [Result.t()]) :: :ok | {:warned, String.t()}
   def report(gate, results) do
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+    environmental = Enum.filter(results, &(&1.status == :environment))
 
     for %Result{status: :failed, message: message, step: step} <- bad,
         message,
         do: Mix.shell().error("\n#{step.name} failed:\n#{message}")
 
     Mix.shell().info("\n#{gate}:\n" <> summary(results))
+
+    for %Result{kind: kind, step: step} <- environmental,
+        do:
+          Mix.shell().error(
+            "environment: #{Gatehouse.Environment.label(kind)} in #{step.name}; " <>
+              Gatehouse.Environment.fix(kind)
+          )
 
     if bad != [] do
       auto = results |> fix_plan() |> elem(0)
@@ -653,12 +715,15 @@ defmodule Gatehouse.Gates do
           do: "",
           else: "\n`mix fix` runs #{length(auto)} of the fixes: #{Enum.join(auto, "; ")}"
 
-      Mix.raise(
+      message =
         "#{gate}: #{Enum.count(bad, &(&1.status == :failed))} failed, " <>
           "#{Enum.count(bad, &(&1.status == :blocked))} skipped: " <>
           Enum.map_join(bad, ", ", & &1.step.name) <> hint
-      )
+
+      if environmental == [], do: Mix.raise(message), else: Mix.shell().error(message)
     end
+
+    if environmental != [], do: exit({:shutdown, @tempfail})
 
     results
     |> Enum.filter(&(&1.status == :warned or (&1.status == :earlier and &1.message)))

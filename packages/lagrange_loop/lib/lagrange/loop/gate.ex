@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.Gate do
   BASE --json` in the worktree with `GATEHOUSE_ACTOR=agent`, read into the
   blocking findings the coder may see (file, line, message and the step's
   fix). A failing `test_integrity` or `readonly` step marks the check as
-  gaming.
+  gaming. A run that ended `environment` (the machine: a full disk, a read-only
+  file system, Docker down; exit 75, `testing/FR-1059`) carries the kind and
+  no finding of its own, for the runner to wait on and not send to a coder.
   """
   @moduledoc tier: :internal
 
@@ -25,6 +27,7 @@ defmodule Lagrange.Loop.Gate do
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
+          environment: :disk | :read_only | :docker | :unknown | nil,
           tree: String.t()
         }
 
@@ -80,8 +83,10 @@ defmodule Lagrange.Loop.Gate do
         }
       end
 
+    environment = environment(steps, out, status)
+
     findings =
-      if findings == [] and status != 0,
+      if findings == [] and status != 0 and environment == nil,
         do: [
           %{
             step: "gate",
@@ -97,8 +102,24 @@ defmodule Lagrange.Loop.Gate do
       passed: status == 0 and failing == [],
       gaming: Enum.any?(failing, &(&1["name"] in @gaming)),
       findings: findings,
-      failing: Enum.map(failing, & &1["name"])
+      failing: Enum.map(failing, & &1["name"]),
+      environment: environment
     }
+  end
+
+  @kinds %{"disk" => :disk, "read-only" => :read_only, "docker" => :docker}
+  @tempfail 75
+
+  defp environment(steps, out, status) do
+    named = Enum.find_value(steps, &(&1["status"] == "environment" && &1["kind"]))
+    line = Regex.run(~r/^environment: (disk|read-only|docker)\b/m, out)
+
+    cond do
+      named -> Map.get(@kinds, named, :unknown)
+      line -> Map.fetch!(@kinds, Enum.at(line, 1))
+      status == @tempfail -> :unknown
+      true -> nil
+    end
   end
 
   defp step_findings(%{"findings" => [_ | _] = findings}), do: findings

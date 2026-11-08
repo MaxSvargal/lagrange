@@ -50,7 +50,11 @@ defmodule Gatehouse.Catches do
   end
 
   defp write_events(root, gate, results, opts) do
-    ran = for %Result{status: status} = result <- results, status != :earlier, do: result
+    ran =
+      for %Result{status: status} = result <- results,
+          status not in [:earlier, :environment],
+          do: result
+
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
     opts = [source: gate] ++ Keyword.take(opts, [:env])
     steps = write_steps(root, gate, ran, opts)
@@ -66,7 +70,7 @@ defmodule Gatehouse.Catches do
         "gate_run",
         %{
           "gate" => Events.key(gate),
-          "status" => if(failed == [], do: "passed", else: "failed"),
+          "status" => run_status(failed, results),
           "seconds" => Float.round(seconds / 1, 1),
           "steps" => length(results),
           "failed" => failed
@@ -81,6 +85,11 @@ defmodule Gatehouse.Catches do
 
     :ok
   end
+
+  defp run_status([_ | _], _results), do: "failed"
+
+  defp run_status([], results),
+    do: if(Enum.any?(results, &(&1.status == :environment)), do: "environment", else: "passed")
 
   # A `gate_step` per step that ran, then a `step_flake` per step that
   # failed in the previous run of the gate on the same tree and passed now.
@@ -164,7 +173,9 @@ defmodule Gatehouse.Catches do
     time = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
     head = head(root)
 
-    for %Result{status: status} = result <- results, status != :earlier, into: "" do
+    for %Result{status: status} = result <- results,
+        status not in [:earlier, :environment],
+        into: "" do
       seconds = :erlang.float_to_binary(result.seconds / 1, decimals: 1)
 
       Enum.join([time, gate, result.step.name, status, seconds, head | detail(result)], "\t") <>
