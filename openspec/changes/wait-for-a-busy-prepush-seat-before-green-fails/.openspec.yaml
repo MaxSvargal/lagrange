@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-08
-status: draft
+status: approved
 level: process
 depends_on: [start-the-green-proof-from-the-prepush-account]
 blast_radius: contained
