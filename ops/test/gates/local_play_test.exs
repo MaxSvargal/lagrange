@@ -8,6 +8,8 @@ defmodule Ops.LocalPlayGateTest do
   # guards: packages/*/test, no test runs a play on the real host except through LocalPlay
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../..", __DIR__)
   @direct ~r/System\.cmd\(\s*"(uvx|ansible|ansible-playbook)"|Port\.open\(\{:spawn_executable[^)]*uvx/
 

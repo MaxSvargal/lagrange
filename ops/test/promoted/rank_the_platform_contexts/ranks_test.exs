@@ -8,6 +8,8 @@ defmodule Axonn.Promoted.RankThePlatformContexts.RanksTest do
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../../..", __DIR__)
 
   defp platform do

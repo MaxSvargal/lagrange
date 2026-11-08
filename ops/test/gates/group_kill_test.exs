@@ -25,6 +25,8 @@ defmodule Ops.GroupKillGateTest do
   # guards: packages/*/priv and every shell script, no kill takes a target that can be empty or negative
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../..", __DIR__)
   @helper "packages/gatehouse/lib/gatehouse/signal.ex"
 

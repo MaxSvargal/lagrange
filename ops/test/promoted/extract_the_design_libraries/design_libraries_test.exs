@@ -11,6 +11,8 @@ defmodule Axonn.Promoted.ExtractTheDesignLibraries.DesignLibrariesTest do
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @libraries ~w(lagrange_site lagrange_browser lagrange_canvas)
 
   @forbidden ~w(ash ash_postgres ecto ecto_sql postgrex oban phoenix phoenix_live_view)
