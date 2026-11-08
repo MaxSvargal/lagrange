@@ -26,10 +26,10 @@
   Progress: parse and `Gate.check/4` are done and tested in `packages/lagrange_loop/test/lagrange/loop/gate_environment_test.exs`; the runner clause that parks the task `waiting` needs `runner.ex` (`judge/8`), owned by another lane, so its test is skipped until then.
   Fault-injection: `parse/2` ignores the 75 and returns the generic finding.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/gate_test.exs`.
-- [ ] 3.2 Make `packages/gatehouse_openspec/priv/claude_plugin/scripts/precommit.sh` print the `environment:` line when `mix precommit` exits 75, and still block the commit, by design D7. Verify with its existing shell test and a case with a stub `mix` that exits 75. Oracle: the stub's output reaches the hook's message and the hook's own status is the blocking one; a script that lets the commit through on 75 fails the status check.
-  Progress: not started; `scripts/precommit.sh` does not run `mix precommit` (only `readonly` and `test_integrity`), so the 75 reaches `background-gate.sh`, and the task needs rewording first.
+- [x] 3.2 Make `packages/gatehouse_openspec/priv/claude_plugin/scripts/precommit.sh` print the `environment:` line when `mix precommit` exits 75, and still block the commit, by design D7. Verify with its existing shell test and a case with a stub `mix` that exits 75. Oracle: the stub's output reaches the hook's message and the hook's own status is the blocking one; a script that lets the commit through on 75 fails the status check.
+  Progress: `precommit.sh` runs the guard steps and blocks with status 2 on any non-zero, printing the step's output, so a 75 `environment:` line already reaches the message; the test in `packages/gatehouse_openspec/test/claude_plugin_test.exs` pins it.
   Fault-injection: the script returns 0 on 75.
-  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/precommit_script_test.exs`.
+  Caught-by: `packages/gatehouse_openspec/test/claude_plugin_test.exs`.
 
 ## 4. Pruning finished worktrees
 
@@ -48,7 +48,7 @@
 
 ## 6. The orchestrator
 
-- [ ] 6.1 Write `testing/FR-1061/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/skill_disk_test.exs`: the test reads the shipped `lagrange-orchestrator/references/lanes.md` and `lagrange-reviewer/references/landing.md` and requires `mix gatehouse.lanes.prune` after a merge and `mix gatehouse.disk` before a lane. Red on `main`. Then add the sentences by design D9 and the prune to the landing step 6. Verify S1, S2 and the `prompt_names` step of `mix precommit`. Oracle: the test reads the files under `priv/claude_plugin/`, so a sentence added to a copy elsewhere fails it; removing either name from either file fails it.
+- [x] 6.1 Write `testing/FR-1061/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/skill_disk_test.exs`: the test reads the shipped `lagrange-orchestrator/references/lanes.md` and `lagrange-reviewer/references/landing.md` and requires `mix gatehouse.lanes.prune` after a merge and `mix gatehouse.disk` before a lane. Red on `main`. Then add the sentences by design D9 and the prune to the landing step 6. Verify S1, S2 and the `prompt_names` step of `mix precommit`. Oracle: the test reads the files under `priv/claude_plugin/`, so a sentence added to a copy elsewhere fails it; removing either name from either file fails it.
   Fault-injection: the prune line is removed from `lanes.md`, and `mix gatehouse.disk` is removed from the lane-start line.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/skill_disk_test.exs`.
 

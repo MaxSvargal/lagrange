@@ -90,6 +90,7 @@ GATEHOUSE_ACTOR=runner git -C BASE notes --ref loop-review add -F NOTE HEAD
 ```sh
 git -C BASE worktree remove LANE
 git -C BASE branch -d BRANCH
+(cd BASE && mix gatehouse.lanes.prune)
 ```
 
 Never push. A push is the person's act, asked for in their own message.
