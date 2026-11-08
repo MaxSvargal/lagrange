@@ -63,8 +63,10 @@ fun Lagrange.Hosting.Beam.Placements.discharge/1
 fun Lagrange.Hosting.Beam.Placements.grow/2
 fun Lagrange.Hosting.Beam.Placements.place/2
 fun Lagrange.Hosting.Beam.Placements.placed?/1
+fun Lagrange.Hosting.Beam.Placements.recount/0
 fun Lagrange.Hosting.Beam.Placements.register_local/0
 fun Lagrange.Hosting.Beam.Placements.release/3
+fun Lagrange.Hosting.Beam.Placements.release_dead/0
 fun Lagrange.Hosting.Beam.Placements.release_gateway/1
 fun Lagrange.Hosting.Beam.Placements.room_for?/1
 fun Lagrange.Hosting.Beam.Placements.set_total/2
