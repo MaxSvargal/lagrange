@@ -16,10 +16,12 @@ runner changes nothing a reviewer reads. You never push.
    contract maps, the apps. Changes whose write sets overlap run in one
    lane, in order. Disjoint ones run side by side, up to the lanes the
    settings allow.
-3. Each lane: a new worktree and branch from the local base
-   (`loop/CHANGE/lane-N`, N counting from 1 per change), one sub-agent,
-   the model the settings pin for the change's blast radius. Its prompt
-   is fields, not instructions, in this order:
+3. Before a lane, run `mix gatehouse.disk prepush`; on status 75 wait
+   and start nothing until it exits 0. Each lane: a new worktree and
+   branch from the local base (`loop/CHANGE/lane-N`, N counting from 1
+   per change), one sub-agent, the model the settings pin for the
+   change's blast radius. Its prompt is fields, not instructions, in
+   this order:
    - the skill invocation line, if the role has a skill;
    - `role` (coder for a lane), `change`, the worktree path and branch;
    - `tasks`: the task ids of this lane's batch;
@@ -57,7 +59,8 @@ Pass: land as `lagrange-reviewer/references/landing.md` says, step by
 step: the archive commit on the lane's branch, the rebase, the finish
 gate, one merge commit naming the change, the verdict record entry and
 the review note marked `"driver": "lane"`. Then run the proactive pass
-and remove the worktree. Never a plain merge of the lane branch.
+and remove the worktree, then run `mix gatehouse.lanes.prune`
+to free the other finished ones. Never a plain merge of the lane branch.
 
 Fail: send the findings back to the same lane (resume the same
 sub-agent so it keeps its context); spawn a fresh lane only when the

@@ -17,7 +17,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     printf '%s\\n' "$*" >> "#{dir}/mix.log"
     printf '%s\\n' "${GATEHOUSE_ACTOR:-unset}" >> "#{dir}/actor.log"
     printf '%s\\n' "${MIX_DEPS_PATH:-unset}" >> "#{dir}/deps_path.log"
-    printf 'lib/broken.ex: fix: run mix format\\n'
+    if [ "${STUB_STATUS:-0}" = 75 ]; then
+      printf 'environment: disk, 1.0 GB free, below the 8.0 GB floor\\n'
+    else
+      printf 'lib/broken.ex: fix: run mix format\\n'
+    fi
     exit "${STUB_STATUS:-0}"
     """)
 
@@ -51,6 +55,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert output =~ "lib/broken.ex: fix: run mix format"
       assert File.read!(ctx.log) == "gatehouse.step readonly\n"
     end
+  end
+
+  test "a guard that ends 75 blocks the commit and shows the environment line", ctx do
+    assert {output, 2} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx, "75")
+    assert output =~ "environment: disk"
+    refute output =~ "lib/broken.ex"
   end
 
   test "a commit passes when the guards do, and the rest of the gate waits for the commit",
