@@ -8,14 +8,14 @@ The loop host runs one loop per Unix account, each with its own checkout, databa
 - **A host-wide pool of Claude accounts.** New `lagrange_loop_claude_accounts` rows (`name`, optional `dir`, optional `turns`). The converge creates each account's configuration directory under the owner, never reads it, and writes the pool into the host profile as `accounts:`. A person signs each account in once with `CLAUDE_CONFIG_DIR=<dir> claude /login`.
 - **Turns spread over the pool.** Every coder and reviewer turn of every product loop on the host runs on the account with the fewest running turns among those not held and below their `turns:`. A limit refusal holds that account only; the other accounts keep running. A resumed session stays on the account that holds it.
 - **Several orchestrators, one loop.** The product's loop is the only dispatcher of its approved changes. People and agent sessions, local or on the server, drive it through its command surface. A lane outside the loop takes a change only by claiming it on the shared mirror, and the loop starts no change another holder claims.
-- **One green prover.** The cross-account `lagrange-green.lock` and the cross-account verdict skip are removed; one oneshot service and the `green` compare-and-swap serialize the proof. The supersede poll and the busy-seat retry stay.
+- **One green prover.** The cross-account `lagrange-green.lock` and the cross-account verdict skip are removed; one oneshot service and the `green` compare-and-swap serialize the proof. The busy-seat retry stays; the proof loop itself (supersede) belongs to `lane/green-coalesce`.
 - **Migration.** The converge stops and disables the loop, green and Docker user units of every former loop account, and keeps their `~/loops`, `~/prepush` and databases, naming them.
 
 ## Non-Goals
 
 - Running a turn as another Unix account (`deployment/FR-076`): an account here is a configuration directory, not a uid.
 - Deleting a former account's checkouts, prepush seats, database or login.
-- Sharing the test pass store between seats; the `lane/shared-pass-store` change does that.
+- Sharing the test pass store between seats; `deployment/FR-263` does that, one store per product repository per host.
 - Renaming `lagrange_loop_accounts`.
 
 ## Capabilities

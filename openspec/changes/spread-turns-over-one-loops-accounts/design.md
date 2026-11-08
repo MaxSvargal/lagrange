@@ -6,7 +6,7 @@ See proposal.md, Why. Today each row of `lagrange_loop_accounts` is a Unix accou
 
 **Goals:** one loop and one checkout per product on a host; every product's loop on the host uses every signed-in Claude account at once; a limit on one account stops only that account; one green prover, one engine, one pass store per host; a migration the converge applies to the live server without losing data; several orchestrators share one product loop without dispatching a change twice.
 
-**Non-Goals:** running a turn under another uid; moving or reading any sign-in; sharing the pass store between seats (`lane/shared-pass-store`); a scheduler that weighs accounts by remaining quota.
+**Non-Goals:** running a turn under another uid; moving or reading any sign-in; sharing the pass store between seats (`deployment/FR-263`, its own change); a scheduler that weighs accounts by remaining quota.
 
 ## Decisions
 
@@ -41,11 +41,11 @@ A Claude session lives in its account's directory, so a resume elsewhere starts 
 
 ### D5. One green prover, no lock, no cross-account skip
 
-Only the owner gets `lagrange-green.path` and `.service`. A oneshot unit never runs twice at once, and `PathChanged` on an active unit starts nothing, so `lagrange-green` runs serially. The mirror's `lagrange-green.lock` existed to serialize provers of different accounts and is removed. The skip on "the failed marker names this sha" existed so a second account would not prove again what the first failed; with one prover the service exits when the request equals the sha it last proved, and a person who asks again (rewrites the request) gets a new proof. The skip on "green covers this sha" stays: a late request for an older main is still useless. The supersede poll stays, since main can move during a proof, and the busy-seat retry stays, since lanes and people use the same seats. `update-ref refs/heads/green NEW OLD` keeps a hand-run `lagrange-green` from moving green backwards.
+Only the owner gets `lagrange-green.path` and `.service`. A oneshot unit never runs twice at once, and `PathChanged` on an active unit starts nothing, so `lagrange-green` runs serially. The mirror's `lagrange-green.lock` existed to serialize provers of different accounts and is removed. The skip on "the failed marker names this sha" existed so a second account would not prove again what the first failed; with one prover the service exits when the request equals the sha it last proved, and a person who asks again (rewrites the request) gets a new proof. The skip on "green covers this sha" stays: a late request for an older main is still useless. The busy-seat retry stays, since lanes and people use the same seats. How a proof treats a main that moves during it (today the supersede cancel) is left to `lane/green-coalesce`; this change touches only the lock and the failed-marker skip, and the `deployment/FR-262` text here takes that lane's wording on rebase. `update-ref refs/heads/green NEW OLD` keeps a hand-run `lagrange-green` from moving green backwards.
 
 ### D6. One engine and one pass store per host
 
-The engine, subids and the bwrap read-back loop over the single owner row, so one rootless `dockerd` serves every product and seat. The pass store of `Gatehouse.Tests.Store` sits under each clone's git common directory; with one owner the clones are the product checkouts and the owner's seats, and `lane/shared-pass-store` makes the seats share one. This change does not touch the store.
+The engine, subids and the bwrap read-back loop over the single owner row, so one rootless `dockerd` serves every product and seat. The pass store of `Gatehouse.Tests.Store` is one directory per product repository per host, `<mirror_root>/<repo>.passes`, which every prepush seat clone links to (`deployment/FR-263`). With one owner the seats are the owner's alone, so each store has one writer. This change does not touch the store.
 
 ### D7. Several orchestrators share one product loop
 
@@ -99,7 +99,7 @@ Rollback: restore the two-row declaration (the previous `loop_host` role) and co
 ## Enforcement
 
 - `deployment/FR-264/S2`, `deployment/FR-247/S2`: `packages/lagrange_host/test/host_declaration_test.exs` (`LoopRows` refusals).
-- `deployment/FR-264/S1`, `deployment/FR-265/S1`: `packages/lagrange_host/test/loop_host_checkouts_test.exs` (real role tasks over stubs) and molecule `loop_host`.
+- `deployment/FR-264/S1`, `deployment/FR-265/S1`: `packages/lagrange_host/test/loop_host_checkouts_test.exs` (real role tasks over stubs); `deployment/FR-264/S1` also in molecule `loop_host`.
 - `deployment/FR-262/S7` and the lock removal: `packages/lagrange_host/test/loop_host_prepush_test.exs`, the real `lagrange-green` over a real bare mirror.
 - `coding-loop/FR-240`, `coding-loop/FR-013/S6`: `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs` and `subscription_limit_test.exs`.
 - `coding-loop/FR-140/S5`: `packages/lagrange_loop/test/host_profile_test.exs`.
