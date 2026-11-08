@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-254/S1
+    test: test/backups_drill_archive_wait_test.exs
+    app: lagrange_host
+  - id: deployment/FR-254/S2
+    test: test/backups_drill_archive_wait_test.exs
+    app: lagrange_host
