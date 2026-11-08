@@ -64,37 +64,6 @@
 - name: The subordinate id ranges
   ansible.builtin.import_tasks: subids.yml
 
-# Ubuntu 24.04 restricts unprivileged user namespaces to the programs a
-# profile names. An existing profile for the launcher is left to its owner.
-- name: Profiles that already attach the rootless launcher, read once
-  ansible.builtin.command:
-    argv:
-      - sh
-      - -c
-      - 'grep -rlE "^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?/usr/bin/rootlesskit[[:space:]]" /etc/apparmor.d 2>/dev/null | grep -v -x "$1"; true'
-      - sh
-      - "{{ lagrange_docker_rootlesskit_profile }}"
-  register: lagrange_rootlesskit_foreign
-  changed_when: false
-  check_mode: false
-
-- name: The rootless launcher may create a user namespace, and nothing else does through this file
-  ansible.builtin.template:
-    src: rootlesskit.j2
-    dest: "{{ lagrange_docker_rootlesskit_profile }}"
-    owner: root
-    group: root
-    mode: "0644"
-  register: lagrange_rootlesskit_profile
-  when: lagrange_rootlesskit_foreign.stdout_lines | length == 0
-
-- name: The profile is loaded
-  ansible.builtin.command: apparmor_parser -r -W {{ lagrange_docker_rootlesskit_profile }}
-  when:
-    - lagrange_rootlesskit_profile is changed
-    - lagrange_kernel_apply | default(true) | bool
-  changed_when: true
-
 - name: Who is in the group docker, before the engines
   ansible.builtin.command: getent group docker
   register: lagrange_docker_members
