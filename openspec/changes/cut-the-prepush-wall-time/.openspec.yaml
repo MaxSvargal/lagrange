@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-09
-status: draft
+status: approved
 level: process
 depends_on: [speed-up-the-dev-loop, slim-the-docker-tier, make-tests-fast-by-construction, spend-fewer-heavy-runs, report-what-the-canary-and-molecule-keys-miss, keep-one-flake-ledger-and-owned-quarantines, keep-lanes-from-filling-the-disk, run-the-gate-steps-beside-the-suites]
 blast_radius: coupled
