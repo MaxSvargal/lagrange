@@ -7,7 +7,10 @@ defmodule Lagrange.Loop.Preflight do
   answers, the checkout provides `lagrange-lane-protocol`
   (`coding-loop/FR-144`), a `critical` change has a `finish: [critical:]`
   command running `mix gatehouse.mutate`, and the finish gate passes on
-  the base head in a scratch worktree. Each failed check is one reason.
+  the base head in a scratch worktree, unless the base is already
+  proven: it is `refs/remotes/origin/green` of the checkout or the gate's
+  ledger records a pass at it (`coding-loop/FR-239`). Each failed check is
+  one reason.
 
   Options replace a check for a test: `:validate` (`fn root, change ->
   :ok | {:error, text} end`), `:database` (`fn -> :ok | {:error, text}
@@ -108,6 +111,32 @@ defmodule Lagrange.Loop.Preflight do
   end
 
   defp red_base(start, opts) do
+    case proven(start) do
+      nil ->
+        run_finish_gate(start, opts)
+
+      by ->
+        IO.puts("base #{start.base} already proven by #{by}; finish gate skipped")
+        []
+    end
+  end
+
+  defp proven(start) do
+    base = Git.commit(start.root, start.base)
+
+    cond do
+      base == Git.commit(start.root, "refs/remotes/origin/green") ->
+        "green"
+
+      Gatehouse.Gates.passed?(start.config[:finish_gate], base, start.root) ->
+        "the finish gate ledger"
+
+      true ->
+        nil
+    end
+  end
+
+  defp run_finish_gate(start, opts) do
     finish = Keyword.fetch!(opts, :finish)
     dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
     Git.run!(start.root, ["worktree", "add", "-q", "--detach", dir, start.base])
