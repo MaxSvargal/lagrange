@@ -10,6 +10,12 @@ defmodule LagrangeHost.HostLoopMoleculeTest do
   defp run(root, scenario) do
     File.mkdir_p!(Path.join(root, "ops/ansible"))
     File.write!(Path.join(root, "ops/host.exs"), inspect(%{kind: :loop_host}))
+    File.mkdir_p!(Path.join(root, "ops/ansible/inventory"))
+
+    File.write!(
+      Path.join(root, "ops/ansible/inventory/hosts.yml"),
+      "all:\n  vars:\n    lagrange_loop_owner:\n      name: dev1\n"
+    )
 
     for file <- ~w(tools.pin requirements.yml) do
       File.cp!(
