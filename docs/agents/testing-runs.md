@@ -17,8 +17,11 @@ seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test` or `mix
 precommit`, takes no seat and waits on none. A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
-COMMAND`, never a process that only sleeps on the port. Container tests stay
-out of a plain `mix test` and `mix test.affected` (`testing/FR-936`).
+COMMAND`, never a process that only sleeps on the port. Inside a run, its
+container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
+Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
+one when neither is set (`testing/FR-1094`). Container tests stay out of a
+plain `mix test` and `mix test.affected` (`testing/FR-936`).
 (check: ops/test/tier_lanes_test.exs)
 
 ## What reruns

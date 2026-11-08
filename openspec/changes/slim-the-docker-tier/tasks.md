@@ -45,7 +45,7 @@ Needs `make-tests-fast-by-construction` task 5.1 (`time.ceiling`).
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- extra turn ports started at `port() + 2`, inside the lane slots, and the in-run turn skipped `DockerDisk.check!/0`
   Caught-by: packages/gatehouse/test/gatehouse/heavy_run_turns_test.exs -- "a VM under the disk floor refuses the turn and leaves no turn slot held" and "three turn slots and four lane slots taken at once hold seven ports"
   Decision: the per-scenario memory reaches Gatehouse as `GATEHOUSE_DOCKER_SCENARIO_GIB`, set by the `integration_docker` entry's `lane_env:` in `ops/tiers.exs` once task 6.1 measures it; until then the count is one unless `GATEHOUSE_DOCKER_TURNS` is set.
-- [ ] 6.3 Update the `testing/FR-935` row of `docs/agents/testing-runs.md` to name the turn count and the variable. Done when `rg -n "GATEHOUSE_DOCKER_TURNS" docs/agents` finds it and `mix docs.rules` passes.
+- [x] 6.3 Update the `testing/FR-935` row of `docs/agents/testing-runs.md` to name the turn count and the variable. Done when `rg -n "GATEHOUSE_DOCKER_TURNS" docs/agents` finds it and `mix docs.rules` passes. Verify: `git grep -n GATEHOUSE_DOCKER_TURNS docs/agents` finds `testing-runs.md`; `mix openspec.check` reports `docs.rules ok`.
 
 ## 7. Measure, then land
 
