@@ -41,6 +41,11 @@ from them; `mix gates.check` fails on a step with no fix.
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
 - **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
   Gatehouse's usage rules).
+- **A `precommit` of a tree that already passed runs nothing**
+  (`testing/FR-1113`): the verdict record holds a green `precommit` for the
+  working-tree hash, so `mix precommit` prints `precommit: passed on tree
+  <short>, nothing to rerun` and exits 0. `--all` or `--base` always runs.
+  (check: packages/gatehouse/lib/gatehouse/gates.ex)
 - **`test` is not in `precommit`**: it made commits wait.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step never fails. (unenforced)

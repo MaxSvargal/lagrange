@@ -49,7 +49,7 @@ checkout() {
 judge() {
   local commit=$1 tree out status failed
   tree=$(git -C "$dir" rev-parse "$commit^{tree}") || return 0
-  [ -z "$(last_verdict "$record" "$tree" precommit)" ] || return 0
+  ! verdict_stands "$dir" "$record" "$tree" >/dev/null || return 0
   checkout "$commit" || return 0
 
   out=$(
