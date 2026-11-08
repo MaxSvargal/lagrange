@@ -57,7 +57,9 @@
 - [x] 5.6 Write `deployment/FR-265/S1` to `S3` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the retire reads the group's members, runs after the checkouts and stops units at once; then retire only `lagrange_loop_retired`, import it before the checkouts, disable first, wait for green, prepush and turns within `lagrange_loop_retire_wait`, and fail the converge otherwise. Oracle: each scenario's THEN.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/retire.yml and main.yml -- the wait loop made `while false` and the owner assert made `true`; both S2 tests and S3 failed (0 of 3) and the restored files passed 32 of 32.
   Caught-by: packages/lagrange_host/test/loop_host_checkouts_test.exs -- "a running proof is waited for: the path stops first, the engine after it, the owner checkouts last", "a proof that outlasts the wait fails the converge naming the account and the proof" and "the owner listed as retired fails the converge before any task changes the host"
-- [ ] 5.7 Write `deployment/FR-251/S2` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the probe asks `claude auth status` once with no directory; then probe once per Claude account with its `CLAUDE_CONFIG_DIR`. Oracle: one `ok` and one `fail` row, the sign-in command for `dev2`, two status calls and no other agent command.
+- [x] 5.7 Write `deployment/FR-251/S2` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the probe asks `claude auth status` once with no directory; then probe once per Claude account with its `CLAUDE_CONFIG_DIR`. Oracle: one `ok` and one `fail` row, the sign-in command for `dev2`, two status calls and no other agent command.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_probe.ex -- the agent specs built from an empty pool, so only the owner's default sign-in is asked; S2 failed (no row for dev2) and the restored file passed 18 of 18 with the converge probe test.
+  Caught-by: packages/lagrange_host/test/host_probe_loop_test.exs -- "each Claude account is asked once with its directory, and a signed-out one names its sign-in"
 
 ## 6. Gates
 

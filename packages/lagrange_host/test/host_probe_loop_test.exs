@@ -230,20 +230,32 @@ defmodule LagrangeHost.HostProbeLoopTest do
   describe "deployment/FR-251/S2" do
     @describetag scenario: "deployment/FR-251/S2"
 
-    test "a signed-out agent CLI fails naming the login, and no other agent command runs", %{
-      tmp_dir: dir
-    } do
-      root = setup_host(dir, answers: %{{"dev1", "claude"} => ~S|echo '{"loggedIn": false}'|})
+    test "each Claude account is asked once with its directory, and a signed-out one names its sign-in",
+         %{tmp_dir: dir} do
+      answer = ~S"""
+      echo "dir=${CLAUDE_CONFIG_DIR-unset}" >> "$STUB_LOG"
+      case "$CLAUDE_CONFIG_DIR" in
+        */claude/dev2) echo '{"loggedIn": false}' ;;
+        *) echo '{"loggedIn": true}' ;;
+      esac
+      """
+
+      root = setup_host(dir, answers: %{{"dev1", "claude"} => answer})
+      fresh = Path.join(dir, "homes/dev1/.config/lagrange/claude/dev2")
 
       {out, result} = probe(dir, root, [])
 
-      assert out =~ ~r/^fail dev1:agent-cli /m, out
-      assert out =~ "next: sudo -u dev1 -i claude auth login", out
+      assert out =~ ~r/^ok dev1:agent-cli:dev1 /m, out
+      assert out =~ ~r/^fail dev1:agent-cli:dev2 /m, out
+      assert out =~ "next: sudo -u dev1 -i env CLAUDE_CONFIG_DIR=#{fresh} claude /login", out
       assert {:error, _} = result
 
-      claude = Enum.filter(calls(dir), &(&1 =~ " claude "))
-
-      assert Enum.uniq(claude) == ["dev1 claude auth status --json"]
+      assert Enum.filter(calls(dir), &(&1 =~ ~r/^(dev1 claude |dir=)/)) == [
+               "dev1 claude auth status --json",
+               "dir=unset",
+               "dev1 claude auth status --json",
+               "dir=#{fresh}"
+             ]
     end
   end
 

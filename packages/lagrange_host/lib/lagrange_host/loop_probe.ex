@@ -1,14 +1,14 @@
 defmodule LagrangeHost.LoopProbe do
   @moduledoc """
-  `mix host.probe --loop` (`deployment/FR-251`): what a loop run would miss on each account,
-  read over SSH as that account and changing nothing.
+  `mix host.probe --loop` (`deployment/FR-251`): what a loop run would miss, read over SSH
+  as the loop owner and changing nothing.
 
   One script, `priv/bin/probe-loop.sh`, is sent through `LagrangeHost.Remote` with
-  `sudo -n /usr/local/bin/lagrange-as ACCOUNT sh -c SCRIPT` for each account, which sets the account's `HOME` and the pinned toolchain without a login shell to re-expand the arguments. It prints `ok|warn|fail ACCOUNT:ITEM DETAIL` rows,
+  `sudo -n /usr/local/bin/lagrange-as ACCOUNT sh -c SCRIPT` as the owner, which sets the owner's `HOME` and the pinned toolchain without a login shell to re-expand the arguments. It prints `ok|warn|fail ACCOUNT:ITEM DETAIL` rows,
   which this module turns into `LagrangeHost.Report` items. What the script compares with
   comes from the declaration: the `[tools]` pins of the repository's `mise.toml`, the floor of
   `fs.inotify.max_user_watches` the `confinement` role sets (the inventory's
-  `lagrange_sysctls` over the role's default), the mirrors, and the account's repositories.
+  `lagrange_sysctls` over the role's default), the mirrors, the repositories and the Claude accounts.
   """
   @moduledoc tier: :internal
 
@@ -31,8 +31,8 @@ defmodule LagrangeHost.LoopProbe do
   }
 
   @doc """
-  The items for the accounts of the loop host, one `ACCOUNT:ITEM` row each. `opts` take
-  `:host` and `:account`; `deps` go to `LagrangeHost.Remote.read/5`.
+  The items for the loop owner, one `OWNER:ITEM` row each. `opts` take `:host`; `deps` go
+  to `LagrangeHost.Remote.read/5`.
   """
   @spec items(LagrangeHost.config(), Path.t(), keyword(), keyword()) :: [Report.item()]
   def items(config, root, opts, deps) do
@@ -40,12 +40,7 @@ defmodule LagrangeHost.LoopProbe do
 
     with {:ok, rows} <- Inventory.loop_rows(config, root),
          {:ok, pins} <- LoopPins.read(root) do
-      accounts = accounts([rows.owner], opts[:account])
-      specs = specs(config, root, rows, pins)
-
-      Enum.flat_map(accounts, fn account ->
-        probe(config, root, opts[:host], host, account, specs, deps)
-      end)
+      probe(config, root, opts[:host], host, rows.owner, specs(config, root, rows, pins), deps)
     else
       {:error, message} -> Mix.raise("host.probe: #{message}")
     end
@@ -55,15 +50,6 @@ defmodule LagrangeHost.LoopProbe do
     case Inventory.resolve(config, root, name) do
       {:ok, host} -> host
       {:error, message} -> Mix.raise("host.probe: #{message}")
-    end
-  end
-
-  defp accounts(rows, nil), do: rows
-
-  defp accounts(rows, name) do
-    case Enum.filter(rows, &(&1["name"] == name)) do
-      [] -> Mix.raise("host.probe: no account #{name} in lagrange_loop_owner")
-      found -> found
     end
   end
 
@@ -79,6 +65,7 @@ defmodule LagrangeHost.LoopProbe do
       port: to_string(port),
       mirrors: mirrors,
       repos: Map.new(rows.repos, &{&1["name"], &1}),
+      claude: rows.claude,
       pins: Enum.map(pins, &tool_spec/1)
     }
   end
@@ -126,9 +113,24 @@ defmodule LagrangeHost.LoopProbe do
         "buildx",
         "exe|socat",
         "archive|phx_new",
-        "test-server",
-        "agent"
-      ] ++ List.flatten(repos)
+        "test-server"
+      ] ++ agents(name, specs.claude) ++ List.flatten(repos)
+  end
+
+  # One `agent` spec per Claude account: its directory, empty for the owner's default sign-in.
+  defp agents(owner, []), do: ["agent|#{owner}|"]
+
+  defp agents(owner, claude) do
+    for row <- claude do
+      dir =
+        cond do
+          row["dir"] -> row["dir"]
+          row["name"] == owner -> ""
+          true -> "~/.config/lagrange/claude/#{row["name"]}"
+        end
+
+      "agent|#{row["name"]}|#{dir}"
+    end
   end
 
   @lagrange_as "/usr/local/bin/lagrange-as"
@@ -163,7 +165,7 @@ defmodule LagrangeHost.LoopProbe do
     parsed =
       for line <- String.split(output, "\n"),
           [_, state, item, detail] <- [Regex.run(~r/\A(ok|warn|fail) (\S+) ?(.*)\z/, line)],
-          do: Report.item(state, item, detail, next(state, item, account, host))
+          do: Report.item(state, item, detail, next(state, item, detail, account, host))
 
     cond do
       parsed != [] ->
@@ -175,7 +177,7 @@ defmodule LagrangeHost.LoopProbe do
             "fail",
             "#{account}:probe",
             "the probe printed no row",
-            next("fail", "", account, host)
+            next("fail", "", "", account, host)
           )
         ]
 
@@ -187,17 +189,24 @@ defmodule LagrangeHost.LoopProbe do
             "fail",
             "#{account}:probe",
             "the probe exited #{status}: #{detail}",
-            next("fail", "", account, host)
+            next("fail", "", "", account, host)
           )
         ]
     end
   end
 
-  defp next("fail", item, account, host) do
-    if String.ends_with?(item, ":agent-cli"),
-      do: "sudo -u #{account} -i claude auth login",
+  defp next("fail", item, detail, account, host) do
+    if String.contains?(item, ":agent-cli"),
+      do: "sudo -u #{account} -i #{signin(detail)}claude /login",
       else: "mix host.converge --host #{host}"
   end
 
-  defp next(_state, _item, _account, _host), do: nil
+  defp next(_state, _item, _detail, _account, _host), do: nil
+
+  defp signin(detail) do
+    case Regex.run(~r/ signed out in (\S+)\z/, detail) do
+      [_, dir] -> "env CLAUDE_CONFIG_DIR=#{dir} "
+      nil -> ""
+    end
+  end
 end
