@@ -3080,7 +3080,7 @@ modules, and SHALL report the same violations as a forced recompile.
 
 ### Requirement: `testing/FR-1112` - a push to main runs the process check, then precommit, and reads no prepush record
 
-The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push of any ref. For a push that updates `refs/heads/main` or `refs/heads/master` to a commit, it SHALL then run `mix precommit`, which returns at once on a tree that already passed (`testing/FR-1113`). It SHALL NOT run `mix gatehouse.passed` or `mix prepush`. Its exit status SHALL be that of the first command that fails.
+The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push that updates or deletes any ref under `refs/heads/` or `refs/tags/`, and SHALL run nothing and exit 0 for a push of only other refs. For a push that updates `refs/heads/main` or `refs/heads/master` to a commit, it SHALL then run `mix precommit`, which returns at once on a tree that already passed (`testing/FR-1113`). It SHALL NOT run `mix gatehouse.passed` or `mix prepush`. Its exit status SHALL be that of the first command that fails.
 
 #### Scenario: a push to main runs openspec.check, then precommit {#testing/FR-1112/S1}
 - **GIVEN** a repository whose head has no recorded prepush pass
@@ -3096,6 +3096,11 @@ The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push 
 - **GIVEN** `mix openspec.check` passes
 - **WHEN** the hook receives a push to another branch, or a deletion of `main`, or a push to `main` while `mix precommit` exits 1
 - **THEN** the first two run no `mix precommit` and exit 0, and the third exits 1
+
+#### Scenario: a push of only claim refs runs no check {#testing/FR-1112/S4}
+- **GIVEN** `mix openspec.check` would exit 1
+- **WHEN** the hook receives a push of only `refs/ids/testing/FR-1` or `refs/claims/x`
+- **THEN** no `mix` command runs and the hook exits 0, while a push of a tag in the same repository runs `mix openspec.check`
 
 ### Requirement: `testing/FR-1119` - precommit runs the whole-tree guards a diff can break
 
