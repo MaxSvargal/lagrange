@@ -50,6 +50,7 @@ defmodule Ops.Gates do
     "described_actions" => :reads,
     "migrations.check" => :reads,
     "check_comments" => :reads,
+    "image_packages" => :reads,
     "dead_paths" => :reads,
     "openspec.check" => :reads,
     "sobelow" => :reads,
@@ -664,6 +665,19 @@ defmodule Ops.Gates do
         ],
         run: task("lagrange_gen.check_comments"),
         fix: {:edit, "each file:line above: rewrite the comment as a rule for the application"}
+      ),
+      step(
+        "image_packages",
+        "the Molecule image's packages.list is the union of the roles' package lists (`testing/FR-1090`)",
+        command: "host.image_packages --check",
+        paths: [
+          "packages/*/priv/ansible/roles/*/defaults/main.yml",
+          "packages/lagrange_host/priv/molecule/**",
+          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex"
+        ],
+        needs: [@compile_step],
+        run: task("host.image_packages", ["--check"]),
+        fix: {:run, "mix host.image_packages"}
       ),
       Gatehouse.Steps.step(:ash_codegen)
     ]

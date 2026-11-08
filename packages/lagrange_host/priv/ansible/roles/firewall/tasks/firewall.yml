@@ -1,6 +1,6 @@
 - name: Install nftables
   ansible.builtin.apt:
-    name: nftables
+    name: "{{ lagrange_firewall_packages }}"
     state: present
 
 - name: The ruleset in the repository

@@ -1,6 +1,6 @@
 - name: Install ffmpeg
   ansible.builtin.apt:
-    name: ffmpeg
+    name: "{{ lagrange_media_programs_packages }}"
     state: present
   when: not lagrange_host_tenant | bool
 

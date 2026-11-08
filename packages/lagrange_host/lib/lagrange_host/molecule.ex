@@ -2,15 +2,15 @@ defmodule LagrangeHost.Molecule do
   @moduledoc """
   Runs a Molecule scenario against a systemd container, as `host.rehearse SCENARIO`
   (`deployment/FR-079`). The scenario is the product's `ops/ansible/molecule/NAME`, this
-  package's, or that of another package keeping roles (`deployment/FR-095`); the image is
-  built from the package's `Dockerfile.molecule` when missing.
+  package's, or that of another package keeping roles (`deployment/FR-095`). A scenario marked
+  `smoke: true` in its `molecule.yml` starts from the bare image, every other one from the image
+  with the roles' packages baked in (`LagrangeHost.Molecule.Image`, `testing/FR-1090`).
   """
 
-  @image "lagrange-molecule-host"
   @user "lima"
   @heavy_run Gatehouse.HeavyRun
 
-  alias LagrangeHost.Molecule.Reach
+  alias LagrangeHost.Molecule.{Image, Reach}
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
@@ -186,7 +186,8 @@ defmodule LagrangeHost.Molecule do
 
   @doc """
   Runs `name` and returns `:ok` or `{:error, step, output}`. `opts`: `:runner` (default
-  `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks).
+  `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks),
+  `:image_dir` (default: `LagrangeHost.Molecule.Image.dir/0`).
   Each run has a container of its own and removes only that one (`deployment/FR-098/S4`).
   A real run waits its turn on the machine, where Gatehouse is loaded (`testing/FR-935`).
   """
@@ -216,8 +217,9 @@ defmodule LagrangeHost.Molecule do
 
     try do
       with :ok <- step(runner, "key", "ssh-keygen", keygen(key), key, state),
-           :ok <- image(runner, key),
-           :ok <- step(runner, "container", "docker", container(container, opts[:port]), [], []),
+           {:ok, image} <- image(runner, opts, key, Path.join([project, "molecule", name])),
+           :ok <-
+             step(runner, "container", "docker", container(container, opts[:port], image), [], []),
            {:ok, port} <- port(runner, container, opts[:port]),
            :ok <- wait(runner, key, port),
            :ok <- collections(runner, config, root, project),
@@ -261,22 +263,16 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  defp image(runner, key) do
-    case runner.("docker", ["image", "inspect", @image], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
+  defp image(runner, opts, key, scenario) do
+    stage = if smoke?(scenario), do: :bare, else: :pkgs
+    Image.ensure(runner, Keyword.get_lazy(opts, :image_dir, &Image.dir/0), key, stage)
+  end
 
-      _ ->
-        dockerfile = Path.join(LagrangeHost.priv(), "molecule/Dockerfile.molecule")
-        pub = File.read!(key <> ".pub") |> String.trim()
-
-        args = ["build", "-f", dockerfile, "--build-arg", "PUBKEY=" <> pub, "-t", @image, "."]
-
-        case runner.("docker", args, cd: Path.dirname(dockerfile), stderr_to_stdout: true) do
-          {_, 0} -> :ok
-          {out, _} -> {:error, "image", out}
-        end
-    end
+  defp smoke?(scenario) do
+    match?(
+      {:ok, %{"smoke" => true}},
+      YamlElixir.read_from_file(Path.join(scenario, "molecule.yml"))
+    )
   end
 
   defp port(_runner, _container, port) when is_integer(port), do: {:ok, port}
@@ -294,7 +290,7 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  defp container(name, port) do
+  defp container(name, port, image) do
     [
       "run",
       "-d",
@@ -312,7 +308,7 @@ defmodule LagrangeHost.Molecule do
       "/run/lock",
       "-p",
       "127.0.0.1:#{port}:22",
-      @image
+      image
     ]
   end
 

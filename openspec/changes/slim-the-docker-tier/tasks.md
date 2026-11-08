@@ -24,7 +24,14 @@ Needs `spend-fewer-heavy-runs` task 2.3 (`role_render`) and task 3.1 (`reaches/3
 
 ## 4. The baked image (`testing/FR-1090`)
 
-- [ ] 4.1 Write `testing/FR-1090/S1` to `S4` first over a fake `docker`, then add the second stage to `Dockerfile.molecule`, `priv/molecule/packages.list` and its generator, the digest tag in `image/2`, and the drift gate. Done when `packages/lagrange_host/test/molecule_image_test.exs` grades S1 to S4 green and `mix precommit` passes the drift gate. Oracle: a tag that omits `packages.list` from the digest passes S1 and fails S2.
+- [x] 4.1 Write `testing/FR-1090/S1` to `S4` first over a fake `docker`, then add the second stage to `Dockerfile.molecule`, `priv/molecule/packages.list` and its generator, the digest tag in `image/2`, and the drift gate. Done when `packages/lagrange_host/test/molecule_image_test.exs` grades S1 to S4 green and `mix precommit` passes the drift gate. Oracle: a tag that omits `packages.list` from the digest passes S1 and fails S2. Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/molecule_image_test.exs test/molecule_turn_test.exs` passes 10 tests; `mix precommit` reports `image_packages ok`.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/molecule/image.ex -- `tag/3` hashed `""` in place of `packages.list`
+  Caught-by: packages/lagrange_host/test/molecule_image_test.exs -- "a changed package list builds a new tag once"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/molecule.ex -- the stage became `:pkgs` for every scenario
+  Caught-by: packages/lagrange_host/test/molecule_image_test.exs -- "a smoke scenario uses the bare image and the other the baked one"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/molecule/image.ex -- `drift/2` matched `{_, []}` as clean
+  Caught-by: packages/lagrange_host/test/molecule_image_test.exs -- "the Dockerfile list drifts from the roles"
+  Decision: each role declares only its Ubuntu archive packages as `lagrange_<role>_packages`; third-party, pinned and backups packages stay out of the list. `loop_host` declares none (another lane owns it). Until task 3.5 marks smoke scenarios, every scenario starts on the baked image.
 - [ ] 4.2 Run the `cohost` smoke scenario on the bare image and one non-smoke scenario on the baked image, once each, and record the apt time of both in design.md Decision 2 as `MEASURED <date>`. Done when design.md holds both times and the converge log of the baked run shows its package tasks as `ok`. Needs a heavy run, with the orchestrator's go-ahead.
 
 ## 5. The heavy tier budget (`testing/FR-1093`)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeHost.Molecule.run/4` starts a scenario whose `molecule.yml` says `smoke: true` on the bare image and every other on the baked one, whose `pkgs` stage installs `priv/molecule/packages.list`. Each tag is `lagrange-molecule-host:<stage>-<digest>` of the Dockerfile, the list and the key, so a changed input builds once. A role declares what it installs from the Ubuntu archive as `lagrange_<role>_packages`; `mix host.image_packages` writes the list and `--check` fails on drift (`testing/FR-1090`).
 - `LagrangeHost.LocalPlay.cmd/2` is how a test runs Ansible on the machine that runs the suite: it refuses `become` and a working directory that is not scratch.
 - The `base` role installs `inotify-tools`, so a file watcher on the host finds `inotifywait` instead of logging an error each time it starts (`deployment/FR-033`).
 - `mix host.rehearse FIXTURE` takes the machine's heavy-run turn when Gatehouse is loaded, so a release build waits for a prepush and a prepush names the rehearsal it waits for (`testing/FR-1008`).

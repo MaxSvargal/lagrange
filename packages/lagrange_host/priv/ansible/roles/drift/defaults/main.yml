@@ -17,3 +17,6 @@ lagrange_drift_delay: 1h
 lagrange_drift_escrow_file: ops/secrets/platform.sops.yaml
 lagrange_drift_ansible_core: "{{ lookup('ansible.builtin.ini', 'ANSIBLE_CORE type=properties file=' ~ lagrange_repo_root ~ '/ops/ansible/tools.pin') }}"
 lagrange_drift_collections: "/opt/{{ lagrange_product }}/ansible-collections"
+
+# What the role installs from the Ubuntu archive; the Molecule image bakes the union (testing/FR-1090).
+lagrange_drift_packages: [pipx]

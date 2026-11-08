@@ -1,6 +1,6 @@
 - name: The installer for the pinned playbook runner
   ansible.builtin.apt:
-    name: pipx
+    name: "{{ lagrange_drift_packages }}"
     state: present
   when: not lagrange_host_tenant | bool
 
