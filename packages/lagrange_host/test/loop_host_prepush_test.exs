@@ -680,6 +680,75 @@ esac
     end
   end
 
+  describe "deployment/FR-262/S5" do
+    @describetag scenario: "deployment/FR-262/S5"
+
+    @seat_helper ~S"""
+    #!/bin/sh
+    if [ "$1" = main ]; then
+      echo "$2" >> "$STUB_STARTS"
+      if [ -n "$STUB_REFUSAL" ] && [ ! -e "$STUB_FREED" ]; then
+        echo "$STUB_REFUSAL"
+        exit 2
+      fi
+      exit 0
+    fi
+    echo "$2" >> "$STUB_WAITS"
+    touch "$STUB_FREED"
+    exit 0
+    """
+
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      sha = git(~w(rev-parse develop), cd: mirror)
+      git(~w(update-ref refs/heads/main #{sha}), cd: mirror)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
+      File.chmod!(Path.join(bin, "flock"), 0o755)
+      helper = Path.join(bin, "helper")
+      File.write!(helper, @seat_helper)
+      File.chmod!(helper, 0o755)
+      %{mirror: mirror, helper: helper, sha: sha}
+    end
+
+    defp seat_run(dir, mirror, helper, sha, refusal) do
+      System.cmd(
+        Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-green"),
+        [mirror, sha, helper],
+        stderr_to_stdout: true,
+        env: [
+          {"STUB_STARTS", Path.join(dir, "starts")},
+          {"STUB_WAITS", Path.join(dir, "waits")},
+          {"STUB_FREED", Path.join(dir, "freed")},
+          {"STUB_REFUSAL", refusal},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ]
+      )
+    end
+
+    test "a start refused for busy seats waits for the running proof and starts again",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, sha: sha} do
+      busy =
+        "lagrange-prepush: all 1 seats of loop are busy: lagrange-prepush-0a1b2c3d still " <>
+          "running; wait for one with 'lagrange-prepush --wait SHORTSHA' or stop one"
+
+      assert {_, 0} = seat_run(dir, mirror, helper, sha, busy)
+      assert File.read!(Path.join(dir, "waits")) =~ "0a1b2c3d\n"
+      assert length(String.split(File.read!(Path.join(dir, "starts")), "\n", trim: true)) == 2
+      assert green(mirror) == sha
+      refute File.exists?(marker(mirror))
+    end
+
+    test "a start refused for another reason still writes the marker",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, sha: sha} do
+      assert {_, 1} = seat_run(dir, mirror, helper, sha, "lagrange-prepush: no clone at /x")
+      refute File.exists?(Path.join(dir, "waits"))
+      assert File.read!(marker(mirror)) =~ "#{sha}\tstart refused: lagrange-prepush: no clone"
+      assert green(mirror) == nil
+    end
+  end
+
   describe "deployment/FR-262" do
     @describetag scenario: "deployment/FR-262"
     setup :ready

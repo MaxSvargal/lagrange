@@ -8,6 +8,8 @@
 # writes MIRROR/lagrange-green-request. A pass moves refs/heads/green
 # to SHA when green is absent or an ancestor of SHA; a failure, a refused start or a green that
 # is not an ancestor writes SHA and the reason or log path to MIRROR/lagrange-green-failed.
+# A start refused because every seat is busy waits for a running proof and starts again from the
+# mirror's current main tip; any other refusal fails at once.
 # Runs are serialised on MIRROR/lagrange-green.lock; the holder proves the mirror's current main
 # tip, not SHA, and skips when green already equals or descends from it.
 set -uo pipefail
@@ -25,16 +27,25 @@ fail() {
 exec 9>"$mirror/lagrange-green.lock"
 flock 9
 
-tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
-[ -z "$tip" ] || sha="$tip"
-short="${sha:0:8}"
+attempts=0
+while :; do
+  tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
+  [ -z "$tip" ] || sha="$tip"
+  short="${sha:0:8}"
 
-current="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
-if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
-  exit 0
-fi
+  current="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
+  if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
+    exit 0
+  fi
 
-started="$("$helper" main "$sha" 2>&1)" || fail "start refused: $(printf '%s' "$started" | tr '\n\t' '  ')"
+  started="$("$helper" main "$sha" 2>&1)" && break
+  running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
+  attempts=$((attempts + 1))
+  if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
+    fail "start refused: $(printf '%s' "$started" | tr '\n\t' '  ')"
+  fi
+  "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+done
 
 out="$("$helper" --wait "$short" 2>&1)"
 code=$?
