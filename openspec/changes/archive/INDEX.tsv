@@ -129,6 +129,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-09	format-an-edited-file-in-the-plugin	process	verification	verification/FR-1161				The global `elixir` Claude plugin formatted a file after each edit, and ran `mix precommit` before each commit, which duplicated our own gate.
 2026-11-09	hold-starts-to-prioritized-changes	process	coding-loop	coding-loop/FR-233				The owner's hardening pause (2026-11-07) lets loops take only chosen hardening changes.
 2026-11-09	hold-two-prepush-runs-on-a-loop-host	process	deployment	deployment/FR-259,deployment/FR-261				On 2026-11-08 the owner decided the loop host gets two heavy seats.
+2026-11-09	index-flow-settings-by-tenant-and-id	platform	engine	engine/FR-604				A product's tenant purge reads `engine_flow_settings` by `[tenant_id, id]`.
 2026-11-09	install-the-checkouts-plugins-for-a-loop-account	platform	deployment	deployment/FR-255				On the dev server `mix lagrange.loop run` refused: no skill `lagrange-lane-protocol` under `.claude/skills/` or in a plugin the project settings enable.
 2026-11-09	let-light-gate-runs-pass-a-heavy-run	process	deployment,testing	deployment/FR-257	testing/FR-935			On 2026-11-08 the owner decided that a light run, a lane's `mix precommit`, must never wait on a heavy run, and that a loop host may hold two heavy runs at once.
 2026-11-09	mark-a-subagents-commands-as-the-agent-actor	process	verification	verification/FR-1162,verification/FR-1163				`Gatehouse.OpenSpec.Status.approval_findings/3` reports only for the actor `:agent`, read from `GATEHOUSE_ACTOR`.
