@@ -1,16 +1,19 @@
 defmodule Gatehouse.HeavyRun do
   @moduledoc """
-  One heavy run at a time on this machine (`testing/FR-935`): a full suite, a
-  push gate, a Molecule scenario or an image build. The lock is a listening
-  loopback port, so the kernel frees it when its holder dies, and no sleeper
-  can keep it past the work. A record beside the port says who holds it, for a
-  waiter to print; the port alone decides.
+  Heavy runs on this machine take turns (`testing/FR-935`): a full suite, a
+  push gate, a Molecule scenario or an image build. A run holds one seat, a
+  listening loopback port, so the kernel frees it when its holder dies, and no
+  sleeper can keep it past the work. There is one seat unless
+  `GATEHOUSE_HEAVY_RUNS` names more; the extra seats are the ports below the
+  first, two apart. A record beside the port says who holds it, for a waiter
+  to print; the port alone decides. A light run, such as a lane's
+  `mix precommit`, takes no seat and waits on none.
 
-  `hold/2` is a whole run, `turn/2` one scenario or image build, `yield/1` a
-  light run's door and `slot/2` a test lane's seat (`testing/FR-901`).
-  `GATEHOUSE_HEAVY_PORT` moves the ports and the slots after them, for a
-  test. Holding the port, a run first refuses below the Docker VM's free-disk
-  floor (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`).
+  `hold/2` is a whole run, `turn/2` one scenario or image build and `slot/2` a
+  test lane's seat (`testing/FR-901`). `GATEHOUSE_HEAVY_PORT` moves the first
+  seat and the slots after it, for a test. Holding a seat, a run first refuses
+  below the Docker VM's free-disk floor (`Gatehouse.HeavyRun.DockerDisk`,
+  `testing/FR-945`).
   """
 
   alias Gatehouse.HeavyRun.DockerDisk
@@ -18,7 +21,7 @@ defmodule Gatehouse.HeavyRun do
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
   @inside_env "GATEHOUSE_HEAVY_RUN"
-  @yield_env "GATEHOUSE_HEAVY_YIELD"
+  @runs_env "GATEHOUSE_HEAVY_RUNS"
   @slots_env "GATEHOUSE_MACHINE_SLOTS"
   @seat_env "GATEHOUSE_MACHINE_SLOT"
   @slot_retry_ms 200
@@ -32,10 +35,10 @@ defmodule Gatehouse.HeavyRun do
   @doc false
   @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
   def hold(label, fun, opts \\ []) do
-    if inside?() do
+    if inside() do
       fun.()
     else
-      locked(port(), label, opts, fn token ->
+      locked(seats(), label, opts, fn token ->
         DockerDisk.check!()
         System.put_env(@inside_env, token)
 
@@ -49,58 +52,19 @@ defmodule Gatehouse.HeavyRun do
   end
 
   @doc """
-  Runs `fun` once no other scenario of this run, or else no other heavy run,
-  is inside: inside a run it takes turns with the run's other scenarios on a
-  second port, and alone it takes the machine's port.
+  Runs `fun` once no other scenario of this run, or else no other heavy run
+  beyond the machine's seats, is inside: inside a run it takes turns with the
+  run's other scenarios on the port after its seat, and alone it takes a seat.
   """
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
-    if inside?() do
-      locked(port() + 1, label, [], fn _token -> fun.() end)
+    if seat = inside() do
+      locked([seat + 1], label, [], fn _token -> fun.() end)
     else
-      locked(port(), label, [], fn _token ->
+      locked(seats(), label, [], fn _token ->
         DockerDisk.check!()
         fun.()
       end)
-    end
-  end
-
-  @doc """
-  Returns once no heavy run holds the machine's port, printing the holder
-  once a minute while it waits, and takes nothing (`testing/FR-935`), so two
-  light runs never wait on each other. Inside a heavy run, or with
-  `GATEHOUSE_HEAVY_YIELD=0`, it returns at once.
-  """
-  @spec yield(String.t()) :: :ok
-  def yield(label) do
-    if System.get_env(@yield_env) == "0" or inside?(),
-      do: :ok,
-      else: wait_free(port(), label, nil)
-  end
-
-  defp wait_free(port, label, noted) do
-    if held?(port) do
-      noted = note(port, label, noted, "light run")
-      Process.sleep(@retry_ms)
-      wait_free(port, label, noted)
-    else
-      :ok
-    end
-  end
-
-  # A connect, not a listen: probing by listening would take the port for a
-  # moment from a heavy run asking for it. A full backlog times out, held.
-  defp held?(port) do
-    case :gen_tcp.connect({127, 0, 0, 1}, port, [active: false], 1_000) do
-      {:ok, socket} ->
-        :gen_tcp.close(socket)
-        true
-
-      {:error, :timeout} ->
-        true
-
-      {:error, _refused} ->
-        false
     end
   end
 
@@ -165,10 +129,10 @@ defmodule Gatehouse.HeavyRun do
   end
 
   # `clock:` and `sleep:` are the seams a test moves time through.
-  defp locked(port, label, opts, fun) do
+  defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     started = clock.()
-    socket = take(port, label, nil, Keyword.get(opts, :sleep, &Process.sleep/1))
+    {socket, port} = take(ports, label, nil, Keyword.get(opts, :sleep, &Process.sleep/1))
     waited(opts[:root], label, clock.() - started)
     token = write_record(port, label)
 
@@ -180,15 +144,25 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp take(port, label, noted, sleep) do
+  defp take(ports, label, noted, sleep) do
+    case Enum.find_value(ports, &seize/1) do
+      nil ->
+        noted = note(hd(ports), label, noted)
+        sleep.(@retry_ms)
+        take(ports, label, noted, sleep)
+
+      taken ->
+        taken
+    end
+  end
+
+  defp seize(port) do
     case listen(port) do
       {:ok, socket} ->
-        socket
+        {socket, port}
 
       {:error, :eaddrinuse} ->
-        noted = note(port, label, noted)
-        sleep.(@retry_ms)
-        take(port, label, noted, sleep)
+        nil
 
       {:error, reason} ->
         raise "cannot take the heavy run lock on port #{port}: #{:inet.format_error(reason)}"
@@ -208,7 +182,7 @@ defmodule Gatehouse.HeavyRun do
 
   defp listen(port), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false, backlog: 1)
 
-  defp note(port, label, noted, kind \\ "heavy run") do
+  defp note(port, label, noted) do
     now = System.monotonic_time(:millisecond)
     holder = holder(port)
 
@@ -217,7 +191,7 @@ defmodule Gatehouse.HeavyRun do
         noted
 
       _ ->
-        IO.puts(:stderr, "#{kind}: #{label} is waiting for #{holder}")
+        IO.puts(:stderr, "heavy run: #{label} is waiting for #{holder}")
         {holder, now}
     end
   end
@@ -233,10 +207,12 @@ defmodule Gatehouse.HeavyRun do
 
   defp alive?(pid), do: match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
 
-  defp inside? do
+  defp inside, do: Enum.find(seats(), &inside?/1)
+
+  defp inside?(seat) do
     with token when is_binary(token) <- System.get_env(@inside_env),
-         %{"token" => ^token} <- read_record(port()),
-         {:error, :eaddrinuse} <- listen(port()) do
+         %{"token" => ^token} <- read_record(seat),
+         {:error, :eaddrinuse} <- listen(seat) do
       true
     else
       {:ok, socket} ->
@@ -245,6 +221,15 @@ defmodule Gatehouse.HeavyRun do
 
       _ ->
         false
+    end
+  end
+
+  defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
+
+  defp runs do
+    case Integer.parse(System.get_env(@runs_env, "")) do
+      {count, ""} when count > 0 -> count
+      _ -> 1
     end
   end
 

@@ -10,13 +10,16 @@ run hangs, or before recording a speed. The run table is in
 iterating run the failing tests, then `mix test.affected`, then the cheap
 gates. [`mix prepush`](gates.md#push) runs the full suite.
 
-**A machine runs one heavy run at a time** (`testing/FR-935`). `mix
-test.lanes`, `mix test.lanes --full`, `mix prepush`, a Molecule scenario and an
-image-building test hold loopback port 47047; a second waits and prints who
-holds it. A dead holder frees it, so nobody kills anything. Run other heavy
-work under `mix gatehouse.heavy -- COMMAND`, never a process that only sleeps
-on the port. Container tests stay out of a plain `mix test` and `mix
-test.affected` (`testing/FR-936`). (check: ops/test/tier_lanes_test.exs)
+**A machine runs `GATEHOUSE_HEAVY_RUNS` heavy runs at a time, one unless set**
+(`testing/FR-935`; a loop host sets 2). `mix test.lanes`, `mix test.lanes
+--full`, `mix prepush`, a Molecule scenario and an image-building test hold a
+seat, a loopback port from 47047 down in steps of two; one beyond the count
+waits and prints who holds the first. A light run, `mix test` or `mix
+precommit`, takes no seat and waits on none. A dead holder frees its seat, so
+nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
+COMMAND`, never a process that only sleeps on the port. Container tests stay
+out of a plain `mix test` and `mix test.affected` (`testing/FR-936`).
+(check: ops/test/tier_lanes_test.exs)
 
 ## What reruns
 

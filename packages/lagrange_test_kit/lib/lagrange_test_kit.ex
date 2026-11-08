@@ -210,8 +210,6 @@ defmodule LagrangeTestKit do
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
     env = System.get_env()
-    # testing/FR-935: a light run starts nothing, the database included, while a heavy run is in.
-    if Code.ensure_loaded?(Gatehouse.HeavyRun), do: Gatehouse.HeavyRun.yield("mix test")
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
