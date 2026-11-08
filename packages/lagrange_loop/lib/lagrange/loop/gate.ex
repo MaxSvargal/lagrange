@@ -83,7 +83,7 @@ defmodule Lagrange.Loop.Gate do
         }
       end
 
-    environment = environment(steps, out, status)
+    environment = environment(steps, status)
 
     findings =
       if findings == [] and status != 0 and environment == nil,
@@ -110,13 +110,11 @@ defmodule Lagrange.Loop.Gate do
   @kinds %{"disk" => :disk, "read-only" => :read_only, "docker" => :docker}
   @tempfail 75
 
-  defp environment(steps, out, status) do
+  defp environment(steps, status) do
     named = Enum.find_value(steps, &(&1["status"] == "environment" && &1["kind"]))
-    line = Regex.run(~r/^environment: (disk|read-only|docker)\b/m, out)
 
     cond do
       named -> Map.get(@kinds, named, :unknown)
-      line -> Map.fetch!(@kinds, Enum.at(line, 1))
       status == @tempfail -> :unknown
       true -> nil
     end

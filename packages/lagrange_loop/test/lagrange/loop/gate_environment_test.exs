@@ -26,15 +26,20 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
 
     assert %{environment: :disk, findings: [], passed: false, failing: []} = Gate.parse(out, 75)
 
-    refusal = "environment: read-only, the volume is read-only\n"
-    assert %{environment: :read_only, findings: []} = Gate.parse(refusal, 75)
-
     assert %{environment: :unknown, findings: []} = Gate.parse("", 75)
   end
 
   @tag scenario: "testing/FR-1059/S6"
   test "a plain failure still reaches the coder as a finding" do
     assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse("boom\n", 1)
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "a printed environment line is not a machine failure" do
+    printed = "environment: docker, the daemon is down\n"
+
+    assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse(printed, 1)
+    assert %{environment: :unknown} = Gate.parse(printed, 75)
   end
 
   @tag scenario: "testing/FR-1059/S6"

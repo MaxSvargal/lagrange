@@ -43,4 +43,48 @@ defmodule Ops.Gates.GuardTest do
     assert Ops.Gates.Guard.stop(guard) == []
     assert Ops.Gates.classes()["layers"] == :alone
   end
+
+  @tag scenario: "testing/FR-1117/S2"
+  test "FR-1117 S2 an alone step ending between the sampler's reads is not reported" do
+    home = File.cwd!()
+    other = Path.join(Path.expand("../../..", __DIR__), "packages/gatehouse")
+    guard = Ops.Gates.Guard.start()
+
+    for _ <- 1..20_000 do
+      Ops.Gates.Guard.alone(fn ->
+        File.cd!(other)
+        File.cd!(home)
+        File.cd!(other)
+        File.cd!(home)
+      end)
+    end
+
+    assert Ops.Gates.Guard.stop(guard) == []
+  end
+
+  @tag scenario: "testing/FR-1117/S2"
+  test "FR-1117 S2 parallel alone steps share the one counter created at start" do
+    guard = Ops.Gates.Guard.start()
+    counter = :persistent_term.get({Ops.Gates.Guard, :alone})
+
+    1..50
+    |> Task.async_stream(fn _ -> Ops.Gates.Guard.alone(fn -> pause(1) end) end)
+    |> Stream.run()
+
+    assert :persistent_term.get({Ops.Gates.Guard, :alone}) == counter
+    assert :counters.get(counter, 1) == 0
+    assert Ops.Gates.Guard.stop(guard) == []
+  end
+
+  @tag scenario: "testing/FR-1117/S2"
+  test "an alone step run by itself, with no gate guarding it, runs" do
+    counter = :persistent_term.get({Ops.Gates.Guard, :alone}, nil)
+    :persistent_term.erase({Ops.Gates.Guard, :alone})
+
+    try do
+      assert Ops.Gates.Guard.alone(fn -> :ran end) == :ran
+    after
+      if counter, do: :persistent_term.put({Ops.Gates.Guard, :alone}, counter)
+    end
+  end
 end
