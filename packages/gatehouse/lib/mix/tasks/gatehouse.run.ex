@@ -13,7 +13,8 @@ defmodule Mix.Tasks.Gatehouse.Run do
   `--base REF` is the ref the diff checks compare against, over `base:` in
   `.gatehouse.exs` (`verification/FR-1005`). Each `--json` line holds the
   step's `name`, its `status`, its `findings` (`file`, `line`, `message`,
-  read from the step's message) and the step's `fix`.
+  read from the step's message) and the step's `fix`. A step that ended `environment` adds its `kind` (`disk`,
+  `read-only` or `docker`), and the run exits 75 (`testing/FR-1059`).
 
   It prints a summary and raises naming each failed or skipped step.
   """
@@ -42,16 +43,18 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  defp print(%Gatehouse.Result{step: step, status: status, message: message}) do
-    Mix.shell().info(
-      JSON.encode!(%{
-        name: step.name,
-        status: Atom.to_string(status),
-        findings: findings(message),
-        fix: Gatehouse.Gates.fix_text(step.fix)
-      })
-    )
+  defp print(%Gatehouse.Result{step: step, status: status, message: message, kind: kind}) do
+    row = %{
+      name: step.name,
+      status: Atom.to_string(status),
+      findings: findings(message),
+      fix: Gatehouse.Gates.fix_text(step.fix)
+    }
+
+    Mix.shell().info(JSON.encode!(if kind, do: Map.put(row, :kind, kind_name(kind)), else: row))
   end
+
+  defp kind_name(kind), do: Gatehouse.Environment.label(kind)
 
   defp findings(message) when message in [nil, ""], do: []
 

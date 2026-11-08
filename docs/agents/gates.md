@@ -82,6 +82,16 @@ from them; `mix gates.check` fails on a step with no fix.
   (`testing/FR-1111`)
   (check: packages/gatehouse/test/gatehouse/pass_import_test.exs).
 
+### Environment
+
+- **A step the machine failed ends `environment`, not `failed`**: a full
+  disk, a read-only file system or Docker down, shown by a signature in the
+  step's message and confirmed by a probe. The run exits 75, keeps no
+  verdict, catch or memory row for it, and a `prepush` below its disk floor
+  starts no step (`GATEHOUSE_DISK_FLOOR`, MB). `mix gatehouse.disk` asks the
+  floor's question; `mix gatehouse.lanes.prune` frees space.
+  (check: packages/gatehouse/test/gatehouse/environment_test.exs)
+
 ### Lanes
 
 - **The suites run side by side** (`Ops.Lanes`), each lane its

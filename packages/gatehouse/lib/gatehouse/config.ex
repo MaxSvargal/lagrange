@@ -32,6 +32,7 @@ defmodule Gatehouse.Config do
     :ash_codegen,
     :sobelow,
     :heavy_run,
+    :budget,
     :brief,
     :codemap,
     :maintain,
@@ -54,7 +55,8 @@ defmodule Gatehouse.Config do
 
   # The seams a test sets, all in the one `:gatehouse, :overrides` keyword:
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
-  # `:cache_dir` and `:docker_free_bytes`.
+  # `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
+  # (a value or `:unset`), `:heavy_port`, `:docker` and `:git` (executables).
   @doc false
   @spec override(atom()) :: term()
   def override(key), do: Keyword.get(overrides(), key)
