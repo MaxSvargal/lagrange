@@ -1,9 +1,11 @@
 defmodule Lagrange.Product.Upgrade.RunInternalsTest do
   @moduledoc """
   `engine/FR-574`: the upgrader moves a product's references to the runner,
-  the stage worker and admission onto `Flow` and `Port.AgentRuns`, and names
-  each site.
+  the stage worker, admission and the request refusal onto `Flow` and
+  `Port.AgentRuns`, and names each site.
   """
+  # protects: engine/FR-574/S5 - a match on Run.Request.Refused's reason reads the facade
+  # Refused's detail, so the same reason maps to the same status.
   # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
   use ExUnit.Case, async: false
 
@@ -33,6 +35,22 @@ defmodule Lagrange.Product.Upgrade.RunInternalsTest do
     alias Lagrange.Engine.Admission
 
     def release(run), do: Admission.release(run)
+  end
+  """
+
+  @answers """
+  defmodule Test.RunInternals.Answers do
+    alias Lagrange.Engine.Run.Request.Refused
+
+    def reason(%Refused{reason: reason}), do: reason
+    def reason(_other), do: nil
+
+    def status({:gate_not_open, _id, _state}), do: 409
+    def status(_reason), do: 422
+  end
+
+  defimpl String.Chars, for: Lagrange.Engine.Run.Request.Refused do
+    def to_string(%{reason: reason}), do: inspect(reason)
   end
   """
 
@@ -86,5 +104,21 @@ defmodule Lagrange.Product.Upgrade.RunInternalsTest do
     assert content =~ "Admission.release(run)"
     assert [notice] = notices(igniter, "lib/test/release.ex")
     assert notice =~ ~r/\Alib\/test\/release\.ex:4 names Lagrange\.Engine\.Admission/
+  end
+
+  @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/moves-a-request-refusal-match"
+  test "a match on the request refusal reads the facade Refused's detail", _ctx do
+    igniter = upgrade(%{"lib/test/answers.ex" => @answers})
+    content = content(igniter, "lib/test/answers.ex")
+
+    assert content =~
+             "def reason(%Lagrange.Engine.Port.AgentRuns.Refused{detail: reason}), do: reason"
+
+    assert content =~ "defimpl String.Chars, for: Lagrange.Engine.Port.AgentRuns.Refused do"
+    assert content =~ "def to_string(%{detail: reason}), do: inspect(reason)"
+    assert content =~ "def status({:gate_not_open, _id, _state}), do: 409"
+    refute content =~ "Run.Request.Refused"
+    assert [_, _, _, _] = notices = notices(igniter, "lib/test/answers.ex")
+    assert Enum.any?(notices, &(&1 =~ ~r/\Alib\/test\/answers\.ex:4 .*`detail`/))
   end
 end
