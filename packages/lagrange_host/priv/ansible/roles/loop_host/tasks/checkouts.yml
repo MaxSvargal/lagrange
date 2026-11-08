@@ -6,3 +6,10 @@
   loop_control:
     loop_var: lagrange_acct
     label: "{{ lagrange_acct.name }}"
+
+- name: The helper that starts and awaits a prepush run as the account
+  ansible.builtin.copy:
+    src: lagrange-prepush
+    dest: "{{ lagrange_loop_prepush }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
