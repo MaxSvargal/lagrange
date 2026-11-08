@@ -75,15 +75,16 @@ defmodule Lagrange.Loop.Watch do
 
     decision = decide(rows, Map.put(ctx, :live, live))
 
-    {lines, lost} =
-      Enum.split_with(decision.start, fn line ->
-        Enum.all?(line, &(Claims.claim(root, &1, Claims.loop(root)) == :ok))
-      end)
+    {lines, lost} = Enum.split_with(decision.start, &Enum.all?(&1, fn c -> claim(root, c) end))
+    {plans, lost_plans} = Enum.split_with(decision.plan, &claim(root, &1))
 
     decision = %{
       decision
       | start: lines,
-        waiting: decision.waiting ++ for(line <- lost, c <- line, do: {c, "claimed elsewhere"})
+        plan: plans,
+        waiting:
+          decision.waiting ++
+            for(c <- List.flatten(lost) ++ lost_plans, do: {c, "claimed elsewhere"})
     }
 
     started = Enum.map(decision.start, &launch(root, "code", &1, rows, commit, base, opts))
@@ -177,19 +178,26 @@ defmodule Lagrange.Loop.Watch do
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
 
-    plans =
+    {plan_rows, plan_claimed} =
       if ctx.paused,
-        do: [],
+        do: {[], []},
         else:
-          rows
-          |> Enum.filter(&plan?(&1, ctx))
-          |> Enum.reject(&(unprioritized(&1, ctx) || StreamCost.held(&1, ctx)))
-          |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
-          |> Enum.sort_by(&order/1)
-          |> Enum.map(& &1.id)
-          |> then(fn ids ->
-            if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
-          end)
+          rows |> Enum.filter(&plan?(&1, ctx)) |> Enum.split_with(&is_nil(ctx[:claimed][&1.id]))
+
+    waiting =
+      for r <- plan_claimed, !List.keymember?(waiting, r.id, 0), reduce: waiting do
+        acc -> [{r.id, "waiting on the claim held by #{ctx.claimed[r.id]}"} | acc]
+      end
+
+    plans =
+      plan_rows
+      |> Enum.reject(&(unprioritized(&1, ctx) || StreamCost.held(&1, ctx)))
+      |> Enum.filter(&(not backlog or MapSet.member?(ctx.followups, &1.id)))
+      |> Enum.sort_by(&order/1)
+      |> Enum.map(& &1.id)
+      |> then(fn ids ->
+        if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
+      end)
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
   end
@@ -403,6 +411,9 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  defp claim(root, change),
+    do: not match?({:taken, _}, Claims.claim(root, change, Claims.loop(root)))
+
   @doc "The live loops of `root`: `%{loop, changes, locks, kind}`."
   @spec live(Path.t()) :: [map()]
   def live(root) do
@@ -413,7 +424,7 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp claimed(root, live) do
-    running = for l <- live, l.kind == "code", c <- l.changes, into: MapSet.new(), do: c
+    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
 
     for {change, holder} <- Claims.read(root), reduce: %{} do

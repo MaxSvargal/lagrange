@@ -22,6 +22,20 @@ defmodule Lagrange.Loop.ClaimsTest do
   defp claim_ref(remote, change),
     do: git!(Path.dirname(remote), ["--git-dir", remote, "for-each-ref", "refs/claims/#{change}"])
 
+  defp plant!(dir, remote, change, branch, host, root, hours_ago) do
+    time = DateTime.utc_now() |> DateTime.add(-hours_ago * 3600, :second) |> DateTime.to_iso8601()
+    file = Path.join(dir, "blob-#{change}")
+    File.write!(file, Enum.join([branch, host, root, time, "n#{change}"], "\n") <> "\n")
+    sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
+    git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
+  end
+
+  defp claim_text(remote, change),
+    do:
+      git!(Path.dirname(remote), ["--git-dir", remote, "cat-file", "-p", "refs/claims/#{change}"])
+
+  defp host, do: System.cmd("hostname", []) |> elem(0) |> String.trim()
+
   defp mix_loop(dir, args) do
     LagrangeTestKit.Shell.capture()
     File.cd!(dir, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
@@ -83,5 +97,69 @@ defmodule Lagrange.Loop.ClaimsTest do
 
     assert claim_ref(remote, "c") == ""
     assert tick(root).start == [["c"]]
+  end
+
+  @tag scenario: "coding-loop/FR-241/S4"
+  test "a plan run honours a claim and starts once the lane releases it", %{dir: dir} do
+    root = repo!(dir, %{"c" => unplanned("status: approved\n")}, config: "[plan_approval: :auto]")
+    {remote, lane} = shared!(dir, root)
+
+    mix_loop(lane, ["claim", "c"])
+    decision = tick(root)
+
+    assert decision.plan == []
+    refute_received {:started, "plan", _, _}
+    assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
+    assert reason =~ "claim held by lane/c on "
+
+    mix_loop(lane, ["release", "c"])
+
+    assert tick(root).plan == ["c"]
+    assert_received {:started, "plan", ["c"], _}
+    assert claim_text(remote, "c") =~ Claims.loop(root)
+    tick(root)
+    assert claim_text(remote, "c") =~ Claims.loop(root)
+  end
+
+  @tag scenario: "coding-loop/FR-241/S5"
+  test "a claim whose holder is gone is taken, and a forced release drops another's", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => planned(), "d" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/old", host(), lane, 2)
+    plant!(dir, remote, "d", "lane/x", "elsewhere-host", "/elsewhere", 2)
+
+    mix_loop(lane, ["claim", "c"])
+    assert claim_text(remote, "c") =~ "lane/c\n"
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "d"]) end
+    assert error.message =~ "lane/x on elsewhere-host"
+
+    mix_loop(lane, ["release", "--force", "d"])
+    assert_received {:mix_shell, :info, ["dropped " <> _ = said]}
+    assert said =~ "lane/x on elsewhere-host"
+    assert claim_ref(remote, "d") == ""
+  end
+
+  @tag scenario: "coding-loop/FR-241/S6"
+  test "an unanswered remote and a detached HEAD take no claim", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    deaf = Path.join(dir, "deaf")
+    git!(dir, ["clone", "-q", "-o", "server", remote, deaf])
+    git!(deaf, ["checkout", "-q", "-b", "lane/deaf"])
+    git!(deaf, ["remote", "set-url", "server", Path.join(dir, "gone.git")])
+    git!(lane, ["checkout", "-q", "--detach"])
+
+    error = assert_raise Mix.Error, fn -> mix_loop(deaf, ["claim", "c"]) end
+    assert error.message =~ "no claim taken: remote did not answer"
+
+    error = assert_raise Mix.Error, fn -> mix_loop(deaf, ["release", "c"]) end
+    assert error.message =~ "no claim dropped: remote did not answer"
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "c"]) end
+    assert error.message =~ "detached HEAD"
+    assert claim_ref(remote, "c") == ""
   end
 end

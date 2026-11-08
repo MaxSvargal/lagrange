@@ -28,6 +28,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
+      mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -56,6 +57,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @switches [
+    force: :boolean,
     base: :string,
     from: :string,
     model: :string,
@@ -152,11 +154,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
         claim(change)
 
       ["release", change] ->
-        release(change)
+        release(change, opts[:force] == true)
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE"
         )
     end
   end
@@ -290,21 +292,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp claim(change) do
     root = File.cwd!()
-    branch = Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"])
+    branch = branch!(root)
 
     case Lagrange.Loop.Claims.claim(root, change, branch) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
+      :error -> Mix.raise("no claim taken: remote did not answer")
     end
   end
 
-  defp release(change) do
+  defp release(change, force?) do
     root = File.cwd!()
-    branch = Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"])
+    branch = branch!(root)
 
-    case Lagrange.Loop.Claims.release(root, change, branch) do
-      :ok -> Mix.shell().info("#{change} is not claimed by #{branch}")
+    case Lagrange.Loop.Claims.release(root, change, branch, force?) do
+      :ok -> Mix.shell().info("#{change} is not claimed")
+      {:dropped, holder} -> Mix.shell().info("dropped the claim on #{change} held by #{holder}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}, not #{branch}")
+      :error -> Mix.raise("no claim dropped: remote did not answer")
+    end
+  end
+
+  defp branch!(root) do
+    case Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"]) do
+      "HEAD" -> Mix.raise("detached HEAD names no branch to claim for; check out a branch first")
+      branch -> branch
     end
   end
 
