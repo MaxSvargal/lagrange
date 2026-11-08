@@ -27,3 +27,11 @@
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git', lagrange_acct_prepush_path] }}"
     creates: "{{ lagrange_acct_prepush_path }}/.git"
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
+
+- name: The mirror starts a proof of main after each push of it, and green follows a pass (`deployment/FR-257`)
+  ansible.builtin.template:
+    src: post-receive.j2
+    dest: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/hooks/post-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0755"

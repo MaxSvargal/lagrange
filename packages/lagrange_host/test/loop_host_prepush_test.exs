@@ -1,6 +1,7 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-257/S1 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
+  import Bitwise
 
   @moduletag :tmp_dir
 
@@ -106,6 +107,7 @@ esac
             "lagrange_loop_mirror_root_group" => group(),
             "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+            "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => repos,
             "lagrange_loop_accounts" => @accounts
@@ -306,6 +308,164 @@ esac
 
       assert code != 0
       assert out =~ "ended without writing", out
+    end
+  end
+
+  defp push_main(dir, sha \\ "develop") do
+    {out, 0} =
+      System.cmd("git", ["push", Path.join(dir, "srv/git/demo.git"), "#{sha}:refs/heads/main"],
+        cd: Path.join(dir, "work"),
+        stderr_to_stdout: true,
+        env: [
+          {"HOME", home(dir)},
+          {"GIT_CONFIG_GLOBAL", "/dev/null"},
+          {"GIT_CONFIG_SYSTEM", "/dev/null"},
+          {"STUB_HOMES", Path.join(dir, "homes")},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"STUB_ACTIVE", Path.join(dir, "active")},
+          {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+          {"LAGRANGE_PREPUSH_POLL", "0.1"},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ]
+      )
+
+    out
+  end
+
+  defp await(fun, tries \\ 100) do
+    cond do
+      fun.() ->
+        :ok
+
+      tries == 0 ->
+        flunk("the background proof did not settle")
+
+      true ->
+        receive do
+        after
+          100 -> await(fun, tries - 1)
+        end
+    end
+  end
+
+  defp green(mirror) do
+    case System.cmd(
+           "git",
+           ["--git-dir", mirror, "rev-parse", "-q", "--verify", "refs/heads/green"],
+           stderr_to_stdout: true
+         ) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
+    end
+  end
+
+  defp marker(mirror), do: Path.join(mirror, "lagrange-green-failed")
+
+  describe "deployment/FR-257/S1" do
+    @describetag scenario: "deployment/FR-257/S1"
+
+    test "the converge installs the proof helper and the hook, and settles", %{
+      tmp_dir: dir
+    } do
+      mirror = seed_mirror(dir)
+      {out, 0} = converge(dir, @marked)
+
+      hook = Path.join(mirror, "hooks/post-receive")
+      body = File.read!(hook)
+      assert File.exists?(Path.join(dir, "bin/lagrange-green")), out
+      assert body =~ "refs/heads/main", body
+      assert body =~ "-n dev1", body
+      assert (File.stat!(hook).mode &&& 0o111) != 0
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    test "a repository not marked prepush gets no hook", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      {out, 0} = converge(dir, @plain)
+
+      refute File.exists?(Path.join(mirror, "hooks/post-receive")), out
+    end
+  end
+
+  describe "deployment/FR-257/S2" do
+    @describetag scenario: "deployment/FR-257/S2"
+    setup :ready
+
+    test "a push of main starts the proof and a pass creates green at the sha",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      push_main(dir)
+
+      await(fn -> green(mirror) == sha end)
+      assert File.exists?(Path.join(logs(dir), "prepush-#{String.slice(sha, 0, 8)}.exit"))
+      refute File.exists?(marker(mirror))
+    end
+
+    test "a push of another branch starts no proof", %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      {_, 0} =
+        System.cmd("git", ["push", mirror, "develop:refs/heads/feature"],
+          cd: Path.join(dir, "work"),
+          stderr_to_stdout: true,
+          env: [{"GIT_CONFIG_GLOBAL", "/dev/null"}, {"GIT_CONFIG_SYSTEM", "/dev/null"}]
+        )
+
+      push_main(dir)
+      await(fn -> green(mirror) == sha end)
+
+      assert Enum.count(log_lines(dir), &(&1 =~ "systemd-run")) == 1
+    end
+  end
+
+  describe "deployment/FR-257/S3" do
+    @describetag scenario: "deployment/FR-257/S3"
+    setup :ready
+
+    test "a failed proof leaves green and writes the log path to the marker",
+         %{tmp_dir: dir, mirror: mirror, sha: sha, short: short} do
+      File.touch!(Path.join(dir, "mix_fails"))
+      push_main(dir)
+
+      await(fn -> File.exists?(marker(mirror)) end)
+      assert File.read!(marker(mirror)) =~ "#{sha}\t#{logs(dir)}/prepush-#{short}.log"
+      assert green(mirror) == nil
+    end
+
+    test "a pass after a failure clears the marker", %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      File.write!(marker(mirror), "old\tlog\n")
+      push_main(dir)
+
+      await(fn -> green(mirror) == sha end)
+      refute File.exists?(marker(mirror))
+    end
+  end
+
+  describe "deployment/FR-257/S4" do
+    @describetag scenario: "deployment/FR-257/S4"
+    setup :ready
+
+    test "a green that is not an ancestor of the proved sha stays, and the marker says so",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      other = git(~w(commit-tree -m other develop^{tree}), cd: Path.join(dir, "work"))
+      git(~w(push #{mirror} #{other}:refs/heads/green), cd: Path.join(dir, "work"))
+      push_main(dir)
+
+      await(fn -> File.exists?(marker(mirror)) end)
+      assert File.read!(marker(mirror)) =~ "not an ancestor", File.read!(marker(mirror))
+      assert green(mirror) == other
+      assert other != sha
+    end
+
+    test "a green that is an ancestor moves forward", %{tmp_dir: dir, mirror: mirror, sha: first} do
+      work = Path.join(dir, "work")
+      File.write!(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      git(~w(commit -am second), cd: work)
+      second = git(~w(rev-parse HEAD), cd: work)
+      git(~w(update-ref refs/heads/green #{first}), cd: mirror)
+      git(~w(push #{mirror} develop), cd: work)
+      push_main(dir, second)
+
+      await(fn -> green(mirror) == second end)
     end
   end
 end

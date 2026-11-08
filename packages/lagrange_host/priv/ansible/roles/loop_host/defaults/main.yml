@@ -23,6 +23,8 @@ lagrange_loop_database_socket_dir: /var/run/postgresql
 # A repository row with `prepush: true` is the one the helper proves.
 lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
 lagrange_loop_prepush_owner: root
+# Proves a landed main and moves the mirror's green, started by the mirror's post-receive hook (`deployment/FR-257`).
+lagrange_loop_green: /usr/local/bin/lagrange-green
 lagrange_loop_prepush_dir: "~/prepush"
 lagrange_loop_logs_dir: "~/loops/logs"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
