@@ -117,7 +117,8 @@ from them; `mix gates.check` fails on a step with no fix.
   other; `--claim ID` claims one written by hand (`verification/FR-1158`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_remote_test.exs)
 - **`unreserved ids`**: a requirement id the branch adds and nobody reserved
-  fails with the `--claim` command (`verification/FR-1160`).
+  fails an agent with the `--claim` command; it is advisory for a person or
+  a clone with no remote (`verification/FR-1160`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/unreserved_ids_test.exs)
 
 ### Loop

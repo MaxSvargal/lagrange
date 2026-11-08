@@ -6,8 +6,10 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
   tracked diff and untracked change specs, less the ids the base branch
   declares. Each is looked up in `Gatehouse.OpenSpec.IdReservations` and on
   the shared remote (`Gatehouse.OpenSpec.IdClaims`). The finding names the
-  fix, `mix gatehouse.openspec.id_next --claim ID`; a remote that does not
-  answer makes it advisory.
+  fix, `mix gatehouse.openspec.id_next --claim ID`. A finding blocks only an
+  agent (`Gatehouse.Actor`) with a remote that answers; for anyone else, a
+  clone with no remote, or a remote that does not answer it is advisory, and
+  `openspec.ids.check` still catches a collision at landing.
   """
   @moduledoc tier: :public
 
@@ -20,7 +22,12 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
   @heading ~r/^\+?\#\#\#\s+Requirement:.*$/m
 
   @impl true
-  def findings(root) do
+  def findings(root), do: findings(root, [])
+
+  @doc false
+  @spec findings(Path.t(), keyword()) :: [Finding.t()]
+  def findings(root, opts) do
+    actor = Keyword.get_lazy(opts, :actor, &Gatehouse.Actor.current/0)
     ref = Gatehouse.Base.ref(root)
 
     if Gatehouse.Base.skip(root, ref) do
@@ -33,23 +40,26 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
         |> added(ref, dir)
         |> Enum.reject(&(IdReservations.number(&1) in IdReservations.declared_on_base(root, dir)))
 
-      if added == [], do: [], else: check(added, root, dir)
+      if added == [], do: [], else: check(added, root, dir, actor)
     end
   end
 
   @impl true
   def blocking?, do: true
 
-  defp check(added, root, dir) do
+  defp check(added, root, dir, actor) do
     branch = IdReservations.branch(root)
     rows = IdReservations.live(root, dir)
     remote = IdClaims.remote(root)
     claimed = if remote, do: IdClaims.list(root, remote), else: {:ok, []}
+    advisory = actor != :agent or remote == nil or claimed == :error
 
-    for id <- added, finding = finding(id, branch, rows, claimed, remote, root), do: finding
+    for id <- added,
+        finding = finding(id, branch, rows, claimed, remote, root, advisory),
+        do: finding
   end
 
-  defp finding(id, branch, rows, claimed, remote, root) do
+  defp finding(id, branch, rows, claimed, remote, root, advisory) do
     held_here = Enum.find(rows, &(&1.id == id))
 
     cond do
@@ -59,24 +69,22 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
       held_here ->
         if merged?(root, held_here.branch),
           do: nil,
-          else: held(id, held_here.branch, rows, claimed, false)
+          else: held(id, held_here.branch, rows, claimed, advisory)
 
       match?({:ok, ids} when is_list(ids), claimed) and id in elem(claimed, 1) ->
         holder = IdClaims.holder_branch(root, remote, id)
 
         if holder == branch or merged?(root, holder),
           do: nil,
-          else: held(id, holder, rows, claimed, false)
+          else: held(id, holder, rows, claimed, advisory)
 
       true ->
-        advisory = claimed == :error
-
         %Finding{
           rule: "unreserved ids",
           file: id,
           advisory: advisory,
           message:
-            "#{id} is declared and not reserved#{if advisory, do: " (#{remote} did not answer)"}; run: mix gatehouse.openspec.id_next --claim #{id}"
+            "#{id} is declared and not reserved#{if claimed == :error, do: " (#{remote} did not answer)"}; run: mix gatehouse.openspec.id_next --claim #{id}"
         }
     end
   end

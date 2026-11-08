@@ -46,12 +46,22 @@ defmodule Gatehouse.OpenSpec.UnreservedIdsTest do
 
   @tag scenario: "verification/FR-1160/S1"
   test "a hand-picked id is flagged with the claim command", %{tmp_dir: root} do
-    repo = fixture!(root)
+    repo = fixture!(root, true)
     add_change!(repo)
 
-    assert [finding] = UnreservedIds.findings(repo)
+    assert [finding] = UnreservedIds.findings(repo, actor: :agent)
     assert finding.message =~ "mix gatehouse.openspec.id_next --claim verification/FR-011"
     refute finding.advisory
+  end
+
+  @tag scenario: "verification/FR-1160/S6"
+  test "a person or a clone with no remote gets an advisory finding", %{tmp_dir: root} do
+    repo = fixture!(root, true)
+    add_change!(repo)
+    assert [%{advisory: true}] = UnreservedIds.findings(repo, actor: :person)
+
+    git(repo, ["remote", "remove", "server"])
+    assert [%{advisory: true}] = UnreservedIds.findings(repo, actor: :agent)
   end
 
   @tag scenario: "verification/FR-1160/S2"
@@ -69,7 +79,8 @@ defmodule Gatehouse.OpenSpec.UnreservedIdsTest do
     assert IdClaims.claim(repo, "server", "verification/FR-011", "other") == :ok
     add_change!(repo)
 
-    assert [finding] = UnreservedIds.findings(repo)
+    assert [finding] = UnreservedIds.findings(repo, actor: :agent)
+    refute finding.advisory
     assert finding.message =~ "reserved by other"
     assert finding.message =~ "verification/FR-012"
   end
@@ -88,7 +99,7 @@ defmodule Gatehouse.OpenSpec.UnreservedIdsTest do
     File.rm_rf!(Path.join(root, "remote.git"))
     add_change!(repo)
 
-    assert [finding] = UnreservedIds.findings(repo)
+    assert [finding] = UnreservedIds.findings(repo, actor: :agent)
     assert finding.advisory
     assert finding.message =~ "mix gatehouse.openspec.id_next --claim verification/FR-011"
   end

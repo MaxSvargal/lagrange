@@ -78,8 +78,10 @@ adds against the base ref and reports a finding for each id that has no
 reservation row for this branch in `ids.tsv` and no ref on the remote,
 and for each id whose ref another branch holds. Each finding SHALL name
 the fix command, `mix gatehouse.openspec.id_next --claim <id>` or the
-next free id. An id the base already declares SHALL NOT be reported. An
-unreachable remote SHALL make the finding advisory.
+next free id. An id the base already declares SHALL NOT be reported. A
+finding SHALL block only an agent whose remote answers; for any other
+actor, a clone with no remote, or an unreachable remote it SHALL be
+advisory.
 
 #### Scenario: a hand-picked id {#verification/FR-1160/S1}
 - **GIVEN** a branch whose change adds `verification/FR-011` and no reservation exists
@@ -103,5 +105,10 @@ unreachable remote SHALL make the finding advisory.
 
 #### Scenario: no remote answers {#verification/FR-1160/S5}
 - **GIVEN** the branch of S1 and an unreachable remote
+- **WHEN** the step runs
+- **THEN** the finding is advisory and the step exits 0
+
+#### Scenario: a person, or a clone with no remote {#verification/FR-1160/S6}
+- **GIVEN** the branch of S1, run by a person, or by an agent in a clone with no remote
 - **WHEN** the step runs
 - **THEN** the finding is advisory and the step exits 0
