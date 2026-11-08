@@ -1,0 +1,67 @@
+defmodule Lagrange.Loop.PriorityHold do
+  @moduledoc """
+  The hold `unprioritized` (`coding-loop/FR-233`): while it is set, the
+  watch starts only changes whose metadata sets a `priority:`.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.Hold
+
+  @target "unprioritized"
+
+  @doc "Why changes without a priority are held in `root`, or `nil`."
+  @spec reason(Path.t()) :: String.t() | nil
+  def reason(root) do
+    Enum.find_value(active(root), fn hold ->
+      "held by #{hold.by}: only changes with a priority start (#{hold.reason}); " <>
+        "set one with mix lagrange.loop priority or lift it with mix lagrange.loop resume --unprioritized"
+    end)
+  end
+
+  @doc "Sets the hold in `root` for `by`, the person or the orchestrator."
+  @spec pause(Path.t(), String.t(), String.t()) :: :ok
+  def pause(root, by, reason) do
+    Ash.create!(
+      Hold,
+      %{
+        repo_root: root,
+        target: @target,
+        reason: reason,
+        by: by,
+        lifts: "resume --unprioritized"
+      },
+      action: :place
+    )
+
+    :ok
+  end
+
+  @doc "Lifts the hold in `root` for `by`; `{:ok, holds lifted}`."
+  @spec resume(Path.t(), String.t()) :: {:ok, non_neg_integer()}
+  def resume(root, by) do
+    holds = active(root)
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: by}, action: :lift))
+    {:ok, length(holds)}
+  end
+
+  @doc "The active holds of `root` and of every repository, oldest first, one line each."
+  @spec lines(Path.t()) :: [String.t()]
+  def lines(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(is_nil(repo_root) or repo_root == ^root)
+    |> Ash.read!()
+    |> Enum.map(
+      &"  #{&1.target}: set by #{&1.by}: #{&1.reason}; lift with mix lagrange.loop #{&1.lifts}"
+    )
+  end
+
+  defp active(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target == @target and (is_nil(repo_root) or repo_root == ^root))
+    |> Ash.read!()
+  end
+end

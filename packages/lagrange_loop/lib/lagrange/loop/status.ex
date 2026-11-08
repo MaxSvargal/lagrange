@@ -24,10 +24,18 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
+    text = holds(root) <> text
 
     case profile do
       nil -> text
       profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+    end
+  end
+
+  defp holds(root) do
+    case Lagrange.Loop.PriorityHold.lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
     end
   end
 
