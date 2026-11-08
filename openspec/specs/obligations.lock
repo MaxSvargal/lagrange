@@ -811,6 +811,12 @@ deployment/FR-235	71bf3b409a4e
 	deployment/FR-235/S1	2b3ccaca95e3
 	deployment/FR-235/S2	d14452136053
 	deployment/FR-235/S3	40a2790bb77d
+deployment/FR-253	5646ae662fb8
+	deployment/FR-253/S1	d50a4066f1d1
+	deployment/FR-253/S2	f5956628ff24
+	deployment/FR-253/S3	97731d08193e
+	deployment/FR-253/S4	fec82ab1c3aa
+	deployment/FR-253/S5	9ee8d548c368
 engine/FR-391	1598605bebbb
 	engine/FR-391/S1	a68c5f45425a
 	engine/FR-391/S2	c74e726ee31c
