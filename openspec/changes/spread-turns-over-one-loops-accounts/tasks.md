@@ -2,7 +2,7 @@
 
 - [x] 1.1 Drop the concurrent-runs test that needs the mirror lock in `packages/lagrange_host/test/loop_host_prepush_test.exs` and assert that no run creates `lagrange-green.lock`; then remove the lock by design D5. Oracle: a run takes no lock; a covered sha and a sha the failed marker names start no proof; S1 to S6 stay green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green -- the lines `exec 9>"$mirror/lagrange-green.lock"` and `flock 9` kept; the lock assertion failed and the run without them passed.
-  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs -- "a run for a sha green already covers proves nothing and writes no marker"
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs -- "a failed sha requested again is not proved again"
 
 ## 2. One loop owner and the Claude account directories
 
@@ -46,7 +46,6 @@
 - [ ] 5.5 Rewrite `deployment/FR-264/S1` and `S2` in `packages/lagrange_host/test/`, red while the declaration reads `lagrange_loop_accounts` and a row named after the owner gets a directory; then rename the variable to `lagrange_loop_owner` across `LoopRows`, `Inventory`, the playbook, the probe, the `loop_host` and `databases` roles, molecule and the fixtures, and give the owner's default row no directory. Oracle: the old variable is refused naming the new; the default row has no directory and no `dir` in the profile.
 - [ ] 5.6 Write `deployment/FR-265/S1` to `S3` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the retire reads the group's members, runs after the checkouts and stops units at once; then retire only `lagrange_loop_retired`, import it before the checkouts, disable first, wait for green, prepush and turns within `lagrange_loop_retire_wait`, and fail the converge otherwise. Oracle: each scenario's THEN.
 - [ ] 5.7 Write `deployment/FR-251/S2` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the probe asks `claude auth status` once with no directory; then probe once per Claude account with its `CLAUDE_CONFIG_DIR`. Oracle: one `ok` and one `fail` row, the sign-in command for `dev2`, two status calls and no other agent command.
-- [ ] 5.8 Restore the failed-marker skip in `files/lagrange-green` and `deployment/FR-262/S7` in `packages/lagrange_host/test/loop_host_prepush_test.exs`. Oracle: a sha the marker names starts no proof.
 
 ## 6. Gates
 
