@@ -212,6 +212,7 @@ defmodule Lagrange.Loop.Runner do
       held: MapSet.new(),
       change: first,
       radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
+      streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
       session: nil,
       last_check: nil,
       last_note: nil,
@@ -1298,6 +1299,12 @@ defmodule Lagrange.Loop.Runner do
 
   @doc false
   def record(st, run, change, kind, data) do
+    data =
+      case kind in ["closed", "verdict"] && get_in(st, [:streams, change]) do
+        stream when is_binary(stream) -> Map.put(data, "stream", stream)
+        _ -> data
+      end
+
     Ash.create!(
       Event,
       %{

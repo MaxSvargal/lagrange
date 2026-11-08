@@ -22,6 +22,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
       mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
+      mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
@@ -66,7 +67,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     turns: :string,
     json: :boolean,
     staging: :boolean,
-    unprioritized: :boolean
+    unprioritized: :boolean,
+    stream: :string
   ]
 
   @impl Mix.Task
@@ -76,6 +78,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
+    stream = opts[:stream]
     profile = HostProfile.load!(File.cwd!())
 
     case rest do
@@ -122,6 +125,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["resume"] when staging ->
         with_repo(fn -> resume_staging(opts) end)
 
+      ["resume"] when stream != nil ->
+        with_repo(fn -> resume_stream(opts) end)
+
       ["pause"] when unprioritized ->
         with_repo(fn -> pause_unprioritized(opts) end)
 
@@ -142,7 +148,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized] | limits | gc [--dry-run]"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run]"
         )
     end
   end
@@ -260,6 +266,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info(
       "only changes with a priority start until mix lagrange.loop resume --unprioritized"
     )
+  end
+
+  defp resume_stream(opts) do
+    {:ok, n} = Lagrange.Loop.StreamCost.resume(File.cwd!(), opts[:stream], by(opts))
+    Mix.shell().info("lifted #{n} hold(s) of stream #{opts[:stream]}")
   end
 
   defp resume_unprioritized(opts) do
