@@ -47,6 +47,25 @@
     - lagrange_repo_origin is not skipped
     - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
 
+- name: The loop checkout's server remote points at the mirror, for shared requirement-id claims
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        path=$1; mirror=$2
+        cur=$(git -C "$path" remote get-url server 2>/dev/null) || { git -C "$path" remote add server "$mirror" && echo added; exit; }
+        [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
+      - sh
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_repo_mirror }}"
+  register: lagrange_repo_server
+  changed_when: lagrange_repo_server.stdout | trim != ''
+  when: lagrange_repo_git.stat.exists
+
 - name: Whether the checkout can fast-forward to the mirror's branch, read as the account
   ansible.builtin.command:
     argv:

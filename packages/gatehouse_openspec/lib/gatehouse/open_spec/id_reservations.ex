@@ -10,7 +10,9 @@ defmodule Gatehouse.OpenSpec.IdReservations do
   `ids.tsv.lock`, so concurrent callers in different worktrees see each
   other's rows. A reservation ends on its own: when its id is declared on
   the base branch (`Gatehouse.Base.ref/1`), or when its branch no longer
-  exists (for a detached HEAD, when its worktree no longer exists).
+  exists (for a detached HEAD, when its worktree no longer exists). The file
+  is the local cache of the claims on the shared remote
+  (`Gatehouse.OpenSpec.IdClaims`, `verification/FR-1158`).
   """
   @moduledoc tier: :public
 
@@ -75,13 +77,18 @@ defmodule Gatehouse.OpenSpec.IdReservations do
     rows = path |> read() |> standing(root, declared)
 
     with {:ok, ids} <- allocate.(rows),
-         :ok <- write(path, rows ++ new_rows(root, ids)) do
+         fresh = ids -- Enum.map(rows, & &1.id),
+         :ok <- write(path, rows ++ new_rows(root, fresh)) do
       {:ok, ids}
     end
   end
 
+  @doc "The current branch of `root`, or `HEAD` when detached."
+  @spec branch(Path.t()) :: String.t()
+  def branch(root), do: git(root, ~w(symbolic-ref --short -q HEAD)) || "HEAD"
+
   defp new_rows(root, ids) do
-    branch = git(root, ~w(symbolic-ref --short -q HEAD)) || "HEAD"
+    branch = branch(root)
     time = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
     for id <- ids, do: %{id: id, branch: branch, worktree: Path.expand(root), time: time}
   end

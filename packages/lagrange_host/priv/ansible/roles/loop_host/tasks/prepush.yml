@@ -28,6 +28,25 @@
     creates: "{{ lagrange_acct_prepush_path }}/.git"
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
 
+- name: The prepush checkout's server remote points at the mirror, for shared requirement-id claims
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        path=$1; mirror=$2
+        cur=$(git -C "$path" remote get-url server 2>/dev/null) || { git -C "$path" remote add server "$mirror" && echo added; exit; }
+        [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
+      - sh
+      - "{{ lagrange_acct_prepush_path }}"
+      - "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
+  register: lagrange_prepush_server
+  changed_when: lagrange_prepush_server.stdout | trim != ''
+  when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
+
 - name: The mirror starts a proof of main after each push of it, and green follows a pass (`deployment/FR-258`)
   ansible.builtin.template:
     src: post-receive.j2

@@ -42,7 +42,8 @@ defmodule Gatehouse.OpenSpec do
     archive_ready: [],
     ash_verify: [],
     metrics_targets: "metrics.tsv",
-    scr_statuses: %{}
+    scr_statuses: %{},
+    id_remote: "server"
   ]
 
   @impl true
@@ -108,6 +109,8 @@ defmodule Gatehouse.OpenSpec do
   * `ash_verify` -- how `mix gatehouse.openspec.ash_verify` reads the product
     (`verification/FR-1077`), its keys listed at
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
+  * `id_remote` -- the git remote that holds the id claims, `refs/ids/*`
+    (`verification/FR-1158`), `"server"` by default; `nil`, none.
   * `metrics_targets` -- the file, relative to the root, holding the
     weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
     default.
@@ -146,6 +149,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.Consumers,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
+      Gatehouse.OpenSpec.UnreservedIds,
       Gatehouse.OpenSpec.Freeze,
       Gatehouse.OpenSpec.Status,
       Gatehouse.OpenSpec.ProposedContract,

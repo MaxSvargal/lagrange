@@ -95,6 +95,18 @@ where they say more, follow them too.
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
 
+## Requirement ids
+
+- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
+  new requirement id**, and use the ids it prints. Never pick one by
+  hand, never count on from the highest id you can see: other lanes
+  and clones hold ids you cannot see. Add `--count N` for several.
+- It reserves what it prints, so do not run it twice for one id.
+  `--peek` only looks and reserves nothing.
+- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
+  --claim ID`** reserves it for your branch, here and on the shared
+  remote, or names the branch that holds it and the next free id.
+
 ## Budget
 
 - Your prompt gives `session_tokens` and the soft share point. At the

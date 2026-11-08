@@ -11,21 +11,53 @@ defmodule Mix.Tasks.Gatehouse.Openspec.IdNext do
 
       mix gatehouse.openspec.id_next CAPABILITY [--count N]
       mix gatehouse.openspec.id_next CAPABILITY --peek   # shows, reserves nothing
+      mix gatehouse.openspec.id_next --claim ID...       # claims ids written by hand
+
+  Each id is also claimed on the shared remote as `refs/ids/<id>`, and an id
+  another clone holds is skipped (`verification/FR-1158`); with no remote
+  that answers it reserves in this clone only and says so on stderr.
   """
   use Mix.Task
 
+  @usage "usage: mix gatehouse.openspec.id_next CAPABILITY [--count N] [--peek] | --claim ID..."
+
   @impl Mix.Task
   def run(argv) do
-    {opts, args, _} = OptionParser.parse(argv, strict: [count: :integer, peek: :boolean])
+    {opts, args, _} =
+      OptionParser.parse(argv, strict: [count: :integer, peek: :boolean, claim: :boolean])
+
     root = Gatehouse.Config.root()
 
+    dir = Gatehouse.OpenSpec.settings(root)[:root]
+
+    if opts[:claim], do: claim(args, root, dir), else: allocate(args, opts, root, dir)
+  end
+
+  defp claim([], _root, _dir), do: Mix.raise(@usage)
+
+  defp claim(ids, root, dir) do
+    case Gatehouse.OpenSpec.IdNext.claim(ids, root, dir) do
+      {:ok, ids} ->
+        Enum.each(ids, &Mix.shell().info(&1))
+        no_remote(root)
+
+      {:error, message} ->
+        Mix.raise("gatehouse.openspec.id_next: " <> message)
+    end
+  end
+
+  defp no_remote(root) do
+    unless Gatehouse.OpenSpec.IdClaims.remote(root) do
+      Mix.shell().error("claims not shared: no remote for id claims; reserved in this clone only")
+    end
+  end
+
+  defp allocate(args, opts, root, dir) do
     capability =
       case args do
         [capability] -> capability
-        _ -> Mix.raise("usage: mix gatehouse.openspec.id_next CAPABILITY [--count N] [--peek]")
+        _ -> Mix.raise(@usage)
       end
-
-    dir = Gatehouse.OpenSpec.settings(root)[:root]
 
     allocate =
       if opts[:peek],
@@ -36,6 +68,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.IdNext do
       {:ok, ids} ->
         Enum.each(ids, &Mix.shell().info(&1))
         if opts[:peek], do: Mix.shell().info("(not reserved: --peek records nothing)")
+        if !opts[:peek], do: no_remote(root)
 
       {:error, message} ->
         Mix.raise("gatehouse.openspec.id_next: " <> message)

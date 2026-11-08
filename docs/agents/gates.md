@@ -112,6 +112,13 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`mix openspec.id.next` reserves the ids it prints** for the branch
   (`verification/FR-1105`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_reservation_test.exs)
+- **`mix openspec.id.next` also claims each id on the shared remote** as
+  `refs/ids/<id>` (`id_remote:`, `server` by default), so clones see each
+  other; `--claim ID` claims one written by hand (`verification/FR-1158`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_remote_test.exs)
+- **`unreserved ids`**: a requirement id the branch adds and nobody reserved
+  fails with the `--claim` command (`verification/FR-1160`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/unreserved_ids_test.exs)
 
 ### Loop
 
