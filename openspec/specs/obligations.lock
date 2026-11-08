@@ -2824,10 +2824,12 @@ verification/FR-092	cb079793e7ea
 verification/FR-100	22e5f18bbdc9
 	verification/FR-100/S1	12786edbf7b6
 	verification/FR-100/S2	e6d74ee3201d
-verification/FR-1002	a493e150bd49
+verification/FR-1002	22e00bf8e6e8
 	verification/FR-1002/S1	69a8a0b798b0
 	verification/FR-1002/S2	a82c5b1634fc
 	verification/FR-1002/S3	df12cc96292e
+	verification/FR-1002/S4	6028bcf80c8d
+	verification/FR-1002/S5	17afe61d774e
 verification/FR-1003	c8523ffb41cd
 	verification/FR-1003/S1	8811d41730a9
 	verification/FR-1003/S2	248166b40d3d
