@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-08
+status: draft
+level: process
+depends_on:
+  - prove-main-on-the-loop-host-after-it-lands
+blast_radius: contained
+autonomy: unattended
+stream: gates
