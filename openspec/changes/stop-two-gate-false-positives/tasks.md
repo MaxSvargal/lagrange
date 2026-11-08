@@ -6,7 +6,7 @@
 
 ## 2. Base follows its upstream
 
-- [ ] 2.1 Follow the upstream. Write `verification/FR-1003/S6` first in `packages/gatehouse/test/gatehouse/base_ref_test.exs`, red against the current fork. Then make `Gatehouse.Base.fork/2` merge-base with `<ref>@{upstream}` when it exists and contains the ref. Verify the base_ref tests. Oracle: a ref behind its upstream leaves out what landed upstream; a ref with local commits the upstream lacks is used as before.
+- [x] 2.1 Follow the upstream. Write `verification/FR-1003/S6` first in `packages/gatehouse/test/gatehouse/base_ref_test.exs`, red against the current fork. Then make `Gatehouse.Base.fork/2` merge-base with `<ref>@{upstream}` when it exists and contains the ref. Verify the base_ref tests. Oracle: a ref behind its upstream leaves out what landed upstream; a ref with local commits the upstream lacks is used as before.
   Fault-injection: `base.ex` -- merge-base with `ref` instead of `compare_ref(root, ref)`; ran, S6 failed, restored, green.
   Caught-by: `verification/FR-1003/S6 leaves out what landed on the upstream while the ref stayed behind`.
 
