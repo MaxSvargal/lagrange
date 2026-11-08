@@ -124,14 +124,7 @@ defmodule Lagrange.Loop.Claims do
     do: not File.dir?(root) or not running?(info[:pid])
 
   defp gone?(%{branch: branch, root: root}) when is_binary(root) do
-    not File.dir?(root) or
-      not match?(
-        {_, 0},
-        System.cmd("git", ["rev-parse", "--verify", "-q", "refs/heads/" <> branch],
-          cd: root,
-          stderr_to_stdout: true
-        )
-      )
+    not File.dir?(root) or is_nil(Lagrange.Loop.Git.commit(root, "refs/heads/" <> branch))
   end
 
   defp gone?(_info), do: false
