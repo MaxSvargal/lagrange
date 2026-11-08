@@ -9,6 +9,11 @@ A step that reads the configured product's definition SHALL get the same answer 
 - **WHEN** a step reads one option of the product's definition
 - **THEN** it gets the option's value, not an error that the module is not a Spark DSL module
 
+#### Scenario: a removed app's build directory {#verification/FR-1164/S2}
+- **GIVEN** `_build/<env>/lib/` still holds the directory of an app the project no longer has, with an older module of the same name
+- **WHEN** a source rule puts the build's ebin directories on the code path and loads a declaring module
+- **THEN** only the project's own apps and dependencies are put on the path, and the stale module is not loaded
+
 ### Requirement: `verification/FR-1165` — a failed commit hook keeps the index
 
 A commit whose hook fails SHALL leave the git index holding exactly what it held before the commit began.

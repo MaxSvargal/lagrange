@@ -23,6 +23,8 @@ Alternative: preload the product in the precommit runner. Rejected, because that
 
 Finding (2026-11-09, Elixir 1.20.4/OTP 29, the locked Spark): `get_opt` does not test `function_exported?/3`. It calls `product.fetch_opt/2` first, and that remote call autoloads a module on the code path exactly as `Code.ensure_loaded/1` does. The scenario test (`config_product_load_test.exs`) purges and deletes the product module, then reads an option. It passes on main without any load, so the oracle does not hold, and the helper was not kept. Spark raises "is not a Spark DSL module" only when the module cannot be loaded at all. A scratch VM shows one such case: a directory added with `Code.prepend_path(dir, cache: true)` before the `.beam` was written there. Then both the remote call and `Code.ensure_loaded/1` answer `{:error, :nofile}`. So D1 cannot fix the 2026-11-08 failure. Task 1.2 should, when the cold run fails, print `:code.which(Axonn.Product)` and `Code.ensure_loaded(Axonn.Product)` from the failing step, and the fix follows from what they show.
 
+Cause (2026-11-09): Axonn's `_build/{dev,test}/lib/axonn_platform` survived the app's rename and held an older `Axonn.Product`. `Gatehouse.SourceRules.Telemetry` (and Axonn's `ConsumptionRows`) prepended every `_build/<env>/lib/*/ebin`, so the stale module won the code path for the rest of the VM. Deleting the directory made the gate green, and planting it back reproduced the failure. The rule now prepends only directories named by the project's app or `Mix.Project.deps_paths/0`.
+
 ### D2. Find the index writer before fixing it
 
 Task 2.1 reproduces the failure: a staged change plus a failing step, with the index file's mtime and size checked before and after each step. Candidates, in order:

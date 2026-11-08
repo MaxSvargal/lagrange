@@ -212,6 +212,25 @@ defmodule Gatehouse.SourceRules.ProjectRulesTest do
 
       assert message =~ "App.Missing"
     end
+
+    @tag subject: "verification/FR-1164/S2"
+    test "a module only a removed app's build directory holds is not loaded", %{tmp_dir: dir} do
+      config = config(dir, %{"telemetry_declared" => [App.StaleEvents]}, [])
+      ebin = Path.join(dir, "_build/#{Mix.env()}/lib/renamed_away/ebin")
+      File.mkdir_p!(ebin)
+
+      [{module, beam}] =
+        Code.compile_string("defmodule App.StaleEvents, do: def(events, do: [])")
+
+      :code.purge(module)
+      :code.delete(module)
+      File.write!(Path.join(ebin, "Elixir.App.StaleEvents.beam"), beam)
+
+      assert [%{file: "_build", message: message}] =
+               findings(Telemetry, config, dir, "telemetry_declared")
+
+      assert message =~ "App.StaleEvents"
+    end
   end
 
   describe "OwnerLookup" do
