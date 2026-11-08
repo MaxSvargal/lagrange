@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.ServiceUnitTest do
   # writes one unit whose command is `mix lagrange.loop watch` in the
   # checkout with only MIX_ENV, PATH, LAGRANGE_LOOP_HOST and the
   # credentials file, prints how to enable it and never enables it; on
-  # `none` it writes nothing and names `watch --detach`.
+  # `none` it writes nothing and names `watch --detach`; a systemd unit
+  # sets umask 0002 so a pool user shares its files.
   use Lagrange.Loop.Case, async: false
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -135,6 +136,18 @@ defmodule Lagrange.Loop.ServiceUnitTest do
     assert body =~ "<key>WorkingDirectory</key>\n  <string>#{root}</string>"
     assert Enum.any?(lines, &(&1 =~ "launchctl bootstrap gui/$(id -u) #{plist}"))
     refute File.exists?(host.calls)
+  end
+
+  @tag scenario: "coding-loop/FR-240/S11"
+  test "on a systemd host, the unit writes group-writable files", %{dir: dir} do
+    root = repo!(dir, %{})
+    host = host!(dir, :systemd)
+
+    mix_loop(root, ["setup"])
+    assert [unit] = files(host.home)
+    [_, service] = String.split(File.read!(unit), "[Service]\n")
+    [service | _] = String.split(service, "\n[")
+    assert "UMask=0002" in String.split(service, "\n")
   end
 
   @tag scenario: "coding-loop/FR-141/S2"
