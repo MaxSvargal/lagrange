@@ -34,4 +34,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate fast-forward-a-loop-checkout-and-record-a-failed-setup --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate fast-forward-a-loop-checkout-and-record-a-failed-setup --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
