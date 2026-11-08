@@ -48,9 +48,8 @@ defmodule Lagrange.Loop.LimitHold do
     until(account) != nil and
       Hold
       |> Ash.Query.for_read(:active)
-      |> Ash.Query.filter(target == ^(@prefix <> account))
-      |> Ash.read!()
-      |> Enum.any?(&(&1.reason == signed_out(account)))
+      |> Ash.Query.filter(target == ^(@prefix <> account) and reason == ^signed_out(account))
+      |> Ash.exists?()
   end
 
   @doc "When `account`'s turns may start again, or `nil` when no hold stands; lifts the ended ones."
