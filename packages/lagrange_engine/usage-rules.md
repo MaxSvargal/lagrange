@@ -44,8 +44,10 @@ and behaviours, and the engine that runs them.
 
 ## Start and steer a run
 
-Start a run with `Lagrange.Engine.Port.AgentRuns.start_run/3` and signal one
-with `Lagrange.Engine.Port.AgentRuns.signal/4`. Both refuse with a
+Start a process run with `Lagrange.Engine.Flow.start/3` and signal it
+with `Lagrange.Engine.Flow.signal/4`. Start a chat run with
+`Lagrange.Engine.Port.AgentRuns.start_run/3` and signal one with
+`Lagrange.Engine.Port.AgentRuns.signal/4`. Both refuse with a
 `Lagrange.Engine.Port.AgentRuns.Refused`: match on its `reason`
 (`:run_finished`, `:unregistered_pipeline`, ...), never on the engine's
 error shape. Never start a run through `Lagrange.Engine.Run.Request` or the
@@ -65,7 +67,7 @@ under the caller's `scope:`; each step names who acted (`actor_ref`) and,
 for an action step, the resource and action it ran (`action_ref`).
 
 Admit a run for a record with `subject: {resource, primary_key}` on
-`Lagrange.Engine.Flow.Runner.start/3`; the caller's scope must read the
+`Lagrange.Engine.Flow.start/3`; the caller's scope must read the
 record. `Lagrange.Engine.Flow.runs_for/2` answers that record's runs,
 newest first, under the caller's `scope:`, and each event of such a run
 carries `subject_resource` and `subject_id`.

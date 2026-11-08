@@ -3,6 +3,8 @@ defmodule Lagrange.Engine.Flow do
   The DSL a product declares a long process in (`agents/FR-461`): the
   pipeline's sections, a `flow` section of steps, and the model executor's
   `model` section. `Lagrange.Engine.Flow.Info` reads the steps.
+  Its functions are a product's one entry to a process run: `start/3`,
+  `signal/4`, `status/2` and `runs_for/2` (`engine/FR-574`).
   """
   @moduledoc tier: :extension
   use Spark.Dsl,
@@ -15,7 +17,29 @@ defmodule Lagrange.Engine.Flow do
       ]
     ]
 
+  alias Lagrange.Engine.Flow.Runner
   alias Lagrange.Engine.Flow.Settings
+  alias Lagrange.Engine.Flow.Signals
+
+  @doc """
+  Admits a run of `flow` on `input` in the `scope:` tenant and queues its
+  first step (`engine/FR-574`). It acts for the scope's actor, or for no
+  person with `actor: :platform` (`engine/FR-554`); `subject: {resource,
+  primary_key}` names the record it is for, read as the caller
+  (`engine/FR-557`).
+  """
+  @spec start(module(), map(), keyword()) :: {:ok, Lagrange.Engine.Run.t()} | {:error, term()}
+  def start(flow, input, opts), do: Runner.start(flow, input, opts)
+
+  @doc """
+  Sends the run `run_id` the signal `name` with `payload`, read under the
+  caller's `scope:` (`engine/FR-574`): kept until a `wait on: {:signal,
+  name}` takes it. `:ok` only when it was written; a run already over
+  takes none and answers `{:error, {:run_finished, state}}`
+  (`engine/FR-572`).
+  """
+  @spec signal(Ash.UUID.t(), atom(), map(), keyword()) :: :ok | {:error, term()}
+  def signal(run_id, name, payload, opts), do: Signals.send(run_id, name, payload, opts)
 
   @doc """
   A flow run's state and its steps, oldest first, read under the caller's
