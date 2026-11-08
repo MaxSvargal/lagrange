@@ -1,0 +1,38 @@
+## 0. Owner decision (answered)
+
+The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and necessary, anyway platform must handle this." The platform renders the grant from hosting's manifest, scoped to `systemctl start` on the templated probe unit. The probe stays unprivileged, and the record step's root is examined in 1.3. No owner question remains open.
+
+## 1. Cutover unit operations
+
+- [ ] 1.1 Read `cutover:` in `LagrangeHost.Playbook` into `lagrange_cutover_operations`, with design D1's refusals. Verify `deployment/FR-277/S2` in `playbook_test.exs`. Oracle: `restart *.service` is accepted without the rule.
+- [ ] 1.2 Render the declared operations in `cutover.sudoers.j2`, and declare `start %{product}-probe@%{slot}.service` in lagrange_hosting's `roles.exs`. Verify `deployment/FR-277/S1` in `cutover_sudoers_test.exs` (`visudo -c` when installed). Oracle: without hosting's entry, `release.sh probe_sandbox` under `sudo -n` fails in the cohost molecule scenario.
+- [ ] 1.3 Drop the `+` from `ExecStopPost=+/usr/local/bin/<p>-sandbox-launch record %i` only if `probes.log` can be owned by the serve account without letting the probed unit write its own verdict. Expected outcome per design D2: it cannot, so keep the `+` and assert in `probe_unit_test.exs` that `ExecStart` runs as the serve account under `unshare --user` and that only the record step is privileged. Oracle: removing `User=` or the `unshare` prefix fails the test.
+
+## 2. Inventory defaults
+
+- [ ] 2.1 Move the budget, slot, toolchain, memory, Postgres-version, wireguard and restart defaults into role defaults (design D3), and default `lagrange_accounts.gateway` in hosting's `gateway` role. Verify `deployment/FR-278/S1` and `S2` in `inventory_defaults_test.exs`. Oracle: deleting the `databases` defaults fails S1 on an undefined `lagrange_tenant_max_connections`.
+- [ ] 2.2 Fall back to the package's `tools.pin` in `LagrangeHost.ansible_core/2`. Verify with a fixture product with no pin. Oracle: the raise returns without the fallback.
+
+## 3. Release-env fragments
+
+- [ ] 3.1 Read `release_env:` and render the kernel, extension and product fragments in `release.env.j2`. Move the framework lines of a product template into the kernel's, storage's and hosting's fragments. Verify `deployment/FR-279/S1` and `S2` in `release_env_test.exs`, with Axonn's current values as a fixture. Oracle: with only the product template, S1 lacks `DATABASE_URL`.
+
+## 4. Plays
+
+- [ ] 4.1 Read `gateway:` and emit the link and gateway plays; declare them in lagrange_host's and hosting's manifests. Verify `deployment/FR-280/S1`. Oracle: the generated play diffs from Axonn's `gateway.yml` in role order.
+- [ ] 4.2 Ship the `ci` role (accounts include, `lagrange-as`, runner units, CI cluster) and read `ci:`. Verify `deployment/FR-280/S2` and a `ci` molecule `--check`. Oracle: the play appears for a product with no `ci:`.
+
+## 5. Tooling
+
+- [ ] 5.1 Add `mix host.lint` (design D6). Verify `deployment/FR-281/S1` with a fixture role. Oracle: a run with the default roles path misses the product role.
+- [ ] 5.2 Add `priv/services/compose.yml` and `mix lagrange.services.up` and `down` to the kernel. Verify `deployment/FR-282/S1` (tagged `:docker`). Oracle: without `--env-file`, the image is unpinned.
+- [ ] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
+
+## 6. Gates
+
+- [ ] 6.1 `mix precommit`, the `lagrange_host`, `lagrange_hosting` and `lagrange_kernel` suites, and `mix openspec.check` are green.
+
+## 7. Products (operator, after the pin)
+
+- [ ] 7.1 Axonn: delete `ci/templates/axonn-deploy.j2`, `gateway.yml`, `ci.yml`, `requirements.yml`, `ansible.cfg`, the defaulted `group_vars`, the framework lines of `axonn.env.j2`, the compose files and `axonn.env.example`. Reduce `ops/caddy/Caddyfile` to global options. Verify `mix host.converge --check` is empty, and `sudo -l -U axonn-deploy` lists the probe start.
+- [ ] 7.2 Reelsberry: the same deletions. Verify `mix host.converge --check`.
