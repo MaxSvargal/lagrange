@@ -70,7 +70,8 @@ defmodule Lagrange.Engine.Flow.RunnerTest do
     assert field(received, "payload") == %{"answer" => "yes"}
     assert done.run.state == :completed
 
-    assert {:error, {:run_finished, :completed}} ==
+    assert {:error,
+            %Lagrange.Engine.Port.AgentRuns.Refused{reason: :run_finished, detail: :completed}} =
              Lagrange.Engine.Flow.signal(done.run.id, :answered, %{"answer" => "late"},
                scope: scope
              )

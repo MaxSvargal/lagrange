@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Flow.start/3` and `signal/4` refuse with a `Lagrange.Engine.Port.AgentRuns.Refused`, a start recording no run. `Flow.worker/0` and `Port.AgentRuns.stage_worker/0` name the Oban worker that runs a run's steps, `Port.AgentRuns.enqueue_stage/4` queues a chat run's stage, and `claim_slot/2`, `occupy_slot/2` and `slots/2` take and read a tenant's run slots, in place of `Flow.Runner`, `Workers.StageWorker` and `Admission` (`engine/FR-574`).
 - BREAKING: `Lagrange.Engine.signal/4` is gone; signal a process run with `Lagrange.Engine.Flow.signal/4` and a chat run with `Lagrange.Engine.Port.AgentRuns.signal/4`. `Lagrange.Engine.stage_product/2`, `load_stage_products/1` and `stage_products_of/2` move to `Lagrange.Engine.StageProducts.get/2`, `load/1` and `of/2`, `run_environment_id/1` to `Lagrange.Engine.RunWorkspace.environment_id/1` and `now/0` to `Lagrange.Engine.Clock.now/0`; `mix lagrange_kernel.upgrade` moves each call (`engine/FR-574`).
 - `Lagrange.Engine.Flow.start/3` admits a process run and queues its first step, taking `scope:`, `actor:` and `subject:`, and `Lagrange.Engine.Flow.signal/4` signals it (`engine/FR-574`).
 - Replay keys move for roles that use `Lagrange.Engine.Roles.Method`, whose `__using__` injects the `sends:` class check on call variables (`model-access/FR-064`); re-record with `mix fix --golden`.

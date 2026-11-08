@@ -44,10 +44,12 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   """
   @moduledoc tier: :extension
 
+  alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Port.AgentRuns.Refused
   alias Lagrange.Engine.Port.EventView
   alias Lagrange.Engine.Port.RunView
   alias Lagrange.Engine.Port.Subscription
+  alias Lagrange.Engine.Workers.StageWorker
 
   @typedoc """
   Options every operation takes.
@@ -246,6 +248,39 @@ defmodule Lagrange.Engine.Port.AgentRuns do
       {:error, error} -> {:error, Refused.from(error)}
     end
   end
+
+  @doc """
+  Queues `role`'s stage of the chat run `run_or_id` with `input`, its
+  recorded handoff; `role` may be a `{role, pass}` step. The options are
+  the stage worker's: `:attempt`, `:pass`, `:generation`, `:tries`,
+  `:schedule_in` and `:resume`.
+  """
+  @spec enqueue_stage(
+          Lagrange.Engine.Run.t() | String.t(),
+          atom() | {atom(), atom() | nil},
+          map(),
+          keyword()
+        ) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue_stage(run_or_id, role, input \\ %{}, opts \\ []),
+    do: StageWorker.enqueue(run_or_id, role, input, opts)
+
+  @doc "The Oban worker that runs a chat run's stages, for a test that performs or lists its jobs."
+  @spec stage_worker() :: module()
+  def stage_worker, do: StageWorker
+
+  @doc "Takes one of the tenant's run slots for `run`, or `{:error, :at_capacity}` at the tenant's cap."
+  @spec claim_slot(Lagrange.Engine.Run.t(), keyword()) :: :ok | {:error, term()}
+  def claim_slot(run, opts), do: Admission.claim(run, opts)
+
+  @doc "Takes one of the tenant's run slots for `run` past the cap, as a resuming run does."
+  @spec occupy_slot(Lagrange.Engine.Run.t(), keyword()) :: :ok | {:error, term()}
+  def occupy_slot(run, opts), do: Admission.occupy(run, opts)
+
+  @doc "The tenant's run slots: its cap and its running runs, made on first use."
+  @spec slots(Ash.UUID.t(), keyword()) ::
+          {:ok, Lagrange.Engine.TenantAdmission.t()} | {:error, term()}
+  def slots(tenant_id, opts), do: Admission.open(tenant_id, opts)
 
   defp running(%{state: state}) do
     if state in RunView.terminal_states(),

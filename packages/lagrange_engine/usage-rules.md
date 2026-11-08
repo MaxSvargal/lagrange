@@ -51,7 +51,10 @@ with `Lagrange.Engine.Flow.signal/4`. Start a chat run with
 `Lagrange.Engine.Port.AgentRuns.Refused`: match on its `reason`
 (`:run_finished`, `:unregistered_pipeline`, ...), never on the engine's
 error shape. Never start a run through `Lagrange.Engine.Run.Request` or the
-`Run` start action.
+`Run` start action. Queue a chat run's stage with
+`Lagrange.Engine.Port.AgentRuns.enqueue_stage/4` and take a tenant's run
+slot with `claim_slot/2` or `occupy_slot/2`; never name
+`Lagrange.Engine.Workers.StageWorker` or `Lagrange.Engine.Admission`.
 
 ## Read a declaration
 

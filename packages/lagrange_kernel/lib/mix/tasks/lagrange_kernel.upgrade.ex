@@ -52,7 +52,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
                              "already over, where the old call answered `:ok` (`engine/FR-547`, `engine/FR-572`)"
 
     @engine_entries [
-      {{Lagrange.Engine, :signal, 4}, {Lagrange.Engine.Flow, :signal}},
+      {{Lagrange.Engine, :signal, 4}, {Lagrange.Engine.Flow, :signal},
+       "it refuses with `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{}}`, a run " <>
+         "already over with `reason: :run_finished` (`engine/FR-574`)"},
       {{Lagrange.Engine, :stage_product, 2}, {Lagrange.Engine.StageProducts, :get}},
       {{Lagrange.Engine, :load_stage_products, 1}, {Lagrange.Engine.StageProducts, :load}},
       {{Lagrange.Engine, :stage_products_of, 2}, {Lagrange.Engine.StageProducts, :of}},
@@ -132,8 +134,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     defp move_engine_entries(igniter),
       do:
-        Enum.reduce(@engine_entries, igniter, fn {old, new}, igniter ->
-          Upgrade.rename_call(igniter, old, new)
+        Enum.reduce(@engine_entries, igniter, fn
+          {old, new, answers}, igniter -> Upgrade.rename_call(igniter, old, new, answers)
+          {old, new}, igniter -> Upgrade.rename_call(igniter, old, new)
         end)
   end
 end
