@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1115/S1
+    test: test/gatehouse/gates_beside_test.exs
+    app: gatehouse
+  - id: testing/FR-1115/S2
+    test: test/gatehouse/gates_beside_test.exs
+    app: gatehouse
+  - id: testing/FR-1115/S3
+    test: test/gatehouse/gates_beside_test.exs
+    app: gatehouse
+  - id: testing/FR-1115/S4
+    test: test/gatehouse/gates_beside_test.exs
+    app: gatehouse

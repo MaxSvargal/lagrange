@@ -12,6 +12,12 @@ defmodule Gatehouse.Step do
   A fix is `{:run, command}`, a command with no judgment that `mix
   gatehouse.fix` runs; `{:command, command}`, one a person decides to run; or
   `{:edit, text}`, where to edit and what to put there.
+
+  `slot` names a budget kind: the step holds one of the run's lane slots and
+  one of the machine's seats while it runs (`testing/FR-1115`), so it shares
+  the machine with the suites' lanes instead of adding to them. `suites` marks
+  a step that runs test suites: in a push gate it may need the steps whose
+  output it reads and no more, so the steps it does not read run beside it.
   """
   @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
@@ -25,6 +31,8 @@ defmodule Gatehouse.Step do
     checks: "",
     needs: [],
     after: nil,
+    slot: nil,
+    suites: false,
     scope: nil,
     paths: nil,
     guards: nil
@@ -41,6 +49,8 @@ defmodule Gatehouse.Step do
           checks: String.t(),
           needs: [String.t()],
           after: [String.t()] | nil,
+          slot: String.t() | nil,
+          suites: boolean(),
           scope: String.t() | nil,
           paths: [String.t()] | nil,
           guards: :isolation | :security | nil
