@@ -55,7 +55,6 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
   end
 
   @tag scenario: "testing/FR-1059/S6"
-  @tag skip: "waits for runner.ex: judge/8 needs a `check.environment` clause that parks the task"
   test "the runner parks the task waiting, with no repair and no restart", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     gate = gate!(dir)
