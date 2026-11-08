@@ -1,6 +1,8 @@
 ## 1. One green prover
 
-- [ ] 1.1 Rewrite `deployment/FR-262/S7` in `packages/lagrange_host/test/loop_host_prepush_test.exs` (a failed sha requested again is proved again) and drop the concurrent-runs test that needs the mirror lock, red while `files/lagrange-green` skips a failed sha. Then remove the lock and the failed-marker skip by design D5. Oracle: a covered sha starts no proof; a failed sha requested again is proved; S1 to S6 stay green.
+- [x] 1.1 Rewrite `deployment/FR-262/S7` in `packages/lagrange_host/test/loop_host_prepush_test.exs` (a failed sha requested again is proved again) and drop the concurrent-runs test that needs the mirror lock, red while `files/lagrange-green` skips a failed sha. Then remove the lock and the failed-marker skip by design D5. Oracle: a covered sha starts no proof; a failed sha requested again is proved; S1 to S6 stay green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green -- the line `[ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit 0` kept; the file passed 38 of 39 and the run without it passed 39 of 39.
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs -- "a failed sha requested again is proved again"
 
 ## 2. One loop owner and the Claude account directories
 

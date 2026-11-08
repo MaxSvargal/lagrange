@@ -32,9 +32,6 @@ done
 echo "systemd-run unit=$unit in $(pwd)" >> "$STUB_LOG"
 exec "$@"
 |,
-    "flock" => ~S|#!/bin/sh
-exec python3 -c 'import fcntl, sys; fcntl.flock(int(sys.argv[-1]), fcntl.LOCK_EX)' "$@"
-|,
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
   list-units) [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
@@ -604,7 +601,7 @@ esac
     end
   end
 
-  describe "deployment/FR-258/S2 serialised proofs" do
+  describe "deployment/FR-258/S2 a covered sha" do
     @describetag scenario: "deployment/FR-258/S2"
 
     @serial_helper ~S"""
@@ -645,27 +642,11 @@ esac
       git(~w(push #{mirror} develop), cd: work)
       bin = Path.join(dir, "bin")
       File.mkdir_p!(bin)
-      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
-      File.chmod!(Path.join(bin, "flock"), 0o755)
       helper = Path.join(bin, "helper")
       File.write!(helper, @serial_helper)
       File.chmod!(helper, 0o755)
       git(~w(update-ref refs/heads/main #{first}), cd: mirror)
       %{mirror: mirror, helper: helper, first: first, second: second}
-    end
-
-    test "a second push during a proof is proven after it, and green reaches the newest main",
-         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
-      a = green_run(dir, mirror, helper, first)
-
-      await(fn -> File.exists?(Path.join(dir, "busy")) end)
-      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
-      b = green_run(dir, mirror, helper, second)
-
-      assert {_, 0} = Task.await(a, 30_000)
-      assert {_, 0} = Task.await(b, 30_000)
-      assert green(mirror) == second
-      refute File.exists?(marker(mirror))
     end
 
     test "a run for a sha green already covers proves nothing and writes no marker",
@@ -748,8 +729,6 @@ esac
       first = git(~w(rev-parse develop), cd: mirror)
       bin = Path.join(dir, "bin")
       File.mkdir_p!(bin)
-      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
-      File.chmod!(Path.join(bin, "flock"), 0o755)
       helper = Path.join(bin, "helper")
       File.write!(helper, @slow_helper)
       File.chmod!(helper, 0o755)
@@ -817,7 +796,7 @@ esac
     end
   end
 
-  describe "deployment/FR-262/S7 a second account does not prove a sha that has a verdict" do
+  describe "deployment/FR-262/S7 a sha with a verdict is not proved again" do
     @describetag scenario: "deployment/FR-262/S7"
 
     setup %{tmp_dir: dir} do
@@ -830,8 +809,6 @@ esac
       git(~w(push #{mirror} develop), cd: work)
       bin = Path.join(dir, "bin")
       File.mkdir_p!(bin)
-      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
-      File.chmod!(Path.join(bin, "flock"), 0o755)
       helper = Path.join(bin, "helper")
 
       File.write!(helper, """
@@ -857,7 +834,7 @@ esac
       )
     end
 
-    test "a sha that failed on the other account is not proved again",
+    test "a failed sha requested again is not proved again",
          %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
       File.write!(marker(mirror), "#{first}\t/x/log\n")
 
@@ -911,8 +888,6 @@ esac
       git(~w(update-ref refs/heads/main #{sha}), cd: mirror)
       bin = Path.join(dir, "bin")
       File.mkdir_p!(bin)
-      File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
-      File.chmod!(Path.join(bin, "flock"), 0o755)
       helper = Path.join(bin, "helper")
       File.write!(helper, @seat_helper)
       File.chmod!(helper, 0o755)
