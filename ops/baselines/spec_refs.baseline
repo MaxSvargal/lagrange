@@ -2,6 +2,7 @@
 
 # Illustrative: fixtures and examples in scenarios.
 packages/x/tmp/loop
+openspec/changes/x
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config

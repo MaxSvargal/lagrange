@@ -1082,6 +1082,7 @@ esac
       :ok
     end
 
+    @tag scenario: "deployment/FR-263/S1"
     test "S1 the converge makes one group-writable setgid directory per repository",
          %{tmp_dir: dir} do
       assert File.dir?(shared(dir))
@@ -1093,6 +1094,7 @@ esac
       assert out =~ "changed=0", out
     end
 
+    @tag scenario: "deployment/FR-263/S2"
     test "S2 two seat clones keep their stores in the same directory, and a pass shows in both",
          %{tmp_dir: dir} = ctx do
       two_seats(ctx)
@@ -1109,6 +1111,7 @@ esac
       assert File.regular?(Path.join(shared(dir), "passes/key1"))
     end
 
+    @tag scenario: "deployment/FR-263/S3"
     test "S3 an existing real store is merged into the shared one, then replaced by the link",
          %{tmp_dir: dir, short: short} do
       File.mkdir_p!(store(dir, 1, "passes"))

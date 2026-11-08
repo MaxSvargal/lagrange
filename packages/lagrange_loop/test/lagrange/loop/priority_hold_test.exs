@@ -49,7 +49,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
         ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
       end)
 
-  @tag subject: "Lagrange.Loop.Watch.decide/2/holds-unprioritized"
+  @tag scenario: "coding-loop/FR-233/S1"
   test "coding-loop/FR-233/S1 a hold skips a change with no priority and starts the prioritized one" do
     rows = [row("a", nil), row("b", 2), row("c", 1)]
 
@@ -59,7 +59,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
     assert decision.waiting == [{"a", @held}]
   end
 
-  @tag subject: "Lagrange.Loop.Watch.decide/2/holds-unprioritized"
+  @tag scenario: "coding-loop/FR-233/S2"
   test "coding-loop/FR-233/S2 with no hold, a change with no priority starts after the prioritized ones" do
     rows = [row("a", nil), row("b", 2)]
 
@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
     assert Watch.decide(rows, ctx(%{unprioritized: nil})).start == [["b"], ["a"]]
   end
 
-  @tag subject: "Lagrange.Loop.Watch.decide/2/holds-unprioritized"
+  @tag scenario: "coding-loop/FR-233/S3"
   test "coding-loop/FR-233/S3 a plan run follows the hold: a change with no priority is not planned" do
     rows = [
       row("a", nil, %{planned: false, status: "draft"}),
@@ -81,6 +81,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
     assert open.plan == ["b", "a"]
   end
 
+  @tag scenario: "coding-loop/FR-233/S4"
   test "coding-loop/FR-233/S4 pause and resume round-trip: status and the inbox show the hold, resume starts the rest",
        %{dir: dir} do
     root =
@@ -112,6 +113,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
     assert tick(root).start == [["plain"]]
   end
 
+  @tag scenario: "coding-loop/FR-233/S5"
   test "coding-loop/FR-233/S5 a person's run starts a change with no priority under the hold",
        %{dir: dir} do
     root = repo!(dir, %{"plain" => %{tasks: tasks(["1.1 One"]), meta: "status: approved\n"}})
