@@ -12,9 +12,13 @@
 
 ## 3. A product with no host scripts
 
-- [ ] 3.1 Converge before the build in `priv/bin/deploy.sh --push`: tags from `push_tags:` or `runtime`, passed by `mix host.deploy`; tag the kernel's `toolchain` role `runtime`; verify `deployment/FR-267/S2` and `S3` in `host_deploy_test.exs` with a stub `mix`; oracle: without the step, no converge call is logged.
-- [ ] 3.2 Drop the browser-inputs check from the draft (D2); nothing to verify.
-- [ ] 3.3 Add `priv/bin/graders.sh` from Axonn's `ops/host/graders.sh` with the product from `LAGRANGE_PRODUCT`, and let `mix host.graders` prefer a product's own; verify `deployment/FR-267/S1` on a fixture product with no `ops/host`; oracle: on main `host.graders` fails with a missing file.
+- [x] 3.1 Converge before the build in `priv/bin/deploy.sh --push`: tags from `push_tags:` or `runtime`, passed by `mix host.deploy`; tag the kernel's `toolchain` role `runtime`; verify `deployment/FR-267/S2` and `S3` in `host_deploy_test.exs` with a stub `mix`; oracle: without the step, no converge call is logged.
+  Fault-injection: packages/lagrange_host/priv/bin/deploy.sh -- the `LAGRANGE_PUSH_TAGS` converge block removed
+  Caught-by: packages/lagrange_host/test/host_deploy_test.exs -- the runtime roles converge on the named host before the push (3 of 7 failed)
+- [x] 3.2 Drop the browser-inputs check from the draft (D2); nothing to verify.
+- [x] 3.3 Add `priv/bin/graders.sh` from Axonn's `ops/host/graders.sh` with the product from `LAGRANGE_PRODUCT`, and let `mix host.graders` prefer a product's own; verify `deployment/FR-267/S1` on a fixture product with no `ops/host`; oracle: on main `host.graders` fails with a missing file.
+  Fault-injection: packages/lagrange_host/lib/mix/tasks/host.graders.ex -- runs `ops/host/graders.sh` under the product root, as on main
+  Caught-by: packages/lagrange_host/test/host_without_scripts_test.exs -- graders runs the framework's graders.sh for the product
 
 ## 4. Deploy steps
 

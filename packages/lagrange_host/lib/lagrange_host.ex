@@ -15,7 +15,8 @@ defmodule LagrangeHost do
   * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
-  * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
+  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
+    checkout, in place of `runtime` (`deployment/FR-267`).
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
 
@@ -120,13 +121,14 @@ defmodule LagrangeHost do
       )
 
   @doc false
-  @spec deploy_script(config(), Path.t()) :: {Path.t(), [{String.t(), String.t()}]}
-  def deploy_script(config, root) do
-    own = Path.join(root, @own_deploy)
+  @spec workstation_script(config(), Path.t(), String.t()) ::
+          {Path.t(), [{String.t(), String.t()}]}
+  def workstation_script(config, root, name) do
+    own = Path.join([root, "ops/host", name])
 
     if File.regular?(own),
       do: {own, []},
-      else: {Path.join(priv(), "bin/deploy.sh"), [{"LAGRANGE_PRODUCT", config.release}]}
+      else: {Path.join([priv(), "bin", name]), [{"LAGRANGE_PRODUCT", config.release}]}
   end
 
   @doc false

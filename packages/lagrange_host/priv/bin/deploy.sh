@@ -5,7 +5,9 @@
 #                      does not hold, send HEAD into the host's /opt/<product>/build
 #                      checkout as the build account, seed deps/lagrange there with
 #                      the framework revision mix.lock pins when it is a git dep,
-#                      fetch its dependencies, then run this script's host half there
+#                      fetch its dependencies, then run this script's host half there;
+#                      before sending, converge LAGRANGE_PUSH_TAGS on LAGRANGE_HOST with
+#                      mix host.converge (deployment/FR-267)
 #   --host SHA         on the host, as root: take the deploy lock, build SHA as the
 #                      build account, activate it as the cutover account
 #   --rollback         on the host, as root: under the same lock, switch to the
@@ -84,6 +86,11 @@ $changed"
 as_build git -C $BUILD_DIR/deps/lagrange config remote.origin.url $FRAMEWORK_URL
 as_build git -C $BUILD_DIR/deps/lagrange fetch -q \"\$bundle\" HEAD
 as_build git -C $BUILD_DIR/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV"
+	fi
+	if [ -n "${LAGRANGE_PUSH_TAGS:-}" ]; then
+		say "converging $LAGRANGE_PUSH_TAGS on ${LAGRANGE_HOST:-every host}"
+		(cd "$REPO_ROOT" && mix host.converge ${LAGRANGE_HOST:+--host "$LAGRANGE_HOST"} -- --tags "$LAGRANGE_PUSH_TAGS") ||
+			die "the host roles did not converge (the failed task is in the output above); nothing was sent or built and the running release is untouched"
 	fi
 	prelude="set -e
 bundle=\$(mktemp)
