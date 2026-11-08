@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-08
-status: draft
+status: in-progress
 level: process
 depends_on: [start-a-loop-when-a-change-is-approved]
 blast_radius: contained
