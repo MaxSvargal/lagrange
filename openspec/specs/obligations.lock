@@ -2346,6 +2346,11 @@ testing/FR-1052	8b39a24433bd
 testing/FR-1054	7a2dde180fea
 	testing/FR-1054/S1	37dd6bde7db2
 	testing/FR-1054/S2	7dbddb29d9e5
+testing/FR-1111	a2aa2405272c
+	testing/FR-1111/S1	002b6a2921b9
+	testing/FR-1111/S2	271c8bead54e
+	testing/FR-1111/S3	ff4a097433c6
+	testing/FR-1111/S4	ba690c318162
 testing/FR-291	e56d94bfc079
 	testing/FR-291/S1	f744fbdb0b2f
 	testing/FR-291/S2	16c1222cf6a4
