@@ -125,6 +125,9 @@ defmodule Lagrange.Loop.Preflight do
     base = Git.commit(start.root, start.base)
 
     cond do
+      base == nil ->
+        nil
+
       base == Git.commit(start.root, "refs/remotes/origin/green") ->
         "green"
 
