@@ -23,7 +23,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     (`engine/FR-547`), and from the flow entry on through
     `Lagrange.Engine.Flow.signal/4`, with the engine's stage product, run
     environment and clock calls on their own modules, and a reference to the
-    runner, the stage worker or admission on `Flow` and `Port.AgentRuns`
+    runner, the stage worker, admission or the request refusal on `Flow` and
+    `Port.AgentRuns`, a match on the refusal's `reason` reading `detail`
     (`engine/FR-574`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
     which raises for an effect the outbox holds per tenant (`platform/FR-140`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
@@ -83,7 +84,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {Lagrange.Engine.Workers.StageWorker,
        quote(do: Lagrange.Engine.Port.AgentRuns.stage_worker())},
       {Lagrange.Engine.Flow.Runner, quote(do: Lagrange.Engine.Flow.worker())},
-      {Lagrange.Engine.Admission, nil}
+      {Lagrange.Engine.Admission, nil},
+      {Lagrange.Engine.Run.Request.Refused, quote(do: Lagrange.Engine.Port.AgentRuns.Refused)}
     ]
 
     @recorded {Lagrange.Outbox, :recorded?, 2}
@@ -162,6 +164,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           {old, new, answers}, igniter -> Upgrade.rename_call(igniter, old, new, answers)
           {old, new}, igniter -> Upgrade.rename_call(igniter, old, new)
         end)
+
+      igniter =
+        Upgrade.rename_struct_field(
+          igniter,
+          Lagrange.Engine.Run.Request.Refused,
+          :reason,
+          :detail
+        )
 
       Enum.reduce(@run_internal_modules, igniter, fn {module, replacement}, igniter ->
         Upgrade.retarget_module(igniter, module, replacement)

@@ -7,7 +7,11 @@ product starts a process run, signals it, reads its status and lists the
 runs of a subject. The
 engine SHALL publish no second function that signals a run. The
 upgrader SHALL rewrite a product call to a removed entry into the
-`Lagrange.Engine.Flow` call and name each call site.
+`Lagrange.Engine.Flow` call and name each call site. A refused run
+start or gate answer SHALL be a `Lagrange.Engine.Port.AgentRuns.Refused`
+whose `detail` is the engine's reason, and the upgrader SHALL rewrite a
+product match on the reason of `Lagrange.Engine.Run.Request.Refused` into
+a match on that `detail`.
 
 #### Scenario: start, park and signal through the entry {#engine/FR-574/S1}
 - **GIVEN** a flow whose second step waits on the signal `:approved`
@@ -23,6 +27,16 @@ upgrader SHALL rewrite a product call to a removed entry into the
 - **GIVEN** a fixture product module calling `Lagrange.Engine.signal(run_id, :approved, %{}, [])`
 - **WHEN** `mix lagrange.upgrade` runs on it
 - **THEN** the call reads `Lagrange.Engine.Flow.signal(run_id, :approved, %{}, [])`, the notice names its file and line, and the fixture compiles
+
+#### Scenario: a refusal keeps the engine's reason {#engine/FR-574/S4}
+- **GIVEN** a deleted thread and a decided gate
+- **WHEN** a test requests a run on the thread through `Run.:request` and answers the gate through `Gate.:answer`
+- **THEN** each error holds a `Lagrange.Engine.Port.AgentRuns.Refused`, with `detail` `{:thread_not_open, thread_id, :deleted}` and `{:gate_not_open, gate_id, :decided}`, and the thread has no run
+
+#### Scenario: a refusal match rewritten {#engine/FR-574/S5}
+- **GIVEN** a fixture product module matching `%Lagrange.Engine.Run.Request.Refused{reason: reason}` through an alias, and a `defimpl` for that module matching `%{reason: reason}`
+- **WHEN** `mix lagrange.upgrade` runs on it
+- **THEN** both read `detail: reason` on `Lagrange.Engine.Port.AgentRuns.Refused`, the alias is gone, and a notice names each site by file and line
 
 ### Requirement: `engine/FR-575` - the engine domains publish reads, not every action
 

@@ -9,12 +9,14 @@ defmodule Lagrange.Engine.Run.Request do
   use Ash.Resource.ManualCreate
 
   defmodule Refused do
-    @moduledoc "A run the request could not start, with the engine's reason."
+    @moduledoc """
+    A run start refusal the engine no longer raises: `Run.:request` refuses
+    with `Lagrange.Engine.Port.AgentRuns.Refused`, and
+    `mix lagrange_kernel.upgrade` moves a product's match onto it
+    (`engine/FR-574`).
+    """
     @moduledoc tier: :internal
     use Splode.Error, fields: [:reason], class: :invalid
-
-    def message(%{reason: :no_pipeline_registered}),
-      do: "the run could not start: #{Lagrange.Engine.Pipelines.none_registered()}"
 
     def message(%{reason: reason}), do: "the run could not start: #{inspect(reason)}"
   end
@@ -23,6 +25,7 @@ defmodule Lagrange.Engine.Run.Request do
   alias Lagrange.Engine.Conversation
   alias Lagrange.Engine.Evals.Experiments
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Port.AgentRuns
   alias Lagrange.Engine.Routes
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Workers.StageWorker
@@ -44,7 +47,7 @@ defmodule Lagrange.Engine.Run.Request do
          {:ok, _job} <- enqueue(run, first_step(run, start, opts), instruction, conversation) do
       {:ok, run}
     else
-      {:error, reason} -> {:error, Refused.exception(reason: reason)}
+      {:error, reason} -> {:error, AgentRuns.Refused.from(reason)}
     end
   end
 

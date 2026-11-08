@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The upgrade moves a product's `Lagrange.Engine.Run.Request.Refused` to `Lagrange.Engine.Port.AgentRuns.Refused`, and a match on its `reason`, in a struct pattern or in a function head of a `defimpl` for it, to `detail`, with one notice per site (`engine/FR-574`).
 - The upgrade moves a product's `Lagrange.Engine.Flow.Runner.start/3`, `Lagrange.Engine.Workers.StageWorker.enqueue/2,3,4` and `Lagrange.Engine.Admission` `claim/2`, `occupy/2` and `open/2` calls to `Lagrange.Engine.Flow.start/3` and `Lagrange.Engine.Port.AgentRuns`, a bare `StageWorker` or `Flow.Runner` to `AgentRuns.stage_worker/0` or `Flow.worker/0`, and drops the alias once nothing names the module (`engine/FR-574`). It names each reference it leaves, such as `Admission.release/1`, with one notice per line.
 - The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Flow.signal/4`, and its `Lagrange.Engine.stage_product/2`, `load_stage_products/1`, `stage_products_of/2`, `run_environment_id/1` and `now/0` calls to `StageProducts`, `RunWorkspace` and `Clock`, piped calls included, with one notice per call (`engine/FR-574`).
 - `mix lagrange_kernel.upgrade` prints one notice per call it moves from `Lagrange.Engine.signal/4` to `Lagrange.Engine.Port.AgentRuns.signal/4`, naming the file, the line and the new `{:error, %Refused{reason: :run_finished}}` answer (`platform/FR-141`).
