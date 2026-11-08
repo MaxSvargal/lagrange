@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
   import Bitwise
@@ -433,7 +433,38 @@ esac
         ]
       )
 
+    run_unit(dir)
     out
+  end
+
+  defp request(mirror), do: Path.join(mirror, "lagrange-green-request")
+
+  defp run_unit(dir) do
+    mirror = Path.join(dir, "srv/git/demo.git")
+
+    if File.exists?(request(mirror)) do
+      sha = mirror |> request() |> File.read!() |> String.trim()
+      bin = Path.join(dir, "bin")
+
+      Task.start(fn ->
+        System.cmd(
+          Path.join(bin, "lagrange-green"),
+          [mirror, sha, Path.join(bin, "lagrange-prepush")],
+          stderr_to_stdout: true,
+          env: [
+            {"HOME", home(dir)},
+            {"GIT_CONFIG_GLOBAL", "/dev/null"},
+            {"GIT_CONFIG_SYSTEM", "/dev/null"},
+            {"STUB_HOMES", Path.join(dir, "homes")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_ACTIVE", Path.join(dir, "active")},
+            {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+            {"LAGRANGE_PREPUSH_POLL", "0.1"},
+            {"PATH", bin <> ":" <> System.get_env("PATH")}
+          ]
+        )
+      end)
+    end
   end
 
   defp await(fun, tries \\ 100) do
@@ -478,7 +509,7 @@ esac
       body = File.read!(hook)
       assert File.exists?(Path.join(dir, "bin/lagrange-green")), out
       assert body =~ "refs/heads/main", body
-      assert body =~ "-n dev1", body
+      assert body =~ "lagrange-green-request", body
       assert (File.stat!(hook).mode &&& 0o111) != 0
 
       {out, 0} = converge(dir, @marked)
@@ -646,6 +677,116 @@ esac
       refute File.exists?(Path.join(dir, "proved"))
       refute File.exists?(marker(mirror))
       assert green(mirror) == second
+    end
+  end
+
+  describe "deployment/FR-262" do
+    @describetag scenario: "deployment/FR-262"
+    setup :ready
+
+    defp push_only(dir, sha \\ "develop") do
+      {_, 0} =
+        System.cmd(
+          "git",
+          ["push", Path.join(dir, "srv/git/demo.git"), "#{sha}:refs/heads/main"],
+          cd: Path.join(dir, "work"),
+          stderr_to_stdout: true,
+          env: [
+            {"GIT_CONFIG_GLOBAL", "/dev/null"},
+            {"GIT_CONFIG_SYSTEM", "/dev/null"},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
+        )
+    end
+
+    test "S1 a push as another user writes the request and starts nothing",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      push_only(dir)
+
+      assert File.read!(request(mirror)) == sha <> "\n"
+      assert (File.stat!(request(mirror)).mode &&& 0o020) != 0
+      assert Path.wildcard(request(mirror) <> ".*") == []
+      refute File.exists?(marker(mirror))
+      assert green(mirror) == nil
+      assert log_lines(dir) |> Enum.filter(&(&1 =~ "systemd-run" or &1 =~ "mix prepush")) == []
+    end
+
+    test "S1 a push of another branch writes no request", %{tmp_dir: dir, mirror: mirror} do
+      {_, 0} =
+        System.cmd("git", ["push", mirror, "develop:refs/heads/feature"],
+          cd: Path.join(dir, "work"),
+          stderr_to_stdout: true,
+          env: [{"GIT_CONFIG_GLOBAL", "/dev/null"}, {"GIT_CONFIG_SYSTEM", "/dev/null"}]
+        )
+
+      refute File.exists?(request(mirror))
+    end
+
+    test "S2 a request that cannot be written sets the marker and the push still succeeds",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      File.write!(Path.join(dir, "bin/mv"), """
+      #!/bin/sh
+      case "$*" in *lagrange-green-request) echo "mv: denied" >&2; exit 1 ;; esac
+      exec /bin/mv "$@"
+      """)
+
+      File.chmod!(Path.join(dir, "bin/mv"), 0o755)
+      push_only(dir)
+
+      refute File.exists?(request(mirror))
+      assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: mv: denied"
+      assert Path.wildcard(request(mirror) <> ".*") == []
+    end
+
+    test "S4 a push during a running proof is proven after it", %{tmp_dir: dir, mirror: mirror} do
+      units = Path.join(home(dir), ".config/systemd/user")
+
+      "ExecStart=" <> command =
+        units
+        |> Path.join("lagrange-green.service")
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.find(&String.starts_with?(&1, "ExecStart="))
+
+      stub = Path.join(dir, "green-stub")
+      calls = Path.join(dir, "green-calls")
+
+      File.write!(stub, """
+      #!/bin/sh
+      echo "$2" >> #{calls}
+      [ "$(wc -l < #{calls})" -eq 1 ] && echo second > #{request(mirror)}
+      exit 0
+      """)
+
+      File.chmod!(stub, 0o755)
+      File.write!(request(mirror), "first\n")
+      green = Path.join(dir, "bin/lagrange-green")
+
+      {_, 0} =
+        System.cmd("sh", ["-c", String.replace(command, green, stub)], stderr_to_stdout: true)
+
+      assert File.read!(calls) == "first\nsecond\n"
+    end
+
+    test "S3 the converge writes the path and service units, enables the path, and settles",
+         %{tmp_dir: dir, mirror: mirror} do
+      units = Path.join(home(dir), ".config/systemd/user")
+      path = File.read!(Path.join(units, "lagrange-green.path"))
+      service = File.read!(Path.join(units, "lagrange-green.service"))
+
+      assert path =~ "PathChanged=#{request(mirror)}", path
+      assert path =~ "WantedBy=paths.target", path
+      assert service =~ "Type=oneshot", service
+      assert service =~ Path.join(dir, "bin/lagrange-green"), service
+      assert service =~ mirror, service
+      assert service =~ Path.join(dir, "bin/lagrange-prepush"), service
+
+      assert File.read_link!(Path.join(units, "paths.target.wants/lagrange-green.path")) ==
+               "../lagrange-green.path"
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
     end
   end
 end
