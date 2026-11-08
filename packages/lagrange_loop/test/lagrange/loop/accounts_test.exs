@@ -99,13 +99,12 @@ defmodule Lagrange.Loop.AccountsTest do
       )
 
     File.chmod!(cli, 0o755)
-    System.put_env("CLAUDE_CODE_OAUTH_TOKEN", "loop-fixture-token")
-    on_exit(fn -> System.delete_env("CLAUDE_CODE_OAUTH_TOKEN") end)
+    tokened = %{request(dir) | env: [{"CLAUDE_CODE_OAUTH_TOKEN", "loop-fixture-token"}]}
 
     [a, b] =
       for _ <- 1..2 do
         Task.async(fn ->
-          Accounts.turn(request(dir), &Cli.turn(&1, executable: cli), opts(profile))
+          Accounts.turn(tokened, &Cli.turn(&1, executable: cli), opts(profile))
         end)
       end
 
