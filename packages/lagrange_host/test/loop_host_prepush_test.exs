@@ -680,22 +680,27 @@ esac
     end
   end
 
-  describe "deployment/FR-262/S6 a newer main supersedes the running proof" do
+  describe "deployment/FR-262/S6 S8 S9 a running proof is never cancelled and main is coalesced" do
     @describetag scenario: "deployment/FR-262/S6"
 
-    @cancel_helper ~S"""
+    @slow_helper ~S"""
     #!/bin/sh
     case "$1" in
       --cancel)
         echo "$2" >> "$STUB_CANCELLED"
-        touch "$STUB_DIR/cancel-$2"
         exit 0 ;;
       --wait)
-        i=0
-        while [ ! -e "$STUB_DIR/cancel-$2" ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i+1)); done
-        if [ -e "$STUB_DIR/cancel-$2" ]; then
-          echo "prepush $2 failed with 130; log /x"
-          exit 130
+        n=$(cat "$STUB_DIR/advanced" 2>/dev/null || echo 0)
+        if [ "$n" -lt "${STUB_ADVANCE:-0}" ]; then
+          echo $((n+1)) > "$STUB_DIR/advanced"
+          git --git-dir="$STUB_MIRROR" update-ref refs/heads/main \
+            "$(git --git-dir="$STUB_MIRROR" commit-tree -m next -p main main^{tree})"
+        fi
+        sleep "$STUB_PROOF_SECONDS"
+        if [ -n "$STUB_FAIL_FIRST" ] && [ ! -e "$STUB_DIR/failed" ]; then
+          touch "$STUB_DIR/failed"
+          echo "prepush $2 failed with 1; log /x"
+          exit 1
         fi
         exit 0 ;;
       *)
@@ -705,7 +710,7 @@ esac
     esac
     """
 
-    defp cancel_run(dir, mirror, helper, sha) do
+    defp slow_run(dir, mirror, helper, sha, seconds, advance \\ "0", fail_first \\ "") do
       Task.async(fn ->
         System.cmd(
           Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-green"),
@@ -713,17 +718,20 @@ esac
           stderr_to_stdout: true,
           env: [
             {"STUB_DIR", dir},
+            {"STUB_PROOF_SECONDS", seconds},
+            {"STUB_ADVANCE", advance},
+            {"STUB_FAIL_FIRST", fail_first},
+            {"STUB_MIRROR", mirror},
             {"STUB_CANCELLED", Path.join(dir, "cancelled")},
             {"STUB_PROVED", Path.join(dir, "proved")},
-            {"LAGRANGE_GREEN_SUPERSEDE_POLL", "1"},
             {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
           ]
         )
       end)
     end
 
-    defp cancelled(dir) do
-      case File.read(Path.join(dir, "cancelled")) do
+    defp lines(dir, name) do
+      case File.read(Path.join(dir, name)) do
         {:ok, body} -> String.split(body, "\n", trim: true)
         _ -> []
       end
@@ -731,61 +739,81 @@ esac
 
     defp started(dir, sha), do: File.exists?(Path.join(dir, "started-#{String.slice(sha, 0, 8)}"))
 
+    defp child(mirror, parent, label) do
+      git(["commit-tree", "-m", label, "-p", parent, "#{parent}^{tree}"], cd: mirror)
+    end
+
     setup %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
-      work = Path.join(dir, "work")
       first = git(~w(rev-parse develop), cd: mirror)
-      git(~w(checkout -q -b side #{first}), cd: work)
-      File.write!(Path.join(work, "side.txt"), "side\n")
-      git(~w(add side.txt), cd: work)
-      git(~w(commit -qm side), cd: work)
-      side = git(~w(rev-parse HEAD), cd: work)
-      git(~w(checkout -q develop), cd: work)
-      File.write!(Path.join(work, "mix.lock"), "%{a: 1}\n")
-      git(~w(commit -qam second), cd: work)
-      second = git(~w(rev-parse HEAD), cd: work)
-      git(~w(push #{mirror} develop side), cd: work)
       bin = Path.join(dir, "bin")
       File.mkdir_p!(bin)
       File.write!(Path.join(bin, "flock"), Map.fetch!(@bins, "flock"))
       File.chmod!(Path.join(bin, "flock"), 0o755)
       helper = Path.join(bin, "helper")
-      File.write!(helper, @cancel_helper)
+      File.write!(helper, @slow_helper)
       File.chmod!(helper, 0o755)
       git(~w(update-ref refs/heads/main #{first}), cd: mirror)
-      %{mirror: mirror, helper: helper, first: first, second: second, side: side}
+      %{mirror: mirror, helper: helper, first: first}
     end
 
-    test "main moving to a descendant during the wait cancels the proof without a marker",
-         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
-      a = cancel_run(dir, mirror, helper, first)
+    test "main moving to a descendant during the proof does not cancel it",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      second = child(mirror, first, "second")
+      a = slow_run(dir, mirror, helper, first, "2")
       await(fn -> started(dir, first) end)
       git(~w(update-ref refs/heads/main #{second}), cd: mirror)
 
       assert {_, 0} = Task.await(a, 30_000)
-      assert cancelled(dir) == [String.slice(first, 0, 8)]
-      assert green(mirror) == nil
+      assert lines(dir, "cancelled") == []
+      assert first in lines(dir, "proved")
       refute File.exists?(marker(mirror))
     end
 
     test "main unchanged until the end proves as before",
          %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
-      assert {_, 0} = Task.await(cancel_run(dir, mirror, helper, first), 30_000)
-      assert cancelled(dir) == []
+      assert {_, 0} = Task.await(slow_run(dir, mirror, helper, first, "0"), 30_000)
+      assert lines(dir, "cancelled") == []
+      assert lines(dir, "proved") == [first]
       assert green(mirror) == first
+    end
+
+    @tag scenario: "deployment/FR-262/S8"
+    test "S8 after the proof the newest main is proved and the shas between are not",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      second = child(mirror, first, "second")
+      third = child(mirror, second, "third")
+      a = slow_run(dir, mirror, helper, first, "2")
+      await(fn -> started(dir, first) end)
+      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
+      git(~w(update-ref refs/heads/main #{third}), cd: mirror)
+
+      assert {_, 0} = Task.await(a, 30_000)
+      assert lines(dir, "proved") == [first, third]
+      assert green(mirror) == third
       refute File.exists?(marker(mirror))
     end
 
-    test "a main moved to a non-descendant does not cancel",
-         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second, side: side} do
-      git(~w(update-ref refs/heads/main #{second}), cd: mirror)
-      a = cancel_run(dir, mirror, helper, second)
-      await(fn -> started(dir, second) end)
-      git(~w(update-ref refs/heads/main #{side}), cd: mirror)
+    @tag scenario: "deployment/FR-262/S10"
+    test "S10 a failed proof is followed by the proof of the newest main",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      assert {_, 0} = Task.await(slow_run(dir, mirror, helper, first, "0", "1", "1"), 60_000)
+      main = git(~w(rev-parse refs/heads/main), cd: mirror)
+      assert lines(dir, "proved") == [first, main]
+      assert green(mirror) == main
+      refute File.exists?(marker(mirror))
+    end
 
-      assert {_, 0} = Task.await(a, 30_000)
-      assert cancelled(dir) == []
-      assert first != side
+    @tag scenario: "deployment/FR-262/S9"
+    test "S9 green moves although main moves faster than a proof",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      assert {_, 0} = Task.await(slow_run(dir, mirror, helper, first, "0", "4"), 60_000)
+      proved = lines(dir, "proved")
+      assert lines(dir, "cancelled") == []
+      assert length(proved) == 5
+      assert green(mirror) == List.last(proved)
+      assert green(mirror) == git(~w(rev-parse refs/heads/main), cd: mirror)
+      refute File.exists?(marker(mirror))
     end
   end
 

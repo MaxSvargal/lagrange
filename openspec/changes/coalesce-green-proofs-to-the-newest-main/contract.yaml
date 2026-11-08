@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-262/S6
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-262/S8
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-262/S9
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-262/S10
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host

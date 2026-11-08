@@ -13,78 +13,72 @@
 # Runs are serialised on MIRROR/lagrange-green.lock; the holder proves the mirror's current main
 # tip, not SHA, and skips when green already equals or descends from it or the marker already
 # names that tip (another account's proof failed; deployment/FR-262/S7).
-# While a proof runs, the mirror's main is checked every LAGRANGE_GREEN_SUPERSEDE_POLL seconds
-# (30). When it is a strict descendant of the sha being proven, the proof is cancelled and the
-# run exits 0 without a marker; the service then proves the new request (deployment/FR-262).
+# A running proof is never cancelled. When it ends, the mirror's current main tip is proved next
+# when it is not the sha just proved and has no verdict, skipping every sha between
+# (deployment/FR-262/S6, S8, S9). A failed proof writes the marker and goes on the same way, so a
+# main that moved during it is proved without another push (S10); the run exits 1 when the last
+# proof failed.
 set -uo pipefail
 
 [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR SHA PREPUSH_HELPER\n' >&2; exit 2; }
 mirror="$1" sha="$2" helper="$3"
 marker="$mirror/lagrange-green-failed"
-poll="${LAGRANGE_GREEN_SUPERSEDE_POLL:-30}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-fail() {
+record() {
   printf '%s\t%s\n' "$sha" "$1" > "$marker.$$" && mv "$marker.$$" "$marker"
+}
+
+fail() {
+  record "$1"
   exit 1
 }
+
+status=0
 
 exec 9>"$mirror/lagrange-green.lock"
 flock 9
 
-attempts=0
 while :; do
-  tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
-  [ -z "$tip" ] || sha="$tip"
-  short="${sha:0:8}"
+  attempts=0
+  while :; do
+    tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
+    [ -z "$tip" ] || sha="$tip"
+    short="${sha:0:8}"
 
-  current="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
-  if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
-    exit 0
-  fi
-  [ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit 0
+    current="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
+    if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
+      exit "$status"
+    fi
+    [ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit "$status"
 
-  started="$("$helper" main "$sha" 2>&1)" && break
-  running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
-  attempts=$((attempts + 1))
-  if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
-    fail "start refused: $(printf '%s' "$started" | tr '\n\t' '  ')"
+    started="$("$helper" main "$sha" 2>&1)" && break
+    running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
+    attempts=$((attempts + 1))
+    if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
+      fail "start refused: $(printf '%s' "$started" | tr '\n\t' '  ')"
+    fi
+    "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+  done
+
+  outfile="$(mktemp)"
+  "$helper" --wait "$short" > "$outfile" 2>&1
+  code=$?
+  out="$(cat "$outfile")"
+  rm -f "$outfile"
+  if [ "$code" -ne 0 ]; then
+    log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
+    record "${log:-prepush $short failed with $code}"
+    status=1
+    continue
   fi
-  "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+  status=0
+
+  old="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
+  if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$sha"; then
+    git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$old" && continue
+    fail "green $old is not an ancestor of $sha; green stays"
+  fi
+  git --git-dir="$mirror" update-ref refs/heads/green "$sha" "$old" || fail "green could not move to $sha"
+  rm -f "$marker"
 done
-
-outfile="$(mktemp)"
-"$helper" --wait "$short" > "$outfile" 2>&1 &
-waiter=$!
-ticks=0
-while kill -0 "$waiter" 2>/dev/null; do
-  sleep 1
-  ticks=$((ticks + 1))
-  [ "$ticks" -ge "$poll" ] || continue
-  ticks=0
-  newest="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
-  if [ -n "$newest" ] && [ "$newest" != "$sha" ] \
-    && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$newest"; then
-    "$helper" --cancel "$short" > /dev/null 2>&1 || true
-    wait "$waiter" || true
-    rm -f "$outfile"
-    exit 0
-  fi
-done
-wait "$waiter"
-code=$?
-out="$(cat "$outfile")"
-rm -f "$outfile"
-if [ "$code" -ne 0 ]; then
-  log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
-  fail "${log:-prepush $short failed with $code}"
-fi
-
-old="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
-if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$sha"; then
-  git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$old" && exit 0
-  fail "green $old is not an ancestor of $sha; green stays"
-fi
-git --git-dir="$mirror" update-ref refs/heads/green "$sha" "$old" || fail "green could not move to $sha"
-rm -f "$marker"
-exit 0
