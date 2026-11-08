@@ -41,6 +41,14 @@
       which the loop reads first; the file is neither read nor deleted here, remove it when you no longer need it
   when: lagrange_acct_old_profile.stat.exists
 
+- name: The repository the account proves with prepush, if its row names one marked prepush
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | select('in', lagrange_acct.repos | default([])) | first | default('') }}"
+
+- name: The prepush clone, the logs directory and the helper's settings
+  ansible.builtin.include_tasks: prepush.yml
+  when: lagrange_acct_prepush_repo != ''
+
 - name: Each repository the account works in
   ansible.builtin.include_tasks: repo.yml
   loop: "{{ lagrange_acct.repos | default([]) }}"

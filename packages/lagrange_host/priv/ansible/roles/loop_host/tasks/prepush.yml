@@ -1,0 +1,29 @@
+# The account's own clone of the mirror that `lagrange-prepush` checks out and proves, and the
+# settings it reads (`deployment/FR-256`). The clone is the account's, apart from its loop checkout.
+- name: Where the prepush clone and the run logs are
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_path: "{{ lagrange_loop_prepush_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_acct_prepush_repo }}"
+    lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+
+- name: The directories above the clone and the logs, created as the account
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: "{{ [lagrange_acct_prepush_path | dirname, lagrange_acct_logs] | unique }}"
+
+- name: The helper's settings, written from the row
+  ansible.builtin.template:
+    src: prepush.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/prepush.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
+- name: A missing prepush clone is made from the mirror, as the account, when the mirror holds a branch
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git', lagrange_acct_prepush_path] }}"
+    creates: "{{ lagrange_acct_prepush_path }}/.git"
+  when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0

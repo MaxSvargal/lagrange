@@ -19,6 +19,12 @@ lagrange_subgid_file: /etc/subgid
 # command that touches an account's files runs as that account.
 lagrange_loop_as: /usr/local/bin/lagrange-as
 lagrange_loop_database_socket_dir: /var/run/postgresql
+# The prepush helper and where an account keeps its prepush clone and run logs (`deployment/FR-256`).
+# A repository row with `prepush: true` is the one the helper proves.
+lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
+lagrange_loop_prepush_owner: root
+lagrange_loop_prepush_dir: "~/prepush"
+lagrange_loop_logs_dir: "~/loops/logs"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 

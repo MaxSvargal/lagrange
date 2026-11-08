@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-256).
+#
+# Run `mix prepush` for a branch in the account's own prepush clone, detached:
+#   lagrange-prepush BRANCH [SHA]     start; print the unit, log and exit file, return at once
+#   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
+#
+# Run by the loop account itself; the unit lives in its own `systemd --user` manager.
+set -euo pipefail
+
+die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
+
+conf="${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}"
+[ -r "$conf" ] || die "no $conf; this account has no repository marked prepush, converge the loop host"
+# shellcheck disable=SC1090
+. "$conf"
+
+short() { printf '%s' "${1:0:8}"; }
+
+if [ "${1:-}" = "--wait" ]; then
+  [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA"
+  s="$(short "$2")"
+  unit="lagrange-prepush-$s"
+  log="$PREPUSH_LOGS/prepush-$s.log"
+  done_file="$PREPUSH_LOGS/prepush-$s.exit"
+  until [ -s "$done_file" ]; do
+    if ! systemctl --user is-active --quiet "$unit"; then
+      sleep 1
+      [ -s "$done_file" ] && break
+      die "$unit ended without writing $done_file; see $log"
+    fi
+    sleep "${LAGRANGE_PREPUSH_POLL:-2}"
+  done
+  code="$(tr -d '[:space:]' < "$done_file")"
+  case "$code" in ''|*[!0-9]*) die "$done_file holds '$code', not an exit code" ;; esac
+  if [ "$code" -ne 0 ]; then
+    printf 'prepush %s failed with %s; log %s\n' "$s" "$code" "$log"
+    grep -nE '(^|[^a-z])(error|failed|failure)([^a-z]|$)|^\*\*|^[[:space:]]+[0-9]+\) test|warning: .*(treated as error)' "$log" 2>/dev/null | tail -n 40 || true
+  else
+    printf 'prepush %s passed; log %s\n' "$s" "$log"
+  fi
+  exit "$code"
+fi
+
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: lagrange-prepush BRANCH [SHA] | --wait SHORTSHA"
+branch="$1"
+[ -d "$PREPUSH_CLONE/.git" ] || die "no clone at $PREPUSH_CLONE; converge the loop host"
+
+running="$(systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+[ -z "$running" ] || die "$running is still running for $(id -un); wait for it with 'lagrange-prepush --wait ${running#lagrange-prepush-}' (a second run would share the clone)"
+
+if [ $# -eq 2 ]; then
+  sha="$2"
+else
+  sha="$(git -C "$PREPUSH_CLONE" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
+  [ -n "$sha" ] || die "the mirror holds no branch $branch"
+fi
+s="$(short "$sha")"
+unit="lagrange-prepush-$s"
+log="$PREPUSH_LOGS/prepush-$s.log"
+done_file="$PREPUSH_LOGS/prepush-$s.exit"
+
+mkdir -p "$PREPUSH_LOGS"
+rm -f "$log" "$done_file"
+
+systemd-run --user --quiet --collect --unit="$unit" \
+  --working-directory="$PREPUSH_CLONE" \
+  --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
+  "$PREPUSH_AS" -e -s sh -c '
+    branch=$1 sha=$2 log=$3 done_file=$4
+    ( git fetch -q origin "$branch" \
+      && git checkout -q --detach "$sha" \
+      && git clean -fdxq -e deps -e _build \
+      && mix deps.get \
+      && mix prepush ) > "$log" 2>&1
+    echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
+  ' sh "$branch" "$sha" "$log" "$done_file"
+
+printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
