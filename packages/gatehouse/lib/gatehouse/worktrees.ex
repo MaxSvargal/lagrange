@@ -1,7 +1,9 @@
 defmodule Gatehouse.Worktrees do
   @moduledoc """
   Which linked worktrees are finished (`testing/FR-1060`): the base holds
-  their work and git sees them clean. `plan/1` judges each worktree of the
+  their work and git sees them clean. The base is the remote-tracking ref
+  of the base branch (its upstream, else `origin/<branch>`) when one exists,
+  else the local branch. `plan/1` judges each worktree of the
   repository around `root`; `remove/2` takes one away with `git worktree
   remove` and `git branch -d`, never `--force` and never `-D`.
   """
@@ -18,7 +20,7 @@ defmodule Gatehouse.Worktrees do
   @doc "Every worktree under the repository of `root`, each with the verdict to remove it or the reason to keep it."
   @spec plan(Path.t()) :: [entry()]
   def plan(root) do
-    base = Base.ref(root)
+    base = tracking(root, Base.ref(root))
     current = toplevel(root)
 
     [main | linked] = listing(root)
@@ -69,6 +71,13 @@ defmodule Gatehouse.Worktrees do
 
   defp branch("branch refs/heads/" <> branch), do: branch
   defp branch(_detached), do: nil
+
+  defp tracking(root, base) do
+    [base <> "@{upstream}", "refs/remotes/origin/" <> base]
+    |> Enum.find_value(base, fn ref ->
+      match?({_, 0}, git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"])) && ref
+    end)
+  end
 
   defp judge(root, base, current, wt) do
     verdict =
