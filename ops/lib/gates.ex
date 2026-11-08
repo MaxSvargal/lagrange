@@ -14,8 +14,49 @@ defmodule Ops.Gates do
   @compile_step "compile"
   @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
   @off_the_chain ["gettext", "ash_codegen"]
+  # The class of every static step (`testing/FR-1116`): `:alone` runs right
+  # after `compile`, before any other static step; `:reads` then runs beside
+  # every other step; `:writes` keeps its place in the chain.
+  @classes %{
+    "compile" => :writes,
+    "packages compile alone" => :writes,
+    "boundary.packages" => :writes,
+    "gettext" => :writes,
+    "ash_codegen" => :writes,
+    "package_surface" => :writes,
+    "complexity" => :writes,
+    "layers" => :alone,
+    "format" => :alone,
+    "deps.unlock" => :reads,
+    "source_rules" => :reads,
+    "text" => :reads,
+    "readonly" => :reads,
+    "prompt_names" => :reads,
+    "doc_links" => :reads,
+    "task_ledger" => :reads,
+    "shellcheck" => :reads,
+    "ansible_lint" => :reads,
+    "package_tests" => :reads,
+    "quarantine" => :reads,
+    "gate_answers" => :reads,
+    "test_put_env" => :reads,
+    "deprecations" => :reads,
+    "registries" => :reads,
+    "rule_tests" => :reads,
+    "signal_listeners" => :reads,
+    "pubsub_check" => :reads,
+    "described_actions" => :reads,
+    "migrations.check" => :reads,
+    "check_comments" => :reads,
+    "dead_paths" => :reads,
+    "openspec.check" => :reads,
+    "sobelow" => :reads,
+    "deps.audit" => :reads
+  }
   @slotted [
     "packages compile alone",
+    "source_rules",
+    "openspec.check",
     "shellcheck",
     "ansible_lint",
     "gettext",
@@ -25,6 +66,10 @@ defmodule Ops.Gates do
 
   @doc "The repository root."
   def root, do: @root
+
+  @doc "The class of each static step: `:reads`, `:writes` or `:alone`."
+  @spec classes() :: %{String.t() => :reads | :writes | :alone}
+  def classes, do: @classes
 
   @impl true
   def steps(gate), do: list(gate)
@@ -59,6 +104,7 @@ defmodule Ops.Gates do
   def list(:precommit) do
     checks()
     |> Enum.reject(&(&1.name in ["packages compile alone", "layers"]))
+    |> fan_out()
   end
 
   def list(:prepush) do
@@ -76,6 +122,7 @@ defmodule Ops.Gates do
            Gatehouse.Steps.step(:"deps.audit")
          ])
       |> Enum.map(&beside_suites/1)
+      |> fan_out()
 
     checked = Enum.map(static, & &1.name)
 
@@ -573,6 +620,31 @@ defmodule Ops.Gates do
       ),
       Gatehouse.Steps.step(:ash_codegen)
     ]
+  end
+
+  defp fan_out(steps) do
+    alone = for step <- steps, @classes[step.name] == :alone, do: step.name
+
+    steps
+    |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
+      case @classes[step.name] do
+        :alone ->
+          {%{step | after: [@compile_step | alone_so_far]}, {writer, alone_so_far ++ [step.name]}}
+
+        :reads ->
+          {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},
+           {writer, alone_so_far}}
+
+        :writes when step.name == @compile_step ->
+          {step, {step.name, alone_so_far}}
+
+        :writes ->
+          chained? = is_nil(step.after)
+          step = %{step | after: Enum.uniq((step.after || List.wrap(writer)) ++ alone)}
+          {step, {if(chained?, do: step.name, else: writer), alone_so_far}}
+      end
+    end)
+    |> elem(0)
   end
 
   defp beside_suites(step) do
