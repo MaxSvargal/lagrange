@@ -6,8 +6,11 @@ defmodule Ops.Gates.Guard do
 
   @counter {__MODULE__, :alone}
 
-  @doc "Starts sampling the project and working directory against what they are now."
+  @doc "Starts sampling the project and working directory against what they are now. Run it before steps fan out: it creates the alone counter."
   def start do
+    if :persistent_term.get(@counter, nil) == nil,
+      do: :persistent_term.put(@counter, :counters.new(1, []))
+
     parent = self()
     expected = state()
     alone = alone_counter()
@@ -32,21 +35,13 @@ defmodule Ops.Gates.Guard do
     end
   end
 
-  defp alone_counter do
-    case :persistent_term.get(@counter, nil) do
-      nil ->
-        counter = :counters.new(1, [])
-        :persistent_term.put(@counter, counter)
-        counter
-
-      counter ->
-        counter
-    end
-  end
+  defp alone_counter, do: :persistent_term.get(@counter)
 
   defp sample(parent, expected, alone) do
+    before = :counters.get(alone, 1)
     now = state()
-    if now != expected and :counters.get(alone, 1) == 0, do: send(parent, {__MODULE__, now})
+    after_ = :counters.get(alone, 1)
+    if now != expected and before == 0 and after_ == 0, do: send(parent, {__MODULE__, now})
     Process.sleep(2)
     sample(parent, expected, alone)
   end
