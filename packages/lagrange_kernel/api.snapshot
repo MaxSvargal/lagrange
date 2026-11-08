@@ -81,6 +81,7 @@ event [:lagrange, :accounts, :access, :refused]
 event [:lagrange, :accounts, :binding, :ended]
 event [:lagrange, :accounts, :binding, :established]
 event [:lagrange, :accounts, :binding, :refused]
+event [:lagrange, :accounts, :binding, :seen]
 event [:lagrange, :accounts, :binding, :switched]
 event [:lagrange, :accounts, :organization, :created]
 event [:lagrange, :accounts, :organization, :existing]
@@ -104,6 +105,7 @@ fun Lagrange.Accounts.BoundSessions.bound/4
 fun Lagrange.Accounts.BoundSessions.due/2
 fun Lagrange.Accounts.BoundSessions.due/3
 fun Lagrange.Accounts.BoundSessions.forget/2
+fun Lagrange.Accounts.BoundSessions.interval/0
 fun Lagrange.Accounts.BoundSessions.jti/1
 fun Lagrange.Accounts.BoundSessions.seen/3
 fun Lagrange.Accounts.BoundSessions.seen/4
@@ -156,6 +158,7 @@ fun Lagrange.Accounts.Telemetry.access_refused/2
 fun Lagrange.Accounts.Telemetry.binding_ended/3
 fun Lagrange.Accounts.Telemetry.binding_established/2
 fun Lagrange.Accounts.Telemetry.binding_refused/3
+fun Lagrange.Accounts.Telemetry.binding_seen/2
 fun Lagrange.Accounts.Telemetry.events/0
 fun Lagrange.Accounts.Telemetry.organization_created/2
 fun Lagrange.Accounts.Telemetry.organization_creation_failed/2
