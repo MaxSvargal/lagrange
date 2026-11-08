@@ -1,0 +1,191 @@
+## ADDED Requirements
+
+### Requirement: `coding-loop/FR-240` - every loop on a host spreads its turns over one pool of accounts
+
+A host profile's `accounts` SHALL name the agent CLI accounts every
+loop reading that profile uses, each with a `name`, its configuration
+directory `dir`, and optionally `turns`, the most turns that run on it
+at once. Every coder and reviewer turn of every loop on the host SHALL
+run on one account of the pool, with `CLAUDE_CONFIG_DIR` set to its
+`dir` and `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` removed from
+the turn's environment, so the directory alone selects the sign-in. A
+turn that starts a new session SHALL take, among the accounts with no
+limit hold (`coding-loop/FR-013`) and fewer running turns than their
+`turns`, the one with the fewest running turns, the first in the
+profile on a tie. A turn that resumes a session SHALL run on the account
+whose directory holds that session, and wait for that account. Running
+turns SHALL be counted across every loop that reads the same profile,
+one file per running turn under the profile's `root`, as the machine
+limit of `coding-loop/FR-012` counts them, and a turn SHALL take its
+machine slot and its account slot together or neither. A turn the agent
+CLI refuses as not signed in SHALL, in a pool of two or more accounts
+and when it resumes no session, hold that account for `limit_wait`, open
+a notice for the orchestrator naming the account, and start again on
+another account. A profile with no `accounts` SHALL run every turn on
+the loop's own environment as before, with its tokens untouched.
+
+#### Scenario: two turns go to two accounts {#coding-loop/FR-240/S1}
+- **GIVEN** a profile whose `accounts` name `one` and `two`, and two loops on two changes reading it
+- **WHEN** each loop starts a coder turn on a new session at the same time
+- **THEN** one turn runs with `CLAUDE_CONFIG_DIR` naming `one`'s directory and the other with `two`'s, and neither turn's environment holds `CLAUDE_CODE_OAUTH_TOKEN`
+
+#### Scenario: a held account is passed over {#coding-loop/FR-240/S2}
+- **GIVEN** the pool `one` and `two`, and a limit hold on `one` until 18:00
+- **WHEN** a loop starts a coder turn on a new session at 17:00
+- **THEN** the turn starts at once on `two`
+
+#### Scenario: a resumed session stays on its account {#coding-loop/FR-240/S3}
+- **GIVEN** the pool `one` and `two`, a session whose file lies under `two`'s directory, and a hold on `two` until 18:00
+- **WHEN** the loop resumes that session at 17:00
+- **THEN** the turn waits until 18:00 and runs on `two`, and `status` names the hold
+
+#### Scenario: an account at its turns waits for a slot {#coding-loop/FR-240/S4}
+- **GIVEN** the pool `one` with `turns: 1` alone, and one turn running on it
+- **WHEN** a second loop starts a coder turn
+- **THEN** the second turn starts when the first ends, and holds no machine slot while it waits
+
+#### Scenario: an account that is not signed in is held and skipped {#coding-loop/FR-240/S5}
+- **GIVEN** the pool `one` and `two`, with `one` not signed in
+- **WHEN** a loop's new-session turn is refused on `one` as not signed in
+- **THEN** `one` is held for `limit_wait`, the orchestrator's inbox holds a notice naming `one`, and the turn runs on `two`
+
+#### Scenario: no pool {#coding-loop/FR-240/S6}
+- **GIVEN** a profile with no `accounts`, and `CLAUDE_CODE_OAUTH_TOKEN` in the loop's environment
+- **WHEN** the loop starts a coder turn
+- **THEN** the turn's environment keeps `CLAUDE_CODE_OAUTH_TOKEN` and sets no `CLAUDE_CONFIG_DIR`
+
+### Requirement: `coding-loop/FR-241` - several orchestrators drive one product loop and dispatch nothing twice
+
+A product SHALL have one loop per host that runs it, and that loop's
+watch SHALL be the only dispatcher of the product's approved changes
+(`coding-loop/FR-015`). People and agent sessions, on the loop host or
+elsewhere, SHALL drive it through its commands and its MCP server, which
+decide against the loop's database one at a time (`coding-loop/FR-014`);
+an operator's request SHALL enter as a draft or an approval on the base
+branch, or as a loop command, never as an edit in the loop's checkout. A
+change SHALL be claimed on the shared remote that holds the requirement
+id claims (`verification/FR-1158`) as the ref `refs/claims/<change>`,
+pushed without force, so that a second claimant's push is rejected. The
+watch SHALL claim a change before it starts the change's loop, SHALL
+start no change whose claim it does not hold, naming the holder in
+`status`, and SHALL delete its own claim when the change's loop ends.
+`mix lagrange.loop claim CHANGE` and `mix lagrange.loop release CHANGE`
+SHALL take and drop a claim for a lane outside the loop, `claim`
+refusing with the holder's name when another holds it. A remote that
+does not answer SHALL leave the watch starting changes as it does
+without claims. Each run branch SHALL have one writer, its run's
+worktree, and the base SHALL move only through the lander
+(`coding-loop/FR-155`).
+
+#### Scenario: a lane's claim keeps the loop off a change {#coding-loop/FR-241/S1}
+- **GIVEN** an approved change C that a lane claimed with `mix lagrange.loop claim C`
+- **WHEN** the watch ticks
+- **THEN** it starts no loop for C, and `status` says C waits on the claim and names its holder
+
+#### Scenario: the loop claims what it starts {#coding-loop/FR-241/S2}
+- **GIVEN** an approved change C with no claim
+- **WHEN** the watch starts C's loop, and a lane then runs `mix lagrange.loop claim C`
+- **THEN** `refs/claims/C` exists on the shared remote before the loop's first turn, and the lane's claim is refused naming the loop as the holder
+
+#### Scenario: a claim ends with its loop {#coding-loop/FR-241/S3}
+- **GIVEN** the watch holds the claim on C
+- **WHEN** C's loop ends and the watch ticks again
+- **THEN** `refs/claims/C` no longer exists on the shared remote
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
+
+When a coder turn ends refused for `:rate_limit` or `:quota`
+(`model-access/FR-066`), the loop SHALL NOT count the turn against the
+task's repair bound and SHALL NOT end as harness fault. It SHALL hold
+the refused turn's account until the refusal's reset time, or for the
+configured `limit_wait` when the refusal names none, so that no loop on
+the host starts a turn on that account (`coding-loop/FR-011`), and SHALL
+NOT hold another account. An account is the agent CLI's configuration
+directory (`CLAUDE_CONFIG_DIR`, else `~/.claude`), where its sign-in and
+its usage limit live; with a pool (`coding-loop/FR-240`) a refused new
+session starts again at once on another account. It SHALL open a notice
+for the orchestrator (`coding-loop/FR-054`) with the reason and the time
+it resumes, and then resume the refused turn's coder session on the same
+account. A reset already past SHALL retry at once. Reviewer turns SHALL
+wait on the same hold and be held by the same refusal. A turn refused
+three times in a row with no future reset from a rejected
+`rate_limit_event` (a reset past or none, or a refusal read only from the
+result text) SHALL end as a harness fault and a notice naming the
+refusal's text; a rejected event with a future reset SHALL keep waiting.
+
+#### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
+- **GIVEN** a task whose first check failed
+- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
+- **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
+
+#### Scenario: the other loops on the account {#coding-loop/FR-013/S2}
+- **GIVEN** two loops on one account
+- **WHEN** a coder turn of the first is refused for `:quota`
+- **THEN** the second starts no coder turn until the same reset time, and its turn in progress completes
+
+#### Scenario: no reset time {#coding-loop/FR-013/S3}
+- **GIVEN** `limit_wait` set to 30 minutes
+- **WHEN** a coder turn is refused for `:rate_limit` with no reset time
+- **THEN** the loops wait 30 minutes and then resume the refused session
+
+#### Scenario: a loop on another account keeps running {#coding-loop/FR-013/S4}
+- **GIVEN** a hold for a refusal on one account and a loop running on another account
+- **WHEN** the second loop starts a coder turn
+- **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
+
+#### Scenario: a refusal that repeats past its reset ends as a fault {#coding-loop/FR-013/S5}
+- **GIVEN** a coder turn refused for a limit three times in a row, each with no future reset
+- **WHEN** the third refusal arrives
+- **THEN** the turn ends as a harness fault naming the refusal's text, the orchestrator's inbox holds a notice with it, and the loop holds no longer
+
+#### Scenario: a refused new session moves to another account of the pool {#coding-loop/FR-013/S6}
+- **GIVEN** the pool `one` and `two` and a new-session coder turn running on `one`
+- **WHEN** the turn is refused for `:quota` with a reset at 18:00
+- **THEN** `one` is held until 18:00, and the turn starts again at once on `two`
+
+### Requirement: `coding-loop/FR-140` - a host profile sets only where and how much, never how
+
+Every host SHALL run the same loop code with the product's `loop:`
+settings read from the base. The loop SHALL read a host profile from
+the file `LAGRANGE_LOOP_HOST` names, or from
+`$XDG_CONFIG_HOME/lagrange/loop_host.exs` when the variable is unset,
+and SHALL use every default when no file exists. The profile SHALL hold
+only the keys `name`, `root`, `database`, `service`, `docker_host`,
+`lanes`, `plan`, `weekly_tokens`, `reserve` and `accounts`; the loop
+SHALL refuse to start on a profile holding any other key, naming the key
+and the file. `accounts` SHALL be a list of keyword lists, each with a
+`name` and an absolute `dir` and optionally a positive integer `turns`,
+no two with the same `name` or `dir`; the loop SHALL refuse any other
+shape, naming the entry. A profile `docker_host`, a non-empty string,
+SHALL be exported as `DOCKER_HOST` to every process the loop starts, and
+a profile without it SHALL export none. A profile value for `lanes`,
+`plan`, `weekly_tokens` or `reserve` SHALL replace the `loop:` value on
+that host only, and `status` SHALL print the profile's path, each value
+it supplied beside the value it replaced, and each account's name.
+
+#### Scenario: a behaviour key in the profile {#coding-loop/FR-140/S1}
+- **GIVEN** a host profile holding `repairs: 5`
+- **WHEN** `mix lagrange.loop watch` starts
+- **THEN** it refuses, naming `repairs` and the profile's path, and no run starts
+
+#### Scenario: no profile {#coding-loop/FR-140/S2}
+- **GIVEN** no file at the profile path and `LAGRANGE_LOOP_HOST` unset
+- **WHEN** `status --json` runs
+- **THEN** the profile block names no file, `root` is the checkout's sibling `_loop`, `service` is `none`, and the budgets equal the `loop:` values
+
+#### Scenario: a budget from the profile {#coding-loop/FR-140/S3}
+- **GIVEN** `loop: [lanes: 3]` on the base and a profile holding `lanes: 1`
+- **WHEN** `status --json` runs
+- **THEN** it reports lanes 1 from the profile beside 3 from `loop:`, and no second turn starts while one runs
+
+#### Scenario: a container engine socket in the profile {#coding-loop/FR-140/S4}
+- **GIVEN** a host profile holding `docker_host: "unix:///run/user/1001/docker.sock"`
+- **WHEN** the loop starts a process
+- **THEN** that process's environment holds `DOCKER_HOST` with that value, and a profile without `docker_host` leaves `DOCKER_HOST` as it was
+
+#### Scenario: a malformed account {#coding-loop/FR-140/S5}
+- **GIVEN** a host profile whose `accounts` hold `[name: "one", dir: "relative/dir"]`
+- **WHEN** `mix lagrange.loop watch` starts
+- **THEN** it refuses, naming `accounts`, the entry `one` and the profile's path

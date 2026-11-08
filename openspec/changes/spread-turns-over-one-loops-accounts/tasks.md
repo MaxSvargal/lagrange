@@ -1,0 +1,24 @@
+## 1. One green prover
+
+- [ ] 1.1 Rewrite `deployment/FR-262/S7` in `packages/lagrange_host/test/loop_host_prepush_test.exs` (a failed sha requested again is proved again) and drop the concurrent-runs test that needs the mirror lock, red while `files/lagrange-green` skips a failed sha. Then remove the lock and the failed-marker skip by design D5. Oracle: a covered sha starts no proof; a failed sha requested again is proved; S1 to S6 stay green.
+
+## 2. One loop owner and the Claude account directories
+
+- [ ] 2.1 Write `deployment/FR-264/S2` in `packages/lagrange_host/test/host_declaration_test.exs`, red while `LagrangeHost.LoopRows` accepts two rows; then refuse a second row and the owner keys `repos` and `watch` by design D1. Oracle: the refusal names the row and `lagrange_loop_claude_accounts`, and no command runs.
+- [ ] 2.2 Write `deployment/FR-264/S1` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the role clones only the row's `repos` and reads `watch` from the account; then make the `loop_host` role clone every repository row for the owner, read `watch` from the repository row, create each Claude account directory 0700, write `accounts` into the profile, install plugins per directory and name the sign-in command. Oracle: the owner holds every clone, the directory exists with mode 0700, the profile names both accounts, and a second converge changes nothing.
+- [ ] 2.3 Write `deployment/FR-265/S1` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the role leaves a former account's units running; then add `tasks/retire.yml` by the migration plan. Oracle: the former account's enabled units are disabled once, a second converge changes nothing, and nothing under its home is removed.
+- [ ] 2.4 Move the molecule scenarios `loop_host` and `loop_host_adopt`, the fixture declaration and `LagrangeHost.LoopProbe` to the one-owner declaration. Verify `mix test` in `packages/lagrange_host` passes and the molecule files parse.
+
+## 3. Turns over the pool
+
+- [ ] 3.1 Write `coding-loop/FR-140/S5` in `packages/lagrange_loop/test/host_profile_test.exs`, red while `accounts` is refused as an unknown key; then accept and validate `accounts` in `Lagrange.Loop.HostProfile`. Oracle: a well-formed pool loads with expanded directories, and a relative directory, a duplicate or a non-positive `turns` is refused naming the entry.
+- [ ] 3.2 Write `coding-loop/FR-240/S1` to S6 in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while no module picks an account; then add `Lagrange.Loop.Accounts`, the try-take and free of `Lagrange.Loop.TurnSlots`, the unset of an environment variable in `Lagrange.Loop.Agent.Cli`, and route the runner's and the reviewer's turns through it by design D3 and D4. Oracle: the fewest-turns unheld account is taken, a resumed session waits for its account, a waiting turn holds no machine slot, a not-signed-in account is held and skipped, and no pool changes nothing.
+- [ ] 3.3 Write `coding-loop/FR-013/S6` in `packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs`, red while `LimitHold.guard/3` holds the process's default account; then hold the account the turn ran on. Oracle: a refused new session holds `one` and runs again on `two` at once; S1 to S5 stay green.
+
+## 4. Several orchestrators
+
+- [ ] 4.1 Write `coding-loop/FR-241/S1` to S3 in `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` over a real bare remote, red while the watch ignores claims; then add the `refs/claims/` prefix to `Gatehouse.OpenSpec.IdClaims`, `Lagrange.Loop.Claims`, the watch's claim, wait and release, and `mix lagrange.loop claim|release` by design D7. Oracle: a change another holder claims waits naming the holder, the loop's claim exists before its first turn and refuses a lane's, and it is gone after the loop ends.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic}
