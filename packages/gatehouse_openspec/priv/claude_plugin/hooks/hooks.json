@@ -29,6 +29,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/format-on-edit.sh",
+            "timeout": 60
+          },
+          {
+            "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/scoped-tests.sh",
             "timeout": 300
           }
