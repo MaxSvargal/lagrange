@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Runner do
     Land,
     PlanRun,
     Preflight,
+    Progress,
     Prompt,
     Reviewer,
     Skills,
@@ -218,7 +219,8 @@ defmodule Lagrange.Loop.Runner do
       prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
-      review: Keyword.get(opts, :review, [])
+      review: Keyword.get(opts, :review, []),
+      progress: opts[:progress]
     }
 
     record(st, nil, nil, "loop_started", %{
@@ -551,6 +553,7 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "task_started", %{
       "task" => task.id,
+      "title" => Progress.cut(task.text, 120),
       "estimate" => task.estimate,
       "session" => if(mode == :same, do: st.session.id),
       "peak" => st.session.peak,
@@ -741,6 +744,7 @@ defmodule Lagrange.Loop.Runner do
   defp attempt(st, run, task, a) do
     before = Worktree.snapshot_tree(st.worktree)
     File.rm(st.soft)
+    progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case turn(st, a) do
       {:error, reason} ->
@@ -1285,7 +1289,13 @@ defmodule Lagrange.Loop.Runner do
       action: :record
     )
     |> tap(fn _ -> envelope(st, change, kind, data) end)
+    |> tap(fn _ -> progress(st, Progress.line(kind, data)) end)
   end
+
+  defp progress(%{progress: sink}, line) when is_function(sink, 1) and is_binary(line),
+    do: sink.(line)
+
+  defp progress(_st, _line), do: :ok
 
   # The shared event envelope (`verification/FR-1127`) of a turn, repair,
   # verdict and outcome: figures and keys only, its context declared as

@@ -345,7 +345,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
              File.cwd!(),
              changes,
              Keyword.take(opts, [:base, :from, :model]) ++
-               [agent_opts: agent_opts, profile: profile]
+               [agent_opts: agent_opts, profile: profile, progress: &say/1]
            ) do
         {:refused, reasons} ->
           Mix.raise("the loop refused to start:\n" <> Enum.map_join(reasons, "\n", &"- #{&1}"))
@@ -361,6 +361,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
     end)
   end
+
+  defp say(line), do: Mix.shell().info(line)
 
   defp dry_run(changes, opts) do
     Mix.shell().info(

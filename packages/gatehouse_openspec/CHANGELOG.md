@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A task commit's subject is `CHANGE TASK: TEXT` with TEXT the task's first
+  sentence cut at a word boundary to 50 characters, not its first line cut
+  to 72 (`coding-loop/FR-237`).
 - `openspec: [spec_cap: n]` replaces the per-spec `bytes:` rows: a spec
   over the cap is reported, and a row file still present is named as no
   longer read (`verification/FR-071`). Without a cap the rows are read
