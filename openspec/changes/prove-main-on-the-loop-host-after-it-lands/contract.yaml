@@ -13,6 +13,15 @@ scenarios:
   - id: testing/FR-1112/S2
     test: test/pre_push_hook_test.exs
     app: ops
+  - id: testing/FR-1112/S3
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: coding-loop/FR-238/S1
+    test: test/lagrange/loop/status_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-238/S2
+    test: test/lagrange/loop/status_test.exs
+    app: lagrange_loop
   - id: deployment/FR-257/S1
     test: test/loop_host_prepush_test.exs
     app: lagrange_host

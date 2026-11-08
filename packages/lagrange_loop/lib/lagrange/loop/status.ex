@@ -24,11 +24,38 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = holds(root) <> text
+    text = red_main_line(root) <> holds(root) <> text
 
     case profile do
       nil -> text
       profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+    end
+  end
+
+  defp red_main_line(root) do
+    case red_main(root) do
+      nil -> ""
+      red -> "Red main: #{red}\n\n"
+    end
+  end
+
+  @doc """
+  The sha and the log path or reason in `lagrange-green-failed` of the mirror `root` was cloned
+  from (`coding-loop/FR-238`), or `nil`.
+  """
+  @spec red_main(Path.t()) :: String.t() | nil
+  def red_main(root) do
+    with {origin, 0} <-
+           System.cmd("git", ["-C", root, "remote", "get-url", "origin"], stderr_to_stdout: true),
+         {:ok, text} <-
+           origin |> String.trim() |> Path.join("lagrange-green-failed") |> File.read() do
+      case text |> String.trim() |> String.split("\t", parts: 2) do
+        [sha, why] -> "#{sha} #{why}"
+        [""] -> nil
+        [other] -> other
+      end
+    else
+      _ -> nil
     end
   end
 
@@ -46,6 +73,7 @@ defmodule Lagrange.Loop.Status do
 
     %{
       "profile" => HostProfile.block(profile, Config.load(root)),
+      "red_main" => red_main(root),
       "loops" =>
         Enum.map(loops, &%{"id" => &1.id, "changes" => &1.changes, "outcome" => &1.outcome}),
       "runs" =>

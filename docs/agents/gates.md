@@ -58,8 +58,9 @@ from them; `mix gates.check` fails on a step with no fix.
 ### Push
 
 - **`mix openspec.check` runs once per push**: `pre-push` on every branch,
-  `main` included, `prepush`, and `verify`. `pre-push` reads no `prepush`
-  pass: `precommit` records no pass per commit, so there is none to read.
+  `main` included, `prepush`, and `verify`. A push to `main` then runs `mix
+  precommit` (`testing/FR-1112`), which returns at once on a tree that already
+  passed (`testing/FR-1113`). `pre-push` reads no `prepush` pass.
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -75,10 +76,11 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **`main` is proved after it lands** (`deployment/FR-1000`): the loop
+- **`main` is proved after it lands** (`deployment/FR-257`): the loop
   host's mirror starts `lagrange-prepush main <sha>` after each push of
   `main`; a pass moves `refs/heads/green` to the sha, forward only, and a
-  failure writes the log path to `lagrange-green-failed` in the mirror.
+  failure writes the log path to `lagrange-green-failed` in the mirror,
+  which `mix lagrange.loop status` shows as `Red main:` (`coding-loop/FR-238`).
   The server loops' Lagrange checkouts follow `green`: the repository row's
   `branch` is `green`. `mix gatehouse.passed.import prepush <commit> --from
   <ssh-target>:<checkout-path>` still records a loop host's pass locally
