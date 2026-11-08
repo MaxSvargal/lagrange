@@ -207,4 +207,20 @@ defmodule Lagrange.Loop.HostProfileTest do
     with_env(%{"LAGRANGE_LOOP_HOST" => path})
     assert %{"profile" => %{"accounts" => ["one", "two"]}} = status_json(root)
   end
+
+  @tag scenario: "coding-loop/FR-140/S5"
+  test "two accounts with no dir refuse naming the second, and one with no dir loads", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    two = profile!(dir, ~S|[accounts: [[name: "own"], [name: "other"]]]|)
+
+    assert {:error, reason} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => two})
+    assert reason =~ "`accounts`"
+    assert reason =~ "`other`"
+
+    one = profile!(dir, ~S|[accounts: [[name: "own"], [name: "two", dir: "/b"]]]|)
+    assert {:ok, profile} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => one})
+    assert [%{name: "own", dir: nil}, %{name: "two", dir: "/b"}] = profile.accounts
+  end
 end

@@ -874,6 +874,17 @@ defmodule Lagrange.Loop.Runner do
           key: "signin:#{name}:#{at}"
         })
 
+      {:none_signed_in, names, text} ->
+        record(st, nil, change, "limit_hold", %{"kind" => "none_signed_in"})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: text,
+          key: "signin-none:#{Enum.join(names, ",")}"
+        })
+
       {:fault, text} ->
         Inbox.open(st.root, %{
           kind: "notice",

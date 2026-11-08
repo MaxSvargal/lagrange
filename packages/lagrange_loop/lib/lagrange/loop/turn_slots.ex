@@ -4,11 +4,14 @@ defmodule Lagrange.Loop.TurnSlots do
   the limit the host profile or `loop: [lanes:]` gives (`coding-loop/FR-140`):
   one file per running turn under the profile's `root`, created
   exclusively and naming its owner, so loops in other processes on the
-  same machine see it. A slot whose owner is gone is free.
+  same machine see it. A slot whose owner is gone is free, and so is one
+  that names no owner (its writer died before writing) once it is older
+  than 1 s.
   """
   @moduledoc tier: :internal
 
   @poll 250
+  @unwritten 1
 
   @doc """
   Runs `fun` once fewer than `lanes` turns hold a slot in `dir`, calling
@@ -85,11 +88,26 @@ defmodule Lagrange.Loop.TurnSlots do
 
   defp stale?(path) do
     with {:ok, body} <- File.read(path),
-         [os_pid, pid] <- String.split(body, " ", parts: 2) do
+         [os_pid, pid] <- String.split(body, " ", parts: 2),
+         {:ok, pid} <- parse_pid(pid) do
       if os_pid == System.pid(),
-        do: not Process.alive?(:erlang.list_to_pid(String.to_charlist(pid))),
+        do: not Process.alive?(pid),
         else: not os_alive?(os_pid)
     else
+      {:error, :enoent} -> false
+      _ -> old?(path)
+    end
+  end
+
+  defp parse_pid(text) do
+    {:ok, :erlang.list_to_pid(String.to_charlist(text))}
+  rescue
+    ArgumentError -> :error
+  end
+
+  defp old?(path) do
+    case File.stat(path, time: :posix) do
+      {:ok, %{mtime: mtime}} -> System.os_time(:second) - mtime > @unwritten
       _ -> false
     end
   end

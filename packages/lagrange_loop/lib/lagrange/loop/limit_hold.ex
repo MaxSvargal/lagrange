@@ -38,6 +38,21 @@ defmodule Lagrange.Loop.LimitHold do
     :ok
   end
 
+  @doc "The reason of a hold on `account` for not being signed in."
+  @spec signed_out(String.t()) :: String.t()
+  def signed_out(account), do: "not signed in on #{account}"
+
+  @doc "Whether a standing hold on `account` is for not being signed in."
+  @spec signed_out?(String.t()) :: boolean()
+  def signed_out?(account) do
+    until(account) != nil and
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == ^(@prefix <> account))
+      |> Ash.read!()
+      |> Enum.any?(&(&1.reason == signed_out(account)))
+  end
+
   @doc "When `account`'s turns may start again, or `nil` when no hold stands; lifts the ended ones."
   @spec until(String.t()) :: DateTime.t() | nil
   def until(account) do

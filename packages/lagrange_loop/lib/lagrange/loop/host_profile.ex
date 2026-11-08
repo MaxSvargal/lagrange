@@ -264,8 +264,8 @@ defmodule Lagrange.Loop.HostProfile do
           {:halt,
            {:error,
             "the host profile #{path} holds the `accounts` entry #{entry}, " <>
-              "expected [name: \"...\", dir: \"/absolute/dir\"] with an optional positive " <>
-              "`turns`, no two with the same name or dir"}}
+              "expected [name: \"...\"] with an optional absolute `dir` and an optional " <>
+              "positive `turns`, no two with the same name or dir and at most one without dir"}}
 
         :error ->
           {:halt,
@@ -295,10 +295,8 @@ defmodule Lagrange.Loop.HostProfile do
     with true <- Keyword.keyword?(entry),
          [] <- Keyword.keys(entry) -- [:name, :dir, :turns],
          name when is_binary(name) and name != "" <- entry[:name],
-         dir when is_binary(dir) <- entry[:dir],
-         "/" <> _ <- dir,
+         {:ok, dir} <- account_dir(entry[:dir]),
          turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
-         dir = Path.expand(dir),
          false <- Enum.any?(acc, &(&1.name == name or &1.dir == dir)) do
       accounts(rest, [%{name: name, dir: dir, turns: turns} | acc])
     else
@@ -310,6 +308,10 @@ defmodule Lagrange.Loop.HostProfile do
          )}
     end
   end
+
+  defp account_dir(nil), do: {:ok, nil}
+  defp account_dir("/" <> _ = dir), do: {:ok, Path.expand(dir)}
+  defp account_dir(_dir), do: :error
 
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"

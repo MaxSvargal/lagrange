@@ -286,4 +286,148 @@ defmodule Lagrange.Loop.AccountsTest do
     assert LimitHold.until(two) == nil
     assert System.monotonic_time(:millisecond) - started < 30_000
   end
+
+  @tag scenario: "coding-loop/FR-240/S7"
+  test "the default sign-in runs with no config dir and no token and holds ~/.claude", %{
+    dir: dir
+  } do
+    profile = profile!(dir, [[name: "own"], [name: "two", dir: Path.join(dir, "two")]])
+    out = Path.join(dir, "seen")
+
+    cli =
+      Path.join(dir, "claude")
+      |> tap(
+        &File.write!(&1, """
+        #!/bin/sh
+        cat > /dev/null
+        echo "${CLAUDE_CONFIG_DIR:-unset} ${CLAUDE_CODE_OAUTH_TOKEN:-none}" > "#{out}"
+        echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
+        """)
+      )
+
+    File.chmod!(cli, 0o755)
+
+    env = [{"CLAUDE_CONFIG_DIR", "/elsewhere"}, {"CLAUDE_CODE_OAUTH_TOKEN", "loop-fixture-token"}]
+
+    assert {:ok, _} =
+             Accounts.turn(
+               %{request(dir) | env: env},
+               &Cli.turn(&1, executable: cli),
+               opts(profile)
+             )
+
+    assert File.read!(out) == "unset none\n"
+
+    reset = now_s() + 3600
+
+    refused = [
+      %{
+        "type" => "rate_limit_event",
+        "rate_limit_info" => %{
+          "status" => "rejected",
+          "resetsAt" => reset,
+          "rateLimitType" => "seven_day"
+        },
+        "session_id" => "s1"
+      },
+      %{"type" => "result", "is_error" => true, "result" => "limit", "session_id" => "s1"}
+    ]
+
+    run = fn req ->
+      if config_dir(req) == nil,
+        do: {:ok, %{events: refused}},
+        else: {:ok, %{events: []}}
+    end
+
+    assert {:ok, _} = Accounts.turn(request(dir), run, opts(profile))
+    home = Path.join(System.user_home!(), ".claude")
+    assert DateTime.to_unix(LimitHold.until(home)) == reset
+  end
+
+  @tag scenario: "coding-loop/FR-240/S8"
+  test "with no account signed in a turn ends at once with one notice", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    profile = pool!(dir)
+    one = Path.join(dir, "one")
+    two = Path.join(dir, "two")
+
+    {{:ok, :failed, _loop}, _} =
+      run_loop(root, ["c"], [],
+        profile: profile,
+        agent: PoolAgent,
+        agent_opts: [
+          script: ScriptedAgent.start([]),
+          test: self(),
+          refuse: %{one => :signin, two => :signin}
+        ]
+      )
+
+    assert_received {:turn_on, ^one, nil}
+    assert_received {:turn_on, ^two, nil}
+
+    notices =
+      Enum.filter(Inbox.items(root), &(&1.kind == "notice" and &1.addressee == "orchestrator"))
+
+    assert [notice] = notices
+    assert notice.reason =~ "one"
+    assert notice.reason =~ "two"
+    assert notice.reason =~ "CLAUDE_CONFIG_DIR=#{one} claude /login"
+    refute notice.reason =~ "move"
+
+    started = System.monotonic_time(:millisecond)
+
+    run = fn _ ->
+      send(self(), :ran)
+      {:ok, %{events: []}}
+    end
+
+    assert {:error, text} = Accounts.turn(request(dir), run, opts(profile))
+    assert text =~ "not signed in"
+    refute_received :ran
+    assert System.monotonic_time(:millisecond) - started < 2_000
+  end
+
+  @tag scenario: "coding-loop/FR-240/S9"
+  test "empty slot and choice files left by a crash are free, and an old choice file is taken over",
+       %{dir: dir} do
+    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one"), turns: 1]])
+    root = Path.join(dir, "host_root")
+    two_ago = now_s() - 2
+
+    for path <- [
+          Path.join([root, "turns", "slot-0"]),
+          Path.join([root, "accounts", "one", "slot-0"]),
+          Path.join([root, "accounts", ".pick", "slot-0"])
+        ] do
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, "")
+      File.touch!(path, two_ago)
+    end
+
+    run = fn _ -> {:ok, %{events: []}} end
+    machine = {HostProfile.turns_dir(profile), 1}
+
+    assert {:ok, _} =
+             Task.await(
+               Task.async(fn ->
+                 Accounts.turn(request(dir), run, opts(profile, machine: machine))
+               end),
+               5_000
+             )
+
+    pick = Path.join([root, "accounts", ".pick", "slot-0"])
+    File.write!(pick, "#{System.pid()} #{:erlang.pid_to_list(self())}")
+    File.touch!(pick, now_s() - 11)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, _} =
+                 Task.await(
+                   Task.async(fn -> Accounts.turn(request(dir), run, opts(profile)) end),
+                   5_000
+                 )
+      end)
+
+    assert log =~ pick
+  end
 end
