@@ -22,7 +22,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     A run signal goes through `Lagrange.Engine.Port.AgentRuns.signal/4`
     (`engine/FR-547`), and from the flow entry on through
     `Lagrange.Engine.Flow.signal/4`, with the engine's stage product, run
-    environment and clock calls on their own modules (`engine/FR-574`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
+    environment and clock calls on their own modules, and a reference to the
+    runner, the stage worker or admission on `Flow` and `Port.AgentRuns`
+    (`engine/FR-574`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
     which raises for an effect the outbox holds per tenant (`platform/FR-140`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
     file and line, writes nothing and exits non-zero (`platform/FR-090`).
@@ -61,6 +63,27 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {{Lagrange.Engine, :run_environment_id, 1},
        {Lagrange.Engine.RunWorkspace, :environment_id}},
       {{Lagrange.Engine, :now, 0}, {Lagrange.Engine.Clock, :now}}
+    ]
+
+    @run_internal_calls [
+      {{Lagrange.Engine.Flow.Runner, :start, 3}, {Lagrange.Engine.Flow, :start},
+       "it refuses with `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{}}` (`engine/FR-574`)"},
+      {{Lagrange.Engine.Workers.StageWorker, :enqueue, 2},
+       {Lagrange.Engine.Port.AgentRuns, :enqueue_stage}},
+      {{Lagrange.Engine.Workers.StageWorker, :enqueue, 3},
+       {Lagrange.Engine.Port.AgentRuns, :enqueue_stage}},
+      {{Lagrange.Engine.Workers.StageWorker, :enqueue, 4},
+       {Lagrange.Engine.Port.AgentRuns, :enqueue_stage}},
+      {{Lagrange.Engine.Admission, :claim, 2}, {Lagrange.Engine.Port.AgentRuns, :claim_slot}},
+      {{Lagrange.Engine.Admission, :occupy, 2}, {Lagrange.Engine.Port.AgentRuns, :occupy_slot}},
+      {{Lagrange.Engine.Admission, :open, 2}, {Lagrange.Engine.Port.AgentRuns, :slots}}
+    ]
+
+    @run_internal_modules [
+      {Lagrange.Engine.Workers.StageWorker,
+       quote(do: Lagrange.Engine.Port.AgentRuns.stage_worker())},
+      {Lagrange.Engine.Flow.Runner, quote(do: Lagrange.Engine.Flow.worker())},
+      {Lagrange.Engine.Admission, nil}
     ]
 
     @recorded {Lagrange.Outbox, :recorded?, 2}
@@ -113,6 +136,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
         {"e656de72", &Upgrade.gate_restated_deps/1},
         {"63757e74", &Upgrade.replace_removed_packages/1},
+        {"97cf762b", &move_run_internals/1},
         {"a554d337", &move_engine_entries/1,
          covers: [
            "fun Lagrange.Engine.signal/4",
@@ -130,6 +154,18 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"8292ced0", &Upgrade.notice_callbacks(&1, @recorded_callback, @recorded_callback_answer),
          covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]}
       ]
+    end
+
+    defp move_run_internals(igniter) do
+      igniter =
+        Enum.reduce(@run_internal_calls, igniter, fn
+          {old, new, answers}, igniter -> Upgrade.rename_call(igniter, old, new, answers)
+          {old, new}, igniter -> Upgrade.rename_call(igniter, old, new)
+        end)
+
+      Enum.reduce(@run_internal_modules, igniter, fn {module, replacement}, igniter ->
+        Upgrade.retarget_module(igniter, module, replacement)
+      end)
     end
 
     defp move_engine_entries(igniter),
