@@ -545,6 +545,12 @@ coding-loop/FR-131	cb58b54e7817
 	coding-loop/FR-131/S1	fa6fbdd7554b
 	coding-loop/FR-131/S2	7077f75de308
 	coding-loop/FR-131/S3	154f4a337d39
+coding-loop/FR-233	3253c935de3d
+	coding-loop/FR-233/S1	b0a1f4229e57
+	coding-loop/FR-233/S2	900a8d3ba024
+	coding-loop/FR-233/S3	eb60fcfaf3ec
+	coding-loop/FR-233/S4	fcbe9711a279
+	coding-loop/FR-233/S5	a23370fd5584
 deployment/FR-004	199a173a101d
 	deployment/FR-004/S1	9e33dbe7814c
 deployment/FR-006	d01ff33f7f23
