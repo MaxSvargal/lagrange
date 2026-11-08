@@ -53,18 +53,26 @@ loop or proof never runs beside the owner's. For each such account the
 play SHALL read, as that account, whether the `systemd --user` units
 `lagrange-green.path`, `lagrange-green.service`, `docker.service` and
 each `lagrange-loop-*.service` in its unit directory are enabled or
-active. When any is, it SHALL first disable them all and stop
-`lagrange-green.path`, so nothing new starts, then wait, at most
-`lagrange_loop_retire_wait` seconds (one hour unless set), until
-`lagrange-green.service`, every `lagrange-prepush-*` unit and every agent
-CLI turn in a loop unit are inactive, and only then stop the loop units
-and `docker.service`, reporting a change only then. When the wait ends
+active. When any is, it SHALL first disable those units and stop
+`lagrange-green.path` when it is one of them, so nothing new starts;
+then pause every start of each active loop unit's watch with `mix
+lagrange.loop pause`, run as the account in that unit's checkout and
+environment; then wait, at most `lagrange_loop_retire_wait` seconds (one
+hour unless set), until `lagrange-green.service` and every
+`lagrange-prepush-*` unit are inactive, each paused checkout's loop
+database holds no live loop, and no process in a loop unit runs the
+agent CLI, found by `claude` in its command line whatever program runs
+it. Only then SHALL it stop the units it found enabled or active, and no
+other, reporting a change only then. When a pause fails, the wait ends
 with work still running, or the account's user manager does not answer,
 the converge SHALL fail naming the account and what still runs, having
 stopped nothing that runs. It SHALL leave the account's group
 membership, home, clones, prepush seats, loop database and agent CLI
 sign-in as they are, and SHALL print a notice naming the account's
-`~/loops` and `~/prepush` as no longer used by the loop. A listed
+`~/loops` and `~/prepush` as no longer used by the loop, its checkouts
+as paused, and `mix lagrange.loop release --force CHANGE` for a claim
+its watch still holds, which otherwise lapses after an hour
+(`coding-loop/FR-241`). A listed
 account the host does not have SHALL draw a notice naming it and
 nothing else.
 
@@ -82,6 +90,11 @@ nothing else.
 - **GIVEN** a declaration whose `lagrange_loop_retired` names the owner `dev1`
 - **WHEN** the loop play converges
 - **THEN** it fails naming `dev1` and `lagrange_loop_retired` before any task changes the host
+
+#### Scenario: a retired account's running loop is waited for, and an account with no engine {#deployment/FR-265/S4}
+- **GIVEN** `dev2`, listed in `lagrange_loop_retired`, whose `lagrange-loop-demo.service` is active with a live loop in its database, then with an agent CLI turn run by `node`, and who has no `docker.service`
+- **WHEN** the loop play converges
+- **THEN** `mix lagrange.loop pause` runs in the unit's checkout before any unit stops, the loop unit stops only after the database holds no live loop and the turn has ended, no stop names `docker.service`, and the converge succeeds
 
 ## MODIFIED Requirements
 
@@ -214,7 +227,7 @@ of `deployment/FR-249`.
 
 ### Requirement: `deployment/FR-262` - the mirror hook records a request and the loop owner proves it
 
-For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the loop owner, and for no other account, a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request; that one service SHALL be the only prover of the mirror, so `lagrange-green` SHALL take no lock, and SHALL move `green` only by a compare-and-swap against the value it read. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. A running proof SHALL never be cancelled by `lagrange-green`; it runs to its end and a pass moves `green` to the sha it proved. When a proof ends, `lagrange-green` SHALL read the mirror's `main` and, when that tip is not the sha just proved and has no verdict, prove it next and skip every sha between, without waiting for another request; this holds after a failed proof too, which writes its marker first. `lagrange-green` SHALL exit without proving when `green` equals or descends from the sha, or `lagrange-green-failed` names the same sha, so the service never proves a failed main again and again; a different sha SHALL still be proved, and a person retries a failed sha by removing the marker.
+For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the loop owner, and for no other account, a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request; that one service SHALL be the only prover of the mirror, so `lagrange-green` SHALL take no lock, and SHALL move `green` only by a compare-and-swap against the value it read; when the swap loses, it SHALL read `green` again and go on as after a pass, writing the marker only when `green` did not move. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. A running proof SHALL never be cancelled by `lagrange-green`; it runs to its end and a pass moves `green` to the sha it proved. When a proof ends, `lagrange-green` SHALL read the mirror's `main` and, when that tip is not the sha just proved and has no verdict, prove it next and skip every sha between, without waiting for another request; this holds after a failed proof too, which writes its marker first. `lagrange-green` SHALL exit without proving when `green` equals or descends from the sha, or `lagrange-green-failed` names the same sha, so the service never proves a failed main again and again; a different sha SHALL still be proved, and a person retries a failed sha by removing the marker.
 
 #### Scenario: the converge installs and enables the units {#deployment/FR-262/S3}
 - **GIVEN** a repository row marked `prepush: true`
@@ -222,9 +235,9 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **THEN** the loop owner's `lagrange-green.path` watches the mirror's request, `lagrange-green.service` is a oneshot naming the helper, the mirror and the prepush helper, the path unit is linked into `paths.target.wants`, no other account has either unit, and the second converge reports no change
 
 #### Scenario: a sha with a verdict is not proved again {#deployment/FR-262/S7}
-- **GIVEN** `green` already equal to or past a main sha, or a failed marker naming a sha
-- **WHEN** `lagrange-green` runs for the covered sha, and for the failed sha requested again
-- **THEN** neither starts a proof, both leave `green` and the marker as they are, and no lock file is created in the mirror; a newer sha is proved
+- **GIVEN** `green` already equal to or past a main sha, or a failed marker naming a sha, and separately a passing proof whose compare-and-swap loses to a `green` moved to the proved sha meanwhile
+- **WHEN** `lagrange-green` runs for the covered sha, for the failed sha requested again, and for the passing proof
+- **THEN** neither of the first two starts a proof, both leave `green` and the marker as they are, and no lock file is created in the mirror; a newer sha is proved; the lost swap writes no marker and the run exits 0
 
 ### Requirement: `deployment/FR-251` - `mix host.probe --loop` names what a loop run would miss
 

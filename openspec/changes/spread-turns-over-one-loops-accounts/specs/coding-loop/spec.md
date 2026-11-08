@@ -26,7 +26,10 @@ the file that serialises the choice of an account, that is empty or
 does not name its owner and is older than one second SHALL count as
 free, and a choice file older than ten seconds SHALL be taken over with
 a warning naming it, so a turn never waits silently on a file nobody
-will remove. A turn the agent
+will remove. A slot file found free SHALL be moved aside under a name
+of its own and checked again before it is deleted, and put back when it
+is taken by then, so a slot another turn took meanwhile is never
+deleted. A turn the agent
 CLI refuses as not signed in SHALL, in a pool of two or more accounts
 and when it resumes no session, hold that account for `limit_wait`, open
 a notice for the orchestrator naming the account, and start again on
@@ -78,9 +81,9 @@ before, with its tokens untouched.
 - **THEN** the first turn ends refused as not signed in after trying both, the orchestrator's inbox holds one notice naming `one` and `two` and the sign-in command and no notice saying turns move to another account, and the second turn ends the same way at once without running the agent CLI
 
 #### Scenario: a slot or choice file left by a crash {#coding-loop/FR-240/S9}
-- **GIVEN** an empty slot file and an empty choice file under the profile's `root`, both two seconds old, and separately a choice file a live process wrote eleven seconds ago
-- **WHEN** a turn takes its slots
-- **THEN** the empty files count as free and the turn starts, and the old choice file is taken over with a warning naming it
+- **GIVEN** an empty slot file and an empty choice file under the profile's `root`, both two seconds old, and separately a choice file a live process wrote eleven seconds ago, and separately a slot of a dead owner that a live turn takes while another turn finds it free
+- **WHEN** a turn takes its slots, or counts them
+- **THEN** the empty files count as free and the turn starts, the old choice file is taken over with a warning naming it, and the live turn's slot is kept
 
 ### Requirement: `coding-loop/FR-241` - several orchestrators drive one product loop and dispatch nothing twice
 
@@ -99,9 +102,12 @@ plan run, SHALL start neither for a change whose claim it does not hold,
 naming the holder in `status`, and SHALL delete its own claim when the
 change has no running loop or plan run. A claim older than one hour
 whose holder is on this host and is gone (a loop claim whose checkout no
-longer exists, a lane claim whose checkout or branch no longer exists)
-SHALL count as no claim, and a claimant SHALL replace it only if the
-ref still names the claim it read. A claim whose holder is elsewhere
+longer exists or whose watch, the process the claim names, no longer
+runs; a lane claim whose checkout or branch no longer exists) SHALL
+count as no claim, and a claimant SHALL replace it only if the ref still
+names the claim it read; when the remote refuses the replacement, the
+claimant SHALL take the claim as held by its holder and SHALL NOT try
+again in that call. A claim whose holder is elsewhere
 SHALL never count as gone.
 `mix lagrange.loop claim CHANGE` and `mix lagrange.loop release CHANGE`
 SHALL take and drop a claim for the lane checked out where they run,
@@ -114,7 +120,8 @@ answer` (or `no claim dropped`) and exit non-zero, while the watch SHALL
 go on starting changes as it does without claims.
 `mix gatehouse.lane.new NAME --change CHANGE` SHALL claim CHANGE for
 `lane/NAME` before it creates the worktree, and SHALL create nothing
-when the claim is taken or the remote does not answer, saying which.
+when the claim is taken or the remote does not answer, saying which;
+when the worktree then cannot be added, it SHALL drop the claim it took.
 Each run branch SHALL have one writer, its run's
 worktree, and the base SHALL move only through the lander
 (`coding-loop/FR-155`).
@@ -152,7 +159,17 @@ worktree, and the base SHALL move only through the lander
 #### Scenario: a lane created for a change claims it {#coding-loop/FR-241/S7}
 - **GIVEN** a remote holding the claim on D by another branch, and no claim on C
 - **WHEN** `mix gatehouse.lane.new a --change C` and `mix gatehouse.lane.new b --change D` run
-- **THEN** `lane/a` exists and holds the claim on C, and `lane/b` is refused naming D's holder and no worktree or branch for it exists
+- **THEN** `lane/a` exists and holds the claim on C, and `lane/b` is refused naming D's holder and no worktree or branch for it exists; `mix gatehouse.lane.new c --change E --base nothing` fails and leaves no claim on E
+
+#### Scenario: a loop claim whose watch has ended {#coding-loop/FR-241/S8}
+- **GIVEN** a claim on C made two hours ago on this host by the watch of a checkout that still exists, whose process has ended, and a claim on D made as long ago by a watch that still runs
+- **WHEN** a lane runs `mix lagrange.loop claim C` and `mix lagrange.loop claim D`
+- **THEN** C is claimed by the lane, and D is refused naming the watch
+
+#### Scenario: a replacement the remote refuses {#coding-loop/FR-241/S9}
+- **GIVEN** a claim on C that has lapsed, on a remote that refuses every update of an existing claim
+- **WHEN** a lane claims C
+- **THEN** the claim returns once, refused naming the lapsed holder, and the remote still holds that claim
 
 ## MODIFIED Requirements
 
