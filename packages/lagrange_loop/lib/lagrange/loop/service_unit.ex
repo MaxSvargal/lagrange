@@ -89,7 +89,7 @@ defmodule Lagrange.Loop.ServiceUnit do
     Type=simple
     WorkingDirectory=#{unit.checkout}
     #{Enum.map_join(unit.env, "\n", fn {k, v} -> "Environment=\"#{k}=#{v}\"" end)}
-    EnvironmentFile=#{unit.env_file}
+    EnvironmentFile=-#{unit.env_file}
     ExecStart=#{Enum.join(unit.command, " ")}
     Restart=on-failure
     RestartSec=30
@@ -146,7 +146,7 @@ defmodule Lagrange.Loop.ServiceUnit do
 
   defp note(:systemd, env_file),
     do: [
-      "put the agent CLI's token in #{env_file} (CLAUDE_CODE_OAUTH_TOKEN=...), mode 600",
+      "the unit starts on the agent CLI's own sign-in; to use a token instead, put it in #{env_file} (CLAUDE_CODE_OAUTH_TOKEN=...), mode 600",
       "keep the user's services running after logout with: loginctl enable-linger $USER"
     ]
 

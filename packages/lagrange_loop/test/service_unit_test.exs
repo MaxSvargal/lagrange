@@ -82,7 +82,7 @@ defmodule Lagrange.Loop.ServiceUnitTest do
     assert env == ["MIX_ENV", "PATH", "LAGRANGE_LOOP_HOST"]
     assert "Environment=\"LAGRANGE_LOOP_HOST=#{host.profile}\"" in String.split(body, "\n")
 
-    assert [Path.join([host.home, ".config", "lagrange", "loop.env"])] ==
+    assert ["-" <> Path.join([host.home, ".config", "lagrange", "loop.env"])] ==
              for({"EnvironmentFile", v} <- directives, do: v)
 
     other_env =

@@ -60,6 +60,13 @@ its enabled and active state differs. A failed `systemctl` is a `warning:`, not 
 The probe adds a `unit:<repo>` row: ok when active, fail when inactive and `watch` is true,
 warn when inactive and it is not.
 
+### D11. The unit's environment file is optional
+
+The systemd unit names `~/.config/lagrange/loop.env` as `EnvironmentFile=-`, so a unit
+starts when the file is absent and the agent CLI uses its own sign-in. An account that signs
+in with a token still puts it in that file. Before, the missing file failed every start with
+`Result: resources` on the dev server.
+
 ## Enforcement
 
 - `deployment/FR-253/S1` to `S4`: `test/loop_host_checkouts_test.exs`, which runs the

@@ -52,7 +52,7 @@ defmodule Lagrange.Loop.ServiceManagerStub do
       working_directory: one(directives, "WorkingDirectory"),
       exec: directives |> one("ExecStart") |> String.split(" "),
       env: env,
-      env_file: one(directives, "EnvironmentFile")
+      env_file: directives |> one("EnvironmentFile") |> optional_file()
     }
   end
 
@@ -69,4 +69,7 @@ defmodule Lagrange.Loop.ServiceManagerStub do
     [value] = for {^key, v} <- directives, do: v
     value
   end
+
+  defp optional_file("-" <> path), do: path
+  defp optional_file(path), do: path
 end

@@ -28,6 +28,10 @@
   Fault-injection: the already-active read removed; the second converge enables again and the count test fails.
   Caught-by: `loop_host_checkouts_test.exs`, `host_probe_loop_test.exs`.
 
+- [x] 5.2 Name the systemd unit's environment file as optional (`EnvironmentFile=-`) and say in setup's note that the unit starts on the agent CLI's own sign-in, by design D11. Oracle: the unit test reads `EnvironmentFile=-<home>/.config/lagrange/loop.env`. {subject: Lagrange.Loop.ServiceUnit.write/2/optional-env-file}
+  Fault-injection: the dash removed; the unit test fails.
+  Caught-by: `service_unit_test.exs`.
+
 ## 6. Gates
 
 - [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate fast-forward-a-loop-checkout-and-record-a-failed-setup --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
