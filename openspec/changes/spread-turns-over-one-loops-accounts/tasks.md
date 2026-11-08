@@ -27,7 +27,9 @@
 
 ## 4. Several orchestrators
 
-- [ ] 4.1 Write `coding-loop/FR-241/S1` to S3 in `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` over a real bare remote, red while the watch ignores claims; then add the `refs/claims/` prefix to `Gatehouse.OpenSpec.IdClaims`, `Lagrange.Loop.Claims`, the watch's claim, wait and release, and `mix lagrange.loop claim|release` by design D7. Oracle: a change another holder claims waits naming the holder, the loop's claim exists before its first turn and refuses a lane's, and it is gone after the loop ends.
+- [x] 4.1 Write `coding-loop/FR-241/S1` to S3 in `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` over a real bare remote, red while the watch ignores claims; then add the `refs/claims/` prefix to `Gatehouse.OpenSpec.IdClaims`, `Lagrange.Loop.Claims`, the watch's claim, wait and release, and `mix lagrange.loop claim|release` by design D7. Oracle: a change another holder claims waits naming the holder, the loop's claim exists before its first turn and refuses a lane's, and it is gone after the loop ends.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the start rule's clause `holder = ctx[:claimed][r.id]` became `holder = false && ctx[:claimed][r.id]`; the file passed 3 of 4 and the restored file 4 of 4.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/claims_test.exs -- "a lane's claim keeps the watch off the change and names the holder"
 
 ## 5. Gates
 

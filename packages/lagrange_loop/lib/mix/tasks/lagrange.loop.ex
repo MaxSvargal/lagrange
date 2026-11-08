@@ -26,6 +26,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
+      mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
+      mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -146,9 +148,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["gc"] ->
         with_repo(fn -> gc(opts) end)
 
+      ["claim", change] ->
+        claim(change)
+
+      ["release", change] ->
+        release(change)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run]"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release CHANGE"
         )
     end
   end
@@ -279,6 +287,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
+
+  defp claim(change) do
+    root = File.cwd!()
+    branch = Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"])
+
+    case Lagrange.Loop.Claims.claim(root, change, branch) do
+      :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
+      {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
+    end
+  end
+
+  defp release(change) do
+    root = File.cwd!()
+    branch = Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"])
+
+    case Lagrange.Loop.Claims.release(root, change, branch) do
+      :ok -> Mix.shell().info("#{change} is not claimed by #{branch}")
+      {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}, not #{branch}")
+    end
+  end
 
   defp limits(opts) do
     case opts[:turns] do

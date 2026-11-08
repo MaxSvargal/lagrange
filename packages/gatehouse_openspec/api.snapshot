@@ -35,10 +35,14 @@ fun Gatehouse.OpenSpec.GraderRefs.report/1
 fun Gatehouse.OpenSpec.GraderRefs.stale/1
 fun Gatehouse.OpenSpec.Hygiene.write/1
 fun Gatehouse.OpenSpec.IdClaims.claim/4
+fun Gatehouse.OpenSpec.IdClaims.claim/5
 fun Gatehouse.OpenSpec.IdClaims.holder/3
+fun Gatehouse.OpenSpec.IdClaims.holder/4
 fun Gatehouse.OpenSpec.IdClaims.holder_branch/3
 fun Gatehouse.OpenSpec.IdClaims.list/2
+fun Gatehouse.OpenSpec.IdClaims.list/3
 fun Gatehouse.OpenSpec.IdClaims.release/3
+fun Gatehouse.OpenSpec.IdClaims.release/4
 fun Gatehouse.OpenSpec.IdClaims.remote/1
 fun Gatehouse.OpenSpec.IdNext.claim/1
 fun Gatehouse.OpenSpec.IdNext.claim/2
