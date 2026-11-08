@@ -1,0 +1,7 @@
+# Written by the loop_host role (deployment/FR-262); a hand edit is restored.
+[Unit]
+Description=Prove the landed main of {{ lagrange_acct_prepush_repo }} and move green
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'exec "$0" "$1" "$(cat "$2" 2>/dev/null)" "$3"' {{ lagrange_loop_green | quote }} {{ lagrange_acct_mirror | quote }} {{ lagrange_acct_green_request | quote }} {{ lagrange_loop_prepush | quote }}

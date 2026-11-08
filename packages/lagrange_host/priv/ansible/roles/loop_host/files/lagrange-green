@@ -4,7 +4,8 @@
 # Prove a landed main and move the mirror's green:
 #   lagrange-green MIRROR SHA PREPUSH_HELPER
 #
-# Started by the mirror's post-receive hook as the prepush account. A pass moves refs/heads/green
+# Started by the prepush account's lagrange-green.service after the mirror's post-receive hook
+# writes MIRROR/lagrange-green-request. A pass moves refs/heads/green
 # to SHA when green is absent or an ancestor of SHA; a failure, a refused start or a green that
 # is not an ancestor writes SHA and the reason or log path to MIRROR/lagrange-green-failed.
 # Runs are serialised on MIRROR/lagrange-green.lock; the holder proves the mirror's current main

@@ -1,12 +1,16 @@
 #!/bin/sh
-# Written by the loop_host role (deployment/FR-258); a hand edit is restored.
-# After a push of main, prove it as {{ lagrange_acct.name }} in the background.
+# Written by the loop_host role (deployment/FR-262); a hand edit is restored.
+# After a push of main, record the sha for {{ lagrange_acct.name }}'s lagrange-green.path unit. Starts nothing.
 mirror="$(pwd)"
-# Git points every child `git` at this mirror; the proof works in the account's own clone.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_QUARANTINE_PATH
+request="$mirror/lagrange-green-request"
+marker="$mirror/lagrange-green-failed"
 while read -r _old new ref; do
   [ "$ref" = refs/heads/main ] || continue
   case "$new" in *[!0]*) ;; *) continue ;; esac
-  nohup {{ lagrange_loop_as | quote }} -n {{ lagrange_acct.name | quote }} {{ lagrange_loop_green | quote }} "$mirror" "$new" {{ lagrange_loop_prepush | quote }} > /dev/null 2>&1 &
+  if err="$({ printf '%s\n' "$new" > "$request.$$" && chmod g+w "$request.$$" && mv -f "$request.$$" "$request"; } 2>&1)"; then
+    continue
+  fi
+  rm -f "$request.$$"
+  { printf '%s\trequest not written: %s\n' "$new" "$(printf '%s' "$err" | tr '\n\t' '  ')" > "$marker.$$" && mv -f "$marker.$$" "$marker"; } 2>/dev/null
 done
 exit 0
