@@ -1,0 +1,35 @@
+## 1. Callbacks
+
+- [ ] 1.1 Add the optional `internal_routes/0`, `endpoint_plugs/0`, `setup_steps/0`, `operator_commands/0`, `rehearsal_rewrites/0` and `renamed_workers/0` to `Lagrange.Extension`, with empty defaults in `@empty`. Verify by compiling every package unchanged. Oracle: a missing default makes `mix compile --warnings-as-errors` fail in billing.
+
+## 2. Web
+
+- [ ] 2.1 Add `LagrangeWeb.Extension` (children, the API routes moved from Axonn's `axonn_web/api/*`) and `LagrangeAdminWeb.Extension` (`AtlasLive.Feed`). Verify `web-shell/FR-431/S1`. Oracle: without registration, the feed is not running.
+- [ ] 2.2 Move hosting's web face into `Lagrange.Hosting.Web.*` as plugs (design D1), add `plug` to hosting's deps, and declare `routes/0`. Verify `web-shell/FR-431/S2`. Oracle: with `/gateway/v1` unmounted, S2 answers 404.
+- [ ] 2.3 Add `lagrange_internal_routes/1` and hosting's `internal_routes/0`. Verify `web-shell/FR-432/S1`. Oracle: expanding the routes in the public router makes the public request answer.
+- [ ] 2.4 Add `lagrange_endpoint_plugs/0` and hosting's ColdStart. Verify `web-shell/FR-433/S1` with the cold-start cases from Axonn's plug test. Oracle: without the call, the stopped host's request reaches the router.
+
+## 3. Setup and commands
+
+- [ ] 3.1 Add `Lagrange.Platform.Release.setup/0` (design D4) with `harden` in the kernel, and declare the model-access and billing seeds. Point `lagrange_release_module` and `lagrange_backup_rehearsal_module` at it. Verify `platform/FR-224/S1` and `S2`, and a `product-setup` template test for `my_shop`. Oracle: the old `capitalize` default renders `My_shop.Release`.
+- [ ] 3.2 Add `operator_commands/0` declarations, `mix lagrange.op` and `Release.op/2`. Verify `platform/FR-225/S1` and `S2`. Oracle: an unknown name exits 0.
+
+## 4. Boot and config
+
+- [ ] 4.1 Add the kernel's `:mailer` boot check. Verify `platform/FR-226/S1`. Oracle: the check returns `:ok` with the key unset.
+- [ ] 4.2 Ship `priv/config/dotenv.exs` and add the `import_config` line to `lagrange_kernel.install`. Verify `platform/FR-227/S1` in a fixture worktree. Oracle: without the gitdir fallback, the worktree prints `false`.
+- [ ] 4.3 Add the `LAGRANGE_HTTP_BIND`, sandbox password, maintenance database and `SANDBOX_CREDENTIAL_KEY` rows, then each row of Axonn's `environment.ex` that names a framework variable to its owning extension. Add `config_keys_cover_reads_test.exs`. Verify `platform/FR-228/S1` and `S2`. Oracle: deleting the hosting password row fails S2.
+
+## 5. Moved behaviour
+
+- [ ] 5.1 Move the rehearsal export into the kernel and declare hosting's `reencrypt_credentials` rewrite. Verify `platform/FR-229/S1`. Oracle: without the rewrite, the export decrypts under the production key.
+- [ ] 5.2 Add `rename_workers` to setup and the kernel's boot (design D10). Verify `platform/FR-230/S1`. Oracle: without the rewrite, the job is discarded for an unknown worker.
+- [ ] 5.3 Move the hosting port adapter into hosting as the default. Verify `platform/FR-231/S1`. Oracle: without the default, the resolver raises for an unconfigured port.
+
+## 6. Gates
+
+- [ ] 6.1 `mix precommit`, the kernel, web kit, admin kit and hosting suites, and `mix openspec.check` are green.
+
+## 7. Products (after the pin)
+
+- [ ] 7.1 Axonn deletes the files proposal.md lists and declares its own seeds in its extension's `setup_steps/0`. Verify that Axonn's suites are green and that the staging `setup:` log lists the same step names as before.
