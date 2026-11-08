@@ -2,7 +2,7 @@
   roles: [
     {"accounts", ~w(accounts)},
     {"base", ~w(base)},
-    {"toolchain", ~w(buildtools toolchain)},
+    {"toolchain", ~w(buildtools toolchain runtime)},
     {"access", ~w(access)},
     {"firewall", ~w(firewall)},
     {"confinement", ~w(confinement)},

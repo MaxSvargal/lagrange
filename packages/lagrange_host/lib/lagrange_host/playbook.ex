@@ -10,7 +10,10 @@ defmodule LagrangeHost.Playbook do
   a manifest that names neither, and a role both name running its `host` task file in the host
   play and its `main` in the tenant play (`deployment/FR-227`); `vars`, the
   values the package's extension sets for the kernel's roles, which turn on the checks that
-  serve it (`deployment/FR-098`). The manifest is read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
+  serve it (`deployment/FR-098`); `deploy`, the steps a deploy runs by phase (`after_build`,
+  `before_cutover`) and the host commands by name (`commands`), each a path relative to the
+  package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`). The manifest is
+  read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
   library's, then the product's own. A variable two manifests set is written once, with the
   later manifest's value.
 
@@ -97,7 +100,8 @@ defmodule LagrangeHost.Playbook do
         named \\ %{}
       ) do
     [kernel | packages] = Enum.map(dirs, &source/1)
-    sources = order(kernel, packages, registered, source(Path.expand(config.roles, root)))
+    product = with %{} = own <- source(Path.expand(config.roles, root)), do: %{own | dir: nil}
+    sources = order(kernel, packages, registered, product)
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
     parts = writes_nothing(LagrangeHost.Edge.parts(dirs))
     if :loop in plays, do: writes_nothing(LagrangeHost.LoopPins.read(root))
@@ -235,7 +239,8 @@ defmodule LagrangeHost.Playbook do
           host: nil,
           tenant: nil,
           loop: [],
-          vars: %{}
+          vars: %{},
+          deploy: []
         },
         Map.new(data)
       )
@@ -278,8 +283,77 @@ defmodule LagrangeHost.Playbook do
       "group_vars/all/extensions.yml" =>
         parts(sources) <>
           edge(edge) <>
-          vars(sources, named) <> services(pins) <> environment(variables) <> toolchain(plays)
+          vars(sources, named) <>
+          services(pins) <>
+          environment(variables) <>
+          toolchain(plays) <> steps(sources)
     }
+  end
+
+  @phases [:after_build, :before_cutover]
+
+  # The deploy steps, `phase path` with the path inside the product's build checkout
+  # (`deployment/FR-273`, `FR-274`), and the host commands by name (`deployment/FR-275`),
+  # which `steps/2` and `commands/2` read back.
+  defp steps(sources) do
+    steps =
+      for phase <- @phases,
+          source <- sources,
+          path <- Keyword.get(source.deploy, phase, []),
+          do: "#{phase} #{in_checkout(source, path)}"
+
+    commands =
+      Enum.reduce(sources, %{}, fn source, acc ->
+        for {name, path} <- Keyword.get(source.deploy, :commands, %{}), reduce: acc do
+          acc ->
+            if Map.has_key?(acc, name),
+              do: raise(ArgumentError, "two roles manifests declare the host command #{name}"),
+              else: Map.put(acc, name, in_checkout(source, path))
+        end
+      end)
+
+    if(steps == [], do: "", else: "lagrange_deploy_steps: #{JSON.encode!(steps)}\n") <>
+      if map_size(commands) == 0,
+        do: "",
+        else: "lagrange_host_commands: #{JSON.encode!(commands)}\n"
+  end
+
+  defp in_checkout(%{dir: nil}, path), do: path
+
+  defp in_checkout(%{dir: dir}, path),
+    do: "deps/lagrange/packages/#{LagrangeHost.Edge.package(dir)}/#{path}"
+
+  @doc """
+  The deploy steps the product's derived playbook names, each `phase path` with the path
+  under the host's build checkout, in manifest order (`deployment/FR-273`).
+  """
+  @spec steps(LagrangeHost.config(), Path.t()) :: [String.t()]
+  def steps(config, root) do
+    for step <- generated(config, root, "lagrange_deploy_steps", []),
+        [phase, path] = String.split(step, " ", parts: 2),
+        do: "#{phase} /opt/#{config.release}/build/#{path}"
+  end
+
+  @doc """
+  The host commands the registered manifests declare, each name to its script under the
+  host's build checkout (`deployment/FR-275`).
+  """
+  @spec commands(LagrangeHost.config(), Path.t()) :: %{String.t() => String.t()}
+  def commands(config, root) do
+    for {name, path} <- generated(config, root, "lagrange_host_commands", %{}),
+        into: %{},
+        do: {name, "/opt/#{config.release}/build/#{path}"}
+  end
+
+  @doc "The units the registered manifests declare as `lagrange_descriptor_units` (`deployment/FR-276`)."
+  @spec units(LagrangeHost.config(), Path.t()) :: [String.t()]
+  def units(config, root), do: generated(config, root, "lagrange_descriptor_units", [])
+
+  defp generated(config, root, key, none) do
+    case YamlElixir.read_from_file(Path.join(dir(config, root), "group_vars/all/extensions.yml")) do
+      {:ok, %{^key => value}} when value not in [nil, [], %{}] -> value
+      _none -> none
+    end
   end
 
   # What the platform role renders each part from (`deployment/FR-236`); the settings' types

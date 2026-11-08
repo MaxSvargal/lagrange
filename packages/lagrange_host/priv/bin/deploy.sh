@@ -5,19 +5,27 @@
 #                      does not hold, send HEAD into the host's /opt/<product>/build
 #                      checkout as the build account, seed deps/lagrange there with
 #                      the framework revision mix.lock pins when it is a git dep,
-#                      fetch its dependencies, then run this script's host half there
+#                      fetch its dependencies, then run this script's host half there;
+#                      before sending, converge LAGRANGE_PUSH_TAGS on LAGRANGE_HOST with
+#                      mix host.converge (deployment/FR-267)
 #   --host SHA         on the host, as root: take the deploy lock, build SHA as the
-#                      build account, activate it as the cutover account
-#   --rollback         on the host, as root: under the same lock, switch to the
-#                      previous release
+#                      build account, run the after_build steps as the build account
+#                      in the checkout, then the before_cutover steps, activate it
+#                      as the cutover account
+#   --rollback         on the host, as root: under the same lock, run the
+#                      before_cutover steps for the previous release, switch to it
 #   --no-start         with --push or --host: activate without starting the release
 #
-# The product is LAGRANGE_PRODUCT (host.deploy sets it from ops/host.exs).
+# The product is LAGRANGE_PRODUCT (host.deploy sets it from ops/host.exs). The steps are
+# LAGRANGE_DEPLOY_STEPS, one `phase path` per line in manifest order (deployment/FR-273,
+# FR-274): each gets LAGRANGE_PRODUCT and LAGRANGE_RELEASE_DIR, a before_cutover step runs
+# as root with LAGRANGE_DEPLOY_HELD, and the first that fails stops the deploy.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
+ROOT="${LAGRANGE_ROOT:-/opt/$PRODUCT}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 PUSH_TARGET=""
 HOST_SHA=""
@@ -65,6 +73,22 @@ host_bin() {
 	return 1
 }
 
+run_steps() {
+	local phase="$1" release="$2" line step
+	while IFS= read -r line; do
+		[ "${line%% *}" = "$phase" ] || continue
+		step="${line#* }"
+		say "$phase $step"
+		if [ "$phase" = after_build ]; then
+			(cd "$BUILD_DIR" && ${slice[@]+"${slice[@]}"} "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" \
+				LAGRANGE_RELEASE_DIR="$release" "$step" </dev/null)
+		else
+			LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_RELEASE_DIR="$release" LAGRANGE_DEPLOY_HELD="$_deploy_sha" \
+				"$step" </dev/null
+		fi || die "the $phase step $step exited $?; the serving release is untouched"
+	done <<<"${LAGRANGE_DEPLOY_STEPS:-}"
+}
+
 if [ -n "$PUSH_TARGET" ]; then
 	REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-$(git rev-parse --show-toplevel)}"
 	changed="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=all)"
@@ -85,6 +109,11 @@ as_build git -C $BUILD_DIR/deps/lagrange config remote.origin.url $FRAMEWORK_URL
 as_build git -C $BUILD_DIR/deps/lagrange fetch -q \"\$bundle\" HEAD
 as_build git -C $BUILD_DIR/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV"
 	fi
+	if [ -n "${LAGRANGE_PUSH_TAGS:-}" ]; then
+		say "converging $LAGRANGE_PUSH_TAGS on ${LAGRANGE_HOST:-every host}"
+		(cd "$REPO_ROOT" && mix host.converge ${LAGRANGE_HOST:+--host "$LAGRANGE_HOST"} -- --tags "$LAGRANGE_PUSH_TAGS") ||
+			die "the host roles did not converge (the failed task is in the output above); nothing was sent or built and the running release is untouched"
+	fi
 	prelude="set -e
 bundle=\$(mktemp)
 trap 'rm -f \"\$bundle\"' EXIT
@@ -93,6 +122,9 @@ chmod 0644 \"\$bundle\"
 . $LAGRANGE_ACCOUNTS_ENV
 AS=\"\${LAGRANGE_AS:-/usr/local/bin/lagrange-as}\"
 as_build() { sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" \"\$@\"; }"
+	steps=""
+	q="'"
+	[ -z "${LAGRANGE_DEPLOY_STEPS:-}" ] || steps="LAGRANGE_DEPLOY_STEPS=$q${LAGRANGE_DEPLOY_STEPS//$q/$q\\$q$q}$q"
 	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
 
 	# shellcheck disable=SC2029
@@ -109,7 +141,7 @@ as_build git -C $BUILD_DIR clean -q -ffd"
 $seed
 cd $BUILD_DIR && sudo -n \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
 for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
-	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT \"\$dir/deploy.sh\" --host $sha $NO_START
+	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT $steps \"\$dir/deploy.sh\" --host $sha $NO_START
 done
 echo 'deploy: $BUILD_DIR holds no lagrange_host after mix deps.get' >&2
 exit 1"
@@ -128,9 +160,10 @@ BIN="$(host_bin)" || die "$BUILD_DIR holds no lagrange_host; deploy with --push"
 cd "$BUILD_DIR"
 
 if [ -n "$ROLLBACK" ]; then
-	previous="$(basename "$(readlink "/opt/$PRODUCT/deployed/previous" 2>/dev/null || echo none)")"
+	previous="$(basename "$(readlink "$ROOT/deployed/previous" 2>/dev/null || echo none)")"
 	DEPLOY_OK_OUTCOME=rollback
 	deploy_begin "$previous" || exit 1
+	run_steps before_cutover "$ROOT/deployed/$previous"
 	say "roll back to $previous as $LAGRANGE_CUTOVER_USER"
 	"$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" rollback
 	exit 0
@@ -143,9 +176,15 @@ deploy_begin "$HOST_SHA" || exit 1
 say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
 slice=()
 [ ! -d "/sys/fs/cgroup/$PRODUCT.slice/$PRODUCT-build.slice" ] || slice=(systemd-run --scope --quiet --collect "--slice=$PRODUCT-build.slice" --)
-digest="$("${slice[@]}" "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+digest="$(${slice[@]+"${slice[@]}"} "$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+if grep -q '^after_build ' <<<"${LAGRANGE_DEPLOY_STEPS:-}"; then
+	run_steps after_build "$ROOT/releases/$HOST_SHA"
+	digest="$("$AS" "$LAGRANGE_BUILD_USER" env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" digest "$ROOT/releases/$HOST_SHA")"
+fi
+digest="${digest##*$'\n'}"
 # The content digest a promotion checks; mix host.deploy --json reads this line.
-printf 'digest: %s\n' "${digest##*$'\n'}"
+printf 'digest: %s\n' "$digest"
+run_steps before_cutover "$ROOT/releases/$HOST_SHA"
 
 say "activate $HOST_SHA as $LAGRANGE_CUTOVER_USER"
 "$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" \

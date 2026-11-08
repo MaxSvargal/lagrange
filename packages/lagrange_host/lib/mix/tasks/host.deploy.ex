@@ -4,7 +4,10 @@ defmodule Mix.Tasks.Host.Deploy do
   @moduledoc """
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
-  After the cutover it reads the journal of the product's units and the sandbox gateway for
+  Lagrange's converges the roles tagged `runtime`, or the `push_tags` of `ops/host.exs`, on
+  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy.
+  After the cutover it reads the journal of the product's units and those the registered
+  roles manifests declare for
   the `settle` seconds of `ops/host.exs` (`deployment/FR-221`), and each warning or error
   line no row of `ops/host_accepted_logs.tsv` accepts fails the deploy. A row of that table
   with no reason refuses the deploy before the push.
@@ -61,7 +64,15 @@ defmodule Mix.Tasks.Host.Deploy do
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
     sha = String.trim(sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
-    {script, env} = LagrangeHost.deploy_script(config, root)
+    {script, env} = LagrangeHost.workstation_script(config, root, "deploy.sh")
+
+    tags = if config.push_tags == [], do: ["runtime"], else: config.push_tags
+
+    env =
+      env ++
+        [{"LAGRANGE_PUSH_TAGS", Enum.join(tags, ",")}, {"LAGRANGE_HOST", host.name}] ++
+        LagrangeHost.steps_env(config, root)
+
     args = ["--push", host.ssh] ++ no_start
 
     if opts[:dry_run] do
@@ -130,7 +141,7 @@ defmodule Mix.Tasks.Host.Deploy do
     wait = DateTime.diff(to, DateTime.utc_now(), :millisecond)
     if wait > 0, do: Process.sleep(wait)
 
-    argv = LagrangeHost.Logs.window(LagrangeHost.Logs.units(config), from, to)
+    argv = LagrangeHost.Logs.window(LagrangeHost.Logs.units(config, root), from, to)
 
     case LagrangeHost.Remote.read(config, root, opts[:host], argv, Keyword.put(deps, :into, "")) do
       {:ok, output, 0} ->

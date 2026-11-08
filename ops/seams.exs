@@ -390,26 +390,30 @@
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
+    "packages/lagrange_host/test/slot_rpc_test.exs" =>
+      "links a deployed slot to the release `host-health.sh` asks",
+    "packages/lagrange_host/test/deploy_steps_test.exs" =>
+      "links a host's previous release to a sibling release, as the host's does, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
     "packages/lagrange_host/test/host_health_script_test.exs" =>
       "links a host's current release and slots to sibling releases, never an ancestor",
-    "packages/lagrange_host/test/host_gateway_test.exs" =>
-      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/old_names_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_backup_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
-    "packages/lagrange_host/test/release_gateway_wire_test.exs" =>
-      "links a host's slots and gateway release to sibling directories, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/serving_link_test.exs" =>
       "links a host's serving path through its deployed directory to a sibling release, never an ancestor",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_upgrade_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the switch repoints it",
+    "packages/lagrange_hosting/test/lagrange/hosting/host_gateway_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_model_access/test/lagrange/model_access/delegated_launch_test.exs" =>

@@ -5,17 +5,22 @@
 # report how many of the running sandboxes came back. A failed probe stops and
 # disables the unit, so the platform launches sandboxes itself, and the deploy
 # line records `degraded`. A gateway that does not speak the serving release's
-# wire version is refused before anything moves (deployment/FR-222/S3).
+# wire version is refused before anything moves (deployment/FR-222/S3);
+# LAGRANGE_GATEWAY_CLIENT names another release to compare, the one a deploy is about to
+# cut over to (deployment/FR-268).
 #
-# Runs as root on the host; `mix host.gateway` runs it. LAGRANGE_PRODUCT names
-# the product.
+# Runs as root on the host; `mix host.run gateway` runs it, as the command
+# lagrange_hosting's roles manifest declares (deployment/FR-275). LAGRANGE_PRODUCT
+# names the product. The deploy lock and the accounts come from lagrange_host's
+# scripts beside this package in the framework checkout.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
-HOST_BIN="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+HOST_BIN="$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
-SERVING="${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current"
+SERVING="${LAGRANGE_GATEWAY_CLIENT:-${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 SANDBOX_LAUNCH="${LAGRANGE_SANDBOX_LAUNCH:-/usr/local/bin/$PRODUCT-sandbox-launch}"
 RELAUNCH_WINDOW="${LAGRANGE_RELAUNCH_WINDOW:-300}"
@@ -30,12 +35,12 @@ die() {
 }
 
 [ "$(id -u)" -eq 0 ] || die "runs as root on the host"
-# shellcheck source=deploy-lock.sh
+# shellcheck source=packages/lagrange_host/priv/bin/deploy-lock.sh
 . "$HOST_BIN/deploy-lock.sh"
-# shellcheck source=accounts.sh
+# shellcheck source=packages/lagrange_host/priv/bin/accounts.sh
 . "$HOST_BIN/accounts.sh" || die "$LAGRANGE_ACCOUNTS_ENV is missing"
-# shellcheck source=gateway.sh
-. "$HOST_BIN/gateway.sh"
+# shellcheck source=packages/lagrange_hosting/priv/bin/gateway.sh
+. "$HERE/gateway.sh"
 SERVE_USER="${LAGRANGE_SERVE_USER:?accounts.env names no LAGRANGE_SERVE_USER}"
 serve_uid="$(id -u "$SERVE_USER")"
 
@@ -58,7 +63,9 @@ before="$(running_sandboxes)"
 adopted=1
 systemctl is-active --quiet "$UNIT" || adopted=0
 ln -sfn "$locked" "$GATEWAY_ROOT/current.new"
-mv -f "$GATEWAY_ROOT/current.new" "$GATEWAY_ROOT/current"
+perl -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' "$GATEWAY_ROOT/current.new" "$GATEWAY_ROOT/current"
+[ "$(readlink "$GATEWAY_ROOT/current")" = "$locked" ] ||
+	die "$GATEWAY_ROOT/current names $(readlink "$GATEWAY_ROOT/current"), not $locked; nothing is restarted"
 say "switch to $locked with $before sandboxes running"
 systemctl restart "$UNIT"
 socket="$RUN_ROOT/$serve_uid/ex-sandbox/gateway.sock"

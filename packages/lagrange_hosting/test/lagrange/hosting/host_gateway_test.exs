@@ -1,11 +1,11 @@
-defmodule LagrangeHost.HostGatewayTest do
+defmodule Lagrange.Hosting.HostGatewayTest do
   @moduledoc "The platform's gateway step switches, probes and reports (`deployment/FR-233/S1`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
   @moduletag scenario: "deployment/FR-233/S1"
 
-  @script Path.join(LagrangeHost.priv(), "bin/gateway-switch.sh")
+  @script Path.expand("../../../priv/bin/gateway-switch.sh", __DIR__)
   @locked "1.2.3-abcdef123456"
   @unit "ex-sandbox-gateway.service"
 
@@ -158,15 +158,26 @@ defmodule LagrangeHost.HostGatewayTest do
     assert outcome(ctx) == "failed"
   end
 
-  test "the task runs the script under the build's framework checkout as the product" do
-    config = %{release: "product"}
+  @tag scenario: "deployment/FR-266/S1"
+  test "a current link to an older release directory is replaced, not entered", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    File.rm!(Path.join(ctx.gateway, "current"))
+    File.mkdir_p!(Path.join(ctx.gateway, "1.10.0-aaaa"))
+    File.ln_s!("1.10.0-aaaa", Path.join(ctx.gateway, "current"))
 
-    assert LagrangeHost.host_command(config, :gateway) == [
-             "sudo",
-             "-n",
-             "env",
-             "LAGRANGE_PRODUCT=product",
-             "/opt/product/build/deps/lagrange/packages/lagrange_host/priv/bin/gateway-switch.sh"
-           ]
+    assert {_out, 0} = switch(ctx)
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == @locked
+    assert File.ls!(Path.join(ctx.gateway, "1.10.0-aaaa")) == []
+  end
+
+  @tag scenario: "deployment/FR-266/S2"
+  test "a link that does not move stops the switch before the restart", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    bin = Path.join(ctx.dir, "bin")
+    stub(bin, "perl", "#!/bin/sh\nexit 0\n")
+
+    assert {out, 1} = switch(ctx)
+    assert out =~ "current names 0.9.0-000000000000, not #{@locked}; nothing is restarted"
+    refute "restart #{@unit}" in calls(ctx)
   end
 end
