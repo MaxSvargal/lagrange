@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-08
-status: draft
+status: approved
 level: process
 depends_on: [wait-for-a-busy-prepush-seat-before-green-fails]
 blast_radius: contained
