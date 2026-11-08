@@ -68,8 +68,14 @@ defmodule Lagrange.Hosting.Reconcile do
 
     {:ok, totals}
   after
-    Lagrange.Hosting.Beam.Placements.release_dead()
-    Lagrange.Hosting.Beam.Placements.recount()
+    settle(&Lagrange.Hosting.Beam.Placements.release_dead/0)
+    settle(&Lagrange.Hosting.Beam.Placements.recount/0)
+  end
+
+  defp settle(step) do
+    step.()
+  rescue
+    error -> Logger.error("hosting: #{inspect(step)} failed: #{Exception.message(error)}")
   end
 
   @doc """

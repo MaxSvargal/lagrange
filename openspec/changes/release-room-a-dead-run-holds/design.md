@@ -44,6 +44,14 @@ After releasing, the sweep locks each gateway row (`FOR UPDATE`) in a transactio
 
 `ExSandbox.Mechanism.Beam.list_running/0` rejects `launched[:stopped] or launched[:listed] == false`; a running entry has no `:stopped` key, so `nil or ...` raises. It becomes `launched[:stopped] == true or launched[:listed] == false`, with a conformance case that lists a started sandbox. Lagrange's pin moves to the tag that carries it.
 
+### D7. A release re-reads its placement under a row lock
+
+The sweep, a holder and a gateway loss can reach one placement at once. Each release locks the row, filtered on `active == true` and, for a lease release, on `updated_at` still before the cutoff, and returns the memory only if the row is still there. A placement is released once, and a holder that renews between the sweep's read and its lock keeps its room.
+
+### D8. Renewal and the reconciliation tail survive errors
+
+A failed renewal logs and retries on the next tick, so a database blip does not kill the holder; the lease is the backstop if the holder does die. The reconciliation's release and recount each run guarded, so one failing does not skip the other or mask a mechanism's error. Renewal is one bulk update.
+
 ### Enforcement
 
 FR-307, FR-308 and FR-309 by `Placements.sweep/0`, its calls in `Reconcile.perform/1`, `register_local/0` and `reserve_local/4`, tested in `test/lagrange/hosting/beam/placement_sweep_test.exs` against the hosting test repo. D6 by ex_sandbox's own mechanism test.
