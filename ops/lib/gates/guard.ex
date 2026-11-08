@@ -13,7 +13,7 @@ defmodule Ops.Gates.Guard do
 
     parent = self()
     expected = state()
-    alone = alone_counter()
+    alone = :persistent_term.get(@counter)
     %{sampler: spawn(fn -> sample(parent, expected, alone) end), expected: expected}
   end
 
@@ -25,17 +25,20 @@ defmodule Ops.Gates.Guard do
 
   @doc "Runs an `alone` step, which may change the project and working directory."
   def alone(fun) do
-    counter = alone_counter()
-    :counters.add(counter, 1, 1)
+    case :persistent_term.get(@counter, nil) do
+      nil ->
+        fun.()
 
-    try do
-      fun.()
-    after
-      :counters.sub(counter, 1, 1)
+      counter ->
+        :counters.add(counter, 1, 1)
+
+        try do
+          fun.()
+        after
+          :counters.sub(counter, 1, 1)
+        end
     end
   end
-
-  defp alone_counter, do: :persistent_term.get(@counter)
 
   defp sample(parent, expected, alone) do
     before = :counters.get(alone, 1)

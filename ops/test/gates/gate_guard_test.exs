@@ -75,4 +75,16 @@ defmodule Ops.Gates.GuardTest do
     assert :counters.get(counter, 1) == 0
     assert Ops.Gates.Guard.stop(guard) == []
   end
+
+  @tag scenario: "testing/FR-1117/S2"
+  test "an alone step run by itself, with no gate guarding it, runs" do
+    counter = :persistent_term.get({Ops.Gates.Guard, :alone}, nil)
+    :persistent_term.erase({Ops.Gates.Guard, :alone})
+
+    try do
+      assert Ops.Gates.Guard.alone(fn -> :ran end) == :ran
+    after
+      if counter, do: :persistent_term.put({Ops.Gates.Guard, :alone}, counter)
+    end
+  end
 end
