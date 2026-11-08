@@ -12,7 +12,19 @@ turn's environment, so the account alone selects the sign-in: an account
 with a `dir` SHALL run with `CLAUDE_CONFIG_DIR` set to it, and the
 account with no `dir`, at most one, is the default sign-in of the loop's
 user and SHALL run with `CLAUDE_CONFIG_DIR` removed, its directory being
-`~/.claude` for holds and sessions. A
+`~/.claude` for holds and sessions. An account with a `user` is that Unix
+user's default sign-in: its turns SHALL run as that user through `sudo
+-n` and the host's `lagrange-as`, in the turn's checkout, failing rather
+than running anywhere else when that user cannot enter it, with umask
+0002, with `CLAUDE_CONFIG_DIR` removed, with the turn's other
+environment passed by name, with `DOCKER_HOST` naming that user's own
+engine socket, and with the prompt on standard input; its directory is
+`~<user>/.claude` for holds, which the loop's user does not read, so the
+loop SHALL record under the account's slot directory each session a turn
+on it ran, and a resumed session recorded there SHALL run on that
+account. Every loop unit SHALL run with umask 0002, so a file the loop
+or a turn writes in a checkout shared with the loop group stays
+writable by the group. A
 turn that starts a new session SHALL take, among the accounts with no
 limit hold (`coding-loop/FR-013`) and fewer running turns than their
 `turns`, the one with the fewest running turns, the first in the
@@ -84,6 +96,16 @@ before, with its tokens untouched.
 - **GIVEN** an empty slot file and an empty choice file under the profile's `root`, both two seconds old, and separately a choice file a live process wrote eleven seconds ago, and separately a slot of a dead owner that a live turn takes while another turn finds it free
 - **WHEN** a turn takes its slots, or counts them
 - **THEN** the empty files count as free and the turn starts, the old choice file is taken over with a warning naming it, and the live turn's slot is kept
+
+#### Scenario: a turn on another user's default sign-in {#coding-loop/FR-240/S10}
+- **GIVEN** a pool whose account `own` has no `dir` and is held until 18:00, and whose account `dev2` names `user: "dev2"`, and `CLAUDE_CONFIG_DIR` in the loop's environment
+- **WHEN** a loop starts a coder turn on a new session at 17:00, and then resumes that session
+- **THEN** both turns run the agent CLI through `sudo -n lagrange-as dev2` in the turn's checkout with umask 0002, without `CLAUDE_CONFIG_DIR`, with `GATEHOUSE_ACTOR=agent` and the prompt on standard input, and the resumed turn runs on `dev2` although `own`'s hold has ended
+
+#### Scenario: a loop unit writes group-writable files {#coding-loop/FR-240/S11}
+- **GIVEN** a host profile with `service: :systemd`
+- **WHEN** `mix lagrange.loop setup` writes the loop's unit
+- **THEN** the unit's `[Service]` section holds `UMask=0002`
 
 ### Requirement: `coding-loop/FR-241` - several orchestrators drive one product loop and dispatch nothing twice
 
@@ -235,9 +257,10 @@ only the keys `name`, `root`, `database`, `service`, `docker_host`,
 `lanes`, `plan`, `weekly_tokens`, `reserve` and `accounts`; the loop
 SHALL refuse to start on a profile holding any other key, naming the key
 and the file. `accounts` SHALL be a list of keyword lists, each with a
-`name`, optionally an absolute `dir` and optionally a positive integer
-`turns`, no two with the same `name` or `dir` and at most one without
-`dir`; the loop SHALL refuse any other shape, naming the entry. A profile `docker_host`, a non-empty string,
+`name`, optionally an absolute `dir` or a Unix user name `user` but not
+both, and optionally a positive integer `turns`, no two with the same
+`name`, `dir` or `user` and at most one with neither `dir` nor `user`;
+the loop SHALL refuse any other shape, naming the entry. A profile `docker_host`, a non-empty string,
 SHALL be exported as `DOCKER_HOST` to every process the loop starts, and
 a profile without it SHALL export none. A profile value for `lanes`,
 `plan`, `weekly_tokens` or `reserve` SHALL replace the `loop:` value on
@@ -268,3 +291,8 @@ it supplied beside the value it replaced, and each account's name.
 - **GIVEN** a host profile whose `accounts` hold `[name: "one", dir: "relative/dir"]`, and another whose `accounts` hold two entries with no `dir`
 - **WHEN** `mix lagrange.loop watch` starts on each
 - **THEN** each refuses, naming `accounts`, the entry (`one`, then the second entry with no `dir`) and the profile's path; a profile with one entry with no `dir` loads
+
+#### Scenario: an account that is another user's sign-in {#coding-loop/FR-140/S6}
+- **GIVEN** a host profile whose `accounts` hold `[name: "own"]` and `[name: "dev2", user: "dev2"]`, and another whose entry holds both `user: "dev2"` and `dir: "/srv/claude/dev2"`
+- **WHEN** `mix lagrange.loop watch` starts on each
+- **THEN** the first loads with `dev2`'s user and no `dir`, and the second refuses naming `accounts` and the entry `dev2`

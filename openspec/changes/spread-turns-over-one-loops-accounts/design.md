@@ -22,6 +22,8 @@ Each `lagrange_loop_claude_accounts` row names a directory, `dir` or `~/.config/
 
 Alternative rejected: run each turn as the account's Unix user through the run-as helper (`deployment/FR-076`). Every turn would write the owner's worktree as another uid, so the checkout, `_build`, `deps` and the git objects would need group-writable modes or ACLs; each account would need its own bwrap/AppArmor grant, its own engine socket or access to the owner's, and a sudo rule from the owner to each account. The directory choice keeps one uid, one grant, one socket and no sudo.
 
+The owner reopened this on 2026-11-09 for sign-ins that already exist: D8 lets a row name another Unix user's default sign-in, and pays the costs above for that row only.
+
 ### D3. Turns take an account from a host-wide pool
 
 The converge writes the pool into the owner's profile as `accounts: [[name:, dir:, turns:]]` (`coding-loop/FR-140`), so every product loop of the owner reads the same pool, the same `root` and the same database. `Lagrange.Loop.Accounts` wraps every agent turn:
@@ -65,6 +67,17 @@ The new piece is the change claim. It reuses `Gatehouse.OpenSpec.IdClaims`: the 
 
 A claim can outlive its holder: a lane deleted without releasing, a loop checkout removed. The blob says where the holder lives, so a claim older than one hour whose holder is on this host and whose checkout (and, for a lane, branch) is gone, or, for a loop, whose watch process (its pid is in the blob) no longer runs, counts as no claim; a claimant replaces it with a push `--force-with-lease` on the ref's old value, so two claimants racing for a stale claim still leave one winner, and a refused replacement is reported as the holder's claim once, never retried in a loop. A retired account's checkout stays on purpose, so the watch process, not the directory, says whether a loop holder is gone. A holder on another host cannot be checked from here and is never presumed gone; `mix lagrange.loop release --force CHANGE` drops any claim and names whom it dropped.
 
+### D8. Another Unix user's default sign-in joins the pool
+
+The server pool is signed in already, as `dev1` and `dev2`, each in its own `~/.claude`; a second `/login` and any copy of a credential file are ruled out. A row `{user: dev2}` with no `dir` is therefore `dev2`'s default sign-in, and its turns run as `dev2`:
+
+- `Lagrange.Loop.Agent.Cli` runs `sudo -n /usr/local/bin/lagrange-as dev2 sh -c 'cd CHECKOUT && umask 002 && DOCKER_HOST=<dev2's socket> exec env -u CLAUDE_CONFIG_DIR K=V... claude ARGS'`, the prompt still redirected by the owner's shell, so `dev2` reads no file of the owner's to get it. `sudo` resets the environment, so the turn's variables are passed by name; none holds a credential. A checkout `dev2` cannot enter fails the turn instead of running in `dev2`'s home.
+- The converge writes `/etc/sudoers.d/lagrange-loop-pool`, `dev1 ALL=(root) NOPASSWD: /usr/local/bin/lagrange-as dev2 *`, validated by `visudo`, and adds `dev2` to `loopers`. `lagrange-as` drops to `dev2` before the command runs, so the rule gives `dev1` exactly `dev2`'s rights.
+- The owner's checkouts and the loop root beside them (`~/loops` by default) are shared with `loopers`: group, `g+rwX`, set-group-ID directories and `core.sharedRepository=group`, applied as the owner to the files the owner owns; the owner's home gets `g:loopers:--x` through an ACL (`acl` is in the base role), and nothing else of the home changes. Loop units run with `UMask=0002` and the turn with `umask 002`, so both uids keep writing each other's files.
+- Holds key on `~dev2/.claude`. The owner cannot list `dev2`'s 0700 directory, so D4's file lookup is replaced for this row by a marker, `<root>/accounts/dev2/sessions/<id>`, written after each turn on it.
+- `dev2`'s turns use `dev2`'s own rootless engine; `/run/user/<dev1>` is closed to it. So retiring `dev2` as a loop owner (`deployment/FR-265`) keeps its `docker.service` when a row names it as `user`, and stops only its loop and green units. Its sign-in, group and home stay as for any retired account.
+- `mix host.probe --loop` asks `claude auth status` as `dev2` in a second probe, since the owner's probe cannot see `dev2`'s sign-in.
+
 ### Reuse record (Principle XI)
 
 Candidates searched with `git grep` for lease, claim, placement, slot, hold and account:
@@ -84,6 +97,7 @@ Candidates searched with `git grep` for lease, claim, placement, slot, hold and 
 - [Two loops on one account exceed its quota faster] → `turns` caps it, and a refusal holds only that account.
 - [A claim left by a crashed lane blocks a change] → `status` names the holder; a gone holder on the same host lapses after an hour, and `mix lagrange.loop release --force` drops any other; the loop releases only its own.
 - [Retiring a former account could cut a proof or a turn in half, and the owner's prover has no lock against it] → the retire runs before the owner's checkouts and green units, stops new starts first, waits for the running proof, prepush runs and turns, and fails the converge rather than stop them.
+- [A pool `user` writes the owner's checkouts, and the owner gains that user's rights through the sudo rule] → the rule names `lagrange-as USER` alone, the shared tree is `~/loops`, and the home only gains traverse for `loopers`; the pool users are agent accounts the owner already drives.
 - [Plugins differ per account directory] → the converge installs them per directory from each checkout.
 
 ## Migration Plan
@@ -91,13 +105,14 @@ Candidates searched with `git grep` for lease, claim, placement, slot, hold and 
 1. The orchestrator rewrites the host repository's declaration: `lagrange_loop_owner: {name: dev1, ...budgets}` in place of `lagrange_loop_accounts`; `watch: true` and `prepush: true` on the `lagrange` repository row; `lagrange_loop_claude_accounts: [{name: dev1}, {name: dev2}]`, where `dev1` with no `dir` is the owner's default sign-in; `lagrange_loop_retired: [dev2]`.
 2. The converge (task `retire.yml`, `deployment/FR-265`), before it writes the owner's checkouts and green units, disables `dev2`'s `lagrange-green.path`, `lagrange-loop-*.service` and `docker.service` and stops the path unit, pauses each active loop unit's checkout with `mix lagrange.loop pause` as `dev2`, waits up to `lagrange_loop_retire_wait` for `dev2`'s running proof, prepush units, live loops and agent turns to end, then stops exactly the units it found; reading their state first makes a second converge change nothing, and a wait that runs out fails the converge with nothing stopped. Only accounts listed in `lagrange_loop_retired` are touched, never another member of the group. It names `dev2`'s `~/loops` and `~/prepush` as unused and deletes nothing. `dev2` stays in `loopers`, its database `lagrange_loop_dev2` stays, its login stays.
 3. The converge creates `/home/dev1/.config/lagrange/claude/dev2` and prints `CLAUDE_CONFIG_DIR=/home/dev1/.config/lagrange/claude/dev2 claude /login`; the owner signs `dev2`'s subscription in there once. Until then the pool holds `dev2` after its first refusal and keeps running on `dev1`.
-4. The post-receive hook is rewritten by the owner only; `lagrange-green.lock` in the mirror is left as an unused file.
+4. With the server pool already signed in, the declaration names `{name: dev1}` and `{user: dev2}` in `lagrange_loop_claude_accounts` instead of step 3's directory, and `dev2` stays in `lagrange_loop_retired`; the converge writes the sudoers rule, shares `~dev1/loops` with `loopers` and keeps `dev2`'s engine. No `/login` runs.
+5. The post-receive hook is rewritten by the owner only; `lagrange-green.lock` in the mirror is left as an unused file.
 
 Rollback: restore the two-row declaration (the previous `loop_host` role) and converge; `dev2`'s units come back from its untouched files.
 
 ## Open Questions
 
-None. Settled on 2026-11-08: the rename to `lagrange_loop_owner` lands in this change; the pool does not weigh accounts by remaining quota until a week of per-account usage is measured; `mix gatehouse.lane.new --change C` takes the claim; the probe reads sign-in once per account directory.
+None. Settled on 2026-11-09: a pool row may name another Unix user's default sign-in (D8). Settled on 2026-11-08: the rename to `lagrange_loop_owner` lands in this change; the pool does not weigh accounts by remaining quota until a week of per-account usage is measured; `mix gatehouse.lane.new --change C` takes the claim; the probe reads sign-in once per account directory.
 
 ## Enforcement
 
@@ -107,5 +122,6 @@ None. Settled on 2026-11-08: the rename to `lagrange_loop_owner` lands in this c
 - `coding-loop/FR-240`, `coding-loop/FR-013/S6`: `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs` and `subscription_limit_test.exs`.
 - `coding-loop/FR-140/S5`: `packages/lagrange_loop/test/host_profile_test.exs`.
 - `coding-loop/FR-241`: `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` over a real bare remote; S7 in `packages/gatehouse_openspec/test/lane_new_test.exs`.
-- `deployment/FR-265/S2` to `S4`: `packages/lagrange_host/test/loop_host_checkouts_test.exs`.
+- `deployment/FR-265/S2` to `S5`, `deployment/FR-264/S3`: `packages/lagrange_host/test/loop_host_checkouts_test.exs`; `deployment/FR-264/S4`: `host_declaration_test.exs`; `deployment/FR-251/S6`: `host_probe_loop_test.exs`.
+- `coding-loop/FR-240/S10`: `accounts_test.exs` through the real `Agent.Cli` with a stub `lagrange-as`; `coding-loop/FR-240/S11`: `service_unit_test.exs`; `coding-loop/FR-140/S6`: `host_profile_test.exs`.
 - `deployment/FR-251`: `packages/lagrange_host/test/host_probe_loop_test.exs`.

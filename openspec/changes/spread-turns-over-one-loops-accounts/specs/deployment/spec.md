@@ -31,7 +31,26 @@ the rows into the owner's host profile as `accounts` with each `dir`
 expanded. The converge SHALL print, for each account that holds no
 sign-in, the command that signs it in as the owner, `CLAUDE_CONFIG_DIR=<dir>
 claude /login`, or `claude /login` for the default; it SHALL decide that
-by the presence of the file name alone.
+by the presence of the file name alone. A row with `user` and no `dir`
+SHALL name that Unix user's own default sign-in, the `~/.claude` of that
+user, and its `name` SHALL default to `user`; a row holding both `user`
+and `dir` SHALL refuse the converge before any command runs, naming the
+row. A row whose `user` is the owner is the owner's default sign-in. For
+any other `user` the play SHALL create, read, copy and move nothing
+under that user's home: it SHALL write the row into the host profile
+with `user` and no `dir`, SHALL decide whether it holds a sign-in by the
+file name alone, and SHALL print `claude /login` run as that user when
+it holds none. The play SHALL add each such user to the loop group, and
+SHALL write `/etc/sudoers.d/lagrange-loop-pool` letting the owner run,
+through `sudo -n`, `lagrange-as` as those users and nothing else, and
+SHALL remove that file when no row names such a user. With such a row
+the directory that holds each of the owner's checkouts, where the loop
+also keeps its worktrees and slots, SHALL be shared with the loop group:
+every file the owner owns there in the group `lagrange_loop_group` and
+group-writable, every such directory set-group-ID, each checkout's
+`core.sharedRepository` set to `group`, and the owner's home and every
+directory between it and the shared one traversable by the group through
+an access control entry, with no other mode of the home changed.
 
 #### Scenario: one owner, two Claude accounts {#deployment/FR-264/S1}
 - **GIVEN** a declaration with the owner `dev1`, the repository rows `demo` (`watch: true`) and `fresh`, and the Claude account rows `dev1` (no `dir`) and `dev2`
@@ -42,6 +61,16 @@ by the presence of the file name alone.
 - **GIVEN** a declaration that sets `lagrange_loop_accounts` listing `dev1` and `dev2`
 - **WHEN** `mix host.converge --dry-run` runs
 - **THEN** it raises naming `lagrange_loop_owner` and `lagrange_loop_claude_accounts`, and no `ansible-playbook` command runs
+
+#### Scenario: another Unix user's default sign-in in the pool {#deployment/FR-264/S3}
+- **GIVEN** the owner `dev1`, the repository row `demo` with its checkout made, and the Claude account rows `dev1` (no `dir`) and `{user: dev2}`, where `dev2`'s `~/.claude/.credentials.json` does not exist
+- **WHEN** the loop play converges, and then converges again
+- **THEN** `dev1`'s host profile names `dev2` with `user: "dev2"` and no `dir`, no directory is made for `dev2` and nothing under `dev2`'s home changes, the converge names `claude /login` as `dev2`, `/etc/sudoers.d/lagrange-loop-pool` lets `dev1` run `lagrange-as dev2` alone, the files of `demo`'s checkout and its directory belong to the loop group and are group-writable with set-group-ID directories and `core.sharedRepository` `group`, `dev1`'s home grants the group traverse, and the second run reports no change
+
+#### Scenario: a Claude account row with both user and dir {#deployment/FR-264/S4}
+- **GIVEN** a declaration whose Claude account row `dev2` holds `user: dev2` and `dir: /srv/claude/dev2`
+- **WHEN** `mix host.converge --dry-run` runs
+- **THEN** it raises naming the row `dev2`, `user` and `dir`, and no `ansible-playbook` command runs
 
 ### Requirement: `deployment/FR-265` - the converge retires the loops of former loop accounts and keeps their data
 
@@ -66,7 +95,10 @@ it. Only then SHALL it stop the units it found enabled or active, and no
 other, reporting a change only then. When a pause fails, the wait ends
 with work still running, or the account's user manager does not answer,
 the converge SHALL fail naming the account and what still runs, having
-stopped nothing that runs. It SHALL leave the account's group
+stopped nothing that runs. An account that a Claude account row names as
+its `user` stays a pool account: the play SHALL neither disable nor stop
+its `docker.service`, the engine its turns use, and SHALL stop its loop
+and green units alone. It SHALL leave the account's group
 membership, home, clones, prepush seats, loop database and agent CLI
 sign-in as they are, and SHALL print a notice naming the account's
 `~/loops` and `~/prepush` as no longer used by the loop, its checkouts
@@ -96,6 +128,11 @@ nothing else.
 - **WHEN** the loop play converges
 - **THEN** `mix lagrange.loop pause` runs in the unit's checkout before any unit stops, the loop unit stops only after the database holds no live loop and the turn has ended, no stop names `docker.service`, and the converge succeeds
 
+#### Scenario: a retired account that stays a pool account {#deployment/FR-265/S5}
+- **GIVEN** `dev2`, listed in `lagrange_loop_retired` and named as `user` by a Claude account row, running `lagrange-loop-demo.service`, `lagrange-green.path` and `docker.service`
+- **WHEN** the loop play converges, and then converges again
+- **THEN** `lagrange-loop-demo.service` and `lagrange-green.path` are disabled and stopped, `docker.service` is neither disabled nor stopped, nothing under `dev2`'s `~/.claude` changes, `dev2` stays in the loop group, and the second run reports no change
+
 ## MODIFIED Requirements
 
 ### Requirement: `deployment/FR-247` - a loop host converges from one declaration with one command
@@ -109,10 +146,11 @@ host profile's budget keys), `lagrange_loop_repos` (rows of `name`,
 `lagrange_loop_claude_accounts` and `lagrange_loop_retired`. `mix host.converge` SHALL run the
 `loop` play, whose roles are the `loop:` list of the kernel's
 `roles.exs`: `base`, `toolchain`, `access`, `databases`, the kernel
-facilities of `confinement`, and `loop_host`. An owner naming an account
-that does not exist on the host SHALL refuse the converge before any
-task changes the host, naming the account and `mix host.person add`; the
-play SHALL create no account. The play SHALL leave
+facilities of `confinement`, and `loop_host`. An owner, or a Claude account
+row's `user`, naming an account that does not exist on the host SHALL
+refuse the converge before any task changes the host, naming every such
+account and `mix host.person add` for each; the play SHALL create no
+account. The play SHALL leave
 `kernel.apparmor_restrict_unprivileged_userns` at 1 and SHALL grant user
 namespaces to `/usr/bin/bwrap` through `confinement`'s AppArmor profile
 tasks alone, which `loop_host` includes and which write the profile file
@@ -255,7 +293,9 @@ agent CLI: present, and, once for each account of
 `lagrange_loop_claude_accounts` (once for the owner's default sign-in
 when there is none), signed in as `claude auth status --json` reports in
 `loggedIn`, run with `CLAUDE_CONFIG_DIR` set to that account's directory
-and unset for the owner's default sign-in. It SHALL run no other agent
+and unset for the owner's default sign-in, and run as that user, with
+`CLAUDE_CONFIG_DIR` unset, through its own `sudo -n lagrange-as USER`
+for a row naming a `user` other than the owner. It SHALL run no other agent
 CLI command and read no file under the owner's home but the clones and
 the host profile. It SHALL print one `ok|warn|fail ITEM DETAIL` row per
 item, the agent CLI row naming the account, each `fail` followed by
@@ -288,3 +328,8 @@ exit non-zero when any row fails.
 - **GIVEN** a stubbed remote where `dev1`'s `docker info` fails with `Cannot connect to the Docker daemon` at its rootless socket and its SSH environment holds `LAGRANGE_TEST_DATABASE_URL`, and separately one where `docker info` answers without `rootless` among its security options
 - **WHEN** `mix host.probe --loop` runs on each
 - **THEN** the first prints `fail` naming `dev1` and its user unit `docker.service`, followed by `next: mix host.converge --host NAME`, prints `warn` naming `dev1` and the variable, and exits non-zero; the second prints `fail` naming `dev1` and `rootless`
+
+#### Scenario: a pool account that is another user's sign-in {#deployment/FR-251/S6}
+- **GIVEN** a stubbed remote and the Claude account rows `dev1` (no `dir`) and `{user: dev2}`, where `claude auth status --json` prints `{"loggedIn": false}` when run as `dev2`
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** the remote received the owner's probe through `lagrange-as dev1` with no agent CLI row for `dev2`, and a second probe through `lagrange-as dev2` asking only the agent CLI with `CLAUDE_CONFIG_DIR` unset, and it prints `fail` for the agent CLI of `dev2` with `next:` naming `claude /login` as `dev2`

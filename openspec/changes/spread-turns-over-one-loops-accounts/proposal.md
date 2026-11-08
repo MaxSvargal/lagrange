@@ -6,6 +6,7 @@ The loop host runs one loop per Unix account, each with its own checkout, databa
 
 - **One loop owner per host.** `lagrange_loop_owner`, one mapping, replaces `lagrange_loop_accounts`: the Unix account that owns every product's checkout, loop, database, rootless Docker, prepush seats and green proof. It has no `repos:` (it works in every `lagrange_loop_repos` row) and no `watch:`, which moves to the product's row. **BREAKING** for every loop declaration; the converge refuses the old variable, naming the new one.
 - **A host-wide pool of Claude accounts.** New `lagrange_loop_claude_accounts` rows (`name`, optional `dir`, optional `turns`). The row named after the owner with no `dir` is the owner's default sign-in and runs with `CLAUDE_CONFIG_DIR` unset; for every other row the converge creates a configuration directory under the owner, never reads it, and writes the pool into the host profile as `accounts:`. A person signs each account in once with `CLAUDE_CONFIG_DIR=<dir> claude /login`.
+- **Another user's sign-in in the pool.** A row `{user: dev2}` with no `dir` is that Unix user's default sign-in, already signed in: its turns run as `dev2` through `sudo -n lagrange-as dev2` in the owner's checkouts, which the converge shares with the loop group (umask 0002, set-group-ID directories). Retiring `dev2` as a loop owner stops only its loop and green units and keeps its sign-in and engine.
 - **Turns spread over the pool.** Every coder and reviewer turn of every product loop on the host runs on the account with the fewest running turns among those not held and below their `turns:`. A limit refusal holds that account only; the other accounts keep running. A resumed session stays on the account that holds it. When no account is signed in, a turn ends at once with one notice instead of waiting.
 - **Several orchestrators, one loop.** The product's loop is the only dispatcher of its approved changes. People and agent sessions, local or on the server, drive it through its command surface. A lane outside the loop takes a change only by claiming it on the shared mirror (also through `mix gatehouse.lane.new --change`), and the loop starts no code or plan run for a change another holder claims. A claim whose holder is gone lapses; any claim can be dropped with `release --force`.
 - **One green prover.** The cross-account `lagrange-green.lock` is removed; one oneshot service and the `green` compare-and-swap serialize the proof. The failed-marker skip and the busy-seat retry stay; the coalescing proof loop of `coalesce-green-proofs-to-the-newest-main` is kept as it is.
@@ -14,7 +15,7 @@ The loop host runs one loop per Unix account, each with its own checkout, databa
 
 ## Non-Goals
 
-- Running a turn as another Unix account (`deployment/FR-076`): an account here is a configuration directory, not a uid.
+- Running a turn as another Unix account for a row with a `dir` (`deployment/FR-076`): such an account is a configuration directory of the owner; only a `user` row runs as another uid.
 - Deleting a former account's checkouts, prepush seats, database or login.
 - Sharing the test pass store between seats; `deployment/FR-263` does that, one store per product repository per host.
 

@@ -75,6 +75,18 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/accounts_test.exs -- "a slot a live turn takes while another turn finds the old one free is kept"
 - [x] 5.13 Name the loop owner, not each loop account, in `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/docker.yml` and `packages/lagrange_host/priv/ansible/roles/databases/tasks/loop_roles.yml`. Verify `mix test` in `packages/lagrange_host` passes. {no-behavior: task names and comments only}
 
-## 6. Gates
+## 6. Another user's default sign-in in the pool
 
-- [ ] 6.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 6.1 Restore the case of several missing accounts in `packages/lagrange_host/test/loop_host_accounts_test.exs`, red while `accounts_exist.yml` reads the owner alone; then read every Claude account row's `user` too. Oracle: `deployment/FR-247`'s refusal names the owner and the pool user, with `mix host.person add` for each.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/accounts_exist.yml -- the passwd read looped over the owner alone again; the new test failed (3 of 4) and the restored file passed 4 of 4
+  Caught-by: packages/lagrange_host/test/loop_host_accounts_test.exs -- "a missing owner and a missing pool user are both named"
+- [ ] 6.2 Write `deployment/FR-264/S4` in `packages/lagrange_host/test/host_declaration_test.exs`, red while `LagrangeHost.LoopRows` accepts a Claude account row with both `user` and `dir`; then refuse it naming the row. Oracle: the scenario's THEN; S2 stays green.
+- [ ] 6.3 Write `deployment/FR-264/S3` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the role gives a `user` row a directory under the owner; then write the row with `user`, check its sign-in by the file name under that user's home, name `claude /login` as that user, write the sudoers rule, add the user to the loop group, share each checkout's directory with the loop group and grant the home traverse by design D8. Oracle: the scenario's THEN; S1 stays green.
+- [ ] 6.4 Write `coding-loop/FR-140/S6` in `packages/lagrange_loop/test/host_profile_test.exs` and `coding-loop/FR-240/S10` in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while an account has no `user`; then accept `user` in `Lagrange.Loop.HostProfile`, run its turns through `sudo -n lagrange-as` in `Lagrange.Loop.Agent.Cli`, and record its sessions in `Lagrange.Loop.Accounts`. Oracle: each scenario's THEN; S1 to S9 stay green.
+- [ ] 6.5 Write `coding-loop/FR-240/S11` in `packages/lagrange_loop/test/service_unit_test.exs`, red while the unit sets no umask; then add `UMask=0002` to the systemd unit. Oracle: the unit holds it.
+- [ ] 6.6 Write `deployment/FR-265/S5` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the retire stops a pool user's `docker.service`; then leave it for an account a row names as `user`. Oracle: the scenario's THEN; S1 to S4 stay green.
+- [ ] 6.7 Write `deployment/FR-251/S6` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the owner's probe asks for every row's sign-in; then probe a `user` row's agent CLI as that user. Oracle: the scenario's THEN; S1 to S5 stay green.
+
+## 7. Gates
+
+- [ ] 7.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic}

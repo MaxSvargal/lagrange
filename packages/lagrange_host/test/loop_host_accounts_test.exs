@@ -31,7 +31,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
     File.chmod!(Path.join(bin, "getent"), 0o755)
   end
 
-  defp converge(dir, owner, flags \\ []) do
+  defp converge(dir, owner, flags \\ [], claude \\ []) do
     File.write!(Path.join(dir, "tasks.yml"), File.read!(@tasks))
 
     File.write!(Path.join(dir, "play.yml"), """
@@ -41,6 +41,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
       vars:
         lagrange_loop_owner: #{JSON.encode!(%{"name" => owner})}
         lagrange_loop_repos: []
+        lagrange_loop_claude_accounts: #{JSON.encode!(claude)}
       tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
@@ -85,5 +86,16 @@ defmodule LagrangeHost.LoopHostAccountsTest do
     assert status != 0
     assert out =~ "The account dev2 does not exist"
     assert out =~ "mix host.person add dev2"
+  end
+
+  test "a missing owner and a missing pool user are both named", %{tmp_dir: dir} do
+    stubs(dir, ~w(dev1))
+    claude = [%{"name" => "dev2"}, %{"user" => "dev3"}, %{"name" => "four", "user" => "dev4"}]
+    assert {out, status} = converge(dir, "dev5", [], claude)
+
+    assert status != 0
+    assert out =~ "The accounts dev5, dev3, dev4 do not exist"
+    assert out =~ "mix host.person add dev3"
+    refute out =~ "mix host.person add dev2"
   end
 end

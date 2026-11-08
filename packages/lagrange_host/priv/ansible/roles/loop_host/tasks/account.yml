@@ -1,6 +1,6 @@
 - name: What the account's passwd entry holds
   ansible.builtin.set_fact:
-    lagrange_acct_fields: "{{ (lagrange_loop_passwd.results | selectattr('item.name', 'equalto', lagrange_acct.name) | first).stdout.split(':') }}"
+    lagrange_acct_fields: "{{ (lagrange_loop_passwd.results | selectattr('item', 'equalto', lagrange_acct.name) | first).stdout.split(':') }}"
 
 - name: Where the account keeps its profile, and who owns it
   ansible.builtin.set_fact:

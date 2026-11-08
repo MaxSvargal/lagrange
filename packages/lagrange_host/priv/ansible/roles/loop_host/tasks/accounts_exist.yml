@@ -1,9 +1,7 @@
 - name: What the passwd database holds for each account a row names, read once
   ansible.builtin.command:
-    argv: [getent, passwd, "{{ item.name }}"]
-  loop: "{{ [lagrange_loop_owner] }}"
-  loop_control:
-    label: "{{ item.name }}"
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | default([]) | selectattr('user', 'defined') | map(attribute='user') | list)) | unique }}"
   register: lagrange_loop_passwd
   changed_when: false
   failed_when: false
@@ -20,5 +18,5 @@
       and converge again. The loop play creates no account.
     quiet: true
   vars:
-    lagrange_loop_missing: "{{ lagrange_loop_passwd.results | rejectattr('rc', 'equalto', 0) | map(attribute='item.name') | list }}"
+    lagrange_loop_missing: "{{ lagrange_loop_passwd.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
   tags: [always]
