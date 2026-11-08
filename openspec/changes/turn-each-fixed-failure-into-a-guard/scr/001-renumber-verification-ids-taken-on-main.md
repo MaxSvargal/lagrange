@@ -2,7 +2,7 @@
 
 Recommended: accept the renumbering below: FR-1158..1162 become FR-1167..1171 everywhere in this change; behaviour NO.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/turn-each-fixed-failure-into-a-guard/specs/verification/spec.md
 
 ## Trigger
@@ -69,5 +69,6 @@ Capabilities affected: verification
 ## Decision
 
 By: orchestrator
-Date: pending
-Rationale: pending
+Date: 2026-11-09
+Rationale: Accepted under perm 1 of ~/.claude/standing-permissions.md:
+only ids change, no behaviour. Applied in 80f853a93.
