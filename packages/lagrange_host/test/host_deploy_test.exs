@@ -37,8 +37,8 @@ defmodule LagrangeHost.HostDeployTest do
 
   describe "deployment/FR-098/S3: the default push builds without the framework origin" do
     @deploy Path.join(LagrangeHost.priv(), "bin/deploy.sh")
-    @host_half "#!/bin/sh\necho \"host half $*\"\n"
-    @ssh "#!/bin/sh\nexec sh -c \"$2\"\n"
+    @host_half "#!/bin/sh\necho \"host half $*\"\necho \"steps [$LAGRANGE_DEPLOY_STEPS]\"\n"
+    @ssh "#!/bin/sh\nexec env -u LAGRANGE_DEPLOY_STEPS sh -c \"$2\"\n"
     @sudo """
     #!/bin/sh
     [ "$1" = -n ] && shift
@@ -154,6 +154,21 @@ defmodule LagrangeHost.HostDeployTest do
 
       assert out =~ "mix host.converge --host box -- --tags browser,toolchain"
       refute out =~ "--tags runtime"
+    end
+  end
+
+  describe "deployment/FR-273: the push hands the deploy steps to the host half" do
+    @tag scenario: "deployment/FR-273/S1"
+    test "the steps reach the host half whole, quotes and newlines kept", %{tmp_dir: dir} do
+      product = Path.join(dir, "product")
+      mix_project!(product, "")
+      host_half(product)
+      commit!(product)
+      steps = "before_cutover /opt/shop/build/it's.sh\nbefore_cutover /opt/shop/build/b.sh"
+
+      {out, 0} = push(dir, product, [{"LAGRANGE_DEPLOY_STEPS", steps}])
+
+      assert out =~ "steps [#{steps}]"
     end
   end
 

@@ -443,6 +443,22 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-270: a declared guest passes the converge guard" do
+    defp guard(root), do: from(site(root)["pre_tasks"], ~w(foreign_products))
+
+    @tag scenario: "deployment/FR-270/S1"
+    test "a guest the inventory declares is counted as listed", %{tmp_dir: root} do
+      passed(root, owner(), marked: ["shop"], tasks: guard(root), args: ["--check"])
+    end
+
+    @tag scenario: "deployment/FR-270/S2"
+    test "a product the inventory does not name stops the converge", %{tmp_dir: root} do
+      vars = Map.delete(owner(), "lagrange_host_guests")
+      out = refused(root, vars, marked: ["shop"], tasks: guard(root), args: ["--check"])
+      assert out =~ "this host carries shop, which this inventory neither lists nor removes"
+    end
+  end
+
   describe "deployment/FR-228/S3" do
     @describetag scenario: "deployment/FR-228/S3"
 
@@ -1081,6 +1097,7 @@ defmodule LagrangeHost.HostCohostTest do
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
+      bin/graders.sh
       bin/host-health.sh
       bin/pg-upgrade.sh
       bin/probe-loop.sh

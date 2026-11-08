@@ -5,7 +5,9 @@
 # report how many of the running sandboxes came back. A failed probe stops and
 # disables the unit, so the platform launches sandboxes itself, and the deploy
 # line records `degraded`. A gateway that does not speak the serving release's
-# wire version is refused before anything moves (deployment/FR-222/S3).
+# wire version is refused before anything moves (deployment/FR-222/S3);
+# LAGRANGE_GATEWAY_CLIENT names another release to compare, the one a deploy is about to
+# cut over to (deployment/FR-268).
 #
 # Runs as root on the host; `mix host.gateway` runs it. LAGRANGE_PRODUCT names
 # the product.
@@ -15,7 +17,7 @@ PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 HOST_BIN="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
-SERVING="${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current"
+SERVING="${LAGRANGE_GATEWAY_CLIENT:-${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 SANDBOX_LAUNCH="${LAGRANGE_SANDBOX_LAUNCH:-/usr/local/bin/$PRODUCT-sandbox-launch}"
 RELAUNCH_WINDOW="${LAGRANGE_RELAUNCH_WINDOW:-300}"

@@ -1,8 +1,15 @@
 ## 1. Generic points in lagrange_host
 
-- [ ] 1.1 Add the `after_build` phase to `deploy.sh`'s step loop; verify `deployment/FR-274/S1` and `S2` in `deploy_steps_test.exs` with stub steps; oracle: without the phase, S1's step never runs.
-- [ ] 1.2 Read `deploy: [commands: …]` in `LagrangeHost.Playbook`, add `mix host.run`, make `mix host.gateway` call it, drop `:gateway` from `host_command/2`; verify `deployment/FR-275/S1` and `S2` and the existing `host.gateway` dry-run tests; oracle: a duplicate command name across two fixture manifests is accepted.
-- [ ] 1.3 Read `Logs.units/1` from the manifests' `lagrange_descriptor_units`; verify `deployment/FR-276/S1`; oracle: the hard-coded unit makes the second case fail.
+- [x] 1.1 Add the `after_build` phase to `deploy.sh`'s step loop; verify `deployment/FR-274/S1` and `S2` in `deploy_steps_test.exs` with stub steps; oracle: without the phase, S1's step never runs.
+  Fault-injection: removed the `run_steps after_build` call from `deploy.sh`.
+  Caught-by: `deploy_steps_test.exs` FR-274/S1 (the after line missing) and S2 (exit 0, activate ran).
+- [x] 1.2 Read `deploy: [commands: …]` in `LagrangeHost.Playbook`, add `mix host.run`, make `mix host.gateway` call it, drop `:gateway` from `host_command/2`; verify `deployment/FR-275/S1` and `S2` and the existing `host.gateway` dry-run tests; oracle: a duplicate command name across two fixture manifests is accepted.
+  Fault-injection: dropped the duplicate-name check in `Playbook.steps/1`.
+  Caught-by: `host_run_test.exs` "a command two manifests declare is refused" (no ArgumentError).
+  Note: the `host_command(:gateway)` test and the `host.gateway` line of `host_without_scripts_test.exs` went with the clause; `host_run_test.exs` covers the alias.
+- [x] 1.3 Read `Logs.units/1` from the manifests' `lagrange_descriptor_units`; verify `deployment/FR-276/S1`; oracle: the hard-coded unit makes the second case fail.
+  Fault-injection: put `ex-sandbox-gateway.service` back as a fixed entry in `Logs.units/2`.
+  Caught-by: `host_run_test.exs` FR-276/S1, both cases.
 
 ## 2. The gateway moves to lagrange_hosting
 

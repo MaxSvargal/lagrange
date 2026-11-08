@@ -180,16 +180,4 @@ defmodule LagrangeHost.HostGatewayTest do
     assert out =~ "current names 0.9.0-000000000000, not #{@locked}; nothing is restarted"
     refute "restart #{@unit}" in calls(ctx)
   end
-
-  test "the task runs the script under the build's framework checkout as the product" do
-    config = %{release: "product"}
-
-    assert LagrangeHost.host_command(config, :gateway) == [
-             "sudo",
-             "-n",
-             "env",
-             "LAGRANGE_PRODUCT=product",
-             "/opt/product/build/deps/lagrange/packages/lagrange_host/priv/bin/gateway-switch.sh"
-           ]
-  end
 end

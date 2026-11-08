@@ -132,19 +132,12 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status | :gateway | :capabilities | :health) :: [String.t()]
+  @spec host_command(config(), :status | :capabilities | :health) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
 
-  def host_command(config, action) when action in [:gateway, :capabilities, :health] do
+  def host_command(config, action) when action in [:capabilities, :health] do
     script =
-      Map.fetch!(
-        %{
-          gateway: "gateway-switch.sh",
-          capabilities: "probe-capabilities.sh",
-          health: "host-health.sh"
-        },
-        action
-      )
+      Map.fetch!(%{capabilities: "probe-capabilities.sh", health: "host-health.sh"}, action)
 
     [
       "sudo",
@@ -163,14 +156,23 @@ defmodule LagrangeHost do
 
     if File.regular?(Path.join(root, @own_deploy)),
       do: ["sudo", "-n", build <> @own_deploy, flag],
-      else: [
-        "sudo",
-        "-n",
-        "env",
-        "LAGRANGE_PRODUCT=#{config.release}",
-        build <> @lagrange_deploy,
-        flag
-      ]
+      else:
+        [
+          "sudo",
+          "-n",
+          "env",
+          "LAGRANGE_PRODUCT=#{config.release}"
+          | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
+        ] ++ [build <> @lagrange_deploy, flag]
+  end
+
+  @doc false
+  @spec steps_env(config(), Path.t()) :: [{String.t(), String.t()}]
+  def steps_env(config, root) do
+    case LagrangeHost.Playbook.steps(config, root) do
+      [] -> []
+      steps -> [{"LAGRANGE_DEPLOY_STEPS", Enum.join(steps, "\n")}]
+    end
   end
 
   @doc "The package's roles directory."

@@ -10,3 +10,6 @@ lagrange_pgb_upstream_host: 127.0.0.1
 lagrange_pgb_ini: /etc/pgbouncer/pgbouncer.ini
 lagrange_pgb_userlist: /etc/pgbouncer/userlist.txt
 lagrange_pgb_tmpfiles: /etc/tmpfiles.d/{{ lagrange_product }}-db.conf
+
+lagrange_sandbox_ceiling: 64
+lagrange_pgb_sandbox_pool_size: 2

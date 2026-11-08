@@ -67,7 +67,7 @@ The test enumerates the scripts `host_command/2,3` and the mix tasks run directl
 
 ### D5. The tenant budget preflight
 
-`roles/databases/tasks/preflight.yml` gets one assertion:
+`lagrange_hosting`'s `sandbox_databases/tasks/preflight.yml` gets one assertion. The `databases` preflight already includes it through `lagrange_role_parts.databases`, so `lagrange_host` names no sandbox:
 
 `lagrange_sandbox_ceiling * lagrange_pgb_sandbox_pool_size + lagrange_tenant_reserved_connections <= lagrange_tenant_max_connections`
 
@@ -80,9 +80,7 @@ Alternative: one global server cap in pgbouncer. Rejected, because pgbouncer has
 
 ### D6. The health check's client node takes its own port
 
-The `rpc` client inherits the release's `ERL_DIST_PORT` or `inet_dist_listen_min/max` from `env.sh`. Task 6.1 confirms which. `host-health.sh` then unsets or overrides it for the client, so the client binds an ephemeral port.
-
-If 6.1 finds a different cause, the requirement still holds and only the fix changes.
+The `rpc` client inherits `inet_dist_listen_min/max` through `ERL_FLAGS` in the slot environment `host-health.sh` sources. Before `keep-the-slot-node-flags-out-of-rpc` (e32b6a199), `slot.env.j2` pinned the slot node's port there. The platform role rewrites the slot environment only under the `units` tag, and Axonn's deploy converge runs its `push_tags` alone, so a host converged before that commit keeps the pin. Task 6.1 reproduced it with a real release started on a slot environment carrying the old `ERL_FLAGS` line: `bin/<product> rpc` with the same environment answers `Protocol 'inet_tcp': register/listen error: eaddrinuse`, the staging message. A later `-kernel` flag does not override an earlier one (the first wins), so `host-health.sh` unsets `ERL_FLAGS` and `ERL_ZFLAGS`, the slot node's flags, before it runs the client, and the client binds an ephemeral port.
 
 ### Reuse record
 

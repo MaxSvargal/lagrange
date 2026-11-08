@@ -76,5 +76,6 @@ fi
 # shellcheck disable=SC1090
 . "$SLOT_ENV/slot-$slot.env"
 set +a
+unset ERL_FLAGS ERL_ZFLAGS
 
 exec "$AS" -n -e "$serve" "$DEPLOYED/slot-$slot/bin/$PRODUCT" rpc "$ask"

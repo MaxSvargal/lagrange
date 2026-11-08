@@ -5,6 +5,7 @@
     {"sandbox_prewarm", ~w(runtime sandbox_prewarm)},
     {"builder_platform", ~w(platform builder_platform)}
   ],
+  deploy: [before_cutover: ["priv/bin/gateway-upgrade.sh"]],
   parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},
   vars: %{
     "lagrange_pgb_socket_dir" => "/run/{{ lagrange_product }}-db",

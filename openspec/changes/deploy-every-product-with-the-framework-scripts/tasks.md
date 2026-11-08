@@ -22,19 +22,32 @@
 
 ## 4. Deploy steps
 
-- [ ] 4.1 Read `deploy: [before_cutover: …]` from the roles manifests in `LagrangeHost.Playbook`'s order and pass them as `LAGRANGE_DEPLOY_STEPS` from `mix host.deploy` and `mix host.rollback`; verify with a dry-run report test; oracle: an extension's step missing from the dry-run line.
-- [ ] 4.2 Run the steps in `deploy.sh --host` before the activate and in `--rollback` before the switch, and let `deploy-lock.sh` honour `LAGRANGE_DEPLOY_HELD`; verify `deployment/FR-273/S1`–`S3` with stub release and step scripts; oracle: S2's activate stub runs without the step loop.
-- [ ] 4.3 Add `lagrange_hosting/priv/bin/gateway-upgrade.sh` and declare it in hosting's `roles.exs`; remove the gateway block from `deploy.sh`; verify `deployment/FR-268/S1` and `S2` with stub release and gateway directories; oracle: without the step, S1 stops at the cutover's wire refusal.
+- [x] 4.1 Read `deploy: [before_cutover: …]` from the roles manifests in `LagrangeHost.Playbook`'s order and pass them as `LAGRANGE_DEPLOY_STEPS` from `mix host.deploy` and `mix host.rollback`; verify with a dry-run report test; oracle: an extension's step missing from the dry-run line.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host.ex -- `steps_env/2` returns no `LAGRANGE_DEPLOY_STEPS`
+  Caught-by: packages/lagrange_host/test/host_deploy_steps_test.exs -- host.deploy and host.rollback pass the steps to the host
+- [x] 4.2 Run the steps in `deploy.sh --host` before the activate and in `--rollback` before the switch, and let `deploy-lock.sh` honour `LAGRANGE_DEPLOY_HELD`; verify `deployment/FR-273/S1`–`S3` with stub release and step scripts; oracle: S2's activate stub runs without the step loop.
+  Fault-injection: packages/lagrange_host/priv/bin/deploy.sh -- both `run_steps before_cutover` calls removed; deploy-lock.sh at HEAD without the `LAGRANGE_DEPLOY_HELD` branch
+  Caught-by: packages/lagrange_host/test/deploy_steps_test.exs -- a failing step stops the deploy before the activate (5 of 6 failed); a step takes the lock the deploy holds (2 of 6 failed)
+- [x] 4.3 Add `lagrange_hosting/priv/bin/gateway-upgrade.sh` and declare it in hosting's `roles.exs`; remove the gateway block from `deploy.sh`; verify `deployment/FR-268/S1` and `S2` with stub release and gateway directories; oracle: without the step, S1 stops at the cutover's wire refusal.
+  Fault-injection: packages/lagrange_hosting/priv/bin/gateway-upgrade.sh -- the gateway-switch.sh call removed; then the closing `systemctl is-active` check removed
+  Caught-by: packages/lagrange_host/test/deploy_gateway_upgrade_test.exs -- a release the running gateway cannot speak switches the gateway first; a gateway whose probe fails stops the cutover
 
 ## 5. Converge guards
 
-- [ ] 5.1 Cover the guest guard; verify `deployment/FR-270/S1` and `S2` through the platform role's check-mode fixture; oracle: reverting dea092e90 fails S1.
-- [ ] 5.2 Add `lagrange_sandbox_ceiling` and `lagrange_pgb_sandbox_pool_size` (pgbouncer `pool_size=` per sandbox database) and the budget assertion; verify `deployment/FR-271/S1` and `S2`; oracle: without the assertion, S1 passes.
+- [x] 5.1 Cover the guest guard; verify `deployment/FR-270/S1` and `S2` through the platform role's check-mode fixture; oracle: reverting dea092e90 fails S1.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/marked_products.yml -- reverted to dea092e90^
+  Caught-by: packages/lagrange_host/test/host_cohost_test.exs -- a guest the inventory declares is counted as listed
+- [x] 5.2 Add `lagrange_sandbox_ceiling` and `lagrange_pgb_sandbox_pool_size` (pgbouncer `pool_size=` per sandbox database) and the budget assertion; verify `deployment/FR-271/S1` and `S2`; oracle: without the assertion, S1 passes.
+  Fault-injection: packages/lagrange_hosting/priv/ansible/roles/sandbox_databases/tasks/preflight.yml -- the sandbox ceiling assertion absent (before it was added)
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/tenant_connection_budget_test.exs -- a pool the sandbox ceiling can overrun stops the converge, naming what fits
 
 ## 6. Health check
 
-- [ ] 6.1 Reproduce `eaddrinuse` with `bin/<product> rpc` against a release started with the serving env, and record the cause in this design's D6.
-- [ ] 6.2 Give the health client its own port in `priv/bin/host-health.sh`; verify `deployment/FR-272/S1` in the reproduction from 6.1; oracle: without the override, the reproduction answers `eaddrinuse`.
+- [x] 6.1 Reproduce `eaddrinuse` with `bin/<product> rpc` against a release started with the serving env, and record the cause in this design's D6.
+  Evidence: packages/lagrange_host/test/slot_rpc_test.exs -- a release started with the pre-e32b6a199 slot `ERL_FLAGS` pin; `host-health.sh alerts` answered `Protocol 'inet_tcp': register/listen error: eaddrinuse`, exit 1. Cause recorded in D6.
+- [x] 6.2 Give the health client its own port in `priv/bin/host-health.sh`; verify `deployment/FR-272/S1` in the reproduction from 6.1; oracle: without the override, the reproduction answers `eaddrinuse`.
+  Fault-injection: packages/lagrange_host/priv/bin/host-health.sh -- the `unset ERL_FLAGS ERL_ZFLAGS` line absent (before it was added)
+  Caught-by: packages/lagrange_host/test/slot_rpc_test.exs -- the cutover's health check answers beside a slot whose environment pins the node's port
 
 ## 7. Gates
 
