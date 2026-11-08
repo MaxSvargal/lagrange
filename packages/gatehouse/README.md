@@ -60,6 +60,7 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.flake.rate` | prints the flaky tests from flake events and run counts |
 | `mix gatehouse.mutate` | mutates the clauses a diff touches |
 | `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |
+| `mix gatehouse.push` | pushes HEAD, and when the remote branch moved, rebases onto it and pushes again, at most three times |
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |
 | `mix gatehouse.complexity` | reports each package measure above its `complexity.ceiling` row |
 | `mix gatehouse.deprecations` | reports each deprecation past its removal date or with none; `--fail-after DAYS` fails on one later than that |
