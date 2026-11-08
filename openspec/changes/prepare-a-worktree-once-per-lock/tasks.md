@@ -31,3 +31,13 @@
 ## 4. Hand-back builds
 
 - [ ] 4.1 Prepare the hand-back's trial worktree once per lock. `mix gatehouse.handback` (`testing/FR-1034`) clones the lane's `_build` into a new temporary checkout per run, and the whole umbrella recompiled there, `muontrap` included (`CC muontrap.o`): on 2026-11-06 one hand-back of `lane/lane-handback` filled the disk while compiling `lagrange_host`. Write a test first that a second hand-back on an unchanged lock compiles no dependency, red on `main`; then give the trial merge a worktree prepared by `Ops.Lanes.prepare/2` at a fixed path per lane, so its build manifests stay valid between runs. Verify it, and record one hand-back's wall time and added disk as `MEASURED`.
+
+## 5. One command for a lane worktree
+
+- [x] 5.1 Write `testing/FR-1109/S1`..`S3` first in `packages/gatehouse_openspec/test/lane_new_test.exs` (temp git repos, a `mix` stub on `PATH`), red on `main` where no command exists. Then add `Gatehouse.OpenSpec.LaneNew` and `mix gatehouse.lane.new`, which run `session-start.sh` on the new worktree in place of a second copy of the prepare steps. Verify S1..S3. Oracle: a command that creates the worktree but never clones `deps/` and `_build/` still passes a stub-only check of the log, so S1 reads the cloned marker files.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- cloned neither `deps/` nor `_build/`
+  Caught-by: packages/gatehouse_openspec/test/lane_new_test.exs -- "a lane worktree is created, cloned from the checkout and prepared"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- dropped the existing-directory refusal
+  Caught-by: packages/gatehouse_openspec/test/lane_new_test.exs -- "an existing branch or directory is refused and nothing is created"
+- [x] 5.2 Point `docs/agents/testing-runs.md` at the command in place of any hand recipe.
+  {no-behavior: a docs paragraph; no logic}
