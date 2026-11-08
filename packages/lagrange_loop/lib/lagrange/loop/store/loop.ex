@@ -52,7 +52,12 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:changes, {:array, :string}, allow_nil?: false, public?: true)
     attribute(:base, :string, public?: true)
     attribute(:worktree, :string, public?: true)
-    attribute(:outcome, :atom, public?: true)
+
+    attribute(:outcome, :atom,
+      public?: true,
+      constraints: [one_of: [:converged, :waiting, :stalled, :refused, :failed]]
+    )
+
     attribute(:kind, :string, allow_nil?: false, default: "code", public?: true)
     attribute(:commit, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)

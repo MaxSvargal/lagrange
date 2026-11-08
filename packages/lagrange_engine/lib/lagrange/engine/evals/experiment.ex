@@ -127,7 +127,12 @@ defmodule Lagrange.Engine.Evals.Experiment do
       constraints(one_of: [:operator, :guardrail])
     end
 
-    attribute(:stop_code, :atom, allow_nil?: true, public?: true)
+    attribute :stop_code, :atom do
+      allow_nil?(true)
+      public?(true)
+      constraints(one_of: [:sample_ratio, :wall_rate, :failure_rate, :cost_ratio])
+    end
+
     attribute(:stop_facts, :map, allow_nil?: true, public?: true)
 
     attribute :author_id, :uuid do

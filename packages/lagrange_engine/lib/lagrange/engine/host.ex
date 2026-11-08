@@ -86,7 +86,23 @@ defmodule Lagrange.Engine.HostConsumption do
     attribute(:tenant_ref, :string, public?: true)
     attribute(:run_ref, :string, public?: true)
     attribute(:model_ref, :string, public?: true)
-    attribute(:unit, :atom, public?: true)
+
+    attribute(:unit, :atom,
+      public?: true,
+      constraints: [
+        one_of: [
+          :input_tokens,
+          :output_tokens,
+          :cached_input_tokens,
+          :cache_creation_tokens,
+          :reasoning_tokens,
+          :image_output_tokens,
+          :requests,
+          :embedding_tokens
+        ]
+      ]
+    )
+
     attribute(:quantity, :decimal, public?: true)
     attribute(:amount, :decimal, public?: true)
     attribute(:occurred_at, :utc_datetime_usec, public?: true)

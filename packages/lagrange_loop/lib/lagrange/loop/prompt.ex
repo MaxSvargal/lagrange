@@ -15,7 +15,9 @@ defmodule Lagrange.Loop.Prompt do
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
   checkout you were started in. When the task is done, or when you are told to reach a stable \
   point, end your turn with the closing note the output schema asks for: what you did, what is \
-  fragile, and what comes next.\
+  fragile, and what comes next. When the task cannot be done in this checkout, because another \
+  change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
+  blocker and change nothing.\
   """
 
   @note_schema %{
@@ -28,7 +30,8 @@ defmodule Lagrange.Loop.Prompt do
       "not_done" => %{"type" => "string"},
       "learned" => %{"type" => "string"},
       "stable_files" => %{"type" => "array", "items" => %{"type" => "string"}},
-      "rest_tokens" => %{"type" => "integer"}
+      "rest_tokens" => %{"type" => "integer"},
+      "blocked" => %{"type" => "string"}
     },
     "required" => ["done", "fragile", "next"]
   }

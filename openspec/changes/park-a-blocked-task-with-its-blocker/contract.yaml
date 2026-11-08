@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-234/S1
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-234/S2
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-234/S3
+    test: test/lagrange/loop/soft_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-234/S4
+    test: test/lagrange/loop/store_read_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-234/S5
+    test: test/lagrange/engine/atom_attributes_closed_test.exs
+    app: lagrange_engine

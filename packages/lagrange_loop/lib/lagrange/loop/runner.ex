@@ -1083,7 +1083,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp overflowed(st, run, task, a, kind, note, check) do
     {:ok, ref} = keep(st, run, task)
-    stable = stable(st, task, note, ref)
+    blocked = blocked(note)
+    stable = if blocked, do: nil, else: stable(st, task, note, ref)
     rest = note && note["rest_tokens"]
     handoff = div(byte_size(a.ctx.handoff), 4)
     room = round(st.config[:soft_share] * st.config[:session_tokens]) - handoff
@@ -1091,6 +1092,9 @@ defmodule Lagrange.Loop.Runner do
 
     {outcome, reason} =
       cond do
+        blocked ->
+          {"blocked", blocked}
+
         is_integer(rest) and rest <= room and kept_ok ->
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
@@ -1124,6 +1128,9 @@ defmodule Lagrange.Loop.Runner do
       if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
 
     case outcome do
+      "blocked" ->
+        park_kept(st, run, task, "blocked: task #{task.id}: #{blocked}", ref)
+
       "continue" ->
         :ok = Worktree.restore(st.worktree, ref)
         entry = st.session.model
@@ -1186,10 +1193,21 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
+  defp blocked(%{"blocked" => text}) when is_binary(text) do
+    case String.trim(text) do
+      "" -> nil
+      text -> text
+    end
+  end
+
+  defp blocked(_note), do: nil
+
   defp stable(_st, _task, nil, _ref), do: nil
 
   defp stable(st, task, note, ref) do
-    case note["stable_files"] do
+    progress = "openspec/changes/#{task.change}/tasks.md"
+
+    case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
       [_ | _] = files ->
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
              %{passed: true} <- run_check(st, task) do
@@ -1225,9 +1243,11 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp add_subtask(worktree, task, id, files) do
+    task_id = task.id
     path = Tasks.file(worktree, task.change)
     lines = path |> File.read!() |> String.split("\n")
-    {before, after_} = Enum.split(lines, task.line)
+    at = Enum.find_index(lines, &match?(%{id: ^task_id}, Gatehouse.OpenSpec.Tasks.line(&1)))
+    {before, after_} = Enum.split(lines, (at || task.line - 1) + 1)
     {continued, rest} = Enum.split_while(after_, &String.match?(&1, ~r/^\s+\S/))
     line = "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
     File.write!(path, Enum.join(before ++ continued ++ [line] ++ rest, "\n"))
