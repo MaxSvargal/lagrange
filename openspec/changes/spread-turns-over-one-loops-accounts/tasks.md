@@ -93,7 +93,9 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/service_unit.ex -- the UMask=0002 line removed; 3/4
   Caught-by: packages/lagrange_loop/test/service_unit_test.exs -- "on a systemd host, the unit writes group-writable files"
 - [ ] 6.6 Write `deployment/FR-265/S5` in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, red while the retire stops a pool user's `docker.service`; then leave it for an account a row names as `user`. Oracle: the scenario's THEN; S1 to S4 stay green.
-- [ ] 6.7 Write `deployment/FR-251/S6` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the owner's probe asks for every row's sign-in; then probe a `user` row's agent CLI as that user. Oracle: the scenario's THEN; S1 to S5 stay green.
+- [x] 6.7 Write `deployment/FR-251/S6` in `packages/lagrange_host/test/host_probe_loop_test.exs`, red while the owner's probe asks for every row's sign-in; then probe a `user` row's agent CLI as that user. Oracle: the scenario's THEN; S1 to S5 stay green.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_probe.ex -- the probe as each pool user dropped; 15/16
+  Caught-by: packages/lagrange_host/test/host_probe_loop_test.exs -- "a pool account that is the sign-in of another user is asked as that user alone"
 
 ## 7. Gates
 

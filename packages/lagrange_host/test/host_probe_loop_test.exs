@@ -1,4 +1,4 @@
-# protects: `mix host.probe --loop` reads, as the loop owner and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails (deployment/FR-251/S1 to S5, SCR-003 S6, deployment/FR-255/S4)
+# protects: `mix host.probe --loop` reads, as the loop owner and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails, asking a pool account that is another user's sign-in as that user (deployment/FR-251/S1 to S6, SCR-003 S6, deployment/FR-255/S4)
 defmodule LagrangeHost.HostProbeLoopTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -323,6 +323,45 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       assert out =~ ~r/^fail dev1:docker .*rootless/m, out
       assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-251/S6" do
+    @describetag scenario: "deployment/FR-251/S6"
+
+    test "a pool account that is the sign-in of another user is asked as that user alone",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+      File.write!(loop, String.replace(File.read!(loop), "  - {name: dev2}", "  - {user: dev2}"))
+
+      bin = Path.join(dir, "bin/dev2")
+      File.mkdir_p!(bin)
+      File.mkdir_p!(Path.join(dir, "homes/dev2"))
+
+      File.write!(Path.join(bin, "claude"), ~S"""
+      #!/bin/sh
+      echo "dev2 claude $* dir=${CLAUDE_CONFIG_DIR-unset}" >> "$STUB_LOG"
+      echo '{"loggedIn": false}'
+      """)
+
+      File.chmod!(Path.join(bin, "claude"), 0o755)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:agent-cli:dev1 /m, out
+      refute out =~ "dev1:agent-cli:dev2", out
+      assert out =~ ~r/^fail dev2:agent-cli:dev2 /m, out
+      assert out =~ "next: sudo -u dev2 -i claude /login", out
+      assert {:error, _} = result
+
+      assert Enum.filter(calls(dir), &(&1 =~ ~r/^dev[12] claude /)) == [
+               "dev1 claude auth status --json",
+               "dev2 claude auth status --json dir=unset"
+             ]
+
+      assert Enum.filter(calls(dir), &String.starts_with?(&1, "dev2 ")) ==
+               ["dev2 claude auth status --json dir=unset"]
     end
   end
 

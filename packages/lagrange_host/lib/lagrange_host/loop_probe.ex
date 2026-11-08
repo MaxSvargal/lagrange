@@ -9,6 +9,8 @@ defmodule LagrangeHost.LoopProbe do
   comes from the declaration: the `[tools]` pins of the repository's `mise.toml`, the floor of
   `fs.inotify.max_user_watches` the `confinement` role sets (the inventory's
   `lagrange_sysctls` over the role's default), the mirrors, the repositories and the Claude accounts.
+  A Claude account row naming another Unix `user` is that user's default sign-in, which the
+  owner cannot read, so a second run of the script as that user asks its agent CLI alone.
   """
   @moduledoc tier: :internal
 
@@ -31,8 +33,8 @@ defmodule LagrangeHost.LoopProbe do
   }
 
   @doc """
-  The items for the loop owner, one `OWNER:ITEM` row each. `opts` take `:host`; `deps` go
-  to `LagrangeHost.Remote.read/5`.
+  The items for the loop owner, one `OWNER:ITEM` row each, then one `USER:agent-cli:USER`
+  row per pool user. `opts` take `:host`; `deps` go to `LagrangeHost.Remote.read/5`.
   """
   @spec items(LagrangeHost.config(), Path.t(), keyword(), keyword()) :: [Report.item()]
   def items(config, root, opts, deps) do
@@ -40,7 +42,13 @@ defmodule LagrangeHost.LoopProbe do
 
     with {:ok, rows} <- Inventory.loop_rows(config, root),
          {:ok, pins} <- LoopPins.read(root) do
-      probe(config, root, opts[:host], host, rows.owner, specs(config, root, rows, pins), deps)
+      specs = specs(config, root, rows, pins)
+      owner = rows.owner["name"]
+      users = for %{"user" => user} <- rows.claude, user != owner, uniq: true, do: user
+      read = &probe(config, root, opts[:host], host, &1, &2, specs, deps)
+
+      read.(owner, account_specs(owner, specs)) ++
+        Enum.flat_map(users, &read.(&1, ["agent|#{&1}|"]))
     else
       {:error, message} -> Mix.raise("host.probe: #{message}")
     end
@@ -88,9 +96,7 @@ defmodule LagrangeHost.LoopProbe do
   defp needle(pin, :before_otp), do: pin |> String.split("-otp") |> hd()
   defp needle(pin, :whole), do: pin
 
-  defp account_specs(account, specs) do
-    name = account["name"]
-
+  defp account_specs(name, specs) do
     repos =
       for {repo, row} <- Enum.sort(specs.repos) do
         mirror = Path.join(specs.mirrors, repo <> ".git")
@@ -114,7 +120,9 @@ defmodule LagrangeHost.LoopProbe do
         "exe|socat",
         "archive|phx_new",
         "test-server"
-      ] ++ agents(name, specs.claude) ++ List.flatten(repos)
+      ] ++
+      agents(name, Enum.filter(specs.claude, &(&1["user"] in [nil, name]))) ++
+      List.flatten(repos)
   end
 
   # One `agent` spec per Claude account: its directory, empty for the owner's default sign-in.
@@ -125,18 +133,17 @@ defmodule LagrangeHost.LoopProbe do
       dir =
         cond do
           row["dir"] -> row["dir"]
-          row["name"] == owner -> ""
+          (row["user"] || row["name"]) == owner -> ""
           true -> "~/.config/lagrange/claude/#{row["name"]}"
         end
 
-      "agent|#{row["name"]}|#{dir}"
+      "agent|#{row["name"] || row["user"]}|#{dir}"
     end
   end
 
   @lagrange_as "/usr/local/bin/lagrange-as"
 
-  defp probe(config, root, host_name, host, account, specs, deps) do
-    name = account["name"]
+  defp probe(config, root, host_name, host, name, checks, specs, deps) do
     script = File.read!(@script)
 
     argv =
@@ -152,8 +159,7 @@ defmodule LagrangeHost.LoopProbe do
         name,
         specs.floor,
         specs.port
-      ] ++
-        account_specs(account, specs)
+      ] ++ checks
 
     case Remote.read(config, root, host_name, argv, Keyword.put(deps, :into, "")) do
       {:ok, output, status} -> rows(output, status, name, host.name)
