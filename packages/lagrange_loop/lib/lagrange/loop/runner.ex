@@ -228,12 +228,13 @@ defmodule Lagrange.Loop.Runner do
       "mode" => Atom.to_string(mode)
     })
 
-    tasks =
+    {tasks, skipped} =
       if mode == :plan,
-        do: [PlanRun.task(worktree, first)],
-        else: Enum.flat_map(changes, &Tasks.open(worktree, &1))
+        do: {[PlanRun.task(worktree, first)], []},
+        else: pick(worktree, changes)
 
-    {st, done} = run_tasks(st, tasks, [])
+    {st, done} = skip(st, skipped)
+    {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
     clean(st)
     outcomes = Enum.map(done, &elem(&1, 1))
@@ -274,6 +275,19 @@ defmodule Lagrange.Loop.Runner do
 
     run = String.slice(loop.id, 0, 8)
     Map.new(changes, &{&1, Worktree.branch(&1, run)})
+  end
+
+  defp pick(worktree, changes) do
+    picks = Enum.map(changes, &Tasks.pick(worktree, &1))
+    {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
+  end
+
+  defp skip(st, skipped) do
+    for {task, reason} <- skipped,
+        do: record(st, nil, task.change, "skipped", %{"task" => task.id, "reason" => reason})
+
+    changes = skipped |> Enum.map(fn {task, _} -> task.change end) |> Enum.uniq()
+    {%{st | held: Enum.into(changes, st.held)}, Enum.map(changes, &{&1, :waiting})}
   end
 
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
