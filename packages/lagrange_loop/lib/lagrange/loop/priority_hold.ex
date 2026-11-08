@@ -53,9 +53,14 @@ defmodule Lagrange.Loop.PriorityHold do
     |> Ash.Query.for_read(:active)
     |> Ash.Query.filter(is_nil(repo_root) or repo_root == ^root)
     |> Ash.read!()
-    |> Enum.map(
-      &"  #{&1.target}: set by #{&1.by}: #{&1.reason}; lift with mix lagrange.loop #{&1.lifts}"
-    )
+    |> Enum.map(fn hold ->
+      lift =
+        if String.starts_with?(hold.lifts, "itself"),
+          do: "lifts ",
+          else: "lift with mix lagrange.loop "
+
+      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}"
+    end)
   end
 
   defp active(root) do

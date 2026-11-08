@@ -31,6 +31,7 @@ defmodule Lagrange.Loop.Runner do
     HostProfile,
     Inbox,
     Land,
+    LimitHold,
     PlanRun,
     Preflight,
     Progress,
@@ -373,7 +374,8 @@ defmodule Lagrange.Loop.Runner do
           config: st.config,
           radius: st.radius[change],
           agent: st.agent,
-          agent_opts: st.agent_opts
+          agent_opts: st.agent_opts,
+          limit_notify: limit_notify(st, change)
         },
         Map.new(st.review)
       )
@@ -827,15 +829,51 @@ defmodule Lagrange.Loop.Runner do
 
     lanes = st.config[:lanes]
 
-    TurnSlots.hold(
-      HostProfile.turns_dir(st.profile),
-      lanes,
-      fn -> st.agent.turn(request, st.agent_opts) end,
+    LimitHold.guard(
       fn ->
-        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
-        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
-      end
+        TurnSlots.hold(
+          HostProfile.turns_dir(st.profile),
+          lanes,
+          fn -> st.agent.turn(request, st.agent_opts) end,
+          fn ->
+            source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+            record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
+          end
+        )
+      end,
+      st.config[:limit_wait],
+      limit_notify(st, st.change)
     )
+  end
+
+  defp limit_notify(st, change) do
+    fn
+      {:waiting, at} ->
+        record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
+
+      {:held, kind, until, _text} ->
+        at = DateTime.to_iso8601(until)
+        account = LimitHold.account()
+        reason = "#{kind} refused on #{account}; coder turns resume at #{at}"
+        record(st, nil, change, "limit_hold", %{"kind" => Atom.to_string(kind), "until" => at})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: reason,
+          key: "limit:#{account}:#{at}"
+        })
+
+      {:fault, text} ->
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: "usage limit refusal repeated past its reset: #{text}",
+          key: "limit-fault:#{change}:#{System.unique_integer([:positive])}"
+        })
+    end
   end
 
   defp record_turn(st, run, task, a, turn, figures) do
