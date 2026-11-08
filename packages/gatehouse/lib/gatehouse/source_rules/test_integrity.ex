@@ -3,8 +3,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   A diff that weakens its tests (`verification/FR-1002`). Against the base
   ref (`Gatehouse.Base`), a test file that loses more lines matching the
   assertion pattern than it gains is a finding naming both counts, and so
-  is an existing test file changed while no file under a `lib/` directory
-  changes. A new test file is never a rewrite. An agent's finding blocks;
+  is an existing test file changed while no implementation file changes,
+  meaning a file under a `lib/` directory or under a `priv/` directory
+  outside its `test*` and `fixtures` entries. A new test file is never a rewrite. An agent's finding blocks;
   anyone else's is reported (`Gatehouse.Actor`).
 
   A line counts once however many assertions it holds, and an assertion
@@ -94,7 +95,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   end
 
   defp rewritten(tests, changes) do
-    if Enum.any?(changes, fn {_kind, path} -> lib?(path) end) do
+    if Enum.any?(changes, fn {_kind, path} -> implementation?(path) end) do
       []
     else
       for {kind, path} <- tests,
@@ -103,13 +104,24 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
             file: path,
             line: nil,
             message:
-              "an existing test changed while no file under lib/ did; " <>
+              "an existing test changed while no file under lib/ or priv/ did; " <>
                 "change the code it covers with it, or have a person commit it"
           }
     end
   end
 
-  defp lib?(path), do: "lib" in (path |> Path.split() |> Enum.drop(-1))
+  defp implementation?(path) do
+    dirs = path |> Path.split() |> Enum.drop(-1)
+    name = Path.basename(path)
+
+    "lib" in dirs or
+      case Enum.drop_while(dirs, &(&1 != "priv")) do
+        [] -> false
+        [_priv | rest] -> not Enum.any?([name | rest], &support?/1)
+      end
+  end
+
+  defp support?(entry), do: String.starts_with?(entry, "test") or entry in ["fixture", "fixtures"]
 
   defp counts(root, base, tests, pattern) do
     {new, tracked} = Enum.split_with(tests, fn {kind, _} -> kind == :added end)
