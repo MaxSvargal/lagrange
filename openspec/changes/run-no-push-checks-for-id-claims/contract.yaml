@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1112/S1
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1112/S2
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1112/S3
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1112/S4
+    test: test/pre_push_claim_refs_test.exs
+    app: ops

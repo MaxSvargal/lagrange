@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Every push runs `mix openspec.check`, a push to `main` then `mix precommit`; `prepush` runs on the loop host after the push lands: docs/agents/gates.md. Bypass: --no-verify.
+# A branch or tag push runs `mix openspec.check`, a push to `main` then `mix precommit`; `prepush` runs on the loop host after the push lands: docs/agents/gates.md. Bypass: --no-verify.
 set -e
 
 # `--show-toplevel` is right for a worktree push too, where `--git-dir` points elsewhere.
@@ -7,7 +7,11 @@ cd "$(git rev-parse --show-toplevel)"
 
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 trunk=""
+tree=""
 while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/* | refs/tags/*) tree=1 ;;
+  esac
   case "$remote_ref" in
     refs/heads/main | refs/heads/master)
       # An all-zero sha deletes the branch and pushes no commit.
@@ -15,6 +19,9 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
       ;;
   esac
 done
+
+# A claim ref (`refs/ids/*`, `refs/claims/*`) carries a blob, no tree to check.
+[ -n "$tree" ] || exit 0
 
 # ⚠️ Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
