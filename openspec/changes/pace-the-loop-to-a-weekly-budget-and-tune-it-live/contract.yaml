@@ -19,6 +19,9 @@ scenarios:
   - id: coding-loop/FR-060/S4
     test: test/lagrange/loop/ledger_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-060/S5
+    test: test/lagrange/loop/ledger_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-061/S1
     test: test/lagrange/loop/calibration_test.exs
     app: lagrange_loop
@@ -46,6 +49,9 @@ scenarios:
   - id: coding-loop/FR-061/S9
     test: test/lagrange/loop/plan_usage_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-061/S10
+    test: test/lagrange/loop/calibration_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-062/S1
     test: test/lagrange/loop/pace_test.exs
     app: lagrange_loop
@@ -55,26 +61,11 @@ scenarios:
   - id: coding-loop/FR-062/S3
     test: test/lagrange/loop/pace_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-063/S1
+  - id: coding-loop/FR-062/S4
     test: test/lagrange/loop/pace_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-063/S2
+  - id: coding-loop/FR-062/S5
     test: test/lagrange/loop/pace_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-063/S3
-    test: test/lagrange/loop/pace_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-063/S4
-    test: test/lagrange/loop/pace_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-064/S1
-    test: test/lagrange/loop/budget_hold_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-064/S2
-    test: test/lagrange/loop/budget_hold_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-064/S3
-    test: test/lagrange/loop/budget_hold_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-065/S1
     test: test/lagrange/loop/tune_test.exs
@@ -85,14 +76,14 @@ scenarios:
   - id: coding-loop/FR-065/S3
     test: test/lagrange/loop/tune_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-065/S4
-    test: test/lagrange/loop/tune_test.exs
-    app: lagrange_loop
   - id: coding-loop/FR-065/S5
     test: test/lagrange/loop/tune_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-065/S6
     test: test/lagrange/loop/tune_property_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-065/S7
+    test: test/lagrange/loop/tune_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-066/S1
     test: test/lagrange/loop/tune_replay_test.exs
@@ -129,4 +120,16 @@ scenarios:
     app: lagrange_loop
   - id: coding-loop/FR-069/S3
     test: test/lagrange/loop/metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-070/S1
+    test: test/lagrange/loop/advisory_pace_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-070/S2
+    test: test/lagrange/loop/advisory_pace_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-070/S3
+    test: test/lagrange/loop/advisory_pace_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-070/S4
+    test: test/lagrange/loop/advisory_pace_test.exs
     app: lagrange_loop
