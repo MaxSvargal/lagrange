@@ -6,7 +6,7 @@ The owner decided on 2026-11-08 that `mix prepush` leaves the push to `main`. A 
 
 - `.githooks/pre-push` runs `mix openspec.check` on every push and, for a push to `main`, then `mix precommit`; it no longer reads `mix gatehouse.passed prepush`. `precommit` returns at once on a tree that already passed (`testing/FR-1113`), so the push stays cheap (`testing/FR-1112`).
 - `mix lagrange.loop status` shows a red-main line when the loop's mirror holds `lagrange-green-failed`: the sha and the log path or reason (`coding-loop/FR-238`).
-- The loop_host role installs `/usr/local/bin/lagrange-green` and, on the mirror of the repository marked `prepush: true`, a `post-receive` hook. After each push of `main` the hook starts `lagrange-prepush main <sha>` as the prepush account in the background (`deployment/FR-257`).
+- The loop_host role installs `/usr/local/bin/lagrange-green` and, on the mirror of the repository marked `prepush: true`, a `post-receive` hook. After each push of `main` the hook starts `lagrange-prepush main <sha>` as the prepush account in the background (`deployment/FR-258`).
 - A pass moves `refs/heads/green` on the mirror to the sha, only forward: `green` is absent or an ancestor of the sha. A failure, a refused start, or a `green` that is not an ancestor writes `<sha><TAB><log path or reason>` to `lagrange-green-failed` in the mirror, which the loop status reads; the next pass clears it.
 - The server loops' Lagrange checkouts follow `green`: the repository row's `branch` is `green`, the one place the role takes a loop's base branch from.
 - `docs/agents/gates.md` states this.

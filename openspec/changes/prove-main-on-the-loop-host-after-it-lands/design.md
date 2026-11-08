@@ -32,4 +32,4 @@ A loop's checkout is cloned from the mirror, so `git remote get-url origin` name
 
 - `testing/FR-1112/S1` to `S3`: `ops/test/pre_push_hook_test.exs`, the real hook in a scratch repository with a stub `mix`.
 - `coding-loop/FR-238/S1`, `S2`: `packages/lagrange_loop/test/lagrange/loop/status_test.exs`, over a scratch checkout whose origin is a directory.
-- `deployment/FR-257/S1` to `S4`: `packages/lagrange_host/test/loop_host_prepush_test.exs`, the real role, hook and scripts over a real bare mirror and pushes, with stub `systemd-run`, `systemctl`, `lagrange-as` and `mix`.
+- `deployment/FR-258/S1` to `S4`: `packages/lagrange_host/test/loop_host_prepush_test.exs`, the real role, hook and scripts over a real bare mirror and pushes, with stub `systemd-run`, `systemctl`, `lagrange-as` and `mix`.

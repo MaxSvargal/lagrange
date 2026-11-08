@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-257/S1 to S4)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
   import Bitwise
@@ -361,8 +361,8 @@ esac
 
   defp marker(mirror), do: Path.join(mirror, "lagrange-green-failed")
 
-  describe "deployment/FR-257/S1" do
-    @describetag scenario: "deployment/FR-257/S1"
+  describe "deployment/FR-258/S1" do
+    @describetag scenario: "deployment/FR-258/S1"
 
     test "the converge installs the proof helper and the hook, and settles", %{
       tmp_dir: dir
@@ -389,8 +389,8 @@ esac
     end
   end
 
-  describe "deployment/FR-257/S2" do
-    @describetag scenario: "deployment/FR-257/S2"
+  describe "deployment/FR-258/S2" do
+    @describetag scenario: "deployment/FR-258/S2"
     setup :ready
 
     test "a push of main starts the proof and a pass creates green at the sha",
@@ -417,8 +417,8 @@ esac
     end
   end
 
-  describe "deployment/FR-257/S3" do
-    @describetag scenario: "deployment/FR-257/S3"
+  describe "deployment/FR-258/S3" do
+    @describetag scenario: "deployment/FR-258/S3"
     setup :ready
 
     test "a failed proof leaves green and writes the log path to the marker",
@@ -440,8 +440,8 @@ esac
     end
   end
 
-  describe "deployment/FR-257/S4" do
-    @describetag scenario: "deployment/FR-257/S4"
+  describe "deployment/FR-258/S4" do
+    @describetag scenario: "deployment/FR-258/S4"
     setup :ready
 
     test "a green that is not an ancestor of the proved sha stays, and the marker says so",

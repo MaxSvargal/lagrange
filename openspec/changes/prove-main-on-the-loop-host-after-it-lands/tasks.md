@@ -6,9 +6,9 @@
 
 ## 2. The proof after the landing
 
-- [x] 2.1 Write `deployment/FR-257/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red with no hook. Then add `files/lagrange-green`, `templates/post-receive.j2`, the tasks in `prepush.yml` and `checkouts.yml` and the default by design D2 to D5. Verify S1 to S4 and the FR-256 scenarios in the same file. Oracle: a push of `main` to a real bare mirror creates `green` at its sha after a passing stub prepush, and leaves a marker with the log path after a failing one.
+- [x] 2.1 Write `deployment/FR-258/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red with no hook. Then add `files/lagrange-green`, `templates/post-receive.j2`, the tasks in `prepush.yml` and `checkouts.yml` and the default by design D2 to D5. Verify S1 to S4 and the FR-256 scenarios in the same file. Oracle: a push of `main` to a real bare mirror creates `green` at its sha after a passing stub prepush, and leaves a marker with the log path after a failing one.
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green` -- the `merge-base --is-ancestor` guard replaced by `false`; ran, S4 failed, reverted, green.
-  Caught-by: `deployment/FR-257/S4 a green that is not an ancestor of the proved sha stays, and the marker says so`.
+  Caught-by: `deployment/FR-258/S4 a green that is not an ancestor of the proved sha stays, and the marker says so`.
 
 ## 3. The red-main line
 

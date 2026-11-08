@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-257).
+# Managed by ops/ansible (role loop_host, deployment/FR-258).
 #
 # Prove a landed main and move the mirror's green:
 #   lagrange-green MIRROR SHA PREPUSH_HELPER

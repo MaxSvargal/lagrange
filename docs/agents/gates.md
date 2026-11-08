@@ -81,7 +81,7 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **`main` is proved after it lands** (`deployment/FR-257`): the loop
+- **`main` is proved after it lands** (`deployment/FR-258`): the loop
   host's mirror starts `lagrange-prepush main <sha>` after each push of
   `main`; a pass moves `refs/heads/green` to the sha, forward only, and a
   failure writes the log path to `lagrange-green-failed` in the mirror,

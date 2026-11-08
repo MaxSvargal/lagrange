@@ -22,15 +22,15 @@ scenarios:
   - id: coding-loop/FR-238/S2
     test: test/lagrange/loop/status_test.exs
     app: lagrange_loop
-  - id: deployment/FR-257/S1
+  - id: deployment/FR-258/S1
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
-  - id: deployment/FR-257/S2
+  - id: deployment/FR-258/S2
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
-  - id: deployment/FR-257/S3
+  - id: deployment/FR-258/S3
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
-  - id: deployment/FR-257/S4
+  - id: deployment/FR-258/S4
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
