@@ -30,7 +30,7 @@ defmodule Gatehouse.HeavyRunTest do
   """
 
   setup %{tmp_dir: dir} do
-    port = free_port()
+    port = Gatehouse.Ports.free_block(4) + 2
     # Its own repository, ignoring every file as the outer one ignores
     # `tmp/`, so the events a run records stay in the test.
     {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
@@ -45,21 +45,6 @@ defmodule Gatehouse.HeavyRunTest do
     ]
 
     {:ok, port: port, env: env, dir: dir}
-  end
-
-  defp free_port do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
-
-    case :gen_tcp.listen(port + 1, ip: {127, 0, 0, 1}) do
-      {:ok, next} ->
-        :gen_tcp.close(next)
-        port
-
-      {:error, _} ->
-        free_port()
-    end
   end
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
