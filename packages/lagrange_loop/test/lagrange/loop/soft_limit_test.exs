@@ -207,6 +207,81 @@ defmodule Lagrange.Loop.SoftLimitTest do
     assert Status.format([], [], Status.metrics(events(loop))) =~ "1 rewrite"
   end
 
+  @tag scenario: "coding-loop/FR-234/S1"
+  test "a blocked note parks the task with its blocker and adds no stable part", %{dir: dir} do
+    root = root!(dir)
+    note = Map.merge(partial(nil, ["lib/a.ex"]), %{"blocked" => "change x has not landed"})
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 180_000, 181_000], soft_note: note},
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    o = overflow(loop)
+    assert o["outcome"] == "blocked"
+    assert o["stable"] == nil
+    [run, next] = runs(loop)
+    assert run.state == :waiting
+    assert run.ask == "blocked: task 1.1: change x has not landed"
+    assert next.state == :converged
+    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    refute Enum.any?(subjects(root, branch), &(&1 =~ "stable part"))
+  end
+
+  @tag scenario: "coding-loop/FR-234/S2"
+  test "stable files that are only the change's tasks.md add no subtask", %{dir: dir} do
+    root = root!(dir)
+    progress = "openspec/changes/c/tasks.md"
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          calls: [100_000, 180_000, 181_000],
+          soft_note: partial(300_000, [progress])
+        },
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    assert overflow(loop)["stable"] == nil
+    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    refute Enum.any?(subjects(root, branch), &(&1 =~ "stable part"))
+    refute git!(root, ["show", "#{branch}:#{progress}"]) =~ "Stable part"
+  end
+
+  @tag scenario: "coding-loop/FR-234/S3"
+  test "a stable-part subtask lands under its own task after earlier tasks grew tasks.md",
+       %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 First", "1.2 Second", "1.3 Third"])}},
+        config: @budget
+      )
+
+    progress = "openspec/changes/c/tasks.md"
+
+    grown =
+      "## 1. Work\n\n- [ ] 1.1 First\n  note one\n  note two\n  note three\n" <>
+        "- [ ] 1.2 Second\n- [ ] 1.3 Third\n"
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "a", progress => grown}},
+        %{
+          write: %{"lib/stock/lot.ex" => "lot", "lib/stock/rest.ex" => "rest"},
+          calls: [100_000, 180_000, 181_000],
+          soft_note: partial(300_000, ["lib/stock/lot.ex"])
+        },
+        %{write: %{"lib/c.ex" => "c"}}
+      ])
+
+    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    lines = root |> git!(["show", "#{branch}:#{progress}"]) |> String.split("\n")
+    at = Enum.find_index(lines, &(&1 =~ "1.2 Second"))
+    assert Enum.at(lines, at + 1) =~ "  - [x] 1.2.1 Stable part: `lib/stock/lot.ex`"
+    assert length(events(loop, "overflow")) == 1
+  end
+
   @tag scenario: "coding-loop/FR-053/S6"
   test "status lists the overflowed tasks and counts the outcomes per kind" do
     ev = fn kind, task, data ->
