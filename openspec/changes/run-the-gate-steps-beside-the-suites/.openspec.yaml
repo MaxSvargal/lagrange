@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-08
+status: in-progress
+level: process
+depends_on: [make-the-gates-agree]
+blast_radius: contained
+autonomy: unattended
+stream: testing

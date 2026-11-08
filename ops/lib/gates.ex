@@ -12,6 +12,16 @@ defmodule Ops.Gates do
 
   @root Path.expand("../..", __DIR__)
   @compile_step "compile"
+  @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
+  @off_the_chain ["gettext", "ash_codegen"]
+  @slotted [
+    "packages compile alone",
+    "shellcheck",
+    "ansible_lint",
+    "gettext",
+    "ash_codegen",
+    "deps.audit"
+  ]
 
   @doc "The repository root."
   def root, do: @root
@@ -55,16 +65,17 @@ defmodule Ops.Gates do
     [compile | rest] = checks()
 
     static =
-      [compile | Enum.map(rest, &fail_late_deprecations/1)] ++
-        [
-          step("openspec.check", "every OpenSpec and docs process check",
-            run: task("openspec.check"),
-            needs: [@compile_step],
-            fix: {:edit, "what the Fix: line under each failing check above names"}
-          ),
-          Gatehouse.Steps.step(:sobelow),
-          Gatehouse.Steps.step(:"deps.audit")
-        ]
+      ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
+         [
+           step("openspec.check", "every OpenSpec and docs process check",
+             run: task("openspec.check"),
+             needs: [@compile_step],
+             fix: {:edit, "what the Fix: line under each failing check above names"}
+           ),
+           Gatehouse.Steps.step(:sobelow),
+           Gatehouse.Steps.step(:"deps.audit")
+         ])
+      |> Enum.map(&beside_suites/1)
 
     checked = Enum.map(static, & &1.name)
 
@@ -78,10 +89,11 @@ defmodule Ops.Gates do
       for step <- [
             step(
               "affected",
-              "unpassed tests, graders and due tiers (`testing/FR-003`)",
+              "unpassed tests, graders and due tiers (`testing/FR-003`); waits only for the steps that write the builds it reads (`testing/FR-1115`)",
               command: "test.affected",
               run: fn argv -> Mix.Task.rerun("test.affected", ["--gate" | argv]) end,
               guards: :isolation,
+              suites: true,
               fix: lane_fix
             ),
             step(
@@ -92,7 +104,7 @@ defmodule Ops.Gates do
               fix: repeat_fix
             )
           ],
-          do: %{step | needs: checked, after: step.after || []}
+          do: %{step | needs: stage_needs(step, checked), after: step.after || []}
 
     static ++
       tests ++
@@ -111,6 +123,7 @@ defmodule Ops.Gates do
           inputs: fn -> Ops.Canary.stamp(@root) end,
           needs: [@compile_step],
           after: ["package_surface"],
+          slot: "step",
           fix:
             {:edit,
              "the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first"}
@@ -561,6 +574,18 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:ash_codegen)
     ]
   end
+
+  defp beside_suites(step) do
+    step =
+      if step.name in @off_the_chain,
+        do: %{step | after: [], needs: Enum.uniq(step.needs ++ [@compile_step])},
+        else: step
+
+    if step.name in @slotted, do: %{step | slot: "step"}, else: step
+  end
+
+  defp stage_needs(%{suites: true}, _checked), do: [@compile_step | @build_writers]
+  defp stage_needs(_step, checked), do: checked
 
   defp fail_late_deprecations(%{name: "deprecations"} = step),
     do: %{

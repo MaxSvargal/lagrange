@@ -48,7 +48,7 @@ defmodule Gatehouse.Table do
         scoped =
           if gate == :precommit and Gatehouse.Planner.scoped?(step), do: "diff", else: "whole"
 
-        needs = if step.needs == [], do: "", else: needs_text(step.needs)
+        needs = if step.needs == [], do: "", else: needs_text(step)
 
         "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{step.guards} | #{cell(fix_cell(gate, step.fix))} |"
       end)
@@ -68,8 +68,8 @@ defmodule Gatehouse.Table do
   defp fix_cell(:precommit, {:run, _} = fix), do: Gates.fix_text(fix) <> "; `mix fix` runs it"
   defp fix_cell(_gate, fix), do: Gates.fix_text(fix)
 
-  defp needs_text(needs) when length(needs) > 3, do: "all above"
-  defp needs_text(needs), do: Enum.map_join(needs, ", ", &"`#{&1}`")
+  defp needs_text(%{suites: false, needs: needs}) when length(needs) > 3, do: "all above"
+  defp needs_text(%{needs: needs}), do: Enum.map_join(needs, ", ", &"`#{&1}`")
 
   defp cell(text), do: String.replace(text, "|", "\\|")
 
@@ -93,7 +93,9 @@ defmodule Gatehouse.Table do
   # In a push gate a static step needs only compile, so one run reports every
   # static failure, and a test stage needs every static step before it
   # (`testing/FR-939`). A step that needs some static steps but not all is
-  # a static step with an edge.
+  # a static step with an edge. A step that runs the suites (`suites: true`) may
+  # need the steps whose output it reads, which the gate table shows
+  # (`testing/FR-1115`).
   defp edges(lists) do
     for {gate, steps} <- lists,
         gate != :precommit,
@@ -108,6 +110,7 @@ defmodule Gatehouse.Table do
     steps
     |> Enum.reduce({[], []}, fn step, {found, static} ->
       cond do
+        step.suites -> {found, static}
         Enum.all?(step.needs, &(&1 == @compile_step)) -> {found, [step.name | static]}
         Enum.all?(static, &(&1 == @compile_step or &1 in step.needs)) -> {found, static}
         true -> {[{step, static} | found], [step.name | static]}

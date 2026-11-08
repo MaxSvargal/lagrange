@@ -19,7 +19,9 @@ defmodule Gatehouse.Gates do
   once every step it `needs` or starts `after` has finished (a step with
   `after: []` starts at once and holds back no later step), and runs unless
   a step it `needs` did not pass; steps ready together run side by side, each
-  output line prefixed with the step's name (`testing/FR-072`). `opts`:
+  output line prefixed with the step's name (`testing/FR-072`). A step with a
+  `slot` starts its run only once it holds a lane slot and a machine seat
+  (`testing/FR-1115`). `opts`:
   `changed:` the changed paths (a scoped step whose scope they cannot affect
   is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
   starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
@@ -206,7 +208,19 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp timed(step, argv, ctx) do
+  defp timed(%Step{slot: nil} = step, argv, ctx), do: counted(step, argv, ctx)
+
+  defp timed(%Step{slot: kind} = step, argv, ctx) do
+    Gatehouse.Tests.Lanes.with_slot(
+      nil,
+      fn ->
+        Gatehouse.HeavyRun.slot("step #{step.name}", fn _seat -> counted(step, argv, ctx) end)
+      end,
+      kind
+    )
+  end
+
+  defp counted(step, argv, ctx) do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
