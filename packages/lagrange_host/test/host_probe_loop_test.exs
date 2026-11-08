@@ -207,6 +207,8 @@ defmodule LagrangeHost.HostProbeLoopTest do
           item <- ["uv", "node", "bwrap", "docker", "buildx", "socat"] do
         assert Enum.any?(rows, &(&1["item"] == "#{acct}:#{item}")), "#{acct}:#{item} in #{out}"
       end
+
+      refute Enum.any?(rows, &String.starts_with?(&1["item"], "dev2:")), out
     end
   end
 

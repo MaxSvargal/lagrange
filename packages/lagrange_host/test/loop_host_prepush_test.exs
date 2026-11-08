@@ -842,6 +842,7 @@ esac
       refute File.exists?(Path.join(dir, "proved"))
       assert File.read!(marker(mirror)) == "#{first}\t/x/log\n"
       assert green(mirror) == nil
+      refute File.exists?(Path.join(mirror, "lagrange-green.lock"))
     end
 
     test "a sha that already moved green is not proved again",
