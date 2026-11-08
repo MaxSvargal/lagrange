@@ -31,25 +31,25 @@ row (task 6.1 records what the kept reports show).
 
 ## What Changes
 
-- **A class has a key** (`verification/FR-1158`). `Gatehouse.Lessons.class_key/1`
+- **A class has a key** (`verification/FR-1167`). `Gatehouse.Lessons.class_key/1`
   masks the file names, module names and quoted spans a signature still holds,
   so three migrations with one flaw are one class. The journal promotes a
   class after three rows in 14 days. No stored column changes; the key is
   derived.
-- **A lane that clears a class leaves a record** (`verification/FR-1159`).
+- **A lane that clears a class leaves a record** (`verification/FR-1168`).
   `mix gatehouse.handback` reads the lane's kept failure reports
   (`gates/FR-020`), finds the classes that failed earlier and not in the
   latest, and refuses the lane unless a commit carries `Failure-class:`,
   `Swept:` and `Sites:` for each, with every site found also fixed.
-- **A record has a guard or a reason** (`verification/FR-1160`). `Guard:` names
+- **A record has a guard or a reason** (`verification/FR-1169`). `Guard:` names
   a source rule, a gate step or a test the lane added or extended;
   `No-guard:` names an SCR or gives a reason of at least 40 characters. The
   hand-back refuses neither-nor, and refuses a ceiling row that excuses the
   guard's hits.
-- **A guard must fail on the defect** (`verification/FR-1161`). The hand-back
+- **A guard must fail on the defect** (`verification/FR-1170`). The hand-back
   runs the guard on a copy of the merged tree with the fix's files put back to
   the base, and requires it to fail naming the class.
-- **Recurrence is counted** (`verification/FR-1162`). The weekly report
+- **Recurrence is counted** (`verification/FR-1171`). The weekly report
   (`mix gatehouse.metrics`) lists classes fixed, guarded, unguarded with
   reason, and recurred after a guard.
 
@@ -89,7 +89,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1158` to `verification/FR-1162`. Ids
+- `verification`: adds `verification/FR-1167` to `verification/FR-1171`. Ids
   were allocated 2026-11-07 above the highest id any local branch holds.
 
 ## Non-Goals

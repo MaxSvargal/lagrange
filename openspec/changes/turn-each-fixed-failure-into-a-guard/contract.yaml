@@ -7,66 +7,66 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-1158/S1
+  - id: verification/FR-1167/S1
     test: test/gatehouse/lessons_class_test.exs
     app: gatehouse
-  - id: verification/FR-1158/S2
+  - id: verification/FR-1167/S2
     test: test/gatehouse/lessons_class_test.exs
     app: gatehouse
-  - id: verification/FR-1158/S3
+  - id: verification/FR-1167/S3
     test: test/gatehouse/lessons_class_test.exs
     app: gatehouse
-  - id: verification/FR-1158/S4
+  - id: verification/FR-1167/S4
     test: test/gatehouse/lessons_class_test.exs
     app: gatehouse
-  - id: verification/FR-1159/S1
+  - id: verification/FR-1168/S1
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1159/S2
+  - id: verification/FR-1168/S2
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1159/S3
+  - id: verification/FR-1168/S3
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1159/S4
+  - id: verification/FR-1168/S4
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1159/S5
+  - id: verification/FR-1168/S5
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1160/S1
+  - id: verification/FR-1169/S1
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1160/S2
+  - id: verification/FR-1169/S2
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1160/S3
+  - id: verification/FR-1169/S3
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1160/S4
+  - id: verification/FR-1169/S4
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1160/S5
+  - id: verification/FR-1169/S5
     test: test/gatehouse/handback_failure_record_test.exs
     app: gatehouse
-  - id: verification/FR-1161/S1
+  - id: verification/FR-1170/S1
     test: test/gatehouse/handback_guard_proof_test.exs
     app: gatehouse
-  - id: verification/FR-1161/S2
+  - id: verification/FR-1170/S2
     test: test/gatehouse/handback_guard_proof_test.exs
     app: gatehouse
-  - id: verification/FR-1161/S3
+  - id: verification/FR-1170/S3
     test: test/gatehouse/handback_guard_proof_test.exs
     app: gatehouse
-  - id: verification/FR-1161/S4
+  - id: verification/FR-1170/S4
     test: test/gatehouse/handback_guard_proof_test.exs
     app: gatehouse
-  - id: verification/FR-1162/S1
+  - id: verification/FR-1171/S1
     test: test/gatehouse/open_spec/metrics_classes_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1162/S2
+  - id: verification/FR-1171/S2
     test: test/gatehouse/open_spec/metrics_classes_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1162/S3
+  - id: verification/FR-1171/S3
     test: test/gatehouse/open_spec/metrics_classes_test.exs
     app: gatehouse_openspec
