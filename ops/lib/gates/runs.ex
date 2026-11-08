@@ -224,6 +224,45 @@ defmodule Ops.Gates.Runs do
     Code.ensure_loaded?(module) and File.read(path) == {:ok, Spark.CheatSheet.cheat_sheet(module)}
   end
 
+  @doc """
+  The `ops/test` files declaring a whole-tree closure whose key holds no pass
+  in `store` (`testing/FR-1119`).
+  """
+  def tree_guards_due(graph, store) do
+    guards =
+      for test <- graph.tests,
+          String.starts_with?(test, "ops/test/"),
+          Regex.match?(graph.settings.tree, File.read!(Path.join(graph.root, test))),
+          do: test
+
+    Gatehouse.Tests.Closure.unpassed_in(graph, store, guards)
+  end
+
+  @doc "Runs the whole-tree guards without a recorded pass in `ops`, recording what passes (`testing/FR-1119`)."
+  def tree_guards do
+    store = Gatehouse.Tests.Store.default(@root)
+    graph = Gatehouse.Tests.Affected.graph(@root, store)
+
+    case tree_guards_due(graph, store) do
+      [] ->
+        Mix.shell().info("tree_guards: every whole-tree guard recorded passing")
+
+      due ->
+        run = Gatehouse.Tests.Affected.selection(graph, store, due).run
+        env = [{"GATEHOUSE_TEST_PASSES", run} | Ops.Lanes.suite_env("ops")]
+        files = Enum.map(due, &Path.relative_to(&1, "ops"))
+
+        case System.cmd("mix", ["test" | files],
+               cd: Path.join(@root, "ops"),
+               env: env,
+               stderr_to_stdout: true
+             ) do
+          {_output, 0} -> Mix.shell().info("tree_guards: #{length(due)} files passed")
+          {output, _status} -> Mix.raise("tree_guards failed:\n" <> output)
+        end
+    end
+  end
+
   def package_tests(argv) do
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))

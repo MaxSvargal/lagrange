@@ -38,6 +38,7 @@ defmodule Ops.Gates do
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
     "package_tests" => :reads,
+    "tree_guards" => :writes,
     "quarantine" => :reads,
     "gate_answers" => :reads,
     "test_put_env" => :reads,
@@ -492,6 +493,18 @@ defmodule Ops.Gates do
         scope: "package_tests",
         run: fn argv -> Runs.package_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
+      ),
+      step(
+        "tree_guards",
+        "the ops guards that scan every package tree pass for this tree (`testing/FR-1119`)",
+        run: fn _argv -> Runs.tree_guards() end,
+        paths: [
+          "packages/*/{lib,test_kit,dev,test}/**",
+          "ops/{lib,test}/**",
+          "config/**",
+          "mix.lock"
+        ],
+        fix: {:edit, "the guard test above: the package file it names"}
       ),
       step(
         "quarantine",

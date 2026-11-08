@@ -38,6 +38,13 @@ grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
 
+**`mix precommit` runs the whole-tree guards a diff can break**
+(`testing/FR-1119`): an `ops/test` file declaring `@moduletag closure: :tree`
+is keyed by every source file, and the `tree_guards` step runs those with no
+recorded pass when the diff touches a package, ops or config source. A guard
+that scans the package trees declares the tag.
+(check: ops/test/gates/tree_guards_test.exs)
+
 Which hook runs what on a push: [`gates.md`](gates.md) "Push"; `mix setup`
 installs them. Nothing runs the suite at commit time or on a merge.
 

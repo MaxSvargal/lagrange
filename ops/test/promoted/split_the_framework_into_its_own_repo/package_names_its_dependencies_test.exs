@@ -9,6 +9,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   alias Gatehouse.Graph.References
 
   @root Path.expand("../../../..", __DIR__)
