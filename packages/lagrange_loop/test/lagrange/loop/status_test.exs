@@ -27,4 +27,33 @@ defmodule Lagrange.Loop.StatusTest do
     assert Status.report(two) =~ "beta"
     refute Status.report(two) =~ "alpha"
   end
+
+  defp origin!(root, mirror) do
+    {_, 0} = System.cmd("git", ["-C", root, "remote", "add", "origin", mirror])
+  end
+
+  @tag scenario: "coding-loop/FR-238/S1"
+  test "a marker in the mirror shows the sha and the log path", %{dir: dir} do
+    root = repo!(Path.join(dir, "one"), %{"alpha" => %{tasks: tasks(["1.1 One"])}})
+    mirror = Path.join(dir, "mirror.git")
+    File.mkdir_p!(mirror)
+    File.write!(Path.join(mirror, "lagrange-green-failed"), "abc123\t/logs/prepush-abc123.log\n")
+    origin!(root, mirror)
+
+    assert Status.report(root) =~ "Red main: abc123 /logs/prepush-abc123.log"
+
+    assert Status.json(root, Lagrange.Loop.HostProfile.load!(root))["red_main"] ==
+             "abc123 /logs/prepush-abc123.log"
+  end
+
+  @tag scenario: "coding-loop/FR-238/S2"
+  test "no marker shows nothing", %{dir: dir} do
+    root = repo!(Path.join(dir, "one"), %{"alpha" => %{tasks: tasks(["1.1 One"])}})
+    refute Status.report(root) =~ "Red main"
+
+    mirror = Path.join(dir, "mirror.git")
+    File.mkdir_p!(mirror)
+    origin!(root, mirror)
+    refute Status.report(root) =~ "Red main"
+  end
 end
