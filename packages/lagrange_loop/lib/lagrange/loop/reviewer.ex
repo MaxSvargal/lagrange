@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Reviewer do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Prompt}
+  alias Lagrange.Loop.{Config, LimitHold, Prompt}
 
   @tools "Read,Grep,Glob"
 
@@ -61,21 +61,24 @@ defmodule Lagrange.Loop.Reviewer do
   defp ask(worktree, prompt, ctx, left) do
     entry = Config.model(ctx.config, :reviewer, ctx.radius)
 
+    request = %{
+      prompt: prompt,
+      system: @system,
+      settings: Prompt.settings(),
+      cwd: worktree,
+      model: entry,
+      resume: nil,
+      schema: @schema,
+      tools: @tools,
+      env: [],
+      on_call: fn _ -> :cont end
+    }
+
     result =
-      ctx.agent.turn(
-        %{
-          prompt: prompt,
-          system: @system,
-          settings: Prompt.settings(),
-          cwd: worktree,
-          model: entry,
-          resume: nil,
-          schema: @schema,
-          tools: @tools,
-          env: [],
-          on_call: fn _ -> :cont end
-        },
-        ctx.agent_opts
+      LimitHold.guard(
+        fn -> ctx.agent.turn(request, ctx.agent_opts) end,
+        ctx.config[:limit_wait],
+        Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 
     verdict =

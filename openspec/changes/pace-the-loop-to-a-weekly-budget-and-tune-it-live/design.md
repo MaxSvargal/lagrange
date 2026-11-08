@@ -1,22 +1,29 @@
 ## Context
 
 The loop's coders, planners and reviewers run through the agent CLI
-signed in to the person's Max subscription (`coding-loop/FR-007`). The
-owner states (2026-11-05) that only the plan's weekly allowance binds:
-there is no five-hour limit to model. The loop already records every
-turn's tokens (`coding-loop/FR-022`), rolls up task figures
+signed in to an agent account, a Max subscription (`coding-loop/FR-007`).
+Each account has its own limits and its own usage, reported in the
+account's own turns as `rate_limit_event`s in the `stream-json` output:
+`status`, `resetsAt`, `rateLimitType` (`five_hour` or `seven_day`),
+`utilization` and `surpassedThreshold`. The owner directed on
+2026-11-08 that a server loop may spend its account to the hard limit:
+fitting the weekly limit within the week is desirable, but a burst of
+changes is normal and is not throttled, deferred or held. This change
+therefore keeps the ledger, forecast and report as advice and moves no
+start, lane or turn for them. The loop already records every turn's
+tokens (`coding-loop/FR-022`), rolls up task figures
 (`coding-loop/FR-034`, `coding-loop/FR-024`), holds a machine on a
-spent subscription (`coding-loop/FR-013`) and has a turn limit, a start
-order and per-radius models a person sets (`coding-loop/FR-012`,
-`FR-016`, `FR-022`). A concurrent lane adds batched coder sessions with a
-per-session budget `loop: [session_tokens: 220_000]`, overflow figures
-and per-tier figures to `run-a-change-through-a-coding-loop`. This
-change spends that machinery against the week and moves the knobs from
-the figures.
+refusal (`coding-loop/FR-013`, which another lane makes per account) and
+has a turn limit, a start order and per-radius models a person sets
+(`coding-loop/FR-012`, `FR-016`, `FR-022`). A concurrent lane adds
+batched coder sessions with a per-session budget `loop: [session_tokens:
+220_000]`, overflow figures and per-tier figures to
+`run-a-change-through-a-coding-loop`. This change reads those figures and
+moves the knobs by efficiency, never by pace.
 
 ## Decisions
 
-- **The paced unit is weighted tokens per model, not raw tokens and not
+- **The unit is weighted tokens per account and model, not raw tokens and not
   dollars.** Raw counts are dominated by cache reads (a resumed or
   batched session reads its prefix every turn), so they would swamp the
   signal; `total_cost_usd` is the harness's estimate at API prices,
@@ -25,15 +32,16 @@ the figures.
   are the published API price ratios between classes, the best public
   proxy for how the plan meters them. They are configurable, and a
   uniform error in them is absorbed by the calibration, which fits
-  tokens per percent per model. Tokens are kept per model because one
+  tokens per percent per model. Tokens are kept per account and model because one
   percent of the allowance costs a different number of tokens on each.
 - **The allowance is calibrated, never shipped.** No token figure for
   `:max_5x` or `:max_20x` is published in a form the loop could check,
   so none is in the code. Sources, in order: a person's
-  `weekly_tokens:`; a fit over the plan-usage shares the CLI reports
-  with their reset time; a weekly `:quota` refusal, which is a reading of
-  100 at a known burn. The fit is non-negative least squares of each
-  interval's share rise on the models' weighted tokens, refit after
+  `weekly_tokens:`; a fit over the `seven_day` readings the account's own
+  turns report with their reset time; a weekly `:quota` refusal, which is
+  a reading of 100 at a known burn. A reading or refusal calibrates only
+  the account that reported it. The fit is non-negative least squares of
+  each interval's share rise on the models' weighted tokens, refit after
   dropping intervals beyond three median absolute deviations: a
   person's own interactive burst raises the share with no loop burn and
   would otherwise bias the figure low. A model with too little data
@@ -45,19 +53,17 @@ the figures.
   usage), not a measurement. A calibration is stored with its plan, so a
   switch carries it over at once, and the first week on the new plan's
   readings corrects the ratio's error by refitting.
-- **The CLI's share reading is the truth for "used" when present.** It
+- **The account's own reading is the truth for "used" when present.** It
   counts every use of the account, the person's chats and other
-  machines included, so pacing protects the reserve against all of
-  them. The loop's own share is its burn converted; the difference is
-  shown as other use, which is the number a person needs to set the
-  reserve from data.
-- **Default reserve 0.25.** The reserve covers two things: the person's
-  interactive use on the same account, and the calibration's error. The
-  fit's tolerance in the scenarios is 2 to 5% and a plan switch carries
-  the ratio's error until the next readings, so about 10 points is the
-  margin; the rest, about 15 points of a week, leaves a person roughly
-  two points a day of their own sessions after the loop's ceiling. A
-  product whose `metrics` show other use well under 15 lowers it.
+  machines included. The loop's own share is its burn converted; the
+  difference is shown as other use, the number a person needs to decide
+  whether an account shared with people wants a reserve. Readings are
+  never summed across accounts.
+- **Default reserve 0.** A server loop owns its account, so the ceiling is
+  the whole allowance. A product that shares an account with people sets
+  `reserve:` for it from the other use `status` shows. The reserve moves
+  the ceiling the forecast is compared with, and nothing else
+  (`coding-loop/FR-070`).
 - **Forecast from the trailing 24 hours.** A loop's burn follows the
   day (people approve in the day, the loop works at night), so a window
   shorter than a day reads the cycle as a trend, and one longer reacts
@@ -66,22 +72,20 @@ the figures.
   `status` shows as today's share.
 - **Hysteresis on pace.** Over pace above the ceiling, on pace again
   below 0.95 of it, under pace below 0.85. The gaps keep a forecast that
-  hovers at the ceiling from deferring and releasing starts every read.
-- **Slow down, then refuse.** Over pace the controller spends down in an
-  order that loses least: one lane fewer (work waits, nothing is
-  wasted), a cheaper model for `contained` work only when its first-pass
-  rate shows the work is within reach (a cheaper model that fails costs
-  more), then cheapest-first ordering. Independently, the watch defers
-  starts whose `priority:` is unset or above `defer_priority:` (default
-  2). Running tasks and the next task of a running change are never held
-  for pace: stopping a change halfway wastes its worktree, its build and
-  its handoff. The refusal is the last line, at the ceiling or for a
-  change whose forecast does not fit, next to `coding-loop/FR-021`'s
-  checks, which this change does not edit.
-- **A person may spend the reserve.** The reserve is the person's; the
-  project principle is not to refuse a person's action unless it harms
-  them. `run --spend-reserve` and `resume --budget` start past the
-  refusal and the hold as recorded events; an agent actor is refused.
+  hovers at the ceiling from sending a notice at every read: one notice
+  per crossing (`coding-loop/FR-070/S3`).
+- **Advice, not control.** Pace changes no start, lane, model or order.
+  Rejected by the owner's direction of 2026-11-08: a burst of changes is
+  normal work the account is there to serve, and a throttle makes the
+  person wait for a limit the provider enforces anyway. The loop reports
+  a forecast over the ceiling, notifies once per crossing and once per
+  new `surpassedThreshold`, and lets the provider's hard refusal
+  (`coding-loop/FR-013`) be the only hold on volume.
+- **Notices come from the CLI's thresholds and from the forecast.** A
+  `surpassedThreshold` the account's `seven_day` event reports is
+  announced once per week and account; a forecast over the ceiling is
+  announced once per crossing. Both go through `on_wait`
+  (`coding-loop/FR-010`) and neither holds anything.
 - **The controller is code, rules behind a behaviour.** It is a pure
   function of run events, settings and clock, so a week replays to the
   same steps (`coding-loop/FR-066/S2`) and a property over generated
@@ -92,16 +96,18 @@ the figures.
 
   | # | When | Step | Objective at window close |
   |---|------|------|---------------------------|
-  | 1 | over pace | lanes -1; else contained model one cheaper if first-pass >= 0.7; else order `:cheapest_first` | forecast vs ceiling |
-  | 2 | overflow rate > 0.2 | batch size -1; else session budget +1/10 | overflow rate |
-  | 3 | a radius with first-pass < 0.5, repairs per task > 1.0 or reviewer findings per change > 3, not over pace | that radius's model one dearer | first-pass rate |
-  | 4 | lock wait share >= 0.3 | order `:fewest_locks_first` | lock wait share |
-  | 5 | under pace, gate wait share < 0.3, lock wait share < 0.3 | lanes +1 | closed tasks per percent |
-  | 6 | under pace, overflow rate < 0.05 | batch size +1 | weighted tokens per closed task |
-  | 7 | overflow rate 0 over two closed windows | session budget -1/10 | weighted tokens per closed task |
+  | 1 | overflow rate > 0.2 | batch size -1; else session budget +1/10 | overflow rate |
+  | 2 | a radius with first-pass < 0.5, repairs per task > 1.0 or reviewer findings per change > 3 | that radius's model one dearer | first-pass rate |
+  | 3 | lock wait share >= 0.3 | order `:fewest_locks_first` | lock wait share |
+  | 4 | gate wait share < 0.3, lock wait share < 0.3 | lanes +1 | closed tasks per hour |
+  | 5 | overflow rate < 0.05 | batch size +1 | weighted tokens per closed task |
+  | 6 | overflow rate 0 over two closed windows | session budget -1/10 | weighted tokens per closed task |
+
+  No rule reads pace, forecast or ceiling. A rule that would lower lanes,
+  a tier or the order to save budget is deferred (below).
 
   Thresholds come in pairs with a gap (overflow up at 0.2, down at
-  0.05), the same hysteresis as pace. A gate wait share at or above 0.3
+  0.05). A gate wait share at or above 0.3
   means lanes already queue on gates (`spend-fewer-heavy-runs`), so a
   lane more buys a longer queue, not throughput; lock waits are
   answered by order, since `coding-loop/FR-016` already refuses
@@ -113,9 +119,7 @@ the figures.
   direction for two dwell times. One step at a time is what makes a
   before and after attributable. Six hours bounds the controller to
   four steps a day; eight tasks is the smallest window in which a
-  first-pass rate moves by more than one task's noise. The one exception
-  is spend-down while over pace: the budget cannot wait six hours, so it
-  closes the open window as interrupted.
+  first-pass rate moves by more than one task's noise.
 - **Bounds are the person's; the orchestrator moves within them.**
   `tune KNOB VALUE --reason` is how the orchestrator applies what it
   reads in `metrics`; `--dry-run` is how it proposes. No command widens a
@@ -128,9 +132,8 @@ the figures.
 - **Off and frozen are different.** `tune: [enabled: false]` returns
   every knob to its configured value (the escape hatch for a product
   that wants the old behaviour); `pause --tune` keeps the knobs where the
-  controller left them (for a person investigating a week). Pacing's
-  deferral and the `budget` hold work in both, since they protect the
-  reserve, not efficiency.
+  controller left them (for a person investigating a week). The ledger,
+  forecast and notices run in both.
 - **One computation for every reader.** `metrics`, its MCP tool,
   `status` and the controller read one rollup function over the run
   events, so a step's figures and the person's figures cannot disagree
@@ -168,20 +171,21 @@ the figures.
   would.
 - **Hardcoded plan allowances.** Any number in the code would be
   unverifiable and silently wrong after a plan change; a wrong high
-  number spends the person's reserve, a wrong low one idles the loop.
-- **Five-hour windows.** The owner states none apply. Modelling one
-  would add a second pace that throttles for a limit that does not
-  exist; a short-window refusal, if one appears, is already a wait under
+  number reports a week as fitting that does not, a wrong low one cries wolf.
+- **Forecasting the five-hour window.** The account's `five_hour` event
+  is read and shown in `status`; a forecast over it would only feed a
+  throttle, which the owner ruled out. A refusal for it is a wait under
   `coding-loop/FR-013`.
+- **Pacing the loop to the week.** A deferral, lane cut or held start
+  for pace, rejected by the owner on 2026-11-08 (see "Deferred").
 - **A continuous controller (PID) or a bandit over knob settings.** Both
   move several knobs or move them continuously, so no step's effect is
   attributable, and both need far more samples than a loop closes in a
   week (tens of tasks). Discrete steps with windows are slower and
   explainable.
-- **Dollars as the paced unit.** See the first decision.
-- **A daily cap instead of a weekly forecast.** A cap wastes a quiet
-  day's budget and blocks a busy day that the rest of the week could
-  cover; the forecast spreads the remainder over the remaining days.
+- **Dollars as the ledger unit.** See the first decision.
+- **A daily cap instead of a weekly forecast.** A cap blocks a busy day
+  that the rest of the week could cover; the forecast only reports.
 
 ## Reuse record
 
@@ -193,13 +197,12 @@ the figures.
 - `Lagrange.ModelAccess.Backend.Refusal` (`:quota`, `retry_after_ms`)
   and `model-access/FR-066`, for the weekly refusal as a calibration
   point and its reset.
-- The holds table of `coding-loop/FR-011`, for the `budget` and `tune`
-  targets; the machine's limit row of `coding-loop/FR-012`, as the
+- The holds table of `coding-loop/FR-011`, for the `tune` target; the machine's limit row of `coding-loop/FR-012`, as the
   ceiling over lanes.
 - The run events of `coding-loop/FR-022` and the rollups of
   `coding-loop/FR-034`, for the controller's inputs.
 - The inbox and `on_wait` of `coding-loop/FR-037` and `FR-010`, for the
-  bound item and the ceiling notice.
+  bound item and the forecast notice.
 - The MCP server of `coding-loop/FR-009`, which serves every subcommand,
   for the `tune` and `metrics` tools.
 - `stream_data`, for the synthetic streams of `coding-loop/FR-065/S6`.
@@ -211,20 +214,22 @@ the figures.
 
 ## Enforcement
 
-The pace gate and the start refusal sit in the watch's start path and in
-`run`, before the first coder turn, as `coding-loop/FR-021`'s checks do;
-the `budget` hold is a row read before each turn as every hold is.
-Knob bounds are enforced in the one function that applies a step, which
+Nothing in the watch's start path, in `run` or in a turn reads the
+forecast: `coding-loop/FR-070/S1` and `S2` run the watch over an
+over-pace week and assert every start happens. The notice is one
+`on_wait` call from the forecast read. Knob bounds are enforced in the one function that applies a step, which
 both the controller and `tune` call; the property test drives it over
 generated streams. `GATEHOUSE_ACTOR=agent` is refused by `tune`,
-`--spend-reserve`, `resume --budget` and `resume --tune`. A test per
+and `resume --tune`. A test per
 scenario runs the loop over fixture run events and synthetic usage
 streams with a fixed clock; no scenario calls a model.
 
 ## Assumptions
 
-- The agent CLI reports a weekly plan-usage share and its reset in its
-  event stream on some versions. Where it does not, the loop calibrates
+- The agent CLI reports `rate_limit_event`s with `utilization` and
+  `resetsAt` per `rateLimitType` in its event stream on some versions, and
+  the unit of `utilization` is fixed by the recorded fixture. Where it
+  does not, the loop calibrates
   from a person's setting or the first weekly refusal, and runs
   uncalibrated until then. The field names are fixed by a recorded
   fixture, as `model-access/FR-066` fixes the refusal's.
@@ -234,28 +239,48 @@ streams with a fixed clock; no scenario calls a model.
 
 ## Risks / Trade-offs
 
-- **The share reading may disappear from the CLI.** Pacing then runs on
-  the last calibration, which ages; `status` shows its age, and a
+- **The share reading may disappear from the CLI.** The forecast then runs
+  on the last calibration, which ages; `status` shows its age, and a
   weekly refusal recalibrates. Worst case is today's behaviour: the
   refusal of `coding-loop/FR-013`.
 - **Interactive use biases the fit.** Robust refitting drops bursts, but
   steady interactive use alongside the loop reads as the loop being
-  dearer than it is. The error is on the safe side (the loop slows
-  early) and other use shows in `status`.
+  dearer than it is. The error makes the forecast read high, which only
+  sends an earlier notice; other use shows in `status`.
 - **Small samples.** A week closes tens of tasks; an eight-task window
   is noisy. The tolerance, the dwell and the cool-down trade reaction
   speed for fewer wrong steps; a product with more volume lowers
   `window_tasks`.
-- **A cheaper model on contained work lowers quality.** The step needs a
-  first-pass rate of 0.7, its objective is that rate, and rule 3 steps
-  the model back up when quality drops; the reviewer still grades every
-  change.
 - **A step's effect is confounded by the work mix.** A window full of
   hard tasks reads as a worse setting. The verdict compares like radius
   with like where the knob is per radius; residual confounding is why a
   step back bars only one direction, for a limited time.
 - **The controller and the person disagree.** The person's bounds and
   `pause --tune` always win, and every step is in `log` with its reason.
+
+## Deferred
+
+Dropped from the draft approved on 2026-11-05 by the owner's direction
+in chat on 2026-11-08 (a server loop may spend its account to the hard
+limit; no admission threshold, lane cut or deferral for pace; the only
+volume hold is the provider's hard refusal, `coding-loop/FR-013`; limits
+and usage are per account; no person reserve by default). The ids are
+retired and not reused. Build any of it only when a product asks for a
+brake on a shared account.
+
+- `coding-loop/FR-063`, slowing down over pace: a lane fewer, a cheaper
+  model for `contained` work at a first-pass rate of 0.7, the
+  `:cheapest_first` order, and the deferral of starts whose `priority:`
+  is unset or above `budget: [defer_priority:]`, released below 0.95 of
+  the ceiling.
+- `coding-loop/FR-064`, the ceiling hold: a `budget` hold target lifted
+  at the reset or by `resume --budget`, the refusal of a start whose
+  forecast cost exceeds the ceiling less used, and `run --spend-reserve`
+  for a person to start past it.
+- `coding-loop/FR-065/S4` (an open window interrupted by a spend-down
+  step) and the over-pace rule 1 of the controller table, with the
+  pace condition of rules that raised lanes or batch size.
+- The default reserve of 0.25 (now 0) and `budget: [defer_priority:]`.
 
 ## Open Questions
 

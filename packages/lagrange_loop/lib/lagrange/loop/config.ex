@@ -15,6 +15,10 @@ defmodule Lagrange.Loop.Config do
   `max_output:` (its output reserve, default 64000), `max_turns:` and
   `max_budget_usd:`.
 
+  `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
+  no default) and `park_ceiling:` (default 0.3) hold a stream that spends
+  without converging (`coding-loop/FR-031`).
+
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
@@ -49,10 +53,14 @@ defmodule Lagrange.Loop.Config do
     migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
     followups_max: 10,
     on_wait: nil,
+    limit_wait: 1800,
     review_rounds: 2,
     finish_repairs: 1,
     push: nil,
     scr_daily: 3,
+    cost_window: 10,
+    cost_ceiling: nil,
+    park_ceiling: 0.3,
     staging: []
   ]
 
