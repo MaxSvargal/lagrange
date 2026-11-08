@@ -30,9 +30,10 @@ lagrange_loop_repos:
     branch: main
 lagrange_loop_accounts:
   - name: dev1
-    repos: [demo, fresh]
+lagrange_loop_claude_accounts:
+  - name: dev1
+    dir: ~/.claude
   - name: dev2
-    repos: [demo]
 lagrange_restart_services: true
 
 # Whether this scenario may write the kernel it runs on and use user namespaces. A container

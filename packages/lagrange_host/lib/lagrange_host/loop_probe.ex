@@ -105,7 +105,7 @@ defmodule LagrangeHost.LoopProbe do
     name = account["name"]
 
     repos =
-      for repo <- account["repos"] || [], row = specs.repos[repo], row != nil do
+      for {repo, row} <- Enum.sort(specs.repos) do
         mirror = Path.join(specs.mirrors, repo <> ".git")
         path = row["path"] || "~/loops/#{repo}"
 
@@ -113,7 +113,7 @@ defmodule LagrangeHost.LoopProbe do
           "mirror|#{repo}|#{mirror}",
           "clone|#{repo}|#{path}",
           "skill|#{repo}|#{path}|#{@skill}",
-          "unit|#{repo}|#{path}|#{account["watch"] == true}"
+          "unit|#{repo}|#{path}|#{row["watch"] == true}"
         ]
       end
 

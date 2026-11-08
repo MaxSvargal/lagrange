@@ -3,5 +3,4 @@ lagrange_product: lagrange-loop
 lagrange_db_loop: true
 lagrange_loop_accounts:
   - name: dev1
-  - name: dev2
 lagrange_restart_services: true

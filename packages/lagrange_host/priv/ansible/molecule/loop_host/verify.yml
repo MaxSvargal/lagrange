@@ -35,7 +35,7 @@
 
     - name: Each account creates a user namespace with bwrap
       ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} bwrap --unshare-user --ro-bind / / /bin/true
-      loop: [dev1, dev2]
+      loop: [dev1]
       changed_when: false
       when: lagrange_kernel_apply | bool
 
@@ -65,7 +65,7 @@
             name: confinement
             tasks_from: apparmor_profiles
           vars:
-            lagrange_bwrap_accounts: [dev1, dev2]
+            lagrange_bwrap_accounts: [dev1]
             lagrange_aa_remove_foreign: true
 
         - name: The refusal did not fire
@@ -88,7 +88,7 @@
     - name: Each account sees the pinned version with no shell setup
       ansible.builtin.command: /usr/local/bin/lagrange-as -n {{ item }} uv --version
       register: loop_uv
-      loop: [dev1, dev2]
+      loop: [dev1]
       changed_when: false
 
     - name: It is the pinned one
@@ -130,11 +130,44 @@
       ansible.builtin.assert:
         that: loop_shared.stdout == 'group'
 
-    - name: A second account fetches the first account's mirror
-      ansible.builtin.command: sudo -u dev2 git -C /home/dev2/loops/demo fetch origin
+    - name: The owner fetches the mirror
+      ansible.builtin.command: sudo -u dev1 git -C /home/dev1/loops/demo fetch origin
       register: loop_fetch
       changed_when: false
       failed_when: loop_fetch.rc != 0 or 'dubious ownership' in loop_fetch.stderr
+
+    # deployment/FR-264/S1
+    - name: dev2's Claude account directory
+      ansible.builtin.stat:
+        path: /home/dev1/.config/lagrange/claude/dev2
+      register: loop_claude_dev2
+
+    - name: It is dev1's with mode 0700
+      ansible.builtin.assert:
+        that:
+          - loop_claude_dev2.stat.isdir
+          - loop_claude_dev2.stat.pw_name == 'dev1'
+          - loop_claude_dev2.stat.mode == '0700'
+        fail_msg: "{{ loop_claude_dev2.stat }}"
+
+    - name: The owner's profile names both accounts with absolute directories
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          p=/home/dev1/.config/lagrange/loop_host.exs
+          grep -qF 'dir: "/home/dev1/.claude"' "$p"
+          grep -qF 'dir: "/home/dev1/.config/lagrange/claude/dev2"' "$p"
+      changed_when: false
+
+    - name: dev2 holds no clone and no loop
+      ansible.builtin.stat:
+        path: /home/dev2/loops/demo
+      register: loop_dev2_clone
+
+    - name: The owner alone works in the repositories
+      ansible.builtin.assert:
+        that: not loop_dev2_clone.stat.exists
 
     # deployment/FR-250/S3
     - name: A mirror with no branch yet holds no clone
@@ -220,13 +253,13 @@
         fail_msg: "profile={{ loop_profile.stdout }} setup runs={{ loop_setup_runs.stdout }}"
 
     # deployment/FR-252/S1 and S3
-    - name: Each account's groups and the docker group
+    - name: The owner's groups and the docker group
       ansible.builtin.command: id -nG {{ item }}
       register: loop_groups
-      loop: [dev1, dev2]
+      loop: [dev1]
       changed_when: false
 
-    - name: No loop account is in the docker group
+    - name: The owner is not in the docker group
       ansible.builtin.assert:
         that: "'docker' not in item.stdout.split()"
         fail_msg: "{{ item.item }}: {{ item.stdout }}"
@@ -240,15 +273,15 @@
       failed_when: "'enabled' in loop_system_docker.stdout.split()"
       changed_when: false
 
-    - name: The uid of dev2
-      ansible.builtin.command: id -u dev2
-      register: loop_dev2_uid
+    - name: The uid of dev1
+      ansible.builtin.command: id -u dev1
+      register: loop_dev1_uid
       changed_when: false
 
-    - name: dev2's own engine is rootless
+    - name: The owner's one engine is rootless
       ansible.builtin.command: >-
-        sudo -u dev2 env HOME=/home/dev2 XDG_RUNTIME_DIR=/run/user/{{ loop_dev2_uid.stdout }}
-        DOCKER_HOST=unix:///run/user/{{ loop_dev2_uid.stdout }}/docker.sock docker info --format json
+        sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }}
+        DOCKER_HOST=unix:///run/user/{{ loop_dev1_uid.stdout }}/docker.sock docker info --format json
       register: loop_docker_info
       changed_when: false
       when: lagrange_kernel_apply | bool
@@ -259,23 +292,20 @@
         fail_msg: "{{ loop_docker_info.stdout }}"
       when: lagrange_kernel_apply | bool
 
-    - name: dev2's engine refuses dev1's socket
+    - name: Another account cannot use the owner's engine
       ansible.builtin.command: >-
         sudo -u dev2 env DOCKER_HOST=unix:///run/user/{{ loop_dev1_uid.stdout }}/docker.sock docker info
-      vars:
-        loop_dev1_uid:
-          stdout: "{{ lookup('pipe', 'id -u dev1') }}"
       register: loop_cross
       failed_when: loop_cross.rc == 0
       changed_when: false
       when: lagrange_kernel_apply | bool
 
-    - name: The subordinate ranges of dev1 and dev2 are at least 65536 and do not overlap
+    - name: The owner's subordinate range is at least 65536
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          awk -F: '$1=="dev1" || $1=="dev2" {print $2, $3}' /etc/subuid | sort -n | awk 'NR==1 {end=$1+$2; if ($2 < 65536) exit 1} NR==2 {if ($1 < end || $2 < 65536) exit 1}'
+          awk -F: '$1=="dev1" && $3 >= 65536 {n++} END {exit n < 1}' /etc/subuid
       changed_when: false
 
     - name: No variable names a test server
@@ -295,7 +325,6 @@
           vars:
             lagrange_loop_accounts:
               - name: dev3
-                repos: [demo]
 
         - name: The refusal did not fire
           ansible.builtin.fail:
