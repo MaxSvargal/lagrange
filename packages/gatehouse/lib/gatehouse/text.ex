@@ -16,8 +16,73 @@ defmodule Gatehouse.Text do
   alias Gatehouse.{Config, Finding, Glob}
 
   @rule "cyrillic"
-  @cyrillic ~r/[\x{0400}-\x{052F}\x{1C80}-\x{1C8F}\x{2DE0}-\x{2DFF}\x{A640}-\x{A69F}]/u
+  @ranges [{0x0400, 0x052F}, {0x1C80, 0x1C8F}, {0x2DE0, 0x2DFF}, {0xA640, 0xA69F}]
+  @cyrillic Regex.compile!(
+              "[" <>
+                Enum.map_join(@ranges, fn {lo, hi} ->
+                  "\\x{#{Integer.to_string(lo, 16)}}-\\x{#{Integer.to_string(hi, 16)}}"
+                end) <> "]",
+              "u"
+            )
   @sniff 8000
+
+  @doc false
+  @spec cyrillic_ranges() :: [{non_neg_integer(), non_neg_integer()}]
+  def cyrillic_ranges, do: @ranges
+
+  @doc false
+  @spec cyrillic?(String.t()) :: boolean()
+  def cyrillic?(text), do: Regex.match?(@cyrillic, text)
+
+  @doc false
+  @spec cyrillic_byte_pattern() :: String.t()
+  def cyrillic_byte_pattern do
+    alternation =
+      @ranges
+      |> Enum.flat_map(fn {lo, hi} -> utf8_sequences(lo, hi) end)
+      |> Enum.map_join("|", fn seq -> Enum.map_join(seq, &byte_class/1) end)
+
+    "cyrillic=$(printf '(#{alternation})')\n"
+  end
+
+  defp byte_class({byte, byte}), do: octal(byte)
+  defp byte_class({lo, hi}), do: "[#{octal(lo)}-#{octal(hi)}]"
+
+  defp octal(byte), do: "\\" <> Integer.to_string(byte, 8)
+
+  defp utf8_sequences(lo, hi) when lo > hi, do: []
+
+  defp utf8_sequences(lo, hi) do
+    cond do
+      lo < 0x80 and hi >= 0x80 -> utf8_sequences(lo, 0x7F) ++ utf8_sequences(0x80, hi)
+      lo < 0x800 and hi >= 0x800 -> utf8_sequences(lo, 0x7FF) ++ utf8_sequences(0x800, hi)
+      lo < 0x10000 and hi >= 0x10000 -> utf8_sequences(lo, 0xFFFF) ++ utf8_sequences(0x10000, hi)
+      true -> split_continuations(lo, hi)
+    end
+  end
+
+  defp split_continuations(lo, hi) do
+    Enum.find_value(1..3, fn i ->
+      mask = Bitwise.bsl(1, 6 * i) - 1
+
+      cond do
+        Bitwise.band(lo, Bitwise.bnot(mask)) == Bitwise.band(hi, Bitwise.bnot(mask)) ->
+          nil
+
+        Bitwise.band(lo, mask) != 0 ->
+          utf8_sequences(lo, Bitwise.bor(lo, mask)) ++
+            utf8_sequences(Bitwise.bor(lo, mask) + 1, hi)
+
+        Bitwise.band(hi, mask) != mask ->
+          top = Bitwise.band(hi, Bitwise.bnot(mask))
+          utf8_sequences(lo, top - 1) ++ utf8_sequences(top, hi)
+
+        true ->
+          nil
+      end
+    end) ||
+      [Enum.zip(:binary.bin_to_list(<<lo::utf8>>), :binary.bin_to_list(<<hi::utf8>>))]
+  end
 
   @impl true
   def findings(root) do
@@ -76,7 +141,7 @@ defmodule Gatehouse.Text do
       text
       |> String.split("\n")
       |> Enum.with_index(1)
-      |> Enum.flat_map(fn {line, n} -> if Regex.match?(@cyrillic, line), do: [n], else: [] end)
+      |> Enum.flat_map(fn {line, n} -> if cyrillic?(line), do: [n], else: [] end)
     else
       _ -> []
     end
