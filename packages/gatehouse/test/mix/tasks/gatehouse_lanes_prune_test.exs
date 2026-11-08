@@ -97,6 +97,30 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
     assert output() =~ "branch picked kept"
   end
 
+  @tag scenario: "testing/FR-1060/S8"
+  test "a lane merged into the remote-tracking base goes though local main is stale", %{
+    repo: repo,
+    lanes: lanes
+  } do
+    landed = lane!(repo, lanes, "landed")
+    dirty = lane!(repo, lanes, "dirty")
+    ahead = lane!(repo, lanes, "ahead")
+    land!(repo, "landed")
+    land!(repo, "dirty")
+    GitFixture.put!(dirty, "new.txt", "n")
+    GitFixture.git!(repo, ["update-ref", "refs/remotes/origin/main", "main"])
+    GitFixture.git!(repo, ["reset", "-q", "--hard", "main~2"])
+
+    Prune.run([])
+
+    refute File.exists?(landed)
+    assert File.exists?(Path.join(dirty, "new.txt"))
+    assert File.dir?(ahead)
+    text = output()
+    assert text =~ ~r/keep #{Regex.escape(dirty)}: unclean/
+    assert text =~ "keep #{ahead}: not on the base"
+  end
+
   @tag scenario: "testing/FR-1060/S2"
   test "uncommitted work keeps the worktree", %{repo: repo, lanes: lanes} do
     modified = lane!(repo, lanes, "modified")

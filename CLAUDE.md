@@ -37,6 +37,6 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 - Where code lives: `codemap.md`. Read it before searching.
 - Ash or Phoenix work: load the `ash-framework` or `phoenix-framework` skill first. Stack, specs, naming and Elixir rules: `conventions.md`.
-- Tests: `testing.md`. While iterating, run only the package you are editing: `cd packages/<p> && MIX_DEPS_PATH=../../deps mix test`.
+- Tests: `testing.md`. While iterating, run only the package you are editing: `cd packages/<p> && MIX_DEPS_PATH="$PWD/../../deps" mix test`.
 - Baseline against `main`; out-of-scope failures: `baseline-and-collisions.md`.
 - Skills and sub-agents: `skills.md`. Work tracking: `issue-tracker.md`. Domain sources: `domain.md`.
