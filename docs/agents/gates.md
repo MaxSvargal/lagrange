@@ -75,7 +75,12 @@ from them; `mix gates.check` fails on a step with no fix.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
 - **A push to `main` reads a recorded pass** (`testing/FR-940`): run `mix
-  prepush`, then push (Gatehouse's usage rules).
+  prepush`, then push (Gatehouse's usage rules). One green pass on the exact
+  tree is enough wherever it ran: `mix gatehouse.passed.import prepush
+  <commit> --from <ssh-target>:<checkout-path>` records a loop host's pass
+  when its tree is this one's and this tree is clean
+  (`testing/FR-1111`)
+  (check: packages/gatehouse/test/gatehouse/pass_import_test.exs).
 
 ### Lanes
 
