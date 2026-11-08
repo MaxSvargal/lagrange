@@ -43,6 +43,23 @@ The clone row of `mix host.probe --loop` was `ok` once any stamp existed. It now
 the stamp with the sha256 of the clone's `mix.lock` and of the host profile, as the role
 writes it, and warns when they differ. A missing stamp keeps its warning.
 
+### D9. The probe and the wrapper work on a real host
+
+`lagrange-as` starts with no `/usr/sbin` on `PATH`, so the watches row reads
+`/proc/sys/fs/inotify/max_user_watches` instead of calling `sysctl`. The agent CLI installs
+under the account's `~/.local/bin`, so `lagrange-as` puts `$HOME/.local/bin` first on `PATH`
+on the plain and the mise branch, once. Setup writes the unit's `PATH` from that environment.
+
+### D10. The loop unit follows the row's `watch`
+
+The host profile carries `service: :systemd`, so setup writes the user unit
+`lagrange-loop-<checkout name>.service`. The row key `watch` (default false) decides its
+state after the setup step: true enables and starts it as the account unless the setup failed
+in this converge; false disables and stops it. Both act only when the unit file exists and
+its enabled and active state differs. A failed `systemctl` is a `warning:`, not a failure.
+The probe adds a `unit:<repo>` row: ok when active, fail when inactive and `watch` is true,
+warn when inactive and it is not.
+
 ## Enforcement
 
 - `deployment/FR-253/S1` to `S4`: `test/loop_host_checkouts_test.exs`, which runs the

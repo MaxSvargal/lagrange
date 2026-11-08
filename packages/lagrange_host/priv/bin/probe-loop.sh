@@ -51,7 +51,7 @@ EOS
       else
         row ok inotifywait "on the PATH"
       fi
-      watches=$(sysctl -n fs.inotify.max_user_watches 2>&1)
+      watches=$(cat "${LAGRANGE_PROC:-/proc}/sys/fs/inotify/max_user_watches" 2>&1)
       case "$watches" in
         '' | *[!0-9]*) row fail inotify-watches "fs.inotify.max_user_watches did not read as a number: $watches" ;;
         *)
@@ -147,6 +147,18 @@ EOS
         row warn test-server "LAGRANGE_TEST_DATABASE_URL is set for $acct; no gate reads it, remove it"
       else
         row ok test-server "no variable names a test server"
+      fi
+      ;;
+    unit)
+      # a=repo b=path c=watch
+      name=lagrange-loop-$(basename "$b" | sed 's/[^A-Za-z0-9_-][^A-Za-z0-9_-]*/-/g')
+      state=$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl --user is-active "$name.service" 2>&1 | head1)
+      if [ "$state" = active ]; then
+        row ok "unit:$a" "$name.service is active"
+      elif [ "$c" = true ]; then
+        row fail "unit:$a" "$name.service is ${state:-inactive} but the row asks for watch; the next converge enables it"
+      else
+        row warn "unit:$a" "$name.service is ${state:-inactive}; set watch on the account's row to run the loop"
       fi
       ;;
     agent)

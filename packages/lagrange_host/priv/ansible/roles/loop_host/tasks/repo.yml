@@ -183,3 +183,96 @@
     - lagrange_repo_setup is not skipped
     - lagrange_repo_setup.rc == 0
   changed_when: true
+
+# The unit is the one `mix lagrange.loop setup` writes for the checkout; its name is the checkout's (Lagrange.Loop.ServiceUnit.name/1).
+- name: The loop's user unit and whether it is enabled or active
+  ansible.builtin.set_fact:
+    lagrange_repo_unit: "lagrange-loop-{{ lagrange_repo_path | basename | regex_replace('[^A-Za-z0-9_-]+', '-') }}.service"
+
+- name: Whether setup wrote the unit
+  ansible.builtin.stat:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
+    get_checksum: false
+  register: lagrange_repo_unit_file
+
+- name: Whether the unit is enabled and active, read as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - |
+        e=0; a=0
+        systemctl --user is-enabled "$1" >/dev/null 2>&1 && e=1
+        systemctl --user is-active "$1" >/dev/null 2>&1 && a=1
+        echo "$e$a"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_repo_unit_file.stat.exists
+
+# A failed enable is named, not raised, like the setup (design D7).
+- name: With watch, the unit is enabled and started after a setup that did not fail
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now "$1"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_on
+  changed_when: true
+  failed_when: false
+  when:
+    - lagrange_acct.watch | default(false) | bool
+    - lagrange_repo_unit_file.stat.exists
+    - (lagrange_repo_setup is skipped) or lagrange_repo_setup.rc == 0
+    - lagrange_repo_unit_state.stdout | trim != '11'
+
+- name: Without watch, the unit is disabled and stopped
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - systemctl
+      - --user
+      - disable
+      - --now
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_off
+  changed_when: true
+  failed_when: false
+  when:
+    - not (lagrange_acct.watch | default(false) | bool)
+    - lagrange_repo_unit_file.stat.exists
+    - lagrange_repo_unit_state.stdout | trim != '00'
+
+- name: A unit that could not be enabled or disabled is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} did not change as watch asks:
+      {{ ((item.stderr | default('')) | trim).split('\n')[-1] }}
+  loop: "{{ [lagrange_repo_unit_on | default({}), lagrange_repo_unit_off | default({})] }}"
+  loop_control:
+    label: "{{ lagrange_repo_unit }}"
+  when:
+    - item.rc is defined
+    - item.rc != 0

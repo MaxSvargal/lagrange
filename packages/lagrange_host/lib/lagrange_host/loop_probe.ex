@@ -107,7 +107,12 @@ defmodule LagrangeHost.LoopProbe do
       for repo <- account["repos"] || [], row = specs.repos[repo], row != nil do
         mirror = Path.join(specs.mirrors, repo <> ".git")
         path = row["path"] || "~/loops/#{repo}"
-        ["mirror|#{repo}|#{mirror}", "clone|#{repo}|#{path}"]
+
+        [
+          "mirror|#{repo}|#{mirror}",
+          "clone|#{repo}|#{path}",
+          "unit|#{repo}|#{path}|#{account["watch"] == true}"
+        ]
       end
 
     specs.pins ++

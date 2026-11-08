@@ -16,6 +16,18 @@
   Fault-injection: the comparison removed; the stale clone reads `ok`.
   Caught-by: `host_probe_loop_test.exs`.
 
-## 4. Gates
+## 4. The probe and the account reach a real host
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate fast-forward-a-loop-checkout-and-record-a-failed-setup --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Read `fs.inotify.max_user_watches` from `/proc` in `priv/bin/probe-loop.sh` and put the account's `$HOME/.local/bin` on `PATH` in `lagrange-as.j2` on both branches, by design D9. Verify with `host_probe_loop_test.exs` and `lagrange_as_test.exs`. Oracle: the watches row reads the file with no `sysctl` on `PATH`, and `PATH` leads with `$HOME/.local/bin` once. {scenario: deployment/FR-076/S1}
+  Fault-injection: `sysctl` back in the script; the probe test finds no stub for it and fails.
+  Caught-by: `host_probe_loop_test.exs`, `lagrange_as_test.exs`.
+
+## 5. The loop unit follows the account's `watch`
+
+- [x] 5.1 Write the host profile with `service: :systemd`, enable and start the unit setup wrote when the row has `watch`, disable and stop it when not, and add a `unit` row to the probe, by design D10. Oracle: `systemctl --user enable --now` runs once for a `watch` row and not again, `disable --now` once for a row without it, a failed enable is a `warning:`, check mode and a failed setup change nothing; the probe prints ok, warn or fail for the unit. {subject: LagrangeHost.LocalPlay.cmd/2/watch-unit}
+  Fault-injection: the already-active read removed; the second converge enables again and the count test fails.
+  Caught-by: `loop_host_checkouts_test.exs`, `host_probe_loop_test.exs`.
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate fast-forward-a-loop-checkout-and-record-a-failed-setup --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
