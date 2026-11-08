@@ -10,8 +10,16 @@ defmodule Lagrange.Engine.BoundExpiredGateMigrationTest do
   @unkeyed 20_261_101_215_957
   @migrations Path.expand("../../../priv/repo/migrations", __DIR__)
 
-  defp migrate(direction) do
-    Ecto.Migrator.run(Repo, @migrations, direction,
+  defp under_test do
+    for version <- [@tenant_keyed, @unkeyed] do
+      [file] = Path.wildcard(Path.join(@migrations, "#{version}_*.exs"))
+      [{module, _}] = Code.compile_file(file)
+      {version, module}
+    end
+  end
+
+  defp migrate(source, direction) do
+    Ecto.Migrator.run(Repo, source, direction,
       to: @tenant_keyed,
       log: false,
       migration_lock: false
@@ -27,14 +35,14 @@ defmodule Lagrange.Engine.BoundExpiredGateMigrationTest do
 
   test "the down rebuilds the tenant-keyed index and the up drops it" do
     assert [_keyed_on_expiry] = expiry_index()
+    source = under_test()
 
-    # Later migrations roll back with it; the two under test come last.
-    assert [@tenant_keyed, @unkeyed | _later] = :down |> migrate() |> Enum.sort()
+    assert [@tenant_keyed, @unkeyed] = source |> migrate(:down) |> Enum.sort()
     assert [definition] = expiry_index()
     assert definition =~ "(tenant_id, expires_at)"
     assert definition =~ "WHERE (state = 'open'"
 
-    assert [@tenant_keyed] = migrate(:up)
+    assert [@tenant_keyed] = migrate(source, :up)
     assert [] = expiry_index()
   end
 end
