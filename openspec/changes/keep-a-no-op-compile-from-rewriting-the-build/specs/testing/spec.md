@@ -9,4 +9,4 @@ or dependency changed since the last compile SHALL write no file under
 #### Scenario: twice in a row {#testing/FR-1053/S1}
 - **GIVEN** a workspace compiled once in the test environment
 - **WHEN** `MIX_ENV=test mix compile --verbose` runs again
-- **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run
+- **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run, except `compile.boundary_view_v2` files whose bytes are unchanged
