@@ -17,7 +17,8 @@
 # when it is not the sha just proved and has no verdict, skipping every sha between
 # (deployment/FR-262/S6, S8, S9). A failed proof writes the marker and goes on the same way, so a
 # main that moved during it is proved without another push (S10); the run exits 1 when the last
-# proof failed.
+# proof failed. A pass that loses the swap on green to a green moved meanwhile reads green again and
+# goes on; only a green that did not move writes the marker.
 set -uo pipefail
 
 [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR SHA PREPUSH_HELPER\n' >&2; exit 2; }
@@ -76,6 +77,9 @@ while :; do
     git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$old" && continue
     fail "green $old is not an ancestor of $sha; green stays"
   fi
-  git --git-dir="$mirror" update-ref refs/heads/green "$sha" "$old" || fail "green could not move to $sha"
+  if ! git --git-dir="$mirror" update-ref refs/heads/green "$sha" "$old"; then
+    [ "$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)" != "$old" ] && continue
+    fail "green could not move to $sha"
+  fi
   rm -f "$marker"
 done

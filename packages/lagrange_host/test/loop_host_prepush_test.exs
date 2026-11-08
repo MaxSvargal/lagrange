@@ -853,6 +853,28 @@ esac
       refute File.exists?(Path.join(dir, "proved"))
     end
 
+    test "a pass whose swap on green loses to green moved to the sha writes no marker",
+         %{tmp_dir: dir, mirror: mirror, helper: helper, first: first} do
+      real = System.find_executable("git")
+      raced = Path.join(dir, "raced")
+
+      File.write!(Path.join(dir, "bin/git"), """
+      #!/bin/sh
+      if [ "$2 $3" = "update-ref refs/heads/green" ] && [ ! -e '#{raced}' ]; then
+        touch '#{raced}'
+        '#{real}' "$1" update-ref refs/heads/green "$4"
+      fi
+      exec '#{real}' "$@"
+      """)
+
+      File.chmod!(Path.join(dir, "bin/git"), 0o755)
+
+      assert {_, 0} = verdict_run(dir, mirror, helper, first)
+      assert File.exists?(raced)
+      assert green(mirror) == first
+      refute File.exists?(marker(mirror))
+    end
+
     test "a new sha is proved although an older sha failed",
          %{tmp_dir: dir, mirror: mirror, helper: helper, first: first, second: second} do
       File.write!(marker(mirror), "#{first}\t/x/log\n")
@@ -1021,6 +1043,7 @@ esac
       assert File.read!(calls) == "first\nsecond\n"
     end
 
+    @tag scenario: "deployment/FR-262/S3"
     test "S3 the converge writes the path and service units, enables the path, and settles",
          %{tmp_dir: dir, mirror: mirror} do
       units = Path.join(home(dir), ".config/systemd/user")
