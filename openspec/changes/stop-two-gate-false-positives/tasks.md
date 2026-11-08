@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate stop-two-gate-false-positives --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run the gates. Run `mix precommit`, `mix openspec.check` and `openspec validate stop-two-gate-false-positives --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
