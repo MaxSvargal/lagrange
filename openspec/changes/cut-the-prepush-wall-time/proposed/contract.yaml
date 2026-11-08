@@ -1,0 +1,108 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1120/S1
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1120/S2
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1120/S3
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1120/S4
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1121/S1
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1121/S2
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1121/S3
+    test: test/tier_inputs_test.exs
+    app: ops
+  - id: testing/FR-1122/S1
+    test: test/molecule_replay_test.exs
+    app: lagrange_host
+  - id: testing/FR-1122/S2
+    test: test/molecule_replay_test.exs
+    app: lagrange_host
+  - id: testing/FR-1123/S1
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S2
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S3
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1124/S1
+    test: test/gates/suites_wait_test.exs
+    app: ops
+  - id: testing/FR-1124/S2
+    test: test/gates/suites_wait_test.exs
+    app: ops
+  - id: testing/FR-1125/S1
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S2
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S3
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1126/S1
+    test: test/molecule_wait_test.exs
+    app: lagrange_host
+  - id: testing/FR-1126/S2
+    test: test/molecule_wait_test.exs
+    app: lagrange_host
+  - id: testing/FR-1126/S3
+    test: test/molecule_wait_test.exs
+    app: lagrange_host
+  - id: testing/FR-1127/S1
+    test: test/gatehouse/tests/stage_times_test.exs
+    app: gatehouse
+  - id: testing/FR-1127/S2
+    test: test/gatehouse/tests/stage_times_test.exs
+    app: gatehouse
+  - id: testing/FR-1128/S1
+    test: test/gatehouse/tests/heavy_retry_test.exs
+    app: gatehouse
+  - id: testing/FR-1128/S2
+    test: test/gatehouse/tests/heavy_retry_test.exs
+    app: gatehouse
+  - id: testing/FR-1128/S3
+    test: test/gatehouse/tests/heavy_retry_test.exs
+    app: gatehouse
+  - id: testing/FR-1129/S1
+    test: test/molecule_ansible_settings_test.exs
+    app: lagrange_host
+  - id: testing/FR-1129/S2
+    test: test/molecule_ansible_settings_test.exs
+    app: lagrange_host
+  - id: testing/FR-1129/S3
+    test: test/molecule_ansible_settings_test.exs
+    app: lagrange_host
+  - id: testing/FR-1130/S1
+    test: test/platform/backups_container_test.exs
+    app: ops
+  - id: testing/FR-1130/S2
+    test: test/platform/backups_container_test.exs
+    app: ops
+  - id: testing/FR-1130/S3
+    test: test/platform/backups_container_test.exs
+    app: ops
+  - id: testing/FR-1131/S1
+    test: test/molecule_full_test.exs
+    app: ops
+  - id: testing/FR-1131/S2
+    test: test/molecule_full_test.exs
+    app: ops

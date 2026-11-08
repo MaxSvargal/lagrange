@@ -1,0 +1,211 @@
+## ADDED Requirements
+
+### Requirement: `testing/FR-1120` - each test of a Molecule file is keyed on its own scenario
+
+In a directory whose tier declares `{:scenario, fallback}` (`testing/FR-1072`), a test that runs one Molecule scenario named by a literal, directly or through a function of the same file called with that literal, SHALL be keyed over the file's closure and that scenario's inputs alone, and a plan SHALL run only the tests whose key has no recorded pass. A scenario's inputs SHALL include every role its files name by path under a roles directory, beside the roles it converges. A scenario with an include, a role name or a roles path that is not a literal SHALL be keyed over every role, and a test whose scenario cannot be named SHALL be keyed over `fallback`.
+
+#### Scenario: a role only one test of the file reaches {#testing/FR-1120/S1}
+- **GIVEN** a Molecule file with one test running `loop_host` and one running `loop_host_adopt` through a local helper, both recorded passing, and a role only `loop_host` reaches
+- **WHEN** a task file of that role changes and the tier lanes are planned
+- **THEN** the lane runs the `loop_host` test and not the `loop_host_adopt` test
+
+#### Scenario: a role named by path {#testing/FR-1120/S2}
+- **GIVEN** a scenario whose step file renders a template from `roles/platform/templates/` by path and converges no `platform` role, recorded passing
+- **WHEN** that template changes
+- **THEN** the scenario's test is due
+
+#### Scenario: an include that cannot be resolved {#testing/FR-1120/S3}
+- **GIVEN** a scenario whose converge reaches `include_tasks` with a templated file name, recorded passing
+- **WHEN** a file of any role changes
+- **THEN** the scenario's test is due, and the plan prints the scenario and the unresolved include
+
+#### Scenario: a helper called with a variable {#testing/FR-1120/S4}
+- **GIVEN** a Molecule file whose helper is called with a name read at run time, recorded passing
+- **WHEN** any file its `fallback` matches changes
+- **THEN** every test of the file is due
+
+### Requirement: `testing/FR-1121` - a container test's key covers what its container reads
+
+A tagged test that starts a container from a repository Dockerfile and mounts repository paths into it SHALL be keyed over its closure, the Dockerfile, each mounted file, and, for a mounted roles tree, only the role files the mounted script names by a literal path. A mounted script that names a role path by anything but a literal SHALL key the test over the whole mounted tree, and the plan SHALL print why.
+
+#### Scenario: a role the drill does not read {#testing/FR-1121/S1}
+- **GIVEN** the backups container test recorded passing, its script reading `backups` and `databases/templates/cluster.conf.j2`
+- **WHEN** a task file of the `loop_host` role changes and the tier lanes are planned
+- **THEN** the backups container test is not run
+
+#### Scenario: a role file the drill renders {#testing/FR-1121/S2}
+- **GIVEN** the state of S1
+- **WHEN** `databases/templates/cluster.conf.j2` changes
+- **THEN** the backups container test is due
+
+#### Scenario: a path the script builds {#testing/FR-1121/S3}
+- **GIVEN** a fixture script that renders `/roles/$role/templates/x.j2` with `role` set at run time, recorded passing
+- **WHEN** a file of any role changes
+- **THEN** the test is due and the plan prints the script line it could not resolve
+
+### Requirement: `testing/FR-1122` - a scenario proves no change with one replay per play
+
+A Molecule scenario SHALL replay a converge to prove it changes nothing at most once for each play file it converges. A replay SHALL leave a scenario only when an injected task that reports a change on every run, put in the play it covered, is caught by a replay that stays or by a lower tier (`testing/FR-1092`). A replay that leaves SHALL run in the from-scratch run of `testing/FR-1131`.
+
+#### Scenario: one replay per play {#testing/FR-1122/S1}
+- **GIVEN** a scenario fixture that converges the plays `single`, `owner` and `guest` and replays each converge
+- **WHEN** the replay audit runs over it
+- **THEN** it names each replay of a play already replayed, and with one replay per play it passes
+
+#### Scenario: a dropped replay that nothing else catches {#testing/FR-1122/S2}
+- **GIVEN** a moved-check row that drops the `owner-again` replay, and an injected always-changed task in the `owner` play that no remaining replay and no render test reports
+- **WHEN** the moved-check replay runs
+- **THEN** it fails naming the row and the play
+
+### Requirement: `testing/FR-1123` - a gate's first failure stops its waiting heavy work and is reported at once
+
+When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does.
+
+#### Scenario: a unit lane fails while a scenario waits for its turn {#testing/FR-1123/S1}
+- **GIVEN** a push gate with a failing unit lane, a running fake scenario holding the only turn and a second fake scenario waiting for it
+- **WHEN** the unit lane ends
+- **THEN** the failure line is printed and in the run record within 5 seconds, the running scenario finishes and records, and the waiting one never starts and is named as not run
+
+#### Scenario: a failure beside the suites {#testing/FR-1123/S2}
+- **GIVEN** a push gate whose static step beside the suites fails while a heavy-tier lane has not started
+- **WHEN** the step ends
+- **THEN** the heavy-tier lane does not start, and the summary and exit code are those of a run where the step failed
+
+#### Scenario: keep going {#testing/FR-1123/S3}
+- **GIVEN** the state of S1 with `GATEHOUSE_KEEP_GOING=1`
+- **WHEN** the unit lane ends
+- **THEN** the failure is still printed at once and both scenarios run
+
+### Requirement: `testing/FR-1124` - a package's lanes wait only for the builds they read
+
+In a push gate, a lane of the suites step SHALL start once `compile` and every build-writing step's work on that lane's package and the packages it depends on have passed, and SHALL NOT wait for a build writer's work on any other package. `boundary.packages` SHALL report each package as it finishes it, so its lanes can start before the step ends.
+
+#### Scenario: an unrelated package still compiling {#testing/FR-1124/S1}
+- **GIVEN** a push gate whose `boundary.packages` has finished package A and is still compiling package B, which A does not depend on
+- **WHEN** A's lane is ready
+- **THEN** it starts before `boundary.packages` ends
+
+#### Scenario: a dependency still compiling {#testing/FR-1124/S2}
+- **GIVEN** the state of S1, where package C depends on B
+- **WHEN** C's lane is ready
+- **THEN** it starts only after `boundary.packages` has finished B
+
+### Requirement: `testing/FR-1125` - a static step skips a project whose inputs already passed
+
+`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of the project's files outside `test/`, `deps/` and `_build/`, the lock, the files of the path dependencies the project compiles against, the step's configuration and the tool's version, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. A project with an input that cannot be hashed SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
+
+#### Scenario: an unchanged package {#testing/FR-1125/S1}
+- **GIVEN** two fixture packages, both recorded passing `boundary.packages` and `sobelow`
+- **WHEN** one source file of the first changes and the gate runs both steps
+- **THEN** each step runs the first package and prints the second as passed on its hash
+
+#### Scenario: a path dependency changed {#testing/FR-1125/S2}
+- **GIVEN** the state of S1, where the second package depends on the first by path
+- **WHEN** a module of the first that the second calls changes
+- **THEN** `boundary.packages` runs both packages
+
+#### Scenario: a finding records nothing {#testing/FR-1125/S3}
+- **GIVEN** a fixture package with a Sobelow finding not in its skips file
+- **WHEN** the step runs twice on the same tree
+- **THEN** both runs scan the package and fail
+
+### Requirement: `testing/FR-1126` - a heavy-tier harness waits for a state, not for a time
+
+A heavy-tier harness, the Molecule runner, a scenario's playbooks and a container drill's script, SHALL wait for the state its next step needs by checking that state again after a short pause that grows, up to a deadline, and SHALL NOT sleep a fixed time or retry at a fixed interval. A wait that reaches its deadline SHALL fail naming the state and the last answer of its check.
+
+#### Scenario: the container's ssh answers early {#testing/FR-1126/S1}
+- **GIVEN** a fake `ssh` that answers 0 from its third call, 50 ms after the first
+- **WHEN** the Molecule runner waits for the container
+- **THEN** it goes on within 200 ms of the first call
+
+#### Scenario: a wait that runs out {#testing/FR-1126/S2}
+- **GIVEN** a fake `ssh` that never answers 0, and a deadline of 1 second
+- **WHEN** the Molecule runner waits for the container
+- **THEN** it fails after 1 to 2 seconds naming the ssh probe and its last output
+
+#### Scenario: no fixed waits left {#testing/FR-1126/S3}
+- **WHEN** the heavy-tier harness files are scanned
+- **THEN** no `sleep` with a constant, no `Process.sleep/1` loop and no `retries:` with a constant `delay:` is found outside an allowlisted row that names its reason
+
+### Requirement: `testing/FR-1127` - a heavy run records when each of its stages started and ended
+
+A Molecule scenario SHALL record the start and end time of each of its stages (create, prepare, each converge, each replay, verify, destroy), and a container drill SHALL record each named step of its script, in the run's timing record beside its waited time (`testing/FR-1093`). A record that cannot be written SHALL be printed and SHALL NOT change the run's outcome.
+
+#### Scenario: a scenario's stages {#testing/FR-1127/S1}
+- **GIVEN** a fake runner whose converge takes 200 ms and whose verify takes 100 ms
+- **WHEN** a scenario runs
+- **THEN** the timing record holds one row per stage, in order, with the converge row 200 ms long within 50 ms
+
+#### Scenario: a record that cannot be written {#testing/FR-1127/S2}
+- **GIVEN** a timing record path that cannot be written
+- **WHEN** a passing scenario runs
+- **THEN** it passes and prints that its stage times were not written
+
+### Requirement: `testing/FR-1128` - a heavy tier retries only an infrastructure failure
+
+A heavy-tier lane SHALL classify a failure before any retry. A failure whose output holds a known transient infrastructure signature (an image pull or registry error, a network reset or name lookup failure outside the code under test, a container name or port already in use) SHALL be retried once, alone; an `environment` failure (`testing/FR-1059`) SHALL end as that requirement says, and every other failure SHALL NOT be retried. A file that passes only on its retry SHALL be recorded as a `flake` event (`testing/FR-1083`) and SHALL NOT be recorded as passing in the pass store.
+
+#### Scenario: a code failure is not retried {#testing/FR-1128/S1}
+- **GIVEN** a heavy-tier fixture test that fails on an assertion once and passes after
+- **WHEN** its lane runs
+- **THEN** the lane fails, runs the file once, and records no pass
+
+#### Scenario: an image pull failure is retried once {#testing/FR-1128/S2}
+- **GIVEN** a heavy-tier fixture test whose first run fails with a registry timeout and whose second run passes
+- **WHEN** its lane runs
+- **THEN** the lane passes, a `flake` event names the file and the signature, and the pass store holds no pass for the file
+
+#### Scenario: a second infrastructure failure {#testing/FR-1128/S3}
+- **GIVEN** a heavy-tier fixture test that fails with a registry timeout twice
+- **WHEN** its lane runs
+- **THEN** the lane fails after one retry, naming the signature
+
+### Requirement: `testing/FR-1129` - a Molecule converge reuses its connection and gathers facts only where read
+
+A Molecule scenario's Ansible runs, the nested ones included, SHALL use SSH pipelining and one persistent SSH connection per host for the scenario's life. A play SHALL gather facts only when it or a role it runs reads a fact, and a play that gathers none and reads one SHALL fail the tier's preflight naming the play and the fact. Gathered facts SHALL be cached for one scenario run only.
+
+#### Scenario: the settings reach a nested run {#testing/FR-1129/S1}
+- **GIVEN** a fake `ansible-playbook` that prints its environment, called by a scenario step through a nested run
+- **WHEN** the scenario runs over a fake runner
+- **THEN** the nested call sees pipelining on and an SSH control persist setting
+
+#### Scenario: a fact read with facts off {#testing/FR-1129/S2}
+- **GIVEN** a fixture play with `gather_facts: false` that reads `ansible_facts.distribution`
+- **WHEN** the tier's preflight runs
+- **THEN** it fails naming the play and `ansible_facts.distribution`
+
+#### Scenario: no cache across runs {#testing/FR-1129/S3}
+- **GIVEN** a scenario run that cached facts and ended
+- **WHEN** the next run of the scenario starts
+- **THEN** it finds no cached fact
+
+### Requirement: `testing/FR-1130` - the backup drills run without durability, except one
+
+A container backup drill SHALL start the scratch clusters it restores into on a memory file system with `fsync`, `synchronous_commit` and `full_page_writes` off, and its image SHALL hold a cluster created before the run by the same options the `databases` role creates a cluster with, its tag covering those options. One drill of every run SHALL restore into a cluster on disk with the settings the `databases` role renders, and SHALL check that the restored cluster runs with those settings and holds every row committed before its recovery target.
+
+#### Scenario: a scratch cluster is fast {#testing/FR-1130/S1}
+- **WHEN** the backups drill runs
+- **THEN** each scratch cluster but the durability drill's reports `fsync` off and a data directory on `tmpfs`
+
+#### Scenario: the durability drill keeps the role's settings {#testing/FR-1130/S2}
+- **WHEN** the backups drill runs
+- **THEN** the durability drill's cluster reports the `fsync`, `synchronous_commit` and `full_page_writes` the role renders, and holds the committed marker row
+
+#### Scenario: the image follows the role's options {#testing/FR-1130/S3}
+- **GIVEN** the drill image built for the role's current cluster options
+- **WHEN** an option the `databases` role passes when it creates a cluster changes
+- **THEN** the image tag changes and the next run builds the image
+
+### Requirement: `testing/FR-1131` - the periodic full run runs from scratch
+
+The periodic full run (`gates/FR-005`) SHALL run every `integration_docker` file of every gate lane, not only the Molecule files, and SHALL run them from scratch: on images built with no cache and no baked layer (`testing/FR-1090`), with clusters created at run time, with no fact cache, with the SSH settings the host converge uses, and with every replay `testing/FR-1122` moved out of a scenario. A file that passes in a gate run and fails in the full run SHALL be reported as a contradicted pass as `gates/FR-005` says, naming which of these settings the full run used.
+
+#### Scenario: a fault only a from-scratch run shows {#testing/FR-1131/S1}
+- **GIVEN** a fake heavy-tier file that passes on a baked image and fails on a bare one, recorded passing, and a full run that is due
+- **WHEN** the full run runs
+- **THEN** it reports the file as a contradicted pass naming the bare image, and its pass is gone from the store
+
+#### Scenario: the container drills are in it {#testing/FR-1131/S2}
+- **GIVEN** the backups container test recorded passing and a full run that is due
+- **WHEN** the full run runs
+- **THEN** the backups container test runs, with a pre-created cluster in neither image nor run

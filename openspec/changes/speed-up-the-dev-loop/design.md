@@ -150,6 +150,8 @@ Considered: keying per scenario in a new store. Rejected, because one Molecule f
 
 ### 8. The guard holds light runs while a heavy run is in
 
+Superseded: the archived `let-light-gate-runs-pass-a-heavy-run` deleted `yield/1` and `GATEHOUSE_HEAVY_YIELD`, and a light run no longer waits (`testing/FR-935/S19`, SCR-002). The text below records what tasks 8.1 and 8.2 built.
+
 `Gatehouse.HeavyRun.yield/1` returns at once inside a heavy run, by the token `hold/2` sets. Otherwise, while the machine port is held, it waits, printing the holder's label, pid and directory once a minute, as a heavy waiter does (`testing/FR-935/S2`). It never takes the port. Two light runs never wait on each other.
 
 `Gatehouse.Tests.Recorder.attach/0` calls it before it attaches. Every suite calls `attach/0`, the kit for products and the four helpers since `testing/FR-1040`, whose green-lane check is then the enforcement mechanism for the hold too. The gate runner calls it before each step of a gate that is not itself heavy, so a `mix precommit` stops between steps. `GATEHOUSE_HEAVY_YIELD=0` skips the wait.
@@ -243,7 +245,6 @@ Considered: running only the changed package's tests first, as `land.sh` does. R
 - [A canary failure lands unseen] → The product learns after the push, not before. The next prepush prints the result, and a product that must not break turns `blocking: true`.
 - [Two landings back to back] → The second prepush waits for the first's background canary, as it waited for the canary inside the first prepush today.
 - [`reaches/3` misses an include] → A scenario passes on a stale key. A file whose scenario cannot be read keys over the fallback globs, and `inputs: :all` stays available.
-- [Back-to-back heavy runs starve light runs] → An agent waits. `GATEHOUSE_HEAVY_YIELD=0` lets it through, and the waiter prints who holds.
 - [The machine cap slows a lone run] → A run alone on the machine rarely plans more lanes than it has CPUs, so the cap binds when runs overlap. `GATEHOUSE_MACHINE_SLOTS` raises it.
 - [Stopping at the first failure hides the second] → A red run reports fewer failures. Each rerun ranks the failures first, and `GATEHOUSE_KEEP_GOING=1` runs everything.
 

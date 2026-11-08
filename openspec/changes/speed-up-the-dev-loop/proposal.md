@@ -44,7 +44,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: which suites record their passes, what a tier lane's key covers, which files reselect every test, how the template build compiles, when the canary runs, what a light run waits for, how many test processes a machine runs, and in what order a gate runs its tests.
+- `testing`: which suites record their passes, what a tier lane's key covers, which files reselect every test, how the template build compiles, when the canary runs, how many test processes a machine runs, and in what order a gate runs its tests.
 
 ## Impact
 
@@ -54,7 +54,7 @@ None.
 - `Lagrange.Platform.Release.Template` or `LagrangeTestKit.Database.mix_build/3`, after `lane/template-race` lands.
 - `ops/lib/gates.ex` (the canary step keeps blocking products only), `Ops.Canary` (a background run after the push) and `.githooks/pre-push` (starts it).
 - `LagrangeHost.Molecule` (a scenario's inputs, over `reaches/3` from `spend-fewer-heavy-runs`) and `Ops.Lanes.due_tier/4`.
-- `Gatehouse.HeavyRun` (a hold light runs honor, and machine slots), `Gatehouse.Tests.Recorder` (calls the hold, records failures), `Gatehouse.Tests.Lanes` (slots, rank order, stop at first failure) and `Gatehouse.Tests.Store` (a failure record).
+- `Gatehouse.HeavyRun` (machine slots), `Gatehouse.Tests.Recorder` (calls the hold, records failures), `Gatehouse.Tests.Lanes` (slots, rank order, stop at first failure) and `Gatehouse.Tests.Store` (a failure record).
 - `ops/tiers.exs` (a `preflight:` key) and a new `ops/consumer_guards.exs`.
 
 ## Non-Goals
@@ -62,7 +62,7 @@ None.
 - GitHub CI, Hex publishing, or skipping a blocking prepush step. A green gate still runs every blocking step and every due test. The canary moves after the push because it never blocked.
 - Narrowing a `mix.lock` change to the dependencies it moved. A lock change still reruns every test.
 - Making Molecule, the gateway build or the browser image faster. The savings come from running them less often and later in a red run.
-- Pausing a light run that is already running. A light run checks the hold when it starts and between precommit steps.
+- Pausing a light run that is already running. A light run never waits on a heavy run (`testing/FR-935`, SCR-002).
 - Writing the services.env pin check. `lane/ho-int` adds it, and this change lists it as the first consumer guard row.
 - Why the `931fcb4a` landing ran no suite step. The landing script lives outside this repository.
 
@@ -83,5 +83,5 @@ None.
 - Both products: their tests and precommits wait for a heavy run through the kit's call to the recorder, their lanes share the machine slots, and their lanes run in rank order through their pin. A failed canary now reaches them after the push lands, in its log and the next prepush, not in the push output.
 - Axonn: its `service_pin` test, which scans `deps/lagrange` for Garage pins outside `services.env`, is the first row of `ops/consumer_guards.exs`.
 
-Cost: one `inputs:` key per gate tier, one closure rule for helper references, one lane failure, a dependency clone in the template build, a background canary run, a hold check per light run, one loopback port per CPU, a failure record per file, a `preflight:` key per heavy tier, and one registry file.
-Escape hatch: `mix test.lanes --full` and `mix test.affected --since REF` select without the store, and a tier entry may list `inputs: :all` to make its lane due on every run. `LAGRANGE_CANARY=0` skips the background canary. `GATEHOUSE_HEAVY_YIELD=0` lets a light run start beside a heavy run. `GATEHOUSE_MACHINE_SLOTS` pins the machine cap. `GATEHOUSE_KEEP_GOING=1` starts every lane after a failure.
+Cost: one `inputs:` key per gate tier, one closure rule for helper references, one lane failure, a dependency clone in the template build, a background canary run, one loopback port per CPU, a failure record per file, a `preflight:` key per heavy tier, and one registry file.
+Escape hatch: `mix test.lanes --full` and `mix test.affected --since REF` select without the store, and a tier entry may list `inputs: :all` to make its lane due on every run. `LAGRANGE_CANARY=0` skips the background canary. `GATEHOUSE_MACHINE_SLOTS` pins the machine cap. `GATEHOUSE_KEEP_GOING=1` starts every lane after a failure.

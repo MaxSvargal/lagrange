@@ -3,24 +3,19 @@
 ### Requirement: `testing/FR-935` — heavy runs on one machine take turns
 
 A full run of the test lanes, a push gate, the canary run after a push, a Molecule scenario and a
-test's image build SHALL run
-one at a time across every worktree on the machine, the second waiting and printing who holds the
-lock. Inside a run, its container scenarios and image builds SHALL take turns with each other, so
-the Docker VM's peak is the largest of them and not their sum, while its lanes still run side by
-side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
-moment that process dies, with nothing left for anyone to kill or clean up.
-While a heavy run holds the lock, a light run (`mix test`, `mix test.affected` without `--gate`,
-a `mix test.lanes` lane set or `mix precommit`) SHALL wait before it starts and a
-`mix precommit` SHALL wait before each step, printing who holds the lock, and SHALL take
-nothing. A heavy run's own children SHALL NOT wait. `GATEHOUSE_HEAVY_YIELD=0` SHALL skip the wait.
-A light run's wait SHALL end after `GATEHOUSE_LIGHT_WAIT` (default 10 minutes); it SHALL then
-print that it waited its bound and start beside the heavy run holding the light slot of
-`testing/FR-901`, and a second light run that reaches its bound while the light slot is held
-SHALL wait for that slot. When the machine cap is 1 there is no light slot and the wait has no
-bound. When the lock's port cannot be bound for any reason but a live holder, the bind refused
+test's image build SHALL run across every worktree on the machine no more than
+`GATEHOUSE_HEAVY_RUNS` at a time (default 1; an unset value, a non-integer or a value below 1 is
+1), the next waiting and printing who holds the lock. Inside a run, its container scenarios and
+image builds SHALL take turns with each other, so the Docker VM's peak is the largest of them and
+not their sum, while its lanes still run side by side. The lock SHALL be held only by the process
+doing the work, and the kernel SHALL free it the moment that process dies, with nothing left for
+anyone to kill or clean up. A light run, `mix test`, `mix test.affected` without `--gate` and
+`mix precommit` among them, SHALL start and finish while a heavy run holds the machine and SHALL
+NOT wait on one.
+When the lock's port cannot be bound for any reason but a live holder, the bind refused
 (`eacces` or `eperm` in a sandbox) or a listener on the port that writes no holder record within
-5 seconds, a heavy run and a light run's wait SHALL exit 1 at once, printing the port, the reason
-and `GATEHOUSE_HEAVY_PORT`, and SHALL neither run unguarded nor wait.
+5 seconds, a heavy run SHALL exit 1 at once, printing the port, the reason and
+`GATEHOUSE_HEAVY_PORT`, and SHALL neither run unguarded nor wait.
 Heavy runs waiting for the lock SHALL be served from one machine-wide queue: every waiter of
 class `landing` (`mix gatehouse.heavy --class landing`, and the lander's finish gate) before
 every waiter of class `run`, and within a class in the order they queued. A waiter that leaves
@@ -58,14 +53,6 @@ and directory, take nothing, and exit 0 at once.
 - **WHEN** `LagrangeHost.Molecule.run/4` runs while another run holds the lock
 - **THEN** with a fake `docker` on the path it calls nothing until the lock frees, and with a stub `:runner` it does not wait
 
-#### Scenario: a light run waits for a heavy run {#testing/FR-935/S8}
-- **WHEN** a `mix test` starts while another process holds the lock
-- **THEN** it runs no test until the lock frees, prints the holder's label, pid and directory, and a second light run waiting beside it does not wait on it
-
-#### Scenario: a precommit stops between steps {#testing/FR-935/S9}
-- **WHEN** a heavy run takes the lock while a `mix precommit` is inside a step
-- **THEN** that step finishes, the next waits until the lock frees, and with `GATEHOUSE_HEAVY_YIELD=0` it does not wait
-
 #### Scenario: first come, first served {#testing/FR-935/S10}
 - **GIVEN** the lock held, and heavy waiters A then B of class `run` queued in that order
 - **WHEN** the holder is out
@@ -91,20 +78,10 @@ and directory, take nothing, and exit 0 at once.
 - **WHEN** `mix gatehouse.heavy --status --json` runs
 - **THEN** it exits 0 at once, lists the holder and then the `landing` waiter before the `run` waiter, and the queue is unchanged
 
-#### Scenario: a light run waits at most its bound {#testing/FR-935/S15}
-- **GIVEN** a machine cap of 4, a heavy run holding the lock and 3 slots, and `GATEHOUSE_LIGHT_WAIT` of 2 seconds
-- **WHEN** a `mix test` starts
-- **THEN** it runs no test for 2 seconds, then prints that it waited its bound and runs holding the fourth slot while the heavy run still holds the lock
-
-#### Scenario: one light run at a time past its bound {#testing/FR-935/S16}
-- **GIVEN** the state of S15 with the light slot held by the first light run
-- **WHEN** a second `mix test` reaches its bound
-- **THEN** it waits until the first light run ends or the heavy run frees the lock
-
 #### Scenario: a refused bind fails visibly {#testing/FR-935/S17}
 - **GIVEN** a seam that refuses the bind of the lock's port with `eperm`
-- **WHEN** `mix gatehouse.heavy -- true` and then a `mix test` start
-- **THEN** each exits 1 at once, printing the port, `eperm` and `GATEHOUSE_HEAVY_PORT`, and the command and the tests do not run
+- **WHEN** `mix gatehouse.heavy -- true` starts
+- **THEN** it exits 1 at once, printing the port, `eperm` and `GATEHOUSE_HEAVY_PORT`, and the command does not run
 
 #### Scenario: a foreign listener fails visibly {#testing/FR-935/S18}
 - **GIVEN** a process that is not a heavy run listening on the lock's port and writing no holder record
