@@ -3,7 +3,8 @@ defmodule LagrangeHost.LoopRows do
   The rows a loop host declares (`deployment/FR-247`, `deployment/FR-264`):
   `lagrange_loop_owner`, one mapping, the loop owner, with its `name` and optionally
   the host profile's budget keys; `lagrange_loop_repos`, one row per product the owner loops
-  on; and `lagrange_loop_claude_accounts`, the agent CLI accounts every loop shares.
+  on; and `lagrange_loop_claude_accounts`, the agent CLI accounts every loop shares, each
+  a login `dir` or another Unix `user`'s default sign-in, never both.
 
   A key that names a credential refuses the declaration before any command runs. The refusal
   names the row and the key and never the value, so a pasted secret does not reach a log.
@@ -28,6 +29,7 @@ defmodule LagrangeHost.LoopRows do
          {:ok, [owner]} <- rows([owner], "lagrange_loop_owner", path),
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
+         :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
          :ok <- owner(owner, path) do
       {:ok, %{owner: owner, repos: repos, claude: claude}}
@@ -75,6 +77,21 @@ defmodule LagrangeHost.LoopRows do
   defp refusal(variable, label, key, path) do
     "#{path}: row #{label} of #{variable} has the key #{key}, which names a credential; " <>
       "a loop host holds none, so remove the key"
+  end
+
+  defp sign_ins(claude, path) do
+    claude
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn
+      {%{"user" => _, "dir" => _} = row, index} ->
+        {:error,
+         "#{path}: row #{label(row, index)} of lagrange_loop_claude_accounts has both `user` " <>
+           "and `dir`; a row is another user's default sign-in (`user`) or a login directory " <>
+           "(`dir`), so keep one"}
+
+      _row ->
+        nil
+    end)
   end
 
   defp name(owner, path) do

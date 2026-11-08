@@ -368,6 +368,30 @@ defmodule LagrangeHost.HostDeclarationTest do
     end
   end
 
+  describe "deployment/FR-264/S4" do
+    @describetag scenario: "deployment/FR-264/S4"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    test "a Claude account row with both user and dir is refused naming the row, and nothing runs",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      lagrange_loop_claude_accounts:
+        - {name: dev2, user: dev2, dir: /srv/claude/dev2}
+      """)
+
+      error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+      assert error.message =~ "dev2"
+      assert error.message =~ "`user`" and error.message =~ "`dir`"
+      refute_received {:ran, _exe, _args}
+    end
+  end
+
   describe "deployment/FR-228/S5" do
     @describetag scenario: "deployment/FR-228/S5"
 
