@@ -19,7 +19,6 @@ defmodule Lagrange.Loop.TurnSlots do
   def hold(_dir, nil, fun, _waiting), do: fun.()
 
   def hold(dir, lanes, fun, waiting) do
-    File.mkdir_p!(dir)
     slot = acquire(dir, lanes, waiting, false)
 
     try do
@@ -30,13 +29,7 @@ defmodule Lagrange.Loop.TurnSlots do
   end
 
   defp acquire(dir, lanes, waiting, waited?) do
-    live = live(dir)
-
-    slot =
-      if length(live) < lanes,
-        do: Enum.find_value(0..(lanes - 1), &take(Path.join(dir, "slot-#{&1}")))
-
-    case slot do
+    case take(dir, lanes) do
       nil ->
         unless waited?, do: waiting.()
         Process.sleep(@poll)
@@ -47,6 +40,28 @@ defmodule Lagrange.Loop.TurnSlots do
     end
   end
 
+  @doc """
+  Takes a slot in `dir` when fewer than `limit` turns hold one, without
+  waiting: the slot's path, or `nil` when all are taken. A `nil` limit
+  always takes one.
+  """
+  @spec take(Path.t(), pos_integer() | nil) :: Path.t() | nil
+  def take(dir, nil) do
+    File.mkdir_p!(dir)
+    claim(Path.join(dir, "slot-#{System.pid()}-#{System.unique_integer([:positive])}"))
+  end
+
+  def take(dir, limit) do
+    File.mkdir_p!(dir)
+
+    if count(dir) < limit,
+      do: Enum.find_value(0..(limit - 1), &claim(Path.join(dir, "slot-#{&1}")))
+  end
+
+  @doc "How many live turns hold a slot in `dir`."
+  @spec count(Path.t()) :: non_neg_integer()
+  def count(dir), do: length(live(dir))
+
   defp live(dir) do
     dir
     |> Path.join("slot-*")
@@ -56,7 +71,7 @@ defmodule Lagrange.Loop.TurnSlots do
     end)
   end
 
-  defp take(path) do
+  defp claim(path) do
     case File.open(path, [:write, :exclusive]) do
       {:ok, io} ->
         IO.write(io, "#{System.pid()} #{:erlang.pid_to_list(self())}")

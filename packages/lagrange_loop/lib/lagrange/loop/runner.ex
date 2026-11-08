@@ -22,6 +22,7 @@ defmodule Lagrange.Loop.Runner do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{
+    Accounts,
     Batch,
     Config,
     Finish,
@@ -31,7 +32,6 @@ defmodule Lagrange.Loop.Runner do
     HostProfile,
     Inbox,
     Land,
-    LimitHold,
     PlanRun,
     Preflight,
     Progress,
@@ -39,7 +39,6 @@ defmodule Lagrange.Loop.Runner do
     Reviewer,
     Skills,
     Tasks,
-    TurnSlots,
     Worktree
   }
 
@@ -376,7 +375,8 @@ defmodule Lagrange.Loop.Runner do
           radius: st.radius[change],
           agent: st.agent,
           agent_opts: st.agent_opts,
-          limit_notify: limit_notify(st, change)
+          limit_notify: limit_notify(st, change),
+          pool: Accounts.pool(st.profile)
         },
         Map.new(st.review)
       )
@@ -830,20 +830,15 @@ defmodule Lagrange.Loop.Runner do
 
     lanes = st.config[:lanes]
 
-    LimitHold.guard(
-      fn ->
-        TurnSlots.hold(
-          HostProfile.turns_dir(st.profile),
-          lanes,
-          fn -> st.agent.turn(request, st.agent_opts) end,
-          fn ->
-            source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
-            record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
-          end
-        )
+    Accounts.turn(request, &st.agent.turn(&1, st.agent_opts),
+      pool: Accounts.pool(st.profile),
+      machine: {HostProfile.turns_dir(st.profile), lanes},
+      waiting: fn ->
+        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
       end,
-      st.config[:limit_wait],
-      limit_notify(st, st.change)
+      limit_wait: st.config[:limit_wait],
+      notify: limit_notify(st, st.change)
     )
   end
 
@@ -852,9 +847,8 @@ defmodule Lagrange.Loop.Runner do
       {:waiting, at} ->
         record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
 
-      {:held, kind, until, _text} ->
+      {:held, account, kind, until, _text} ->
         at = DateTime.to_iso8601(until)
-        account = LimitHold.account()
         reason = "#{kind} refused on #{account}; coder turns resume at #{at}"
         record(st, nil, change, "limit_hold", %{"kind" => Atom.to_string(kind), "until" => at})
 
@@ -864,6 +858,20 @@ defmodule Lagrange.Loop.Runner do
           change: change,
           reason: reason,
           key: "limit:#{account}:#{at}"
+        })
+
+      {:not_signed_in, name, until} ->
+        at = DateTime.to_iso8601(until)
+        record(st, nil, change, "limit_hold", %{"kind" => "not_signed_in", "until" => at})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason:
+            "the agent CLI account #{name} is not signed in; its turns move to the " <>
+              "other accounts until #{at}",
+          key: "signin:#{name}:#{at}"
         })
 
       {:fault, text} ->

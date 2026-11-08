@@ -16,7 +16,21 @@ defmodule Lagrange.Loop.PlanRun do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Approve, Contract, Metadata}
-  alias Lagrange.Loop.{Config, Git, Inbox, Land, Locks, PlanCheck, Reviewer, Runner, Tasks}
+
+  alias Lagrange.Loop.{
+    Accounts,
+    Config,
+    Git,
+    HostProfile,
+    Inbox,
+    Land,
+    Locks,
+    PlanCheck,
+    Reviewer,
+    Runner,
+    Tasks
+  }
+
   alias Lagrange.Loop.Store.Event
 
   @rule "loop.plan_approval=auto"
@@ -178,6 +192,14 @@ defmodule Lagrange.Loop.PlanRun do
     end
   end
 
+  defp profile(root, opts) do
+    case opts[:profile] || HostProfile.load(root) do
+      {:ok, profile} -> profile
+      {:error, _} -> nil
+      profile -> profile
+    end
+  end
+
   defp drop_plan_ready(yaml) do
     text = File.read!(yaml)
     kept = text |> String.split("\n") |> Enum.reject(&String.match?(&1, ~r/^plan:\s*ready\s*$/))
@@ -194,7 +216,8 @@ defmodule Lagrange.Loop.PlanRun do
           config: config,
           radius: radius,
           agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
-          agent_opts: Keyword.get(opts, :agent_opts, [])
+          agent_opts: Keyword.get(opts, :agent_opts, []),
+          pool: Accounts.pool(profile(root, opts))
         },
         Map.new(Keyword.get(opts, :review, []))
       )

@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Reviewer do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, LimitHold, Prompt}
+  alias Lagrange.Loop.{Accounts, Config, Prompt}
 
   @tools "Read,Grep,Glob"
 
@@ -52,7 +52,7 @@ defmodule Lagrange.Loop.Reviewer do
 
   @doc """
   Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`. `%{verdict:, findings:, session:, model:}`
+  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`). `%{verdict:, findings:, session:, model:}`
   where `verdict` is `:pass`, `:block` or `:unknown`.
   """
   @spec review(Path.t(), String.t(), map()) :: map()
@@ -75,10 +75,12 @@ defmodule Lagrange.Loop.Reviewer do
     }
 
     result =
-      LimitHold.guard(
-        fn -> ctx.agent.turn(request, ctx.agent_opts) end,
-        ctx.config[:limit_wait],
-        Map.get(ctx, :limit_notify, fn _ -> :ok end)
+      Accounts.turn(request, &ctx.agent.turn(&1, ctx.agent_opts),
+        pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil) end),
+        machine: nil,
+        waiting: fn -> :ok end,
+        limit_wait: ctx.config[:limit_wait],
+        notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 
     verdict =

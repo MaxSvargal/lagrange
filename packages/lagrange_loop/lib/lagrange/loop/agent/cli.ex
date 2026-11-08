@@ -94,8 +94,11 @@ defmodule Lagrange.Loop.Agent.Cli do
       {~c"GATEHOUSE_ACTOR", ~c"agent"},
       {~c"GATEHOUSE_LOOP", ~c"1"},
       {~c"CLAUDECODE", false}
-    ] ++ Enum.map(request.env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end)
+    ] ++ Enum.map(request.env, fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
+
+  defp value(false), do: false
+  defp value(v), do: String.to_charlist(v)
 
   defp collect(port, on_call, events, partial, halted) do
     receive do
