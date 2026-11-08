@@ -72,8 +72,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   @doc """
   The claim on `id`: its object `sha`, `branch`, `host`, the claimant's
-  `root` and `time` (nil when unreadable), or nil when there is none or the
-  remote does not answer.
+  `root`, `time` (nil when unreadable) and OS `pid` (nil when the claim
+  predates it), or nil when there is none or the remote does not answer.
   """
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
@@ -86,7 +86,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
         branch: branch,
         host: host,
         root: Enum.at(rest, 0),
-        time: time(Enum.at(rest, 1))
+        time: time(Enum.at(rest, 1)),
+        pid: Enum.at(rest, 3)
       }
     else
       _ -> nil
@@ -146,7 +147,11 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     {host, _} = System.cmd("hostname", [])
     nonce = Base.encode16(:crypto.strong_rand_bytes(8))
     time = DateTime.utc_now() |> DateTime.to_iso8601()
-    text = Enum.join([branch, String.trim(host), Path.expand(root), time, nonce], "\n") <> "\n"
+
+    text =
+      Enum.join([branch, String.trim(host), Path.expand(root), time, nonce, System.pid()], "\n") <>
+        "\n"
+
     file = Path.join(System.tmp_dir!(), "id-claim-#{nonce}")
 
     try do

@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.Claims do
   `refs/claims/<change>` per claimed change on the remote that holds the
   requirement id claims, pushed without force, so a loop and a lane never
   both start one change. A claim older than an hour whose holder is on
-  this host and gone counts as none and is replaced under a lease.
+  this host and gone (for a loop, its checkout or its watch process)
+  counts as none and is replaced under a lease, once.
   """
   @moduledoc tier: :internal
 
@@ -66,7 +67,7 @@ defmodule Lagrange.Loop.Claims do
 
           lapsed?(info) ->
             case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix) do
-              :taken -> claim(root, remote, change, claimant)
+              :taken -> {:taken, holder}
               result -> result
             end
 
@@ -119,7 +120,8 @@ defmodule Lagrange.Loop.Claims do
 
   defp lapsed?(_info), do: false
 
-  defp gone?(%{branch: "loop:" <> root}), do: not File.dir?(root)
+  defp gone?(%{branch: "loop:" <> root} = info),
+    do: not File.dir?(root) or not running?(info[:pid])
 
   defp gone?(%{branch: branch, root: root}) when is_binary(root) do
     not File.dir?(root) or
@@ -133,6 +135,13 @@ defmodule Lagrange.Loop.Claims do
   end
 
   defp gone?(_info), do: false
+
+  defp running?(pid) when is_binary(pid) do
+    not String.match?(pid, ~r/\A\d+\z/) or
+      match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+  end
+
+  defp running?(nil), do: true
 
   defp host, do: System.cmd("hostname", []) |> elem(0) |> String.trim()
 end

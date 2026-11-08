@@ -22,10 +22,11 @@ defmodule Lagrange.Loop.ClaimsTest do
   defp claim_ref(remote, change),
     do: git!(Path.dirname(remote), ["--git-dir", remote, "for-each-ref", "refs/claims/#{change}"])
 
-  defp plant!(dir, remote, change, branch, host, root, hours_ago) do
+  defp plant!(dir, remote, change, branch, host, root, hours_ago, pid \\ nil) do
     time = DateTime.utc_now() |> DateTime.add(-hours_ago * 3600, :second) |> DateTime.to_iso8601()
     file = Path.join(dir, "blob-#{change}")
-    File.write!(file, Enum.join([branch, host, root, time, "n#{change}"], "\n") <> "\n")
+    lines = [branch, host, root, time, "n#{change}"] ++ if(pid, do: [pid], else: [])
+    File.write!(file, Enum.join(lines, "\n") <> "\n")
     sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
     git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
   end
@@ -161,5 +162,38 @@ defmodule Lagrange.Loop.ClaimsTest do
     error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "c"]) end
     assert error.message =~ "detached HEAD"
     assert claim_ref(remote, "c") == ""
+  end
+
+  @tag scenario: "coding-loop/FR-241/S8"
+  test "a loop claim whose watch has ended is taken, and one whose watch runs is refused", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => planned(), "d" => planned()})
+    {remote, lane} = shared!(dir, root)
+    {ended, 0} = System.cmd("sh", ["-c", "echo $$"])
+    plant!(dir, remote, "c", Claims.loop(root), host(), root, 2, String.trim(ended))
+    plant!(dir, remote, "d", Claims.loop(root), host(), root, 2, System.pid())
+
+    mix_loop(lane, ["claim", "c"])
+    assert claim_text(remote, "c") =~ "lane/c\n"
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "d"]) end
+    assert error.message =~ "claimed by #{Claims.loop(root)} on "
+  end
+
+  @tag scenario: "coding-loop/FR-241/S9"
+  test "a lapsed claim the remote refuses to replace returns its holder once", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/old", host(), lane, 2)
+    hook = Path.join([remote, "hooks", "update"])
+    zero = String.duplicate("0", 40)
+    File.write!(hook, "#!/bin/sh\n[ \"$2\" = #{zero} ] || [ \"$3\" = #{zero} ] || exit 1\n")
+    File.chmod!(hook, 0o755)
+
+    claim = Task.async(fn -> Claims.claim(lane, "c", "lane/c") end)
+
+    assert {:taken, "lane/old on " <> _} = Task.await(claim, 20_000)
+    assert claim_text(remote, "c") =~ "lane/old\n"
   end
 end
