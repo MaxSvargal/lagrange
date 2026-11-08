@@ -4,7 +4,7 @@ defmodule LagrangeHost.LoopProbe do
   read over SSH as that account and changing nothing.
 
   One script, `priv/bin/probe-loop.sh`, is sent through `LagrangeHost.Remote` with
-  `sudo -u ACCOUNT -i` for each account. It prints `ok|warn|fail ACCOUNT:ITEM DETAIL` rows,
+  `sudo -n /usr/local/bin/lagrange-as ACCOUNT sh -c SCRIPT` for each account, which sets the account's `HOME` and the pinned toolchain without a login shell to re-expand the arguments. It prints `ok|warn|fail ACCOUNT:ITEM DETAIL` rows,
   which this module turns into `LagrangeHost.Report` items. What the script compares with
   comes from the declaration: the `[tools]` pins of the repository's `mise.toml`, the floor of
   `fs.inotify.max_user_watches` the `confinement` role sets (the inventory's
@@ -107,7 +107,12 @@ defmodule LagrangeHost.LoopProbe do
       for repo <- account["repos"] || [], row = specs.repos[repo], row != nil do
         mirror = Path.join(specs.mirrors, repo <> ".git")
         path = row["path"] || "~/loops/#{repo}"
-        ["mirror|#{repo}|#{mirror}", "clone|#{repo}|#{path}"]
+
+        [
+          "mirror|#{repo}|#{mirror}",
+          "clone|#{repo}|#{path}",
+          "unit|#{repo}|#{path}|#{account["watch"] == true}"
+        ]
       end
 
     specs.pins ++
@@ -124,25 +129,22 @@ defmodule LagrangeHost.LoopProbe do
       ] ++ List.flatten(repos)
   end
 
-  # The script travels base64 encoded as `$0` of a one-line wrapper: `sudo -i` backslash-escapes
-  # every shell metacharacter of an argument, newlines among them, which a script cannot survive.
-  @wrapper ~S'sh -c "$(printf %s "$0" | base64 -d)" probe "$@"'
+  @lagrange_as "/usr/local/bin/lagrange-as"
 
   defp probe(config, root, host_name, host, account, specs, deps) do
     name = account["name"]
-    script = @script |> File.read!() |> Base.encode64()
+    script = File.read!(@script)
 
     argv =
       [
         "sudo",
         "-n",
-        "-u",
+        @lagrange_as,
         name,
-        "-i",
         "sh",
         "-c",
-        @wrapper,
         script,
+        "probe",
         name,
         specs.floor,
         specs.port

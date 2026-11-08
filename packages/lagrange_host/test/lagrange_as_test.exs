@@ -101,6 +101,28 @@ defmodule LagrangeHost.LagrangeAsTest do
       end
     end
 
+    test "the account's ~/.local/bin leads PATH once, with and without mise", ctx do
+      local = ctx.home <> "/.local/bin"
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} = run(ctx, ["sh", "-c", "echo \"$PATH\""], flags)
+        path = String.trim(out)
+        assert String.starts_with?(path, local <> ":"), path
+        assert length(String.split(path, local)) == 2, path
+      end
+
+      path = local <> ":" <> ctx.bin <> ":" <> System.get_env("PATH")
+      {user, 0} = System.cmd("id", ["-un"])
+
+      {out, 0} =
+        System.cmd(ctx.helper, [String.trim(user), "sh", "-c", "echo \"$PATH\""],
+          env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}],
+          stderr_to_stdout: true
+        )
+
+      assert length(String.split(out, local)) == 2, out
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 

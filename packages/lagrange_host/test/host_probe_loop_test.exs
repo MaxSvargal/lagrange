@@ -16,11 +16,11 @@ defmodule LagrangeHost.HostProbeLoopTest do
     "erl" => "echo 29",
     "elixir" => ~S|echo "Elixir 1.20.4 (compiled with Erlang/OTP 29)"|,
     "inotifywait" => "exit 0",
-    "sysctl" => "echo 524288",
     "bwrap" => "exit 0",
     "psql" => "echo 1",
     "git" => "echo 'abc refs/heads/develop'",
     "socat" => "exit 0",
+    "systemctl" => ~S|[ "$1 $2" = "--user is-active" ] && echo active|,
     "mix" => "echo '* phx_new-1.8.14'",
     "claude" => ~S|echo '{"loggedIn": true}'|,
     "docker" => """
@@ -33,10 +33,11 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
   @sudo """
   #!/bin/sh
+  [ "$1" = "-n" ] && [ "$2" = "/usr/local/bin/lagrange-as" ] || { echo "sudo: unexpected argv: $*" >&2; exit 64; }
   acct=$3
-  shift 4
+  shift 3
   [ -e "$STUB_DIR/testenv_$acct" ] && export LAGRANGE_TEST_DATABASE_URL=ecto://x
-  exec env "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:$STUB_DIR/sys" "$@"
+  exec env "LAGRANGE_PROC=$STUB_DIR/proc/$acct" "HOME=$STUB_DIR/homes/$acct" "PATH=$STUB_DIR/bin/$acct:$STUB_DIR/sys" "$@"
   """
 
   defp setup_host(dir, opts) do
@@ -52,6 +53,15 @@ defmodule LagrangeHost.HostProbeLoopTest do
     "npm:@fission-ai/openspec" = "1.11.0"
     """)
 
+    if opts[:watch] do
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+      File.write!(
+        loop,
+        String.replace(File.read!(loop), "name: dev1,", "name: dev1, watch: true,")
+      )
+    end
+
     if floor = opts[:floor] do
       File.write!(
         Path.join(root, "ops/ansible/inventory/group_vars/all/sysctls.yml"),
@@ -62,7 +72,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
     sys = Path.join(dir, "sys")
     File.mkdir_p!(sys)
 
-    for host_dir <- ["/usr/bin", "/bin"],
+    for host_dir <- ["/usr/bin", "/bin", "/sbin"],
         name <- File.ls!(host_dir),
         not Map.has_key?(@defaults, name),
         not File.exists?(Path.join(sys, name)) do
@@ -76,6 +86,14 @@ defmodule LagrangeHost.HostProbeLoopTest do
     File.write!(Path.join(dir, "log"), "")
 
     for acct <- ["dev1", "dev2"] do
+      proc = Path.join(dir, "proc/#{acct}/sys/fs/inotify")
+      File.mkdir_p!(proc)
+
+      File.write!(
+        Path.join(proc, "max_user_watches"),
+        "#{get_in(opts, [:watches, acct]) || 524_288}\n"
+      )
+
       File.mkdir_p!(Path.join(dir, "homes/#{acct}/loops/lagrange/.git"))
       File.mkdir_p!(Path.join(dir, "homes/#{acct}/.local/state/lagrange"))
       File.touch!(Path.join(dir, "homes/#{acct}/.local/state/lagrange/loop_setup.lagrange"))
@@ -196,10 +214,9 @@ defmodule LagrangeHost.HostProbeLoopTest do
       root =
         setup_host(dir,
           answers: %{
-            {"dev1", "sysctl"} => "echo 8192",
-            {"dev2", "sysctl"} => "echo 8192",
             {"dev2", "bwrap"} => "echo 'bwrap: Operation not permitted' >&2; exit 1"
-          }
+          },
+          watches: %{"dev1" => 8192, "dev2" => 8192}
         )
 
       {out, result} = probe(dir, root, [])
@@ -280,6 +297,91 @@ defmodule LagrangeHost.HostProbeLoopTest do
       {_out, :ok} = probe(dir, root, [])
 
       assert Enum.any?(calls(dir), &(&1 =~ "dev1 docker buildx version"))
+    end
+  end
+
+  describe "LagrangeHost.LoopProbe.items/4" do
+    @tag subject: "LagrangeHost.LoopProbe.items/4/script-as-plain-argument"
+    test "the script reaches the account as a plain argument, with no login shell to expand it",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+
+      {out, :ok} = probe(dir, root, [])
+
+      refute out =~ "unexpected argv", out
+      refute out =~ "no row", out
+      assert out =~ ~r/^ok dev1:uv /m, out
+    end
+  end
+
+  describe "LagrangeHost.LoopProbe.items/4/unit" do
+    @describetag subject: "LagrangeHost.LoopProbe.items/4/unit"
+
+    @inactive %{
+      {"dev1", "systemctl"} => ~S|[ "$1 $2" = "--user is-active" ] && { echo inactive; exit 3; }|,
+      {"dev2", "systemctl"} => ~S|[ "$1 $2" = "--user is-active" ] && { echo inactive; exit 3; }|
+    }
+
+    test "an active unit is ok and is read under the checkout's unit name", %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+
+      {out, :ok} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:unit:lagrange lagrange-loop-lagrange\.service is active/m, out
+
+      assert Enum.any?(
+               calls(dir),
+               &(&1 == "dev1 systemctl --user is-active lagrange-loop-lagrange.service")
+             )
+    end
+
+    test "an inactive unit warns without watch and fails with it", %{tmp_dir: dir} do
+      root = setup_host(dir, watch: true, answers: @inactive)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:unit:lagrange .*inactive.*watch/m, out
+      assert out =~ ~r/^warn dev2:unit:lagrange .*inactive/m, out
+      assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-253/S5" do
+    @describetag scenario: "deployment/FR-253/S5"
+
+    defp digest(path),
+      do: Base.encode16(:crypto.hash(:sha256, File.read!(path)), case: :lower) <> "  -"
+
+    defp stamp(dir, acct),
+      do: Path.join(dir, "homes/#{acct}/.local/state/lagrange/loop_setup.lagrange")
+
+    defp write_state(dir, acct, stamp_body) do
+      lock = Path.join(dir, "homes/#{acct}/loops/lagrange/mix.lock")
+      profile = Path.join(dir, "homes/#{acct}/.config/lagrange/loop_host.exs")
+      File.mkdir_p!(Path.dirname(profile))
+      File.write!(lock, "%{}\n")
+      File.write!(profile, "[lanes: 1]\n")
+      File.write!(stamp(dir, acct), stamp_body.(lock, profile))
+    end
+
+    test "a missing stamp and a stamp older than the lock file or profile warn, a current one is ok",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      File.rm!(stamp(dir, "dev1"))
+      write_state(dir, "dev2", fn _, _ -> "stale\n" end)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^warn dev1:clone:lagrange .*no successful setup/m, out
+      assert out =~ ~r/^warn dev2:clone:lagrange .*changed since its last successful setup/m, out
+      assert result == :ok
+
+      write_state(dir, "dev2", fn lock, profile ->
+        digest(lock) <> " " <> digest(profile) <> "\n"
+      end)
+
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^ok dev2:clone:lagrange /m, out
     end
   end
 end
