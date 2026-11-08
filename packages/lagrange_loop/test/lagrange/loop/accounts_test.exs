@@ -8,6 +8,8 @@ defmodule Lagrange.Loop.AccountsTest do
   # sessions there.
   use Lagrange.Loop.Case, async: false
 
+  import LagrangeTestKit.Env, only: [with_env: 1]
+
   alias Lagrange.Loop.{Accounts, HostProfile, Inbox, LimitHold}
   alias Lagrange.Loop.Agent.Cli
 
@@ -410,9 +412,7 @@ defmodule Lagrange.Loop.AccountsTest do
     """)
 
     File.chmod!(Path.join(bin, "kill"), 0o755)
-    path = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH")})
 
     assert Lagrange.Loop.TurnSlots.count(slots) == 1
     assert File.exists?(Path.join(dir, "raced"))
