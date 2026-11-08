@@ -4,7 +4,7 @@
 #   sh -c "$(cat probe-loop.sh)" probe ACCOUNT FLOOR DBPORT SPEC...
 # It prints one `ok|warn|fail ACCOUNT:ITEM DETAIL` row per item and changes nothing.
 # It reads the clone and the host profile under the account's home and nothing
-# else there, and runs one agent CLI command, `claude auth status --json`.
+# else there (the plugin lists under ~/.claude/plugins included), and runs one agent CLI command, `claude auth status --json`.
 acct=$1
 floor=$2
 dbport=$3
@@ -105,6 +105,46 @@ EOS
         else
           row ok "clone:$a" "$path, set up"
         fi
+      fi
+      ;;
+    skill)
+      # a=repo b=path c=skill name
+      path=$(home_path "$b")
+      [ -d "$path/.git" ] || continue
+      if [ -f "$path/.claude/skills/$c/SKILL.md" ]; then
+        row ok "skill:$a" "$c is under .claude/skills/"
+        continue
+      fi
+      plugins="$HOME/.claude/plugins/installed_plugins.json"
+      [ -z "${CLAUDE_CONFIG_DIR:-}" ] || plugins="$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
+      found=$(python3 -I -c '
+import json, os, sys
+path, skill, plugins = sys.argv[1:4]
+def load(p):
+    try:
+        with open(p) as h:
+            d = json.load(h)
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+enabled = {}
+for name in ("settings.json", "settings.local.json"):
+    enabled.update(load(os.path.join(path, ".claude", name)).get("enabledPlugins") or {})
+installed = load(plugins).get("plugins") or {}
+for key, on in enabled.items():
+    entry = installed.get(key)
+    entry = entry[0] if isinstance(entry, list) and entry else entry
+    root = entry.get("installPath") if isinstance(entry, dict) else None
+    if on is True and root:
+        for base, _, files in os.walk(root):
+            if base.endswith("/skills/" + skill) and "SKILL.md" in files:
+                print(key)
+                sys.exit(0)
+' "$path" "$c" "$plugins" 2>/dev/null)
+      if [ -n "$found" ]; then
+        row ok "skill:$a" "$c is provided by the installed plugin $found"
+      else
+        row fail "skill:$a" "no skill $c under $path/.claude/skills/ or in an installed plugin the checkout's settings enable; the next converge installs the plugins of the checkout's marketplace"
       fi
       ;;
     docker)

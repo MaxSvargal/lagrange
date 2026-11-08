@@ -1,4 +1,4 @@
-# protects: `mix host.probe --loop` reads, as each loop account and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per account and item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails (deployment/FR-251/S1 to S5, SCR-003 S6)
+# protects: `mix host.probe --loop` reads, as each loop account and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per account and item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails (deployment/FR-251/S1 to S5, SCR-003 S6, deployment/FR-255/S4)
 defmodule LagrangeHost.HostProbeLoopTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -96,6 +96,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       File.mkdir_p!(Path.join(dir, "homes/#{acct}/loops/lagrange/.git"))
       File.mkdir_p!(Path.join(dir, "homes/#{acct}/.local/state/lagrange"))
+      seed_skill(dir, acct, get_in(opts, [:skill, acct]) || :local)
       File.touch!(Path.join(dir, "homes/#{acct}/.local/state/lagrange/loop_setup.lagrange"))
       bin = Path.join(dir, "bin/#{acct}")
       File.mkdir_p!(bin)
@@ -111,6 +112,46 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     for acct <- opts[:test_env] || [], do: File.touch!(Path.join(dir, "testenv_#{acct}"))
     root
+  end
+
+  defp seed_skill(_dir, _acct, :none), do: :ok
+
+  defp seed_skill(dir, acct, :local) do
+    skill = Path.join(dir, "homes/#{acct}/loops/lagrange/.claude/skills/lagrange-lane-protocol")
+    File.mkdir_p!(skill)
+    File.touch!(Path.join(skill, "SKILL.md"))
+  end
+
+  defp seed_skill(dir, acct, kind) when kind in [:plugin, :plugin_compact] do
+    home = Path.join(dir, "homes/#{acct}")
+    claude = Path.join(home, "loops/lagrange/.claude")
+    File.mkdir_p!(claude)
+    install = Path.join(home, ".claude/plugins/cache/demo-plugin")
+    skill = Path.join(install, "priv/claude_plugin/skills/lagrange-lane-protocol")
+    File.mkdir_p!(skill)
+    File.touch!(Path.join(skill, "SKILL.md"))
+
+    settings = %{"enabledPlugins" => %{"demo-plugin@demo-market" => true}}
+
+    list = %{
+      "version" => 2,
+      "plugins" => %{
+        "demo-plugin@demo-market" => [%{"scope" => "user", "installPath" => install}]
+      }
+    }
+
+    encode =
+      if kind == :plugin_compact,
+        do: &JSON.encode!/1,
+        else: fn term ->
+          term
+          |> JSON.encode!()
+          |> String.replace(~r/[{,](?=")/, "\\0\n")
+          |> String.replace("}", "\n}")
+        end
+
+    File.write!(Path.join(claude, "settings.json"), encode.(settings))
+    File.write!(Path.join(home, ".claude/plugins/installed_plugins.json"), encode.(list))
   end
 
   # Runs the task in `root` with a remote that executes each ssh command locally against the stubs.
@@ -382,6 +423,41 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       {out, :ok} = probe(dir, root, [])
       assert out =~ ~r/^ok dev2:clone:lagrange /m, out
+    end
+  end
+
+  describe "deployment/FR-255/S4 compact" do
+    @describetag scenario: "deployment/FR-255/S4"
+
+    test "single-line JSON in settings and the plugin list resolves the skill", %{tmp_dir: dir} do
+      root = setup_host(dir, skill: %{"dev1" => :plugin_compact, "dev2" => :plugin})
+
+      {out, :ok} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:skill:lagrange .*installed plugin demo-plugin@demo-market/m, out
+      assert out =~ ~r/^ok dev2:skill:lagrange /m, out
+    end
+  end
+
+  describe "deployment/FR-255/S4" do
+    @describetag scenario: "deployment/FR-255/S4"
+
+    test "the skill from a local copy or an installed enabled plugin is ok, anything else fails",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, skill: %{"dev1" => :plugin, "dev2" => :none})
+      File.mkdir_p!(Path.join(dir, "homes/dev2/loops/lagrange/.claude"))
+
+      File.write!(
+        Path.join(dir, "homes/dev2/loops/lagrange/.claude/settings.json"),
+        ~s({\n  "enabledPlugins": {\n    "demo-plugin@demo-market": true\n  }\n}\n)
+      )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:skill:lagrange .*installed plugin demo-plugin@demo-market/m, out
+      assert out =~ ~r/^fail dev2:skill:lagrange .*lagrange-lane-protocol/m, out
+      assert out =~ "next: mix host.converge --host dev"
+      assert {:error, _} = result
     end
   end
 end

@@ -113,6 +113,37 @@
     - lagrange_repo_merged is not skipped
     - lagrange_repo_merged.rc != 0
 
+# A checkout that holds a marketplace becomes the account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`).
+- name: The checkout's own marketplace and the plugins its settings enable, installed as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - python3
+      - -I
+      - "-"
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_acct_home }}"
+    stdin: "{{ lookup('ansible.builtin.file', 'loop_plugins.py') }}"
+  register: lagrange_repo_plugins
+  changed_when: "lagrange_repo_plugins.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  failed_when: false
+  when:
+    - lagrange_repo_git.stat.exists
+    - not ansible_check_mode
+
+- name: A marketplace or plugin that could not be set up is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the plugins of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} are not set up:
+      {{ ((lagrange_repo_plugins.stdout_lines | select('match', 'warning: ') | list) + (lagrange_repo_plugins.stderr_lines | default([]) | select | list)[-1:]) | join(' | ') }}
+  when:
+    - lagrange_repo_plugins is not skipped
+    - >-
+      lagrange_repo_plugins.rc != 0 or
+      (lagrange_repo_plugins.stdout_lines | select('match', 'warning: ') | list | length > 0)
+
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:
     argv:

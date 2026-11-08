@@ -20,6 +20,7 @@ defmodule LagrangeHost.LoopProbe do
   @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
   @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
   @watches "fs.inotify.max_user_watches"
+  @skill "lagrange-lane-protocol"
 
   # The executable and the version command a pinned tool is read with, and how much of the
   # pin the command reports. A tool not listed is read as `<last segment> --version`.
@@ -111,6 +112,7 @@ defmodule LagrangeHost.LoopProbe do
         [
           "mirror|#{repo}|#{mirror}",
           "clone|#{repo}|#{path}",
+          "skill|#{repo}|#{path}|#{@skill}",
           "unit|#{repo}|#{path}|#{account["watch"] == true}"
         ]
       end

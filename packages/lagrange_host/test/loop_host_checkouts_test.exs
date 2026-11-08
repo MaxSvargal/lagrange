@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-247/S1 idempotence)
+# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: false
 
@@ -13,6 +13,18 @@ echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
     "lagrange-as" => ~S|#!/bin/sh
 shift 2
 exec "$@"
+|,
+    "claude" => ~S|#!/bin/sh
+echo "claude $*" >> "$STUB_LOG"
+if [ -e "$STUB_CLAUDE_FAIL" ]; then echo "marketplace refused: offline" >&2; exit 1; fi
+d="$PWD/.claude/plugins"
+mkdir -p "$d"
+case "$2 $3" in
+  "marketplace add") printf '{"demo-market":{"source":{"source":"directory","path":"%s"}}}\n' "$4" > "$d/known_marketplaces.json" ;;
+esac
+case "$2" in
+  install) printf '{"version":2,"plugins":{"%s":[{"installPath":"/x"}]}}\n' "$3" > "$d/installed_plugins.json" ;;
+esac
 |,
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
@@ -90,6 +102,8 @@ esac
     File.touch!(Path.join(dir, "log"))
     unit_fail = Path.join(dir, "unit_fails")
     if opts[:unit_fails], do: File.touch!(unit_fail), else: File.rm(unit_fail)
+    claude_fail = Path.join(dir, "claude_fails")
+    if opts[:claude_fails], do: File.touch!(claude_fail), else: File.rm(claude_fail)
     fail = Path.join(dir, "mix_fails")
     if opts[:mix_fails], do: File.touch!(fail), else: File.rm(fail)
 
@@ -137,6 +151,7 @@ esac
         {"STUB_HOMES", Path.join(dir, "homes")},
         {"STUB_LOG", Path.join(dir, "log")},
         {"STUB_MIX_FAIL", fail},
+        {"STUB_CLAUDE_FAIL", claude_fail},
         {"STUB_UNIT_FAIL", Path.join(dir, "unit_fails")},
         {"PATH", bin <> ":" <> System.get_env("PATH")}
       ]
@@ -423,6 +438,148 @@ esac
 
       assert systemctl(dir, "enable") == 0, out
       assert systemctl(dir, "disable") == 0, out
+    end
+  end
+
+  defp publish_marketplace(dir, mirror) do
+    work = Path.join(dir, "work")
+    File.mkdir_p!(Path.join(work, ".claude-plugin"))
+    File.mkdir_p!(Path.join(work, ".claude"))
+
+    File.write!(
+      Path.join(work, ".claude-plugin/marketplace.json"),
+      ~s({"name": "demo-market", "plugins": [{"name": "demo-plugin", "source": "./p"}]})
+    )
+
+    File.write!(
+      Path.join(work, ".claude/settings.json"),
+      ~s({"enabledPlugins": {"demo-plugin@demo-market": true, "other@elsewhere": true}})
+    )
+
+    git(~w(add .), cd: work)
+    git(~w(commit -m market), cd: work)
+    git(~w(push #{mirror} develop), cd: work)
+  end
+
+  defp claude_calls(dir) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(&1 =~ ~r/^claude /))
+  end
+
+  @plugin_task ~r/TASK \[loop_host : The checkout's own marketplace[^\n]*\n(\w+):/
+
+  describe "deployment/FR-255/S1" do
+    @describetag scenario: "deployment/FR-255/S1"
+
+    test "the checkout becomes the marketplace and its enabled plugin is installed once",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert Regex.run(@plugin_task, out) |> Enum.at(1) == "changed", out
+
+      assert claude_calls(dir) == [
+               "claude plugin marketplace add #{clone(dir, "dev1")}",
+               "claude plugin install demo-plugin@demo-market"
+             ]
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert Regex.run(@plugin_task, out) |> Enum.at(1) == "ok", out
+      assert length(claude_calls(dir)) == 2
+    end
+
+    test "a checkout with no marketplace runs no plugin command", %{tmp_dir: dir} do
+      seed_mirror(dir)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert claude_calls(dir) == [], out
+    end
+
+    test "a check run changes no marketplace", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+      seed_clone(dir, mirror)
+
+      {out, 0} = converge(dir, @accounts, check: true)
+
+      assert claude_calls(dir) == [], out
+    end
+  end
+
+  describe "deployment/FR-255/S2" do
+    @describetag scenario: "deployment/FR-255/S2"
+
+    test "a marketplace known at another path is re-pointed and its plugin updated",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+      plugins = Path.join(home(dir, "dev1"), ".claude/plugins")
+      File.mkdir_p!(plugins)
+
+      File.write!(
+        Path.join(plugins, "known_marketplaces.json"),
+        ~s({"demo-market": {"source": {"source": "directory", "path": "/old/place"}}})
+      )
+
+      File.write!(
+        Path.join(plugins, "installed_plugins.json"),
+        ~s({"plugins": {"demo-plugin@demo-market": [{"installPath": "/x"}]}})
+      )
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert claude_calls(dir) == [
+               "claude plugin marketplace add #{clone(dir, "dev1")}",
+               "claude plugin update demo-plugin@demo-market"
+             ],
+             out
+    end
+  end
+
+  describe "deployment/FR-255/S2 advance" do
+    @describetag scenario: "deployment/FR-255/S2"
+
+    test "an installed plugin recorded at an older commit is updated once the checkout advances",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+      {_, 0} = converge(dir, @accounts)
+      installed = Path.join(home(dir, "dev1"), ".claude/plugins/installed_plugins.json")
+
+      File.write!(
+        installed,
+        ~s({"plugins": {"demo-plugin@demo-market": [{"installPath": "/x", "gitCommitSha": "old"}]}})
+      )
+
+      {_, 0} = converge(dir, @accounts)
+
+      assert List.last(claude_calls(dir)) == "claude plugin update demo-plugin@demo-market"
+      assert length(claude_calls(dir)) == 3
+    end
+  end
+
+  describe "deployment/FR-255/S3" do
+    @describetag scenario: "deployment/FR-255/S3"
+
+    test "a marketplace that cannot be added is named and does not fail the converge",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+
+      {out, 0} = converge(dir, @accounts, claude_fails: true)
+
+      assert out =~ ~r/warning: the marketplace demo-market[^"]*marketplace refused: offline/s,
+             out
+
+      assert out =~ "the plugins of dev1's demo are not set up", out
+      assert setups(dir) == 1
     end
   end
 
