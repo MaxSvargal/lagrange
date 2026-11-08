@@ -111,7 +111,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
         {"e656de72", &Upgrade.gate_restated_deps/1},
         {"63757e74", &Upgrade.replace_removed_packages/1},
-        {"ca0c0903", &move_engine_entries/1,
+        {"a554d337", &move_engine_entries/1,
          covers: [
            "fun Lagrange.Engine.signal/4",
            "fun Lagrange.Engine.stage_product/2",
