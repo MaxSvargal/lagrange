@@ -889,6 +889,15 @@ defmodule Lagrange.Loop.Runner do
 
         {%{st | session: nil}, :refused}
 
+      kind = Map.get(check, :environment) ->
+        park(
+          st,
+          run,
+          task,
+          "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer",
+          %{"environment" => to_string(kind)}
+        )
+
       scr != [] ->
         file = hd(scr)
 
