@@ -396,6 +396,23 @@ defmodule Gatehouse.Tests.LanesTest do
       assert File.read!(out) == "unset"
     end
 
+    @tag :tmp_dir
+    test "a lane's Python writes no bytecode beside the checkout's sources",
+         %{root: root, tmp_dir: tmp} do
+      out = Path.join(tmp, "bytecode")
+
+      [{name, dir, command, _}] =
+        script(
+          root,
+          "bytecode.sh",
+          "printf %s \"${PYTHONDONTWRITEBYTECODE-unset}\" > \"#{out}\"\n"
+        )
+
+      assert :ok = Lanes.run([{name, dir, command, []}], nil, root: root, compile: false)
+
+      assert File.read!(out) == "1"
+    end
+
     test "a lane's TMPDIR leaves room for a Unix socket a tool makes under it", %{root: root} do
       out = Path.join(System.tmp_dir!(), "lane-tmpdir-#{System.unique_integer([:positive])}")
       lanes = script(root, "tmpdir.sh", "printf %s \"$TMPDIR\" > \"#{out}\"\n")

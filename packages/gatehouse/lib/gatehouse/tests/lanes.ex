@@ -572,7 +572,11 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp ports(table, env) do
-    ports = [{"GATEHOUSE_ACTOR", nil} | SuiteChecks.free_ports(call(table, :ports, [], []))]
+    ports = [
+      {"GATEHOUSE_ACTOR", nil},
+      {"PYTHONDONTWRITEBYTECODE", "1"} | SuiteChecks.free_ports(call(table, :ports, [], []))
+    ]
+
     ports ++ Enum.reject(env, fn {key, _} -> List.keymember?(ports, key, 0) end)
   end
 
