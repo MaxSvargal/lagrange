@@ -40,9 +40,22 @@
        "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
          "kernel sits below the packages that define them"},
     "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex" =>
-      {[Lagrange.Engine, Lagrange.Engine.Port.AgentRuns],
-       "an upgrader's table of the run-signal call a product spells and the facade it " <>
-         "moves to (`engine/FR-547`); nothing calls these, and the kernel sits below the engine"},
+      {[
+         Lagrange.Engine,
+         Lagrange.Engine.Admission,
+         Lagrange.Engine.Clock,
+         Lagrange.Engine.Flow,
+         Lagrange.Engine.Flow.Runner,
+         Lagrange.Engine.Port.AgentRuns,
+         Lagrange.Engine.Port.AgentRuns.Refused,
+         Lagrange.Engine.Run.Request.Refused,
+         Lagrange.Engine.RunWorkspace,
+         Lagrange.Engine.StageProducts,
+         Lagrange.Engine.Workers.StageWorker
+       ],
+       "an upgrader's table of the engine names a product spells and the deep interface " <>
+         "they move to (`engine/FR-547`, `engine/FR-574`); nothing calls these, and the " <>
+         "kernel sits below the engine"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
       {[
          Lagrange.Engine,

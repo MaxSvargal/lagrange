@@ -1,5 +1,5 @@
 defmodule Lagrange.Engine.ApiSignalTest do
-  @moduledoc "`engine/FR-574`: the engine publishes one signal per entry, no second one."
+  @moduledoc "`engine/FR-574`: the engine sends one signal per entry, no second one."
   # protects: engine/FR-574/S2 - api.snapshot holds Flow.signal/4 and
   # Port.AgentRuns.signal/4 as its only public functions named signal.
   use ExUnit.Case, async: true

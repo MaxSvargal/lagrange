@@ -39,7 +39,7 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       for package <- packages,
           {path, names} <- names(package, namespaces),
           guarded <- [guarded(path, lib)],
-          name <- names -- reached(path),
+          name <- Enum.reject(names, &(&1 in reached(path))),
           owners = owners(name, lib),
           owners != [],
           package not in owners,
@@ -56,7 +56,7 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
     bad =
       for package <- packages,
           {path, names} <- names(package, namespaces),
-          name <- names -- reached(path),
+          name <- Enum.reject(names, &(&1 in reached(path))),
           Map.has_key?(test, name),
           not Map.has_key?(lib, name),
           uniq: true,
