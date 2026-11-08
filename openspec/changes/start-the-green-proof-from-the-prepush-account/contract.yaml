@@ -16,3 +16,6 @@ scenarios:
   - id: deployment/FR-262/S3
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
+  - id: deployment/FR-262/S4
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host

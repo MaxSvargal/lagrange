@@ -14,8 +14,8 @@ The existing `lagrange-green-failed` marker carries `<sha><TAB><reason>`; a requ
 
 ### D3. A path unit and a oneshot service, installed as the account
 
-`PathChanged` on the request starts the service. The service reads the sha from the request and runs `lagrange-green`, which serialises on its lock and proves the mirror's current `main` tip, so a burst collapses to one proof. The units are written into the account's `~/.config/systemd/user`, the enable link into `paths.target.wants`, and `daemon-reload` with `enable --now` runs through `lagrange-as` only when a file or the link changed, so a second converge changes nothing.
+`PathChanged` on the request starts the service. The service reads the sha from the request and runs `lagrange-green`, which serialises on its lock and proves the mirror's current `main` tip, so a burst collapses to one proof. The service shell loops until the request equals the sha it last proved, because systemd does not re-trigger an active oneshot and `PathChanged` is edge-triggered, so a push that lands during a proof would otherwise wait for the next push. The units are written into the account's `~/.config/systemd/user`, the enable link into `paths.target.wants`, and `daemon-reload` with `enable --now` runs through `lagrange-as` only when a file or the link changed, so a second converge changes nothing.
 
 ## Enforcement
 
-- `deployment/FR-262/S1` to `S3`: `packages/lagrange_host/test/loop_host_prepush_test.exs`, the real role and hook over a real bare mirror and pushes.
+- `deployment/FR-262/S1` to `S4`: `packages/lagrange_host/test/loop_host_prepush_test.exs`, the real role and hook over a real bare mirror and pushes.

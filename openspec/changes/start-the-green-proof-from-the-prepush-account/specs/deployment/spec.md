@@ -18,3 +18,8 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **GIVEN** a repository row marked `prepush: true` that `dev1` works in
 - **WHEN** the loop play converges, and then converges again
 - **THEN** `lagrange-green.path` watches the mirror's request, `lagrange-green.service` is a oneshot naming the helper, the mirror and the prepush helper, the path unit is linked into `paths.target.wants`, and the second converge reports no change
+
+#### Scenario: a push during a running proof is proven after it {#deployment/FR-262/S4}
+- **GIVEN** `lagrange-green.service` is running a proof
+- **WHEN** a push of `main` rewrites the request to a new sha before the proof ends
+- **THEN** the service proves the new sha before it exits, and exits when the request equals the sha it last proved

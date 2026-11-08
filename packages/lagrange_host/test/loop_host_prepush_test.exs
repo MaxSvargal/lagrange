@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S3)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: false
   import Bitwise
@@ -737,6 +737,36 @@ esac
       refute File.exists?(request(mirror))
       assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: mv: denied"
       assert Path.wildcard(request(mirror) <> ".*") == []
+    end
+
+    test "S4 a push during a running proof is proven after it", %{tmp_dir: dir, mirror: mirror} do
+      units = Path.join(home(dir), ".config/systemd/user")
+
+      "ExecStart=" <> command =
+        units
+        |> Path.join("lagrange-green.service")
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.find(&String.starts_with?(&1, "ExecStart="))
+
+      stub = Path.join(dir, "green-stub")
+      calls = Path.join(dir, "green-calls")
+
+      File.write!(stub, """
+      #!/bin/sh
+      echo "$2" >> #{calls}
+      [ "$(wc -l < #{calls})" -eq 1 ] && echo second > #{request(mirror)}
+      exit 0
+      """)
+
+      File.chmod!(stub, 0o755)
+      File.write!(request(mirror), "first\n")
+      green = Path.join(dir, "bin/lagrange-green")
+
+      {_, 0} =
+        System.cmd("sh", ["-c", String.replace(command, green, stub)], stderr_to_stdout: true)
+
+      assert File.read!(calls) == "first\nsecond\n"
     end
 
     test "S3 the converge writes the path and service units, enables the path, and settles",
