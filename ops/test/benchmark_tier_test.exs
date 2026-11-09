@@ -17,7 +17,7 @@ defmodule Ops.BenchmarkTierTest do
 
   defp tier, do: Enum.find(LagrangeTestKit.Tiers.all(), &(&1[:tag] == :benchmark))
 
-  @tag subject: "Ops.TierLanes/benchmark-tier-held-back"
+  @tag subject: "LagrangeTestKit.Lanes/benchmark-tier-held-back"
   test "the benchmark tier is off without its switch and no gate lane runs it" do
     assert tier()[:switch] == "LAGRANGE_BENCHMARK"
     refute tier()[:probe], "the benchmark tier turns on without its switch"
@@ -28,7 +28,7 @@ defmodule Ops.BenchmarkTierTest do
     end
   end
 
-  @tag subject: "Ops.TierLanes/benchmark-tier-runs-live"
+  @tag subject: "LagrangeTestKit.Lanes/benchmark-tier-runs-live"
   test "mix test.live runs each suite's benchmarks" do
     lanes = for {:benchmark, lane} <- LagrangeTestKit.Lanes.live([]), do: lane
 

@@ -94,7 +94,7 @@ defmodule Ops.TierPreflightTest do
     assert Enum.filter(calls(dir), &(&1 in ~w(lane docker-run))) == ~w(lane docker-run)
   end
 
-  @tag subject: "Ops.TierLanes/preflight-names-files"
+  @tag subject: "LagrangeTestKit.Lanes/preflight-names-files"
   test "each test glob a tier's preflight names matches a file" do
     for tier <- LagrangeTestKit.Tiers.all(),
         {_lane_dir, steps} <- tier[:preflight] || %{},
