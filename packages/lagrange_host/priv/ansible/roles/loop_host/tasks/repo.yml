@@ -327,6 +327,32 @@
     - (lagrange_repo_setup is skipped) or lagrange_repo_setup.rc == 0
     - lagrange_repo_unit_state.stdout | trim != '11'
 
+# A running loop keeps its BEAM, code and profile until it restarts, so moved code restarts it (`deployment/FR-284`); a failed restart is named, not raised.
+- name: With watch, a running unit is restarted onto code or a profile that moved
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user restart "$1"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_restart
+  changed_when: true
+  failed_when: false
+  when:
+    - lagrange_repo.watch | default(false) | bool
+    - lagrange_repo_unit_file.stat.exists
+    - lagrange_repo_unit_state.stdout | trim == '11'
+    - >-
+      (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
+      (lagrange_repo_merged is not skipped and lagrange_repo_merged.rc == 0)
+
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:
     argv:
@@ -360,3 +386,12 @@
   when:
     - item.rc is defined
     - item.rc != 0
+
+- name: A running unit that could not be restarted is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} was not restarted onto the new code:
+      {{ ((lagrange_repo_unit_restart.stderr | default('')) | trim).split('\n')[-1] }}
+  when:
+    - lagrange_repo_unit_restart is not skipped
+    - lagrange_repo_unit_restart.rc != 0
