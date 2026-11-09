@@ -191,6 +191,14 @@ memory sits in the tier's registry entry (`ops/tiers.exs`,
 the code path is `testing/FR-935`'s as it is today, including its print of
 the holder.
 
+MEASURED 2026-11-09, dev server (Docker VM 31.3 GiB, 16 CPUs), prepush
+of 4b3eeca24, `docker stats` every ~60 s: peaks of 439 MiB
+(`loop_host`), 389 MiB (`loop_host_adopt`), 256 MiB (`lagrange-test-pg`),
+100 MiB (`cohost`), 96 MiB (`escrow`). `kernel_only` was not in that run's
+affected set. The entry declares 2 GiB a scenario, over four times the
+peak, since a 60 s sample can miss a short spike; the server then gets
+`min(15, 8) = 8` turns.
+
 The disk floor check runs on every turn. Two turns share one VM's disk,
 and a build that would drop below the floor is refused before it starts.
 

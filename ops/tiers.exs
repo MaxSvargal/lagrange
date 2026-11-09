@@ -24,6 +24,7 @@ defmodule Ops.Tiers do
         turned_on: "`--only integration_docker`; `mix test.tiers` where `docker info` answers 0",
         runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
         lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
+        lane_env: [{"GATEHOUSE_DOCKER_SCENARIO_GIB", "2"}],
         inputs: %{
           # A Molecule file keys over its scenario's inputs; any other file over all of these.
           "packages/lagrange_host" =>
