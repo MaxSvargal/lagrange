@@ -98,7 +98,9 @@ defmodule Lagrange.Loop.Tasks do
     end
   end
 
-  defp skip_reason(root, task) do
+  @doc "Why the loop starts no run for open `task` under `root`, or `nil`."
+  @spec skip_reason(Path.t(), map()) :: String.t() | nil
+  def skip_reason(root, task) do
     cond do
       Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") ->
         "attended: a person does this task, not the unattended loop"
