@@ -765,18 +765,33 @@ defmodule Lagrange.Loop.Runner do
     File.rm(st.soft)
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
-    case turn(st, a) do
-      {:error, reason} ->
+    case {turn(st, a), a[:answer]} do
+      {{:error, reason}, nil} ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text})
         Ash.update!(run, %{ask: "harness fault: #{text}"}, action: :fault)
         {%{st | session: nil}, :failed}
 
-      {:ok, turn} ->
+      {{:error, reason}, answer} ->
+        text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
+        Git.run!(st.worktree, ["reset", "-q", "--hard", answer.head])
+        Git.run!(st.worktree, ["clean", "-q", "-fd"])
+
+        record(st, run, task.change, "harness_fault", %{
+          "reason" => text,
+          "answer" => answer.text,
+          "delivered" => false
+        })
+
+        Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id}, action: :park)
+        {%{st | session: nil}, {:undelivered, text}}
+
+      {{:ok, turn}, _} ->
         figures = Stream.figures(turn.events)
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
+        a = Map.delete(a, :answer)
         a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
         check = run_check(st, task)
         st = %{st | last_check: check}
@@ -1500,6 +1515,8 @@ defmodule Lagrange.Loop.Runner do
   REASON` to an overflow's ask (`coding-loop/FR-053`) instead reverts the
   task's stable parts and starts it again in a new session from the
   partial notes, the kept diff staying under its ref. `{:ok, outcome}`.
+  A harness fault on the answer's first turn leaves the run waiting as
+  it was and returns `{:error, text}` (`coding-loop/FR-250`).
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -1514,6 +1531,7 @@ defmodule Lagrange.Loop.Runner do
          :ok = Worktree.switch(worktree, run.branch),
          {:ok, task} <- task_of(worktree, run) do
       config = HostProfile.on_host(profile, Config.load(root))
+      head = Git.run!(worktree, ["rev-parse", "HEAD"])
       if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
       run = Ash.update!(run, %{}, action: :resume)
       radius = run.radius || :coupled
@@ -1581,10 +1599,19 @@ defmodule Lagrange.Loop.Runner do
           first_pass: nil,
           turns: [],
           scrs: scrs(worktree, run.change),
-          ctx: ctx
+          ctx: ctx,
+          answer: %{head: head, text: text}
         })
 
-      {:ok, outcome}
+      case outcome do
+        {:undelivered, fault} ->
+          {:error,
+           "the answer was not delivered: #{fault}\nrun #{run.id} still waits on a person " <>
+             "with its kept diff; answer it again once that is fixed"}
+
+        outcome ->
+          {:ok, outcome}
+      end
     end
   end
 
