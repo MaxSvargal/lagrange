@@ -38,6 +38,21 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
+  @doc """
+  Fetches the remote a base ref like `origin/main` names, when `dir`'s
+  repository has it; a failed fetch leaves the local ref as it was.
+  """
+  @spec fetch_base(Path.t(), String.t()) :: :ok
+  def fetch_base(dir, base) do
+    with [remote, _branch] <- String.split(base, "/", parts: 2),
+         {:ok, remotes} <- run(dir, ["remote"]),
+         true <- remote in String.split(remotes, "\n", trim: true) do
+      _ = run(dir, ["fetch", "-q", remote])
+    end
+
+    :ok
+  end
+
   @doc "The paths the working tree of `dir` changes against HEAD, untracked ones included."
   @spec changed(Path.t()) :: [String.t()]
   def changed(dir) do

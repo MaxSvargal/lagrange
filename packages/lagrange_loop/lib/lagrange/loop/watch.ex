@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.Watch do
     root = Path.expand(root)
     config = Config.load(root)
     base = opts[:base] || Gatehouse.Base.ref(root)
-    fetch(root, base)
+    Git.fetch_base(root, base)
     commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
@@ -402,14 +402,6 @@ defmodule Lagrange.Loop.Watch do
     end
 
     dir
-  end
-
-  defp fetch(root, base) do
-    with [remote, _branch] <- String.split(base, "/", parts: 2),
-         {:ok, remotes} <- Git.run(root, ["remote"]),
-         true <- remote in String.split(remotes, "\n", trim: true) do
-      Git.run(root, ["fetch", "-q", remote])
-    end
   end
 
   defp claim(root, change),
