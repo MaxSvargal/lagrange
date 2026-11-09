@@ -51,8 +51,12 @@ replaces a deleted step or answers a red run on the server that
   (`source_rules`, `layers`, `deprecations`, the surface rows, `person
   files`, `scr status`), made an error after its owner change
   (`prompt_names`, `rule_tests`, `spec bytes`, new surface rows), or
-  deleted (the `registries` computed-key line, the surface "no other
-  package names it" line).
+  deleted (the `registries` computed-key line, once the owner says
+  yes; the surface "no other package names it" line).
+- **Person steps** (the SCR decision, the `prompt_names` allow entry,
+  the `registries` deletion) go through the queue of
+  `queue-every-persons-decision-in-one-place`, as files under
+  `person/`.
 
 ## Non-Goals
 
@@ -62,7 +66,7 @@ replaces a deleted step or answers a red run on the server that
 - Changing how a ceiling counts; `budget-the-ratchets-with-headroom`
   and `give-every-ratchet-an-owner-and-an-end` own that.
 - The `source_rules` crash under `--all` (design, Context): a red step,
-  not a warning; `steady-the-commit-and-push-gates` owns it.
+  not a warning; another lane fixes it.
 
 ## Metric
 
@@ -79,9 +83,11 @@ None.
 ### Modified Capabilities
 
 - `verification`: adds `verification/FR-1175` and `FR-1176`.
-- `testing` and `platform`, at approval (design, Open Questions):
-  `testing/FR-085` and `platform/FR-213` say their steps only report,
-  and `testing/FR-059` that a ceiling never fails a gate.
+- `testing`: modifies `testing/FR-059` and `testing/FR-085`, which
+  said a ceiling and `rule_tests` never fail a gate. `precommit` still
+  only reports; `prepush` and `openspec.check` end the report by
+  `verification/FR-1176` (design D6). `platform/FR-213` already says
+  its step fails and stays as it is.
 
 ## Impact
 

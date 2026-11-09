@@ -68,7 +68,7 @@ it before the commit exists.
 | `layers` | compile-connected edges over | 17 | 2026-10-25 | none | A: cut or record 17 edges |
 | `package_surface` | unused, dead, test-only, data | 617 | 2026-10-23 | surface change | C for 497 unused; A for 92; then B |
 | `deprecations` | delegates with no date | 3 | 2026-11-06 | none | A: three removal dates |
-| `registries` | computed keys not checked | 56 | 2026-10-29 | none | C: delete the line |
+| `registries` | computed keys not checked | 56 | 2026-10-29 | none | C: delete the line, on the owner's yes (D8) |
 | `rule_tests` | files not in the baseline | 10 | 2026-10-26 | pay-down 2.1 | B: triage, then an error |
 | `spec bytes` | testing spec over 160,000 | 1 | 2026-11-05 | split change | B: an error after the split |
 | `person files` | legacy markers, misplaced files | 64 | 2026-11-06 | queue change 5.2 | A: one migrate run |
@@ -143,6 +143,40 @@ merges none of them.
   `verification/FR-1093`).
 - `person files` / `scr status`: one migrate run settles both.
 
+### D6. The requirements that said a warning never ends
+
+`testing/FR-059` said no gate blocks on a ceiling, and
+`testing/FR-085` that `rule_tests` never fails a gate. This change
+modifies both: `precommit` still only reports, and in `prepush` and
+`openspec.check` the report ends by `verification/FR-1176`. Each is
+copied in full with only those sentences changed; their titles and
+scenarios stay, so the open changes that also modify `testing/FR-059`
+keep matching it.
+
+`platform/FR-213` is left as it is. It already says the step fails;
+the step runs in report mode only because `ops/lib/gates.ex` waits on
+`make-the-principles-template-product-neutral` task 1.2, and the
+requirement is still in the open change
+`validate-the-platforms-prompts`, not in a living spec a delta can
+modify.
+
+`split-the-testing-capability` moves `testing/FR-059` to `gates`
+(its SCR 001 orders the open modifiers). If it archives first, this
+change's `testing/FR-059` block moves to `specs/gates/spec.md` before
+this one archives.
+
+### D7. Person steps go through the queue
+
+Task 3.6 (the SCR decision) and task 4.1 (the `prompt_names` allow
+entry) are queued through `queue-every-persons-decision-in-one-place`,
+not left to their owner changes, so the owner answers them in one place.
+
+### D8. Deleting a check waits for the owner
+
+Removing a check is the owner's call under the standing permissions.
+Task 5.1, deleting the `registries` computed-keys report, carries the
+verdict and waits for the owner's yes before any code changes.
+
 ## Reuse record
 
 - The `tree_guards` step and `closure: :tree` tag
@@ -183,14 +217,5 @@ Rollback: delete the guard file; `gate_steps.tsv` is inert alone.
 
 ## Open Questions
 
-- `verification/FR-1176` contradicts `testing/FR-059` (a ceiling never
-  fails a gate), `testing/FR-085` (`rule_tests` never blocks) and
-  `platform/FR-213` (`prompt_names` reports). Options: (a) this change
-  modifies the three, (b)
-  `split-the-gates-out-of-the-testing-capability` does when it moves
-  them. Recommend (a): the contradiction is this
-  change's.
-- `prompt_names` and `scr status` need a person: an allow entry and an
-  SCR decision. Options: queue both through
-  `queue-every-persons-decision-in-one-place`, or leave them to the
-  owner change. Recommend the queue.
+None. The coordinator settled the earlier two on 2026-11-09; they are
+D6 and D7.
