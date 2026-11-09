@@ -69,7 +69,7 @@ it before the commit exists.
 | `package_surface` | unused, dead, test-only, data | 617 | 2026-10-23 | surface change | C for 497 unused; A for 92; then B |
 | `deprecations` | delegates with no date | 3 | 2026-11-06 | none | A: three removal dates |
 | `registries` | computed keys not checked | 56 | 2026-10-29 | none | C: delete the line, on the owner's yes (D8) |
-| `rule_tests` | files not in the baseline | 10 | 2026-10-26 | pay-down 2.1 | B: triage, then an error |
+| `rule_tests` | files not in the baseline | 10 | 2026-10-26 | this change, 4.2 | B: triage, then an error |
 | `spec bytes` | testing spec over 160,000 | 1 | 2026-11-05 | split change | B: an error after the split |
 | `person files` | legacy markers, misplaced files | 64 | 2026-11-06 | queue change 5.2 | A: one migrate run |
 | `scr status` | accepted SCR without a decision | 1 | 2026-11-07 | queue change 5.2 | A: a person fills `By:` |
@@ -176,6 +176,27 @@ not left to their owner changes, so the owner answers them in one place.
 Removing a check is the owner's call under the standing permissions.
 Task 5.1, deleting the `registries` computed-keys report, carries the
 verdict and waits for the owner's yes before any code changes.
+
+### D9. The `rule_tests` triage
+
+The ten files over `ops/baselines/rule_tests.tsv` on 2026-11-05:
+`ops/test/promoted/split_the_framework_into_its_own_repo/package_names_its_dependencies_test.exs`,
+`packages/gatehouse/test/gatehouse/boundary_adopt_test.exs`,
+`packages/lagrange_admin_kit/test/platform/package_docs_test.exs`,
+`packages/lagrange_gen/test/lagrange_gen/templates_test.exs`,
+`packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/new_app_test_tree_test.exs`,
+`packages/lagrange_kernel/test/lagrange/platform_row_level_security_test.exs`,
+`packages/lagrange_kernel/test/lagrange/product/upgrade_layout_test.exs`,
+`packages/lagrange_kernel/test/lagrange/product/wiring_test.exs`,
+`packages/lagrange_model_access/test/lagrange/platform/first_run_schema_test.exs`
+and `packages/lagrange_storage/test/lagrange/storage/package_defaults_test.exs`.
+
+Each is moved, re-scoped or recorded. A rule over declarations a DSL
+owns moves into that DSL's verifier (`testing/FR-084`) and the test
+becomes a verifier fixture test. A test of a source tool over its own
+fixture files means the detector is wrong: `RuleTests` stops counting a
+file whose enumeration is confined to a fixture directory, with a test
+under `testing/FR-085`. Otherwise a person adds the row.
 
 ## Reuse record
 
