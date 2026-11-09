@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-242/S1
+    test: test/lagrange/loop/stopped_short_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-242/S2
+    test: test/lagrange/loop/stopped_short_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-243/S1
+    test: test/lagrange/loop/stopped_short_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-243/S2
+    test: test/lagrange/loop/stopped_short_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-244/S1
+    test: test/lagrange/loop/turn_figures_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-244/S2
+    test: test/lagrange/loop/turn_figures_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-242/S3
+    test: test/lagrange/loop/recorded_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-245/S1
+    test: test/lagrange/loop/record_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-245/S2
+    test: test/lagrange/loop/record_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-245/S3
+    test: test/lagrange/loop/record_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-246/S1
+    test: test/gates/loop_rehearsal_test.exs
+    app: ops
+  - id: coding-loop/FR-246/S2
+    test: test/gates/loop_rehearsal_test.exs
+    app: ops
+  - id: coding-loop/FR-246/S3
+    test: test/lagrange/loop/rehearse_test.exs
+    app: lagrange_loop

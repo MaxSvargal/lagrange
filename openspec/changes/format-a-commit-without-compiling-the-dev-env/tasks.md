@@ -1,0 +1,27 @@
+## 1. Find the compile
+
+- [ ] 1.1 In a fresh worktree whose `_build/dev` was cloned from a
+  warm one, run `mix format` on one staged file with `MIX_DEBUG=1` and
+  record in this change's proposal, as `MEASURED <date>`, what it
+  compiles and why the clone does not satisfy it, with the wall time.
+  Verify: the proposal names the dependency or stamp that forces the
+  compile. {no-behavior: a measurement; no logic}
+
+## 2. The hook compiles nothing
+
+- [ ] 2.1 Write a test first in `packages/gatehouse/test` that runs
+  the hook in a fixture repository whose dev `_build` is absent and
+  asserts `mix format` starts no compile (the fixture's `mix` stub
+  records `compile` and fails the test on it). Then change the hook by
+  the cause found in 1.1. Verify the test green and, with the fix
+  reverted, red. Oracle: a hook that formats after a `mix compile`
+  passes the format assertions and fails the no-compile one.
+- [ ] 2.2 In a fresh lane worktree with a cloned `_build/dev`, commit
+  one staged `.ex` file and record the hook's wall time as `MEASURED`;
+  it stays under one minute. {no-behavior: a measurement}
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec
+  validate format-a-commit-without-compiling-the-dev-env --strict`.
+  Verify each exits 0. {no-behavior: gate runs; no logic}

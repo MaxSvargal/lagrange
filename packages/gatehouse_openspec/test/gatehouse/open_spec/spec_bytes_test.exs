@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.SpecBytesTest do
-  # protects: every living spec's size row, read as a `warned` step (testing/FR-932)
+  # protects: every living spec measured against one cap (verification/FR-071), and the legacy per-spec rows read as a `warned` step (testing/FR-932)
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
 
   alias Gatehouse.OpenSpec.SpecBytes
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @billing "openspec/specs/billing/spec.md"
   @routing "openspec/specs/routing/spec.md"
   @ceiling "openspec/specs/bytes.ceiling"
@@ -21,45 +21,44 @@ defmodule Gatehouse.OpenSpec.SpecBytesTest do
   end
 
   @tag scenario: "verification/FR-071/S1"
-  test "a spec over its ceiling is reported naming the file, its size and its ceiling",
+  test "a spec over the cap is reported naming the file, its size and the cap, and passes",
        %{tmp_dir: root} do
+    config(root, spec_cap: 160_000)
+    File.rm!(Path.join(root, @ceiling))
+    put(root, @billing, String.duplicate("b", 160_200))
+
     refute Gatehouse.Check.blocking?(SpecBytes)
-    assert SpecBytes.findings(root) == []
-    put(root, @billing, String.duplicate("b", 120))
 
     assert messages(SpecBytes.findings(root)) == [
-             "#{@billing}: spec bytes: 120 bytes, over its row of 100 in #{@ceiling}"
+             "#{@billing}: spec bytes: 160200 bytes, over the spec cap of 160000"
            ]
+
+    capture_io(fn -> assert {:warned, _text} = Gatehouse.Gates.check!(SpecBytes, root) end)
   end
 
   @tag scenario: "verification/FR-071/S2"
-  test "a new capability with no row is reported naming the file", %{tmp_dir: root} do
-    put(root, "openspec/specs/webhooks/spec.md", "w")
+  test "a new capability under the cap passes with no row asked for", %{tmp_dir: root} do
+    config(root, spec_cap: 160_000)
+    File.rm!(Path.join(root, @ceiling))
+    put(root, "openspec/specs/webhooks/spec.md", String.duplicate("w", 4000))
 
-    assert messages(SpecBytes.findings(root)) == [
-             "openspec/specs/webhooks/spec.md: spec bytes: 1 bytes and no row in #{@ceiling}"
-           ]
+    assert SpecBytes.findings(root) == []
   end
 
   @tag scenario: "verification/FR-071/S3"
-  test "--write lowers the shrunk spec's row to its rounded size and leaves the grown one's",
+  test "--write under a cap writes no row and names the row file as no longer read",
        %{tmp_dir: root} do
-    put(root, @ceiling, "# rows\n#{@billing} 9000\n#{@routing} 50\n")
-    put(root, @billing, String.duplicate("b", 7400))
-    put(root, @routing, String.duplicate("r", 70))
+    config(root, spec_cap: 160_000, bytes: @ceiling)
+    put(root, @ceiling, "# rows\n#{@billing} 9000\n#{@routing} 5000\n")
+    put(root, @billing, String.duplicate("b", 12_000))
     SpecBytes.write(root)
-
-    assert File.read!(Path.join(root, @ceiling)) == "# rows\n#{@billing} 8000\n#{@routing} 50\n"
-  end
-
-  @tag scenario: "verification/FR-071/S4"
-  test "--write keeps the headroom --reset gave", %{tmp_dir: root} do
-    put(root, @billing, String.duplicate("b", 7400))
     SpecBytes.reset(root)
-    assert File.read!(Path.join(root, @ceiling)) =~ "#{@billing} 8000\n"
 
-    SpecBytes.write(root)
-    assert File.read!(Path.join(root, @ceiling)) =~ "#{@billing} 8000\n"
+    assert File.read!(Path.join(root, @ceiling)) == "# rows\n#{@billing} 9000\n#{@routing} 5000\n"
+
+    assert messages(SpecBytes.findings(root)) == [
+             "#{@ceiling}: spec bytes: is no longer read: the spec cap of 160000 holds every spec; delete the file"
+           ]
   end
 
   @tag subject: "testing/FR-303/S3/a-ceiling-for-a-missing-path-fails"

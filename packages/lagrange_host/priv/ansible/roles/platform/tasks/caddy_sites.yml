@@ -1,33 +1,103 @@
-- name: The products' site directory
-  ansible.builtin.file:
-    path: "{{ lagrange_caddy_sites }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  when: lagrange_caddy_served | length > 0
+- name: Each tenant's site and the Caddyfile importing them
+  vars:
+    lagrange_caddy_tenants: "{{ lagrange_host_allocation | default([]) }}"
+    lagrange_edge_site_files: "{{ lagrange_caddy_tenants | lagrange_edge_sites(lagrange_edge_parts, lagrange_edge_roles_path) }}"
+    lagrange_caddy_machine: "{{ lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false) }}"
+    lagrange_caddy_environment: >-
+      {{ dict(lookup('ansible.builtin.template', 'caddy.env.j2') | regex_findall('(?m)^([A-Z][A-Z0-9_]*)="?(.*?)"?$')) }}
+    lagrange_caddy_guests: "{{ [] if lagrange_host_allocation is defined else lagrange_host_guests | map(attribute='name') | list }}"
+    lagrange_caddy_imports: >-
+      {{ lagrange_edge_site_files | map(attribute='file') | list if lagrange_caddy_tenants
+         else lagrange_caddy_guests | map('regex_replace', '$', '.caddy') | list }}
+  block:
+    - name: Each guest's site file, which an owner's converge keeps importing
+      ansible.builtin.stat:
+        path: "{{ lagrange_caddy_sites }}/{{ lagrange_caddy_guest }}.caddy"
+      loop: "{{ lagrange_caddy_guests }}"
+      loop_control:
+        loop_var: lagrange_caddy_guest
+      register: lagrange_caddy_guest_sites
 
-- name: Each product's site file, the guests' from their rows
-  ansible.builtin.copy:
-    src: "{{ item.caddy_site }}"
-    dest: "{{ lagrange_caddy_sites }}/{{ item.name }}.caddy"
-    owner: root
-    group: root
-    mode: "0644"
-  loop: "{{ lagrange_caddy_served }}"
-  loop_control:
-    label: "{{ item.name }}"
-  register: lagrange_caddy_site_files
+    - name: Each guest's site is on the machine before anything changes
+      ansible.builtin.assert:
+        that: lagrange_caddy_guests_unsited | length == 0
+        fail_msg: >-
+          {% for unsited in lagrange_caddy_guests_unsited %}{{ unsited }} is a guest with no site at
+          {{ lagrange_caddy_sites }}/{{ unsited }}.caddy; {% endfor %}declare the machine in a host
+          repo whose lagrange_tenants lists it, which renders its site
+        quiet: true
+      vars:
+        lagrange_caddy_guests_unsited: >-
+          {{ lagrange_caddy_guest_sites.results | rejectattr('stat.exists') | map(attribute='lagrange_caddy_guest') | list }}
 
-- name: The Caddyfile, byte for byte from the repository, importing each product's site file
-  ansible.builtin.copy:
-    src: "{{ omit if lagrange_caddy_served else lagrange_caddy_src }}"
-    content: >-
-      {{ (lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false)
-      ~ lagrange_caddy_served | map(attribute='name') | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '.caddy\n') | join)
-      if lagrange_caddy_served else omit }}
-    dest: "{{ lagrange_caddy_file }}"
-    owner: root
-    group: root
-    mode: "0644"
-  register: lagrange_caddyfile
+    - name: Caddy adapts the machine Caddyfile alone
+      ansible.builtin.command:
+        argv: [caddy, adapt, --adapter, caddyfile, --config, /dev/stdin]
+        stdin: "{{ lagrange_caddy_machine }}"
+      environment: "{{ lagrange_caddy_environment }}"
+      changed_when: false
+      check_mode: false
+      when: lagrange_caddy_tenants | length > 0
+
+    - name: The machine Caddyfile holds the global options the parts need and no site
+      ansible.builtin.assert:
+        that: lagrange_caddy_machine_refusal | length == 0
+        fail_msg: "{{ lagrange_caddy_machine_refusal }}"
+        quiet: true
+      vars:
+        lagrange_caddy_machine_refusal: >-
+          {{ lagrange_caddy_machine | lagrange_caddyfile_refusal(
+               lagrange_caddy_tenants | lagrange_edge_globals(lagrange_edge_parts), lagrange_caddy_src) }}
+      ignore_errors: false
+      when: lagrange_caddy_tenants | length > 0
+
+    - name: The tenants' site directory
+      ansible.builtin.file:
+        path: "{{ lagrange_caddy_sites }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: lagrange_caddy_tenants | length > 0
+
+    - name: Caddy accepts each site file behind the machine's global options before any lands
+      ansible.builtin.command:
+        argv: [caddy, validate, --adapter, caddyfile, --config, "-"]
+        stdin: "{{ lagrange_caddy_machine ~ lookup('ansible.builtin.template', lagrange_edge_site.src) }}"
+      environment: "{{ lagrange_caddy_environment }}"
+      vars:
+        lagrange_edge_row: "{{ lagrange_edge_site.row }}"
+      loop: "{{ lagrange_edge_site_files }}"
+      loop_control:
+        loop_var: lagrange_edge_site
+        label: "{{ lagrange_edge_site.file }}"
+      changed_when: false
+      check_mode: false
+
+    - name: Each site file, rendered from its row
+      ansible.builtin.template:
+        src: "{{ lagrange_edge_site.src }}"
+        dest: "{{ lagrange_caddy_sites }}/{{ lagrange_edge_site.file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        lagrange_edge_row: "{{ lagrange_edge_site.row }}"
+      loop: "{{ lagrange_edge_site_files }}"
+      loop_control:
+        loop_var: lagrange_edge_site
+        label: "{{ lagrange_edge_site.file }}"
+      register: lagrange_caddy_site_files
+
+    - name: The Caddyfile, byte for byte from the repository, importing each site file, the catch-all last
+      ansible.builtin.copy:
+        src: "{{ omit if lagrange_caddy_imports else lagrange_caddy_src }}"
+        content: >-
+          {{ (lagrange_caddy_machine
+          ~ lagrange_caddy_imports | map('regex_replace', '^', 'import ' ~ lagrange_caddy_sites ~ '/') | map('regex_replace', '$', '\n') | join)
+          if lagrange_caddy_imports else omit }}
+        dest: "{{ lagrange_caddy_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: lagrange_caddyfile

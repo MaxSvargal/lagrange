@@ -1,14 +1,14 @@
 defmodule Gatehouse.BaseRefTest do
   @moduledoc "The one base ref the diff checks compare against (`verification/FR-1003`)."
   # guards: Gatehouse.Base
-  # Sync: app_env -- `with_ref/2` sets the `:gatehouse, :base` env for its call.
+  # Sync: app_env -- `with_ref/2` sets the `:base` override for its call.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture
 
   alias Gatehouse.Base
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp config(dir, text), do: put!(dir, ".gatehouse.exs", text)
 
@@ -95,6 +95,53 @@ defmodule Gatehouse.BaseRefTest do
     test "names a base that is no commit", %{tmp_dir: dir} do
       assert {:error, message} = Base.changes(dir, "nowhere")
       assert message =~ "the base nowhere is no commit HEAD shares"
+    end
+  end
+
+  describe "changes/2 against a base behind its upstream" do
+    setup %{tmp_dir: dir} do
+      origin = dir <> "_origin"
+      File.rm_rf!(origin)
+      File.mkdir_p!(origin)
+      git!(origin, ["init", "-q", "--bare", "-b", "main"])
+      repo!(dir, %{"lib/a.ex" => "a\n"})
+      git!(dir, ["remote", "add", "origin", origin])
+      git!(dir, ["push", "-q", "-u", "origin", "main"])
+      put!(dir, "lib/landed.ex", "landed\n")
+      commit!(dir, "landed on origin")
+      git!(dir, ["push", "-q", "origin", "main"])
+      git!(dir, ["checkout", "-q", "-b", "work", "origin/main"])
+      git!(dir, ["branch", "-f", "main", "main~1"])
+      {:ok, origin: origin}
+    end
+
+    @tag scenario: "verification/FR-1003/S6"
+    test "leaves out what landed on the upstream while the ref stayed behind", %{tmp_dir: dir} do
+      put!(dir, "lib/new.ex", "new\n")
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+    end
+
+    test "compares with the ref when the upstream does not contain it", %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "lib/local.ex", "local\n")
+      commit!(dir, "local only")
+      git!(dir, ["checkout", "-q", "-b", "other", "main~1"])
+      put!(dir, "lib/new.ex", "new\n")
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+    end
+
+    @tag scenario: "verification/FR-1003/S7"
+    test "leaves out the upstream's commits when the ref diverged from it", %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "lib/local.ex", "local\n")
+      commit!(dir, "local only")
+      git!(dir, ["checkout", "-q", "work"])
+      put!(dir, "lib/new.ex", "new\n")
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+      assert Base.changes(dir, "origin/main") == {:ok, [{:added, "lib/new.ex"}]}
     end
   end
 end

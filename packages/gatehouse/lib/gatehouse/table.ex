@@ -1,14 +1,15 @@
 defmodule Gatehouse.Table do
   @moduledoc """
-  The gate table a doc holds between `<!-- gates:start -->` and
-  `<!-- gates:end -->`: each gate's steps with what they check, their scope,
-  needs, what they guard and fix. `mix gatehouse.table` writes or checks it.
+  The gate table: each gate's steps with what they check, their scope,
+  needs, what they guard and fix. `mix gatehouse.table` writes it to the
+  build directory and fails on a step with no fix; `mix gatehouse.brief
+  --gates` prints it. No doc commits it (`testing/FR-1039`), so two lanes
+  adding steps never conflict over it.
   """
 
   alias Gatehouse.{Config, Gates, Step}
 
-  @start "<!-- gates:start -->"
-  @stop "<!-- gates:end -->"
+  @compile_step "compile"
   @sections [{:precommit, :steps, "`mix precommit`"}, {:prepush, :steps, "`mix prepush`"}]
 
   @doc "The sections of the configured gate module, else precommit's and prepush's steps."
@@ -22,7 +23,7 @@ defmodule Gatehouse.Table do
     Map.new(sections, fn {gate, _kind, _title} -> {gate, Gates.steps(gate, config)} end)
   end
 
-  @doc "The gate table the docs hold between the markers."
+  @doc "The gate table of `lists`, one section per gate."
   @spec table(%{atom() => [Step.t()]}, [Gatehouse.Gate.table()]) :: String.t()
   def table(lists, sections \\ @sections) do
     sections
@@ -47,7 +48,7 @@ defmodule Gatehouse.Table do
         scoped =
           if gate == :precommit and Gatehouse.Planner.scoped?(step), do: "diff", else: "whole"
 
-        needs = if step.needs == [], do: "", else: needs_text(step.needs)
+        needs = if step.needs == [], do: "", else: needs_text(step)
 
         "| `#{step.name}` | #{step.checks} | #{scoped} | #{needs} | #{step.guards} | #{cell(fix_cell(gate, step.fix))} |"
       end)
@@ -67,108 +68,98 @@ defmodule Gatehouse.Table do
   defp fix_cell(:precommit, {:run, _} = fix), do: Gates.fix_text(fix) <> "; `mix fix` runs it"
   defp fix_cell(_gate, fix), do: Gates.fix_text(fix)
 
-  defp needs_text(needs) when length(needs) > 3, do: "all above"
-  defp needs_text(needs), do: Enum.map_join(needs, ", ", &"`#{&1}`")
+  defp needs_text(%{suites: false, needs: needs}) when length(needs) > 3, do: "all above"
+  defp needs_text(%{needs: needs}), do: Enum.map_join(needs, ", ", &"`#{&1}`")
 
   defp cell(text), do: String.replace(text, "|", "\\|")
 
-  @doc """
-  `:ok`, or `{:error, problems}` naming each step with no
-  fix and each step the docs' table lacks or has in excess.
-  """
-  @spec check(%{atom() => [Step.t()]}, String.t(), [Gatehouse.Gate.table()], String.t()) ::
-          :ok | {:error, [String.t()]}
-  def check(lists, doc, sections \\ @sections, doc_path \\ "the doc") do
+  # `:ok`, or `{:error, problems}` naming each step with no fix and each
+  # static step of a push gate that needs another (`testing/FR-939`).
+  @doc false
+  @spec check(%{atom() => [Step.t()]}) :: :ok | {:error, [String.t()]}
+  def check(lists) do
     fixless =
       for {gate, steps} <- lists,
           step <- steps,
           blank_fix?(step.fix),
           do: "#{gate} step `#{step.name}` declares no fix"
 
-    region =
-      case region(doc) do
-        {:ok, region} -> region
-        :error -> nil
-      end
-
-    drift =
-      cond do
-        region == nil ->
-          ["#{doc_path} has no #{@start} ... #{@stop} region"]
-
-        region == table(lists, sections) ->
-          []
-
-        true ->
-          names = for {_, steps} <- lists, step <- steps, uniq: true, do: step.name
-
-          missing =
-            Enum.reject(
-              names,
-              &(String.contains?(region, "| `#{&1}` |") or String.contains?(region, "| #{&1} |"))
-            )
-
-          [
-            "#{doc_path}'s gate table differs from the aliases" <>
-              if(missing == [], do: "", else: "; it lacks: #{Enum.join(missing, ", ")}")
-          ]
-      end
-
-    case fixless ++ drift do
+    case fixless ++ edges(lists) do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # In a push gate a static step needs only compile, so one run reports every
+  # static failure, and a test stage needs every static step before it
+  # (`testing/FR-939`). A step that needs some static steps but not all is
+  # a static step with an edge. A step that runs the suites (`suites: true`) may
+  # need the steps whose output it reads, which the gate table shows
+  # (`testing/FR-1115`).
+  defp edges(lists) do
+    for {gate, steps} <- lists,
+        gate != :precommit,
+        {step, earlier} <- static_steps(steps),
+        need <- step.needs,
+        need != @compile_step and need in earlier,
+        do:
+          "#{gate} step `#{step.name}` needs `#{need}`; both are static steps, and a static step needs only `#{@compile_step}`"
+  end
+
+  defp static_steps(steps) do
+    steps
+    |> Enum.reduce({[], []}, fn step, {found, static} ->
+      cond do
+        step.suites -> {found, static}
+        Enum.all?(step.needs, &(&1 == @compile_step)) -> {found, [step.name | static]}
+        Enum.all?(static, &(&1 == @compile_step or &1 in step.needs)) -> {found, static}
+        true -> {[{step, static} | found], [step.name | static]}
+      end
+    end)
+    |> elem(0)
   end
 
   defp blank_fix?(nil), do: true
   defp blank_fix?({_, text}), do: String.trim(text) == ""
   defp blank_fix?(_), do: true
 
-  defp region(doc) do
-    with [_, rest] <- String.split(doc, @start <> "\n", parts: 2),
-         [region, _] <- String.split(rest, @stop, parts: 2) do
-      {:ok, region}
-    else
-      _ -> :error
-    end
+  @doc "The gate table of the configured gates."
+  @spec text(keyword()) :: String.t()
+  def text(config \\ Config.read()) do
+    sections = config |> Gates.module() |> sections()
+    table(lists(sections, config), sections)
   end
 
-  @doc "`doc` with its region replaced by the current table."
-  def write_region(doc, lists, sections \\ @sections) do
-    [head, rest] = String.split(doc, @start <> "\n", parts: 2)
-    [_, tail] = String.split(rest, @stop, parts: 2)
-    head <> @start <> "\n" <> table(lists, sections) <> @stop <> tail
+  # Where `mix gatehouse.table` writes the table: the build directory.
+  defp generated(config, root) do
+    Path.join([root, "_build", "docs", Path.basename(Keyword.get(config, :table, "gates.md"))])
   end
 
   @doc """
-  `mix gatehouse.table [--write|--check]` over the configured gates and the
-  doc named under `table:`.
+  `mix gatehouse.table [--write]` over the configured gates: writes the
+  table to the build directory and fails on a step with no fix. `--write`
+  is accepted and changes nothing more.
   """
-  def main(argv, config \\ Config.read()) do
+  def main(_argv, config \\ Config.read()) do
     Mix.Task.run("compile")
-
-    doc_path =
-      Keyword.get(config, :table) || Mix.raise("gatehouse.table: no `table:` in .gatehouse.exs")
-
-    path = Path.join(Config.root(), doc_path)
     module = Gates.module(config)
     sections = sections(module)
     lists = lists(sections, config)
+    path = generated(config, Config.root())
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, table(lists, sections))
 
-    if "--write" in argv do
-      File.write!(path, write_region(File.read!(path), lists, sections))
-      Mix.shell().info("gates.check: wrote the gate table in #{doc_path}")
-    end
-
-    case check(lists, File.read!(path), sections, doc_path) do
+    case check(lists) do
       :ok ->
-        Mix.shell().info("gates.check: every step has a fix and #{doc_path} lists them all")
+        Mix.shell().info(
+          "gates.check: every step has a fix; `mix gatehouse.brief --gates` prints the table"
+        )
 
       {:error, problems} ->
         Mix.raise("""
         gates.check:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
-        Fix: run `mix gates.check --write`; give a step with no fix a `fix:` in #{inspect(module || :"gates: in .gatehouse.exs")}
+        Fix: give a step with no fix a `fix:`, and drop an edge between static steps, in #{inspect(module || :"gates: in .gatehouse.exs")}
         """)
     end
   end

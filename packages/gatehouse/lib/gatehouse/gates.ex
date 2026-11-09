@@ -12,19 +12,25 @@ defmodule Gatehouse.Gates do
 
   @compile_step "compile"
   @note_width 120
+  @tempfail 75
 
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
   once every step it `needs` or starts `after` has finished (a step with
   `after: []` starts at once and holds back no later step), and runs unless
   a step it `needs` did not pass; steps ready together run side by side, each
-  output line prefixed with the step's name (`testing/FR-072`). `opts`:
+  output line prefixed with the step's name (`testing/FR-072`). A step with a
+  `slot` starts its run only once it holds a lane slot and a machine seat
+  (`testing/FR-1115`). `opts`:
   `changed:` the changed paths (a scoped step whose scope they cannot affect
-  is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
-  starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
+  is `:unaffected`), `:diff` to read them with `changed/0` when each scoped
+  step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
   where a binary is the warning recorded with it, reported `:earlier` without
-  running; `on_result:` called with each result as it lands.
+  running; `on_result:` called with each result as it lands; `before_step:`
+  called with each step that runs, before it starts; `classify:` called with a
+  failed step's message, a kind other than `nil` ends the step `:environment`
+  (`testing/FR-1059`).
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -38,6 +44,8 @@ defmodule Gatehouse.Gates do
       planner: Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2),
       passed: passed_fun(Keyword.get(opts, :passed, [])),
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
+      before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
+      classify: Keyword.get(opts, :classify, fn _message -> nil end),
       waits: waits(steps)
     }
 
@@ -71,7 +79,7 @@ defmodule Gatehouse.Gates do
 
       match?([_], ready) and running == %{} ->
         [step] = ready
-        done = finish(plan_step(step, ctx.changed, ctx.planner), done, ctx)
+        done = finish(plan_step(step, ctx), done, ctx)
         schedule(pending -- ready, running, done, ctx)
 
       ready != [] ->
@@ -98,15 +106,30 @@ defmodule Gatehouse.Gates do
   defp passed_fun(names) when is_list(names), do: &(&1.name in names)
 
   defp settle(step, done, ctx) do
-    blockers = Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked]))
+    blockers =
+      Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked, :environment]))
+
+    environmental? = Enum.any?(blockers, &(done[&1].status == :environment or done[&1].kind))
 
     earlier = ctx.passed.(step)
 
     cond do
-      is_binary(earlier) -> %Result{step: step, status: :earlier, message: earlier}
-      earlier -> %Result{step: step, status: :earlier}
-      blockers != [] -> %Result{step: step, status: :blocked, blocked_by: blockers}
-      true -> nil
+      is_binary(earlier) ->
+        %Result{step: step, status: :earlier, message: earlier}
+
+      earlier ->
+        %Result{step: step, status: :earlier}
+
+      blockers != [] ->
+        %Result{
+          step: step,
+          status: :blocked,
+          blocked_by: blockers,
+          kind: if(environmental?, do: :environment)
+        }
+
+      true ->
+        nil
     end
   end
 
@@ -121,7 +144,7 @@ defmodule Gatehouse.Gates do
       Process.group_leader(self(), lines)
 
       try do
-        plan_step(step, ctx.changed, ctx.planner)
+        plan_step(step, ctx)
       after
         send(lines, {:flush, self()})
 
@@ -166,21 +189,38 @@ defmodule Gatehouse.Gates do
     rest
   end
 
-  defp plan_step(step, changed, planner) do
+  defp plan_step(step, ctx) do
     scoped? = Gatehouse.Planner.scoped?(step)
-    changed = if changed == :diff and scoped?, do: changed(), else: changed
+    changed = if ctx.changed == :diff and scoped?, do: changed(), else: ctx.changed
 
-    if scoped? and is_list(changed) do
-      case Gatehouse.Planner.plan(step, changed, planner) do
-        :skip -> %Result{step: step, status: :unaffected}
-        {:run, argv} -> timed(step, argv)
-      end
-    else
-      timed(step, [])
+    plan =
+      if scoped? and is_list(changed),
+        do: Gatehouse.Planner.plan(step, changed, ctx.planner),
+        else: {:run, []}
+
+    case plan do
+      :skip ->
+        %Result{step: step, status: :unaffected}
+
+      {:run, argv} ->
+        ctx.before_step.(step)
+        timed(step, argv, ctx)
     end
   end
 
-  defp timed(step, argv) do
+  defp timed(%Step{slot: nil} = step, argv, ctx), do: counted(step, argv, ctx)
+
+  defp timed(%Step{slot: kind} = step, argv, ctx) do
+    Gatehouse.Tests.Lanes.with_slot(
+      nil,
+      fn ->
+        Gatehouse.HeavyRun.slot("step #{step.name}", fn _seat -> counted(step, argv, ctx) end)
+      end,
+      kind
+    )
+  end
+
+  defp counted(step, argv, ctx) do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
@@ -198,8 +238,18 @@ defmodule Gatehouse.Gates do
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    if status == :failed and message, do: Mix.shell().error(message)
-    %Result{step: step, status: status, seconds: seconds, message: message, peak: peak}
+    kind = if status == :failed and message, do: ctx.classify.(message)
+    status = if kind, do: :environment, else: status
+    if status in [:failed, :environment] and message, do: Mix.shell().error(message)
+
+    %Result{
+      step: step,
+      status: status,
+      seconds: seconds,
+      message: message,
+      peak: peak,
+      kind: kind
+    }
   end
 
   defp attempt(step, argv) do
@@ -234,10 +284,16 @@ defmodule Gatehouse.Gates do
     end)
   end
 
-  @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
+  @doc """
+  The paths that differ from where HEAD left the base (`Gatehouse.Base`),
+  committed or not (`verification/FR-1172`), or `nil` when the diff cannot be
+  read.
+  """
   def changed do
-    case Gatehouse.ChangedFiles.list("HEAD") do
-      {:ok, paths} -> paths
+    root = Config.root()
+
+    case Gatehouse.Base.changes(root, Gatehouse.Base.ref(root)) do
+      {:ok, changes} -> Enum.map(changes, &elem(&1, 1))
       _ -> nil
     end
   end
@@ -268,8 +324,10 @@ defmodule Gatehouse.Gates do
     "#{rows}\n"
   end
 
-  defp status_text(%Result{status: :blocked, blocked_by: by}),
-    do: "skipped, #{Enum.join(by, ", ")} failed"
+  defp status_text(%Result{status: :blocked, blocked_by: by, kind: kind}),
+    do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
+
+  defp status_text(%Result{status: :environment}), do: "ENVIRONMENT"
 
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
   defp status_text(%Result{status: :failed}), do: "FAILED"
@@ -280,6 +338,10 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :skipped}), do: "skipped"
 
   defp note(%Result{status: :failed, step: step}), do: "  " <> fix_text(step.fix)
+
+  defp note(%Result{status: :environment, kind: kind}),
+    do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
+
   defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
   defp note(_result), do: ""
 
@@ -379,7 +441,8 @@ defmodule Gatehouse.Gates do
   gate runs whole, skipping the steps its ledger records as passed on a tree
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
-  `prepush` is a heavy run and waits its turn on the machine (`testing/FR-935`).
+  `prepush` is a heavy run and waits its turn on the machine; any other gate
+  is a light run and never waits on one (`testing/FR-935`).
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
   (`Gatehouse.Base`); `on_result:` called with each result as it lands.
   """
@@ -387,34 +450,43 @@ defmodule Gatehouse.Gates do
     run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
 
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", run),
+      do: Gatehouse.HeavyRun.hold("mix prepush", run, root: Config.root()),
       else: run.()
   end
 
-  defp run_gate(gate, config, opts) do
-    Gatehouse.Budget.export_child_env()
+  defp run_gate(:precommit, config, opts) do
+    tree = if !opts[:all] and !opts[:base], do: tree_hash(Config.root())
+
+    case tree && Gatehouse.Verdicts.fetch(Config.root(), tree, "precommit") do
+      %{"status" => "ok"} ->
+        Mix.shell().info(
+          "precommit: passed on tree #{String.slice(tree, 0, 12)}, nothing to rerun"
+        )
+
+      _ ->
+        run_steps(:precommit, config, opts)
+    end
+  end
+
+  defp run_gate(gate, config, opts), do: run_steps(gate, config, opts)
+
+  defp run_steps(gate, config, opts) do
+    started = System.monotonic_time(:millisecond)
     root = Config.root()
-    changed = scope(gate, opts)
-    planner = Gatehouse.Planner.function(config)
+    free = Keyword.take(opts, [:free])
+    refuse_below_floor(gate, [root: root] ++ free)
+    Gatehouse.Budget.export_child_env()
+    start = clean_head(root)
+    checked = if gate == :precommit, do: tree_hash(root)
     steps = steps(gate, config)
-    on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
 
-    run =
-      if gate == :precommit,
-        do: fn -> run(steps, changed: changed, planner: planner, on_result: on_result) end,
-        else: fn ->
-          run_with_ledger(steps, ledger(gate, root),
-            root: root,
-            planner: planner,
-            on_result: on_result
-          )
-        end
+    step_opts = [
+      planner: Gatehouse.Planner.function(config),
+      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
+      classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
+    ]
 
-    run =
-      if gate != :precommit and Keyword.has_key?(config, :tests),
-        do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
-        else: run
-
+    run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
     results =
@@ -422,18 +494,110 @@ defmodule Gatehouse.Gates do
         do: module.wrap(gate, run),
         else: run.()
 
-    if gate != :precommit and Enum.all?(results, &(&1.status not in [:failed, :blocked])),
-      do: File.rm(ledger(gate, root))
+    green? =
+      gate != :precommit and
+        Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment]))
+
+    if green?, do: File.rm(ledger(gate, root))
 
     Gatehouse.Memory.record(root, results)
     results = held(results, Gatehouse.Memory.accepted(root))
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results)
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
     report(Atom.to_string(gate), results)
+    if gate == :precommit, do: record_tree_pass(root, checked)
+
+    if green? and gate == :prepush,
+      do: say_recorded(gate, start, record_commit(gate, start, root))
+  end
+
+  defp refuse_below_floor(gate, opts) do
+    with {:environment, _kind, line} <- Gatehouse.Disk.check(gate, opts) do
+      Mix.shell().error(line)
+      exit({:shutdown, @tempfail})
+    end
+  end
+
+  # The thunk that runs `steps` for `gate`: scoped by the diff for a
+  # precommit, else against the gate's ledger inside a test-closure snapshot
+  # when the project configures `tests:`.
+  defp gate_run(:precommit, _config, steps, _root, step_opts, opts),
+    do: fn -> run(steps, [changed: scope(:precommit, opts)] ++ step_opts) end
+
+  defp gate_run(gate, config, steps, root, step_opts, _opts) do
+    run = fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
+
+    if Keyword.has_key?(config, :tests),
+      do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
+      else: run
+  end
+
+  defp say_recorded(gate, start, :recorded),
+    do: Mix.shell().info("#{gate}: recorded this pass on #{start}; a push of it runs no suite")
+
+  defp say_recorded(gate, _start, {:dirty, _}),
+    do:
+      Mix.shell().info(
+        "#{gate}: no pass recorded, since a tracked file differs from the commit or HEAD moved during the run; commit, then run `mix #{gate}` again before pushing"
+      )
+
+  # A green precommit is a verdict on the tree it checked (`testing/FR-1113`),
+  # kept only when the working tree is that tree again after the run.
+  @doc false
+  @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
+  def record_tree_pass(root, checked) do
+    if checked != nil and tree_hash(root) == checked,
+      do: Gatehouse.Verdicts.record(root, %{tree: checked, gate: "precommit", status: "ok"})
+
+    :ok
   end
 
   @doc false
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
   def scope(_gate, _opts), do: nil
+
+  # Appends `gate<TAB>commit<TAB>tree` to `gate`'s ledger when `start`, the
+  # commit the run started on, is still HEAD and no tracked file differs
+  # from it (`testing/FR-940`); `{:dirty, start}` otherwise.
+  @doc false
+  @spec record_commit(atom() | String.t(), String.t() | nil, Path.t()) ::
+          :recorded | {:dirty, String.t() | nil}
+  def record_commit(gate, start, root \\ Config.root()) do
+    if start != nil and clean_head(root) == start do
+      {tree, 0} = System.cmd("git", ["rev-parse", start <> "^{tree}"], cd: root)
+      File.mkdir_p!(Path.dirname(ledger(gate, root)))
+      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{String.trim(tree)}\n", [:append])
+      :recorded
+    else
+      {:dirty, start}
+    end
+  end
+
+  @doc false
+  @spec clean_head(Path.t()) :: String.t() | nil
+  def clean_head(root) do
+    with {"", 0} <- System.cmd("git", ~w(status --porcelain --untracked-files=no), cd: root),
+         {head, 0} <- System.cmd("git", ~w(rev-parse HEAD), cd: root) do
+      String.trim(head)
+    else
+      _ -> nil
+    end
+  end
+
+  # Whether `gate`'s ledger under `root` records a full pass on a clean tree
+  # at `commit` (`testing/FR-940`); `mix gatehouse.passed` reads it.
+  @doc false
+  @spec passed?(atom() | String.t(), String.t(), Path.t()) :: boolean()
+  def passed?(gate, commit, root \\ Config.root()) do
+    with {sha, 0} <-
+           System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{commit}"], cd: root),
+         {:ok, text} <- File.read(ledger(gate, root)) do
+      row = "#{gate}\t#{String.trim(sha)}\t"
+      text |> String.split("\n") |> Enum.any?(&String.starts_with?(&1, row))
+    else
+      _ -> false
+    end
+  end
 
   @doc "The steps of `gate` passed since its last fully green run, which a rerun skips."
   def ledger(gate, root \\ Config.root()), do: Path.join(root, "_build/#{gate}.passed")
@@ -444,8 +608,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `planner:` and
-  `on_result:` as for `run/2`.
+  summary. `root:` the repository whose tree is hashed; `planner:`,
+  `on_result:` and `before_step:` as for `run/2`.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -469,6 +633,8 @@ defmodule Gatehouse.Gates do
 
     run(steps,
       passed: passed,
+      before_step: Keyword.get(opts, :before_step, fn _step -> :ok end),
+      classify: Keyword.get(opts, :classify, fn _message -> nil end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         on_result.(result)
@@ -490,7 +656,11 @@ defmodule Gatehouse.Gates do
   def tree_hash(root \\ Config.root()) do
     with {index, 0} <-
            System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
-      copy = Path.join(System.tmp_dir!(), "gates-index-#{System.unique_integer([:positive])}")
+      copy =
+        Path.join(
+          System.tmp_dir!(),
+          "gates-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+        )
 
       try do
         if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)
@@ -560,16 +730,29 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  @doc "Prints the summary of `results`; raises when a step failed or was blocked; else `{:warned, names}` when a step warned, or `:ok`."
+  @doc """
+  Prints the summary of `results`; raises when a step failed or was blocked,
+  and exits 75 when a step ended `environment`, after printing the failures
+  as well (`testing/FR-1059`); else `{:warned, names}` when a step warned, or
+  `:ok`.
+  """
   @spec report(String.t(), [Result.t()]) :: :ok | {:warned, String.t()}
   def report(gate, results) do
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+    environmental = Enum.filter(results, &(&1.status == :environment))
 
     for %Result{status: :failed, message: message, step: step} <- bad,
         message,
         do: Mix.shell().error("\n#{step.name} failed:\n#{message}")
 
     Mix.shell().info("\n#{gate}:\n" <> summary(results))
+
+    for %Result{kind: kind, step: step} <- environmental,
+        do:
+          Mix.shell().error(
+            "environment: #{Gatehouse.Environment.label(kind)} in #{step.name}; " <>
+              Gatehouse.Environment.fix(kind)
+          )
 
     if bad != [] do
       auto = results |> fix_plan() |> elem(0)
@@ -579,12 +762,15 @@ defmodule Gatehouse.Gates do
           do: "",
           else: "\n`mix fix` runs #{length(auto)} of the fixes: #{Enum.join(auto, "; ")}"
 
-      Mix.raise(
+      message =
         "#{gate}: #{Enum.count(bad, &(&1.status == :failed))} failed, " <>
           "#{Enum.count(bad, &(&1.status == :blocked))} skipped: " <>
           Enum.map_join(bad, ", ", & &1.step.name) <> hint
-      )
+
+      if environmental == [], do: Mix.raise(message), else: Mix.shell().error(message)
     end
+
+    if environmental != [], do: exit({:shutdown, @tempfail})
 
     results
     |> Enum.filter(&(&1.status == :warned or (&1.status == :earlier and &1.message)))

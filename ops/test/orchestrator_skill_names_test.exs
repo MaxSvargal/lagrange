@@ -8,7 +8,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
   use ExUnit.Case, async: true
   # guards: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../..", __DIR__)
   @skill Path.join(
@@ -72,7 +72,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
   @tag scenario: "coding-loop/FR-121/S2"
   test "a built server's tool list wins over the drafts", %{tmp_dir: dir} do
     skill = copy_skill(dir)
-    assert "seen" in draft_loop_names(@root)
+    assert "seen" in Ops.SkillNames.draft_loop_names(@root)
 
     failures = check(skill, @root, ServerWithoutSeen)
 
@@ -150,127 +150,14 @@ defmodule Ops.OrchestratorSkillNamesTest do
   # The check.
 
   defp check(skill, root, loop) do
-    tools = tool_list(root, loop)
-
-    loop_failures(skill, tools) ++
-      mix_failures(skill, root) ++
+    Ops.SkillNames.name_failures(skill, root, loop) ++
       deciding_failures(skill, root) ++
       escalation_failures(skill, root)
   end
 
-  defp tool_list(root, loop) do
-    cond do
-      not Code.ensure_loaded?(loop) ->
-        {:drafts, draft_loop_names(root)}
-
-      function_exported?(loop, :tools, 0) ->
-        {:server, MapSet.new(loop.tools())}
-
-      true ->
-        {:error, "#{inspect(loop)} loads but exposes no tool list (tools/0)"}
-    end
-  end
-
-  defp loop_failures(_skill, {:error, message}), do: [message]
-
-  defp loop_failures(skill, {source, names}) do
-    for {name, file} <- skill_loop_names(skill), name not in names do
-      case source do
-        :server ->
-          "loop tool `#{name}` named in #{file} is not in the loop server's tool list"
-
-        :drafts ->
-          "loop tool `#{name}` named in #{file} is named by no coding-loop spec " <>
-            "as `mix lagrange.loop #{name}` or by a requirement on the loop's MCP server"
-      end
-    end
-  end
-
-  defp skill_loop_names(skill) do
-    named =
-      for {file, text} <- skill_files(skill),
-          re <- [~r/mix lagrange\.loop ([a-z][a-z_]*)/, ~r/mcp__lagrange-loop__([a-z][a-z_]*)/],
-          [name] <- Regex.scan(re, text, capture: :all_but_first),
-          do: {name, file}
-
-    # references/tools.md writes each tool in command line form under its
-    # `##` sections, apart from the mix commands section.
-    reference =
-      for section <- tools_sections(skill),
-          not String.starts_with?(section, "## Mix"),
-          [span] <- Regex.scan(~r/`([^`]+)`/, section, capture: :all_but_first),
-          [word | _] = String.split(span),
-          word =~ ~r/^[a-z][a-z_]*$/ and word != "mix",
-          do: {word, "references/tools.md"}
-
-    Enum.uniq(named ++ reference)
-  end
-
-  defp tools_sections(skill) do
-    skill
-    |> Path.join("references/tools.md")
-    |> File.read!()
-    |> String.split(~r/^(?=## )/m)
-    |> Enum.filter(&String.starts_with?(&1, "## "))
-  end
-
-  defp draft_loop_names(root) do
-    for {_id, text} <- requirements(root, "coding-loop"),
-        name <- loop_names_in(text),
-        into: MapSet.new(),
-        do: name
-  end
-
-  defp loop_names_in(text) do
-    named = Regex.scan(~r/mix lagrange\.loop ([a-z][a-z_]*)/, text, capture: :all_but_first)
-
-    server =
-      if text =~ ~r/MCP server|mix lagrange\.loop mcp|coding-loop\/FR-009\b/,
-        do: Regex.scan(~r/`([a-z][a-z_]*)`/, text, capture: :all_but_first),
-        else: []
-
-    List.flatten(named ++ server)
-  end
-
-  defp mix_failures(skill, root) do
-    aliases = root_aliases(root)
-    open = open_change_text(root)
-
-    for {task, file} <- skill_mix_tasks(skill),
-        Mix.Task.get(task) == nil,
-        task not in aliases,
-        not String.contains?(open, "mix #{task}") do
-      "mix task `#{task}` named in #{file} is neither loaded, a root alias, " <>
-        "nor named by an open change"
-    end
-  end
-
-  defp skill_mix_tasks(skill) do
-    for {file, text} <- skill_files(skill),
-        [code] <- Regex.scan(~r/```.*?```|`[^`\n]+`/s, text, capture: :all),
-        [task] <- Regex.scan(~r/\bmix ([a-z][\w.]*\w)/, code, capture: :all_but_first),
-        uniq: true,
-        do: {task, file}
-  end
-
-  defp root_aliases(root) do
-    text = File.read!(Path.join(root, "mix.exs"))
-    [aliases] = Regex.run(~r/defp aliases do\n(.*?)\n  end/s, text, capture: :all_but_first)
-    for [name] <- Regex.scan(~r/^\s+"?([\w.]+)"?: /m, aliases, capture: :all_but_first), do: name
-  end
-
-  defp open_change_text(root) do
-    changes = Path.join(root, "openspec/changes")
-
-    (Path.wildcard(Path.join(changes, "*/proposal.md")) ++
-       Path.wildcard(Path.join(changes, "*/specs/**/*.md")))
-    |> Enum.reject(&String.contains?(&1, "/archive/"))
-    |> Enum.map_join("\n", &File.read!/1)
-  end
-
   defp deciding_failures(skill, root) do
     commands =
-      for {"coding-loop/FR-009", text} <- requirements(root, "coding-loop"),
+      for {"coding-loop/FR-009", text} <- Ops.SkillNames.requirements(root, "coding-loop"),
           [list] <-
             Regex.scan(~r/A command that decides \(([^)]*)\)/, text, capture: :all_but_first),
           [name] <- Regex.scan(~r/`([a-z]+)`/, list, capture: :all_but_first),
@@ -328,7 +215,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
   end
 
   defp escalation_entries(root) do
-    for {"coding-loop/FR-054", text} <- requirements(root, "coding-loop"),
+    for {"coding-loop/FR-054", text} <- Ops.SkillNames.requirements(root, "coding-loop"),
         [list] <-
           Regex.scan(~r/The escalation items SHALL be: (.*?)\. A staging deploy/, text,
             capture: :all_but_first
@@ -344,7 +231,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
   end
 
   defp refusals(root) do
-    for {"verification/FR-1008", text} <- requirements(root, "verification"),
+    for {"verification/FR-1008", text} <- Ops.SkillNames.requirements(root, "verification"),
         [list] <-
           Regex.scan(~r/SHALL refuse, naming the reason, (.*?); those are the person's/, text,
             capture: :all_but_first
@@ -376,25 +263,6 @@ defmodule Ops.OrchestratorSkillNamesTest do
         word not in @glue,
         into: MapSet.new(),
         do: word
-  end
-
-  # Requirements of one capability, from the archive and from every change.
-  defp requirements(root, capability) do
-    files =
-      Path.wildcard(Path.join(root, "openspec/specs/#{capability}/**/*.md")) ++
-        Path.wildcard(Path.join(root, "openspec/changes/**/specs/#{capability}/**/*.md"))
-
-    for file <- files,
-        block <- file |> File.read!() |> String.split(~r/^### Requirement:/m) |> Enum.drop(1),
-        [id] <- [Regex.run(~r/`([a-z-]+\/FR-\d+)`/, block, capture: :all_but_first) || []] do
-      body = block |> String.split(~r/^#### Scenario/m) |> hd()
-      {id, String.replace(body, ~r/\s+/, " ")}
-    end
-  end
-
-  defp skill_files(skill) do
-    for path <- Path.wildcard(Path.join(skill, "**/*.md")),
-        do: {Path.relative_to(path, skill), File.read!(path)}
   end
 
   # Fixtures.

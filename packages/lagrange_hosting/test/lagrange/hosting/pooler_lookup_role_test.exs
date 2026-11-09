@@ -1,6 +1,7 @@
 defmodule Lagrange.Hosting.PoolerLookupRoleTest do
   @moduledoc """
-  `deployment/FR-218`: the pooler's lookup role holds the password pgbouncer presents for it.
+  `deployment/FR-218`: the pooler's lookup role and the provisioner role hold the password
+  pgbouncer presents for each.
 
   The tenant cluster is a directory of role files, one per role, holding its password.
   `community.postgresql` is a stub collection over that directory: `postgresql_ping` logs in
@@ -9,13 +10,15 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.expand("../../../priv/ansible/roles/sandbox_databases", __DIR__)
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @lookup "lagrange_pgbouncer_lookup"
   @port "6543"
   @secret "lookup-test-value-0123456789abcd"
+  @provisioner "lagrange_provisioner"
+  @provisioner_secret "provisioner-test-value-0123456789"
 
   @ping """
   import os
@@ -54,7 +57,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
 
   m = AnsibleModule(argument_spec=dict(query=dict(), named_args=dict(type='dict'),
                     login_unix_socket=dict(), port=dict(), db=dict()), supports_check_mode=True)
-  m.exit_json(changed=False, query_result=[{'grants': 'true 0 false'}])
+  m.exit_json(changed=False, rowcount=0, query_result=[{'grants': 'true 0 false'}])
   """
 
   defp host(dir, cluster) do
@@ -68,10 +71,17 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
 
     File.mkdir_p!(Path.join(dir, "secrets"))
     File.write!(Path.join(dir, "secrets/pgbouncer_lookup.password"), @secret <> "\n")
-    File.write!(Path.join(dir, "secrets/tenant_provisioner.password"), "provisioner-test-value")
+
+    File.write!(
+      Path.join(dir, "secrets/tenant_provisioner.password"),
+      @provisioner_secret <> "\n"
+    )
 
     File.mkdir_p!(roles(dir))
-    for {role, password} <- cluster, do: File.write!(Path.join(roles(dir), role), password)
+
+    for {role, password} <- Map.merge(%{@provisioner => @provisioner_secret}, cluster),
+        do: File.write!(Path.join(roles(dir), role), password)
+
     File.write!(log(dir), "")
   end
 
@@ -93,6 +103,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
         - #{@role}/defaults/main.yml
         - host.yml
       tasks:
+        - ansible.builtin.import_tasks: #{@role}/tasks/provisioner.yml
         - ansible.builtin.import_tasks: #{@role}/tasks/pgbouncer_lookup.yml
         - ansible.builtin.slurp:
             src: "{{ item }}"
@@ -111,8 +122,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, status} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml) ++ flags,
         cd: dir,
         stderr_to_stdout: true,
@@ -128,6 +138,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
       )
 
     refute out =~ @secret, "a password reached the converge's output"
+    refute out =~ @provisioner_secret, "a password reached the converge's output"
     {out, status}
   end
 
@@ -171,6 +182,19 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
       assert status == 0, out
       assert held(dir, @lookup) == presented(dir, @lookup)
     end
+
+    @tag subject: "deployment/FR-218/S1/the-provisioner-is-repaired-too"
+    test "a provisioner role holding the secret file's newline is repaired to what pgbouncer presents",
+         %{tmp_dir: dir} do
+      host(dir, %{@lookup => @secret, @provisioner => @provisioner_secret <> "\n"})
+
+      {out, status} = converge(dir)
+
+      assert status == 0, out
+      assert sets(dir) == ["set #{@provisioner}"]
+      assert held(dir, @provisioner) == presented(dir, @provisioner)
+      assert held(dir, @provisioner) == @provisioner_secret
+    end
   end
 
   describe "deployment/FR-218/S2" do
@@ -187,6 +211,20 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
       assert status == 0, out
       assert changed(out) == 0
       assert sets(dir) == ["set #{@lookup}"]
+    end
+
+    @tag subject: "deployment/FR-218/S2/the-provisioner-is-left-alone-after"
+    test "a converge after the provisioner's repair changes nothing and sets no password",
+         %{tmp_dir: dir} do
+      host(dir, %{@lookup => @secret, @provisioner => @provisioner_secret <> "\n"})
+      {out, 0} = converge(dir)
+      assert changed(out) == 2
+
+      {out, status} = converge(dir)
+
+      assert status == 0, out
+      assert changed(out) == 0
+      assert sets(dir) == ["set #{@provisioner}"]
     end
 
     @tag subject: "deployment/FR-218/S2/check-reports-the-repair"
@@ -214,7 +252,7 @@ defmodule Lagrange.Hosting.PoolerLookupRoleTest do
       refute status == 0, out
 
       assert out =~
-               ~r/TASK \[Read-back, the lookup role logs in where pgbouncer does, with what it presents\] \**\nfatal:/
+               ~r/TASK \[Read-back, it logs in where pgbouncer does, with what pgbouncer presents, as #{@lookup}\] \**\nfatal:/
 
       assert out =~ "#{@lookup} cannot log in at 127.0.0.1:#{@port}"
     end

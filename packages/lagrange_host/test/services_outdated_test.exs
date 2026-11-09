@@ -58,7 +58,10 @@ defmodule LagrangeHost.ServicesOutdatedTest do
           "ubuntu:24.04" -> @digest
           _reference -> @newer_digest
         end,
-        sha256: fn _version -> String.duplicate("d", 64) end
+        sha256: fn
+          _version, "x86_64" -> String.duplicate("d", 64)
+          _version, "aarch64" -> String.duplicate("e", 64)
+        end
       },
       overrides
     )
@@ -78,7 +81,8 @@ defmodule LagrangeHost.ServicesOutdatedTest do
 
     assert garage.lines == [
              "LAGRANGE_GARAGE_VERSION=v2.4.2",
-             "LAGRANGE_GARAGE_SHA256=" <> String.duplicate("d", 64)
+             "LAGRANGE_GARAGE_SHA256=" <> String.duplicate("d", 64),
+             "LAGRANGE_GARAGE_SHA256_AARCH64=" <> String.duplicate("e", 64)
            ]
   end
 
@@ -131,7 +135,7 @@ defmodule LagrangeHost.ServicesOutdatedTest do
     assert ServicesOutdated.parse(text) == %{"LAGRANGE_CADDY_APT" => "2.11.7"}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "read merges the product's file over the framework's", %{tmp_dir: root} do
     File.mkdir_p!(Path.join(root, "deps/lagrange"))
 
@@ -148,7 +152,7 @@ defmodule LagrangeHost.ServicesOutdatedTest do
            }
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "read names AXONN_ pins it does not read", %{tmp_dir: root} do
     File.write!(Path.join(root, "services.env"), "AXONN_CADDY_APT=2.11.7\n")
 
@@ -157,7 +161,7 @@ defmodule LagrangeHost.ServicesOutdatedTest do
            end) =~ "AXONN_* pins are not read"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the task refuses a file with no LAGRANGE_ pin before asking upstream", %{tmp_dir: root} do
     path = Path.join(root, "services.env")
     File.write!(path, "OTHER_CADDY_APT=2.11.7\n")

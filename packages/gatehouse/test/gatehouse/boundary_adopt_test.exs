@@ -312,7 +312,7 @@ defmodule Gatehouse.BoundaryAdoptTest do
   end
 
   describe "run/2 on a scratch project" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @describetag timeout: 600_000
 
     defp project(dir, files) do

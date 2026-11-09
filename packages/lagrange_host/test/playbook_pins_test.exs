@@ -2,7 +2,7 @@ defmodule LagrangeHost.PlaybookPinsTest do
   @moduledoc "`deployment/FR-053`: the framework's `services.env` is the pin, a product's file holds overrides."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
 
@@ -46,8 +46,7 @@ defmodule LagrangeHost.PlaybookPinsTest do
             msg: "postgres={{ lagrange_postgres_version }} caddy={{ lagrange_caddy_version }}"
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       [
         "--from",
         "ansible-core==#{ansible_core()}",

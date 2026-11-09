@@ -68,6 +68,55 @@ its proposed contract the app APP, which its proposal does not".
 - **WHEN** the orchestrator runs the approve command for it with `--by orchestrator`
 - **THEN** the refusal reads "the person's to decide: it names in its proposed contract the app lagrange_x, which its proposal does not", and holds no "it its"
 
+### Requirement: `verification/FR-1172` - precommit scopes its steps by what the work changed since it left the base
+
+`precommit` SHALL decide which `paths:` and `scope:` steps run from the
+paths that differ from the commit where HEAD left the base of
+`verification/FR-1003`: the work's commits, the working tree and every
+untracked file git does not ignore. A clean working tree on a branch
+that holds commits the base lacks SHALL NOT make those steps unaffected.
+
+#### Scenario: a committed change on a clean tree {#verification/FR-1172/S1}
+- **GIVEN** a branch cut from `main` whose commit changes `lib/a.ex`, and a clean working tree
+- **WHEN** `precommit` runs a step whose `paths:` is `lib/**`
+- **THEN** the step runs and does not report itself unaffected
+
+#### Scenario: what the base gained is not the work's {#verification/FR-1172/S2}
+- **GIVEN** the branch of S1, and `main` gaining `docs/a.md` after the branch was cut
+- **WHEN** `precommit` runs a step whose `paths:` is `docs/**`
+- **THEN** the step reports itself unaffected by the diff
+
+### Requirement: `verification/FR-1173` - precommit loads the test files of each package the diff changes
+
+The `boundary.packages` step of `precommit` SHALL run on each package
+whose `lib/`, `test/` or `mix.exs` the diff changes, and SHALL load that
+package's test files with `mix test --warnings-as-errors --dry-run`,
+which compiles them and runs no test. A warning in a test file SHALL
+fail the step naming the package and the warning, whether or not a test
+lane would run that file. Run whole, as `prepush` runs it, the step
+SHALL load no test file, since the test lanes compile them.
+
+#### Scenario: a warning in a test file nobody runs {#verification/FR-1173/S1}
+- **GIVEN** a package whose test file holds `~S|a\|b|`, which Elixir 1.20 warns about
+- **WHEN** the step loads that package's test files
+- **THEN** it fails naming the package and the warning, and runs no test
+
+#### Scenario: a diff that changes only a test {#verification/FR-1173/S2}
+- **WHEN** the diff changes only `packages/lagrange_host/test/a_test.exs`
+- **THEN** `boundary.packages` runs on `packages/lagrange_host`
+
+### Requirement: `verification/FR-1174` - a test lane's `sh` is dash where dash exists
+
+When `dash` is at `/bin/dash` or on the `PATH`, every test lane the
+gates start SHALL find `sh` as dash, first on its `PATH`, so a test that
+runs `sh` meets the `/bin/sh` of a Debian or Ubuntu host on a macOS
+checkout too. Where no dash exists the lane's `PATH` SHALL be unchanged.
+
+#### Scenario: a bash-only script under the lane's sh {#verification/FR-1174/S1}
+- **GIVEN** a machine with dash
+- **WHEN** a test lane's environment runs `sh -c 'echo ${BASH_VERSION:-dash}'`
+- **THEN** it prints `dash`
+
 ## REMOVED Requirements
 
 ### Requirement: `verification/FR-061` — a smoke journey is a declaration

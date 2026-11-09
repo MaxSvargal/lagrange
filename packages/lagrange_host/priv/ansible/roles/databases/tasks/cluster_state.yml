@@ -1,0 +1,10 @@
+# The version is part of the key: after an upgrade by copy, two clusters are called `main`.
+- name: The cluster's state and port
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v v={{ lagrange_pg_version }} -v n={{ lagrange_dbc.name }} '$1 == v && $2 == n {print $3, $4}'
+    executable: /bin/bash
+  register: lagrange_cluster_state
+  changed_when: lagrange_cluster_state.stdout.split()[-1:] != ['online']
+  check_mode: false

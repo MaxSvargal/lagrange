@@ -1,0 +1,117 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1098/S1
+    test: test/lagrange_test_kit/async_default_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1098/S2
+    test: test/lagrange_test_kit/async_default_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1098/S3
+    test: test/lagrange_gen/test_hygiene_sync_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1098/S4
+    test: test/lagrange_test_kit/async_default_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1099/S1
+    test: test/lagrange_test_kit/within_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1099/S2
+    test: test/lagrange_test_kit/within_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1099/S3
+    test: test/lagrange_test_kit/within_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1099/S4
+    test: test/lagrange_gen/test_hygiene_within_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1100/S1
+    test: test/lagrange_test_kit/fixtures_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1100/S2
+    test: test/lagrange_test_kit/fixtures_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1100/S3
+    test: test/lagrange_test_kit/fixtures_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1100/S4
+    test: test/lagrange_gen/test_hygiene_setup_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1100/S5
+    test: test/lagrange_gen/test_hygiene_setup_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1101/S1
+    test: test/lagrange_test_kit/converged_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1101/S2
+    test: test/lagrange_test_kit/converged_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1101/S3
+    test: test/lagrange_test_kit/converged_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1101/S4
+    test: test/lagrange_test_kit/converged_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1101/S5
+    test: test/lagrange_test_kit/converged_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1102/S1
+    test: test/gatehouse/tests/time_ceiling_test.exs
+    app: gatehouse
+  - id: testing/FR-1102/S2
+    test: test/gatehouse/tests/time_ceiling_test.exs
+    app: gatehouse
+  - id: testing/FR-1102/S3
+    test: test/gatehouse/tests/time_ceiling_test.exs
+    app: gatehouse
+  - id: testing/FR-1102/S4
+    test: test/gatehouse/tests/time_ceiling_test.exs
+    app: gatehouse
+  - id: testing/FR-1102/S5
+    test: test/gatehouse/tests/time_ceiling_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S1
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S2
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S3
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S4
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S5
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S6
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1103/S7
+    test: test/gatehouse/tests/time_budget_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S1
+    test: test/gatehouse/metrics_slow_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S2
+    test: test/gatehouse/metrics_slow_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S3
+    test: test/gatehouse/metrics_slow_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S4
+    test: test/gatehouse/metrics_slow_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S5
+    test: test/gatehouse/lessons_slow_test.exs
+    app: gatehouse
+  - id: verification/FR-1150/S6
+    test: test/gatehouse/lessons_slow_test.exs
+    app: gatehouse

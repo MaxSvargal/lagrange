@@ -1,8 +1,21 @@
 - name: The host's clusters, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
+    - name: The loop host's cluster, found by port
+      ansible.builtin.import_tasks: loop_find.yml
+      when: lagrange_db_loop | default(false) | bool
+      tags: [databases]
+
     - name: PostgreSQL packages and clusters
       ansible.builtin.import_tasks: packages.yml
+      tags: [databases]
+
+    - name: A cluster of an older major on the loop port is upgraded and the old one kept
+      ansible.builtin.import_tasks: loop_upgrade.yml
+      when:
+        - lagrange_db_loop | default(false) | bool
+        - lagrange_loop_found | length > 0
+        - (lagrange_loop_found[0] | int) < (lagrange_pg_version | int)
       tags: [databases]
 
     - name: The platform and tenant clusters
@@ -14,6 +27,16 @@
       loop_control:
         loop_var: lagrange_dbc
         label: "{{ lagrange_dbc.name }}"
+      tags: [databases]
+
+    - name: The loop accounts' roles and databases
+      ansible.builtin.import_tasks: loop_roles.yml
+      when: lagrange_db_loop | default(false) | bool
+      tags: [databases]
+
+    - name: The older clusters left on disk
+      ansible.builtin.import_tasks: loop_notice.yml
+      when: lagrange_db_loop | default(false) | bool
       tags: [databases]
 
     - name: The registered extensions' database parts

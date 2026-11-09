@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-08
+status: approved
+level: process
+depends_on: [converge-a-loop-host-in-one-command, drive-a-loop-from-a-chat-within-limits, skip-a-green-proof-that-has-a-verdict, start-a-loop-when-a-change-is-approved, land-every-lane-through-one-queue, claim-requirement-ids-on-the-shared-remote, coalesce-green-proofs-to-the-newest-main]
+blast_radius: coupled
+autonomy: attended
+stream: runtime

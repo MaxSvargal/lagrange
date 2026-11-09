@@ -8,15 +8,21 @@ run hangs, or before recording a speed. The run table is in
 
 **Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
 iterating run the failing tests, then `mix test.affected`, then the cheap
-gates. The full suite runs once, on the final head. (unenforced)
+gates. [`mix prepush`](gates.md#push) runs the full suite.
 
-**A machine runs one heavy run at a time** (`testing/FR-935`). `mix
-test.lanes`, `mix test.lanes --full`, `mix prepush`, a Molecule scenario and an
-image-building test hold loopback port 47047; a second waits and prints who
-holds it. A dead holder frees it, so nobody kills anything. Run other heavy
-work under `mix gatehouse.heavy -- COMMAND`, never a process that only sleeps
-on the port. Container tests stay out of a plain `mix test` and `mix
-test.affected` (`testing/FR-936`). (check: ops/test/tier_lanes_test.exs)
+**A machine runs `GATEHOUSE_HEAVY_RUNS` heavy runs at a time, one unless set**
+(`testing/FR-935`; a loop host sets 2). `mix test.lanes`, `mix test.lanes
+--full`, `mix prepush`, a Molecule scenario and an image-building test hold a
+seat, a loopback port from 47047 down in steps of two; one beyond the count
+waits and prints who holds the first. A light run, `mix test` or `mix
+precommit`, takes no seat and waits on none. A dead holder frees its seat, so
+nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
+COMMAND`, never a process that only sleeps on the port. Inside a run, its
+container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
+Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
+one when neither is set (`testing/FR-1094`). Container tests stay out of a
+plain `mix test` and `mix test.affected` (`testing/FR-936`).
+(check: ops/test/tier_lanes_test.exs)
 
 ## What reruns
 
@@ -34,6 +40,13 @@ all-excluded file is recorded as a skip. A module named only at run time is outs
 grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
+
+**`mix precommit` runs the whole-tree guards a diff can break**
+(`testing/FR-1119`): an `ops/test` file declaring `@moduletag closure: :tree`
+is keyed by every source file, and the `tree_guards` step runs those with no
+recorded pass when the diff touches a package, ops or config source. A guard
+that scans the package trees declares the tag.
+(check: ops/test/gates/tree_guards_test.exs)
 
 Which hook runs what on a push: [`gates.md`](gates.md) "Push"; `mix setup`
 installs them. Nothing runs the suite at commit time or on a merge.
@@ -65,8 +78,21 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
+**Make every worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE]`**
+(`testing/FR-1109`), lanes and the orchestrator's fix trees alike: it adds
+`lane/NAME` (or `--branch`) under `<repo>-wt/`, clones `deps/` and `_build/`
+from the invoking checkout, prepares it once per lock and installs the
+githooks. Do not run `git worktree add` and copy by hand: an empty `_build`
+compiles every dependency again. MEASURED 2026-11-09 on the owner's Mac (load
+average 19 to 29): first `MIX_ENV=test mix compile` 370 s from an empty
+`_build`; the whole command 73 s, its compile only the workspace's packages.
+`--change` first claims the change for the lane, so the loop does not start it
+too (`coding-loop/FR-241`). Land branches with `mix lagrange.land`
+([`gates.md`](gates.md), "Push").
+(check: packages/gatehouse_openspec/test/lane_new_test.exs)
+
 **A lane worktree's `deps/` comes from the gates' preparation**
-(`testing/FR-1028`): `Ops.Lanes.prepare/2` clones each missing dependency
+(`testing/FR-1045`): `Ops.Lanes.prepare/2` clones each missing dependency
 from the main checkout, runs `mix deps.get` and stamps
 `_build/gatehouse_prepared` against `mix.lock`. Do not copy `deps/` by hand.
 A worktree with no `deps/` needs one `mix deps.get` first, which the session
@@ -117,10 +143,8 @@ false` would run in no shard at all.
   logged since its test began (`AxonnWeb.TestSupport.ServerCrashes`): a
   LiveView that crash-loops on mount looks, from the page, like a predicate that never
   comes true. (unenforced)
-* **A nested LiveView gets its parent's assigns on the dead render only**
-  (`assign_new`); the connected mount sees only `:session`, and a page
-  reached by live navigation never had one. Pass what the child rebinds in `:session`,
-  as `OrganizationSettingsLive.Embedded.session/1` does. (unenforced)
+* **A nested LiveView sees only its `:session` once connected**: the
+  [web kit's usage rules](../../packages/lagrange_web_kit/usage-rules.md).
 * **`document.documentElement.lang` does not follow live navigation**;
   assert on the control's own state, such as `aria-checked`.
 

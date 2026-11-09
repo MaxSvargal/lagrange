@@ -8,7 +8,7 @@ defmodule LagrangeWeb.Format do
   Day before a named month, so it cannot be misread as month/day, and the
   month's name goes through `gettext` so a translation carries it. A number
   takes the separators of the Gettext locale `LagrangeWeb.Live.LocaleHook`
-  sets (`web-shell/FR-413`).
+  sets (`web-shell/FR-425`).
   """
   @moduledoc tier: :public
   use Gettext, backend: LagrangeWeb.Gettext

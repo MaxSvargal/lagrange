@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Mix.Tasks.LagrangeGen.Prewarm.Lock
 
@@ -98,5 +98,31 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
 
     assert script =~ "lagrange_hosting/priv/ansible/roles/sandbox_prewarm/files/prewarm-build.sh"
     assert File.regular?(script)
+  end
+
+  @tag subject: "testing/FR-938/S1"
+  test "--update updates the packages in the image, then writes the resolved lock", %{
+    tmp_dir: dir,
+    docker: docker,
+    lock: lock
+  } do
+    resolves(dir, @resolved, 0)
+    Lock.lock(dir, docker, true, ["ecto", "postgrex"])
+
+    assert File.read!(lock) == @resolved
+    args = dir |> Path.join("args") |> File.read!() |> String.split("\n")
+    assert "DEPS_UPDATE=ecto postgrex" in args
+    command = Enum.find(args, &(&1 =~ "prewarm-build.sh" and &1 =~ "apt-get"))
+    assert command =~ ~r/mix deps.update \$DEPS_UPDATE && .*bash \/prewarm-build.sh$/
+  end
+
+  test "--update refuses a name that is not a package", %{tmp_dir: dir, docker: docker} do
+    assert_raise Mix.Error, ~r/Not a package name/, fn ->
+      Lock.lock(dir, docker, true, ["ecto; rm -rf /"])
+    end
+  end
+
+  test "--update without --write is refused" do
+    assert_raise Mix.Error, ~r/needs --write/, fn -> Lock.run(["--update", "ecto"]) end
   end
 end

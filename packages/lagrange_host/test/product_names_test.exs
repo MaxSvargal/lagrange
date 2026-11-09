@@ -2,11 +2,12 @@ defmodule LagrangeHost.ProductNamesTest do
   @moduledoc "`deployment/FR-093`: the roles derive every per-product name from `lagrange_product`."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @roles LagrangeHost.package_roles()
   @slot Path.join(@roles, "platform/templates/slot.env.j2")
+  @slot_flags Path.join(@roles, "platform/templates/slot.vm.args.j2")
   @table ~s({"lagrange_default_slot_table": {"a": {"port_base": 4000, "dist_port": 4370}, "b": {"port_base": 4100, "dist_port": 4470}}})
   @facts ["lagrange_uid=1001", "lagrange_agent_cli_prefix=/opt/agents"]
 
@@ -44,7 +45,11 @@ defmodule LagrangeHost.ProductNamesTest do
   end
 
   defp nodes(dir, vars) do
-    out = render(dir, "slot-a.env", @slot, [@table, "lagrange_slot=a" | vars])
+    vars = [@table, "lagrange_slot=a" | vars]
+
+    out =
+      render(dir, "slot-a.env", @slot, vars) <> render(dir, "slot-a.vm.args", @slot_flags, vars)
+
     Regex.scan(~r/\w+@127\.0\.0\.1/, out) |> List.flatten()
   end
 

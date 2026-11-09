@@ -7,12 +7,13 @@ defmodule Lagrange.Engine.SlotNodesTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../../../../..", __DIR__)
   @render Path.join(@root, "packages/lagrange_host/priv/bin/render.sh")
   @role Path.join(@root, "packages/lagrange_host/priv/ansible/roles/platform")
-  @template Path.join(@role, "templates/slot.env.j2")
+  @env Path.join(@role, "templates/slot.env.j2")
+  @flags Path.join(@role, "templates/slot.vm.args.j2")
   @defaults "@" <> Path.join(@role, "defaults/main.yml")
   @table "@" <> Path.expand("../../fixtures/slots.yml", __DIR__)
   @pubsub Lagrange.Platform.PubSub
@@ -21,8 +22,8 @@ defmodule Lagrange.Engine.SlotNodesTest do
     setup %{tmp_dir: dir} do
       unique = System.unique_integer([:positive])
       names = %{"demo_a" => "slot_a_#{unique}", "demo_b" => "slot_b_#{unique}"}
-      outgoing = boot("a", names, unique, render(dir, "a"))
-      incoming = boot("b", names, unique, render(dir, "b"))
+      outgoing = boot(dir, "a", names, unique)
+      incoming = boot(dir, "b", names, unique)
 
       assert :peer.call(incoming, Node, :list, [], :infinity) ==
                [:peer.call(outgoing, Node, :self, [], :infinity)]
@@ -53,21 +54,22 @@ defmodule Lagrange.Engine.SlotNodesTest do
     base = Path.join(dir, "base")
     shifted = Path.join(dir, "shifted")
 
-    assert render(shifted, "b", [moved]) =~ "PORT=4200\nINTERNAL_PORT=4201\n"
-    assert render(base, "b") =~ "PORT=4100\nINTERNAL_PORT=4101\n"
-    assert render(shifted, "a", [moved]) == render(base, "a")
-    assert render(base, "a") =~ "demo_b@127.0.0.1"
+    assert render(shifted, @env, "b", [moved]) =~ "PORT=4200\nINTERNAL_PORT=4201\n"
+    assert render(base, @env, "b") =~ "PORT=4100\nINTERNAL_PORT=4101\n"
+    assert render(shifted, @env, "a", [moved]) == render(base, @env, "a")
+    assert render(shifted, @flags, "a", [moved]) == render(base, @flags, "a")
+    assert render(base, @flags, "a") =~ "demo_b@127.0.0.1"
   end
 
-  defp render(dir, slot, extra \\ []) do
+  defp render(dir, template, slot, extra \\ []) do
     File.mkdir_p!(dir)
-    dest = Path.join(dir, "slot-#{slot}.out")
+    dest = Path.join(dir, "slot-#{slot}.#{Path.basename(template, ".j2")}")
 
     {out, status} =
       System.cmd(
         @render,
         [
-          @template,
+          template,
           dest,
           @defaults,
           @table,
@@ -81,11 +83,15 @@ defmodule Lagrange.Engine.SlotNodesTest do
     File.read!(dest)
   end
 
-  defp boot(slot, names, unique, env_file) do
-    flags =
-      Enum.reduce(names, zflags(env_file), fn {from, to}, flags ->
+  defp boot(dir, slot, names, unique) do
+    flags = Path.join(dir, "slot-#{slot}.peers.vm.args")
+
+    File.write!(
+      flags,
+      Enum.reduce(names, peer_flags(render(dir, @flags, slot)), fn {from, to}, flags ->
         String.replace(flags, from, to)
       end)
+    )
 
     {:ok, peer, _node} =
       :peer.start(%{
@@ -93,8 +99,7 @@ defmodule Lagrange.Engine.SlotNodesTest do
         longnames: true,
         host: ~c"127.0.0.1",
         connection: :standard_io,
-        args: [~c"-setcookie", ~c"slots#{unique}"],
-        env: [{~c"ERL_ZFLAGS", String.to_charlist(flags)}]
+        args: [~c"-setcookie", ~c"slots#{unique}", ~c"-args_file", String.to_charlist(flags)]
       })
 
     :ok = :peer.call(peer, :code, :add_paths, [:code.get_path()], :infinity)
@@ -123,10 +128,9 @@ defmodule Lagrange.Engine.SlotNodesTest do
     peer
   end
 
-  defp zflags(env_file) do
-    [_, flags] = Regex.run(~r/^ERL_ZFLAGS="(.*)"$/m, env_file)
-
-    String.replace(flags, ~S(\"), ~S("))
+  defp peer_flags(vm_args) do
+    [line] = Regex.run(~r/^-kernel sync_nodes_optional .*$/m, vm_args)
+    line <> "\n"
   end
 
   defp relayed(subscriber, broadcaster, topic, message) do

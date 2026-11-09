@@ -21,7 +21,7 @@ defmodule LagrangeWeb.Test.ScreenLayout do
 end
 
 defmodule LagrangeWeb.Test.Screens.Units do
-  @moduledoc "The units screen, the card a unit reference links to (`web-shell/FR-413/S1`)."
+  @moduledoc "The units screen, the card a unit reference links to (`web-shell/FR-425/S1`)."
   use LagrangeWeb.Screen, key: :units, area: "Catalog", path: "/catalog/units"
 
   backpex do
@@ -35,7 +35,7 @@ defmodule LagrangeWeb.Test.Screens.Units do
 end
 
 defmodule LagrangeWeb.Test.Screens.Items.Archive do
-  @moduledoc "Archives an item (`web-shell/FR-414/S1`)."
+  @moduledoc "Archives an item (`web-shell/FR-426/S1`)."
   use LagrangeWeb.Screen.Action, action: :archive, confirm: "Archive this item?"
 end
 

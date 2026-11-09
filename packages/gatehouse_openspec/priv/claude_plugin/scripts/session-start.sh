@@ -2,11 +2,16 @@
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
 # the gates' env in a background subshell logging to _build/; the stamp
-# _build/gatehouse_prepared holds the lock's hash and the env once all three
-# pass, and a matching stamp runs only gatehouse.githooks. The hook waits
+# _build/gatehouse_prepared holds the lock's hash and the env, then the deps
+# and build paths set, once all three pass, and a matching stamp runs only
+# gatehouse.githooks. A deps/ that links elsewhere is first replaced by a
+# clone of its own, copy-on-write where the disk allows, with no stamp, so
+# this lock's fetch never reaches a checkout on another. The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
-# context.
+# context. A session whose project directory is another repository than the
+# checkout is told that the checkout's own hooks are not active
+# (testing/FR-1035).
 set -u
 
 dir=$(jq -r '.cwd // ""' <<<"$(cat)")
@@ -21,15 +26,51 @@ log=_build/gatehouse_prepare.log
 step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
 want="$lock $MIX_ENV"
+# Then each of MIX_DEPS_PATH and MIX_BUILD_PATH the steps run with, made
+# absolute, one `NAME=path` line each; no line records that none was set
+# (verification/FR-1051). scoped-tests.sh runs an edited test with them.
+for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
+  value=${!var:-}
+  [ -n "$value" ] || continue
+  case "$value" in /*) ;; *) value="$PWD/$value" ;; esac
+  want="$want
+$var=$value"
+done
 
+notes=""
 context() {
-  jq -n --arg text "$1" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
+  notes="${notes:+$notes
+
+}$1"
 }
+
+emit() {
+  [ -z "$notes" ] ||
+    jq -n --arg text "$notes" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
+}
+trap emit EXIT
+
+common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+
+project=${CLAUDE_PROJECT_DIR:-}
+if [ -n "$project" ] && [ "$(common_dir "$project")" != "$(common_dir "$dir")" ]; then
+  context "This session's project directory is $project, but it works in $dir, a checkout of another repository. $dir's own hooks are not active in this session: its .claude/settings.json and the plugins it enables were not loaded, and $project's hooks run instead. Start a session in $dir to work there under its hooks."
+fi
 
 failed() {
   context "gatehouse could not prepare $dir: \`mix $1\` failed. Run it there before \`mix precommit\`, which fails until it passes. Its output ends:
 $(tail -n 20 <<<"$2")"
 }
+
+if [ -L deps ]; then
+  shared=$(cd -P deps 2>/dev/null && pwd) || shared=""
+  rm -f deps "$stamp"
+  if [ -n "$shared" ]; then
+    cp -c -R "$shared" deps 2>/dev/null ||
+      { rm -rf deps && cp --reflink=auto -R "$shared" deps 2>/dev/null; } ||
+      { rm -rf deps && cp -R "$shared" deps; }
+  fi
+fi
 
 if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
@@ -39,6 +80,7 @@ fi
 mkdir -p _build
 : >"$log"
 (
+  trap - EXIT
   trap '' HUP
   for step in deps.get compile gatehouse.githooks; do
     echo "$step" >"$step_file"

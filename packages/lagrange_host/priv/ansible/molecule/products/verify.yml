@@ -31,7 +31,7 @@
         src: /etc/caddy/Caddyfile
       register: lagrange_verify_caddyfile
 
-    - name: The Caddyfile is the repository's, importing both site files
+    - name: The Caddyfile is the repository's, importing both generated sites
       ansible.builtin.assert:
         that: >-
           (lagrange_verify_caddyfile.content | b64decode) == lookup('ansible.builtin.file', 'files/Caddyfile', rstrip=false)

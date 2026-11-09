@@ -345,7 +345,7 @@ models delegate more readily than the ones this pipeline was measured against.
 The platform SHALL pin both bounds into the child's environment rather than ask
 for restraint in a prompt.
 
-Evidence: [2026-09-02-capture-the-whole-cli-stream](../../changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
+Evidence: [2026-09-02-capture-the-whole-cli-stream](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-capture-the-whole-cli-stream/specs/model-access/spec.md).
 
 #### Scenario: an invocation asks for every stream it intends to read {#model-access/FR-013/S1}
 
@@ -450,7 +450,7 @@ platform does not name that setting, the child writes them where its own default
 points — outside the profile — and the shell tool fails on every call while the
 invocation itself launches, authenticates and streams normally.
 
-Evidence: [2026-09-02-relocate-the-cli-scratch-paths](../../changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
+Evidence: [2026-09-02-relocate-the-cli-scratch-paths](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-02-relocate-the-cli-scratch-paths/specs/model-access/spec.md).
 
 #### Scenario: the child's scratch sits inside its own storage {#model-access/FR-016/S1}
 
@@ -487,7 +487,7 @@ from a composed child environment. The assertion MUST be made against the
 composed environment a launch would actually use, not against the builder's
 intent.
 
-Evidence: [2026-09-09-hold-the-refero-token-server-side](../../changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
+Evidence: [2026-09-09-hold-the-refero-token-server-side](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-09-hold-the-refero-token-server-side/specs/model-access/spec.md).
 
 #### Scenario: the research credential is not in a child environment {#model-access/FR-019/S1}
 
@@ -560,7 +560,7 @@ list, rather than inheriting a posture from the host or from the CLI's own
 default. The flag SHALL be one of the pins that make an invocation identical on
 every host, not something an individual call site adds on top.
 
-Evidence: [2026-09-12-let-the-build-stage-actually-build](../../changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
+Evidence: [2026-09-12-let-the-build-stage-actually-build](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-12-let-the-build-stage-actually-build/specs/model-access/spec.md).
 
 A permissive posture is sound here only because the isolation boundary is
 elsewhere: the confinement, which refuses to launch rather than launching
@@ -733,7 +733,7 @@ accounting, the model a launch is pinned to, the confinement note a confined
 prompt ends with — outside any backend adapter, and adapters SHALL read them on the
 same terms as every other caller.
 
-Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](../../changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
+Evidence: [2026-10-08-keep-platform-text-out-of-the-cli-adapter](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-keep-platform-text-out-of-the-cli-adapter/specs/model-access/spec.md).
 
 #### Scenario: the no-output bound is read, not owned {#model-access/FR-021/S1}
 
@@ -792,7 +792,7 @@ whose only qualification is that a tool call failed without it.
 `model-access/FR-016` stands unchanged: the remedy for a path the child WRITES
 is relocation, never widening.
 
-Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](../../changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
+Evidence: [2026-09-21-reach-the-host-toolchain-under-confinement](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-reach-the-host-toolchain-under-confinement/specs/model-access/spec.md).
 
 ⚠️ **A denial the child cannot read is a denial it repeats.** The child SHALL
 be told, in the invocation the platform composes, where it may write. A tool
@@ -859,7 +859,7 @@ nothing else the child left behind.**
 A transcript is the conversation itself: it is what the harness reads when it is
 asked to resume a session, and it is the only copy.
 
-Evidence: [2026-09-26-resume-the-session-the-harness-named](../../changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
+Evidence: [2026-09-26-resume-the-session-the-harness-named](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-26-resume-the-session-the-harness-named/specs/model-access/spec.md).
 
 A transcript is not configuration, which is what makes this carve-out narrow
 rather than a hole: it is the child's own words replayed to the child that
@@ -1056,7 +1056,7 @@ order.
 
 ### Requirement: `model-access/FR-024` — a launch names the model it runs on, and how hard it reasons
 
-Evidence: [2026-10-08-name-the-model-every-agent-runs-on](../../changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
+Evidence: [2026-10-08-name-the-model-every-agent-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-name-the-model-every-agent-runs-on/specs/model-access/spec.md).
 
 Every agent CLI launch MUST name the model it runs on as a full model
 identifier, and MUST name a reasoning effort. Each MUST come from the caller
@@ -1727,6 +1727,104 @@ An `:api` tool result SHALL carry its image content to the model as images.
 #### Scenario: a platform tool returns an image {#model-access/FR-062/S1}
 - **WHEN** a platform tool returns text and an image
 - **THEN** the next request's tool result holds both
+
+### Requirement: `model-access/FR-063` — a binding states where its calls are processed, and a deployment states where its data may go
+
+Every provider binding SHALL declare the jurisdiction its calls are
+processed in; a binding whose provider takes a region from the environment
+SHALL derive the jurisdiction from that region at boot. A region with no
+mapping SHALL give the binding no jurisdiction, SHALL NOT stop the boot,
+and SHALL be named in a boot warning and by `mix lagrange.doctor`. A
+binding without a jurisdiction SHALL NOT resolve for a step while the
+deployment declares a residency. A deployment MAY declare a residency:
+for each data class, the jurisdictions its data may be sent to. A
+deployment with no residency SHALL resolve bindings exactly as before
+this requirement.
+
+#### Scenario: a region maps to a jurisdiction {#model-access/FR-063/S1}
+- **GIVEN** a Bedrock binding with `AWS_REGION=eu-central-1`
+- **WHEN** the platform boots
+- **THEN** the binding's jurisdiction is the one that region maps to
+
+#### Scenario: an unmapped region boots with a warning {#model-access/FR-063/S2}
+- **GIVEN** a Bedrock binding with `AWS_REGION=ap-northeast-1` and no residency
+- **WHEN** the platform boots
+- **THEN** the boot completes, one warning names `ap-northeast-1`, and a step resolves to the binding as before
+
+#### Scenario: an unmapped region under a residency {#model-access/FR-063/S3}
+- **GIVEN** the binding of S2, another binding in `:eu`, and a residency allowing `:eu` for every class
+- **WHEN** a step resolves a binding
+- **THEN** it resolves to the `:eu` binding, and never to the binding in `ap-northeast-1`
+
+### Requirement: `model-access/FR-064` — a step sends only the data classes the residency allows, or fails before the call
+
+A model step SHALL declare the data classes it `sends`. An attribute the
+product marks `sensitive?` is of class `:personal`. A prompt variable bound
+to a classified attribute SHALL render only for a step whose `sends` lists
+that class; otherwise rendering SHALL fail naming the variable and the
+class. Resolution SHALL keep only bindings whose jurisdiction the
+deployment's residency allows for every class the step sends. When none is
+left the step SHALL fail with `:no_resident_provider` before any request is
+made, and the failure SHALL name the classes and the allowed jurisdictions.
+
+#### Scenario: personal data stays in the country {#model-access/FR-064/S1}
+- **GIVEN** a deployment whose residency allows `:personal` only in `:ru`, and bindings in `:us` and `:ru`
+- **WHEN** a step that sends `:personal` resolves
+- **THEN** it binds the `:ru` binding
+
+#### Scenario: no resident binding, no call {#model-access/FR-064/S2}
+- **GIVEN** the same residency and only a `:us` binding
+- **WHEN** the step runs
+- **THEN** it fails with `:no_resident_provider` and no request reaches any provider
+
+#### Scenario: an undeclared class does not render {#model-access/FR-064/S3}
+- **WHEN** a step that declares `sends: []` renders a prompt using a counterparty's phone, marked `sensitive?`
+- **THEN** rendering fails naming the variable and `:personal`
+
+### Requirement: `model-access/FR-065` — an in-region model is bound through an adapter with its own guarantee row
+
+An `Api.Provider` implementation for an OpenAI-compatible chat API SHALL
+let a deployment bind a model served in a chosen jurisdiction, with its
+base URL and key from the environment. Its usage SHALL be metered in the
+same consumption shape as the other providers. Its row in the guarantee
+table SHALL state each guarantee it provides. Its catalog model SHALL be
+marked as not supporting tool use, and a step that calls tools SHALL NOT
+resolve to it.
+
+#### Scenario: a self-hosted model is metered like any other {#model-access/FR-065/S1}
+- **GIVEN** a binding to an OpenAI-compatible endpoint in `:ru`
+- **WHEN** a step's call returns 1 200 input and 300 output tokens
+- **THEN** consumption records them against the tenant in the same shape as an Anthropic call
+
+#### Scenario: a model without tool use keeps a tool step off the adapter {#model-access/FR-065/S2}
+- **GIVEN** the adapter's catalog model does not support tool use
+- **WHEN** a step that calls tools resolves under a residency that allows only that binding
+- **THEN** it fails with `:no_resident_provider` naming the missing tool use
+
+### Requirement: `model-access/FR-070` - a model the catalog does not price still counts against budgets
+
+A call to a model the catalog does not price SHALL be priced from the
+per-million-token input and output prices the deployment sets in
+`OPENAI_COMPATIBLE_USD_PER_MTOK`. Without them, the call SHALL be
+priced at the highest input and output prices in the catalog, and the
+turn SHALL be marked `cost_estimated`. That price SHALL count toward
+`max_budget_usd` and every spending bound of a run as any priced call does. Metered
+token counts SHALL stay the call's real counts.
+
+#### Scenario: a price set by the deployment {#model-access/FR-070/S1}
+- **GIVEN** `OPENAI_COMPATIBLE_USD_PER_MTOK=0.5,1.5` and a call to the adapter's model that returns 1 000 000 input and 1 000 000 output tokens
+- **WHEN** the turn is emitted
+- **THEN** its `cost_usd` is 2.0 and it is not marked `cost_estimated`
+
+#### Scenario: no price set, the call still costs {#model-access/FR-070/S2}
+- **GIVEN** no `OPENAI_COMPATIBLE_USD_PER_MTOK`, and a call to the adapter's model that returns 1 000 000 input and 1 000 000 output tokens
+- **WHEN** the turn is emitted
+- **THEN** its `cost_usd` is the catalog's highest input price plus its highest output price, it is marked `cost_estimated`, the step's `total_cost_usd` includes it, and the metered tokens are the adapter's counts
+
+#### Scenario: a budget sees the estimate {#model-access/FR-070/S3}
+- **GIVEN** no `OPENAI_COMPATIBLE_USD_PER_MTOK`, and a run whose spending bound is below the price of one estimated call
+- **WHEN** a step of the run calls the adapter's model twice
+- **THEN** the run stops on its spending bound after the first call, and the second call is not made
 
 ## Where the reasoning lives
 

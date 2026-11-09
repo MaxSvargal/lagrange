@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.ChangeRequestTest do
       Runner.answer(root, String.slice(parked.id, 0, 8), "keep the contract; use sku",
         agent: ScriptedAgent,
         agent_opts: [script: script],
-        check: fn d, _g, _b -> check(d) end
+        check: fn d, _g, _b, _o -> check(d) end
       )
 
     [first, _, answer] = ScriptedAgent.requests(script)

@@ -6,12 +6,19 @@ defmodule LagrangeHost do
 
   The product keeps `ops/host.exs`, an Elixir map:
 
-  * `release` -- the Mix release name, required.
+  * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
+    machine and its tenants and has no release (`deployment/FR-227`).
+  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
+    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
+    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
+  * `release` -- the Mix release name, required of a product and refused of a host.
   * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
-  * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
+  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
+    checkout, in place of `runtime` (`deployment/FR-267`).
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
+  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
   product's roles first, then the package's, then those of every other package that keeps a
@@ -20,28 +27,38 @@ defmodule LagrangeHost do
 
   @config_file "ops/host.exs"
   @own_deploy "ops/host/deploy.sh"
-  @lagrange_deploy "deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh"
+  @lagrange_bin "deps/lagrange/packages/lagrange_host/priv/bin/"
+  @lagrange_deploy @lagrange_bin <> "deploy.sh"
   @defaults %{
+    kind: :product,
     release: nil,
     inventory: "ops/ansible/inventory/hosts.yml",
     playbook: "ops/ansible/site.yml",
     roles: "ops/ansible/roles",
     pin: "ops/ansible/tools.pin",
     push_tags: [],
-    status: "/usr/local/bin/lagrange-status"
+    status: "/usr/local/bin/lagrange-status",
+    settle: 120
   }
 
   @type config :: %{
-          release: String.t(),
+          kind: :product | :host | :loop_host,
+          release: String.t() | nil,
           inventory: String.t(),
           playbook: String.t(),
           roles: String.t(),
           pin: String.t(),
           push_tags: [String.t()],
-          status: String.t()
+          status: String.t(),
+          settle: non_neg_integer()
         }
 
-  @doc "The product's `ops/host.exs` under `root`, with the defaults filled in."
+  @doc """
+  The product's or the host repo's `ops/host.exs` under `root`, with the defaults filled in.
+
+  A host declaration has no release and its inventory lists `lagrange_tenants` without
+  `lagrange_host`. A product's inventory sets at most one of the two (`deployment/FR-227`).
+  """
   @spec load(Path.t()) :: config()
   def load(root) do
     path = Path.join(root, @config_file)
@@ -51,26 +68,85 @@ defmodule LagrangeHost do
 
     {data, _binding} = Code.eval_file(path)
     config = Map.merge(@defaults, Map.new(data))
+    declared!(config, path, LagrangeHost.Inventory.plays(config, root))
 
-    is_binary(config.release) ||
-      raise ArgumentError, "#{path} names no `release`"
+    with %{kind: :loop_host} <- config,
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         do: raise(ArgumentError, message)
 
     config
   end
 
+  defp declared!(%{kind: :product, release: release}, path, plays) do
+    is_binary(release) || raise ArgumentError, "#{path} names no `release`"
+    with {:error, message} <- plays, do: raise(ArgumentError, message)
+  end
+
+  defp declared!(%{kind: :host, release: nil}, path, plays) do
+    case plays do
+      {:ok, [:host]} ->
+        :ok
+
+      {:ok, [:tenant]} ->
+        raise ArgumentError,
+              "#{path} declares a host, and its inventory sets lagrange_host, which a tenant sets to name its host"
+
+      {:ok, [:host, :tenant]} ->
+        raise ArgumentError,
+              "#{path} declares a host, and its inventory lists no lagrange_tenants"
+
+      {:error, message} ->
+        raise ArgumentError, message
+    end
+  end
+
+  defp declared!(%{kind: :host}, path, _plays),
+    do: raise(ArgumentError, "#{path} declares a host, which has no `release`; remove it")
+
+  defp declared!(%{kind: :loop_host, release: nil}, _path, plays),
+    do: with({:error, message} <- plays, do: raise(ArgumentError, message))
+
+  defp declared!(%{kind: :loop_host}, path, _plays),
+    do:
+      raise(
+        ArgumentError,
+        "#{path} declares a loop host, and a loop host has no `release`; remove it"
+      )
+
+  defp declared!(%{kind: kind}, path, _plays),
+    do:
+      raise(
+        ArgumentError,
+        "#{path} sets kind #{inspect(kind)}; a kind is :product, :host or :loop_host"
+      )
+
   @doc false
-  @spec deploy_script(config(), Path.t()) :: {Path.t(), [{String.t(), String.t()}]}
-  def deploy_script(config, root) do
-    own = Path.join(root, @own_deploy)
+  @spec workstation_script(config(), Path.t(), String.t()) ::
+          {Path.t(), [{String.t(), String.t()}]}
+  def workstation_script(config, root, name) do
+    own = Path.join([root, "ops/host", name])
 
     if File.regular?(own),
       do: {own, []},
-      else: {Path.join(priv(), "bin/deploy.sh"), [{"LAGRANGE_PRODUCT", config.release}]}
+      else: {Path.join([priv(), "bin", name]), [{"LAGRANGE_PRODUCT", config.release}]}
   end
 
   @doc false
-  @spec host_command(config(), :status) :: [String.t()]
+  @spec host_command(config(), :status | :capabilities | :health) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
+
+  def host_command(config, action) when action in [:capabilities, :health] do
+    script =
+      Map.fetch!(%{capabilities: "probe-capabilities.sh", health: "host-health.sh"}, action)
+
+    [
+      "sudo",
+      "-n",
+      "env",
+      "LAGRANGE_PRODUCT=#{config.release}",
+      "/opt/#{config.release}/build/" <> @lagrange_bin <> script
+    ]
+  end
 
   @doc false
   @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]
@@ -80,14 +156,23 @@ defmodule LagrangeHost do
 
     if File.regular?(Path.join(root, @own_deploy)),
       do: ["sudo", "-n", build <> @own_deploy, flag],
-      else: [
-        "sudo",
-        "-n",
-        "env",
-        "LAGRANGE_PRODUCT=#{config.release}",
-        build <> @lagrange_deploy,
-        flag
-      ]
+      else:
+        [
+          "sudo",
+          "-n",
+          "env",
+          "LAGRANGE_PRODUCT=#{config.release}"
+          | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
+        ] ++ [build <> @lagrange_deploy, flag]
+  end
+
+  @doc false
+  @spec steps_env(config(), Path.t()) :: [{String.t(), String.t()}]
+  def steps_env(config, root) do
+    case LagrangeHost.Playbook.steps(config, root) do
+      [] -> []
+      steps -> [{"LAGRANGE_DEPLOY_STEPS", Enum.join(steps, "\n")}]
+    end
   end
 
   @doc "The package's roles directory."
@@ -133,7 +218,7 @@ defmodule LagrangeHost do
 
     env = [
       {"ANSIBLE_ROLES_PATH", roles_path(config, root)},
-      {"ANSIBLE_COLLECTIONS_PATH", Path.join(Path.dirname(playbook), ".collections")},
+      {"ANSIBLE_COLLECTIONS_PATH", collections_path(playbook)},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
       {"LAGRANGE_PRODUCT", config.release},
@@ -148,6 +233,23 @@ defmodule LagrangeHost do
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
   end
+
+  # The product's collections, installed beside its playbook, then the ones this package's
+  # roles need, installed beside the package's own requirements.yml.
+  defp collections_path(playbook),
+    do:
+      Enum.join(
+        [
+          Path.join(Path.dirname(playbook), ".collections"),
+          Path.join(ansible_dir(), ".collections")
+        ],
+        ":"
+      )
+
+  # The directory of the package's own requirements.yml and its installed collections.
+  @doc false
+  @spec ansible_dir() :: Path.t()
+  def ansible_dir, do: Path.join(priv(), "ansible")
 
   defp check_report(nil), do: []
 

@@ -1,5 +1,19 @@
 defmodule Ops.Tiers do
-  @moduledoc "Where each generic tier runs in this repository (`testing/FR-031`)."
+  @moduledoc """
+  Where each generic tier runs in this repository (`testing/FR-031`). A tier
+  with a gate lane names, for each lane directory, the files outside the
+  Elixir closure its tests read, or `:all` (`testing/FR-1041`), or
+  `{:scenario, fallback}` for Molecule files that key over their own
+  scenario's inputs (`testing/FR-1072`). A tier's
+  `preflight:` runs before its first lane and starts no container
+  (`testing/FR-1074`).
+  """
+
+  # The playbook's syntax check and the scenario renders, before Molecule.
+  @host_preflight [
+    {"packages/lagrange_host",
+     {:tests, ["test/host_declaration_test.exs", "test/*render*_test.exs"]}}
+  ]
 
   @doc "The entries, one keyword list per tier."
   def entries do
@@ -9,7 +23,25 @@ defmodule Ops.Tiers do
         tag: :integration_docker,
         turned_on: "`--only integration_docker`; `mix test.tiers` where `docker info` answers 0",
         runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
-        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]}
+        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
+        lane_env: [{"GATEHOUSE_DOCKER_SCENARIO_GIB", "2"}],
+        inputs: %{
+          # A Molecule file keys over its scenario's inputs; any other file over all of these.
+          "packages/lagrange_host" =>
+            {:scenario,
+             [
+               "packages/lagrange_host/priv/ansible/**",
+               "packages/lagrange_host/priv/molecule/**",
+               "packages/lagrange_host/priv/bin/**",
+               "services.env"
+             ]},
+          "packages/lagrange_browser" => ["packages/lagrange_browser/priv/**"],
+          "ops" => [
+            "packages/lagrange_host/priv/ansible/roles/**",
+            "packages/lagrange_host/priv/molecule/**"
+          ]
+        },
+        preflight: %{"packages/lagrange_host" => @host_preflight, "ops" => @host_preflight}
       ],
       [
         tag: :integration_cli,
@@ -47,7 +79,8 @@ defmodule Ops.Tiers do
         turned_on: "`LAGRANGE_GATEWAY_WIRE=1`",
         switch: "LAGRANGE_GATEWAY_WIRE",
         runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
-        lane: {:gate, ["packages/lagrange_hosting"]}
+        lane: {:gate, ["packages/lagrange_hosting"]},
+        inputs: %{"packages/lagrange_hosting" => ["ops/baselines/gateway_wire.tsv"]}
       ],
       [
         tag: :quarantine,
@@ -56,7 +89,14 @@ defmodule Ops.Tiers do
         runs_in: "`prepush` report-only step `test.quarantine`",
         blocking: false,
         lane: {:report, :quarantined}
-      ]
+      ],
+      [tag: :playwright, runs_in: "a product's web lane"],
+      [tag: :a11y, runs_in: "a product's web lane"],
+      [
+        tag: :record_golden,
+        runs_in: "a product's `mix fix --golden`, its diff reviewed and committed"
+      ],
+      [tag: :soak, runs_in: "a product's web lane"]
     ]
     |> Enum.map(&Keyword.merge([lane: nil, lane_os: nil, lane_env: []], &1))
   end

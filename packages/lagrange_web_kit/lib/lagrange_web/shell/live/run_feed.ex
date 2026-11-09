@@ -67,7 +67,9 @@ defmodule LagrangeWeb.Shell.Live.RunFeed do
 
   @doc """
   `follow/2` taking `history:`, events of `run` the caller already read in
-  `seq` order, and answering the events read past them as well.
+  `seq` order, and answering the events read past them as well. Those events
+  reach `c:handle_feed/2` once, as live ones do (`web-shell/FR-412`); the
+  history does not.
   """
   @spec follow(Socket.t(), RunView.t(), keyword()) :: {Socket.t(), [EventView.t()]}
   def follow(socket, %RunView{id: run_id} = run, opts) do
@@ -98,12 +100,13 @@ defmodule LagrangeWeb.Shell.Live.RunFeed do
 
     case AgentRuns.subscribe(run.id, scope: socket.assigns.scope, after_seq: Feed.cursor(feed)) do
       {:ok, subscription, read} ->
-        feed = Enum.reduce(read, feed, &Feed.absorb(&2, &1))
+        socket =
+          socket
+          |> assign(:run_feed_subscription, subscription)
+          |> assign(:feed, feed)
+          |> LiveView.stream(:feed_stages, feed.stages, reset: true)
 
-        {socket
-         |> assign(:run_feed_subscription, subscription)
-         |> assign(:feed, feed)
-         |> LiveView.stream(:feed_stages, feed.stages, reset: true), read}
+        {deliver(socket, read), read}
 
       {:error, _reason} ->
         {assign(socket, :feed, feed), []}

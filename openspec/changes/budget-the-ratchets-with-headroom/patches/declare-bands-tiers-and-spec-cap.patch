@@ -1,0 +1,75 @@
+--- a/.gatehouse.exs
++++ b/.gatehouse.exs
+@@ -5,8 +5,10 @@
+   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
+   docs: [
+     paths: ["CLAUDE.md", "docs/agents/*.md"],
+-    count: "docs/agents/rules.count",
+     bytes: "docs/agents/bytes.ceiling",
++    # Loaded by every session: over its row fails the diff that touched it
++    # (verification/FR-1094, owner decisions 2 and 3).
++    hot: ["CLAUDE.md", "AGENTS.md"],
+     unenforced: "docs/agents/unenforced-rules.ceiling"
+   ],
+   tests: [
+@@ -53,6 +55,13 @@
+        owner: "declare-the-public-surface-in-one-place", ratchet: :down},
+       {["ops/baselines/compile_connected.tsv", "ops/baselines/unlinked_scenarios.baseline"],
+        owner: "@maxsvargal", debt: true},
++      # Budgets carry a band and fall only past two (verification/FR-1090):
++      # bytes max(10%, 512), counts max(10%, 1). Violation counts and the
++      # inventories stay pinned.
++      {["docs/agents/bytes.ceiling", "ops/baselines/memory.tsv"],
++       owner: "@maxsvargal", band: {10, 512}},
++      {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
++       owner: "@maxsvargal", band: {10, 1}},
+       {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
+        owner: "@maxsvargal", ratchet: :down}
+     ],
+@@ -216,7 +225,9 @@
+     source_dirs: ["lib", "dev", "priv/repo", "test/support"],
+     sources: ["ops/lib"],
+     unlinked: "ops/baselines/unlinked_scenarios.baseline",
+-    bytes: "openspec/specs/bytes.ceiling",
++    # One readability cap for every living spec (verification/FR-071,
++    # owner decision 1); no per-spec rows.
++    spec_cap: 160_000,
+     lock: "openspec/specs/obligations.lock",
+     refs: "ops/baselines/spec_refs.baseline",
+     cited: "ops/baselines/cited_ids.tsv",
+diff --git a/openspec/specs/bytes.ceiling b/openspec/specs/bytes.ceiling
+deleted file mode 100644
+index c93eab857..000000000
+--- a/openspec/specs/bytes.ceiling
++++ /dev/null
+@@ -1,21 +0,0 @@
+-# Bytes per living spec; mix gatehouse.openspec.bytes reports a spec over its row or with none.
+-# `mix gatehouse.openspec.bytes --write` lowers rows; `--reset` sets each to its size, rounded up.
+-openspec/specs/accounts/spec.md 89000
+-openspec/specs/admin-console/spec.md 51000
+-openspec/specs/agents/spec.md 2000
+-openspec/specs/assets/spec.md 31000
+-openspec/specs/billing/spec.md 30000
+-openspec/specs/deployment/spec.md 95000
+-openspec/specs/engine/spec.md 54000
+-openspec/specs/hosting-routing/spec.md 14000
+-openspec/specs/hosting/spec.md 18000
+-openspec/specs/metering/spec.md 33000
+-openspec/specs/model-access/spec.md 95000
+-openspec/specs/observability/spec.md 14000
+-openspec/specs/operators/spec.md 34000
+-openspec/specs/platform/spec.md 121000
+-openspec/specs/tenancy/spec.md 36000
+-openspec/specs/testing/spec.md 160000
+-openspec/specs/verification/spec.md 105000
+-openspec/specs/web-shell/spec.md 14000
+-openspec/specs/webhooks/spec.md 8000
+diff --git a/docs/agents/rules.count b/docs/agents/rules.count
+deleted file mode 100644
+index c042b9d24..000000000
+--- a/docs/agents/rules.count
++++ /dev/null
+@@ -1,3 +0,0 @@
+-# Rule paragraphs Gatehouse.DocRules counts in CLAUDE.md and docs/agents/*.md.
+-# Change it only in the commit that adds or drops a rule; docs.rules reports any difference.
+-52

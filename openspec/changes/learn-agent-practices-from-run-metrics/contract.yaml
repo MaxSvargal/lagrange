@@ -1,0 +1,114 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-204/S1
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S2
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S3
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S4
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S5
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S6
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S7
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-204/S8
+    test: test/gatehouse/open_spec/waste_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S1
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S2
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S3
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S4
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S5
+    test: test/claude_plugin_practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S6
+    test: test/claude_plugin_practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S7
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S8
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-205/S9
+    test: test/gatehouse/open_spec/practices_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S1
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S2
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S3
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S4
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S5
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S6
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S7
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1143/S8
+    test: test/claude_plugin_waste_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S1
+    test: test/gatehouse/open_spec/waste_journal_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S2
+    test: test/gatehouse/open_spec/waste_journal_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S3
+    test: test/mix/tasks/lagrange.lessons_waste_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1144/S4
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S5
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S6
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S7
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S8
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S9
+    test: test/gatehouse/open_spec/practices_propose_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1144/S10
+    test: test/claude_plugin_practices_test.exs
+    app: gatehouse_openspec

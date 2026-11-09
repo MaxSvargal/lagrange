@@ -4,7 +4,7 @@ defmodule Gatehouse.BookkeepingDebtTest do
   alias Gatehouse.Bookkeeping.Debt
   alias Gatehouse.{Complexity, Gates}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @today ~D[2026-11-05]
 
   @config """
@@ -113,6 +113,6 @@ defmodule Gatehouse.BookkeepingDebtTest do
 
     assert [finding] = Debt.findings(root, @today)
     assert finding.blocking
-    assert finding.message =~ "neither `headroom:` nor `ratchet: :down`"
+    assert finding.message =~ "neither `band:`, `headroom:` nor `ratchet: :down`"
   end
 end

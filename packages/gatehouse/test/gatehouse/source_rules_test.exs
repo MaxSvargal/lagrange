@@ -40,6 +40,22 @@ defmodule Gatehouse.SourceRulesTest do
     end
   end
 
+  defmodule Naps do
+    def rules,
+      do: [
+        %{name: :nap, trees: :tests, instead: "Kit.wait/1", hint: "on the event", anchor: "wait"}
+      ]
+
+    def findings(source, names \\ [:nap]) do
+      for {text, n} <- source |> String.split("\n") |> Enum.with_index(1),
+          :nap in names,
+          text =~ "Nap.take(",
+          do: %{rule: :nap, line: n}
+    end
+
+    def added_lines(_diff), do: %{}
+  end
+
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
     File.mkdir_p!(Path.dirname(path))
@@ -109,7 +125,7 @@ defmodule Gatehouse.SourceRulesTest do
 
   describe "the rule kinds" do
     @tag subject: "Gatehouse.SourceRules/only-in-names-stray-when-exact"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "only_in names a stray and, when exact, a permitted file that stopped matching", %{
       tmp_dir: dir
     } do
@@ -131,7 +147,7 @@ defmodule Gatehouse.SourceRulesTest do
     end
 
     @tag subject: "Gatehouse.SourceRules/requires-counts-missing-file-finding"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "requires counts, and a missing file is a finding", %{tmp_dir: dir} do
       put(dir, "lib/a.ex", "go()\ngo()")
 
@@ -170,7 +186,7 @@ defmodule Gatehouse.SourceRulesTest do
     end
 
     @tag subject: "Gatehouse.SourceRules/files-2-reaches-sibling-checkout"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "files/2 names a file a glob reaches beside root with `..`", %{tmp_dir: dir} do
       put(dir, "product/lib/a.ex", "")
       put(dir, "framework/lib/b.ex", "")
@@ -191,7 +207,7 @@ defmodule Gatehouse.SourceRulesTest do
              ] = found
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "each finding carries its rule, and excluded paths are not scanned", %{tmp_dir: dir} do
       put(dir, "lib/a.ex", "Process.sleep(1)")
       put(dir, "lib/kit/b.ex", "Process.sleep(1)")
@@ -218,7 +234,7 @@ defmodule Gatehouse.SourceRulesTest do
       for {opts, count} <- counts, do: assert(count == if(opts == [], do: 2, else: 1))
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "main raises naming the hard findings, and only prints the reported ones", %{
       tmp_dir: dir
     } do
@@ -227,6 +243,37 @@ defmodule Gatehouse.SourceRulesTest do
       error = assert_raise Mix.Error, fn -> SourceRules.main([Rules], dir) end
       assert error.message =~ "source_rules: 1 findings"
       assert error.message =~ "lib/a.ex:1: no_sleep: use a message"
+    end
+  end
+
+  describe "test hygiene rows" do
+    @tag :tmp_dir
+    @tag scenario: "testing/FR-053/S4"
+    test "the ceiling only falls, and a count over its row is reported, not failed", %{
+      tmp_dir: dir
+    } do
+      put(dir, "seams.exs", "%{}")
+
+      put(dir, ".gatehouse.exs", """
+      [source_rules: [tests: "pkgs/*/test/**/*.exs", seams: #{inspect(Path.join(dir, "seams.exs"))},
+        hygiene: [rows: #{inspect(Naps)}, practices: "doc.md", since: "a-change"]]]
+      """)
+
+      put(dir, "pkgs/a/test.ceiling", "hygiene_nap 4\n")
+      put(dir, "pkgs/a/test/a_test.exs", "Nap.take(1)\n")
+      put(dir, "pkgs/b/test.ceiling", "hygiene_nap 1\n")
+      put(dir, "pkgs/b/test/b_test.exs", "Nap.take(1)\nNap.take(2)\n")
+      Gatehouse.GitFixture.repo!(dir, %{})
+
+      assert Gatehouse.SourceRules.TestHygiene.lower(dir) == ["pkgs/a/test.ceiling"]
+      assert File.read!(Path.join(dir, "pkgs/a/test.ceiling")) == "hygiene_nap 1\n"
+      assert File.read!(Path.join(dir, "pkgs/b/test.ceiling")) == "hygiene_nap 1\n"
+
+      assert {:warned, text} =
+               SourceRules.main([Gatehouse.SourceRules.TestHygiene], dir, config_root: dir)
+
+      assert text =~ "pkgs/b/test.ceiling: hygiene_ceiling: hygiene_nap 2 > 1"
+      refute text =~ "Ratchet-Raise"
     end
   end
 end

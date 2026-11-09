@@ -1,6 +1,6 @@
 ## 1. Tenant screens
 
-- [ ] 1.1 Write `packages/lagrange_web_kit/test/lagrange_web/screen_tenant_test.exs` first for `web-shell/FR-418/S1` and `S2`. Verify red: the fixture screen does not compile.
+- [ ] 1.1 Write `packages/lagrange_web_kit/test/lagrange_web/screen_tenant_test.exs` first for `web-shell/FR-430/S1` and `S2`. Verify red: the fixture screen does not compile.
 - [ ] 1.2 Pass the session's tenant by D1. Verify 1.1. Oracle: passing the tenant on reads only passes S1 and fails S2 with a nil `tenant_id`.
 
 ## 2. Admin base

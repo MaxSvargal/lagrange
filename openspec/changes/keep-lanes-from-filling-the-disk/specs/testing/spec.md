@@ -134,7 +134,8 @@ kind.
 `mix gatehouse.lanes.prune` SHALL list the linked worktrees of the
 repository and remove, with `git worktree remove` and never `--force`,
 each whose work the base holds and that is clean. A worktree's work is
-held when its head is an ancestor of the base ref and not a commit on the
+held when its head is an ancestor of the base ref (the remote-tracking
+ref of the base branch when one exists, else the local branch) and not a commit on the
 base's own first-parent line, or when every commit it adds over the base
 is patch-equivalent to one the base holds (`git cherry`). A worktree is
 clean when it has no modified or untracked file git does not ignore; its
@@ -176,6 +177,11 @@ refuses a removal, naming the worktree.
 - **GIVEN** a landed clean lane that is the current directory, another that is locked, and the main checkout
 - **WHEN** `mix gatehouse.lanes.prune` runs from the first
 - **THEN** all three remain, each with its reason
+
+#### Scenario: local base is stale {#testing/FR-1060/S8}
+- **GIVEN** a lane merged into `origin/main` but not into local `main`, a lane with an untracked file, and a lane with a commit neither holds
+- **WHEN** `mix gatehouse.lanes.prune` runs
+- **THEN** the merged lane is removed, the other two remain with `unclean` and `not on the base`
 
 #### Scenario: a worktree git will not remove {#testing/FR-1060/S7}
 - **GIVEN** a landed lane whose worktree becomes dirty after the command listed it, and a `git` that records its argument lists

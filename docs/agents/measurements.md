@@ -1,8 +1,8 @@
 # Measurements
 
-The runs and incidents behind the rules in the other pages, kept apart so a
-reader who wants the rule reads the rule first. Each names the section it
-backs; the full records are in
+The newest record behind each rule in the other pages, one line each, so a
+reader who wants the rule reads the rule first. Full records, and every
+record older than the current month, are in
 [`docs/measurements/2026.md`](../measurements/2026.md) under the same
 headings, or in the change a pointer names.
 
@@ -10,42 +10,58 @@ A product's own suite figures live in that product's copy of this page.
 
 ## From [`testing.md`](testing.md)
 
-### A shared `_build` ("Pick the run, not the suite")
-
-MEASURED 2026-09-17: another checkout's recompile rewrote all 514 of an application's beams in the middle of a run, which failed 5 tests with `{:error, :beam_lib, {:file_error, ..., :enoent}}`; the same run on a cloned `_build` was green.
-
-### A test that did not earn `:soak` ("Tiers")
-
-MEASURED 2026-09-11: `Lagrange.Storage.Workspace.RepositoryGrowthTest` spent 68.7s of a 360.5s run priming a thousand checkpoints. Git wrote a constant 16.23 KiB per checkpoint, so the module reads that rate in two windows, 10.3s, instead of earning `:soak`. Full record: `2026.md`.
-
 ### Package suites under load ("Tiers", `:benchmark`; `testing/FR-1025`)
 
-MEASURED 2026-11-05 on 14 cores at load average 8 to 60: two wall-clock bounds missed with nothing wrong and moved to `:benchmark`; preloading the engine suite's 7894 modules took 5 s and ended code-server timeouts; one parse per file cut the `platform/FR-067` walk from 104.6 s to 15.6 s; the `verification/FR-075` archive property fell from 2.7 s to 0.9 s alone; the engine and kernel suites passed 20 seeded runs each. Records and seeds: `openspec/changes/keep-the-package-suites-honest/design.md`, "Measurements".
+MEASURED 2026-11-05, load 8 to 60: two wall-clock bounds moved to `:benchmark`; the engine and kernel suites passed 20 seeded runs each. Records: `keep-the-package-suites-honest` design, "Measurements".
 
 ### Gate steps and the Rust question (`testing/FR-1055`)
 
-MEASURED 2026-11-05, load average 7 to 10 on 14 cores: `mix precommit --all` took 114.5 s (median of 3), 107.3 s of it `boundary.packages`; at load 17 to 30, `git` processes took 15.1 of `source_rules`' 23.9 s. No heavy step is CPU-bound in Lagrange's code past a content cache, so none pays to rewrite in Rust. Tables: `openspec/changes/scan-the-repository-once-per-gate-run/design.md`.
+MEASURED 2026-11-05, load 7 to 10: `mix precommit --all` 114.5 s, 107.3 s of it `boundary.packages`; no heavy step pays to rewrite in Rust. Tables: `scan-the-repository-once-per-gate-run` design.
 
-### The browser the driver asked for ("Tiers")
+### A no-op root compile (`testing/FR-1053`)
 
-MEASURED 2026-09-15: a `playwright 1.63.0` pin wanted Chromium revision `1243` while the registry held `1228` and `1234`, and the suite failed a product assertion instead of naming the missing executable. The registry directory is `chromium_headless_shell-1243` (`browsers.json` says `chromium-headless-shell`), a different download from headed Chromium. Full record: `2026.md`.
+MEASURED 2026-11-05: 9.26 s to 1.71 s wall (median of 3). Table: `keep-a-no-op-compile-from-rewriting-the-build` design.
 
-### The `:real_schemas` sweep ("`async:` and the sandbox")
+### The boundary step without forced compiles (`testing/FR-1054`)
 
-MEASURED 2026-09-03: 104 of 107 tagged modules lost the tag; the per-test sweep is 20ms, 10.4s across 509 sweeps, 9% of the run. Full record: `2026.md`.
+MEASURED 2026-11-06: 235.40 s to 72.65 s (median of 3), the same findings. Table: `check-boundaries-without-recompiling-every-package` design.
 
-### Leaked containers and volumes ("Clean up what escapes the transaction")
+### The package surface scan from cached facts (`testing/FR-1052`)
 
-MEASURED: four sandbox containers up 18-19 hours, and 177 dangling Postgres volumes at 11.40 GB, because `container_delete/2` is `docker rm`, not `docker rm -v`.
+MEASURED 2026-11-05: 12.77 s to 2.92 s warm (median of 3), the same findings. Table: `cache-the-package-surface-scan-by-content` design.
 
-## From the engine (`agents/FR-469`)
+### Disk floors and lane footprint (`testing/FR-1057`)
 
-### Per-step overhead
+MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned `_build` 470 MiB. Table: `keep-lanes-from-filling-the-disk` design, "Measurements".
 
-MEASURED 2026-10-16 with `packages/lagrange_engine/test/bench/flow_overhead.exs`: flows cut a five-stage tool pipeline from 97-103 to 45.65 ms per step; pure steps cut inserts 2.6x and jobs 5x, not wall time. Wall time is load-bound: compare it only between back-to-back runs. Table: `2026.md`.
+## From the commit gate (`testing/FR-1033`)
+
+### What stays in front of a commit
+
+MEASURED 2026-11-05, load 46 to 55: the `readonly` and `test_integrity` hooks take 30 to 37 s each, almost all of it booting `mix`, against 222 s for `mix precommit`. Table: `2026.md`.
+
+### The formatting hook (`verification/FR-1101`, "Commit" in [`gates.md`](gates.md))
+
+MEASURED 2026-11-06: a median 1.78 s with one staged `.ex` file, 0.02 s with none. Table: `remove-the-places-agents-get-stuck` design, Risks.
+
+## From the change brief (`testing/FR-1036`)
+
+MEASURED 2026-11-05 and 2026-11-06: `mix gatehouse.brief --change` prints 0.5 to 17 KB per change, against a target of under 40 KB. Tables: `2026.md`.
 
 ## From the coding loop design (`run-a-change-through-a-coding-loop`)
 
 ### Fresh-session ramp-up ("why batch tasks")
 
-MEASURED 2026-11-06 over the 40 lane transcripts of 2026-11-05 that made an edit, counted up to each session's first edit tool call: a median of 11.0 minutes (quartiles 6.7-14.0), 98K tokens of context growth past the shared 52K prefix (quartiles 75K-115K), and 10.6 KB of rules read through tool calls (quartiles 6.7-17.9 KB). The first tool call comes after a median of 3 seconds. Full record: `2026.md`.
+MEASURED 2026-11-06 over 40 lane transcripts, to the first edit: a median of 11.0 minutes, 98K tokens of context growth and 10.6 KB of rules read. Record: `2026.md`.
+
+### The agent CLI's real turns (task 2.7)
+
+MEASURED 2026-11-06, Claude Code 2.1.280: `record.sh` 33 s, the CLI tier tests 27 s. Record: `2026.md`.
+
+## From converge-a-loop-host-in-one-command (task 8.1)
+
+MEASURED 2026-11-07, Ubuntu 24.04 dev server, Docker, Molecule in a systemd container, warm Hex cache and image: `loop_host` 406 s wall (403.4 s test), `loop_host_adopt` 158 s (156.3 s), `sandbox_databases` 112 s, and `kernel_only`, `products` and `names` together 419 s. The kernel-bound steps of `loop_host` are gated off in a container (`lagrange_kernel_apply`), so its wall excludes AppArmor and the rootless engines.
+
+## From the load flakes (`name-the-load-flakes-and-fix-them-at-their-causes`)
+
+MEASURED 2026-11-06, 14 shared schedulers, `mix gatehouse.flake --repeat 20` (`testing/FR-1047`): heavy run S5 (task 3.1, 19 of 20) and the archive index property (SCR-005) reproduced, then 20 of 20 after their fixes; the per-run `:tmp_dir` (task 3.6) 20 of 20 in two side-by-side copies; H1, H3 to H8 not reproduced on the base. Records: `2026.md`.

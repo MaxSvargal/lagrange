@@ -3,7 +3,7 @@ defmodule Gatehouse.SourceRules.NewExportsTest do
 
   alias Gatehouse.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @limits """
   defmodule Pkg.Limits do

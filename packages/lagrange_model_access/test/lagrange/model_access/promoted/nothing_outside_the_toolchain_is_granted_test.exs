@@ -21,7 +21,7 @@ defmodule Promoted.NothingOutsideTheToolchainIsGrantedTest do
   """
 
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.ModelAccess.Cli.Launch
 

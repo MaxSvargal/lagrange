@@ -4,6 +4,7 @@ defmodule LagrangeAdminWeb do
   `:html`, `:live_view` and so on. Keep the quoted blocks to imports, uses
   and aliases.
   """
+  @moduledoc tier: :public
   use Boundary, check: [in: false, out: false]
 
   @endpoint Application.compile_env!(:lagrange_admin_kit, :endpoint)

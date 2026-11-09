@@ -2,12 +2,14 @@
 # What each product's inventory gives the toolchain, confinement, objects and drift roles on this host.
 lagrange_restart_services: true
 lagrange_repo_root: "{{ lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT') }}"
+# The framework's pins, read from the checkout the steps' playbooks are in.
+lagrange_cohost_services: "{{ playbook_dir }}/../../../../../../../services.env"
 
 lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
 lagrange_mise_list: /etc/apt/sources.list.d/mise.list
 lagrange_mise_config: "/etc/{{ lagrange_product }}/mise.toml"
 lagrange_mise_data: "/opt/{{ lagrange_product }}/mise"
-lagrange_mise_apt: "2026.10.25"
+lagrange_mise_apt: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_MISE_APT', type='properties', file=lagrange_cohost_services) }}"
 lagrange_pin_file: mise.toml
 lagrange_toolchain_tools: []
 lagrange_toolchain_pins: {}
@@ -27,11 +29,12 @@ lagrange_swap_max_mb: 512
 # The container runs on the Docker VM's kernel, whose sysctls the scenario leaves as they are, so no value is read back.
 lagrange_sysctls: {}
 
-lagrange_garage_version: v2.4.1
+lagrange_garage_version: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_VERSION', type='properties', file=lagrange_cohost_services) }}"
 lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/{{ ansible_facts.architecture }}-unknown-linux-musl/garage"
 lagrange_garage_sha256: "{{ lagrange_garage_digests[ansible_facts.architecture] }}"
+# services.env pins both builds of the version; an Apple-silicon VM runs the aarch64 one.
 lagrange_garage_digests:
-  x86_64: ae49f8de4aaee6b5ca305f7cbdccc8cd8a29b2804aac074649f18bfb83d0a2b6
-  aarch64: 004b6081c6e3cccbb80317c69e3c5749fbb3fc889e217cc9b89c215bf0dd7ded
-lagrange_objects_region: garage
+  x86_64: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_SHA256', type='properties', file=lagrange_cohost_services) }}"
+  aarch64: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_GARAGE_SHA256_AARCH64', type='properties', file=lagrange_cohost_services) }}"
+lagrange_objects_region: "{{ lookup('ansible.builtin.ini', 'LAGRANGE_OBJECTS_REGION', type='properties', file=lagrange_cohost_services) }}"
 lagrange_phx_host_default: "{{ lagrange_product }}.example"

@@ -6,7 +6,7 @@ defmodule LagrangeTestKit.ScenarioReportTest do
 
   alias LagrangeTestKit.ScenarioReport
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp report_of(tmp, tests) do
     path = Path.join(tmp, "report.tsv")

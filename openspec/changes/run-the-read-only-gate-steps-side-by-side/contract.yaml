@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1116/S1
+    test: test/gates/read_only_beside_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1116/S2
+    test: test/gates/read_only_beside_test.exs
+    app: lagrange_ops

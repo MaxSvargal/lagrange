@@ -1,13 +1,13 @@
 defmodule Ops.CanaryRemovedPackageTest do
   @moduledoc """
   A push that removes a package a canary product still names is refused,
-  read from the products' `mix.exs` without building them (`testing/FR-1026`).
+  read from the products' `mix.exs` without building them (`testing/FR-1043`).
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1026
+  # protects: testing/FR-1043
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @package_mix """
   defmodule LagrangePlatform.MixProject do
@@ -109,7 +109,7 @@ defmodule Ops.CanaryRemovedPackageTest do
     end
   end
 
-  @tag scenario: "testing/FR-1026/S1"
+  @tag scenario: "testing/FR-1043/S1"
   test "a removed package a product still names refuses the push, naming product, file, line, package and commit",
        %{tmp_dir: tmp} do
     app = product(tmp, "app", @naming_product)
@@ -122,7 +122,7 @@ defmodule Ops.CanaryRemovedPackageTest do
     refute refusal =~ "fixture_inside_a_package"
   end
 
-  @tag scenario: "testing/FR-1026/S2"
+  @tag scenario: "testing/FR-1043/S2"
   test "a removed package no product names passes and is named as unused", %{tmp_dir: tmp} do
     app = product(tmp, "app", @commenting_product)
     {lagrange, removing} = lagrange(tmp, [%{name: :app, git: app}])
@@ -135,7 +135,7 @@ defmodule Ops.CanaryRemovedPackageTest do
            )
   end
 
-  @tag scenario: "testing/FR-1026/S3"
+  @tag scenario: "testing/FR-1043/S3"
   test "a product out of reach is unchecked and the refusal names only the products read",
        %{tmp_dir: tmp} do
     app = product(tmp, "app", @naming_product)
@@ -148,7 +148,7 @@ defmodule Ops.CanaryRemovedPackageTest do
     assert Enum.any?(printed(), &(&1 =~ "gone: unchecked"))
   end
 
-  @tag subject: "testing/FR-1026/no-removal"
+  @tag subject: "testing/FR-1043/no-removal"
   test "a range that removes no package skips the check", %{tmp_dir: tmp} do
     gone = Path.join(tmp, "no-such-repo")
     {lagrange, _} = lagrange(tmp, [%{name: :gone, git: gone}])

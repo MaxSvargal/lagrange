@@ -127,9 +127,9 @@ defmodule Gatehouse.GraphTest do
   end
 
   describe "measure/2" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "counts references to other nodes off the AST", %{tmp_dir: dir} do
-      Application.put_env(:gatehouse, :cache_dir, Path.join(dir, "cache"))
+      Gatehouse.Config.put_override(:cache_dir, Path.join(dir, "cache"))
 
       a =
         put(dir, "a.ex", """
@@ -180,7 +180,7 @@ defmodule Gatehouse.GraphTest do
       assert Layers.kind({:platform, nil}, nil, false, rules) == nil
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "measure/3 counts lines per layer", %{tmp_dir: dir} do
       put(dir, "lib/f/a.ex", "1\n2\n")
       put(dir, "lib/z.ex", "1\n")
@@ -222,9 +222,9 @@ defmodule Gatehouse.GraphTest do
   end
 
   describe "References" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "full_names/2 resolves aliases, multi-aliases and literal concat", %{tmp_dir: dir} do
-      Application.put_env(:gatehouse, :cache_dir, Path.join(dir, "cache"))
+      Gatehouse.Config.put_override(:cache_dir, Path.join(dir, "cache"))
 
       path =
         put(dir, "a.ex", """
@@ -241,7 +241,7 @@ defmodule Gatehouse.GraphTest do
           do: assert(name in names)
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "platform/FR-067/a-literal-module-concat-is-a-name"
     test "a dotted string in Module.concat names the module it spells", %{tmp_dir: dir} do
       path =
@@ -271,7 +271,7 @@ defmodule Gatehouse.GraphTest do
                ])
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "defined/1 lists the modules a file defines", %{tmp_dir: dir} do
       path = put(dir, "a.ex", "defmodule Shop.A do\n defmodule B, do: nil\nend\n")
       assert Shop.A in References.defined(path)
@@ -279,7 +279,7 @@ defmodule Gatehouse.GraphTest do
   end
 
   describe "Surface" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "the snapshot rows of each package that has one, by root namespace", %{tmp_dir: dir} do
       put(dir, "kit/api.snapshot", "module Kit.Mailer\n  def deliver/1\nmodule Mix.Tasks.Kit\n")
       put(dir, "kit/lib/kit/mailer.ex", "defmodule Kit.Mailer do\nend\n")
@@ -296,7 +296,7 @@ defmodule Gatehouse.GraphTest do
   end
 
   describe "Tree" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "measure/4 counts context edges and the modules each file names", %{tmp_dir: dir} do
       put(dir, "lib/shop/orders/place.ex", """
       defmodule Shop.Orders.Place do
@@ -320,7 +320,7 @@ defmodule Gatehouse.GraphTest do
       refute Enum.any?(edges, &(elem(&1, 0) == "Basket" and elem(&1, 1) == Shop.Basket))
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a missing root raises", %{tmp_dir: dir} do
       assert_raise RuntimeError, ~r/no lib\/shop/, fn ->
         Tree.measure(dir, [root: "lib/shop", namespace: Shop], [], MapSet.new())

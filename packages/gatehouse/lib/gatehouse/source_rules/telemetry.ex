@@ -2,7 +2,7 @@ defmodule Gatehouse.SourceRules.Telemetry do
   @moduledoc """
   Every `:telemetry.execute` call site under the `lib:` globs of
   `source_rules:` in `.gatehouse.exs` names an event its emitting module's
-  `events/0` declares (`testing/FR-026`). Four shapes of event name are read:
+  `events/0` declares (`testing/FR-1048`). Four shapes of event name are read:
   a literal list; a list ending in a variable, checked on its literal prefix
   and length; `@prefix ++ [...]`, resolving the file's own `@prefix [...]`;
   and `@prefix ++ suffix` or a bare 0-arity call, which state no length and
@@ -11,6 +11,8 @@ defmodule Gatehouse.SourceRules.Telemetry do
   The declaring modules are the `telemetry_declared` row of the `seams:`
   file, listed by hand: discovery would pass by construction for a new
   emitter that forgot to declare. They are loaded from the compiled build.
+  A declaring module that is not compiled, or whose `events/0` raises, is a
+  finding of its own, so the rule reports the same way in every env.
   The files of its `telemetry_derived` row emit families derived at run time
   and are skipped.
   """
@@ -28,16 +30,10 @@ defmodule Gatehouse.SourceRules.Telemetry do
 
   defp telemetry_declared(root, config) do
     case declared(root, config) do
-      {:error, module} ->
-        [
-          %{
-            file: "_build",
-            line: nil,
-            message: "#{inspect(module)} is not compiled; compile first"
-          }
-        ]
+      {:error, findings} ->
+        findings
 
-      declared ->
+      {:ok, declared} ->
         for {file, line, name} <- call_sites(root, config),
             name != :skip,
             not declared?(name, declared),
@@ -54,13 +50,45 @@ defmodule Gatehouse.SourceRules.Telemetry do
     env = if Code.ensure_loaded?(Mix), do: Mix.env(), else: :dev
 
     for ebin <- Path.wildcard(Path.join(root, "_build/#{env}/lib/*/ebin")),
+        live?(ebin),
         do: Code.prepend_path(ebin)
 
-    Enum.reduce_while(seam(config, "telemetry_declared"), [], fn module, acc ->
-      if Code.ensure_loaded?(module) and function_exported?(module, :events, 0),
-        do: {:cont, acc ++ module.events()},
-        else: {:halt, {:error, module}}
-    end)
+    results = Enum.map(seam(config, "telemetry_declared"), &events(&1, config))
+
+    case for({:error, finding} <- results, do: finding) do
+      [] -> {:ok, Enum.flat_map(results, fn {:ok, events} -> events end)}
+      findings -> {:error, findings}
+    end
+  end
+
+  defp events(module, config) do
+    if Code.ensure_loaded?(module) and function_exported?(module, :events, 0) do
+      try do
+        {:ok, module.events()}
+      catch
+        kind, reason ->
+          {:error,
+           %{
+             file: config[:seams],
+             line: nil,
+             message:
+               "#{inspect(module)}.events/0 raised #{Exception.format_banner(kind, reason)}; it must read no runtime config"
+           }}
+      end
+    else
+      {:error,
+       %{file: "_build", line: nil, message: "#{inspect(module)} is not compiled; compile first"}}
+    end
+  end
+
+  defp live?(ebin) do
+    if Code.ensure_loaded?(Mix.Project) and Mix.Project.get() do
+      app = ebin |> Path.dirname() |> Path.basename()
+      apps = [Mix.Project.config()[:app] | Map.keys(Mix.Project.deps_paths())]
+      Enum.any?(apps, &(to_string(&1) == app))
+    else
+      true
+    end
   end
 
   defp call_sites(root, config) do

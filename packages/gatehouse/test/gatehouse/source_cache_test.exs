@@ -4,7 +4,7 @@ defmodule Gatehouse.SourceCacheTest do
 
   alias Gatehouse.SourceCache
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     source = Path.join(dir, "a.ex")

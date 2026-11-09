@@ -496,6 +496,7 @@ defmodule Lagrange.Engine.Stage do
       """)
 
       accept([:manifest, :manifest_digest])
+      change({Lagrange.Engine.Changes.ReplaceNul, attributes: [:manifest]})
     end
 
     update :record_account do

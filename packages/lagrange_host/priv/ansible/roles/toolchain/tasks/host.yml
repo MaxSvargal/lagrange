@@ -1,0 +1,22 @@
+- name: What mise, its source and the toolchain hold now, read once
+  ansible.builtin.command:
+    argv: >-
+      {{ ['sh', '-c', lagrange_toolchain_read, 'sh', '/etc/apt/keyrings', lagrange_mise_keyring, lagrange_mise_list, lagrange_mise_config | dirname, lagrange_mise_config, lagrange_toolchain_root, lagrange_mise_data, lagrange_toolchain_wrapper | default('')] }}
+  vars:
+    lagrange_toolchain_read: >-
+      echo "mise $(dpkg-query -W -f='${Version} ${db:Status-Want}' mise 2>/dev/null)";
+      for f; do if [ -d "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):dir  $f";
+      elif [ -f "$f" ]; then echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; fi; done; true
+  register: lagrange_toolchain_now
+  changed_when: false
+  check_mode: false
+
+- name: The mise package and the toolchain directories as they are now
+  ansible.builtin.set_fact:
+    lagrange_mise_before: "{{ (lagrange_toolchain_now.stdout_lines | first | default('mise')).split()[1:] }}"
+
+- name: Mise, held at the pin or at the repository's version
+  ansible.builtin.import_tasks: mise.yml
+
+- name: The helper that runs a command as an account under the pinned toolchain
+  ansible.builtin.import_tasks: as.yml

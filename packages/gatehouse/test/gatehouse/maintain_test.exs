@@ -7,7 +7,7 @@ defmodule Gatehouse.MaintainTest do
   @date ~D[2026-10-29]
   @branch "maintenance/2026-10-29"
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp_dir} do
     root = Path.join(tmp_dir, "repo")
@@ -84,6 +84,30 @@ defmodule Gatehouse.MaintainTest do
 
     assert File.read!(marker) == "deps.get"
     assert File.read!(Path.join(root, "mix.lock")) == "%{}\n"
+  end
+
+  @tag subject: "testing/FR-938/S2"
+  test "the deps.update step rewrites the prebuilt lock with its writer in the same commit", %{
+    root: root,
+    tmp_dir: tmp_dir
+  } do
+    mix_project(root, tmp_dir, """
+    defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
+      use Mix.Task
+      def run(args), do: File.write!("docker/sandbox-prewarm/mix.lock", Enum.join(args, " "))
+    end
+    """)
+
+    File.mkdir_p!(Path.join(root, "docker/sandbox-prewarm"))
+    File.write!(Path.join(root, "docker/sandbox-prewarm/mix.lock"), "%{}\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Template"])
+
+    steps = [List.keyfind(Maintain.steps(), "deps.update", 0)]
+    assert {:ok, summary} = Maintain.run(root, date: @date, steps: steps, gate: "true")
+
+    assert [%{step: "deps.update"}] = summary.commits
+    assert git!(root, ["show", "#{@branch}:docker/sandbox-prewarm/mix.lock"]) == "--write"
   end
 
   @tag subject: "testing/FR-302/S1"
@@ -217,16 +241,20 @@ defmodule Gatehouse.MaintainTest do
     """
   end
 
-  defp mix_project(root, tmp_dir) do
+  defp mix_project(root, tmp_dir, extra \\ "") do
     marker = Path.join(tmp_dir, "deps_get")
 
-    File.write!(Path.join(root, "mix.exs"), """
-    defmodule Shop.MixProject do
-      use Mix.Project
-      def project, do: [app: :shop, version: "0.1.0", deps: deps()]
-      defp deps, do: (File.write!(#{inspect(marker)}, Enum.join(System.argv(), " ")); [])
-    end
-    """)
+    File.write!(
+      Path.join(root, "mix.exs"),
+      extra <>
+        """
+        defmodule Shop.MixProject do
+          use Mix.Project
+          def project, do: [app: :shop, version: "0.1.0", deps: deps()]
+          defp deps, do: (File.write!(#{inspect(marker)}, Enum.join(System.argv(), " ")); [])
+        end
+        """
+    )
 
     File.write!(Path.join(root, "mix.lock"), "%{}\n")
     git!(root, ["add", "-A"])

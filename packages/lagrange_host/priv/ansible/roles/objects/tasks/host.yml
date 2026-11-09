@@ -1,0 +1,117 @@
+- name: The Garage binary at the pinned version and digest
+  ansible.builtin.get_url:
+    url: "{{ lagrange_garage_url }}"
+    dest: "{{ lagrange_garage_bin }}"
+    checksum: "sha256:{{ lagrange_garage_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart garage
+
+- name: Read the Garage version
+  ansible.builtin.command: "{{ lagrange_garage_bin }} --version"
+  register: lagrange_garage_read
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, Garage is at the pinned version
+  ansible.builtin.assert:
+    that: (lagrange_garage_read.stdout | default('')).split()[1:2] == [lagrange_garage_version]
+    fail_msg: garage is {{ lagrange_garage_read.stdout | default('absent', true) }}, services.env pins {{ lagrange_garage_version }}
+    quiet: true
+
+- name: The secrets Garage and the platform share
+  ansible.builtin.slurp:
+    src: "{{ lagrange_secrets_dir }}/{{ item }}"
+  loop: [GARAGE_RPC_SECRET, OBJECTS_ACCESS_KEY_ID, OBJECTS_SECRET_ACCESS_KEY]
+  register: lagrange_objects_secret_files
+  no_log: true
+  check_mode: false
+  failed_when: false
+
+- name: The secrets as values
+  ansible.builtin.set_fact:
+    lagrange_garage_secrets:
+      rpc: "{{ lagrange_objects_secret_files.results[0].content | default('') | b64decode | trim }}"
+      key_id: "{{ lagrange_objects_secret_files.results[1].content | default('') | b64decode | trim }}"
+      secret: "{{ lagrange_objects_secret_files.results[2].content | default('') | b64decode | trim }}"
+  no_log: true
+
+- name: Garage's account, directories, configuration and unit
+  block:
+    - name: The garage service account
+      ansible.builtin.user:
+        name: garage
+        system: true
+        home: "{{ lagrange_garage_home }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Garage directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: garage
+        group: garage
+        mode: "0750"
+      loop:
+        - "{{ lagrange_garage_home }}"
+        - "{{ lagrange_garage_home }}/meta"
+        - "{{ lagrange_garage_home }}/data"
+
+    - name: The configuration, loopback only
+      ansible.builtin.template:
+        src: garage.toml.j2
+        dest: "{{ lagrange_garage_conf }}"
+        owner: root
+        group: garage
+        mode: "0640"
+      notify: Restart garage
+      no_log: true
+
+    - name: The unit
+      ansible.builtin.template:
+        src: garage.service.j2
+        dest: "{{ lagrange_garage_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+- name: Apply the unit before starting it
+  ansible.builtin.meta: flush_handlers
+
+- name: Garage is enabled and running
+  ansible.builtin.systemd_service:
+    name: garage.service
+    enabled: true
+    state: started
+
+- name: Garage answers on its RPC port, polled on the host with backoff
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'for d in 0.2 0.4 0.8 1.6 3.2 6.4 8 0; do out=$("$@" 2>&1) && { echo "$out"; exit 0; }; sleep $d; done; echo "$out" >&2; exit 1'
+      - sh
+      - "{{ lagrange_garage_bin }}"
+      - -c
+      - "{{ lagrange_garage_conf }}"
+      - status
+  register: lagrange_garage_layout_probe
+  changed_when: "'NO ROLE ASSIGNED' in lagrange_garage_layout_probe.stdout"
+  check_mode: false
+
+- name: Assign this node a layout role
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      garage() { {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} "$@"; }
+      node="$(garage node id -q | cut -d@ -f1)"
+      version="$(garage layout show | sed -n 's/.*[Cc]urrent cluster layout version: *\([0-9]*\).*/\1/p' | head -1)"
+      garage layout assign -z local -c 20G "$node"
+      garage layout apply --version "$(( ${version:-0} + 1 ))"
+  when: lagrange_garage_layout_probe is changed
+  changed_when: true

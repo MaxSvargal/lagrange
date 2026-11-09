@@ -2,7 +2,7 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
   @moduledoc "`deployment/FR-202/S2`: a guest leaves ffmpeg and the agent CLI's link to the host owner."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @roles Path.expand("../../../priv/ansible/roles", __DIR__)
@@ -22,8 +22,7 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
 
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
         ["-c", "local", "play.yml"] ++ args,
       cd: root,

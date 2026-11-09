@@ -1,0 +1,210 @@
+defmodule Gatehouse.OpenSpec.PersonFiles do
+  @moduledoc """
+  A person-only action of a change is one file under `person/`, a patch or
+  a Markdown action, whose leading lines are its manifest, and a task that
+  waits on it carries `{person: person/<file>}` (`verification/FR-1118`).
+  Reports a patch outside `person/`, a manifest missing a line, a marker
+  naming no file and a legacy marker in an open change.
+  """
+  @moduledoc tier: :internal
+
+  @behaviour Gatehouse.Check
+
+  alias Gatehouse.Finding
+  alias Gatehouse.OpenSpec.Tree
+
+  @radii ~w(contained coupled critical)
+  @task ~r/^- \[([ xX~])\]\s+(\d+(?:\.\d+)*)\.?\s+(.*)$/
+  @marker ~r/\{person:\s*`?([^}`]*?)`?\s*\}/
+  @legacy ~r/^(\(attended|Attended\b)|\{operator:/
+  @done ~r/^Done:\s*\d{4}-\d{2}-\d{2}\s+\S/m
+
+  @type task :: %{
+          number: String.t(),
+          ticked?: boolean(),
+          text: String.t(),
+          notes: [String.t()],
+          heading: String.t() | nil
+        }
+
+  @impl true
+  def blocking?, do: false
+
+  @impl true
+  def findings(root) do
+    tree = Tree.load(root)
+
+    for change <- tree.changes,
+        finding <- strays(root, change) ++ manifests(root, change) ++ markers(root, change),
+        do: finding
+  end
+
+  defp strays(root, change) do
+    for path <- wildcard(root, Path.join(change.dir, "**/*.{patch,diff}")),
+        not String.starts_with?(path, Path.join(change.dir, "person/")) do
+      %Finding{
+        rule: "person files",
+        file: path,
+        message:
+          "a person file outside person/: move it to person/ (`mix gatehouse.needs_person --migrate --write`)"
+      }
+    end
+  end
+
+  defp manifests(root, change) do
+    for path <- files(root, change.dir),
+        problem <- problems(path, File.read!(Path.join(root, path))) do
+      %Finding{rule: "person files", file: path, message: problem}
+    end
+  end
+
+  defp problems(path, text) do
+    case kind(path) do
+      nil ->
+        ["a person file is a .patch, .diff or .md: rename it or move it out of person/"]
+
+      kind ->
+        fields = manifest(text, kind)
+
+        required =
+          ["Recommended", "Blast-radius"] ++ if(kind == :action, do: ["Command"], else: [])
+
+        missing =
+          for key <- required, blank?(fields[key]), do: "`#{key}:`"
+
+        radius = fields["Blast-radius"]
+
+        Enum.reject(
+          [
+            missing != [] &&
+              "its manifest, the lines before the first blank line, lacks #{Enum.join(missing, ", ")}: add them",
+            (not blank?(radius) and radius not in @radii) &&
+              "`Blast-radius: #{radius}` is not contained, coupled or critical: use one of them"
+          ],
+          &(&1 == false)
+        )
+    end
+  end
+
+  defp markers(root, change) do
+    for task <- tasks(change.tasks || ""),
+        message <- marker_problems(root, change, task) do
+      %Finding{
+        rule: "person files",
+        file: change.tasks_path,
+        message: "task #{task.number}: #{message}"
+      }
+    end
+  end
+
+  defp marker_problems(root, change, task) do
+    legacy? =
+      Regex.match?(@legacy, task.text) or
+        Enum.any?(task.notes, &String.starts_with?(&1, "Needs-person:")) or
+        (task.heading != nil and task.heading =~ ~r/\(attended\)/i)
+
+    unnamed =
+      for name <- marked(task),
+          not (String.starts_with?(name, "person/") and
+                 File.regular?(Path.join([root, change.dir, name]))),
+          do: "`{person: #{name}}` names no file under person/: write the file and name it"
+
+    if(legacy?,
+      do: [
+        "a legacy person marker: mark it {person: person/<file>} (`mix gatehouse.needs_person --migrate --write`)"
+      ],
+      else: []
+    ) ++ unnamed
+  end
+
+  @doc "The files under `person/` of the change folder `dir`, relative to `root`, in path order."
+  @spec files(Path.t(), String.t()) :: [String.t()]
+  def files(root, dir), do: wildcard(root, Path.join(dir, "person/*"))
+
+  @doc "`:patch` for a `.patch` or `.diff`, `:action` for a `.md`, else `nil`."
+  @spec kind(String.t()) :: :patch | :action | nil
+  def kind(path) do
+    case Path.extname(path) do
+      ext when ext in [".patch", ".diff"] -> :patch
+      ".md" -> :action
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The `Key: value` lines of a person file's manifest: the lines before its
+  first blank line, and for a patch also before its first `diff --git` or
+  `---` line.
+  """
+  @spec manifest(String.t(), :patch | :action) :: %{String.t() => String.t()}
+  def manifest(text, kind) do
+    text
+    |> String.split("\n")
+    |> Enum.take_while(fn line ->
+      String.trim(line) != "" and
+        not (kind == :patch and String.starts_with?(line, ["diff --git", "---"]))
+    end)
+    |> Enum.flat_map(fn line ->
+      case Regex.run(~r/^([A-Z][A-Za-z-]*):\s*(.*)$/, line) do
+        [_, key, value] -> [{key, String.trim(value)}]
+        nil -> []
+      end
+    end)
+    |> Enum.reduce(%{}, fn {key, value}, acc -> Map.put_new(acc, key, value) end)
+  end
+
+  @doc "Whether a Markdown action holds its `Done: <YYYY-MM-DD> <who>` line."
+  @spec done?(String.t()) :: boolean()
+  def done?(text), do: Regex.match?(@done, text)
+
+  @doc "The `{person: <file>}` names a task carries, on its line or the lines under it."
+  @spec marked(task()) :: [String.t()]
+  def marked(task) do
+    for [_, name] <- Regex.scan(@marker, Enum.join([task.text | task.notes], "\n")),
+        do: String.trim(name)
+  end
+
+  @doc """
+  Every numbered task of a `tasks.md` body, ticked or not, with the trimmed
+  lines indented under it and the heading it sits under.
+  """
+  @spec tasks(String.t()) :: [task()]
+  def tasks(body) do
+    {tasks, _heading} =
+      body
+      |> String.split("\n")
+      |> Enum.reduce({[], nil}, fn raw, {acc, heading} ->
+        case {Regex.run(@task, raw), acc} do
+          {[_, box, number, text], _} ->
+            task = %{
+              number: number,
+              ticked?: box in ["x", "X"],
+              text: text,
+              notes: [],
+              heading: heading
+            }
+
+            {[task | acc], heading}
+
+          {nil, [task | rest]} when binary_part(raw, 0, min(byte_size(raw), 2)) == "  " ->
+            {[%{task | notes: [String.trim(raw) | task.notes]} | rest], heading}
+
+          {nil, _} ->
+            if String.starts_with?(raw, "#"), do: {acc, raw}, else: {acc, heading}
+        end
+      end)
+
+    tasks |> Enum.reverse() |> Enum.map(&%{&1 | notes: Enum.reverse(&1.notes)})
+  end
+
+  defp blank?(value), do: value in [nil, ""]
+
+  defp wildcard(root, pattern) do
+    root
+    |> Path.join(pattern)
+    |> Path.wildcard()
+    |> Enum.filter(&File.regular?/1)
+    |> Enum.map(&Path.relative_to(&1, root))
+    |> Enum.sort()
+  end
+end

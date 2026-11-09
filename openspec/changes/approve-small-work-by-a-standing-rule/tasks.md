@@ -1,7 +1,7 @@
 ## 1. Rules
 
-- [ ] 1.1 Add `approval_rules:` to the `openspec:` defaults (paths, `max_lines`, `max_files`, `checks`, `per_day`, `mode`), the cover rule over maintenance drafts, and `approve --by-rule` for the runner with trailers naming the rule and its author; verify `verification/FR-1008/S3` and `verification/FR-1020/S1`, `S2` and `S3`; oracle: checking the rule's paths but not the maintenance shape approves S2's draft.
-- [ ] 1.2 Add `mix gatehouse.openspec.rule check` over a diff: paths, size, the hard list, ceilings, the test count, and two `mix gatehouse.mutate` runs compared per touched module, with a test-only diff's modules from `Gatehouse.Tests.Closure`; verify `verification/FR-1021/S1` and `S2`; oracle: comparing the mutation score of the whole product instead of touched modules passes S2.
+- [ ] 1.1 Add `approval_rules:` to the `openspec:` defaults (paths, `max_lines`, `max_files`, `checks`, `per_day`, `mode`), the cover rule over maintenance drafts, and `approve --by-rule` for the runner with trailers naming the rule and its author; verify `verification/FR-1008/S3` and `verification/FR-1108/S1`, `S2` and `S3`; oracle: checking the rule's paths but not the maintenance shape approves S2's draft.
+- [ ] 1.2 Add `mix gatehouse.openspec.rule check` over a diff: paths, size, the hard list, ceilings, the test count, and two `mix gatehouse.mutate` runs compared per touched module, with a test-only diff's modules from `Gatehouse.Tests.Closure`; verify `verification/FR-1109/S1` and `S2`; oracle: comparing the mutation score of the whole product instead of touched modules passes S2.
 
 ## 2. Loop
 

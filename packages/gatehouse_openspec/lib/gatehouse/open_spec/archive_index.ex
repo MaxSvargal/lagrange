@@ -104,17 +104,41 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
   def render(root) do
     archive = Path.join(root, Path.dirname(path(root)))
 
+    archive
+    |> File.ls!()
+    |> Enum.filter(&File.dir?(Path.join(archive, &1)))
+    |> Enum.map(&{&1, files(Path.join(archive, &1))})
+    |> render_changes()
+  end
+
+  # The files a row reads, by their path under the change's directory.
+  defp files(dir) do
+    specs =
+      for spec <- dir |> Path.join("specs/**/spec.md") |> Path.wildcard(),
+          into: %{},
+          do: {Path.relative_to(spec, dir), File.read!(spec)}
+
+    for name <- [".openspec.yaml", "proposal.md"],
+        {:ok, text} <- [File.read(Path.join(dir, name))],
+        into: specs,
+        do: {name, text}
+  end
+
+  # `render/1` over changes already read: `{directory name, files}`, where
+  # `files` maps a path under the change's directory to its text. It reads
+  # no disk, so a property can run it many times within its test's timeout.
+  @doc false
+  @spec render_changes([{String.t(), %{Path.t() => String.t()}}]) :: String.t()
+  def render_changes(changes) do
     rows =
-      archive
-      |> File.ls!()
-      |> Enum.filter(&File.dir?(Path.join(archive, &1)))
-      |> Enum.sort()
-      |> Enum.map(&row(Path.join(archive, &1), &1))
+      changes
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(fn {name, files} -> row(name, files) end)
 
     Enum.map_join([@columns | rows], "", &(Enum.join(&1, "\t") <> "\n"))
   end
 
-  defp row(dir, name) do
+  defp row(name, files) do
     {date, change} =
       case Regex.run(~r/^(\d{4}-\d{2}-\d{2})-(.+)$/, name) do
         [_, date, change] -> {date, change}
@@ -122,9 +146,8 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
       end
 
     deltas =
-      for spec <- dir |> Path.join("specs/**/spec.md") |> Path.wildcard() |> Enum.sort() do
-        capability = spec |> Path.relative_to(Path.join(dir, "specs")) |> Path.dirname()
-        {capability, File.read!(spec)}
+      for {"specs/" <> spec, body} <- Enum.sort(files), Path.basename(spec) == "spec.md" do
+        {Path.dirname(spec), body}
       end
 
     ids = deltas |> Enum.flat_map(fn {_, body} -> ids(body) end)
@@ -133,13 +156,13 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     [
       date,
       change,
-      level(dir),
+      level(files[".openspec.yaml"]),
       Enum.map_join(deltas, ",", &elem(&1, 0)),
       column.(:added),
       column.(:modified),
       column.(:removed),
       column.(:renamed),
-      why(dir)
+      why(files["proposal.md"])
     ]
   end
 
@@ -165,35 +188,35 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     |> Enum.reverse()
   end
 
-  defp level(dir) do
-    case File.read(Path.join(dir, ".openspec.yaml")) do
-      {:ok, yaml} ->
-        case Regex.run(~r/^level:\s*(\S+)/m, yaml) do
-          [_, level] -> level
-          nil -> ""
-        end
+  defp level(nil), do: ""
 
-      {:error, _} ->
-        ""
+  defp level(yaml) do
+    case Regex.run(~r/^level:\s*(\S+)/m, yaml) do
+      [_, level] -> level
+      nil -> ""
     end
   end
 
-  defp why(dir) do
-    with {:ok, proposal} <- File.read(Path.join(dir, "proposal.md")),
-         [_, section] <- Regex.run(~r/^## Why\s*\n(.*?)(?=^## |\z)/ms, proposal) do
-      paragraph =
-        section
-        |> String.split(~r/\n\s*\n/, trim: true)
-        |> Enum.find("", &(String.trim(&1) != ""))
-        |> String.split()
-        |> Enum.join(" ")
+  defp why(nil), do: ""
 
-      case Regex.run(~r/^(.+?[.!?])(?=\s|$)/, paragraph) do
-        [_, sentence] -> sentence
-        nil -> paragraph
-      end
-    else
-      _ -> ""
+  defp why(proposal) do
+    case Regex.run(~r/^## Why\s*\n(.*?)(?=^## |\z)/ms, proposal) do
+      [_, section] -> sentence(section)
+      nil -> ""
+    end
+  end
+
+  defp sentence(section) do
+    paragraph =
+      section
+      |> String.split(~r/\n\s*\n/, trim: true)
+      |> Enum.find("", &(String.trim(&1) != ""))
+      |> String.split()
+      |> Enum.join(" ")
+
+    case Regex.run(~r/^(.+?[.!?])(?=\s|$)/, paragraph) do
+      [_, sentence] -> sentence
+      nil -> paragraph
     end
   end
 end

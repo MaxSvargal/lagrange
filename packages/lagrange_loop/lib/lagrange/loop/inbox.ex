@@ -1,0 +1,256 @@
+defmodule Lagrange.Loop.Inbox do
+  @moduledoc """
+  What waits on a decision and on whom (`coding-loop/FR-037`,
+  `coding-loop/FR-054`): parked runs' asks, the loop's own questions and
+  notices, planned drafts waiting for approval, and the approved changes
+  the watch leaves waiting with their reason. `digest/4` builds the idle
+  report once per base commit (`coding-loop/FR-025`), and `notify/3` runs
+  the product's `on_wait` command (`coding-loop/FR-010`). `withdraw/2`
+  ends the asks of tasks the picker now skips (`coding-loop/FR-248`).
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{Config, Tasks}
+  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
+
+  @doc "Opens an item unless one with the same `key` exists; the item."
+  @spec open(Path.t(), map()) :: struct()
+  def open(root, attrs) do
+    key = attrs[:key]
+
+    existing =
+      if key,
+        do:
+          Item
+          |> Ash.Query.for_read(:keyed, %{repo_root: root, key: key})
+          |> Ash.Query.filter(is_nil(closed_at))
+          |> Ash.read_first!()
+
+    existing ||
+      Ash.create!(
+        Item,
+        Map.merge(
+          %{repo_root: root, data: %{}},
+          Map.take(attrs, ~w(kind addressee change task reason evidence key data)a)
+        ),
+        action: :open
+      )
+  end
+
+  @doc "The open items of `root`, oldest first."
+  @spec items(Path.t()) :: [struct()]
+  def items(root), do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+
+  @doc "Closes every open item of `root` whose key starts with `prefix` and is not in `keep`."
+  @spec close(Path.t(), String.t(), [String.t()]) :: :ok
+  def close(root, prefix, keep \\ []) do
+    for item <- items(root),
+        is_binary(item.key),
+        String.starts_with?(item.key, prefix),
+        item.key not in keep,
+        do: Ash.update!(item, %{}, action: :close)
+
+    :ok
+  end
+
+  @doc """
+  Records the watch's waiting approved changes as items addressed to the
+  orchestrator, one per change and reason, closing the ones that no
+  longer wait.
+  """
+  @spec waits(Path.t(), [{String.t(), String.t()}]) :: :ok
+  def waits(root, waiting) do
+    keys =
+      for {change, reason} <- waiting do
+        key = "wait:#{change}:#{:erlang.phash2(reason)}"
+
+        open(root, %{
+          kind: "wait",
+          addressee: "orchestrator",
+          change: change,
+          reason: reason,
+          key: key
+        })
+
+        key
+      end
+
+    close(root, "wait:", keys)
+  end
+
+  @doc """
+  Every item that waits on a decision in `root`, oldest first, each a map
+  with `:addressee`, `:kind`, `:change`, `:task`, `:reason` and
+  `:evidence`; `rows` are the base's changes as the watch reads them.
+  """
+  @spec entries(Path.t(), [map()]) :: [map()]
+  def entries(root, rows) do
+    asks =
+      for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+          run.state == :waiting do
+        %{
+          addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
+          kind: if(scr?(run.ask), do: "change_request", else: "ask"),
+          change: run.change,
+          task: run.task,
+          reason: run.ask,
+          evidence: "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
+        }
+      end
+
+    drafts =
+      for r <- rows, r.state == :awaiting_approval do
+        %{
+          addressee: if(r.person == [], do: "orchestrator", else: "person"),
+          kind: "approval",
+          change: r.id,
+          task: nil,
+          reason:
+            if(r.person == [],
+              do: "a planned draft waits for approval",
+              else:
+                "a planned draft waits for the person's approval: it " <>
+                  Enum.join(r.person, "; ")
+            ),
+          evidence: "openspec/changes/#{r.id}/proposal.md"
+        }
+      end
+
+    own =
+      for item <- items(root), item.kind != "digest" do
+        %{
+          addressee: item.addressee,
+          kind: item.kind,
+          change: item.change,
+          task: item.task,
+          reason: item.reason,
+          evidence: item.evidence
+        }
+      end
+
+    asks ++ own ++ drafts
+  end
+
+  defp scr?(ask), do: is_binary(ask) and String.starts_with?(ask, "change request filed:")
+
+  @doc """
+  Withdraws each waiting run of `root` whose task, read under `tree`, the
+  picker now skips (`coding-loop/FR-248`): the run ends with the ask
+  `withdrawn: REASON` and a `skipped` event records the reason. The
+  withdrawn runs.
+  """
+  @spec withdraw(Path.t(), Path.t()) :: [struct()]
+  def withdraw(root, tree) do
+    for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+        run.state == :waiting,
+        task <- Tasks.open(tree, run.change),
+        task.id == run.task,
+        reason = Tasks.skip_reason(tree, task) do
+      Ash.create!(
+        Event,
+        %{
+          loop_id: run.loop_id,
+          task_run_id: run.id,
+          repo_root: root,
+          change: run.change,
+          task: run.task,
+          kind: "skipped",
+          data: %{"task" => run.task, "reason" => reason, "withdrawn" => run.id}
+        },
+        action: :record
+      )
+
+      Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    end
+  end
+
+  @doc """
+  The idle digest of `commit` (`coding-loop/FR-025`): built and sent once
+  per base commit, queued as a notice for the orchestrator, and passed to
+  `on_wait` with the person's items and the orchestrator's count when
+  either is not zero.
+  """
+  @spec digest(Path.t(), String.t(), [map()], keyword()) :: :sent | :already | :empty
+  def digest(root, commit, rows, config) do
+    key = "digest:" <> commit
+
+    if Item |> Ash.Query.for_read(:keyed, %{repo_root: root, key: key}) |> Ash.read!() != [] do
+      :already
+    else
+      entries = entries(root, rows) |> Enum.reject(&(&1.kind == "digest"))
+      person = Enum.filter(entries, &(&1.addressee == "person"))
+      orchestrator = Enum.count(entries, &(&1.addressee == "orchestrator"))
+      close(root, "digest:")
+
+      open(root, %{
+        kind: "digest",
+        addressee: "orchestrator",
+        reason:
+          "nothing can start at #{String.slice(commit, 0, 12)}: #{length(entries)} items wait",
+        key: key,
+        data: %{"commit" => commit, "items" => Enum.map(entries, &string_keys/1)}
+      })
+
+      if person != [] or orchestrator > 0 do
+        notify(root, config, %{
+          "kind" => "digest",
+          "commit" => commit,
+          "person" => Enum.map(person, &string_keys/1),
+          "orchestrator" => orchestrator
+        })
+
+        :sent
+      else
+        :empty
+      end
+    end
+  end
+
+  defp string_keys(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
+
+  @doc """
+  Runs `on_wait` with `input` as JSON on its standard input. A missing or
+  failing command is a run event and never raises.
+  """
+  @spec notify(Path.t(), keyword() | nil, map()) :: :ok | {:error, term()}
+  def notify(root, config, input) do
+    config = config || Config.load(root)
+
+    case config[:on_wait] do
+      nil ->
+        event(root, "on_wait_missing", %{"input" => input})
+        {:error, :missing}
+
+      cmd ->
+        file =
+          Path.join(System.tmp_dir!(), "loop-on-wait-#{System.unique_integer([:positive])}.json")
+
+        File.write!(file, JSON.encode!(input))
+
+        result =
+          System.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+            cd: root,
+            env: [{"LOOP_ON_WAIT_INPUT", file}],
+            stderr_to_stdout: true
+          )
+
+        File.rm(file)
+
+        case result do
+          {_, 0} ->
+            event(root, "on_wait", %{"input" => input})
+            :ok
+
+          {out, status} ->
+            event(root, "on_wait_failed", %{"status" => status, "output" => out, "input" => input})
+
+            {:error, {status, out}}
+        end
+    end
+  end
+
+  defp event(root, kind, data),
+    do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)
+end

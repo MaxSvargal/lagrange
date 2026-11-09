@@ -22,6 +22,7 @@ defmodule Lagrange.Hosting.Routing.Allocate do
   Correctness rests on the unique index, not on the lookup: a claim the index
   refuses continues the walk rather than raising.
   """
+  @moduledoc tier: :public
 
   alias Lagrange.Checksum
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname

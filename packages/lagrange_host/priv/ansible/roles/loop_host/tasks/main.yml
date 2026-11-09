@@ -1,0 +1,52 @@
+- name: The declaration holds one loop owner
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_accounts is not defined
+      - lagrange_loop_owner is mapping
+      - lagrange_loop_owner.repos is not defined
+      - lagrange_loop_owner.watch is not defined
+    fail_msg: >-
+      lagrange_loop_owner holds the one loop owner, which works in every repository;
+      watch belongs on the repository row and further sign-ins in lagrange_loop_claude_accounts (deployment/FR-264)
+    quiet: true
+
+- name: The loop owner is not retired
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_owner.name not in lagrange_loop_retired
+    fail_msg: >-
+      lagrange_loop_retired names the loop owner {{ lagrange_loop_owner.name }};
+      it lists only former loop accounts (deployment/FR-265)
+    quiet: true
+
+- name: The loop group, its members and their lingering
+  ansible.builtin.import_tasks: group.yml
+
+- name: The loops of retired loop accounts, stopped once their work ends, with their data kept
+  ansible.builtin.import_tasks: retire.yml
+
+- name: One shared mirror per repository
+  ansible.builtin.import_tasks: mirrors.yml
+
+# Only the platform's profile grants the user-namespace capability to bwrap, and a hand-made one is removed (design D3a).
+- name: The platform's AppArmor profiles, loaded
+  ansible.builtin.include_role:
+    name: confinement
+    tasks_from: apparmor_profiles
+  vars:
+    lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
+    lagrange_aa_remove_foreign: true
+
+- name: Bwrap creates a user namespace as the loop owner
+  when: lagrange_kernel_apply | default(true) | bool
+  ansible.builtin.include_role:
+    name: confinement
+    tasks_from: apparmor_bwrap
+  vars:
+    lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
+
+- name: The loop owner's rootless Docker engine
+  ansible.builtin.import_tasks: docker.yml
+
+- name: The loop owner's profile, checkouts and setup
+  ansible.builtin.import_tasks: checkouts.yml

@@ -3,7 +3,7 @@ defmodule Ops.Gates.DockerVolumesTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp findings(dir, rel, body) do
     path = Path.join(dir, rel)

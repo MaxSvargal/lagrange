@@ -37,6 +37,34 @@ defmodule Gatehouse.OpenSpec.Show do
     end
   end
 
+  @doc """
+  The scenario `id` of a living spec or an active change's delta, as
+  `%{id:, title:, lines:}` with its step lines, or `nil`.
+  """
+  @spec scenario(Path.t(), String.t()) ::
+          %{id: String.t(), title: String.t(), lines: [String.t()]} | nil
+  def scenario(root, id) do
+    tree = Tree.load(root)
+
+    (tree.specs ++ Enum.flat_map(tree.changes, & &1.deltas))
+    |> Enum.find_value(fn spec ->
+      spec |> requirements() |> Enum.flat_map(& &1.scenarios) |> Enum.find(&(&1.id == id))
+    end)
+    |> case do
+      nil ->
+        nil
+
+      %{lines: [head | steps]} ->
+        [_, title] = Regex.run(~r/^####\s+Scenario:\s*(.*?)\s*\{#/, head)
+
+        %{
+          id: id,
+          title: title,
+          lines: for(line <- steps, String.trim(line) != "", do: String.trim_trailing(line))
+        }
+    end
+  end
+
   defp requirements({_cap, path, body}) do
     body
     |> String.split("\n")

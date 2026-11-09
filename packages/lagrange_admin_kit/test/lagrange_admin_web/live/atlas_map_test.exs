@@ -78,7 +78,7 @@ defmodule LagrangeAdminWeb.AtlasLive.MapTest do
   end
 
   @tag subject: "LagrangeAdminWeb.AtlasLive.Map/admin-console-fr-037-s3-the-hook"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "admin-console/FR-037/S3 the hook says what failed and points at the source", %{
     tmp_dir: tmp_dir
   } do

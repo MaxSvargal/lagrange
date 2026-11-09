@@ -1,0 +1,9 @@
+	# A browser's direct upload: the URL was signed for the store's own
+	# address, so the Host goes up as the upstream's, and only a PUT passes.
+	handle_path /store/* {
+		@not_put not method PUT
+		respond @not_put 405
+		reverse_proxy 127.0.0.1:9000 {
+			header_up Host {upstream_hostport}
+		}
+	}

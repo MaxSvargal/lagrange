@@ -17,10 +17,16 @@ defmodule Mix.Tasks.Host.Rehearse do
 
   `--json` prints the result as one `{status, item, detail, next}` object, and the
   scripts' output on stderr.
+
+  A fixture rehearsal builds releases, so it takes the machine's heavy-run turn
+  (`Gatehouse.HeavyRun.turn/2`) when Gatehouse is loaded, as a scenario does
+  (`testing/FR-1008`).
   """
   use Mix.Task
 
   alias LagrangeHost.Report
+
+  @heavy_run Gatehouse.HeavyRun
 
   @impl Mix.Task
   def run(argv) do
@@ -39,7 +45,7 @@ defmodule Mix.Tasks.Host.Rehearse do
     item =
       case config && LagrangeHost.Molecule.scenario(config, root, name) do
         {:ok, _} -> scenario(config, root, name, opts)
-        _ -> fixture(name, opts)
+        _ -> in_turn("mix host.rehearse #{name}", fn -> fixture(name, opts) end)
       end
 
     Report.finish("host.rehearse", [item], opts)
@@ -50,6 +56,12 @@ defmodule Mix.Tasks.Host.Rehearse do
       :ok -> Report.item("ok", "scenario:#{name}", "passed")
       {:error, step, output} -> failed(name, step, output, opts)
     end
+  end
+
+  defp in_turn(label, fun) do
+    if Code.ensure_loaded?(@heavy_run),
+      do: apply(@heavy_run, :turn, [label, fun]),
+      else: fun.()
   end
 
   defp fixture(name, opts) do

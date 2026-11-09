@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyScenariosTest do
 
   alias Gatehouse.OpenSpec.AshVerify.{Scenarios, Solo}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp change(tmp, files) do
     change = Path.join(tmp, "change")

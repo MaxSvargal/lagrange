@@ -72,7 +72,7 @@ defmodule LagrangeTestKit.DatabaseOldPinTest do
     test "stays while it runs" do
       listings = %{"axonn.worktree" => "c3\tsome-worktree\n"}
 
-      assert Database.reap_servers(runner(listings, "true\t")) == :ok
+      assert Database.reap_servers(runner(listings, "true\t0001-01-01T00:00:00Z")) == :ok
       refute_received {:ran, ["rm" | _]}
     end
   end

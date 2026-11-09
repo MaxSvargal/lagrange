@@ -143,3 +143,34 @@ defmodule KitTest.ObanJobs do
   def up, do: Oban.Migration.up()
   def down, do: Oban.Migration.down(version: 1)
 end
+
+defmodule KitTest.Jotting do
+  @moduledoc false
+  use Ash.Resource, domain: KitTest.Jottings, data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:body, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read, create: [:body]])
+  end
+end
+
+defmodule KitTest.Jottings do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource KitTest.Jotting do
+      define(:write_note, action: :create, args: [:body])
+      define(:write_draft, action: :create, args: [:body])
+      define(:list_notes, action: :read)
+    end
+  end
+end

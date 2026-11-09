@@ -7,7 +7,7 @@ defmodule Ops.ChangelogMergeTest do
 
   alias Gatehouse.PackageSurface.Api
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
   @package "packages/lagrange_demo"
   @template "packages/lagrange_kernel/priv/templates/extension"

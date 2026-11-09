@@ -1,7 +1,7 @@
 defmodule LagrangeHostTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp product(root, release \\ "demo") do
     put(root, "ops/host.exs", inspect(%{release: release, roles: "ops/host_roles"}))
@@ -55,7 +55,8 @@ defmodule LagrangeHostTest do
       """)
 
       {exe, args, opts} = LagrangeHost.converge(config, root, check: true)
-      {out, status} = System.cmd(exe, args, opts)
+      assert exe == "uvx"
+      {out, status} = LagrangeHost.LocalPlay.cmd(args, opts)
 
       assert status == 0, out
       assert out =~ "ran the product base"

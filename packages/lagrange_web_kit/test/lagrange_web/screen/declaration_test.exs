@@ -1,10 +1,10 @@
 defmodule LagrangeWeb.Screen.DeclarationTest do
-  @moduledoc "A wrong screen does not compile, naming the screen and the entry (`web-shell/FR-417`)."
+  @moduledoc "A wrong screen does not compile, naming the screen and the entry (`web-shell/FR-429`)."
   use ExUnit.Case, async: true
 
   import LagrangeWeb.Test.ScreenCase
 
-  @tag scenario: "web-shell/FR-417/S1"
+  @tag scenario: "web-shell/FR-429/S1"
   test "a screen listing a field its resource lacks fails naming the screen and the field" do
     source = """
     defmodule LagrangeWeb.Test.Screens.Misspelt do
@@ -79,8 +79,8 @@ defmodule LagrangeWeb.Screen.DeclarationTest do
     assert message =~ "tenant"
   end
 
-  @tag scenario: "web-shell/FR-417/S2"
-  @tag :tmp_dir
+  @tag scenario: "web-shell/FR-429/S2"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "two screens on one path fail naming both", %{tmp_dir: dir} do
     [first, second] = screens(dir, [{:items_a, "/catalog/items"}, {:items_b, "/catalog/items"}])
 
@@ -89,8 +89,8 @@ defmodule LagrangeWeb.Screen.DeclarationTest do
     assert message =~ inspect(second)
   end
 
-  @tag scenario: "web-shell/FR-417/S2"
-  @tag :tmp_dir
+  @tag scenario: "web-shell/FR-429/S2"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a path under another screen's path fails naming both", %{tmp_dir: dir} do
     [first, second] =
       screens(dir, [{:items_a, "/catalog/items"}, {:items_b, "/catalog/items/:id"}])
@@ -100,7 +100,7 @@ defmodule LagrangeWeb.Screen.DeclarationTest do
     assert message =~ inspect(second)
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "two screens sharing a key fail naming both", %{tmp_dir: dir} do
     [first, second] = screens(dir, [{:items, "/catalog/items"}, {:items, "/catalog/goods"}])
 
@@ -109,7 +109,7 @@ defmodule LagrangeWeb.Screen.DeclarationTest do
     assert message =~ inspect(second)
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "sibling paths compile", %{tmp_dir: dir} do
     screens(dir, [{:items, "/catalog/items"}, {:itemsets, "/catalog/itemsets"}])
     assert [_, _] = compile_router(dir).__screens__()

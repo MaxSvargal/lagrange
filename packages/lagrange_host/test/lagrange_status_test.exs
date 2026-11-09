@@ -1,7 +1,7 @@
 defmodule LagrangeHost.LagrangeStatusTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
 
@@ -189,8 +189,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
 
       [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "--check", "play.yml"],
         cd: dir,

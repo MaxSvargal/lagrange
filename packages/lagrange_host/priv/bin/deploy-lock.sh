@@ -9,9 +9,21 @@ DEPLOY_OUTCOME="${LAGRANGE_DEPLOY_OUTCOME:-/run/${LAGRANGE_PRODUCT:?deploy-lock:
 _deploy_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # deploy_begin SHA: take the lock or name the deploy holding it; on success the exit trap
-# appends the deploy's line.
+# appends the deploy's line. Under LAGRANGE_DEPLOY_HELD=SHA, a step the deploy SHA runs while
+# holding the lock goes on under it, and the deploy's own trap writes the line.
 deploy_begin() {
 	local holder_sha holder_start
+	if [ -n "${LAGRANGE_DEPLOY_HELD:-}" ]; then
+		read -r holder_sha _ <"$DEPLOY_LOCK" 2>/dev/null || true
+		exec 8>>"$DEPLOY_LOCK"
+		if flock -n 8 || [ "$holder_sha" != "$LAGRANGE_DEPLOY_HELD" ]; then
+			exec 8>&-
+			printf 'deploy: no deploy of %s holds the lock\n' "$LAGRANGE_DEPLOY_HELD" >&2
+			return 1
+		fi
+		exec 8>&-
+		return 0
+	fi
 	_deploy_sha="$1"
 	_deploy_start="$(_deploy_now)"
 	mkdir -p "$(dirname "$DEPLOY_LOCK")" "$(dirname "$DEPLOY_LOG")" "$(dirname "$DEPLOY_OUTCOME")"

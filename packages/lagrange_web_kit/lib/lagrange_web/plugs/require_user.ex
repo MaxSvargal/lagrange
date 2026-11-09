@@ -8,7 +8,7 @@ defmodule LagrangeWeb.Plugs.RequireUser do
   than the high-cardinality path. Needed because `/organizations` is a
   controller, since only a `Plug` can write the session.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
   @behaviour Plug
 
   import Plug.Conn

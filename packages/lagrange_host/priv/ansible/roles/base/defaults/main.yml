@@ -22,6 +22,10 @@ lagrange_base_packages:
   - shellcheck
   - systemd-oomd
   - python3-psycopg2
+  - inotify-tools
+
+# What a play adds to the list without replacing it; the loop play adds tmux and inotify-tools.
+lagrange_base_extra_packages: []
 
 # A daemon's timer is masked with it: left running, it fires the masked
 # service, which fails and shows as a failed unit.
@@ -33,4 +37,4 @@ lagrange_masked_services:
   - packagekit.service
   - udisks2.service
   - upower.service
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"

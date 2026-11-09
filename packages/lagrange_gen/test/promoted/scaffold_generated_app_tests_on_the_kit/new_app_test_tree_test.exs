@@ -6,7 +6,7 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.NewAppTestTreeTest
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @backend :backend
   @page :page

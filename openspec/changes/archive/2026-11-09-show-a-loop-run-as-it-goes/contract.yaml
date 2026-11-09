@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-236/S1
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-236/S2
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-236/S3
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-237/S1
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-237/S2
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop

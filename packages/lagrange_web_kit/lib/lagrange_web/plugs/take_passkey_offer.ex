@@ -4,7 +4,7 @@ defmodule LagrangeWeb.Plugs.TakePasskeyOffer do
   offer is shown once. `LagrangeWeb.Live.PasskeyOffer.session/1` hands it to
   that render's LiveView session.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
   import Plug.Conn
 
   def init(opts), do: opts

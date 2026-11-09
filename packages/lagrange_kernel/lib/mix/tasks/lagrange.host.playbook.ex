@@ -9,7 +9,11 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
   file reads the framework's `services.env` with the product's overrides merged over it
   (`deployment/FR-053`), and holds the variables the product's name table lists
   (`deployment/FR-122`). The provisioner role the `names` section declares reaches the
-  playbook as `lagrange_provisioner_role` (`deployment/FR-199`).
+  playbook as `lagrange_provisioner_role` (`deployment/FR-199`). The plays are the ones the
+  inventory selects, and with the host play `group_vars/all/allocation.yml` holds each
+  tenant's allocated row (`deployment/FR-227`, `deployment/FR-228`). A declaration the
+  allocation refuses writes nothing, and so does a release not named as the product when an
+  extension it registers writes runtime routes (`deployment/FR-237`).
 
       mix lagrange.host.playbook [--check]
 
@@ -47,6 +51,17 @@ defmodule Mix.Tasks.Lagrange.Host.Playbook do
     Mix.Task.run("app.config")
     config = LagrangeHost.load(root)
     registered = Enum.map(Lagrange.Platform.Application.extensions(), &elem(&1, 0))
+
+    with %{kind: :product} <- config,
+         {:error, message} <-
+           LagrangeHost.Edge.namespace(
+             config.release,
+             Lagrange.Config.product_slug(),
+             registered,
+             LagrangeHost.Playbook.package_dirs()
+           ),
+         do: Mix.raise("lagrange.host.playbook writes nothing: " <> message)
+
     services = Path.join(Lagrange.Product.framework_root(), "services.env")
 
     pins =

@@ -37,7 +37,10 @@ defmodule LagrangeAdminKit.Platform.CheatSheetsTest do
       fix = "run `mix cheat_sheets` in packages/#{package}"
 
       declared =
-        for module <- Application.spec(app(dir), :modules) || [], extension?(module), do: module
+        for module <- Application.spec(app(dir), :modules) || [],
+            extension?(module),
+            String.starts_with?(to_string(module.module_info(:compile)[:source]), dir <> "/lib/"),
+            do: module
 
       assert Enum.sort(declared) == Enum.sort(listed),
              "#{package}: its `cheat_sheets` alias lists #{inspect(listed)}, it declares #{inspect(declared)}"

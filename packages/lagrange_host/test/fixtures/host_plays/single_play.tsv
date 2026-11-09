@@ -1,0 +1,496 @@
+pre	base	The inventory variables still under their axonn names, read until 2026-12-31
+pre	base	Each old name sets its new one
+pre	base	The old names are named once
+pre	platform	The ledger on this host
+pre	platform	What the ledger holds
+pre	platform	A guest asking for the sandbox databases stops the converge before any change
+pre	platform	A tenant the ledger does not fit stops the converge before any change
+pre	platform	A tenant's domains from its ledger row
+pre	platform	The subordinate id lines on this host
+pre	platform	A ledger the declaration would move stops the converge before any change
+pre	platform	The products this host was converged for
+pre	platform	The products this host carries that the inventory does not list
+pre	platform	A product the inventory neither lists nor removes stops the converge before any change
+pre		The host's memory, which the budgets size against
+pre		The host's memory as the budget input
+pre	databases	The memory floors fit in half of MemTotal
+pre	databases	The platform cluster's connections fit its memory ceiling
+pre	databases	The tenants cluster's connections fit its memory ceiling
+pre	databases	The registered extensions' database preflight
+pre	databases	The PostgreSQL major version the clusters run
+pre	databases	Keep the detected version unless one was given with -e
+pre	platform	Take the lock, which expires by itself when a run dies holding it
+pre	platform	Who holds the lock
+pre	platform	A converge another product holds stops this one before any change
+roles	accounts	Read the account before changing it
+roles	accounts	The group
+roles	accounts	The account is a system account with no login
+roles	accounts	The home directory
+roles	accounts	The account's password hash
+roles	accounts	Lock a password hash
+roles	accounts	No authorized_keys file
+roles	accounts	The account's groups
+roles	accounts	Remove the account from groups it must not hold
+roles	accounts	Read-back, no login shell and no password
+roles	accounts	Read-back, the shell is nologin
+roles	accounts	Read the account before changing it
+roles	accounts	The group
+roles	accounts	The account is a system account with no login
+roles	accounts	The home directory
+roles	accounts	The account's password hash
+roles	accounts	Lock a password hash
+roles	accounts	No authorized_keys file
+roles	accounts	The account's groups
+roles	accounts	Remove the account from groups it must not hold
+roles	accounts	Read-back, no login shell and no password
+roles	accounts	Read-back, the shell is nologin
+roles	accounts	The product's config directory
+roles	accounts	The account names the host scripts read
+roles	accounts	The cutover account runs the product's unit operations and nothing else
+roles	accounts	The escrow, decrypted with the age key in SOPS_AGE_KEY_FILE
+roles	accounts	The secrets the escrow holds
+roles	accounts	Refuse to generate a secret that encrypts or keys stored data
+roles	accounts	The secrets directory
+roles	accounts	Each escrowed secret file written from the escrow
+roles	accounts	The operator's environment secrets, seeded where the release environment does not exist yet
+roles	accounts	Secrets the escrow lacks are generated, with new database role passwords
+roles	accounts	The secrets directory
+roles	accounts	A generated secret whose file was renamed takes the value of its former file
+roles	accounts	The secrets that cannot be replaced, on the host
+roles	accounts	The release environment, which a converge writes only after those secrets
+roles	accounts	A host that has converged refuses to replace a secret its data or logins depend on
+roles	accounts	Each generated secret exists, written once and never regenerated
+roles	accounts	The secret files, read once
+roles	accounts	Read-back, every secret is present, non-empty and mode 0600
+roles	accounts	The sudo group's members
+roles	accounts	Sudo members keep the full process view
+roles	accounts	The group that keeps process visibility
+roles	accounts	The fstab line for /proc
+roles	accounts	An existing /proc line without hidepid is resolved by hand
+roles	accounts	The /proc mount carries hidepid=invisible
+roles	accounts	How /proc is mounted now
+roles	accounts	Remount /proc with hidepid
+roles	accounts	The platform's main PID
+roles	accounts	The main PID as a string
+roles	accounts	An unrelated account tries to read the platform's command line
+roles	accounts	Read-back, the cookie in the command line is unreadable to other accounts
+roles	base	Base packages are installed
+roles	base	The confinement tools are executables on PATH
+roles	base	Read-back, every confinement tool resolved
+roles	base	The tun device pasta needs
+roles	base	Read-back, /dev/net/tun is a character device
+roles	base	Install unattended-upgrades
+roles	base	Security updates install themselves, restarts do not
+roles	base	Set needrestart to list and restart nothing
+roles	base	Enable unattended-upgrades
+roles	base	The journal is persistent and capped
+roles	base	The journal directory
+roles	base	Flush pending handlers before the read-back
+roles	base	Read-back, the journal is on disk
+roles	base	Read-back, /var/log/journal exists
+roles	base	What each desktop daemon is now, read once
+roles	base	Desktop daemons a headless host does not run
+roles	base	A daemon that failed before or at its mask no longer shows as failed
+roles	base	Read-back, each is masked and none is failed
+roles	toolchain	What mise, its source and the toolchain hold now, read once
+roles	toolchain	The mise package and the toolchain directories as they are now
+roles	toolchain	Keyring directory
+roles	toolchain	The mise signing key
+roles	toolchain	The mise apt source
+roles	toolchain	The apt index serves the current mise
+roles	toolchain	The mise versions the repository serves
+roles	toolchain	The version to install, the pin or else the repository's current one
+roles	toolchain	A pin the repository no longer serves only warns
+roles	toolchain	Install mise
+roles	toolchain	Hold mise at the installed version
+roles	toolchain	Read the installed mise version, and whether it is at least the pin
+roles	toolchain	Read-back, mise is not older than the pin
+roles	toolchain	The toolchain pins come from the repository's mise.toml
+roles	toolchain	Config directory
+roles	toolchain	The toolchain config mise reads
+roles	toolchain	Toolchain data directories belong to the toolchain owner
+roles	toolchain	The pinned toolchain is installed
+roles	toolchain	Directories under the toolchain holding a file not owned by the toolchain owner, read once
+roles	toolchain	Ownership returns to the toolchain owner
+roles	toolchain	The OTP release the installed erl reports
+roles	toolchain	Read-back, erl is the pinned OTP release
+roles	toolchain	The helper that runs a command as an account under the pinned toolchain
+roles	toolchain	The helper's old name, for one pin
+roles	toolchain	Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
+roles	toolchain	The wrapper that runs a command under the pinned toolchain
+roles	access	Hardening waits for the verified replacement login
+roles	access	The hardening drop-in
+roles	access	Remove the cloud-init sshd drop-in, which wins over ours by sort order
+roles	access	Keep cloud-init from re-enabling password logins
+roles	access	Apply the sshd change before reading it back
+roles	access	What sshd reports
+roles	access	Read-back, sshd -T reports each hardened value
+roles	firewall	Install nftables
+roles	firewall	The ruleset in the repository
+roles	firewall	Which services are enabled
+roles	firewall	Disable ufw, which competes for the input hook
+roles	firewall	Enable nftables at boot
+roles	firewall	Purge ufw, whose stale rules enabling it would restore
+roles	firewall	Whether the loaded ruleset is ours
+roles	firewall	Arm a flush that fires unless SSH answers
+roles	firewall	Load the ruleset
+roles	firewall	SSH answers after the load
+roles	firewall	Cancel the dead man switch
+roles	firewall	What is loaded now
+roles	firewall	Read-back, the loaded ruleset is ours
+roles	confinement	The serving account
+roles	confinement	The serving account's uid
+roles	confinement	What the sysctl drop-ins hold now, read once
+roles	confinement	The sysctl drop-ins
+roles	confinement	What the slice units hold now, read once
+roles	confinement	The product slices
+roles	confinement	Apply the sysctl and unit changes before reading them back
+roles	confinement	Whether each slice is enabled and running, read once
+roles	confinement	Enable and start the slices
+roles	confinement	Each sysctl value in the running kernel, and the sandbox slice's controllers, read once
+roles	confinement	Read-back, the kernel holds each value
+roles	confinement	Read-back, the sandbox slice has the memory controller
+roles	confinement	What the AppArmor profiles hold now, read once
+roles	confinement	The AppArmor profiles
+roles	confinement	The profile files that attach /usr/bin/unshare
+roles	confinement	Read-back, one profile file attaches /usr/bin/unshare
+roles	confinement	Enable apparmor.service so it loads the profiles at boot
+roles	confinement	A profile file not loaded in the kernel is loaded, then the kernel's profiles read once
+roles	confinement	Read-back, both profiles are loaded in the kernel
+roles	confinement	Create a user namespace with bwrap as the serving account
+roles	confinement	Read-back, bwrap creates a user namespace as the serve account
+roles	confinement	The netns-first launch composes as the serving account
+roles	confinement	Read-back, unshare then bwrap composes as the serve account
+roles	confinement	The host-wide userns restriction
+roles	confinement	Read-back, the host-wide restriction is intact
+roles	confinement	The subordinate id range for the serving account
+roles	confinement	The serving account lingers, so its user manager and /run/user exist without a login
+roles	confinement	The user manager runs
+roles	confinement	The runtime directory the unit's XDG_RUNTIME_DIR names
+roles	confinement	Read-back, /run/user/uid is present
+roles	confinement	Dropping to a second uid inside the serving account's own user namespace
+roles	confinement	Read-back, setpriv --reuid=1000 inside the namespace reports 1000
+roles	confinement	Compose bwrap inside the user namespace
+roles	confinement	Read-back, bwrap composes inside the user namespace
+roles	confinement	A user scope with a memory limit
+roles	confinement	Read-back, the scope reports the limit from inside itself
+roles	confinement	The subordinate id range for each tenant
+roles	confinement	Each tenant's drop-in directories
+roles	confinement	Each tenant's OOM bias, the same for every tenant
+roles	confinement	What the sandbox slice uses now
+roles	confinement	Refuse a soft limit below what the sandboxes use
+roles	confinement	What the sysctl drop-ins hold now, read once
+roles	confinement	The sysctl drop-ins
+roles	confinement	What the memory drop-ins hold now, read once
+roles	confinement	Drop-in directories, written whether or not the units exist yet
+roles	confinement	Directory for the user-level sandbox slice
+roles	confinement	OOM bias and restart policy drop-ins
+roles	confinement	The platform floor, shared by both release slots
+roles	confinement	Which swap is active
+roles	confinement	Allocate the swap file
+roles	confinement	Restrict the swap file
+roles	confinement	Format the swap file
+roles	confinement	Turn swap on
+roles	confinement	Swap survives a reboot
+roles	confinement	Compressed swap in memory, ahead of the swap file
+roles	confinement	Drop-in directories of the machine's units
+roles	confinement	OOM bias drop-ins of the machine's units
+roles	confinement	Each cluster bounded inside its own cgroup
+roles	confinement	The slice that carries the sum of the floors
+roles	confinement	Enable systemd-oomd for memory pressure
+roles	confinement	Runtime directory of the serve account's user manager
+roles	confinement	A scratch directory for the sandbox slice under check
+roles	confinement	The sandbox slice rendered for the check
+roles	confinement	Refuse a sandbox slice the user manager cannot load for {{ lagrange_slice_account }}
+roles	confinement	Remove the scratch directory
+roles	confinement	The cap on all sandboxes together, a unit of a user manager
+roles	confinement	Apply the unit changes before the probe
+roles	confinement	The registered extensions' confinement parts
+roles	storage	The pipeline accounts
+roles	storage	Read-back, the pipeline accounts exist
+roles	storage	The state directory, which another product's account cannot read
+roles	storage	Release directories
+roles	storage	Where the serving link points
+roles	storage	Whether the link already goes through the deployed directory
+roles	storage	The release the host serves now
+roles	storage	The deployed directory's current link
+roles	storage	Copy the serving release under the deploy account
+roles	storage	The serving link goes through the deployed directory
+roles	databases	The PGDG signing key
+roles	databases	The PGDG apt source
+roles	databases	Refresh the package index after the source changed
+roles	databases	PostgreSQL and its client
+roles	databases	The cluster the package creates on its own
+roles	databases	Drop the default cluster, only the named ones are used
+roles	databases	The vector extension package
+roles	databases	Hold the database packages at the pinned versions
+roles	databases	Read the installed database package versions
+roles	databases	Read-back, each database package is at the pinned version
+roles	databases	The cluster exists
+roles	databases	Sized against this host's MemTotal
+roles	databases	Restart the cluster on a changed configuration
+roles	databases	The cluster's state and port
+roles	databases	Start the cluster
+roles	databases	Read-back, the cluster listens on the specified port
+roles	databases	The registered extensions' database parts
+roles	databases	Each role that must be absent from each production cluster
+roles	objects	The Garage binary at the pinned version and digest
+roles	objects	Read the Garage version
+roles	objects	Read-back, Garage is at the pinned version
+roles	objects	The secrets Garage and the platform share
+roles	objects	The secrets as values
+roles	objects	The garage service account
+roles	objects	Garage directories
+roles	objects	The configuration, loopback only
+roles	objects	The unit
+roles	objects	Apply the unit before starting it
+roles	objects	Garage is enabled and running
+roles	objects	Whether this host has been given its bucket and key before
+roles	objects	Garage answers on its RPC port, polled on the host with backoff
+roles	objects	Assign this node a layout role
+roles	objects	Whether the key exists
+roles	objects	Import the key the platform presents
+roles	objects	Whether the bucket exists
+roles	objects	Create the bucket
+roles	objects	What the key holds on the bucket
+roles	objects	Grant read and write and not ownership
+roles	objects	The origin the browser uploads from
+roles	objects	The rules this host must hold
+roles	objects	The CORS rule
+roles	objects	The digest of both rules
+roles	objects	The digest the last application stamped
+roles	objects	The rules differ from what was stamped
+roles	objects	Let the key administer the bucket while the rules are written
+roles	objects	Write each rule and read it back
+roles	objects	Stamp the rules as applied
+roles	objects	The S3 API answers on loopback
+roles	objects	Read-back, the S3 API answers
+roles	objects	Stamp the host as provisioned
+roles	backups	The passphrase files on the host
+roles	backups	The files that carry those passphrases
+roles	backups	A restore refuses to generate a passphrase its backups need
+roles	backups	A host that holds backups refuses to generate a new passphrase
+roles	backups	Each backup secret exists, written once and never regenerated
+roles	backups	The backup secret files and values, read once
+roles	backups	The backup secrets as facts
+roles	backups	Read-back, every backup secret is present, non-empty, mode 0600 and owned by root
+roles	backups	The backup secrets as values
+roles	backups	Whether the local Garage has been provisioned
+roles	backups	Whether the backup key exists
+roles	backups	Import the backup key
+roles	backups	Whether the backup bucket exists
+roles	backups	Create the backup bucket
+roles	backups	What the backup key holds on each bucket
+roles	backups	Whether the grants differ from read and write on the backups and read on each product's assets
+roles	backups	Grant exactly read and write on the backups and read on each product's assets
+roles	backups	What the platform's objects key holds on the backup bucket
+roles	backups	Read-back, the platform's key has no grant on the backup bucket
+roles	backups	The pgBackRest package and the loopback TLS front its S3 client needs
+roles	backups	The spool and log directories
+roles	backups	A self-signed certificate for the loopback listener
+roles	backups	The certificate is private to root
+roles	backups	The listener configuration
+roles	backups	The listener unit
+roles	backups	Apply the unit before starting it
+roles	backups	The listener is enabled and running
+roles	backups	The configuration directory
+roles	backups	The configuration, readable by postgres only
+roles	backups	Each stanza exists, created where it does not
+roles	backups	Archiving and the repository answer for each stanza
+roles	backups	Read-back, pgbackrest check passes for every stanza
+roles	backups	The rclone package
+roles	backups	The crypt passwords obscured for rclone, keeping the written form while it still reveals the secret
+roles	backups	The rclone environment, readable by root only
+roles	backups	What the sync and prune scripts hold now, read once
+roles	backups	The sync and prune scripts
+roles	backups	The restic package
+roles	backups	The restic environment, readable by root only
+roles	backups	What the snapshot and prune scripts hold now, read once
+roles	backups	The snapshot and prune scripts
+roles	backups	Whether the restic repository exists
+roles	backups	Initialise the restic repository
+roles	backups	What the backup scripts and units hold now, read once
+roles	backups	The backup slice
+roles	backups	The state directory for the checks
+roles	backups	The signal and check scripts
+roles	backups	The signal unit
+roles	backups	One service and timer per backup unit
+roles	backups	Apply the units before enabling them
+roles	backups	Whether each timer is enabled and running, read once
+roles	backups	The timers are enabled and running
+roles	backups	One unit per product, which release.sh starts before setup
+roles	backups	With backups off, a deploy finds no unit to start
+roles	platform	The serving account's uid
+roles	platform	Read-back, the serving account exists
+roles	platform	The uid as a fact
+roles	platform	The current release environment file
+roles	platform	The values already in it
+roles	platform	The generated secrets and the provisioner password
+roles	platform	The secrets as values
+roles	platform	Which optional components this host has
+roles	platform	The link to the serving release
+roles	platform	The serving release's name
+roles	platform	The names a converge would change in it
+roles	platform	Those names, and what decides each
+roles	platform	The release environment
+roles	platform	The template renders with every secret and existing value empty, so its error can quote none
+roles	platform	A rename conflict stops a check too
+roles	platform	Why the release environment was not written
+roles	platform	The replaced file, kept for a rollback
+roles	platform	A file that holds no overlap and did not change needs no copy
+roles	platform	Operator-supplied secrets still missing
+roles	platform	Names declared in the file, and names bash sources from it
+roles	platform	Read-back, the file parses the same for systemd and for bash
+roles	platform	The lines the product's manifest requires in the file
+roles	platform	Read-back, the file sets each of them
+roles	platform	The platform names the file declares
+roles	platform	Read-back, the file holds what the name table requires and no platform name it omits
+roles	platform	The installed release
+roles	platform	Boot the installed release against the file
+roles	platform	Read-back, the file boots the installed release
+roles	platform	The application role, without the privileges to create anything
+roles	platform	The migrator role, which owns the schema and runs the release setup
+roles	platform	The system role, which the named system paths read across tenants through
+roles	platform	Does the role carry the statement timeout
+roles	platform	Set the statement timeout on the role
+roles	platform	The platform database
+roles	platform	Does the database's CONNECT list differ from the product's own roles
+roles	platform	Only the product's own roles connect to its database
+roles	platform	Query statistics in the platform database
+roles	platform	Relations not owned by the migrator or not granted to the app and system roles
+roles	platform	The migrator owns every object, and the app and system roles hold DML only
+roles	platform	The migrator's credential, which only the release setup units read
+roles	platform	No migrator credential while the migrator is off
+roles	platform	Listeners on this product's epmd port
+roles	platform	This product's epmd stops if it is not bound to loopback, and no other product's does
+roles	platform	Listeners on this product's epmd port after
+roles	platform	Read-back, no epmd off loopback
+roles	platform	What the platform units hold now, read once
+roles	platform	Release setup and platform units
+roles	platform	Each slot's ports
+roles	platform	The readiness poll
+roles	platform	The readiness unit
+roles	platform	Apply the units before grading them
+roles	platform	The installed release
+roles	platform	Ask the release which capabilities it has inside its own unit
+roles	platform	Read-back, each capability is available to the release in its own unit
+roles	platform	Whether the port mapper and the platform units are enabled and running, read once
+roles	platform	The slots' port mapper, running and enabled at boot
+roles	platform	Enabled at boot, not started
+roles	platform	Read-back, a release is installed
+roles	platform	The stale epmd name sweeper
+roles	platform	This product's epmd forgets each name whose node is gone
+roles	platform	A stale name this converge kept
+roles	platform	What the hardening drop-ins hold now, read once
+roles	platform	Drop-in directories
+roles	platform	Hardening drop-ins for the edge, the pooler and the databases
+roles	platform	Apply the drop-ins
+roles	platform	The status reader
+roles	platform	The status reader's old name, for one pin
+roles	platform	The descriptor headroom reader
+roles	platform	The sandbox launch record
+roles	platform	No other web server on the box
+roles	platform	The Caddy signing key
+roles	platform	The Caddy apt repository
+roles	platform	Refresh the package index after the source changed
+roles	platform	Caddy
+roles	platform	Hold Caddy at the pinned version
+roles	platform	Read the installed Caddy version
+roles	platform	Read-back, Caddy is at the pinned version
+roles	platform	Stay stopped until the platform is ready, unless a guest's site is served too
+roles	platform	Each runtime-routes writer reaches the admin socket through the caddy group
+roles	platform	The tenants' site directory
+roles	platform	Caddy accepts each site file behind the machine's global options before any lands
+roles	platform	Each site file, rendered from its row
+roles	platform	The Caddyfile, byte for byte from the repository, importing each site file, the catch-all last
+roles	platform	What varies per host
+roles	platform	Caddy drop-in directory
+roles	platform	Order Caddy after readiness and give it its admin socket directory
+roles	platform	Apply the drop-in before validating
+roles	platform	The Caddyfile validates against this host's environment
+roles	platform	Read-back, caddy validate passes
+roles	platform	Whether Caddy and the readiness unit are running
+roles	platform	Caddy must not serve a config this role did not write
+roles	platform	Whether a slot answers the edge's health check
+roles	platform	Caddy loads a changed configuration once a slot can pass its health check, or at once with guests
+roles	platform	A changed configuration waits for the first slot deploy
+roles	platform	Runtime configuration is not persisted
+roles	platform	Listeners on Caddy's default TCP admin port
+roles	platform	Read-back, nothing listens on :2019
+roles	platform	The caddy group's members
+roles	platform	Read-back, the caddy group grants the admin socket to the runtime-routes writers and nothing else
+roles	platform	The admin socket and its directory
+roles	platform	Read-back, neither is reachable by others
+roles	platform	Caddy starts at boot
+roles	platform	Whether the platform is ready now
+roles	platform	Caddy runs again once the platform is ready, or at once with guests
+roles	escrow	The creation rule names the escrow's recipients
+roles	escrow	Read-back, the repository carries the creation rule
+roles	escrow	The secret files on the host
+roles	escrow	Each secret file
+roles	escrow	The release environment
+roles	escrow	The secrets on the host, files by name and environment variables as ENV.NAME
+roles	escrow	The plaintext document, in memory only
+roles	escrow	Encrypt to the recipients in .sops.yaml, which needs no private key
+roles	escrow	Read-back, every value under secrets is ciphertext
+roles	escrow	The directory the escrow is written into
+roles	escrow	Write the escrow
+roles	escrow	Read-back, no secret value appears in the file
+roles	drift	The escrow in the tree
+roles	escrow	The secret files on the host
+roles	escrow	Each secret file
+roles	escrow	The release environment
+roles	escrow	The secrets on the host, files by name and environment variables as ENV.NAME
+roles	drift	The names whose digest differs, or that only one side holds
+roles	drift	The escrow is stale
+roles	drift	Stale names reported, the run continues
+roles	drift	The summary directory, readable by the platform
+roles	drift	The summarizer
+roles	drift	What the drift units hold and whether the timers run, read once
+roles	drift	The old drift timer, stopped and disabled
+roles	drift	The old drift units removed
+roles	drift	The drift service and timer
+roles	drift	Apply the units before enabling the timer
+roles	drift	The timer runs on schedule
+roles	drift	The installer for the pinned playbook runner
+roles	drift	Read the installed playbook runner version
+roles	drift	The playbook runner at the version tools.pin names
+roles	drift	The collection directory
+roles	drift	The collection list the runner installs from
+roles	drift	The collections the playbook needs
+roles	drift	Read the runner after install
+roles	drift	Read-back, the host can run the playbook it is graded by
+roles	alerting	The alert user, read-only on the journal
+roles	alerting	What the alert script, environment and units hold now, read once
+roles	alerting	The alert script
+roles	alerting	The secrets the alerts use, read once
+roles	alerting	A secret under its old file name is not read
+roles	alerting	The secrets as values
+roles	alerting	A secret that is not there yet only warns
+roles	alerting	The alerting environment
+roles	alerting	The check and heartbeat units
+roles	alerting	The accounts that run each product's deploy
+roles	alerting	The deploy marker directory, one per product
+roles	alerting	Create the deploy marker directory now
+roles	alerting	The ping drop-in directory for each scheduled unit
+roles	alerting	The ping drop-in for each scheduled unit
+roles	alerting	Apply the units before enabling the timers
+roles	alerting	Whether each timer is enabled and running, read once
+roles	alerting	The timers run on schedule
+roles	alerting	The escrow, opened on the control node
+roles	alerting	The escrow holds the Healthchecks.io key
+roles	alerting	The Healthchecks.io checks, one upsert per signal
+roles	alerting	The environment file mode, after a write
+roles	alerting	Read-back, the environment file is not world readable
+roles	alerting	Read-back, a dry check exits clean
+roles	alerting	Read-back, both timers are active
+post	platform	The products this host was converged for
+post	platform	The products this host carries that the inventory does not list
+post	platform	The products the inventory retires
+post	platform	Each removed product's units stop and stay disabled
+post	platform	What each removed product keeps
+post	platform	The marker directory
+post	platform	The host has been converged
+post	platform	The host-wide marker directory
+post	platform	The host has been converged, whichever products it serves
+post	platform	The ledger names the host, the contract and each tenant's allocated row

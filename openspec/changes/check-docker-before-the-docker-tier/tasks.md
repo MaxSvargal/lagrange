@@ -1,0 +1,9 @@
+## 1. Health check
+
+- [ ] 1.1 After `keep-lanes-from-filling-the-disk` 2.1 lands the `environment` outcome, write `testing/FR-1076/S1` to `S3` first in `packages/gatehouse/test/gatehouse/docker_health_test.exs` with a `docker` script on the PATH that answers per argument; S1 is red while the Docker lane starts. Then add the check by design D1 and D2 and call it from `Ops.Lanes.due_tiers/0`. Verify S1 to S3. Fault-injection plan: probe with `docker info` alone; S1 fails, since that `info` answers 0. Oracle: a check that ends the whole run before the unit lane passes the exit and line assertions and fails S1's "runs the unit lane".
+- [ ] 1.2 Write `testing/FR-1076/S4` first in the same file; red while `testing/FR-1059` confirms docker only by `docker info`. Then add the confirmation by design D3. Verify S4 and `environment_test.exs`. Fault-injection plan: confirm on the signature alone with no probe; `testing/FR-1059`'s "a signature the probe does not confirm stays failed" scenario fails. Oracle: a confirmation that runs the probe for every `Read-only file system` without a Docker signature turns a host read-only failure into kind `docker`, so S4's companion assertion uses a host-only output and expects kind `read-only`.
+- [ ] 1.3 (attended, `{person: machine}`) On a machine with Docker Desktop running, run the gate with a due Docker lane and record the check's wall as `MEASURED` in the design. Verify it is under 1 s. {no-behavior: a recorded run on a real machine; the logic is graded by 1.1}
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-docker-before-the-docker-tier --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

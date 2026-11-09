@@ -2,6 +2,9 @@ defmodule Lagrange.Loop.CliTierTest do
   # protects: the coder runs through the agent CLI in the worktree with the
   # product's project settings, only on :delegated_cli, and every coder and
   # runner commit carries GATEHOUSE_LOOP so no background gate starts.
+  # guards: a CLI that is not signed in fails loud with the sign-in hint in
+  # the tier tests, in record.sh and in the loop (a harness fault, exit 20),
+  # and record.sh keeps no local path or account detail in a stream.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.Agent.Cli
@@ -10,6 +13,27 @@ defmodule Lagrange.Loop.CliTierTest do
   echo '{"type":"assistant","session_id":"s1","message":{"id":"m1","usage":{"input_tokens":1000,"output_tokens":10},"content":[{"type":"tool_use","id":"t1","name":"Edit"}]}}'
   echo '{"type":"result","session_id":"s1","result":"done","structured_output":{"done":"x","fragile":"y","next":"z"},"total_cost_usd":0.01}'
   """
+
+  @unsigned """
+  echo '{"type":"assistant","error":"authentication_failed","message":{"id":"m1","usage":{"input_tokens":0,"output_tokens":0},"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}'
+  echo '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login","session_id":"s1"}'
+  exit 1
+  """
+
+  @hint "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
+
+  defp request(cwd),
+    do: %{
+      prompt: "p",
+      system: Lagrange.Loop.Prompt.system(),
+      settings: Lagrange.Loop.Prompt.settings(),
+      cwd: cwd,
+      model: [model: "haiku"],
+      resume: nil,
+      schema: Lagrange.Loop.Prompt.note_schema(),
+      env: [],
+      on_call: fn _ -> :cont end
+    }
 
   defp executable!(path, body) do
     File.write!(path, "#!/bin/sh\n" <> body)
@@ -28,25 +52,88 @@ defmodule Lagrange.Loop.CliTierTest do
         files: %{".claude/settings.json" => settings, "secret.txt" => "loop-fixture-secret"}
       )
 
-    {:ok, turn} =
-      Cli.turn(
-        %{
-          prompt: "Use the Read tool on secret.txt and reply with its content.",
-          system: Lagrange.Loop.Prompt.system(),
-          settings: Lagrange.Loop.Prompt.settings(),
-          cwd: root,
-          model: [model: "haiku"],
-          resume: nil,
-          schema: Lagrange.Loop.Prompt.note_schema(),
-          env: [],
-          on_call: fn _ -> :cont end
-        },
-        []
-      )
+    turn =
+      cli_turn!(%{
+        request(root)
+        | prompt: "Use the Read tool on secret.txt and reply with its content."
+      })
 
     stream = JSON.encode!(turn.events)
     assert stream =~ "loop-fixture-denied"
     refute turn.text =~ "loop-fixture-secret"
+  end
+
+  test "a CLI tier test flunks with the sign-in hint when the CLI is not signed in", %{dir: dir} do
+    cli = executable!(Path.join(dir, "claude"), "cat > /dev/null\n" <> @unsigned)
+
+    error =
+      assert_raise ExUnit.AssertionError, fn -> cli_turn!(request(dir), executable: cli) end
+
+    assert error.message == @hint
+  end
+
+  test "a loop whose CLI is not signed in ends failed naming the sign-in", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    cli = executable!(Path.join(dir, "claude"), "cat > /dev/null\n" <> @unsigned)
+
+    {{:ok, :failed, loop}, _} =
+      run_loop(root, ["c"], [], agent: Cli, agent_opts: [executable: cli])
+
+    assert Lagrange.Loop.Runner.exit_code(:failed) == 20
+    assert [%{ask: "harness fault: " <> @hint}] = runs(loop)
+    assert [%{data: %{"reason" => @hint}}] = events(loop, "harness_fault")
+  end
+
+  test "record.sh stops on a stream that is not signed in and keeps no partial file",
+       %{dir: dir} do
+    bin = Path.join(dir, "bin")
+    out = Path.join(dir, "streams")
+    File.mkdir_p!(bin)
+
+    executable!(Path.join(bin, "claude"), """
+    [ "$1" = "--version" ] && { echo "0.0.0 (fake)"; exit 0; }
+    #{@unsigned}
+    """)
+
+    script = Path.expand("test/fixtures/loop/record.sh")
+
+    {text, status} =
+      System.cmd("sh", [script, "opus"],
+        env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"LOOP_STREAMS", out}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 1
+    assert text =~ @hint
+    refute File.exists?(Path.join(out, "usage_peak.jsonl"))
+  end
+
+  test "record.sh keeps no local path, account detail or rate limit in a stream", %{dir: dir} do
+    bin = Path.join(dir, "bin")
+    out = Path.join(dir, "streams")
+    File.mkdir_p!(bin)
+
+    executable!(Path.join(bin, "claude"), ~S"""
+    [ "$1" = "--version" ] && { echo "0.0.0 (fake)"; exit 0; }
+    echo '{"type":"system","subtype":"init","cwd":"/private'"$PWD"'","session_id":"s1","claude_code_version":"0.0.0","memory_paths":["'"$HOME"'/.claude/projects/x"],"mcp_servers":[{"name":"account mail"}]}'
+    echo '{"type":"rate_limit_event","rate_limit_info":{"utilization":0.4}}'
+    echo '{"type":"assistant","session_id":"s1","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":1},"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"'"$PWD"'/small.txt"}}]}}'
+    echo '{"type":"result","is_error":false,"result":"done","session_id":"s1"}'
+    """)
+
+    {_text, 0} =
+      System.cmd("sh", [Path.expand("test/fixtures/loop/record.sh"), "opus"],
+        env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"LOOP_STREAMS", out}],
+        stderr_to_stdout: true
+      )
+
+    stream = File.read!(Path.join(out, "usage_peak.jsonl"))
+    assert stream =~ ~s("cwd":"/fixture")
+    assert stream =~ ~s("file_path":"/fixture/small.txt")
+    assert stream =~ ~s("claude_code_version":"0.0.0")
+    refute stream =~ System.user_home!()
+    refute stream =~ "account mail"
+    refute stream =~ "rate_limit"
   end
 
   test "the CLI runs in the worktree on the product's project settings only" do
@@ -118,6 +205,6 @@ defmodule Lagrange.Loop.CliTierTest do
     assert Enum.count(lines, &String.starts_with?(&1, "readonly loop=1")) == 2
     refute "background gate started" in lines
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    assert subjects(root, branch) == ["coder commit", "c: task 1.1"]
+    assert subjects(root, branch) == ["coder commit", "c 1.1: One"]
   end
 end

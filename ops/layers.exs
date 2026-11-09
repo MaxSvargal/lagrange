@@ -27,6 +27,10 @@
       {[Gatehouse.HeavyRun],
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
          "in dev and test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/mix/tasks/host.rehearse.ex" =>
+      {[Gatehouse.HeavyRun],
+       "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>
+         "a product has Gatehouse only in dev and test, so a dependency here would diverge"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
@@ -36,9 +40,22 @@
        "an upgrader's tables of what a product's files spell; nothing calls these, and the " <>
          "kernel sits below the packages that define them"},
     "packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex" =>
-      {[Lagrange.Engine, Lagrange.Engine.Port.AgentRuns],
-       "an upgrader's table of the run-signal call a product spells and the facade it " <>
-         "moves to (`engine/FR-547`); nothing calls these, and the kernel sits below the engine"},
+      {[
+         Lagrange.Engine,
+         Lagrange.Engine.Admission,
+         Lagrange.Engine.Clock,
+         Lagrange.Engine.Flow,
+         Lagrange.Engine.Flow.Runner,
+         Lagrange.Engine.Port.AgentRuns,
+         Lagrange.Engine.Port.AgentRuns.Refused,
+         Lagrange.Engine.Run.Request.Refused,
+         Lagrange.Engine.RunWorkspace,
+         Lagrange.Engine.StageProducts,
+         Lagrange.Engine.Workers.StageWorker
+       ],
+       "an upgrader's table of the engine names a product spells and the deep interface " <>
+         "they move to (`engine/FR-547`, `engine/FR-574`); nothing calls these, and the " <>
+         "kernel sits below the engine"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
       {[
          Lagrange.Engine,
@@ -73,7 +90,8 @@
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",
-      "packages/gatehouse_openspec/"
+      "packages/gatehouse_openspec/",
+      "packages/lagrange_loop/"
     ],
     tenant_runtime: [
       "packages/lagrange_app/",
@@ -85,7 +103,8 @@
     platform: [
       "packages/lagrange_kernel/",
       "packages/lagrange_billing/",
-      "packages/lagrange_storage/"
+      "packages/lagrange_storage/",
+      "packages/lagrange_platform/"
     ],
     framework: [
       "packages/lagrange_engine/",

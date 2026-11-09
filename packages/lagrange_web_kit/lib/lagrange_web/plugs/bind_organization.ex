@@ -22,7 +22,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   The same memberships read answers `:organizations`, the header switcher's
   list, which `LagrangeWeb.Live.MembershipHook` reuses on the dead render.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
   @behaviour Plug
 
   import Plug.Conn

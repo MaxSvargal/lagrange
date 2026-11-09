@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Tasks do
   alias Gatehouse.OpenSpec.Tasks, as: Parser
 
   @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
+  @lands ~r/\b(?:after|once|when|until)\s+`([a-z0-9][a-z0-9-]*)`\s+(?:has\s+|have\s+)?(?:lands?|landed)\b/i
   @scenario ~r/`?([a-z0-9-]+\/FR-\d+(?:\/S\d+)?)`?/
 
   @doc "The path of `change`'s `tasks.md` under `root`."
@@ -31,6 +32,18 @@ defmodule Lagrange.Loop.Tasks do
   @doc "The tasks of `change` the loop starts a run for: open, numbered and waiting on no one."
   @spec open(Path.t(), String.t()) :: [map()]
   def open(root, change), do: Enum.filter(all(root, change), &runnable?/1)
+
+  @doc """
+  Splits `change`'s open tasks into those the loop runs and those it skips with
+  the reason (`coding-loop/FR-235`): an attended task, or one that waits for
+  another change to land while that change is still under `openspec/changes/`.
+  """
+  @spec pick(Path.t(), String.t()) :: {[map()], [{map(), String.t()}]}
+  def pick(root, change) do
+    tasks = open(root, change)
+    skipped = for t <- tasks, reason = skip_reason(root, t), do: {t, reason}
+    {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
+  end
 
   @doc "Whether the loop starts a run for `task`."
   @spec runnable?(map()) :: boolean()
@@ -69,6 +82,42 @@ defmodule Lagrange.Loop.Tasks do
     else
       _ -> :coupled
     end
+  end
+
+  @doc "The stream `change`'s `.openspec.yaml` names, the change itself when it names none."
+  @spec stream(Path.t(), String.t()) :: String.t()
+  def stream(root, change) do
+    path = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
+
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"stream" => name}} when is_binary(name) and name != "" <-
+           YamlElixir.read_from_string(body) do
+      name
+    else
+      _ -> change
+    end
+  end
+
+  @doc "Why the loop starts no run for open `task` under `root`, or `nil`."
+  @spec skip_reason(Path.t(), map()) :: String.t() | nil
+  def skip_reason(root, task) do
+    cond do
+      Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") ->
+        "attended: a person does this task, not the unattended loop"
+
+      change = unlanded(root, task.text) ->
+        "waits for #{change} to land, and it is not archived"
+
+      true ->
+        nil
+    end
+  end
+
+  defp unlanded(root, text) do
+    @lands
+    |> Regex.scan(text)
+    |> Enum.map(&List.last/1)
+    |> Enum.find(&File.dir?(Path.join([root, "openspec", "changes", &1])))
   end
 
   defp read(path) do

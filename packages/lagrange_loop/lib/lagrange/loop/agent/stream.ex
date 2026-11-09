@@ -64,12 +64,19 @@ defmodule Lagrange.Loop.Agent.Stream do
     result = result(events) || %{}
     sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
 
+    output =
+      case result["usage"] do
+        %{"output_tokens" => n} when is_integer(n) -> n
+        _ -> sum.(:output)
+      end
+
     %{
       calls: length(calls),
       input: sum.(:input),
       cache_creation: sum.(:cache_creation),
       cache_read: sum.(:cache_read),
-      output: sum.(:output),
+      output: output,
+      start_context: Enum.find_value(calls, & &1.context),
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
       tool_calls: calls |> Enum.map(&length(&1.tools)) |> Enum.sum(),
@@ -83,6 +90,70 @@ defmodule Lagrange.Loop.Agent.Stream do
   @doc "The `result` event of `events`, or `nil`."
   @spec result([map()]) :: map() | nil
   def result(events), do: Enum.find(events, &match?(%{"type" => "result"}, &1))
+
+  @doc "Whether `events` end in the agent CLI's error for want of a sign-in."
+  @spec not_signed_in?([map()]) :: boolean()
+  def not_signed_in?(events) do
+    case result(events) do
+      %{"is_error" => true} = result ->
+        String.contains?(result["result"] || "", "Not logged in") or
+          Enum.any?(events, &(&1["error"] == "authentication_failed"))
+
+      _ ->
+        false
+    end
+  end
+
+  @doc """
+  The usage or rate limit that refused the turn `events` end, or `nil`:
+  `%{kind:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
+  limit and `:rate_limit` for any other, `resets_at` in epoch seconds or
+  `nil`, `source` `:event` for a rejected `rate_limit_event` and `:text` for
+  a result message alone, and the refusal's words.
+  """
+  @spec limit([map()]) :: map() | nil
+  def limit(events) do
+    rejected =
+      Enum.find_value(events, fn
+        %{"type" => "rate_limit_event", "rate_limit_info" => %{"status" => "rejected"} = info} ->
+          info
+
+        _ ->
+          nil
+      end)
+
+    result = result(events)
+    text = if is_map(result) and is_binary(result["result"]), do: result["result"]
+
+    case {rejected, result} do
+      {%{} = info, _} ->
+        %{
+          kind: kind(info["rateLimitType"]),
+          resets_at: info["resetsAt"],
+          source: :event,
+          text: text || "rate limit rejected (#{info["rateLimitType"]})"
+        }
+
+      {nil, %{"is_error" => true}} when is_binary(text) ->
+        if Regex.match?(~r/(hit|reached).{0,20}limit|limit reached|usage limit/i, text),
+          do: %{kind: kind(text), resets_at: reset_in(text), source: :text, text: text}
+
+      _ ->
+        nil
+    end
+  end
+
+  defp kind(text) when is_binary(text),
+    do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)
+
+  defp kind(_), do: :rate_limit
+
+  defp reset_in(text) do
+    case Regex.run(~r/\|(\d{10})\b/, text) do
+      [_, epoch] -> String.to_integer(epoch)
+      _ -> nil
+    end
+  end
 
   @doc "The session id `events` name."
   @spec session_id([map()]) :: String.t() | nil

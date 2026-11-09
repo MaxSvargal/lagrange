@@ -1,15 +1,16 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Bytes do
   use Boundary, classify_to: Gatehouse.OpenSpec
-  @shortdoc "Reports each living spec over its byte ceiling or with no row"
+  @shortdoc "Reports each living spec over the spec cap"
   @moduledoc """
-  Reports each living `spec.md` larger than its row in the `bytes:`
-  ceiling of `openspec:`, or with no row (`verification/FR-071`), and
-  fails on a row naming no living spec (`testing/FR-303`). A report ends
-  the step `{:warned, text}` (`testing/FR-932`).
+  Reports each living `spec.md` larger than the `spec_cap:` of
+  `openspec:` (`verification/FR-071`). Without a cap it reads the per-spec
+  rows of the `bytes:` ceiling instead: a spec over its row or with none
+  is reported (`testing/FR-932`), and a row naming no living spec fails
+  (`testing/FR-303`). A report ends the step `{:warned, text}`.
 
       mix gatehouse.openspec.bytes
-      mix gatehouse.openspec.bytes --write   # lower each row to its spec's size
-      mix gatehouse.openspec.bytes --reset   # set every row to its spec's size, rounded up
+      mix gatehouse.openspec.bytes --write   # without a cap: lower each row to its spec's size
+      mix gatehouse.openspec.bytes --reset   # without a cap: set every row to its spec's size, rounded up
   """
   use Mix.Task
 
@@ -23,7 +24,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Bytes do
 
     case SpecBytes.findings(root) do
       [] ->
-        Mix.shell().info("spec bytes: every spec is within its ceiling")
+        Mix.shell().info("spec bytes: every spec is within its limit")
         :ok
 
       found ->

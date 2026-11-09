@@ -4,7 +4,7 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
 
   alias LagrangeHost.CheckReport
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.join(LagrangeHost.package_roles(), "platform")
   @filter Path.join(@role, "filter_plugins/release_env.py")
@@ -87,8 +87,7 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, status} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "--check", "play.yml"],
         cd: dir,

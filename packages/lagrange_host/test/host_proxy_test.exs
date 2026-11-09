@@ -4,7 +4,7 @@ defmodule LagrangeHost.ProxyTest do
 
   alias LagrangeHost.Proxy
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @url "socks5://us%40er:p%2Fw@proxy.test:1080"
 

@@ -1,0 +1,10 @@
+diff --git a/.githooks/pre-commit b/.githooks/pre-commit
+new file mode 100755
+--- /dev/null
++++ b/.githooks/pre-commit
+@@ -0,0 +1,5 @@
++#!/usr/bin/env sh
++# verification/FR-1101: formats what is staged, by the hook gatehouse ships.
++# Installed by `mix setup` (`core.hooksPath`). Deliberate bypass: `git commit --no-verify`.
++set -eu
++exec "$(git rev-parse --show-toplevel)/packages/gatehouse/priv/githooks/pre-commit" "$@"

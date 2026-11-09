@@ -5,7 +5,12 @@ lagrange_accounts:
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_host_guests: []
+# The allocated rows, which win; until allocation.yml is generated, the rows the owner's inventory names stand in.
+lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 lagrange_nft_conf: /etc/nftables.conf
 lagrange_nft_source: "{{ role_path }}/templates/nftables.conf.j2"
 lagrange_nft_deadman: "{{ lagrange_product }}-nft-deadman"
-lagrange_host_guest: "{{ lagrange_host_owner is defined }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+
+# What the role installs from the Ubuntu archive; the Molecule image bakes the union (testing/FR-1090).
+lagrange_firewall_packages: [nftables]

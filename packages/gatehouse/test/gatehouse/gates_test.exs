@@ -171,13 +171,30 @@ defmodule Gatehouse.GatesTest do
     lists = lists()
     fixless = %{pass("lint.new") | fix: nil}
     lists = Map.update!(lists, :precommit, &(&1 ++ [fixless]))
-    doc = "<!-- gates:start -->\n<!-- gates:end -->\n" |> Gatehouse.Table.write_region(lists)
 
-    assert {:error, problems} = Gatehouse.Table.check(lists, doc)
+    assert {:error, problems} = Gatehouse.Table.check(lists)
     assert "precommit step `lint.new` declares no fix" in problems
   end
 
-  @tag :tmp_dir
+  @tag subject: "testing/FR-939/S2"
+  test "a push gate whose static step needs another static step fails gates.check, naming both" do
+    static = [
+      pass("compile"),
+      pass("format", needs: ["compile"]),
+      pass("audit", needs: ["compile"])
+    ]
+
+    stage = pass("test", needs: ["compile", "format", "audit", "prewarm"])
+    edge = pass("prewarm", needs: ["compile", "audit"])
+    lists = %{precommit: [pass("compile")], prepush: static ++ [edge, stage]}
+    assert {:error, [problem]} = Gatehouse.Table.check(lists)
+    assert problem =~ "prepush step `prewarm` needs `audit`"
+
+    lists = %{lists | prepush: static ++ [%{edge | needs: ["compile"]}, stage]}
+    assert Gatehouse.Table.check(lists) == :ok
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.Gates/verification-fr-045-s3-mix"
   test "verification/FR-045/S3 mix fix extracts gettext and leaves the ceiling file unchanged",
        %{tmp_dir: dir} do
@@ -194,7 +211,7 @@ defmodule Gatehouse.GatesTest do
   end
 
   describe "verification/FR-911: a failed fix fails the run" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     @tag subject: "verification/FR-911/S1"
     test "verification/FR-911/S1 the other fixes still run and the failed one is named", %{
@@ -221,7 +238,7 @@ defmodule Gatehouse.GatesTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.Gates/fixes-run-in-the-gate-env"
   test "a mechanical fix runs in the environment the gate ran in", %{tmp_dir: dir} do
     env = %{gettext() | fix: {:run, ~s(printf "$MIX_ENV" > env.txt)}}
@@ -252,15 +269,23 @@ defmodule Gatehouse.GatesTest do
   end
 
   @tag subject: "Gatehouse.Gates/verification-fr-046-s1-step"
-  test "verification/FR-046/S1 a step added without regenerating the table fails, named" do
+  test "verification/FR-046/S1 an added step without a table row fails" do
+    fixless = %{pass("lint.new") | fix: {:edit, " "}}
+    added = Map.update!(lists(), :precommit, &(&1 ++ [fixless]))
+
+    assert {:error, ["precommit step `lint.new` declares no fix"]} = Gatehouse.Table.check(added)
+  end
+
+  @tag subject: "Gatehouse.Gates/verification-fr-046-s3-step"
+  test "verification/FR-046/S3 an added step is in the table with nothing to regenerate" do
     lists = lists()
-    doc = Gatehouse.Table.write_region("<!-- gates:start -->\n<!-- gates:end -->\n", lists)
-    assert Gatehouse.Table.check(lists, doc) == :ok
+    assert Gatehouse.Table.check(lists) == :ok
+    refute Gatehouse.Table.table(lists) =~ "lint.new"
 
     added = Map.update!(lists, :precommit, &(&1 ++ [pass("lint.new")]))
 
-    assert {:error, [problem]} = Gatehouse.Table.check(added, doc)
-    assert problem =~ "lint.new"
+    assert Gatehouse.Table.check(added) == :ok
+    assert Gatehouse.Table.table(added) =~ "| `lint.new` |"
   end
 
   @tag subject: "Gatehouse.Gates/result-s-fix-text"

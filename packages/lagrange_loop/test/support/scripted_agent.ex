@@ -9,8 +9,10 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   `calls:` (contexts, or `{context, tools}`; default `[1000]`), `output:`
   (tokens per call, default 100), `note:` (a map, or `:none`),
   `soft_note:` (the note when the stable-point message reached the
-  turn), `compact:` (a compaction event), `cost:` and `run:` (a function
-  of the request, run before the files are written).
+  turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
+  the request, run before the files are written) and `replay:` (recorded
+  `stream-json` events the turn reports instead of its own, each call's
+  context passed to `on_call`).
   """
 
   @behaviour Lagrange.Loop.Agent
@@ -52,7 +54,19 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
     if fun = step[:run], do: fun.(request)
 
-    for {path, content} <- Map.get(step, :write, %{}) do
+    read_only? =
+      is_binary(request[:tools]) and not String.contains?(request[:tools], ["Edit", "Write"])
+
+    denials =
+      if read_only?,
+        do:
+          for(
+            {path, _} <- Map.get(step, :write, %{}),
+            do: %{"tool_name" => "Write", "tool_input" => %{"file_path" => path}}
+          ),
+        else: []
+
+    for {path, content} <- Map.get(step, :write, %{}), not read_only? do
       file = Path.join(request.cwd, path)
       File.mkdir_p!(Path.dirname(file))
       File.write!(file, content)
@@ -61,7 +75,13 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
     for path <- Map.get(step, :delete, []), do: File.rm(Path.join(request.cwd, path))
 
     edits? = Map.get(step, :write, %{}) != %{}
-    calls = Map.get(step, :calls, [1000])
+
+    calls =
+      case step[:replay] do
+        nil -> Map.get(step, :calls, [1000])
+        recorded -> Enum.map(Lagrange.Loop.Agent.Stream.calls(recorded), & &1.context)
+      end
+
     last = length(calls) - 1
 
     {events, halted, soft} =
@@ -120,10 +140,16 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       "session_id" => session,
       "result" => "turn done",
       "structured_output" => note,
-      "total_cost_usd" => Map.get(step, :cost, 0.01)
+      "total_cost_usd" => Map.get(step, :cost, 0.01),
+      "permission_denials" => denials
     }
 
-    events = Enum.reverse(if halted, do: events, else: [result | events])
+    events =
+      cond do
+        step[:replay] -> step.replay
+        halted -> Enum.reverse(events)
+        true -> Enum.reverse([result | events])
+      end
 
     Elixir.Agent.update(script, fn state ->
       %{

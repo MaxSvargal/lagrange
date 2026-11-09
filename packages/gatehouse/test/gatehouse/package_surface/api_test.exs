@@ -8,7 +8,7 @@ defmodule Gatehouse.PackageSurface.ApiTest do
 
   alias Gatehouse.PackageSurface.Api
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(root, rel, body) do
     path = Path.join(root, rel)
@@ -162,13 +162,13 @@ defmodule Gatehouse.PackageSurface.ApiTest do
       "## Unreleased\n\n### Breaking\n\n- `pkg/*`: untagged is internal (`state-the-public-surface`).\n"
 
     write(pkg, "CHANGELOG.md", glob)
-    assert Api.problems(pkg, previous, ~D[2026-12-05]) == []
-    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-12-06])
+    assert Api.problems(pkg, previous, :api, ~D[2026-12-05]) == []
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-12-06])
 
     write(pkg, "CHANGELOG.md", String.replace(glob, "`pkg/*`", "`other/*`"))
-    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-11-05])
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-11-05])
 
     write(pkg, "CHANGELOG.md", String.replace(glob, " (`state-the-public-surface`)", ""))
-    assert [_, _, _] = Api.problems(pkg, previous, ~D[2026-11-05])
+    assert [_, _, _] = Api.problems(pkg, previous, :api, ~D[2026-11-05])
   end
 end

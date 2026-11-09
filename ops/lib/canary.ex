@@ -1,32 +1,80 @@
 defmodule Ops.Canary do
   @moduledoc """
   Builds each product of `ops/canary.exs` against a Lagrange checkout: a
-  clone under `tmp/canary/`, then `deps.get`, `compile --warnings-as-errors`,
-  `usage_rules.sync --yes` when `mix.exs` holds a `usage_rules:` config, as
-  `mix lagrange.upgrade` runs it after the pin moves, and `precommit --all`,
-  with `LAGRANGE_PATH` set, stopping at the first failing step
-  (`testing/FR-295`). A failure warns and names the product's
-  failed step; a product that cannot be fetched is skipped (`testing/FR-923`).
+  clone under `tmp/canary/`, then `deps.get` in the dev and test envs and
+  `compile --warnings-as-errors`, which stop at a failure, then `usage_rules.sync
+  --yes` when `mix.exs` holds a `usage_rules:` config, as `mix
+  lagrange.upgrade` runs it after the pin moves, `precommit --all` and
+  `test`, each run whatever the others did, all with `LAGRANGE_PATH` set
+  (`testing/FR-295`). A failure warns and names every failed step; a product
+  that cannot be fetched is skipped (`testing/FR-923`). A product declared
+  `blocking: true` fails the step instead (`testing/FR-295`).
+
+  The push gate builds only the blocking products; the rest build after the
+  push lands, started by `.githooks/pre-push`. While that hook starts no run
+  after the push, the gate builds every product as before.
   """
 
-  @steps [
-    {"deps.get", ["deps.get"]},
-    {"compile", ["compile", "--warnings-as-errors"]},
+  # A path dependency's `only: :test` children are fetched only under the
+  # test env, where `precommit` and `test` run.
+  @setup [
+    {"deps.get", ["deps.get"], nil},
+    {"deps.get", ["deps.get"], "test"},
+    {"compile", ["compile", "--warnings-as-errors"], nil}
+  ]
+  @checks [
     {"usage_rules.sync", ["usage_rules.sync", "--yes"]},
-    {"precommit", ["precommit", "--all"]}
+    {"precommit", ["precommit", "--all"]},
+    {"test", ["test"]}
   ]
   @skills_config ~r/\busage_rules:/
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
+  @after_push "mix lagrange.canary --after-push"
 
-  @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]`."
-  def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
+  @doc """
+  The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`.
+  A product the loop host mirrors, a bare `<product>.git` under `mirrors` (`LAGRANGE_CANARY_MIRRORS`),
+  is fetched from the mirror, since the host holds no credentials for the declared address.
+  """
+  def products(root, mirrors \\ System.get_env("LAGRANGE_CANARY_MIRRORS")) do
+    root
+    |> Path.join("ops/canary.exs")
+    |> Code.eval_file()
+    |> elem(0)
+    |> Map.new(fn {product, source} -> {product, mirrored(product, source, mirrors)} end)
+  end
+
+  defp mirrored(_product, source, mirrors) when mirrors in [nil, ""], do: source
+
+  defp mirrored(product, source, mirrors) do
+    mirror = Path.join(mirrors, "#{product}.git")
+    if File.dir?(mirror), do: Keyword.put(source, :git, mirror), else: source
+  end
+
+  @doc """
+  The products the push gate builds: the blocking ones when `root`'s
+  `.githooks/pre-push` starts the run after the push, else every one.
+  """
+  def in_push(root) do
+    if after_push?(root),
+      do: Map.filter(products(root), fn {_product, source} -> source[:blocking] end),
+      else: products(root)
+  end
+
+  defp after_push?(root) do
+    case File.read(Path.join(root, ".githooks/pre-push")) do
+      {:ok, hook} -> String.contains?(hook, @after_push)
+      {:error, _} -> false
+    end
+  end
 
   @doc """
   One result per product, `%{product:, status: :ok | :fail | :skipped, step:,
-  commit:, output:}`: the last step run, Lagrange's commit, and the tail of a
-  failing step's output.
+  commit:, output:, blocking:}`: the last step run or every failed one,
+  Lagrange's commit, the tail of each failed step's output, and whether a
+  failure fails the gate.
   """
   def run(products, root, dir) do
     commit = commit(root)
@@ -39,8 +87,8 @@ defmodule Ops.Canary do
 
         {status, step, output} =
           case fetch(source, checkout, root) do
-            :ok -> build(checkout, root)
-            {:error, output} -> {:skipped, "fetch", output}
+            :ok -> build(checkout, root, product)
+            {:error, output} -> {:skipped, "fetch", tail(output)}
           end
 
         %{
@@ -48,7 +96,8 @@ defmodule Ops.Canary do
           status: status,
           step: step,
           commit: commit,
-          output: tail(output)
+          output: output,
+          blocking: Keyword.get(source, :blocking, false)
         }
       end,
       timeout: :infinity
@@ -64,43 +113,60 @@ defmodule Ops.Canary do
     do: "#{status} #{product} #{step} (lagrange #{commit})"
 
   @doc """
-  The prepush report: every product's line, then the step's outcome. A failed
-  product is `{:warned, lines}`, naming each package the pushed range changed
-  with no Breaking entry in its CHANGELOG (`testing/FR-1027`); else an
-  unfetched one is `{:skipped, lines}`; `LAGRANGE_CANARY=0` skips it. It fails the gate only with `removed/2`'s
-  refusal, which runs first and under `LAGRANGE_CANARY=0` too.
+  The prepush report: every product's line, then the step's outcome. A
+  blocking product that failed or was not fetched is `{:error, lines}`, else a
+  failed product is `{:warned, lines}`, naming each package the pushed range
+  changed with no Breaking entry in its CHANGELOG (`testing/FR-1044`), else an
+  unfetched one is `{:skipped, lines}`; `LAGRANGE_CANARY=0` skips it. It fails
+  the gate only for a blocking product or with `removed/2`'s refusal, which
+  runs first and under `LAGRANGE_CANARY=0` too.
   """
   @spec report(Path.t(), String.t() | nil) ::
-          :ok | {:warned, String.t()} | {:skipped, String.t()} | {:error, String.t()}
+          :ok | {:error, String.t()} | {:warned, String.t()} | {:skipped, String.t()}
   def report(root, switch \\ System.get_env("LAGRANGE_CANARY")) do
     with :ok <- removed(root, Path.join(root, "tmp/canary")), do: build_report(root, switch)
   end
 
-  defp build_report(root, switch) do
-    if switch == "0" do
-      Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
-      {:skipped, "LAGRANGE_CANARY=0"}
-    else
-      results = run(products(root), root, Path.join(root, "tmp/canary"))
+  defp build_report(_root, "0") do
+    Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
+    {:skipped, "LAGRANGE_CANARY=0"}
+  end
 
-      for result <- results do
-        color = if result.status == :ok, do: :green, else: :yellow
-        Mix.shell().info([color, "canary: " <> line(result)])
-      end
+  defp build_report(root, _switch) do
+    case in_push(root) do
+      products when products == %{} ->
+        Mix.shell().info("canary: no blocking product, the rest run after the push")
+        :ok
 
-      outcome(results, root)
+      products ->
+        results = run(products, root, Path.join(root, "tmp/canary"))
+        print(results)
+        outcome(results, root, base(root))
     end
   end
 
-  defp outcome(results, root) do
+  defp print(results) do
+    for result <- results do
+      color = if result.status == :ok, do: :green, else: :yellow
+      Mix.shell().info([color, "canary: " <> line(result)])
+    end
+  end
+
+  defp outcome(results, root, base) do
+    blocking =
+      for %{blocking: true, status: status} = result <- results,
+          status != :ok,
+          do: headline(result)
+
     fails = for %{status: :fail} = result <- results, do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
-    missing = if fails == [], do: [], else: missing_breaking(root)
+    missing = if fails == [], do: [], else: missing_breaking(root, base)
 
     unless missing == [],
       do: Mix.shell().info([:yellow, "canary: " <> breaking_line(missing)])
 
     cond do
+      blocking != [] -> {:error, "a blocking product did not pass: " <> Enum.join(blocking, "; ")}
       fails != [] -> {:warned, Enum.join(fails ++ skips ++ breaking(missing), "; ")}
       skips != [] -> {:skipped, Enum.join(skips, "; ")}
       true -> :ok
@@ -108,8 +174,134 @@ defmodule Ops.Canary do
   end
 
   @doc """
+  The run after a push (`testing/FR-295`): waits up to `wait_ms:` (ten
+  minutes) for `origin`'s `main` to be `sha`, then, inside `hold:` (the
+  machine's heavy-run lock), builds the non-blocking products against a
+  detached worktree of `sha` under `tmp/canary/lagrange` and appends a
+  `canary` row to the catch ledger, `warned` when a product failed
+  (`testing/FR-923`). `since:` is the remote's `main` before the push, the
+  base of the Breaking report. A push that does not land builds nothing.
+  """
+  @spec after_push(Path.t(), String.t(), keyword()) ::
+          :ok | :not_landed | {:warned, String.t()} | {:skipped, String.t()}
+  def after_push(root, sha, opts \\ []) do
+    wait_ms = Keyword.get(opts, :wait_ms, 600_000)
+    every_ms = Keyword.get(opts, :every_ms, 5_000)
+    hold = Keyword.get(opts, :hold, &Gatehouse.HeavyRun.hold/2)
+    deadline = System.monotonic_time(:millisecond) + wait_ms
+    full = rev(root, sha <> "^{commit}") || sha
+
+    if landed?(root, full, deadline, every_ms) do
+      hold.("canary after the push of #{String.slice(full, 0, 9)}", fn ->
+        build_landed(root, full, opts[:since])
+      end)
+    else
+      Mix.shell().info([:yellow, "canary: #{sha} did not land, nothing run"])
+      :not_landed
+    end
+  end
+
+  defp landed?(root, sha, deadline, every_ms) do
+    cond do
+      remote_main(root) == sha ->
+        true
+
+      System.monotonic_time(:millisecond) + every_ms > deadline ->
+        false
+
+      true ->
+        Process.sleep(every_ms)
+        landed?(root, sha, deadline, every_ms)
+    end
+  end
+
+  defp remote_main(root) do
+    case System.cmd("git", ["ls-remote", "origin", "refs/heads/main"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} -> out |> String.split() |> List.first()
+      _unreachable -> nil
+    end
+  end
+
+  defp build_landed(root, sha, since) do
+    dir = Path.join(root, "tmp/canary")
+    checkout = Path.join(dir, "lagrange")
+    started = System.monotonic_time(:millisecond)
+    :ok = check_out(root, checkout, sha)
+
+    products = Map.reject(products(checkout), fn {_product, source} -> source[:blocking] end)
+    results = run(products, checkout, dir)
+    print(results)
+    outcome = outcome(results, checkout, since && rev(checkout, since <> "^{commit}"))
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    log = Path.join(dir, "#{sha}.log")
+
+    {status, message} =
+      case outcome do
+        :ok ->
+          {:ok, nil}
+
+        {status, found} ->
+          {status, if(File.exists?(log), do: "#{found}; log #{log}", else: found)}
+      end
+
+    step = %Gatehouse.Step{name: "canary", run: nil, fix: nil}
+    result = %Gatehouse.Result{step: step, status: status, seconds: seconds, message: message}
+    Gatehouse.Catches.record(checkout, "canary", [result])
+    Mix.shell().info([color(status), "canary: #{status} after the push of #{commit(checkout)}"])
+    outcome
+  end
+
+  defp check_out(root, checkout, sha) do
+    reused? =
+      File.exists?(Path.join(checkout, ".git")) and
+        git(["checkout", "--quiet", "--detach", "--force", sha], checkout) == :ok
+
+    unless reused? do
+      File.rm_rf!(checkout)
+      :ok = git(["worktree", "prune"], root)
+      :ok = git(["worktree", "add", "--quiet", "--detach", "--force", checkout, sha], root)
+    end
+
+    git(["clean", "-fdq"], checkout)
+  end
+
+  defp color(:ok), do: :green
+  defp color(_status), do: :yellow
+
+  @doc """
+  Prints the newest `canary` row of the catch ledger, the last landed
+  commit's run after the push, `warned` in yellow (`testing/FR-295`);
+  nothing when there is none.
+  """
+  @spec print_last(Path.t()) :: :ok
+  def print_last(root) do
+    with path when is_binary(path) <- Gatehouse.Catches.path(root),
+         {:ok, text} <- File.read(path),
+         [time, _gate, _step, status, _seconds, head | found] <- last_row(text) do
+      Mix.shell().info([
+        if(status == "ok", do: :green, else: :yellow),
+        "canary after the push: #{status} at #{head} (#{time})",
+        Enum.map(found, &(": " <> &1))
+      ])
+    end
+
+    :ok
+  end
+
+  defp last_row(text) do
+    text
+    |> String.split("\n", trim: true)
+    |> Enum.map(&String.split(&1, "\t"))
+    |> Enum.filter(&match?([_time, "canary" | _], &1))
+    |> List.last()
+  end
+
+  @doc """
   Refuses a pushed range that removes a package a product still names
-  (`testing/FR-1026`). The range runs from the merge base of `@{push}`, else
+  (`testing/FR-1043`). The range runs from the merge base of `@{push}`, else
   `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that
   no other package holds. Each product is fetched into `dir` and its tracked
   `mix.exs` files outside `test`, `priv` and `deps` are read as code, never
@@ -174,9 +366,9 @@ defmodule Ops.Canary do
   defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
 
   # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
-  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1027`).
-  defp missing_breaking(root) do
-    with base when is_binary(base) <- base(root),
+  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1044`).
+  defp missing_breaking(root, base) do
+    with true <- is_binary(base),
          {out, 0} <-
            System.cmd("git", ["diff", "--name-only", base, "HEAD", "--", "packages"], cd: root) do
       paths = String.split(out, "\n", trim: true)
@@ -333,13 +525,13 @@ defmodule Ops.Canary do
   end
 
   @doc """
-  The commit each product's ref resolves to, as one string for the step's
+  The commit each product the push gate builds resolves to, as one string for the step's
   ledger row; `nil` when a product's cannot be read (`testing/FR-923`).
   """
   @spec stamp(Path.t()) :: String.t() | nil
   def stamp(root) do
     resolved =
-      for {product, source} <- Enum.sort(products(root)) do
+      for {product, source} <- Enum.sort(in_push(root)) do
         {product, resolve(source, root)}
       end
 
@@ -386,18 +578,54 @@ defmodule Ops.Canary do
     end
   end
 
-  defp build(checkout, root) do
+  defp build(checkout, root, product) do
     env = [{"LAGRANGE_PATH", root} | Enum.map(@unset, &{&1, nil})]
     skills? = checkout |> Path.join("mix.exs") |> File.read!() |> String.match?(@skills_config)
-    steps = Enum.reject(@steps, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
+    checks = Enum.reject(@checks, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
 
-    Enum.reduce_while(steps, {:ok, nil, ""}, fn {step, args}, _ ->
-      case System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true) do
-        {_, 0} -> {:cont, {:ok, step, ""}}
-        {output, _} -> {:halt, {:fail, named(step, output), output}}
+    with :ok <- setup(checkout, env) do
+      failures =
+        for {step, args} <- checks,
+            {output, status} = mix(args, checkout, env),
+            status != 0,
+            do:
+              {named(step, output),
+               unmirrored(step, product, checkout, output, root) <> tail(output)}
+
+      case failures do
+        [] ->
+          {:ok, checks |> List.last() |> elem(0), ""}
+
+        _ ->
+          {:fail, Enum.map_join(failures, ", ", &elem(&1, 0)),
+           Enum.map_join(failures, "\n", fn {step, text} -> "#{step}:\n" <> text end)}
+      end
+    end
+  end
+
+  # A failing product test that reads Lagrange's tree with no row in
+  # `ops/consumer_guards.exs` is named above the tail (`testing/FR-1075`).
+  defp unmirrored("test", product, checkout, output, root) do
+    product
+    |> Ops.ConsumerGuards.unmirrored(checkout, output, Ops.ConsumerGuards.rows(root))
+    |> Enum.map_join(fn path ->
+      "unmirrored guard: #{path} reads Lagrange's tree and has no row in ops/consumer_guards.exs\n"
+    end)
+  end
+
+  defp unmirrored(_step, _product, _checkout, _output, _root), do: ""
+
+  defp setup(checkout, env) do
+    Enum.reduce_while(@setup, :ok, fn {step, args, mix_env}, :ok ->
+      case mix(args, checkout, List.keystore(env, "MIX_ENV", 0, {"MIX_ENV", mix_env})) do
+        {_, 0} -> {:cont, :ok}
+        {output, _} -> {:halt, {:fail, step, tail(output)}}
       end
     end)
   end
+
+  defp mix(args, checkout, env),
+    do: System.cmd("mix", args, cd: checkout, env: env, stderr_to_stdout: true)
 
   defp named(step, output) do
     case Regex.run(@gate_failure, output) do

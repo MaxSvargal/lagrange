@@ -2,7 +2,8 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   @root Path.expand("../../..", __DIR__)
-  @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$/m
+  @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
+  @test_warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:).*$)*?\n\s*(?:└─|\\x\{2514\}\\x\{2500\}) test\/\S+/mu
   @compile_tail 15
 
   def lower_hygiene do
@@ -26,7 +27,11 @@ defmodule Ops.Gates.Runs do
   Compiles each package in `dirs` (every covered package when empty) and fails
   on a boundary warning, naming its module; then checks coverage
   (`verification/FR-089`, `FR-090`). A package that does not compile fails the
-  step too, because its boundaries went unread (`testing/FR-924`).
+  step too, because its boundaries went unread (`testing/FR-924`). Boundary
+  checks a current build from its stored references, so a package recompiles
+  everything only when those are missing or another Boundary version wrote
+  them (`testing/FR-1054`). With `dirs` given, it also loads each package's
+  test files with warnings as errors and runs no test (`verification/FR-1173`).
   """
   def boundary_packages(dirs, root \\ @root) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
@@ -41,7 +46,7 @@ defmodule Ops.Gates.Runs do
       |> tap(&Ops.Lanes.seed_builds(root, &1))
       |> Gatehouse.Tests.Lanes.side_by_side("compile", fn project ->
         {output, status} =
-          System.cmd("mix", ["compile", "--force"],
+          System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
             cd: Path.join(root, project),
             env: env,
             stderr_to_stdout: true
@@ -50,7 +55,8 @@ defmodule Ops.Gates.Runs do
         {project, status, output}
       end)
 
-    failures = Enum.flat_map(results, &boundary_failures/1)
+    failures =
+      Enum.flat_map(results, &boundary_failures/1) ++ test_loads(dirs, results, root, env)
 
     coverage =
       case Gatehouse.BoundaryCoverage.verdict(root) do
@@ -64,6 +70,27 @@ defmodule Ops.Gates.Runs do
     end
   end
 
+  defp force(root, project) do
+    manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
+    references = Path.join(manifest, "compile.boundary_references")
+
+    if File.regular?(references) and stored_version(manifest) == boundary_version(),
+      do: [],
+      else: ["--force"]
+  end
+
+  defp stored_version(manifest) do
+    case File.read(Path.join(manifest, "compile.boundary_view_v2")) do
+      {:ok, view} -> :erlang.binary_to_term(view)[:version]
+      {:error, _} -> nil
+    end
+  end
+
+  defp boundary_version do
+    Application.load(:boundary)
+    to_string(Application.spec(:boundary, :vsn))
+  end
+
   defp boundary_failures({project, status, output}) do
     case {Regex.scan(@boundary_warning, output), status} do
       {[], 0} ->
@@ -72,9 +99,51 @@ defmodule Ops.Gates.Runs do
       {[], _failed} ->
         ["#{project}: does not compile, so its boundaries were not checked\n" <> tail(output)]
 
-      {lines, _status} ->
-        ["#{project}:\n" <> Enum.map_join(lines, "\n", &("  " <> String.trim(hd(&1))))]
+      {warnings, _status} ->
+        ["#{project}:\n" <> Enum.map_join(warnings, "\n", &warning/1)]
     end
+  end
+
+  defp test_loads([], _results, _root, _env), do: []
+
+  defp test_loads(_dirs, results, root, env) do
+    for(
+      {project, 0, _output} <- results,
+      File.dir?(Path.join([root, project, "test"])),
+      do: project
+    )
+    |> Gatehouse.Tests.Lanes.side_by_side("load tests", fn project ->
+      {output, status} =
+        System.cmd("mix", ["test", "--warnings-as-errors", "--dry-run"],
+          cd: Path.join(root, project),
+          env: env,
+          stderr_to_stdout: true
+        )
+
+      {project, status, output}
+    end)
+    |> Enum.flat_map(&load_failures/1)
+  end
+
+  defp load_failures({_project, 0, _output}), do: []
+
+  defp load_failures({project, _status, output}) do
+    case Regex.scan(@test_warning, output) do
+      [] ->
+        ["#{project}: its test files do not load\n" <> tail(output)]
+
+      warnings ->
+        ["#{project}: warnings in its test files\n" <> Enum.map_join(warnings, "\n", &warning/1)]
+    end
+  end
+
+  defp warning([text]) do
+    text
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&String.starts_with?(&1, "See https://hexdocs.pm/boundary/"))
+    |> Enum.join("\n    ")
+    |> then(&("  " <> &1))
   end
 
   defp tail(output) do
@@ -191,13 +260,55 @@ defmodule Ops.Gates.Runs do
     Code.ensure_loaded?(module) and File.read(path) == {:ok, Spark.CheatSheet.cheat_sheet(module)}
   end
 
+  @doc """
+  The `ops/test` files declaring a whole-tree closure whose key holds no pass
+  in `store` (`testing/FR-1119`).
+  """
+  def tree_guards_due(graph, store) do
+    guards =
+      for test <- graph.tests,
+          String.starts_with?(test, "ops/test/"),
+          Regex.match?(graph.settings.tree, File.read!(Path.join(graph.root, test))),
+          do: test
+
+    Gatehouse.Tests.Closure.unpassed_in(graph, store, guards)
+  end
+
+  @doc "Runs the whole-tree guards without a recorded pass in `ops`, recording what passes (`testing/FR-1119`)."
+  def tree_guards do
+    store = Gatehouse.Tests.Store.default(@root)
+    graph = Gatehouse.Tests.Affected.graph(@root, store)
+
+    case tree_guards_due(graph, store) do
+      [] ->
+        Mix.shell().info("tree_guards: every whole-tree guard recorded passing")
+
+      due ->
+        run = Gatehouse.Tests.Affected.selection(graph, store, due).run
+        env = [{"GATEHOUSE_TEST_PASSES", run} | Ops.Lanes.suite_env("ops")]
+        files = Enum.map(due, &Path.relative_to(&1, "ops"))
+
+        case System.cmd("mix", ["test" | files],
+               cd: Path.join(@root, "ops"),
+               env: env,
+               stderr_to_stdout: true
+             ) do
+          {_output, 0} -> Mix.shell().info("tree_guards: #{length(due)} files passed")
+          {output, _status} -> Mix.raise("tree_guards failed:\n" <> output)
+        end
+    end
+  end
+
   def package_tests(argv) do
     framework = Ops.PackageTests.packages(@root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
+    touched = Gatehouse.Touched.files(@root)
+
     all =
       for dir <- dirs,
-          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir)),
+          touched? = Gatehouse.Touched.under?(touched, [dir]),
+          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir), touched?),
           do: {check, dir, finding}
 
     {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)

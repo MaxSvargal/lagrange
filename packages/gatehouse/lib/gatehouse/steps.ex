@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
   for a `Gatehouse.Check`.
   """
   @moduledoc tier: :public
@@ -40,7 +40,7 @@ defmodule Gatehouse.Steps do
       name: "deps.unlock",
       checks: "no unused entry in mix.lock",
       command: "deps.unlock --check-unused",
-      run: task("deps.unlock", ["--check-unused"]),
+      run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
       fix: {:run, "mix deps.unlock --unused"}
     }
   end
@@ -101,10 +101,11 @@ defmodule Gatehouse.Steps do
   def step(:codemap) do
     %Step{
       name: "codemap",
-      checks: "the codemap's table matches the packages and contexts (`testing/FR-301`)",
+      checks:
+        "the codemap's tables generate from the packages and contexts into `_build/docs/` (`testing/FR-301`)",
       command: "gatehouse.codemap",
       run: task("gatehouse.codemap"),
-      fix: {:run, "mix gatehouse.codemap --write"}
+      fix: {:edit, "the `mix.exs` or `@moduledoc` the error above names"}
     }
   end
 
@@ -136,13 +137,13 @@ defmodule Gatehouse.Steps do
   def step(:"deps.audit") do
     %Step{
       name: "deps.audit",
-      checks: "no retired package or advisory in mix.lock outside deps.accepted",
+      checks: "no retired package or advisory in a tracked mix.lock outside deps.accepted",
       command: "gatehouse.deps_audit",
       run: task("gatehouse.deps_audit"),
       guards: :security,
       fix:
         {:edit,
-         "bump the package above in range (`mix deps.update <package>`), or accept its advisory in deps.accepted with a reason"}
+         "run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason"}
     }
   end
 
@@ -205,12 +206,12 @@ defmodule Gatehouse.Steps do
     %Step{
       name: "sobelow",
       checks: "security findings at medium confidence or above",
-      command: "mix sobelow --skip --exit medium, in each project",
+      command: "mix sobelow --format json, in each project, against its .sobelow-skips.tsv",
       run: fn argv -> Gatehouse.Sobelow.run(argv) end,
       guards: :security,
       fix:
         {:edit,
-         "the finding above; a reviewed false positive gets its fingerprint in its project's .sobelow-skips"}
+         "the finding above; a reviewed false positive gets a row with a reason in its project's .sobelow-skips.tsv"}
     }
   end
 
@@ -233,6 +234,20 @@ defmodule Gatehouse.Steps do
         fix:
           {:edit,
            "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
+    }
+  end
+
+  def step(:doc_links) do
+    %Step{
+      name: "doc_links",
+      checks:
+        "every relative link and anchor in the agent docs resolves (`verification/FR-1081`)",
+      command: "gatehouse.step doc_links",
+      scope: "doc_links",
+      check: Gatehouse.DocLinks,
+      run: fn argv -> Gatehouse.DocLinks.run(Gatehouse.Config.root(), argv) end,
+      after: [],
+      fix: {:edit, "each file:line above: retarget the link, or drop the sentence"}
     }
   end
 
@@ -325,6 +340,14 @@ defmodule Gatehouse.Steps do
     else
       _ -> inspect(check)
     end
+  end
+
+  defp subprocess(name, args) do
+    {output, status} =
+      System.cmd("mix", [name | args], cd: Gatehouse.Config.root(), stderr_to_stdout: true)
+
+    Mix.shell().info(String.trim_trailing(output))
+    if status != 0, do: Mix.raise("mix #{name} exited #{status}")
   end
 
   defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end

@@ -9,6 +9,7 @@ migrations =
 LagrangeTestKit.start_platform(
   product: Lagrange.Platform.Test.FixtureProduct,
   migrations: migrations,
+  objects: {:lagrange_storage, Lagrange.Storage.Objects},
   oban: [queues: [commands: 1]],
   tiers: [:integration_cli]
 )

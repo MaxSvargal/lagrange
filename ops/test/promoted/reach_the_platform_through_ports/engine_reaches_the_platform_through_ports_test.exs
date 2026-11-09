@@ -9,6 +9,8 @@ defmodule Axonn.Promoted.ReachThePlatformThroughPorts.EngineReachesThePlatformTh
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @platform ~w(Accounts Billing Metering Operators Storage Tenancy)
 
   defp repo_root, do: Path.expand("../../../..", __DIR__)

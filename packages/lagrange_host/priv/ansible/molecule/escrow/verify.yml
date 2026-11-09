@@ -179,7 +179,7 @@
 
     - name: The drift check on a current escrow
       ansible.builtin.systemd_service:
-        name: lagrange-drift.service
+        name: "{{ lagrange_product }}-drift.service"
         state: started
 
     - name: The drift summary
@@ -208,13 +208,13 @@
 
     - name: FR-043/S3, the daily drift check runs
       ansible.builtin.systemd_service:
-        name: lagrange-drift.service
+        name: "{{ lagrange_product }}-drift.service"
         state: started
 
     - name: The drift summary and the journal
       ansible.builtin.shell: |
         cat /var/lib/{{ lagrange_product }}/drift.json
-        journalctl -u lagrange-drift.service --since "{{ lagrange_verify_drift_since.stdout }}" --no-pager -o cat
+        journalctl -u {{ lagrange_product }}-drift.service --since "{{ lagrange_verify_drift_since.stdout }}" --no-pager -o cat
       register: lagrange_verify_drift
       changed_when: false
 

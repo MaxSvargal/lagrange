@@ -1,0 +1,139 @@
+## Why
+
+The orchestrator's and the loop's state lives in five places that nobody
+chose between, and each has its own shape and reader:
+
+- specs, changes and `tasks.md` in git;
+- run events in the loop (`record-agent-work-in-one-event-shape`);
+- the orchestrator's queue and decision log as files outside any
+  repository, in `~/.claude/orchestrator`: `decisions.tsv` (rows of date,
+  session, repo, what, why, evidence, undo) and `merge-queue.md`, a
+  Markdown file that mixes a queue, debts seen and notes;
+- the person's Claude memory files;
+- lessons in `openspec/lessons.tsv` (`learn-from-each-incident`).
+
+A fresh session therefore starts by reading files in four formats, and
+learns what the last one decided only if the last one wrote it where this
+one looks. This is the cost that `hand-the-orchestrator-to-a-fresh-session`
+was drafted to remove for the picture of the moment: lanes, merges,
+waiting items, plans and decisions. It did not classify the rest, did not
+say what a decision must carry (evidence and a way back), and left the
+existing files where they are. This change finishes the classification and
+migrates what exists.
+
+## What Changes
+
+- **State is classified by lifetime and reader** (`coding-loop/FR-228`).
+  One table in the loop package names four classes, each with one home
+  and one schema: project truth (git), run and orchestrator state (the
+  loop store), person preferences (memory), and views (rendered files).
+  A command prints the table and checks that every named writer has a
+  class.
+- **A decision carries its evidence and its undo** (`coding-loop/FR-229`).
+  The `decision` entry of the orchestrator ledger gets a schema for its
+  data: what, why, evidence references and an undo, and a decision that
+  reverses an earlier one names it.
+- **Files are views, rendered from the store** (`coding-loop/FR-230`).
+  `decisions.tsv` and the queue of `merge-queue.md` become output of one
+  command, with a header that says so; a hand edit is detected and never
+  read back. The next session's starting brief stays
+  `brief --orchestrator` of `hand-the-orchestrator-to-a-fresh-session`.
+- **Memory keeps only a person's preferences** (`coding-loop/FR-231`). A
+  command lists the memory files that hold project facts and names the
+  home each belongs in; it moves nothing without a yes.
+- **The existing decisions are imported once** (`coding-loop/FR-232`).
+  Every row of `decisions.tsv` becomes a `decision` entry, once, with the
+  source file left alone.
+
+## Already Covered, Not Repeated
+
+- `hand-the-orchestrator-to-a-fresh-session` (`coding-loop/FR-196` to
+  `FR-199`, `FR-206`, `FR-207`) puts an orchestrator ledger in the loop
+  database with the kinds `lane`, `merge`, `decision` and `plan`, makes
+  `decision` immutable with a text of at most 280 characters, prints the
+  whole picture by `brief --orchestrator`, writes a hand-off by
+  `handoff --reason R --next TEXT` and fixes the concurrency rules. This
+  change reuses the ledger and its commands as they are. It adds the
+  classification, a schema for a decision's data, the rendered views, the
+  memory scope and the import; it changes none of those requirements.
+- `record-agent-work-in-one-event-shape` (`verification/FR-1127` to
+  `FR-1129`, `coding-loop/FR-168` to `FR-171`) fixes the event envelope
+  for gate outcomes and agent usage and holds no free text. A decision is
+  text and belongs in the ledger, not in that events file; the class table
+  says so. The one-time import of `FR-1129` is the pattern for
+  `coding-loop/FR-232`.
+- `keep-loop-agents-silent-until-the-handoff` (`coding-loop/FR-222`)
+  defines the handoff record of a task or lane. The class table names it
+  as run state in the loop store; this change defines no second record.
+- `learn-from-each-incident` (`verification/FR-1013` to `FR-1018`) keeps
+  `openspec/lessons.tsv` in git because its reader is the proposal flow.
+  The class table agrees: a lesson is project truth and stays there.
+- `learn-agent-practices-from-run-metrics` (`coding-loop/FR-204`,
+  `FR-205`) keeps the practice file in the plugin. The same.
+- `ship-the-orchestrator-skill` (`coding-loop/FR-120` to `FR-127`) names
+  where the skill reads and writes; its text is updated in the tasks to
+  name the commands of this change.
+
+## Non-Goals
+
+- A new database or a new event store. The store is the loop database that
+  `hand-the-orchestrator-to-a-fresh-session` already adds.
+- Parsing `merge-queue.md`. Its sections mix a queue, debts and notes
+  with no schema; a person-run session enters its open items with
+  `ledger put`, and the file is then replaced by a view of the queue.
+- Moving specs, changes, tasks or lessons out of git. Project truth
+  stays where review and history already are.
+- Reading a person's memory content into the store. The memory command
+  reads file names and the type each file declares, and prints; it never
+  copies text.
+- Replacing the person's decision on what a memory file is. A move is
+  proposed and happens on a yes.
+- Chat transcripts. They are not state in any class.
+
+## Metric
+
+Not measured yet. The first 14 days after the first merge of this
+change's tasks are compared with the 14 days before, on the same measures
+as `keep-loop-agents-silent-until-the-handoff`'s `metrics --compare`.
+
+- Reads a fresh orchestrator session makes before its first action, and
+  the bytes of those reads: not measured yet; the target is the one call
+  of `brief --orchestrator`.
+- Decisions with all of evidence, undo or an explicit `none`: not
+  measured yet; the target is all of them.
+- Memory files typed as project facts: not measured yet; the target is
+  none after the first run of the memory command.
+- Files outside git or the store that a session writes state to: not
+  measured yet; the target is none but the rendered views.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `coding-loop`: adds `coding-loop/FR-228`, `FR-229`, `FR-230`, `FR-231`
+  and `FR-232`.
+
+## Impact
+
+- `packages/lagrange_loop`: a new `Lagrange.Loop.State` (the class table
+  and its check), the schema of a decision's data in the ledger,
+  `Lagrange.Loop.Views` (decisions and queue), `Lagrange.Loop.State.Memory`
+  and `Lagrange.Loop.State.Import`, and the commands `state`, `view` and
+  `import` of `mix lagrange.loop` and the MCP tools that mirror them;
+  `priv/state_classes.tsv`.
+- `packages/gatehouse_openspec`: the orchestrator skill names the
+  commands and drops the direct file writes.
+- Files outside the repository: `~/.claude/orchestrator/decisions.tsv` and
+  `merge-queue.md` become rendered views after the import; nothing in this
+  change deletes or edits them.
+
+## Consumers
+
+- Every orchestrator session and every person who reads the queue.
+  Escape hatch: before the import, nothing changes; after it, the view
+  files are regenerated on demand and the source rows stay in the
+  imported file.

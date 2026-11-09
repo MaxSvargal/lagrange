@@ -10,7 +10,7 @@ defmodule LagrangeBrowser.Render.ResourcesTest do
 
   alias LagrangeBrowser.Render.Resources
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp ok(body, type, status \\ 200),
     do: {:ok, %{status: status, headers: %{"content-type" => [type]}, body: body}}

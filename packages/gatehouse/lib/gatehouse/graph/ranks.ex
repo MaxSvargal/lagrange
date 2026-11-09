@@ -85,24 +85,27 @@ defmodule Gatehouse.Graph.Ranks do
       condensed = :digraph_utils.condensation(graph)
 
       try do
-        condensed
-        |> :digraph_utils.topsort()
-        |> Enum.reverse()
-        |> Enum.reduce(%{}, fn component, ranks ->
-          named =
-            for name <- component,
-                to <- names_of.(name),
-                to not in component,
-                do: Map.get(hand, to) || Map.fetch!(ranks, to)
-
-          rank = Enum.max(named, fn -> 0 end) + 1
-          Enum.reduce(component, ranks, &Map.put(&2, &1, rank))
-        end)
+        condensed |> :digraph_utils.topsort() |> Enum.reverse() |> rank_components(names_of, hand)
       after
         :digraph.delete(condensed)
       end
     after
       :digraph.delete(graph)
     end
+  end
+
+  # Each component one above the highest rank among the contexts it names
+  # outside itself, a hand-ranked context counting at its own rank.
+  defp rank_components(components, names_of, hand) do
+    Enum.reduce(components, %{}, fn component, ranks ->
+      named =
+        for name <- component,
+            to <- names_of.(name),
+            to not in component,
+            do: Map.get(hand, to) || Map.fetch!(ranks, to)
+
+      rank = Enum.max(named, fn -> 0 end) + 1
+      Enum.reduce(component, ranks, &Map.put(&2, &1, rank))
+    end)
   end
 end

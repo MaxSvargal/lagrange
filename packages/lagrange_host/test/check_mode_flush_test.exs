@@ -5,7 +5,7 @@ defmodule LagrangeHost.CheckModeFlushTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @tasks Path.join(LagrangeHost.package_roles(), "confinement/tasks/swap_and_oom.yml")
@@ -38,8 +38,7 @@ defmodule LagrangeHost.CheckModeFlushTest do
             msg: past the flush
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{ansible_core()}", "ansible-playbook", "-i", "localhost,"] ++
         ["--check", "play.yml"],
       cd: dir,

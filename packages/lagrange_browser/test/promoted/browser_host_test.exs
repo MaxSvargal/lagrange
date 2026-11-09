@@ -13,7 +13,7 @@ defmodule Lagrange.Promoted.LetTheDesignerFindPicturesAndSeeItsPage.BrowserHostT
   """
   # Sync: app_env -- S2 sets the browser package's host root in its application env.
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias LagrangeBrowser.BrowserSandbox
 

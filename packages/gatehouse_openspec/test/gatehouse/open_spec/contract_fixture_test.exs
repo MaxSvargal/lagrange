@@ -5,14 +5,17 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
 
   alias Gatehouse.OpenSpec.ScenarioLinks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "the package names no product and depends at runtime only on gatehouse and a YAML parser" do
     package = Path.expand("../../..", __DIR__)
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
     for file <- files do
-      refute File.read!(file) =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
+      # verification/FR-058 itself names the `packages/<name>/lib` path a draft may not cite.
+      text = String.replace(File.read!(file), ~r/^  @package_lib .*$/m, "")
+
+      refute text =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
              file
     end
 

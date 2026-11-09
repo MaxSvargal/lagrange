@@ -1,0 +1,188 @@
+defmodule Mix.Tasks.Gatehouse.HandbackTest do
+  @moduledoc """
+  `mix gatehouse.handback` ends a lane (`testing/FR-1034`): it refuses
+  uncommitted work, merges the base into a throwaway worktree of the lane's
+  head, runs the whole-tree checks there and records the verdict under the
+  merged tree's hash. The fixture is a mix project without dependencies, a
+  `main` base and a `lane` worktree; the checks compile the merged tree.
+  """
+  use ExUnit.Case, async: true
+
+  # protects: testing/FR-1034
+
+  alias Gatehouse.{Handback, Verdicts}
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @checks ["mix", "compile", "--warnings-as-errors", "--force"]
+
+  setup %{tmp_dir: dir} do
+    main = Path.join(dir, "main")
+    File.mkdir_p!(Path.join(main, "lib"))
+
+    File.write!(Path.join(main, "mix.exs"), """
+    defmodule Fixture.MixProject do
+      use Mix.Project
+      def project, do: [app: :fixture, version: "0.1.0", deps: []]
+    end
+    """)
+
+    File.write!(Path.join(main, ".gitignore"), "_build/\ndeps\n")
+    File.write!(Path.join(main, "lib/a.ex"), a_source(["gone", "kept"]))
+    git!(main, ["init", "-q", "-b", "main"])
+    git!(main, ["config", "user.name", "t"])
+    git!(main, ["config", "user.email", "t@t"])
+    record!(main, "base")
+
+    lane = Path.join(dir, "lane")
+    git!(main, ["worktree", "add", "-q", "-b", "lane", lane])
+
+    {:ok, main: main, lane: lane, dir: dir}
+  end
+
+  defp a_source(functions) do
+    "defmodule A do\n" <>
+      Enum.map_join(functions, "", &"  def #{&1}, do: :#{&1}\n") <>
+      "end\n"
+  end
+
+  defp record!(dir, message) do
+    git!(dir, ["add", "-A"])
+    git!(dir, ["commit", "-qm", message])
+  end
+
+  defp git!(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    String.trim(out)
+  end
+
+  defp snapshot(dir) do
+    files =
+      for path <- Path.wildcard(Path.join(dir, "**/*"), match_dot: true),
+          not String.contains?(path, "/_build/"),
+          File.regular?(path),
+          do: {Path.relative_to(path, dir), File.read!(path)}
+
+    {git!(dir, ["rev-parse", "HEAD"]), git!(dir, ["status", "--porcelain"]), Enum.sort(files)}
+  end
+
+  defp worktrees(main), do: main |> git!(["worktree", "list"]) |> String.split("\n")
+
+  test "testing/FR-1034/S1 uncommitted work is refused, naming it, and nothing is merged", ctx do
+    File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["gone", "kept", "more"]))
+    File.write!(Path.join(ctx.lane, "lib/new.ex"), "defmodule New, do: nil\n")
+
+    assert {:error, message} = Handback.run(ctx.lane, command: @checks)
+    assert message =~ "lib/a.ex"
+    assert message =~ "lib/new.ex"
+    assert length(worktrees(ctx.main)) == 2
+    assert Verdicts.all(ctx.lane) == []
+  end
+
+  test "testing/FR-1034/S2 a break only the merge shows fails, naming the compile error", ctx do
+    File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B do\n  def b, do: A.gone()\nend\n")
+    record!(ctx.lane, "call gone")
+    File.write!(Path.join(ctx.main, "lib/a.ex"), a_source(["kept"]))
+    record!(ctx.main, "remove gone")
+
+    # Each side compiles alone.
+    for side <- [ctx.lane, ctx.main] do
+      assert {_, 0} = System.cmd(hd(@checks), tl(@checks), cd: side, stderr_to_stdout: true)
+    end
+
+    before = snapshot(ctx.lane)
+
+    assert {:error, message} = Handback.run(ctx.lane, command: @checks)
+    assert message =~ "A.gone/0"
+    assert snapshot(ctx.lane) == before
+    assert length(worktrees(ctx.main)) == 2
+
+    assert [%{"gate" => "handback", "status" => "failed"}] = Verdicts.all(ctx.lane)
+  end
+
+  test "testing/FR-1034/S3 a clean merge passes and records the verdict under the merged tree",
+       ctx do
+    File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B do\n  def b, do: A.kept()\nend\n")
+    record!(ctx.lane, "call kept")
+    File.write!(Path.join(ctx.main, "lib/c.ex"), "defmodule C, do: nil\n")
+    record!(ctx.main, "add c")
+
+    assert {:ok, verdict} = Handback.run(ctx.lane, command: @checks)
+
+    # The tree a real merge of the two heads writes.
+    probe = Path.join(ctx.dir, "probe")
+    git!(ctx.main, ["worktree", "add", "-q", "--detach", probe, "lane"])
+    git!(probe, ["merge", "-q", "--no-edit", "main"])
+    merged = git!(probe, ["rev-parse", "HEAD^{tree}"])
+    git!(ctx.main, ["worktree", "remove", "--force", probe])
+
+    assert verdict["tree"] == merged
+    assert Verdicts.fetch(ctx.lane, merged, "handback")["status"] == "ok"
+    assert length(worktrees(ctx.main)) == 2
+  end
+
+  test "a dependency's files resolve through the build's relative links", ctx do
+    # Mix links a dependency's `include/` from `_build` with a path relative
+    # to the build, into `deps/`, which the throwaway worktree lacks.
+    File.mkdir_p!(Path.join(ctx.lane, "deps/x/include"))
+    File.write!(Path.join(ctx.lane, "deps/x/include/x.hrl"), "-define(X, 1).\n")
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/x"))
+
+    File.ln_s!(
+      "../../../../deps/x/include",
+      Path.join(ctx.lane, "_build/dev/lib/x/include")
+    )
+
+    assert {:ok, _verdict} =
+             Handback.run(ctx.lane, command: ["test", "-f", "_build/dev/lib/x/include/x.hrl"])
+  end
+
+  test "testing/FR-1175/S1 a link that leaves the lane through a linked deps/ resolves", ctx do
+    shared = Path.join(ctx.dir, "shared/deps")
+    File.mkdir_p!(Path.join(shared, "x/include"))
+    File.write!(Path.join(shared, "x/include/x.hrl"), "-define(X, 1).\n")
+    File.ln_s!(shared, Path.join(ctx.lane, "deps"))
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/x"))
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/fixture"))
+
+    # Mix writes the link through the real path of the linked `deps/`.
+    File.ln_s!(
+      "../../../../../shared/deps/x/include",
+      Path.join(ctx.lane, "_build/dev/lib/x/include")
+    )
+
+    # A path dependency's link stays on the merged tree's `priv/`.
+    File.ln_s!("../../../../priv", Path.join(ctx.lane, "_build/dev/lib/fixture/priv"))
+    File.mkdir_p!(Path.join(ctx.lane, "priv"))
+    File.write!(Path.join(ctx.lane, "priv/lane.txt"), "lane\n")
+    record!(ctx.lane, "add lane priv")
+    File.mkdir_p!(Path.join(ctx.main, "priv"))
+    File.write!(Path.join(ctx.main, "priv/base.txt"), "base\n")
+    record!(ctx.main, "add priv")
+
+    checks =
+      "test -f _build/dev/lib/x/include/x.hrl && test -f _build/dev/lib/fixture/priv/base.txt"
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
+  end
+
+  test "testing/FR-1175/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
+    File.mkdir_p!(Path.join(ctx.lane, "deps/x"))
+    File.write!(Path.join(ctx.lane, "deps/x/mix.exs"), "")
+
+    assert {:ok, _verdict} =
+             Handback.run(ctx.lane, command: ["sh", "-c", "test -f deps/x/mix.exs"])
+  end
+
+  test "the task's entry raises on a refusal and prints a pass", ctx do
+    File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["kept"]))
+
+    assert_raise Mix.Error, ~r/lib\/a\.ex/, fn ->
+      Handback.main(["--base", "main"], ctx.lane, command: @checks)
+    end
+
+    git!(ctx.lane, ["checkout", "--", "lib/a.ex"])
+    assert :ok = Handback.main([], ctx.lane, command: @checks)
+    assert_received {:mix_shell, :info, [line]}
+    assert line =~ "hand-back: ok"
+  end
+end

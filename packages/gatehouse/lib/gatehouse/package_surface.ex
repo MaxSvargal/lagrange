@@ -6,38 +6,20 @@ defmodule Gatehouse.PackageSurface do
   wrapper (`platform/FR-042`, `testing/FR-291`), and OS env read outside the
   `os_env_exempt:` paths (`testing/FR-291`).
 
-  Each public function gets one class from its callers (`testing/FR-305`):
-  `callback`, `cross-package`, `product`, `own-package`, `test-only` or
-  `dead`. Callers come from the compiler's call data of each compiled
-  package (`Gatehouse.PackageSurface.Callers`) and from parsed source for
-  test files, products and an uncompiled package.
-
-  A function of a public or extension module is surface and gets no row: one
-  no other package and no product names is reported as unused, once per
-  module (`platform/FR-145`). A function of any other module is not surface:
-  only its `dead` and `test-only` classes are rows.
-
-  `<package>/surface.baseline` holds `dead` and `test-only` rows of
-  `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
-  `env <file> <count>` rows; `<package>/options.ceiling` holds
-  `options <n>`. Both only shrink. What a product checkout holds is only
-  reported: the tree alone decides the verdict.
-
-  The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
-  the package directories, `.` for a single project), `consumers:` (globs
-  of the directories whose `lib`, `test` and `dev` call them), `products:`
-  (the same, for product checkouts), `product_lock:` (the `mix.lock`
-  entry a product checkout depends on the packages through), `callbacks:`
-  (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
-  (globs of the files that may read the OS env).
+  Each public function gets one class from its callers (`classes/2`). A
+  function of a public or extension module is surface and gets no row: one
+  no other package and no product names is reported as unused (`unused/2`).
+  The other rows are `<package>/surface.baseline` and
+  `<package>/options.ceiling`, which only shrink (`problems/3`).
   """
 
-  alias Gatehouse.{Bookkeeping, Config}
+  alias Gatehouse.{Bookkeeping, Config, SourceCache}
   alias Gatehouse.Graph.References
   alias Gatehouse.PackageSurface.Callers
 
   @baseline "surface.baseline"
   @ceiling "options.ceiling"
+  @package_dirs "{lib,test_kit}"
   @baseline_header "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink."
   @evaluators [:eval_string, :eval_quoted, :eval_file]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :get_all_env, :compile_env, :compile_env!]
@@ -59,7 +41,17 @@ defmodule Gatehouse.PackageSurface do
 
   @type mfa_row :: {module(), atom(), non_neg_integer()}
 
-  @doc "The `package_surface:` section of the project at `root`, with its defaults."
+  @doc """
+  The `package_surface:` section of the project at `root`, with its defaults.
+
+  The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
+  the package directories, `.` for a single project), `consumers:` (globs
+  of the directories whose `lib`, `test` and `dev` call them), `products:`
+  (the same, for product checkouts), `product_lock:` (the `mix.lock`
+  entry a product checkout depends on the packages through), `callbacks:`
+  (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
+  (globs of the files that may read the OS env).
+  """
   def settings(root),
     do: :package_surface |> Config.section(root) |> Keyword.validate!(@settings)
 
@@ -76,7 +68,7 @@ defmodule Gatehouse.PackageSurface do
   def consumer_roots(package, repo_root \\ File.cwd!()) do
     roots =
       for glob <- settings(repo_root)[:consumers],
-          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test,dev}")),
+          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test_kit,test,dev}")),
           Path.expand(Path.dirname(dir)) != Path.expand(package),
           uniq: true,
           do: dir
@@ -104,7 +96,12 @@ defmodule Gatehouse.PackageSurface do
   Each export of `package_root` as `{module, name, max_arity}` with its
   `class`, whether its module is `hidden?` (`tier: :internal`) and whether
   it is `public?` (a public or extension tier), from the callers in `uses`
-  (`testing/FR-305`).
+  (`testing/FR-305`). The class is `callback`, `cross-package`, `product`,
+  `own-package`, `test-only` or `dead`. Callers come from the compiler's call
+  data of each compiled package (`Gatehouse.PackageSurface.Callers`) and from
+  parsed source for test files, products and an uncompiled package. A
+  function of a module that is not surface is a row only as `dead` or
+  `test-only`.
   """
   def classes(package_root, %{classes: classes}) when is_binary(package_root), do: classes
 
@@ -128,36 +125,31 @@ defmodule Gatehouse.PackageSurface do
 
       in? = fn uses -> Enum.any?(arities, &called?(uses, module, name, &1)) end
 
-      class =
-        cond do
-          Enum.any?(arities, &Callers.callback?(compiled, callbacks, module, name, &1)) ->
-            :callback
-
-          in?.(uses) or Enum.any?(origins, &(not elem(&1, 0))) ->
-            :cross_package
-
-          products && in?.(products) ->
-            :product
-
-          in?.(own.lib) or {true, :lib} in origins ->
-            :own_package
-
-          in?.(own.test) or {true, :test} in origins ->
-            :test_only
-
-          true ->
-            :dead
-        end
+      callback? = Enum.any?(arities, &Callers.callback?(compiled, callbacks, module, name, &1))
+      class = class_of(callback?, in?, uses, origins, own, products)
 
       {{module, name, max},
        %{class: class, hidden?: tiers[module] == :internal, public?: tiers[module] in @published}}
     end
   end
 
+  # The first class that holds, from most to least visible.
+  defp class_of(true, _in?, _uses, _origins, _own, _products), do: :callback
+
+  defp class_of(false, in?, uses, origins, own, products) do
+    cond do
+      in?.(uses) or Enum.any?(origins, &(not elem(&1, 0))) -> :cross_package
+      products && in?.(products) -> :product
+      in?.(own.lib) or {true, :lib} in origins -> :own_package
+      in?.(own.test) or {true, :test} in origins -> :test_only
+      true -> :dead
+    end
+  end
+
   defp own_uses(package_root) do
     %{
       lib: uses([Path.join(package_root, "lib")]),
-      test: uses(Enum.map(~w(test dev), &Path.join(package_root, &1)))
+      test: uses(Enum.map(~w(test_kit test dev), &Path.join(package_root, &1)))
     }
   end
 
@@ -173,11 +165,13 @@ defmodule Gatehouse.PackageSurface do
     |> Enum.sort()
   end
 
-  @doc "Every public function under `<package_root>/lib` as `{module, name, min_arity, max_arity}`, less `@impl` and `@doc false` ones."
-  def exports(package_root) do
+  # Every public function under `<package_root>/<dir>` as `{module, name,
+  # min_arity, max_arity}`, less `@impl` and `@doc false` ones.
+  @doc false
+  def exports(package_root, dir \\ @package_dirs) do
     package_root
-    |> lib_files()
-    |> Enum.flat_map(fn path -> path |> parse() |> module_defs([]) end)
+    |> files(dir)
+    |> Enum.flat_map(&facts(&1).defs)
     |> Enum.group_by(fn {module, name, min, max, _hidden?} -> {module, name, min, max} end)
     |> Enum.reject(fn {_key, defs} -> Enum.any?(defs, &elem(&1, 4)) end)
     |> Enum.map(&elem(&1, 0))
@@ -292,30 +286,18 @@ defmodule Gatehouse.PackageSurface do
     do: Enum.reject(options(package_root), &MapSet.member?(uses.names, &1))
 
   defp option_entries(package_root) do
-    for path <- lib_files(package_root),
-        ast = parse(path),
-        attributes = attributes(ast),
-        aliases = aliases(ast),
-        {schema, line} <- dsl_schemas(ast, aliases),
-        {name, opts} <- schema_entries(schema, attributes),
-        do: {name, Keyword.get(opts, :type), relative(path, package_root), line}
+    for {path, facts} <- lib(package_root),
+        {name, type, line} <- facts.options,
+        do: {name, type, relative(path, package_root), line}
   end
 
-  defp dsl_schemas(ast, aliases) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {:%, meta, [{:__aliases__, _, parts}, {:%{}, _, fields}]} = node, acc ->
-          if resolve(parts, aliases) in @dsl_structs and Keyword.keyword?(fields) and
-               Keyword.has_key?(fields, :schema),
-             do: {node, [{Keyword.fetch!(fields, :schema), meta[:line]} | acc]},
-             else: {node, acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.reverse(found)
+  defp schema_step({:%, meta, [{:__aliases__, _, parts}, {:%{}, _, fields}]}, acc) do
+    if Keyword.keyword?(fields) and Keyword.has_key?(fields, :schema),
+      do: [{parts, Keyword.fetch!(fields, :schema), meta[:line]} | acc],
+      else: acc
   end
+
+  defp schema_step(_node, acc), do: acc
 
   @doc false
   def schema_entries({:@, _, [{name, _, context}]}, attributes) when is_atom(context),
@@ -333,16 +315,15 @@ defmodule Gatehouse.PackageSurface do
   def schema_entries(_other, _attributes), do: []
 
   @doc false
-  def attributes(ast) do
-    {_, found} =
-      Macro.prewalk(ast, %{}, fn
-        {:@, _, [{name, _, [value]}]} = node, acc when is_atom(name) ->
-          {node, Map.put_new(acc, name, value)}
+  def attributes(ast), do: prewalk(ast, %{}, &attribute_step/2)
 
-        node, acc ->
-          {node, acc}
-      end)
+  defp attribute_step({:@, _, [{name, _, [value]}]}, acc) when is_atom(name),
+    do: Map.put_new(acc, name, value)
 
+  defp attribute_step(_node, acc), do: acc
+
+  defp prewalk(ast, acc, step) do
+    {_, found} = Macro.prewalk(ast, acc, &{&1, step.(&1, &2)})
     found
   end
 
@@ -352,13 +333,13 @@ defmodule Gatehouse.PackageSurface do
   @spec logic_as_data(Path.t()) :: [{String.t(), pos_integer(), String.t()}]
   def logic_as_data(package_root) do
     calls =
-      for path <- lib_files(package_root),
-          {line, form} <- evaluators(parse(path)),
+      for {path, facts} <- lib(package_root),
+          {line, form} <- facts.evaluators,
           do: {relative(path, package_root), line, form}
 
     attributes =
-      for path <- lib_files(package_root),
-          {line, name} <- data_attributes(parse(path)),
+      for {path, facts} <- lib(package_root),
+          {line, name} <- facts.data,
           do: {relative(path, package_root), line, "attribute #{name}"}
 
     options =
@@ -369,35 +350,19 @@ defmodule Gatehouse.PackageSurface do
     Enum.sort(calls ++ attributes ++ options)
   end
 
-  defp evaluators(ast) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, [:Code]}, fun]}, meta, _} = node, acc
-        when fun in @evaluators ->
-          {node, [{meta[:line], "Code.#{fun}"} | acc]}
+  defp evaluator_step({{:., _, [{:__aliases__, _, [:Code]}, fun]}, meta, _}, acc)
+       when fun in @evaluators,
+       do: [{meta[:line], "Code.#{fun}"} | acc]
 
-        {{:., _, [:erl_eval, fun]}, meta, _} = node, acc ->
-          {node, [{meta[:line], ":erl_eval.#{fun}"} | acc]}
+  defp evaluator_step({{:., _, [:erl_eval, fun]}, meta, _}, acc),
+    do: [{meta[:line], ":erl_eval.#{fun}"} | acc]
 
-        node, acc ->
-          {node, acc}
-      end)
+  defp evaluator_step(_node, acc), do: acc
 
-    Enum.reverse(found)
-  end
+  defp data_step({:attribute, meta, [name, type | _]}, acc) when name in @data_names,
+    do: if(data_type?(type), do: [{meta[:line], name} | acc], else: acc)
 
-  defp data_attributes(ast) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {:attribute, meta, [name, type | _]} = node, acc when name in @data_names ->
-          if data_type?(type), do: {node, [{meta[:line], name} | acc]}, else: {node, acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.reverse(found)
-  end
+  defp data_step(_node, acc), do: acc
 
   defp data_type?(type) when type in @data_types, do: true
 
@@ -418,28 +383,23 @@ defmodule Gatehouse.PackageSurface do
   def env_reads(package_root) do
     config = Module.concat(root_parts(package_root) ++ [:Config])
 
-    for path <- lib_files(package_root),
-        ast = parse(path),
-        config not in defined(ast, []),
-        line <- env_lines(ast, config),
+    for {path, facts} <- lib(package_root),
+        config not in facts.defined,
+        line <- env_lines(facts.env, config),
         do: {relative(path, package_root), line}
   end
 
-  defp env_lines(ast, config) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, parts}, fun]}, meta, _} = node, acc
-        when fun in @env_reads and is_list(parts) ->
-          if parts == [:Application] or config_wrapper?(parts, config),
-            do: {node, [meta[:line] | acc]},
-            else: {node, acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.sort(found)
+  defp env_lines(reads, config) do
+    for {line, parts} <- reads,
+        parts == [:Application] or config_wrapper?(parts, config),
+        do: line
   end
+
+  defp env_step({{:., _, [{:__aliases__, _, parts}, fun]}, meta, _}, acc)
+       when fun in @env_reads and is_list(parts),
+       do: [{meta[:line], parts} | acc]
+
+  defp env_step(_node, acc), do: acc
 
   defp config_wrapper?(parts, config),
     do:
@@ -454,27 +414,17 @@ defmodule Gatehouse.PackageSurface do
   def os_env_reads(package_root, exempt \\ []) do
     exempt = MapSet.new(exempt, &Path.expand/1)
 
-    for path <- lib_files(package_root),
+    for {path, facts} <- lib(package_root),
         not MapSet.member?(exempt, Path.expand(path)),
-        {line, variable} <- path |> parse() |> os_env_lines(),
+        {line, variable} <- facts.os_env,
         do: {relative(path, package_root), line, variable}
   end
 
-  defp os_env_lines(ast) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {{:., _, [{:__aliases__, _, parts}, fun]}, meta, args} = node, acc
-        when is_list(parts) and is_list(args) ->
-          if os_env_read?(parts, fun),
-            do: {node, [{meta[:line], variable(args)} | acc]},
-            else: {node, acc}
+  defp os_env_step({{:., _, [{:__aliases__, _, parts}, fun]}, meta, args}, acc)
+       when is_list(parts) and is_list(args),
+       do: if(os_env_read?(parts, fun), do: [{meta[:line], variable(args)} | acc], else: acc)
 
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.sort(found)
-  end
+  defp os_env_step(_node, acc), do: acc
 
   defp os_env_read?([:System], fun), do: fun in @os_env_reads
   defp os_env_read?(parts, fun), do: List.last(parts) == :Env and fun in [:get, :all]
@@ -494,31 +444,19 @@ defmodule Gatehouse.PackageSurface do
   @doc "Each `Spark.Error.DslError` raised under `<package_root>/lib` with no `path:`, as `{file, line}`."
   @spec dsl_errors(Path.t()) :: [{String.t(), pos_integer()}]
   def dsl_errors(package_root) do
-    for path <- lib_files(package_root),
-        ast = parse(path),
-        line <- pathless_errors(ast),
+    for {path, facts} <- lib(package_root),
+        line <- facts.dsl_errors,
         do: {relative(path, package_root), line}
   end
 
-  defp pathless_errors(ast) do
-    aliases = aliases(ast)
-    error? = &(resolve(&1, aliases) == [:Spark, :Error, :DslError])
+  defp raise_step({:raise, meta, [{:__aliases__, _, parts}, opts]}, acc) when is_list(opts),
+    do: if(pathless?(opts), do: [{parts, meta[:line]} | acc], else: acc)
 
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {:raise, meta, [{:__aliases__, _, parts}, opts]} = node, acc when is_list(opts) ->
-          {node, if(error?.(parts) and pathless?(opts), do: [meta[:line] | acc], else: acc)}
+  defp raise_step({{:., meta, [{:__aliases__, _, parts}, :exception]}, _, [opts]}, acc)
+       when is_list(opts),
+       do: if(pathless?(opts), do: [{parts, meta[:line]} | acc], else: acc)
 
-        {{:., meta, [{:__aliases__, _, parts}, :exception]}, _, [opts]} = node, acc
-        when is_list(opts) ->
-          {node, if(error?.(parts) and pathless?(opts), do: [meta[:line] | acc], else: acc)}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.sort(found)
-  end
+  defp raise_step(_node, acc), do: acc
 
   defp pathless?(opts), do: Keyword.keyword?(opts) and not Keyword.has_key?(opts, :path)
 
@@ -564,10 +502,17 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp globbed(consumer_roots) do
-    Map.new(consumer_roots, fn root ->
-      {root, root |> Gatehouse.SourceRules.walk("**/*.{ex,exs}") |> Enum.map(&Path.expand/1)}
+    SourceCache.memoized(fn memo ->
+      consumer_roots
+      |> Task.async_stream(&SourceCache.memoized(memo, fn -> {&1, walk(&1)} end),
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
     end)
   end
+
+  defp walk(root),
+    do: root |> Gatehouse.SourceRules.walk("**/*.{ex,exs}") |> Enum.map(&Path.expand/1)
 
   defp consumer_files(consumer_roots, exclude, globbed) do
     own =
@@ -582,9 +527,14 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp by_file(files) do
-    files
-    |> Task.async_stream(&{&1, file_uses(&1)}, ordered: false, timeout: :infinity)
-    |> Map.new(fn {:ok, pair} -> pair end)
+    SourceCache.memoized(fn memo ->
+      files
+      |> Task.async_stream(&SourceCache.memoized(memo, fn -> {&1, file_uses(&1)} end),
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
+    end)
   end
 
   defp merge_uses(files, by_file),
@@ -609,108 +559,83 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp file_uses(path) do
-    ast = parse(path)
-    aliases = aliases(ast)
-    imports = imports(ast, aliases)
-    {_, acc} = Macro.prewalk(ast, %{calls: [], names: []}, &collect(&1, &2, aliases, imports))
-    caller = ast |> defined([]) |> List.first() || path
-
-    %{calls: Map.new(acc.calls, &{&1, caller}), names: MapSet.new(acc.names)}
+    facts = facts(path)
+    caller = List.first(facts.defined) || path
+    %{calls: Map.new(facts.calls, &{&1, caller}), names: facts.names}
   end
 
+  # Remote calls keep their alias parts and local calls their name until the
+  # walk has seen every alias and import of the file.
   defp collect(
          {:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, parts}, fun]}, _, []}, arity]}]},
-         acc,
-         aliases,
-         _imports
+         acc
        )
        when is_atom(fun) and is_integer(arity) do
-    {:ok, add_call(acc, {resolve_module(parts, aliases), fun, arity})}
+    {:ok, add_call(acc, {parts, fun, arity})}
   end
 
   defp collect(
          {:|>, meta, [left, {{:., _, [{:__aliases__, _, parts}, fun]}, call_meta, args}]},
-         acc,
-         aliases,
-         _imports
+         acc
        )
        when is_atom(fun) and is_list(args) do
-    acc = add_call(acc, {resolve_module(parts, aliases), fun, length(args) + 1})
+    acc = add_call(acc, {parts, fun, length(args) + 1})
     {{:|>, meta, [left, {:__block__, call_meta, args}]}, acc}
   end
 
-  defp collect({:|>, meta, [left, {fun, call_meta, args}]}, acc, _aliases, imports)
+  defp collect({:|>, meta, [left, {fun, call_meta, args}]}, acc)
        when is_atom(fun) and is_list(args) and fun not in [:__aliases__, :., :__block__] do
-    acc = add_local(acc, fun, length(args) + 1, imports)
+    acc = add_local(acc, fun, length(args) + 1)
     {{:|>, meta, [left, {:__block__, call_meta, args}]}, acc}
   end
 
-  defp collect({{:., _, [{:__aliases__, _, parts}, fun]}, _, args} = node, acc, aliases, _imports)
+  defp collect({{:., _, [{:__aliases__, _, parts}, fun]}, _, args} = node, acc)
        when is_atom(fun) and is_list(args) do
-    {node, add_call(acc, {resolve_module(parts, aliases), fun, length(args)})}
+    {node, add_call(acc, {parts, fun, length(args)})}
   end
 
-  defp collect({fun, _, args} = node, acc, _aliases, imports)
-       when is_atom(fun) and is_list(args) do
-    {node, add_local(acc, fun, length(args), imports)}
-  end
+  defp collect({fun, _, args} = node, acc) when is_atom(fun) and is_list(args),
+    do: {node, add_local(acc, fun, length(args))}
 
-  defp collect(list, acc, _aliases, _imports) when is_list(list) do
+  defp collect(list, acc) when is_list(list) do
     keys = for {key, _} <- list, is_atom(key), do: key
     {list, %{acc | names: keys ++ acc.names}}
   end
 
-  defp collect(node, acc, _aliases, _imports), do: {node, acc}
+  defp collect(node, acc), do: {node, acc}
 
   defp add_call(acc, call), do: %{acc | calls: [call | acc.calls]}
 
-  defp add_local(acc, fun, arity, imports) do
-    calls = for module <- imports, do: {module, fun, arity}
-    %{acc | calls: calls ++ acc.calls, names: [fun | acc.names]}
-  end
+  defp add_local(acc, fun, arity),
+    do: %{acc | locals: [{fun, arity} | acc.locals], names: [fun | acc.names]}
 
-  defp imports(ast, aliases) do
-    {_, found} =
-      Macro.prewalk(ast, [], fn
-        {kind, _, [{:__aliases__, _, parts} | _]} = node, acc when kind in [:import, :use] ->
-          {node, [resolve_module(parts, aliases) | acc]}
+  defp import_step({kind, _, [{:__aliases__, _, parts} | _]}, acc) when kind in [:import, :use],
+    do: [parts | acc]
 
-        node, acc ->
-          {node, acc}
-      end)
-
-    Enum.uniq(found)
-  end
+  defp import_step(_node, acc), do: acc
 
   @doc false
-  def aliases(ast) do
-    {_, found} =
-      Macro.prewalk(ast, %{}, fn
-        {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, suffixes} | _]} = node, acc ->
-          acc =
-            for {:__aliases__, _, parts} <- suffixes,
-                Enum.all?(base ++ parts, &is_atom/1),
-                reduce: acc do
-              acc -> Map.put(acc, List.last(parts), base ++ parts)
-            end
+  def aliases(ast), do: prewalk(ast, %{}, &alias_step/2)
 
-          {node, acc}
-
-        {:alias, _, [{:__aliases__, _, parts}, opts]} = node, acc when is_list(opts) ->
-          case Keyword.get(opts, :as) do
-            {:__aliases__, _, [as]} when is_atom(as) -> {node, put_alias(acc, as, parts)}
-            _ -> {node, put_alias(acc, List.last(parts), parts)}
-          end
-
-        {:alias, _, [{:__aliases__, _, parts}]} = node, acc ->
-          {node, put_alias(acc, List.last(parts), parts)}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    found
+  defp alias_step({:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, suffixes} | _]}, acc) do
+    for {:__aliases__, _, parts} <- suffixes,
+        Enum.all?(base ++ parts, &is_atom/1),
+        reduce: acc do
+      acc -> Map.put(acc, List.last(parts), base ++ parts)
+    end
   end
+
+  defp alias_step({:alias, _, [{:__aliases__, _, parts}, opts]}, acc) when is_list(opts) do
+    case Keyword.get(opts, :as) do
+      {:__aliases__, _, [as]} when is_atom(as) -> put_alias(acc, as, parts)
+      _ -> put_alias(acc, List.last(parts), parts)
+    end
+  end
+
+  defp alias_step({:alias, _, [{:__aliases__, _, parts}]}, acc),
+    do: put_alias(acc, List.last(parts), parts)
+
+  defp alias_step(_node, acc), do: acc
 
   defp put_alias(acc, as, parts) do
     if is_atom(as) and Enum.all?(parts, &is_atom/1), do: Map.put(acc, as, parts), else: acc
@@ -762,6 +687,11 @@ defmodule Gatehouse.PackageSurface do
   @doc """
   The rows, env reads and option count of `package_root` its baseline and
   ceiling do not hold, and each OS env read outside the `exempt` files.
+  `<package>/surface.baseline` holds `dead` and `test-only` rows of
+  `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
+  `env <file> <count>` rows; `<package>/options.ceiling` holds `options <n>`.
+  What a product checkout holds is only reported: the tree alone decides the
+  verdict.
   """
   def problems(package_root, uses, exempt \\ []) do
     path = Path.join(package_root, @baseline)
@@ -779,16 +709,14 @@ defmodule Gatehouse.PackageSurface do
             "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
 
     env =
-      for {file, count} <- measured.env,
-          count > Map.get(allowed.env, file, 0),
-          do:
-            "#{@baseline}: #{file} reads Application env #{count} times, allowed #{Map.get(allowed.env, file, 0)}"
+      over_allowed(measured.env, allowed.env, fn file, count, limit ->
+        "#{@baseline}: #{file} reads Application env #{count} times, allowed #{limit}"
+      end)
 
     dsl_errors =
-      for {file, count} <- measured.dsl_errors,
-          count > Map.get(allowed.dsl_errors, file, 0),
-          do:
-            "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{Map.get(allowed.dsl_errors, file, 0)}"
+      over_allowed(measured.dsl_errors, allowed.dsl_errors, fn file, count, limit ->
+        "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{limit}"
+      end)
 
     ceiling = package_root |> Path.join(@ceiling) |> read_ceiling()
 
@@ -804,6 +732,14 @@ defmodule Gatehouse.PackageSurface do
     moved = stale_rows(package_root, uses) -- stale(package_root, uses)
 
     rows ++ unused ++ env ++ dsl_errors ++ over ++ os_env ++ moved
+  end
+
+  # One message per file whose `measured` count passes its `allowed` one.
+  defp over_allowed(measured, allowed, message) do
+    for {file, count} <- measured,
+        limit = Map.get(allowed, file, 0),
+        count > limit,
+        do: message.(file, count, limit)
   end
 
   @doc """
@@ -966,13 +902,19 @@ defmodule Gatehouse.PackageSurface do
     exempt = os_env_exempt(root)
 
     results =
-      root
-      |> contexts()
-      |> Task.async_stream(
-        fn {package, uses} -> run_package(package, uses, argv, root, exempt) end,
-        timeout: :infinity
-      )
-      |> Enum.map(fn {:ok, result} -> result end)
+      SourceCache.memoized(fn memo ->
+        root
+        |> contexts()
+        |> Task.async_stream(
+          fn {package, uses} ->
+            SourceCache.memoized(memo, fn -> run_package(package, uses, argv, root, exempt) end)
+          end,
+          timeout: :infinity,
+          max_concurrency: 4
+        )
+        |> Enum.map(fn {:ok, result} -> result end)
+        |> tap(fn _ -> SourceCache.save() end)
+      end)
 
     case for({:error, message} <- results, do: message) do
       [] -> Gatehouse.Gates.reported(for {:warned, detail} <- results, do: detail)
@@ -998,7 +940,7 @@ defmodule Gatehouse.PackageSurface do
         &{&1,
          %{
            lib: [Path.join(&1, "lib")],
-           test: Enum.map(~w(test dev), fn dir -> Path.join(&1, dir) end)
+           test: Enum.map(~w(test_kit test dev), fn dir -> Path.join(&1, dir) end)
          }}
       )
 
@@ -1122,8 +1064,108 @@ defmodule Gatehouse.PackageSurface do
   # -- files -----------------------------------------------------------------
 
   @doc false
-  def lib_files(package_root),
-    do: package_root |> Path.join("lib/**/*.ex") |> Path.wildcard() |> Enum.sort()
+  def lib_files(package_root), do: files(package_root, @package_dirs)
+
+  @doc false
+  def files(package_root, dir),
+    do: package_root |> Path.join(dir <> "/**/*.ex") |> Path.wildcard() |> Enum.sort()
+
+  # One parse and one walk per file content (`testing/FR-1052`).
+  defp facts(path), do: SourceCache.fetch(__MODULE__, :facts, path, &scan/1)
+
+  # The facts of each lib file less what it calls, once per run.
+  defp lib(package_root) do
+    SourceCache.once({__MODULE__, :lib, package_root}, fn _ ->
+      for path <- lib_files(package_root), do: {path, Map.drop(facts(path), [:calls, :names])}
+    end)
+  end
+
+  @walked %{
+    aliases: %{},
+    attributes: %{},
+    schemas: [],
+    evaluators: [],
+    data: [],
+    env: [],
+    os_env: [],
+    raises: [],
+    imports: [],
+    uses: %{calls: [], locals: [], names: []}
+  }
+
+  defp scan(source) do
+    ast =
+      case Code.string_to_quoted(source, columns: false) do
+        {:ok, ast} -> ast
+        {:error, _} -> nil
+      end
+
+    {_, walked} = Macro.prewalk(ast, @walked, &visit/2)
+    aliases = walked.aliases
+
+    options =
+      for {parts, schema, line} <- Enum.reverse(walked.schemas),
+          resolve(parts, aliases) in @dsl_structs,
+          {name, opts} <- schema_entries(schema, walked.attributes),
+          do: {name, Keyword.get(opts, :type), line}
+
+    dsl_errors =
+      for {parts, line} <- walked.raises,
+          resolve(parts, aliases) == [:Spark, :Error, :DslError],
+          do: line
+
+    %{
+      defs: module_defs(ast, []),
+      defined: defined(ast, []),
+      options: options,
+      evaluators: Enum.reverse(walked.evaluators),
+      data: Enum.reverse(walked.data),
+      env: Enum.sort(walked.env),
+      os_env: Enum.sort(walked.os_env),
+      dsl_errors: Enum.sort(dsl_errors),
+      calls: calls(walked.uses, walked.imports, aliases),
+      names: MapSet.new(walked.uses.names)
+    }
+  end
+
+  defp calls(uses, imports, aliases) do
+    imports = imports |> Enum.map(&resolve_module(&1, aliases)) |> Enum.uniq()
+
+    remote =
+      for {parts, fun, arity} <- uses.calls, do: {resolve_module(parts, aliases), fun, arity}
+
+    remote ++ for {fun, arity} <- uses.locals, module <- imports, do: {module, fun, arity}
+  end
+
+  # `collect/2` hides a piped call from the rest of the walk, so the other
+  # steps read it before it goes.
+  defp visit(node, walked) do
+    {next, uses} = collect(node, walked.uses)
+    walked = observe(node, %{walked | uses: uses})
+
+    case {node, next} do
+      {{:|>, _, [_, call]}, {:|>, _, [_, {:__block__, _, _} = block]}} when call != block ->
+        {next, observe(call, walked)}
+
+      _ ->
+        {next, walked}
+    end
+  end
+
+  defp observe(node, walked) do
+    %{
+      walked
+      | aliases: alias_step(node, walked.aliases),
+        attributes: attribute_step(node, walked.attributes),
+        schemas: schema_step(node, walked.schemas),
+        evaluators: evaluator_step(node, walked.evaluators),
+        data: data_step(node, walked.data),
+        env: env_step(node, walked.env),
+        os_env: os_env_step(node, walked.os_env),
+        raises: raise_step(node, walked.raises),
+        imports: import_step(node, walked.imports)
+    }
+  end
 
   @doc false
   def parse(path) do

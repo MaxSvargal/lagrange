@@ -1,11 +1,11 @@
 defmodule LagrangeWeb.Shell.Router.Screens do
   @moduledoc """
   The screens `LagrangeWeb.Shell.Router.lagrange_screens/1` mounts
-  (`web-shell/FR-415`, `web-shell/FR-417`): every module under the given
+  (`web-shell/FR-427`, `web-shell/FR-429`): every module under the given
   source directories whose body calls `use LagrangeWeb.Screen`, compiled,
   with no two sharing a `key` or holding overlapping paths.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
 
   @doc "The `.ex` files under `dirs` that declare a screen, sorted."
   @spec files([Path.t()]) :: [Path.t()]

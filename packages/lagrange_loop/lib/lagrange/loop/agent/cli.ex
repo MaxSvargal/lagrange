@@ -7,10 +7,25 @@ defmodule Lagrange.Loop.Agent.Cli do
   role, the closing note's schema (`--json-schema`), and
   `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` in its environment. The
   prompt goes on stdin. Option `:executable` names the CLI (default `claude`).
+  A request with `:as` runs the CLI as that Unix user through
+  `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
+  0002, that user's own container engine and git trusting the owner's
+  repositories; option `:sudo` names sudo.
   """
   @moduledoc tier: :internal
 
   @behaviour Lagrange.Loop.Agent
+
+  @lagrange_as "/usr/local/bin/lagrange-as"
+  @as_user ~S{cd "$1" || exit 1; shift; umask 002; DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock; export DOCKER_HOST; exec "$@"}
+
+  @trust [
+    {"GIT_CONFIG_COUNT", "1"},
+    {"GIT_CONFIG_KEY_0", "safe.directory"},
+    {"GIT_CONFIG_VALUE_0", "*"}
+  ]
+
+  @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
   alias Lagrange.Loop.Agent.Stream
 
@@ -36,8 +51,8 @@ defmodule Lagrange.Loop.Agent.Cli do
           {:args,
            [
              "-c",
-             ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT"),
-             executable | args(request, session)
+             ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT")
+             | command(request, executable, session, opts)
            ]}
         ])
 
@@ -54,6 +69,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       }
 
       cond do
+        Stream.not_signed_in?(events) -> {:error, @not_signed_in}
         halted or result != %{} -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
       end
@@ -61,6 +77,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       File.rm(prompt_file)
     end
   end
+
+  @doc "The harness fault a turn returns when the agent CLI is not signed in."
+  @spec not_signed_in() :: String.t()
+  def not_signed_in, do: @not_signed_in
 
   @doc "The argv of one turn, the prompt aside: the same for every session of a role but for the session flag."
   @spec args(Lagrange.Loop.Agent.request(), String.t()) :: [String.t()]
@@ -74,20 +94,39 @@ defmodule Lagrange.Loop.Agent.Cli do
       optional("--effort", model[:effort]) ++
       optional("--max-turns", model[:max_turns]) ++
       optional("--max-budget-usd", model[:max_budget_usd]) ++
+      optional("--tools", Map.get(request, :tools)) ++
       if(request.resume, do: ["--resume", session], else: ["--session-id", session])
   end
+
+  defp command(request, executable, session, opts) do
+    case Map.get(request, :as) do
+      nil ->
+        [executable | args(request, session)]
+
+      user ->
+        vars = Map.new(fixed_env() ++ @trust ++ request.env)
+        unset = for {k, false} <- vars, do: ["-u", k]
+        set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
+
+        [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
+          [request.cwd, "env"] ++
+          List.flatten(unset) ++ set ++ [executable | args(request, session)]
+    end
+  end
+
+  defp fixed_env,
+    do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
 
   defp optional(_flag, nil), do: []
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file) do
-    [
-      {~c"LAGRANGE_LOOP_PROMPT", String.to_charlist(prompt_file)},
-      {~c"GATEHOUSE_ACTOR", ~c"agent"},
-      {~c"GATEHOUSE_LOOP", ~c"1"},
-      {~c"CLAUDECODE", false}
-    ] ++ Enum.map(request.env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end)
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ request.env]
+    |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
+
+  defp value(false), do: false
+  defp value(v), do: String.to_charlist(v)
 
   defp collect(port, on_call, events, partial, halted) do
     receive do

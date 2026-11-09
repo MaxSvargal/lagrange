@@ -18,7 +18,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   never reached -- it would answer `200 OK` while the request still gets
   the catch-all's response. That is why the whole route set is replaced
   in one write: every platform route is a top-level route, `@id`
-  `axonn-route-<host>`, and `replace_routes/2` writes the server back
+  `<product>-route-<host>`, and `replace_routes/2` writes the server back
   with the new set at the front in place of the old, so there is no
   instant in which a hostname kept across the write is unrouted.
 
@@ -38,9 +38,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   @server "srv0"
   @crawler_path "/robots.txt"
-  @container_id "axonn-routes"
-  @route_prefix "axonn-route-"
-  @fallback_id "axonn-upstream-failed"
   @failed_header "X-Axonn-Upstream-Failed"
 
   @doc """
@@ -48,7 +45,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   configuration write.
 
   Reads the server's configuration, puts `route_set/1` at the front,
-  drops every other route the platform itself installed, and writes the
+  drops every other route in its `prefix/0` namespace, and writes the
   server back with one `POST`. Every route the platform did not install
   keeps its content and its order.
 
@@ -108,7 +105,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
       config
       |> get_in(["errors", "routes"])
       |> List.wrap()
-      |> Enum.reject(&match?(%{"@id" => @fallback_id}, &1))
+      |> Enum.reject(&platform_route?/1)
 
     hosts =
       for %{hostname: hostname} = route <- Enum.uniq_by(routes, & &1.hostname),
@@ -129,7 +126,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   defp fallback_route(hosts, upstreams) do
     %{
-      "@id" => @fallback_id,
+      "@id" => prefix() <> "upstream-failed",
       "match" => [%{"host" => hosts}],
       "handle" => [
         %{
@@ -202,9 +199,15 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
     if MapSet.member?(taken, id), do: distinct_id(base, taken, n + 1), else: id
   end
 
-  defp platform_route?(%{"@id" => @container_id}), do: true
-  defp platform_route?(%{"@id" => @route_prefix <> _host}), do: true
+  defp platform_route?(%{"@id" => id}) when is_binary(id), do: String.starts_with?(id, prefix())
   defp platform_route?(_route), do: false
+
+  # The namespace this release writes in: every route and error route whose `@id` starts
+  # with the product's name and `-` (`deployment/FR-237`). A tenant name holds no `-`, so
+  # one tenant's namespace never starts another's, and every route outside it is the host's.
+  @doc false
+  @spec prefix() :: String.t()
+  def prefix, do: Lagrange.Config.product_slug() <> "-"
 
   defp read_server(path, opts) do
     case request(:get, path, nil, opts) do
@@ -260,7 +263,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   @doc "The deterministic `@id` for a hostname's route."
   @spec route_id(String.t()) :: String.t()
-  def route_id(hostname), do: @route_prefix <> String.replace(hostname, ".", "-")
+  def route_id(hostname), do: prefix() <> "route-" <> String.replace(hostname, ".", "-")
 
   @doc "The path the crawler leg answers."
   @spec crawler_path() :: String.t()

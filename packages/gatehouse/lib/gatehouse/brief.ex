@@ -10,9 +10,11 @@ defmodule Gatehouse.Brief do
   `brief:` in `.gatehouse.exs` names `trees:`, each `{app, lib}` an app
   directory and the lib directory holding its contexts, and `tests:`, the
   test directory under each app. `contexts:` and `namespace:` default to the
-  `graph:` section's. It writes no file.
+  `graph:` section's. It writes no file. `--gates` and `--codemap` print the
+  gate table and the codemap's tables instead (`testing/FR-1039`).
   """
 
+  alias Gatehouse.Brief.Files
   alias Gatehouse.Graph.Contexts
 
   @compile {:no_warn_undefined, [Ash.Domain.Info, Ash.Resource.Info]}
@@ -97,7 +99,8 @@ defmodule Gatehouse.Brief do
           Enum.map(owned, &inspect/1),
           Keyword.get_lazy(settings, :specs, fn -> specs(settings) end)
         ),
-      test_command: test_command(files, promoted_tests(settings, context) -- files, settings),
+      test_command:
+        Files.test_command(files, Files.promoted_tests(settings, context) -- files, settings),
       gates:
         gates(files, Keyword.get_lazy(settings, :planner, fn -> planner(settings) end), settings)
     }
@@ -240,100 +243,11 @@ defmodule Gatehouse.Brief do
 
   @doc "The files of `context` under the settings' root: its lib and test trees."
   @spec files(keyword(), String.t(), [String.t()]) :: [String.t()]
-  def files(settings, context, names) do
-    root = settings[:root]
-
-    if context == inspect(settings[:namespace]),
-      do: namespace_files(root, settings, names),
-      else: context_files(root, settings, Macro.underscore(context))
-  end
-
-  defp namespace_files(root, settings, names) do
-    dirs = Enum.map(names, &Macro.underscore/1)
-
-    lib =
-      for {app, lib} <- settings[:trees],
-          path <- Path.wildcard(Path.join([root, lib, "*.ex"])),
-          Path.basename(path, ".ex") not in dirs,
-          do: {app, Path.relative_to(path, root)}
-
-    tests =
-      for {app, path} <- lib,
-          test = Path.join([app, settings[:tests], Path.basename(path, ".ex") <> "_test.exs"]),
-          File.exists?(Path.join(root, test)),
-          do: test
-
-    Enum.map(lib, &elem(&1, 1)) ++ tests
-  end
-
-  defp context_files(root, settings, dir) do
-    settings[:trees]
-    |> Enum.flat_map(fn {app, lib} ->
-      tests = Path.join(app, settings[:tests])
-
-      [Path.join(lib, dir), Path.join(tests, dir)]
-      |> Enum.flat_map(&Path.wildcard(Path.join([root, &1, "**/*.{ex,exs}"])))
-      |> Enum.concat(Path.wildcard(Path.join([root, lib, dir <> ".ex"])))
-      |> Enum.concat(Path.wildcard(Path.join([root, tests, dir <> "_test.exs"])))
-    end)
-    |> Enum.map(&Path.relative_to(&1, root))
-    |> Enum.sort()
-  end
+  defdelegate files(settings, context, names), to: Files
 
   @doc false
   @spec promoted_tests(keyword(), String.t()) :: [String.t()]
-  def promoted_tests(settings, context) do
-    root = settings[:root]
-    namespace = inspect(settings[:namespace])
-    openspec = Keyword.get(settings[:config] || [], :openspec, [])[:root] || "openspec"
-    module = ~r/(?<![\w.])#{Regex.escape(namespace <> "." <> context)}(?![\w])/
-
-    rows =
-      case File.read(Path.join([root, openspec, "promoted.tsv"])) do
-        {:ok, text} when context != namespace -> String.split(text, "\n", trim: true)
-        _none -> []
-      end
-
-    Enum.sort(
-      for row <- rows,
-          not String.starts_with?(row, "#"),
-          [_change, _test, live | _] <- [String.split(row, "\t")],
-          {:ok, source} <- [File.read(Path.join(root, live))],
-          Regex.match?(module, source),
-          uniq: true,
-          do: live
-    )
-  end
-
-  defp test_command(files, promoted, settings) do
-    tests = settings[:tests]
-
-    own =
-      for {app, _lib} <- settings[:trees],
-          file <- files,
-          String.starts_with?(file, Path.join(app, tests) <> "/"),
-          do: {app, test_target(String.replace_prefix(file, app <> "/", ""), tests)}
-
-    carried =
-      for path <- promoted,
-          [app, rel] <- [String.split(path, "/test/", parts: 2)],
-          do: {app, Path.join("test", rel)}
-
-    targets = Enum.uniq(own ++ carried)
-
-    commands =
-      for app <- targets |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
-          do: "(cd #{app} && mix test " <> Enum.join(for({^app, t} <- targets, do: t), " ") <> ")"
-
-    if commands != [], do: Enum.join(commands, "; ")
-  end
-
-  defp test_target(path, tests) do
-    case path |> String.replace_prefix(tests <> "/", "") |> Path.split() do
-      [_file] -> path
-      [dir | _] -> Path.join(tests, dir)
-    end
-  end
+  defdelegate promoted_tests(settings, context), to: Files
 
   @doc "The `precommit` steps whose scope covers `files`, or that run whole, with their fixes."
   def gates(files, planner, settings) do
@@ -389,20 +303,56 @@ defmodule Gatehouse.Brief do
   defp list(items), do: Enum.join(items, ", ")
 
   @doc """
-  Prints the brief `argv` names (`<Context> [--json]`) for the project under
-  `root`, or raises with the declared names.
+  Prints the brief `argv` names (`<Context> [--json]`, `--change <id>` for
+  the contexts a change names, by `Gatehouse.Brief.Change`, or `--gates` and
+  `--codemap` for the generated gate and codemap tables) for the project
+  under `root`, or raises with the declared names or the open changes.
+  `overrides` replace settings, as `brief/2`'s `opts` do.
   """
-  @spec main([String.t()], Path.t()) :: :ok
-  def main(argv, root \\ Gatehouse.Config.root()) do
-    {opts, args} = OptionParser.parse!(argv, strict: [json: :boolean])
+  @spec main([String.t()], Path.t(), keyword()) :: :ok
+  def main(argv, root \\ Gatehouse.Config.root(), overrides \\ []) do
+    {opts, args} =
+      OptionParser.parse!(argv,
+        strict: [json: :boolean, change: :string, gates: :boolean, codemap: :boolean]
+      )
 
-    with [name] <- args,
-         {:ok, settings} <- settings(root),
+    case {args, opts[:change], opts[:json], opts[:gates], opts[:codemap]} do
+      {[], nil, nil, true, _codemap} ->
+        Mix.shell().info(Gatehouse.Table.text(Gatehouse.Config.read(root)))
+
+      {[], nil, nil, nil, true} ->
+        Mix.shell().info(Gatehouse.Codemap.text(root))
+
+      {[], id, nil, nil, nil} when is_binary(id) ->
+        change(id, root, overrides)
+
+      {[name], nil, _json, nil, nil} ->
+        context(name, opts, root, overrides)
+
+      _ ->
+        Mix.raise(
+          "usage: mix gatehouse.brief <Context> [--json] | --change <id> | --gates | --codemap"
+        )
+    end
+  end
+
+  defp context(name, opts, root, overrides) do
+    with {:ok, settings} <- settings(root),
+         settings = Keyword.merge(settings, overrides),
          {:ok, brief} <- brief(name, settings) do
       Mix.shell().info(if opts[:json], do: to_json(brief), else: to_text(brief, settings))
     else
       {:error, names} -> Mix.raise(error(names, root))
-      _args -> Mix.raise("usage: mix gatehouse.brief <Context> [--json]")
+    end
+  end
+
+  defp change(id, root, overrides) do
+    with {:ok, settings} <- settings(root),
+         {:ok, text} <- Gatehouse.Brief.Change.text(id, Keyword.merge(settings, overrides)) do
+      Mix.shell().info(text)
+    else
+      {:error, message} when is_binary(message) -> Mix.raise(message)
+      {:error, names} -> Mix.raise(error(names, root))
     end
   end
 

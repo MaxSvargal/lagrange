@@ -1,8 +1,8 @@
 - name: The installer for the pinned playbook runner
   ansible.builtin.apt:
-    name: pipx
+    name: "{{ lagrange_drift_packages }}"
     state: present
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
 
 - name: Read the installed playbook runner version
   ansible.builtin.command:
@@ -18,7 +18,7 @@
     PIPX_HOME: /opt/pipx
     PIPX_BIN_DIR: /usr/local/bin
   when:
-    - not lagrange_host_guest | bool
+    - not lagrange_host_tenant | bool
     - ("[core " ~ lagrange_drift_ansible_core ~ "]") not in lagrange_drift_runner_now.stdout | default('')
   changed_when: true
 
@@ -26,10 +26,10 @@
   ansible.builtin.debug:
     msg: >-
       NOTICE: {{ lagrange_drift_runner }} is ansible-core
-      {{ lagrange_drift_runner_now.stdout | regex_search('\[core ([^]]+)\]', '\1') | first }}, installed by the host
-      owner {{ lagrange_host_owner }}; this product pins {{ lagrange_drift_ansible_core }} and installs nothing
+      {{ lagrange_drift_runner_now.stdout | regex_search('\[core ([^]]+)\]', '\1') | first }}, installed by
+      {{ lagrange_host_installer }}; this product pins {{ lagrange_drift_ansible_core }} and installs nothing
   when:
-    - lagrange_host_guest | bool
+    - lagrange_host_tenant | bool
     - lagrange_drift_runner_now.rc == 0
     - ("[core " ~ lagrange_drift_ansible_core ~ "]") not in lagrange_drift_runner_now.stdout
 
@@ -37,7 +37,7 @@
   ansible.builtin.assert:
     that: lagrange_drift_runner_now.rc == 0
     fail_msg: >-
-      {{ lagrange_drift_runner }} does not run; converge the host owner {{ lagrange_host_owner }} first,
+      {{ lagrange_drift_runner }} does not run; converge {{ lagrange_host_installer }} first,
       which installs it
     quiet: true
-  when: lagrange_host_guest | bool
+  when: lagrange_host_tenant | bool

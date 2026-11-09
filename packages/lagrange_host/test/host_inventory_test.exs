@@ -1,7 +1,7 @@
 defmodule LagrangeHost.HostInventoryTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp product(root, inventory) do
     write(root, "ops/host.exs", inspect(%{release: "demo"}))
@@ -106,14 +106,14 @@ defmodule LagrangeHost.HostInventoryTest do
       assert :counters.get(counter, 1) == 2
     end
 
-    test "the converge reads the collections where they were installed", %{tmp_dir: root} do
+    test "the converge reads the product's collections, then the package's", %{tmp_dir: root} do
       config = product(root, @one)
 
       {_exe, _args, opts} = LagrangeHost.converge(config, root)
 
-      assert {"ANSIBLE_COLLECTIONS_PATH", Path.join(root, "ops/ansible/.collections")} in opts[
-               :env
-             ]
+      own = Path.join(root, "ops/ansible/.collections")
+      package = Path.join(LagrangeHost.ansible_dir(), ".collections")
+      assert {"ANSIBLE_COLLECTIONS_PATH", "#{own}:#{package}"} in opts[:env]
     end
 
     test "a failed install is not stamped", %{tmp_dir: root} do

@@ -29,7 +29,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 ### Gates
 
-- Run `mix precommit` when you are done and fix everything it reports. Steps the diff cannot affect skip. One run reports every failing step with its fix; `mix fix` applies the mechanical ones. Its steps are `Ops.Gates` in `ops/lib/gates.ex`, tabled in `docs/agents/gates.md` (generated; `mix gates.check --write`).
+- Run `mix precommit` when you are done and fix everything it reports. Steps the diff cannot affect skip. One run reports every failing step with its fix; `mix fix` applies the mechanical ones. Its steps are `Ops.Gates` in `ops/lib/gates.ex`, tabled by `mix gatehouse.brief --gates`.
 - `precommit` checks the packages; `mix openspec.check` checks the process (OpenSpec tree, ids, status, scenario links, doc references) and `.githooks/pre-push` runs it on every push. Run it yourself before pushing a change to `openspec/`.
 - `mix prepush` runs `precommit`'s steps over the whole tree and adds `openspec.check`, Sobelow per package and the packages' and `ops`' suites, run side by side. CI runs it through `.gitlab-ci.yml`; a product's pipeline extends `ci/gate.gitlab-ci.yml`.
 
@@ -37,6 +37,6 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 - Where code lives: `codemap.md`. Read it before searching.
 - Ash or Phoenix work: load the `ash-framework` or `phoenix-framework` skill first. Stack, specs, naming and Elixir rules: `conventions.md`.
-- Tests: `testing.md`. While iterating, run only the package you are editing: `cd packages/<p> && MIX_DEPS_PATH=../../deps mix test`.
+- Tests: `testing.md`. While iterating, run only the package you are editing: `cd packages/<p> && MIX_DEPS_PATH="$PWD/../../deps" mix test`.
 - Baseline against `main`; out-of-scope failures: `baseline-and-collisions.md`.
 - Skills and sub-agents: `skills.md`. Work tracking: `issue-tracker.md`. Domain sources: `domain.md`.

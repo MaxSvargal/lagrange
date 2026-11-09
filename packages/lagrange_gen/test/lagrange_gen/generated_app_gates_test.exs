@@ -22,13 +22,23 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
     prepush = section(config, "prepush")
 
     names = fn text -> Regex.scan(~r/:"?([a-z_. ]+)"?/, text) |> Enum.map(&List.last/1) end
-    default = ["compile", "deps.unlock", "format", "test_hygiene", "restated deps", "quarantine"]
-    assert names.(precommit) == default
+
+    assert names.(precommit) ==
+             [
+               "compile",
+               "deps.unlock",
+               "format",
+               "test_hygiene",
+               "restated deps",
+               "encapsulated libraries",
+               "quarantine"
+             ]
+
     assert "test.affected" in names.(prepush)
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
-    assert mix =~ ~s(precommit: "gatehouse.run precommit")
-    assert mix =~ ~s(prepush: "gatehouse.run prepush")
+    assert mix =~ ~s(precommit: [&fetch_locked/1, "gatehouse.run precommit"])
+    assert mix =~ ~s(prepush: [&fetch_locked/1, "gatehouse.run prepush"])
   end
 
   @tag subject: "LagrangeGen.Lanes.base_lanes/one-lane-runs-the-app-suite"
@@ -42,7 +52,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
   end
 
   @tag scenario: "verification/FR-066/S3"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a hygiene finding in a generated app is printed and passes", %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "test"))
 

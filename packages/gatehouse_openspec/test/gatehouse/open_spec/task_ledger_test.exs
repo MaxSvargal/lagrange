@@ -1,11 +1,12 @@
 defmodule Gatehouse.OpenSpec.TaskLedgerTest do
   @moduledoc "A change's task list keeps its tasks against the base (`verification/FR-1004`)."
-  # protects: an agent's diff that drops, rewrites or ticks a task without its evidence is refused
+  # protects: an agent's diff that drops, rewrites or ticks a task without its evidence is refused, unless an SCR accepted before the diff covers the rewrite
+  # protects: verification/FR-1074
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.TaskLedger
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
   @tasks "openspec/changes/grade/tasks.md"
 
@@ -78,6 +79,7 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
   @tag scenario: "verification/FR-1004/S2"
   test "a tick without a required line blocks and names the task and the line", %{tmp_dir: dir} do
     work!(dir)
+    put!(dir, "lib/a.ex", "")
 
     put!(
       dir,
@@ -85,7 +87,7 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
       String.replace(
         @base,
         "- [ ] 2.2 Add the read-only step.\n",
-        "- [x] 2.2 Add the read-only step.\n  Fault-injection: the globs read once.\n"
+        "- [x] 2.2 Add the read-only step.\n  Fault-injection: lib/a.ex -- the globs read once.\n"
       )
     )
 
@@ -99,6 +101,8 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
 
   test "a tick with every required line, and notes added under a task, pass", %{tmp_dir: dir} do
     work!(dir)
+    put!(dir, "lib/a.ex", "")
+    put!(dir, "test/a_test.exs", "")
 
     put!(
       dir,
@@ -106,7 +110,7 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
       @base
       |> String.replace(
         "- [ ] 2.2 Add the read-only step.\n",
-        "- [x] 2.2 Add the read-only step.\n  Fault-injection: x.\n  Caught-by: `t`.\n"
+        "- [x] 2.2 Add the read-only step.\n  Fault-injection: lib/a.ex -- read once.\n  Caught-by: test/a_test.exs:3 -- \"reads once\"\n"
       )
       |> String.replace("2.3 Add the task ledger.\n", "2.3 Add the task ledger.\n  A note.\n")
     )
@@ -154,6 +158,71 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
     assert run(dir, actor: :agent, tick_requires: []) == :ok
   end
 
+  @scr "openspec/changes/grade/scr/001-rewrite.md"
+  @rewritten String.replace(@base, "Add the task ledger.", "Add the task ledger by its SCR.")
+
+  defp scr(decision, covers \\ "2.3") do
+    """
+    # SCR-001: task #{covers} names the wrong step
+
+    Recommended: accept the proposed text.
+    #{decision}
+    Covers: #{@tasks}##{covers}
+    """
+  end
+
+  @tag scenario: "verification/FR-1135/S1"
+  test "a person's diff applying an accepted SCR passes", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @scr, scr("Decision: accepted as proposed"))
+    put!(dir, @tasks, @rewritten)
+
+    assert run(dir, actor: :person, tick_requires: []) == :ok
+  end
+
+  @tag scenario: "verification/FR-1135/S2"
+  test "an agent applies an SCR the base holds accepted", %{tmp_dir: dir} do
+    work!(dir, %{@tasks => @base, @scr => scr("Decision: accepted as proposed")})
+    put!(dir, @tasks, @rewritten)
+
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+  end
+
+  @tag scenario: "verification/FR-1135/S3"
+  test "an agent cannot accept its own SCR", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @scr, scr("Status: decided\nDecision: accepted as proposed"))
+    put!(dir, @tasks, @rewritten)
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
+  end
+
+  @tag scenario: "verification/FR-1135/S4"
+  test "an open SCR, or one covering another task, sanctions nothing", %{tmp_dir: dir} do
+    work!(dir, %{
+      @tasks => @base,
+      @scr => scr(""),
+      "openspec/changes/grade/scr/002-other.md" => scr("Decision: accepted", "2.2")
+    })
+
+    put!(dir, @tasks, @rewritten)
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
+    assert {:warned, warned} = run(dir, actor: :person, tick_requires: [])
+    assert warned =~ "task 2.3"
+  end
+
+  @tag scenario: "verification/FR-1135/S5"
+  test "a rejected SCR does not sanction", %{tmp_dir: dir} do
+    work!(dir, %{@tasks => @base, @scr => scr("Decision: rejected, 2026-11-06")})
+    put!(dir, @tasks, @rewritten)
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
+  end
+
   @tag scenario: "verification/FR-1003/S5"
   test "on the base branch the read-only, task-ledger and test-integrity steps end skipped",
        %{tmp_dir: dir} do
@@ -178,5 +247,68 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
       assert {:skipped, reason} = outcome
       assert reason =~ "the branch is the base develop"
     end
+  end
+end
+
+defmodule Gatehouse.OpenSpec.TaskLedgerNotesTest do
+  # protects: verification/FR-1074
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.OpenSpec.TaskLedger
+
+  @moduletag :tmp_dir
+  @requires ["Fault-injection:", "Caught-by:"]
+
+  setup %{tmp_dir: root} do
+    for path <- ["lib/guard.ex", "test/guard_test.exs"] do
+      File.mkdir_p!(Path.join(root, Path.dirname(path)))
+      File.write!(Path.join(root, path), "")
+    end
+
+    :ok
+  end
+
+  defp unnoted(body, root), do: TaskLedger.unnoted(body, @requires, root)
+
+  @tag scenario: "verification/FR-1074/S1"
+  test "a note with no path names the task and the note", %{tmp_dir: root} do
+    body =
+      "- [x] 1.1 Guard\n  Fault-injection: dropped the guard\n  Caught-by: test/guard_test.exs:4 -- \"guards\"\n"
+
+    assert [message] = unnoted(body, root)
+    assert message =~ "task 1.1"
+    assert message =~ ~s("Fault-injection: dropped the guard")
+  end
+
+  test "a note whose path is not in the working tree is refused; one whose path is passes", %{
+    tmp_dir: root
+  } do
+    shaped =
+      "- [x] 1.1 Guard\n  Fault-injection: lib/guard.ex -- dropped it\n  Caught-by: `test/guard_test.exs`:4 -- \"guards\"\n"
+
+    assert unnoted(shaped, root) == []
+
+    assert [message] = unnoted(String.replace(shaped, "lib/guard.ex", "lib/gone.ex"), root)
+    assert message =~ "Fault-injection:"
+  end
+
+  @tag scenario: "verification/FR-1074/S2"
+  test "an opt-out with a reason needs no notes", %{tmp_dir: root} do
+    assert unnoted("- [x] 2.1 Reword the guide {no-behavior: docs only}\n", root) == []
+  end
+
+  @tag scenario: "verification/FR-1074/S3"
+  test "an opt-out with no reason names the task", %{tmp_dir: root} do
+    assert [message] = unnoted("- [x] 2.1 Reword the guide {no-behavior: }\n", root)
+    assert message =~ "task 2.1"
+  end
+
+  test "an opt-out that does not close on its line is refused", %{tmp_dir: root} do
+    assert [message] = unnoted("- [x] 2.1 Reword the guide {no-behavior: docs\n  only}\n", root)
+    assert message =~ "does not close on its line"
+  end
+
+  test "with no required lines nothing is judged", %{tmp_dir: root} do
+    assert TaskLedger.unnoted("- [x] 2.1 Guard {no-behavior: }\n", [], root) == []
   end
 end

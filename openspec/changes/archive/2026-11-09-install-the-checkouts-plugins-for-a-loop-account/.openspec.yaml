@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-08
+status: in-progress
+level: platform
+depends_on: [fast-forward-a-loop-checkout-and-record-a-failed-setup]
+blast_radius: contained
+autonomy: attended
+stream: runtime

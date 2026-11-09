@@ -89,8 +89,10 @@ wins over either.
 
 ## Running
 
-The engine admits a run with
-`Lagrange.Engine.Flow.Runner.start(flow, input, scope: scope)`. A flow's
+Start a run with `Lagrange.Engine.Flow.start(flow, input, scope: scope)`
+and signal it with `Lagrange.Engine.Flow.signal(run_id, name, payload,
+scope: scope)`; never name `Lagrange.Engine.Flow.Runner`. A test that
+performs or lists a run's jobs names the worker as `Lagrange.Engine.Flow.worker/0`. A flow's
 steps become its stages and roles, each role carrying its step's words.
 A flow needs no `roles` block; a step that declares words and also has a
 `roles` entry of its name fails to compile. A flow that declares no route

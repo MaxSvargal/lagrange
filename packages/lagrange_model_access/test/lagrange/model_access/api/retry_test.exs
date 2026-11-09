@@ -1,7 +1,7 @@
 defmodule Lagrange.ModelAccess.Api.RetryTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag :capture_log
 
   import ExUnit.CaptureLog, only: [with_log: 1]

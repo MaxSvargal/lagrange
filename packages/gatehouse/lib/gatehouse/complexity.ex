@@ -5,14 +5,17 @@ defmodule Gatehouse.Complexity do
   (heredoc lines excluded), moduledocs over 15 lines, application config
   keys and environment variables read, and behaviours with one
   implementation and no test double, all under `lib`. A measure above its
-  row is reported with the files it counts; it never blocks.
+  row is reported with the files it counts; it never blocks. A run whose
+  diff touches files (`Gatehouse.Touched`) reports a package only when the
+  diff touches it, naming only the counted files the diff touched
+  (`verification/FR-1092`).
 
   The `complexity:` section of `.gatehouse.exs`: `packages:`, the glob of
   package directories (default `packages/*`).
   """
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Bookkeeping, Config, Finding, SourceCache}
+  alias Gatehouse.{Bookkeeping, Config, Finding, SourceCache, Touched}
 
   @file_name "complexity.ceiling"
   @settings [packages: "packages/*"]
@@ -29,12 +32,19 @@ defmodule Gatehouse.Complexity do
   def blocking?, do: false
 
   @impl true
-  def findings(root) do
+  def findings(root), do: findings(root, Touched.files(root))
+
+  @doc false
+  @spec findings(Path.t(), Touched.t()) :: [Finding.t()]
+  def findings(root, touched) do
     for {dir, measures} <- measure(root),
+        Touched.under?(touched, [dir]),
         ceilings = ceilings(Path.join(root, dir)),
         row <- @rows,
-        {count, named} = Map.fetch!(measures, row),
-        count > Map.get(ceilings, row, 0) do
+        {count, all} = Map.fetch!(measures, row),
+        count > Map.get(ceilings, row, 0),
+        named = touched_names(all, touched),
+        named != [] do
       %Finding{
         rule: "complexity",
         file: Path.join(dir, @file_name),
@@ -44,10 +54,25 @@ defmodule Gatehouse.Complexity do
     end
   end
 
+  # The counted names a diff touched: a name led by a path counts when the
+  # diff touches that path; one with no path (a config key, a behaviour)
+  # counts with its package.
+  defp touched_names(named, :all), do: named
+
+  defp touched_names(named, touched) do
+    Enum.filter(named, fn name ->
+      case Regex.run(~r/\A([^\s:]+\.exs?)[\s:]/, name) do
+        [_, path] -> MapSet.member?(touched, path)
+        nil -> true
+      end
+    end)
+  end
+
   @doc """
-  Writes each package's `complexity.ceiling`: a row above its measure plus
-  the `headroom:` of its `bookkeeping: [ratchets:]` entry is lowered to
-  that, a missing row is added at the measure, and no row is raised.
+  Writes each package's `complexity.ceiling`: a row more than two bands
+  of its `bookkeeping: [ratchets:]` entry above its measure is lowered to
+  the measure plus one band (`verification/FR-1090`), a missing row is
+  added at the measure, and no row is raised.
   """
   @spec write(Path.t()) :: [Path.t()]
   def write(root) do
@@ -57,21 +82,21 @@ defmodule Gatehouse.Complexity do
         path = Path.join([root, dir, @file_name]),
         text = if(File.regular?(path), do: File.read!(path), else: ""),
         entry = Bookkeeping.ratchet(Path.join(dir, @file_name), settings) || [],
-        written = lower(text, measures, Keyword.get(entry, :headroom, 0)),
+        written = lower(text, measures, Bookkeeping.band(entry)),
         written != text do
       File.write!(path, written)
       Path.join(dir, @file_name)
     end
   end
 
-  defp lower(text, measures, headroom) do
+  defp lower(text, measures, band) do
     lines = text |> String.trim_trailing("\n") |> String.split("\n") |> Enum.reject(&(&1 == ""))
 
     kept =
       Enum.map(lines, fn line ->
         with %{key: key} = row <- row(line),
              {count, _} <- Map.get(measures, key) do
-          Bookkeeping.lower_line(:keyed, row, count, headroom)
+          Bookkeeping.lower_line(:keyed, row, count, band)
         else
           _ -> line
         end

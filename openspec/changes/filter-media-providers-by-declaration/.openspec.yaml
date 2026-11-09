@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-10-31
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended

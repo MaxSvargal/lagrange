@@ -8,6 +8,8 @@ defmodule Gatehouse.Maintain do
   `mix deps.*` is left out while `deps` or `_build` is a symlink shared with
   other checkouts, and `mix deps.get` brings `deps` back to the lock whenever
   rolling back a step or returning to the start branch changes `mix.lock`.
+  The `deps.update` step rewrites a prebuilt template's lock with its writer
+  in the same commit, so that lock's own check passes there (`testing/FR-938`).
   """
   @moduledoc tier: :internal
 
@@ -16,8 +18,12 @@ defmodule Gatehouse.Maintain do
   @steps [
     {"ceilings",
      run: ["mix gatehouse.complexity --write", "mix gatehouse.surface --write"], keep: :lowering},
-    {"deps.update", run: ["mix deps.update --all", "mix deps.unlock --unused"]},
-    {"codemap", run: ["mix gatehouse.codemap --write"]},
+    {"deps.update",
+     run: [
+       "mix deps.update --all",
+       "mix deps.unlock --unused",
+       "test ! -d docker/sandbox-prewarm || mix lagrange_gen.prewarm.lock --write"
+     ]},
     {"unused surface", run: ["mix gatehouse.surface --write"], keep: :report},
     {"registries", run: ["mix gatehouse.registries"], keep: :report},
     {"dead functions", keep: :deletions}
@@ -60,6 +66,10 @@ defmodule Gatehouse.Maintain do
       {:ok, summary}
     end
   end
+
+  @doc "The built-in steps, which `.gatehouse.exs` `maintain: [steps:]` replaces."
+  @spec steps() :: [{String.t(), keyword()}]
+  def steps, do: @steps
 
   @doc "The summary as text, one line per commit, left-out step and report."
   @spec text(summary()) :: String.t()

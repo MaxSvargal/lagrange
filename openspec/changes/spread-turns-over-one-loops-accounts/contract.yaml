@@ -1,0 +1,129 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-262/S7
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-264/S1
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-264/S2
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-265/S1
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-140/S5
+    test: test/host_profile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S1
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S2
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S3
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S4
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S5
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S6
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S6
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S1
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S2
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S3
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S7
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S8
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S9
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S4
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S5
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S6
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S7
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: deployment/FR-265/S2
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-265/S3
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S1
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S2
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S3
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S4
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S5
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-262/S3
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-265/S4
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-241/S8
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S9
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-264/S3
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-264/S4
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-265/S5
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S6
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-140/S6
+    test: test/host_profile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S10
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-240/S11
+    test: test/service_unit_test.exs
+    app: lagrange_loop

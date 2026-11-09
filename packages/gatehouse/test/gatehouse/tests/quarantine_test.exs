@@ -1,4 +1,5 @@
 defmodule Gatehouse.Tests.QuarantineTest do
+  # protects: quarantine tags are owned, dated, capped and run in a lane that never fails; an archived owner is refused and each new tag is one quarantined event; a quarantined test is releasable after 10 passing runs since its last failure (testing/FR-050, testing/FR-1084)
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -8,7 +9,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
 
   @today ~D[2026-10-20]
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, name, body) do
     path = Path.join([dir, "test", name])
@@ -228,7 +229,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
       )
 
       GenServer.cast(recorder, {:suite_finished, %{}})
-      :sys.get_state(recorder)
+      GenServer.stop(recorder)
 
       assert Map.has_key?(
                Store.durations(store, :plain),
@@ -240,6 +241,97 @@ defmodule Gatehouse.Tests.QuarantineTest do
       assert map_size(times) == 3
       assert Enum.sort(Map.values(times)) == [3, 5, 7]
       assert Enum.all?(Map.keys(times), &(&1 =~ "three_test.exs"))
+    end
+  end
+
+  describe "owner and evidence" do
+    @describetag subject: "testing/FR-1084/S1"
+
+    test "an archived owner is refused, a new tag is recorded once and warned on", %{
+      tmp_dir: dir
+    } do
+      # A checkout whose suite is the app `app/`, as a package is.
+      Gatehouse.GitFixture.repo!(dir, %{
+        "openspec/changes/archive/2026-10-01-old-change/proposal.md" => "",
+        "app/mix.exs" => "",
+        "app/test.ceiling" => "quarantine 2\n",
+        "app/test/a_test.exs" =>
+          quarantined("ATest", ~S|@tag quarantine: {"old-change", ~D[2026-10-19]}|, "first"),
+        "app/test/b_test.exs" =>
+          quarantined("BTest", ~S|@tag quarantine: {"max", ~D[2026-10-19]}|, "second")
+      })
+
+      app = Path.join(dir, "app")
+
+      for _run <- 1..2 do
+        assert {:over, findings} = Quarantine.check(app, today: @today, root: dir)
+
+        assert [refused] = findings
+        assert refused.file == "test/a_test.exs"
+        assert refused.detail =~ "first"
+        assert refused.detail =~ "old-change"
+
+        assert_received {:mix_shell, :info, ["quarantine: warning: test/b_test.exs:" <> warned]}
+        assert warned =~ "second"
+      end
+
+      assert [%{"data" => data}] =
+               Gatehouse.Events.read(dir, with_test: true, kind: "quarantined")
+
+      assert %{"owner" => "max", "expiry" => "2026-11-02"} = data
+      assert data["test"] =~ ~r/\Aapp\/test\/b_test\.exs:[0-9a-f]{12}\z/
+    end
+
+    @tag subject: "testing/FR-1084/S2"
+    test "releasable after 10 passing runs since the last failure, not 9", %{tmp_dir: dir} do
+      tag = ~S|@tag quarantine: {"max", ~D[2026-10-19]}|
+
+      Gatehouse.GitFixture.repo!(dir, %{
+        "app/mix.exs" => """
+        defmodule Steady.MixProject do
+          use Mix.Project
+          def project, do: [app: :steady, version: "0.1.0", deps: []]
+        end
+        """,
+        "app/test/test_helper.exs" => "ExUnit.start(exclude: [:quarantine])\n",
+        "app/test/ten_test.exs" => quarantined("TenTest", tag, "ten in a row"),
+        "app/test/nine_test.exs" => quarantined("NineTest", tag, "nine in a row")
+      })
+
+      app = Path.join(dir, "app")
+      ten = Gatehouse.Tests.Flake.key(app, "test/ten_test.exs", "test ten in a row")
+      nine = Gatehouse.Tests.Flake.key(app, "test/nine_test.exs", "test nine in a row")
+
+      # With this run's pass: ten has 10 passes after its failure; nine
+      # failed at run 8 and has 9 after it, 16 since the tag.
+      runs =
+        Enum.map(["failed" | List.duplicate("passed", 9)], &{ten, &1}) ++
+          Enum.map(
+            List.duplicate("passed", 7) ++ ["failed" | List.duplicate("passed", 8)],
+            &{nine, &1}
+          )
+
+      for {test, outcome} <- runs do
+        data = %{"test" => test, "outcome" => outcome}
+        :ok = Gatehouse.Events.append(dir, "quarantine_run", data, source: "quarantine")
+      end
+
+      printed =
+        capture_io(fn -> assert :ok = Quarantine.report([app], root: dir, today: @today) end)
+
+      lines = String.split(printed, "\n")
+      assert [ten_line] = Enum.filter(lines, &(&1 =~ "ten in a row"))
+      assert [nine_line] = Enum.filter(lines, &(&1 =~ "nine in a row"))
+
+      assert ten_line =~ "max"
+      assert ten_line =~ "expires 2026-11-02, 13 days left"
+      assert ten_line =~ "10 passes in a row"
+      assert ten_line =~ "releasable"
+      assert nine_line =~ "9 passes in a row"
+      refute nine_line =~ "releasable"
+
+      assert length(Gatehouse.Events.read(dir, with_test: true, kind: "quarantine_run")) ==
+               length(runs) + 2
     end
   end
 end

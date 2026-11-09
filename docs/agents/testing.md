@@ -18,7 +18,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | While you are | Run | Costs |
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in the Axonn product's `apps/axonn`, reused server, MEASURED 2026-09-26 |
-| iterating inside one package | `MIX_DEPS_PATH=$PWD/../../deps mix test --exclude machine_global:true` from `packages/<p>` (absolute: a relative path resolves from each dependency's directory) | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
+| iterating inside one package | `MIX_DEPS_PATH="$PWD/../../deps" mix test --exclude machine_global:true` from `packages/<p>` (absolute: a relative path resolves from each dependency's directory) | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
 | about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
@@ -50,13 +50,15 @@ repository's `ops/tiers.exs`.
 | `:machine_global` | the whole Postgres cluster to itself | on by default; excluded under `MIX_TEST_PARTITION` unless `LAGRANGE_MACHINE_GLOBAL=1` | `prepush` package suites |
 | `:integration_docker` | a Docker daemon | `--only integration_docker`; `mix test.tiers` where `docker info` answers 0 | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
 | `:integration_cli` | the real agent CLI | `LAGRANGE_INTEGRATION_CLI=1` | `mix test.live` on request; the `live` gate |
-| `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:playwright` | a browser driver AND the Chromium build that driver pins | probed (driver, then `browsers.json` against the registry) / `LAGRANGE_REQUIRE_BROWSER` | a product's web lane |
 | `:a11y` | a browser driver | `LAGRANGE_A11Y=1` | a product's web lane |
-| `:record_golden` | nothing; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
+| `:record_golden` | nothing outside the suite; it rewrites committed fixtures | `LAGRANGE_RECORD_GOLDEN=1` | a product's `mix fix --golden`, its diff reviewed and committed |
+| `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
 | `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
-| `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
+| `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
+| `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
+| `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
 refuses one over 14 days old or on a test the push changed.

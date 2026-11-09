@@ -12,9 +12,68 @@ defmodule Ops.Gates do
 
   @root Path.expand("../..", __DIR__)
   @compile_step "compile"
+  @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
+  @off_the_chain ["gettext", "ash_codegen"]
+  # The class of every static step (`testing/FR-1116`): `:alone` runs right
+  # after `compile`, before any other static step; `:reads` then runs beside
+  # every other step; `:writes` keeps its place in the chain.
+  @classes %{
+    "compile" => :writes,
+    "packages compile alone" => :writes,
+    "boundary.packages" => :writes,
+    "gettext" => :writes,
+    "ash_codegen" => :writes,
+    "package_surface" => :writes,
+    "complexity" => :writes,
+    "layers" => :alone,
+    "format" => :alone,
+    "deps.unlock" => :reads,
+    "source_rules" => :reads,
+    "text" => :reads,
+    "readonly" => :reads,
+    "prompt_names" => :reads,
+    "doc_links" => :reads,
+    "task_ledger" => :reads,
+    "replay_keys" => :reads,
+    "loop.rehearsal" => :reads,
+    "shellcheck" => :reads,
+    "ansible_lint" => :reads,
+    "package_tests" => :reads,
+    "tree_guards" => :writes,
+    "quarantine" => :reads,
+    "gate_answers" => :reads,
+    "test_put_env" => :reads,
+    "deprecations" => :reads,
+    "registries" => :reads,
+    "rule_tests" => :reads,
+    "signal_listeners" => :reads,
+    "pubsub_check" => :reads,
+    "described_actions" => :reads,
+    "migrations.check" => :reads,
+    "check_comments" => :reads,
+    "image_packages" => :reads,
+    "dead_paths" => :reads,
+    "openspec.check" => :reads,
+    "sobelow" => :reads,
+    "deps.audit" => :reads
+  }
+  @slotted [
+    "packages compile alone",
+    "source_rules",
+    "openspec.check",
+    "shellcheck",
+    "ansible_lint",
+    "gettext",
+    "ash_codegen",
+    "deps.audit"
+  ]
 
   @doc "The repository root."
   def root, do: @root
+
+  @doc "The class of each static step: `:reads`, `:writes` or `:alone`."
+  @spec classes() :: %{String.t() => :reads | :writes | :alone}
+  def classes, do: @classes
 
   @impl true
   def steps(gate), do: list(gate)
@@ -32,10 +91,33 @@ defmodule Ops.Gates do
   @impl true
   def wrap(:prepush, run) do
     System.put_env("LAGRANGE_PREPUSH", "1")
-    run.()
+    Ops.Canary.print_last(@root)
+    guarded(run)
   end
 
-  def wrap(_gate, run), do: run.()
+  def wrap(_gate, run), do: guarded(run)
+
+  defp guarded(run) do
+    guard = Ops.Gates.Guard.start()
+
+    try do
+      run.()
+    else
+      result ->
+        case Ops.Gates.Guard.stop(guard) do
+          [] ->
+            result
+
+          moved ->
+            Mix.raise(
+              "the Mix project or working directory changed while a step ran beside others: " <>
+                inspect(moved)
+            )
+        end
+    after
+      Ops.Gates.Guard.stop(guard)
+    end
+  end
 
   @impl true
   def fixes(_argv) do
@@ -48,22 +130,26 @@ defmodule Ops.Gates do
   def list(:precommit) do
     checks()
     |> Enum.reject(&(&1.name in ["packages compile alone", "layers"]))
+    |> fan_out()
   end
 
   def list(:prepush) do
     [compile | rest] = checks()
 
     static =
-      [compile | Enum.map(rest, &fail_late_deprecations/1)] ++
-        [
-          step("openspec.check", "every OpenSpec and docs process check",
-            run: task("openspec.check"),
-            needs: [@compile_step],
-            fix: {:edit, "what the Fix: line under each failing check above names"}
-          ),
-          Gatehouse.Steps.step(:sobelow),
-          Gatehouse.Steps.step(:"deps.audit")
-        ]
+      ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
+         [
+           step("openspec.check", "every OpenSpec and docs process check",
+             command: "openspec.check --all",
+             run: task("openspec.check", ["--all"]),
+             needs: [@compile_step],
+             fix: {:edit, "what the Fix: line under each failing check above names"}
+           ),
+           Gatehouse.Steps.step(:sobelow),
+           Gatehouse.Steps.step(:"deps.audit")
+         ])
+      |> Enum.map(&beside_suites/1)
+      |> fan_out()
 
     checked = Enum.map(static, & &1.name)
 
@@ -77,10 +163,11 @@ defmodule Ops.Gates do
       for step <- [
             step(
               "affected",
-              "unpassed tests, graders and due tiers (`testing/FR-003`)",
+              "unpassed tests, graders and due tiers (`testing/FR-003`); waits only for the steps that write the builds it reads (`testing/FR-1115`)",
               command: "test.affected",
               run: fn argv -> Mix.Task.rerun("test.affected", ["--gate" | argv]) end,
               guards: :isolation,
+              suites: true,
               fix: lane_fix
             ),
             step(
@@ -91,7 +178,7 @@ defmodule Ops.Gates do
               fix: repeat_fix
             )
           ],
-          do: %{step | needs: checked, after: step.after || []}
+          do: %{step | needs: stage_needs(step, checked), after: step.after || []}
 
     static ++
       tests ++
@@ -104,12 +191,13 @@ defmodule Ops.Gates do
         ),
         step(
           "canary",
-          "the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1026`)",
+          "the blocking products build at this Lagrange commit, the rest after the push lands (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`)",
           command: "lagrange.canary",
           run: fn _argv -> Ops.Canary.report(@root) end,
           inputs: fn -> Ops.Canary.stamp(@root) end,
           needs: [@compile_step],
           after: ["package_surface"],
+          slot: "step",
           fix:
             {:edit,
              "the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first"}
@@ -133,6 +221,16 @@ defmodule Ops.Gates do
           {:edit,
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
+      spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
+        fix:
+          {:edit,
+           "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
+      ),
+      spec_check("consumers", Gatehouse.OpenSpec.Consumers,
+        fix:
+          {:edit,
+           "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
+      ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
@@ -140,6 +238,11 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "the colliding id printed above in the open change; `mix openspec.id.next` gives a free one"}
+      ),
+      spec_check("unreserved ids", Gatehouse.OpenSpec.UnreservedIds,
+        fix:
+          {:edit,
+           "each id printed above: run the `mix gatehouse.openspec.id_next --claim ID` it names, or renumber to the free id it names"}
       ),
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
         fix:
@@ -149,6 +252,9 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
+      ),
+      spec_check("ticked without a contract", Gatehouse.OpenSpec.TickedWithoutContract,
+        fix: {:edit, "each change printed above: approve its proposed contract"}
       ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
@@ -161,12 +267,12 @@ defmodule Ops.Gates do
       spec_check("scenario links", Gatehouse.OpenSpec.ScenarioLinks,
         fix:
           {:edit,
-           "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a row in ops/baselines/unlinked_scenarios.baseline"}
+           "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a baseline row"}
       ),
       spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
         fix:
           {:edit,
-           "each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows"}
+           "each spec printed above only if you want it shorter; a row file named no longer read: delete it"}
       ),
       spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
         fix: {:run, "mix gatehouse.openspec.archive_index --write"}
@@ -184,7 +290,7 @@ defmodule Ops.Gates do
       spec_check("spec refs", Gatehouse.OpenSpec.SpecRefs,
         fix:
           {:edit,
-           "each ref printed above: point it at the module or file that exists now, or drop it; a name absent on purpose takes a row in ops/baselines/spec_refs.baseline"}
+           "each ref printed above: point it at the module or file that exists now, or drop it; an intended absence takes a baseline row"}
       ),
       spec_check("cited ids", Gatehouse.OpenSpec.CitedIds,
         fix:
@@ -197,10 +303,33 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      ash_sync(),
+      %Step{
+        name: "evidence",
+        checks:
+          "no dated paragraph waits to move into its archived delta, and each `Evidence:` line links one that resolves (`verification/FR-1071`)",
+        run: task("gatehouse.openspec.evidence", ["--check"]),
+        fix:
+          {:edit,
+           "each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph"}
+      },
+      spec_check("person files", Gatehouse.OpenSpec.PersonFiles,
+        fix: {:run, "mix gatehouse.needs_person --migrate --write"}
+      ),
+      spec_check("scr status", Gatehouse.OpenSpec.ScrStatus,
+        fix:
+          {:edit,
+           "each SCR printed above: `mix gatehouse.needs_person --migrate --write` for an old status, else fill its `## Decision` lines"}
+      ),
       %Step{
         name: "gates.check",
         run: task("gates.check"),
-        fix: {:run, "mix gates.check --write"}
+        fix: {:edit, "the step printed above: give it a `fix:` in `ops/lib/gates.ex`"}
+      },
+      %Step{
+        name: "tier table",
+        run: task("lagrange_test_kit.tier_table"),
+        fix: {:run, "mix lagrange_test_kit.tier_table --write"}
       },
       %Step{
         name: "docs.rules",
@@ -218,8 +347,28 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
+      ),
+      spec_check("bookkeeping.raises", Gatehouse.Bookkeeping.Raises,
+        fix:
+          {:edit,
+           "each row printed above: end it with `# change: <id>` naming the change whose design decided it, or keep its base value"}
+      ),
+      spec_check("raise decided", Gatehouse.OpenSpec.RaiseDecided,
+        fix:
+          {:edit,
+           "each row printed above: name the raised file or key in that change's design.md, or keep the row at its base value"}
       )
     ]
+  end
+
+  # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
+  # the globs of `Ops.DocLinks`.
+  defp doc_links do
+    %{
+      Gatehouse.Steps.step(:doc_links)
+      | check: Ops.DocLinks,
+        run: fn argv -> Gatehouse.DocLinks.run(@root, argv, globs: Ops.DocLinks.globs()) end
+    }
   end
 
   # Reports, not blocks, while names an open change will ship (and the
@@ -240,6 +389,17 @@ defmodule Ops.Gates do
               {:warned, text}
           end
         end
+    }
+  end
+
+  # The grader of `verification/FR-1069/S3`: Lagrange's own domains load
+  # only in this workspace, so no package test can run the check.
+  defp ash_sync do
+    %Step{
+      name: "ash sync",
+      checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
+      fix: {:run, "mix gatehouse.openspec.ash_sync"},
+      run: task("gatehouse.openspec.ash_sync", ["--check"])
     }
   end
 
@@ -276,11 +436,7 @@ defmodule Ops.Gates do
         run: fn _argv -> Runs.packages_compile_alone() end,
         fix: {:edit, "the package file and line the compiler above"}
       ),
-      step("deps.unlock", "no unused entry in mix.lock",
-        command: "deps.unlock --check-unused",
-        run: task("deps.unlock", ["--check-unused"]),
-        fix: {:run, "mix deps.unlock --unused"}
-      ),
+      Gatehouse.Steps.step(:"deps.unlock"),
       step("format", "the formatter would change nothing",
         command: "format --check-formatted",
         scope: "format",
@@ -290,9 +446,11 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:source_rules)
         | paths: [
-            "packages/*/{lib,test}/**",
+            "packages/*/{lib,test_kit,test}/**",
             "packages/*/{mix.exs,usage-rules.md}",
             "packages/*/test.ceiling",
+            "packages/*/priv/**",
+            "services.env",
             "ops/lib/gates/source_rules**",
             "ops/seams.exs",
             ".gatehouse.exs",
@@ -303,7 +461,26 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
       prompt_names(),
+      doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
+      step(
+        "replay_keys",
+        "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
+        command: "Ops.ReplayKeys.run/1",
+        run: fn _argv -> Ops.ReplayKeys.run(@root) end,
+        paths: ["packages/lagrange_engine/{lib/**,CHANGELOG.md}"],
+        fix:
+          {:edit,
+           "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
+      ),
+      step(
+        "loop.rehearsal",
+        "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
+        command: "Ops.LoopRehearsal.run/1",
+        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        paths: ["packages/lagrange_loop/lib/**"],
+        fix: {:command, "mix lagrange.loop rehearse CHANGE"}
+      ),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
@@ -329,20 +506,23 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
+        "tree_guards",
+        "the ops guards that scan every package tree pass for this tree (`testing/FR-1119`)",
+        run: fn _argv -> Runs.tree_guards() end,
+        paths: [
+          "packages/*/{lib,test_kit,dev,test}/**",
+          "ops/{lib,test}/**",
+          "config/**",
+          "mix.lock"
+        ],
+        fix: {:edit, "the guard test above: the package file it names"}
+      ),
+      step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
         run: task("gatehouse.quarantine", ["--check"]),
         fix: {:edit, "fix the test above, drop its tag"}
       ),
-      %{
-        Gatehouse.Steps.step(:codemap)
-        | paths: [
-            "docs/agents/codemap.md",
-            "packages/*/mix.exs",
-            "ops/layers.exs",
-            "packages/gatehouse/lib/gatehouse/codemap.ex"
-          ]
-      },
       step(
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",
@@ -372,7 +552,7 @@ defmodule Ops.Gates do
       ),
       step(
         "boundary.packages",
-        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`)",
+        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
         scope: "boundary.packages",
         run: &Runs.boundary_packages/1,
         needs: [@compile_step],
@@ -399,7 +579,7 @@ defmodule Ops.Gates do
       %{
         Gatehouse.Steps.step(:registries)
         | paths: [
-            "packages/*/{lib,dev,test,config,priv}/**",
+            "packages/*/{lib,test_kit,dev,test,config,priv}/**",
             "config/**",
             "ops/baselines/registries.baseline",
             ".gatehouse.exs"
@@ -471,9 +651,93 @@ defmodule Ops.Gates do
           {:edit,
            "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}
       ),
+      step(
+        "migrations.check",
+        "a new package migration the serving release would not survive fails (`deployment/FR-072`, `deployment/FR-235`)",
+        command: "lagrange.migrations.check --paths 'packages/*/priv/repo/migrations'",
+        paths: [
+          "packages/*/priv/repo/migrations/**",
+          "packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex",
+          "packages/lagrange_kernel/lib/lagrange/platform_migration_classifier.ex"
+        ],
+        run: task("lagrange.migrations.check", ["--paths", "packages/*/priv/repo/migrations"]),
+        fix:
+          {:edit,
+           "each migration above: ship it as expand then contract, or mark it `@contraction true` with its `@moves`"}
+      ),
+      step(
+        "check_comments",
+        "a comment in a base template speaks to the application's editor (`platform/FR-217`)",
+        command: "lagrange_gen.check_comments",
+        paths: [
+          "packages/lagrange_gen/priv/base/**",
+          "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.check_comments.ex"
+        ],
+        run: task("lagrange_gen.check_comments"),
+        fix: {:edit, "each file:line above: rewrite the comment as a rule for the application"}
+      ),
+      step(
+        "image_packages",
+        "the Molecule image's packages.list is the union of the roles' package lists (`testing/FR-1090`)",
+        command: "host.image_packages --check",
+        paths: [
+          "packages/*/priv/ansible/roles/*/defaults/main.yml",
+          "packages/*/priv/ansible/roles/roles.exs",
+          "packages/lagrange_host/priv/molecule/**",
+          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex",
+          "packages/lagrange_host/lib/lagrange_host/playbook.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.image_packages.ex"
+        ],
+        needs: [@compile_step],
+        run: task("host.image_packages", ["--check"]),
+        fix: {:run, "mix host.image_packages"}
+      ),
       Gatehouse.Steps.step(:ash_codegen)
     ]
   end
+
+  defp fan_out(steps) do
+    alone = for step <- steps, @classes[step.name] == :alone, do: step.name
+
+    steps
+    |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
+      case @classes[step.name] do
+        :alone ->
+          step = %{step | run: guard_alone(step.run), after: [@compile_step | alone_so_far]}
+          {step, {writer, alone_so_far ++ [step.name]}}
+
+        :reads ->
+          {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},
+           {writer, alone_so_far}}
+
+        :writes when step.name == @compile_step ->
+          {step, {step.name, alone_so_far}}
+
+        :writes ->
+          chained? = is_nil(step.after)
+          step = %{step | after: Enum.uniq((step.after || List.wrap(writer)) ++ alone)}
+          {step, {if(chained?, do: step.name, else: writer), alone_so_far}}
+      end
+    end)
+    |> elem(0)
+  end
+
+  defp guard_alone(run) when is_function(run, 1),
+    do: fn argv -> Ops.Gates.Guard.alone(fn -> run.(argv) end) end
+
+  defp guard_alone(run), do: run
+
+  defp beside_suites(step) do
+    step =
+      if step.name in @off_the_chain,
+        do: %{step | after: [], needs: Enum.uniq(step.needs ++ [@compile_step])},
+        else: step
+
+    if step.name in @slotted, do: %{step | slot: "step"}, else: step
+  end
+
+  defp stage_needs(%{suites: true}, _checked), do: [@compile_step | @build_writers]
+  defp stage_needs(_step, checked), do: checked
 
   defp fail_late_deprecations(%{name: "deprecations"} = step),
     do: %{

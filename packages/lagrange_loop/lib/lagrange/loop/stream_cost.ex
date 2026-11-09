@@ -1,0 +1,146 @@
+defmodule Lagrange.Loop.StreamCost do
+  @moduledoc """
+  The stream breaker (`coding-loop/FR-031`): over the last `cost_window`
+  converged or parked tasks of a stream, a median of tokens per converged
+  task above `cost_ceiling`, or a parked share above `park_ceiling`, places
+  the hold `stream:<name>`. A window with fewer tasks than `cost_window`
+  holds nothing, and a burst of changes is volume, which is never read.
+  Tokens per converged task are the `closed` event's `tokens`: input,
+  cache-creation, cache-read and output tokens of the task's turns
+  (`coding-loop/FR-022`); a task with no `closed` event adds none. Only `resume --stream NAME` lifts it, and the
+  window then counts from the lift.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Event, Hold}
+
+  @doc "The stream of `row`: its `stream:`, else the change itself."
+  @spec name(map()) :: String.t()
+  def name(row), do: Map.get(row, :stream) || row.id
+
+  @doc "The reason `row`'s stream is held in `ctx`, or `nil`."
+  @spec held(map(), map()) :: String.t() | nil
+  def held(row, ctx), do: ctx |> Map.get(:streams, %{}) |> Map.get(name(row))
+
+  @doc """
+  Reads each stream of `rows` against the ceilings of `config`, places the
+  hold of a stream over one, and returns the reason by name of the streams
+  held in `root`.
+  """
+  @spec check(Path.t(), [map()], keyword()) :: %{String.t() => String.t()}
+  def check(root, rows, config) do
+    holds = holds(root)
+
+    rows
+    |> Enum.map(&name/1)
+    |> Enum.uniq()
+    |> Enum.reject(&Map.has_key?(holds, &1))
+    |> Enum.reduce(holds, fn stream, holds ->
+      case breach(root, stream, config) do
+        nil -> holds
+        reason -> Map.put(holds, stream, place(root, stream, reason))
+      end
+    end)
+  end
+
+  @doc "Lifts the holds of `stream` in `root` for `by`; `{:ok, holds lifted}`."
+  @spec resume(Path.t(), String.t(), String.t()) :: {:ok, non_neg_integer()}
+  def resume(root, stream, by) do
+    lifted =
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == ^"stream:#{stream}" and repo_root == ^root)
+      |> Ash.read!()
+      |> Enum.map(&Ash.update!(&1, %{lifted_by: by}, action: :lift))
+
+    {:ok, length(lifted)}
+  end
+
+  defp holds(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(repo_root == ^root and like(target, "stream:%"))
+    |> Ash.read!()
+    |> Map.new(fn %{target: "stream:" <> stream, reason: reason} -> {stream, reason} end)
+  end
+
+  defp place(root, stream, reason) do
+    reason = "held: #{reason}"
+
+    Ash.create!(
+      Hold,
+      %{
+        repo_root: root,
+        target: "stream:#{stream}",
+        reason: reason,
+        by: "loop",
+        lifts: "resume --stream #{stream}"
+      },
+      action: :place
+    )
+
+    reason
+  end
+
+  defp breach(root, stream, config) do
+    window = tasks(root, stream, config[:cost_window])
+    if length(window) >= config[:cost_window], do: judge(stream, window, config)
+  end
+
+  defp judge(stream, window, config) do
+    parked = Enum.count(window, &(&1.kind == "verdict"))
+    share = parked / length(window)
+    tokens = for %{kind: "closed"} = e <- window, do: e.data["tokens"] || 0
+    median = median(tokens)
+
+    cond do
+      config[:cost_ceiling] && median && median > config[:cost_ceiling] ->
+        "stream #{stream} spends a median of #{median} tokens per converged task, over cost_ceiling #{config[:cost_ceiling]}"
+
+      share > config[:park_ceiling] ->
+        "stream #{stream} parks #{share} of its last #{length(window)} tasks, over park_ceiling #{config[:park_ceiling]}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp tasks(root, stream, size) do
+    since = lifted_at(root, stream)
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      fragment("?->>'stream'", data) == ^stream and
+        (kind == "closed" or fragment("?->>'verdict'", data) == "waiting") and
+        (is_nil(^since) or inserted_at > ^since)
+    )
+    |> Ash.read!()
+    |> Enum.reverse()
+    |> Enum.uniq_by(&{&1.change, &1.data["task"]})
+    |> Enum.take(size)
+  end
+
+  defp lifted_at(root, stream) do
+    Hold
+    |> Ash.Query.filter(
+      repo_root == ^root and target == ^"stream:#{stream}" and not is_nil(lifted_at)
+    )
+    |> Ash.read!()
+    |> Enum.map(& &1.lifted_at)
+    |> Enum.max(DateTime, fn -> nil end)
+  end
+
+  defp median([]), do: nil
+
+  defp median(values) do
+    sorted = Enum.sort(values)
+    mid = div(length(sorted), 2)
+
+    if rem(length(sorted), 2) == 1,
+      do: Enum.at(sorted, mid),
+      else: round((Enum.at(sorted, mid - 1) + Enum.at(sorted, mid)) / 2)
+  end
+end

@@ -2,7 +2,7 @@ defmodule LagrangeHost.EnvVariablesTaskTest do
   @moduledoc "The converge reads the release's environment back against the name table (`deployment/FR-122`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @task Path.join(LagrangeHost.package_roles(), "platform/tasks/env_variables.yml")
@@ -37,8 +37,7 @@ defmodule LagrangeHost.EnvVariablesTaskTest do
         - ansible.builtin.include_tasks: #{@task}
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       [
         "--from",
         "ansible-core==#{ansible_core()}",

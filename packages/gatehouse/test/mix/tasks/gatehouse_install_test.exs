@@ -49,8 +49,9 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
   end
 
   describe "testing/FR-1002" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+    @tag scenario: "testing/FR-1002/S1"
     test "testing/FR-1002/S1 a fresh install points the hooks and adds them to setup", ctx do
       igniter = install()
 
@@ -63,6 +64,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
       assert Path.expand(git_config(top, "core.hooksPath"), top) == Gatehouse.Githooks.dir()
     end
 
+    @tag scenario: "testing/FR-1002/S2"
     test "testing/FR-1002/S2 a product's own hooks stay", ctx do
       top = checkout(ctx.tmp_dir)
       git(top, ["config", "core.hooksPath", ".githooks"])

@@ -3,7 +3,7 @@ defmodule Gatehouse.GithooksTest do
 
   alias Gatehouse.Githooks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp git!(root, args) do
     {out, 0} = System.cmd("git", args, cd: root)
@@ -18,6 +18,8 @@ defmodule Gatehouse.GithooksTest do
     assert File.exists?(Path.join(Githooks.dir(), "pre-push"))
   end
 
+  # The relative half of testing/FR-1002/S1; the install test holds the alias and the task.
+  @tag scenario: "testing/FR-1002/S1"
   test "hooks inside the checkout are written relative to its top level", %{tmp_dir: root} do
     git!(root, ["init", "-q"])
     hooks = Path.join(root, "deps/lagrange/packages/gatehouse/priv/githooks")

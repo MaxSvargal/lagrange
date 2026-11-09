@@ -1,0 +1,86 @@
+# One bare mirror per repository row, created when missing and converged to the
+# loop group when it exists. The refs are read and never written (design D6).
+- name: The mirror directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_mirror_root }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_mirror_root_group }}"
+    mode: "0755"
+
+- name: A mirror the host lacks is created shared with the group  # noqa command-instead-of-module
+  ansible.builtin.command:
+    cmd: git init --bare --shared=group --initial-branch={{ item.branch }} {{ lagrange_loop_mirror_root }}/{{ item.name }}.git
+    creates: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/HEAD"
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: What each mirror's group, setgid bits and sharing hold now, read once
+  ansible.builtin.command:
+    argv: >-
+      {{ ['sh', '-c', lagrange_mirror_read, 'sh', lagrange_loop_group] + (lagrange_loop_repos | map(attribute='name') | map('regex_replace', '^', lagrange_loop_mirror_root ~ '/') | map('regex_replace', '$', '.git') | list) }}
+  vars:
+    lagrange_mirror_read: |
+      g=$1; shift
+      for m; do
+        [ -d "$m" ] || continue
+        wrong=$(find "$m" \( ! -group "$g" \) -print -quit 2>/dev/null)
+        plain=$(find "$m" -type d ! -perm -2000 -print -quit 2>/dev/null)
+        share=$(git config --file "$m/config" --get core.sharedRepository 2>/dev/null)
+        case "$share" in group|true|1) share=group ;; esac
+        [ -n "$wrong" ] || [ -n "$plain" ] || [ "$share" != group ] && echo "$m"
+      done
+      true
+  register: lagrange_mirror_drift
+  changed_when: false
+  check_mode: false
+
+- name: A mirror whose group, setgid bits or sharing drifted is converged, its refs untouched
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'chgrp -R "$1" "$2" && find "$2" -type d -exec chmod g+rws {} + && find "$2" -type f -exec chmod g+rw {} + && git config --file "$2/config" core.sharedRepository group'
+      - sh
+      - "{{ lagrange_loop_group }}"
+      - "{{ item }}"
+  loop: "{{ lagrange_mirror_drift.stdout_lines }}"
+  changed_when: true
+
+- name: The paths /etc/gitconfig trusts now  # noqa command-instead-of-module
+  ansible.builtin.command: git config --system --get-all safe.directory
+  register: lagrange_safe_now
+  changed_when: false
+  failed_when: lagrange_safe_now.rc not in [0, 1]
+  check_mode: false
+
+- name: Each mirror is trusted by its own path, not by a wildcard  # noqa command-instead-of-module
+  ansible.builtin.command: git config --system --add safe.directory {{ lagrange_loop_mirror_root }}/{{ item.name }}.git
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: (lagrange_loop_mirror_root ~ '/' ~ item.name ~ '.git') not in lagrange_safe_now.stdout_lines
+  changed_when: true
+
+- name: The refs each mirror holds, read once  # noqa command-instead-of-module
+  ansible.builtin.command: git --git-dir={{ lagrange_loop_mirror_root }}/{{ item.name }}.git for-each-ref --count=1
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mirror_refs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A mirror with no branch yet draws a warning naming the push that fills it
+  ansible.builtin.debug:
+    msg: >-
+      warning: the mirror {{ lagrange_loop_mirror_root }}/{{ item.item.name }}.git holds no branch yet, so no
+      account's clone of it is made; run
+      `git push {{ ansible_host | default(inventory_hostname) }}:{{ lagrange_loop_mirror_root }}/{{ item.item.name }}.git {{ item.item.branch }}`
+      from a checkout, then converge again
+  loop: "{{ lagrange_mirror_refs.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stdout | default('') | length == 0

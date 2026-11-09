@@ -26,7 +26,12 @@ defmodule Gatehouse.Mutation.Runner do
   def run([], _root, _opts), do: []
 
   def run(mutants, root, opts) do
-    work = Path.join(System.tmp_dir!(), "gatehouse-mutate-#{System.unique_integer([:positive])}")
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-mutate-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(work)
 
     try do
@@ -297,11 +302,10 @@ defmodule Gatehouse.Mutation.Runner do
     end
   end
 
+  # The wrapper's child leads its own group (`set -m`), so the group ends
+  # with it: `mix test` and every process it started.
   defp signal(pidfile, signal) do
-    with {:ok, body} <- File.read(pidfile),
-         {pid, _} <- Integer.parse(String.trim(body)) do
-      System.cmd("kill", ["-#{signal}", "-#{pid}"], stderr_to_stdout: true)
-    end
+    with {:ok, body} <- File.read(pidfile), do: Gatehouse.Signal.group(body, signal)
   end
 
   defp write_log(log, out) do

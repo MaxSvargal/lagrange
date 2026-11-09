@@ -1,0 +1,84 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1089/S1
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1089/S2
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1089/S3
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1089/S4
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1089/S5
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1090/S1
+    test: test/molecule_image_test.exs
+    app: lagrange_host
+  - id: testing/FR-1090/S2
+    test: test/molecule_image_test.exs
+    app: lagrange_host
+  - id: testing/FR-1090/S3
+    test: test/molecule_image_test.exs
+    app: lagrange_host
+  - id: testing/FR-1090/S4
+    test: test/molecule_image_test.exs
+    app: lagrange_host
+  - id: testing/FR-1091/S1
+    test: test/molecule_smoke_gate_test.exs
+    app: lagrange_host
+  - id: testing/FR-1091/S2
+    test: test/molecule_smoke_gate_test.exs
+    app: lagrange_host
+  - id: testing/FR-1091/S3
+    test: test/molecule_converged_test.exs
+    app: lagrange_host
+  - id: testing/FR-1092/S1
+    test: test/moved_checks_test.exs
+    app: lagrange_host
+  - id: testing/FR-1092/S2
+    test: test/moved_checks_test.exs
+    app: lagrange_host
+  - id: testing/FR-1092/S3
+    test: test/moved_checks_test.exs
+    app: lagrange_host
+  - id: testing/FR-1092/S4
+    test: test/moved_checks_test.exs
+    app: lagrange_host
+  - id: testing/FR-1092/S5
+    test: test/moved_checks_test.exs
+    app: lagrange_host
+  - id: testing/FR-1093/S1
+    test: test/gatehouse/tests/heavy_speed_test.exs
+    app: gatehouse
+  - id: testing/FR-1093/S2
+    test: test/gatehouse/tests/heavy_speed_test.exs
+    app: gatehouse
+  - id: testing/FR-1093/S3
+    test: test/gatehouse/tests/heavy_speed_test.exs
+    app: gatehouse
+  - id: testing/FR-1094/S1
+    test: test/gatehouse/heavy_run_turns_test.exs
+    app: gatehouse
+  - id: testing/FR-1094/S2
+    test: test/gatehouse/heavy_run_turns_test.exs
+    app: gatehouse
+  - id: testing/FR-1094/S3
+    test: test/gatehouse/heavy_run_turns_test.exs
+    app: gatehouse
+  - id: testing/FR-1094/S4
+    test: test/gatehouse/heavy_run_turns_test.exs
+    app: gatehouse
+  - id: testing/FR-1094/S5
+    test: test/gatehouse/heavy_run_turns_test.exs
+    app: gatehouse

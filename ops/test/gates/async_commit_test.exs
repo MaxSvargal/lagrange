@@ -3,7 +3,7 @@ defmodule Ops.Gates.AsyncCommitTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)

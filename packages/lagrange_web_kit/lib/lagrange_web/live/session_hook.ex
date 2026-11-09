@@ -4,8 +4,10 @@ defmodule LagrangeWeb.Live.SessionHook do
   `accounts/FR-066`).
 
     * An event the person sends counts as a request on the session
-      (`Lagrange.Accounts.BoundSessions.seen/4`); a heartbeat sends none, so
-      it keeps nothing alive.
+      (`Lagrange.Accounts.BoundSessions.seen/4`), recorded off the page's
+      process at most once per `BoundSessions.interval/0`, so a press never
+      waits on the database; a heartbeat sends none, so it keeps nothing
+      alive.
     * A timer fires at the organization's idle deadline; if no request came
       in the meantime the session ends and the page goes to that same page,
       whose request finds no session and asks for sign-in, remembering it.
@@ -16,13 +18,14 @@ defmodule LagrangeWeb.Live.SessionHook do
   Runs after `LagrangeWeb.Live.ScopeHook`, on the connected mount only: the
   dead render's request already passed `LagrangeWeb.Plugs.BindOrganization`.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Hooks"
   import Phoenix.LiveView, only: [attach_hook: 4, connected?: 1, put_private: 3, redirect: 2]
 
   alias Lagrange.Accounts.BoundSessions
   alias Lagrange.Scope
 
   @due {__MODULE__, :idle_due}
+  @seen {__MODULE__, :seen}
 
   def on_mount(:default, _params, session, socket) do
     with true <- connected?(socket),
@@ -30,7 +33,14 @@ defmodule LagrangeWeb.Live.SessionHook do
          token when is_binary(token) <- session["user_token"],
          {:ok, jti} <- BoundSessions.jti(token) do
       Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), BoundSessions.topic(jti))
-      bound = %{token: token, tenant_id: Scope.tenant_id(scope), timer: nil}
+
+      bound = %{
+        token: token,
+        tenant_id: Scope.tenant_id(scope),
+        timer: nil,
+        writing: nil,
+        seen_at: nil
+      }
 
       socket =
         socket
@@ -60,6 +70,11 @@ defmodule LagrangeWeb.Live.SessionHook do
   defp navigation(socket),
     do: attach_hook(socket, :bound_session, :handle_params, &handle_params/3)
 
+  # A write in flight answers with the next deadline.
+  defp handle_info(@due, %{private: %{bound_session: %{writing: ref}}} = socket)
+       when is_reference(ref),
+       do: {:halt, socket}
+
   defp handle_info(@due, socket) do
     %{token: token, tenant_id: tenant_id} = socket.private.bound_session
 
@@ -67,6 +82,17 @@ defmodule LagrangeWeb.Live.SessionHook do
       {:ok, deadline} -> {:halt, schedule(socket, deadline)}
       {:error, :idle} -> {:halt, ended(socket)}
     end
+  end
+
+  defp handle_info({@seen, {:ok, deadline}}, socket), do: {:halt, schedule(socket, deadline)}
+  defp handle_info({@seen, {:error, :idle}}, socket), do: {:halt, ended(socket)}
+
+  defp handle_info(
+         {:DOWN, ref, :process, _pid, reason},
+         %{private: %{bound_session: %{writing: ref}}} = socket
+       ) do
+    if reason != :normal, do: send(self(), @due)
+    {:halt, put_bound(socket, :writing, nil)}
   end
 
   defp handle_info(_message, socket), do: {:cont, socket}
@@ -79,11 +105,23 @@ defmodule LagrangeWeb.Live.SessionHook do
   end
 
   defp seen(socket) do
-    %{token: token, tenant_id: tenant_id} = socket.private.bound_session
+    %{token: token, tenant_id: tenant_id, writing: writing, seen_at: seen_at} =
+      socket.private.bound_session
 
-    case BoundSessions.seen(socket.assigns[:current_user], tenant_id, token) do
-      {:ok, deadline} -> schedule(socket, deadline)
-      {:error, :idle} -> ended(socket)
+    now = System.monotonic_time(:second)
+
+    if writing || (seen_at && now - seen_at < BoundSessions.interval()) do
+      socket
+    else
+      page = self()
+      user = socket.assigns[:current_user]
+
+      {:ok, pid} =
+        Task.start(fn -> send(page, {@seen, BoundSessions.seen(user, tenant_id, token)}) end)
+
+      socket
+      |> put_bound(:writing, Process.monitor(pid))
+      |> put_bound(:seen_at, now)
     end
   end
 

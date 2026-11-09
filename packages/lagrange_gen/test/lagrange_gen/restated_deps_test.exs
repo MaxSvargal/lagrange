@@ -1,7 +1,7 @@
 defmodule LagrangeGen.RestatedDepsTest do
   @moduledoc "A product restates no dependency a Lagrange package declares (`platform/FR-105`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias LagrangeGen.RestatedDeps
 
@@ -110,18 +110,80 @@ defmodule LagrangeGen.RestatedDepsTest do
     assert RestatedDeps.restatements(root, framework()) == []
   end
 
+  @lagrange_app ~s|{:lagrange_app, path: "deps/lagrange/packages/lagrange_app"}|
+
   @tag subject: "LagrangeGen.RestatedDeps.Check/fails-the-gate-on-a-pin"
   test "as a gate step, a restated pin fails and a restated hex range only reports", %{
     tmp_dir: tmp
   } do
     pinned =
-      product(Path.join(tmp, "pinned"), %{"mix.exs" => [~s|{:ash, "~> 3.0", override: true}|]})
+      product(Path.join(tmp, "pinned"), %{
+        "mix.exs" => [@lagrange_app, ~s|{:ash, "~> 3.0", override: true}|]
+      })
 
-    hex = product(Path.join(tmp, "hex"), %{"mix.exs" => [~s|{:ash, "~> 3.0"}|]})
+    hex = product(Path.join(tmp, "hex"), %{"mix.exs" => [@lagrange_app, ~s|{:ash, "~> 3.0"}|]})
 
     assert {:failed, text} = Gatehouse.Gates.run_check(RestatedDeps.Check, pinned)
-    assert text =~ "mix.exs:7: ash is declared by lagrange_app"
+    assert text =~ "mix.exs:8: ash is declared by lagrange_app"
     assert {:ok, text} = Gatehouse.Gates.run_check(RestatedDeps.Check, hex)
     assert text =~ "delete this line, and add :ash to extra_applications"
+  end
+
+  defp checkout(dir, packages) do
+    for {name, deps, snapshot?} <- packages do
+      File.mkdir_p!(Path.join([dir, "packages", name]))
+      File.write!(Path.join([dir, "packages", name, "mix.exs"]), package(deps))
+      if snapshot?, do: File.write!(Path.join([dir, "packages", name, "api.snapshot"]), "")
+    end
+
+    git = &System.cmd("git", ["-c", "user.name=t", "-c", "user.email=t@t" | &1], cd: dir)
+    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m packages)], do: {_out, 0} = git.(args)
+    {ref, 0} = git.(~w(rev-parse HEAD))
+    String.trim(ref)
+  end
+
+  @tag subject: ["platform/FR-131/S1", "platform/FR-131/S2", "platform/FR-131/S3"]
+  test "the resolved directories and the ref read one package set, which a comment does not grow",
+       %{tmp_dir: tmp} do
+    framework = Path.join(tmp, "framework")
+
+    ref =
+      checkout(framework, [
+        {"lagrange_web_kit", [~s|{:phoenix, "~> 1.7"}|], true},
+        {"lagrange_admin_kit", [~s|{:phoenix_live_dashboard, "~> 0.9"}|], true},
+        {"live_optimistic", [~s|{:sandbox_kit, github: "a/sandbox_kit", ref: "1"}|], true},
+        {"lagrange_fonts", [~s|{:fonts, "~> 1.0"}|], false}
+      ])
+
+    root =
+      product(Path.join(tmp, "product"), %{
+        "mix.exs" => [
+          ~s|{:lagrange_web_kit, path: "deps/lagrange/packages/lagrange_web_kit"}|,
+          "# Only `lagrange_admin_kit` declares it, and this app does not depend on that kit.",
+          ~s|{:phoenix_live_dashboard, "~> 0.9"}|,
+          ~s|{:lagrange_fonts, path: "deps/lagrange/packages/lagrange_fonts"}|,
+          ~s|{:fonts, "~> 1.0"}|
+        ],
+        "apps/web/mix.exs" => [
+          ~s|{:live_optimistic, path: "../../deps/lagrange/packages/live_optimistic"}|,
+          ~s|{:sandbox_kit, github: "a/sandbox_kit", ref: "2"}|
+        ]
+      })
+
+    paths =
+      for name <- ~w(lagrange_web_kit lagrange_admin_kit live_optimistic lagrange_fonts),
+          into: %{},
+          do: {String.to_atom(name), Path.join([framework, "packages", name])}
+
+    [resolved, at_ref] =
+      for read <- [RestatedDeps.resolved(paths), RestatedDeps.at_ref(framework, ref)] do
+        packages = RestatedDeps.framework(root, read)
+        {Enum.sort(Map.keys(packages)), RestatedDeps.restatements(root, packages)}
+      end
+
+    assert resolved == at_ref
+    assert {["lagrange_web_kit", "live_optimistic"], [restated]} = resolved
+    assert %{dep: :sandbox_kit, file: "apps/web/mix.exs", owners: ["live_optimistic"]} = restated
+    assert RestatedDeps.blocking?(restated)
   end
 end

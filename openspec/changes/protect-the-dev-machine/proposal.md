@@ -4,10 +4,13 @@ Two dev-machine failures cost a run each and named the wrong cause. A prepush ra
 
 A third gap is in the lock itself. `testing/FR-935` makes `mix prepush` (`gates.ex:383`), the test lanes (`lanes.ex:153`) and a Molecule scenario (`molecule.ex:58`) take one machine lock. A fixture rehearsal through `mix host.rehearse` runs `release.sh build`, which builds the product's release and the gateway's (`rehearse.ex:47`, `release.sh:244`), and takes no turn.
 
+A fourth gap is shared state. Worktrees under `lagrange-wt` link one `deps` (`lagrange-wt/main/deps` is a symlink to `lagrange/deps`). On 2026-11-05 it was stale against a lane's lock on ecto, ash_sql, ash_authentication, ex_sandbox and ash_sandbox, so an agent copied it and compiled cold. A `mix deps.get` in one worktree rewrites every other worktree's dependencies. `docs/agents/testing-runs.md:70-75` already says a worktree needs its own `_build`, cloned and not linked, and says nothing of `deps`.
+
 ## What Changes
 
 - **A heavy run refuses a full Docker disk up front.** Once it holds the machine's turn, a heavy run that uses Docker reads the Docker VM's free disk and refuses below a floor (3 GB, configurable), naming the free space, the floor and the cleanup command, before any step starts.
 - **A host rehearsal takes the machine's turn.** `mix host.rehearse` holds the heavy-run lock for a fixture rehearsal, as a Molecule scenario already does, and a second heavy run waits and prints its label, pid and directory.
+- **A checkout owns its deps.** `mix precommit` fails first when `deps` links outside the checkout or a dependency differs from the lock (`testing/FR-1024`). `mix gatehouse.worktree add PATH BRANCH` creates a worktree with copy-on-write clones of `deps` and `_build`, then runs `mix deps.get` against the branch's lock.
 - **A Sobelow skip names the code it skips.** `mix sobelow` through Gatehouse reads skips from a table keyed by check, file and the flagged line's text, each with a reason. Moving the code keeps the skip; editing the flagged line ends it. The 13 rows in `packages/*/.sobelow-skips` move to the table, and a non-empty `.sobelow-skips` fails the step.
 
 ## Capabilities
@@ -18,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: the heavy run's disk precondition, the host rehearsal's turn, and how a Sobelow finding is skipped.
+- `testing`: the heavy run's disk precondition, the host rehearsal's turn, how a Sobelow finding is skipped, and a checkout's own deps (`testing/FR-1024`).
 
 ## Impact
 
@@ -27,6 +30,7 @@ None.
 - `packages/gatehouse/lib/gatehouse/sobelow.ex`: reads sobelow's JSON findings and filters them against the skip table.
 - `packages/*/.sobelow-skips`: replaced by `.sobelow-skips.tsv` per project.
 - `.gatehouse.exs`: `heavy_run: [docker_free_floor: ...]`.
+- `packages/gatehouse`: a `deps_own` step first in precommit, and `mix gatehouse.worktree`. `docs/agents/testing-runs.md` names it in place of the hand `cp -Rc`.
 - Axonn: `apps/axonn/.sobelow-skips` (2 rows) and `SOBELOW-SKIPS.md` move to the table on its next pin bump.
 
 ## Non-Goals

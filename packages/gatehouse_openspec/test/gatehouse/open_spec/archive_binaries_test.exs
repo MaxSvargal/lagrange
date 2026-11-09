@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ArchiveBinariesTest do
 
   alias Gatehouse.OpenSpec.ArchiveBinaries
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @change "openspec/changes/archive/2026-10-01-dock-the-gallery"
 
   setup %{tmp_dir: root} do

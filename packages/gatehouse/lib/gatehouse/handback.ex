@@ -1,0 +1,254 @@
+defmodule Gatehouse.Handback do
+  @moduledoc """
+  The end of a lane (`testing/FR-1034`). It refuses a checkout with
+  uncommitted or untracked work, naming the paths. Otherwise it merges the
+  base into a throwaway worktree of the lane's head, renumbers the lane's
+  draft ids the base took (`verification/FR-1031`, through the `handback/3`
+  of each extension `.gatehouse.exs` names), runs the whole-tree
+  checks there with the lane's `deps/` and a clone of its `_build/`, records
+  the verdict under the merged tree's hash in `Gatehouse.Verdicts` and
+  removes the throwaway worktree. The lane's own worktree is left as it was,
+  but for the renumbering commit.
+
+  The checks are the prepush gate (`docs/agents/gates.md` T4 re-runs
+  T2), `mix gatehouse.run prepush --json`.
+  """
+  @moduledoc tier: :public
+
+  alias Gatehouse.{Base, Config, Verdicts}
+
+  @tail 40
+
+  @doc """
+  Hands back the lane at `root`. `base:` the ref to merge (`Gatehouse.Base`
+  by default), `command:` the checks' argv, `renumber:` a
+  `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`.
+  """
+  @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
+  def run(root, opts \\ []) do
+    base = opts[:base] || Base.ref(root)
+
+    with :ok <- clean(root),
+         {:ok, head} <- git(root, ["rev-parse", "HEAD"]),
+         {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
+      trial(root, head, base, opts, _renumbered = false)
+    else
+      {:error, message} -> {:error, message}
+      :error -> {:error, "hand-back: no base #{base} to merge"}
+    end
+  end
+
+  defp clean(root) do
+    case git(root, ["status", "--porcelain", "--untracked-files=all"]) do
+      {:ok, ""} ->
+        :ok
+
+      {:ok, status} ->
+        paths = Enum.map_join(String.split(status, "\n"), "\n", &("  " <> &1))
+
+        {:error,
+         "hand-back refused: commit or remove the uncommitted work first, nothing was merged:\n" <>
+           paths}
+
+      :error ->
+        {:error, "hand-back: #{root} is not a git checkout"}
+    end
+  end
+
+  defp trial(root, head, base, opts, renumbered?) do
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-handback-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+    try do
+      with {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),
+           :ok <- merge(dir, base),
+           {:ok, tree} <- git(dir, ["write-tree"]) do
+        case renumber(opts, dir, root, base) do
+          :ok ->
+            check(root, dir, %{"tree" => tree, "commit" => head}, opts)
+
+          {:renumbered, _text} when renumbered? ->
+            {:error, "hand-back: renumbering did not settle"}
+
+          {:renumbered, text} ->
+            {:renumbered, text}
+
+          {:error, message} ->
+            {:error, message}
+        end
+      else
+        {:error, message} -> {:error, message}
+        :error -> {:error, "hand-back: git could not set up the trial merge in #{dir}"}
+      end
+    after
+      git(root, ["worktree", "remove", "--force", dir])
+      File.rm_rf(dir)
+      git(root, ["worktree", "prune"])
+    end
+    |> case do
+      {:renumbered, text} ->
+        Mix.shell().info(text)
+        {:ok, head} = git(root, ["rev-parse", "HEAD"])
+        trial(root, head, base, opts, true)
+
+      other ->
+        other
+    end
+  end
+
+  defp merge(dir, base) do
+    case System.cmd("git", ["merge", "--no-commit", "--no-ff", "-q", base],
+           cd: dir,
+           stderr_to_stdout: true
+         ) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        conflicts =
+          case git(dir, ["diff", "--name-only", "--diff-filter=U"]) do
+            {:ok, ""} ->
+              String.trim(out)
+
+            {:ok, files} ->
+              "conflicts in:\n" <> Enum.map_join(String.split(files), "\n", &("  " <> &1))
+
+            :error ->
+              String.trim(out)
+          end
+
+        {:error,
+         "hand-back: merging #{base} into the lane fails; merge it in the lane:\n" <> conflicts}
+    end
+  end
+
+  defp renumber(opts, dir, root, base) do
+    hooks =
+      case Keyword.fetch(opts, :renumber) do
+        {:ok, fun} -> [fun]
+        :error -> extension_hooks(root)
+      end
+
+    Enum.reduce_while(hooks, :ok, fn hook, :ok ->
+      case hook.(dir, root, base) do
+        :ok -> {:cont, :ok}
+        other -> {:halt, other}
+      end
+    end)
+  end
+
+  defp extension_hooks(root) do
+    for extension <- Config.get(:extensions, [], root),
+        function_exported?(extension, :handback, 3),
+        do: &extension.handback/3
+  end
+
+  defp check(root, dir, verdict, opts) do
+    deps = Path.join(root, "deps")
+    build = Path.join(root, "_build")
+    if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
+    if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
+    if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
+
+    env =
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {name, nil}
+
+    [command | args] = Keyword.get_lazy(opts, :command, &command/0)
+    {out, status} = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
+
+    failed = if status == 0, do: [], else: failed(out, Enum.join([command | args], " "))
+    status = if failed == [], do: "ok", else: "failed"
+    verdict = Map.merge(verdict, %{"gate" => "handback", "status" => status, "failed" => failed})
+    Verdicts.record(root, verdict)
+
+    if status == "ok",
+      do: {:ok, verdict},
+      else:
+        {:error,
+         "hand-back failed on the merged tree:\n" <>
+           Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
+  end
+
+  # The checks' argv: the prepush gate, as `--json` lines.
+  defp command, do: ["mix", "gatehouse.run", "prepush", "--json"]
+
+  # Each failed step of a `--json` run with its first finding; else the
+  # command's first line that reads as a failure.
+  defp failed(out, command) do
+    steps =
+      for line <- String.split(out, "\n"),
+          {:ok, %{"name" => name, "status" => status} = row} <- [JSON.decode(line)],
+          status in ["failed", "blocked"],
+          do: %{"step" => name, "finding" => first_finding(row["findings"])}
+
+    if steps != [], do: steps, else: [%{"step" => command, "finding" => first_line(out)}]
+  end
+
+  defp first_finding([%{"message" => message} = finding | _]) do
+    where = Enum.reject([finding["file"], finding["line"]], &is_nil/1)
+    prefix = if where == [], do: "", else: Enum.join(where, ":") <> ": "
+    prefix <> (message |> String.split("\n") |> hd())
+  end
+
+  defp first_finding(_none), do: "no finding printed"
+
+  defp first_line(out) do
+    lines = out |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    Enum.find(lines, List.first(lines, "no output"), &(&1 =~ ~r/error|warning|undefined|fail/i))
+  end
+
+  defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
+
+  defp clone(from, to) do
+    flags =
+      if match?({:unix, :darwin}, :os.type()), do: ["-c", "-R"], else: ["--reflink=auto", "-R"]
+
+    case System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      _ -> System.cmd("cp", ["-R", from, to], stderr_to_stdout: true)
+    end
+  end
+
+  # Mix links a dependency's `priv/`, `include/` or `src/` from
+  # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each
+  # link that dangles in the clone is pointed at the absolute path its twin
+  # in the lane's build resolves to; a link that resolves in the merged
+  # tree is kept.
+  defp relink(build, clone) do
+    for link <- Path.wildcard(Path.join(clone, "*/lib/*/*")),
+        match?({:ok, _}, :file.read_link(link)),
+        not File.exists?(link),
+        twin = Path.join(build, Path.relative_to(link, clone)),
+        {:ok, target} <- [:file.read_link(twin)],
+        resolved = Path.expand(to_string(target), Path.dirname(twin)),
+        File.exists?(resolved) do
+      File.rm!(link)
+      File.ln_s!(resolved, link)
+    end
+  end
+
+  defp git(dir, args) do
+    case System.cmd("git", args, cd: dir, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, String.trim(out)}
+      _ -> :error
+    end
+  end
+
+  @doc """
+  Runs the hand-back `argv` names (`[--base REF]`) for the checkout at
+  `root`, printing the verdict, or raises with the refusal or the failure.
+  """
+  @spec main([String.t()], Path.t(), keyword()) :: :ok
+  def main(argv, root \\ Config.root(), opts \\ []) do
+    {parsed, _args} = OptionParser.parse!(argv, strict: [base: :string])
+
+    case run(root, Keyword.merge(opts, parsed)) do
+      {:ok, verdict} -> Mix.shell().info("hand-back: ok on merged tree #{verdict["tree"]}")
+      {:error, message} -> Mix.raise(message)
+    end
+  end
+end

@@ -6,7 +6,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   @scripts Path.join(@package, "priv/claude_plugin/scripts")
 
   setup do
-    dir = Path.join(System.tmp_dir!(), "claude-plugin-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "claude-plugin-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     on_exit(fn -> File.rm_rf!(dir) end)
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
@@ -17,7 +22,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     printf '%s\\n' "$*" >> "#{dir}/mix.log"
     printf '%s\\n' "${GATEHOUSE_ACTOR:-unset}" >> "#{dir}/actor.log"
     printf '%s\\n' "${MIX_DEPS_PATH:-unset}" >> "#{dir}/deps_path.log"
-    printf 'lib/broken.ex: fix: run mix format\\n'
+    if [ "${STUB_STATUS:-0}" = 75 ]; then
+      printf 'environment: disk, 1.0 GB free, below the 8.0 GB floor\\n'
+    else
+      printf 'lib/broken.ex: fix: run mix format\\n'
+    fi
     exit "${STUB_STATUS:-0}"
     """)
 
@@ -46,20 +55,30 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   defp bash(command, cwd), do: %{tool_input: %{command: command}, cwd: cwd}
 
   for command <- ["git commit -m x", "git add -A && git commit -qm x", "git -c a=b commit"] do
-    test "`#{command}` blocks on a failing precommit with its report", ctx do
+    test "`#{command}` blocks on a failing guard with its report", ctx do
       assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
       assert output =~ "lib/broken.ex: fix: run mix format"
-      assert File.read!(ctx.log) == "precommit\n"
+      assert File.read!(ctx.log) == "gatehouse.step readonly\n"
     end
   end
 
-  test "a commit passes when precommit does", ctx do
-    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+  test "a guard that ends 75 blocks the commit and shows the environment line", ctx do
+    assert {output, 2} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx, "75")
+    assert output =~ "environment: disk"
+    refute output =~ "lib/broken.ex"
   end
 
-  test "the gate an agent's commit runs names the agent as its actor", ctx do
+  test "a commit passes when the guards do, and the rest of the gate waits for the commit",
+       ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
-    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\n"
+
+    assert File.read!(ctx.log) ==
+             "gatehouse.step readonly\ngatehouse.step test_integrity\n"
+  end
+
+  test "the guards an agent's commit runs name the agent as their actor", ctx do
+    assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\nagent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
@@ -171,10 +190,65 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     end
   end
 
+  describe "the reviewer skill" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+    @reviewer [phrases: ["review a hand-back", "review this lane"]]
+
+    @tag scenario: "coding-loop/FR-146/S1"
+    test "ships named, short, in English, with every reference it names" do
+      assert skill_failures(@skills, "lagrange-reviewer", @reviewer) == []
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a reference it names that is missing fails naming the file", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      references = Path.join(dir, "lagrange-reviewer/references")
+      File.rename!(Path.join(references, "landing.md"), Path.join(references, "land.md"))
+
+      assert skill_failures(dir, "lagrange-reviewer", @reviewer) == [
+               "lagrange-reviewer: names references/landing.md, which does not exist"
+             ]
+    end
+  end
+
+  describe "the lane protocol skill" do
+    @skills Path.join(@package, "priv/claude_plugin/skills")
+    @protocol [
+      markers: [
+        "-C",
+        "--no-verify",
+        "git stash",
+        "task_commit",
+        "English",
+        "soft share",
+        "## Hand-back"
+      ]
+    ]
+
+    @tag scenario: "coding-loop/FR-147/S1"
+    test "ships named, short, in English, with each rule's marker" do
+      assert skill_failures(@skills, "lagrange-lane-protocol", @protocol) == []
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a copy without the stash rule fails naming `git stash`", %{tmp_dir: dir} do
+      File.cp_r!(@skills, dir)
+      file = Path.join(dir, "lagrange-lane-protocol/SKILL.md")
+      text = File.read!(file)
+      without = Regex.replace(~r/^- \*\*Never a bare `git stash`\.\*\*.*?(?=^- )/ms, text, "")
+      refute without == text
+      File.write!(file, without)
+
+      assert skill_failures(dir, "lagrange-lane-protocol", @protocol) == [
+               "lagrange-lane-protocol: no marker `git stash`"
+             ]
+    end
+  end
+
   describe "graded prompts" do
     @skills Path.join(@package, "priv/claude_plugin/skills")
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "verification/FR-1061/S1"
     test "a lagrange skill without evals fails naming it", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
@@ -183,7 +257,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert eval_failures(dir) == ["lagrange-reviewer: no evals/evals.json"]
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "verification/FR-1061/S2"
     test "a prompt without expectations fails naming the skill and the prompt", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
@@ -197,7 +271,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
              ]
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a skill with two prompts fails even when another has many", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
       file = Path.join(dir, "lagrange-orchestrator/evals/evals.json")
@@ -218,6 +292,47 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
 
       assert eval_failures(@skills) == []
     end
+  end
+
+  # `coding-loop/FR-146` and `FR-147`: a shipped skill's `name` is its
+  # directory, its description holds each of `phrases`, its SKILL.md runs
+  # under 200 lines and holds each of `markers`, none of its files holds
+  # Cyrillic, and each `references/` file it names exists.
+  defp skill_failures(skills, skill, opts) do
+    dir = Path.join(skills, skill)
+    text = File.read!(Path.join(dir, "SKILL.md"))
+    [_, frontmatter | _] = String.split(text, "---\n", parts: 3)
+    description = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
+    lines = length(String.split(text, "\n"))
+
+    name =
+      if frontmatter =~ ~r/^name: #{Regex.escape(skill)}$/m,
+        do: [],
+        else: ["#{skill}: name is not #{skill}"]
+
+    phrases =
+      for phrase <- Keyword.get(opts, :phrases, []),
+          not (List.wrap(description) |> Enum.join() |> String.contains?(phrase)),
+          do: "#{skill}: description lacks \"#{phrase}\""
+
+    size = if lines < 200, do: [], else: ["#{skill}: #{lines} lines, not under 200"]
+
+    cyrillic =
+      for file <- Path.wildcard(Path.join(dir, "**/*.md")),
+          File.read!(file) =~ ~r/\p{Cyrillic}/u,
+          do: "#{skill}: Cyrillic in #{Path.relative_to(file, dir)}"
+
+    markers =
+      for marker <- Keyword.get(opts, :markers, []),
+          not String.contains?(text, marker),
+          do: "#{skill}: no marker `#{marker}`"
+
+    references =
+      for [ref] <- Regex.scan(~r{references/[\w.-]+\.md}, text, capture: :first) |> Enum.uniq(),
+          not File.regular?(Path.join(dir, ref)),
+          do: "#{skill}: names #{ref}, which does not exist"
+
+    name ++ phrases ++ size ++ cyrillic ++ markers ++ references
   end
 
   # `verification/FR-1061`: each `lagrange-*` skill holds at least three

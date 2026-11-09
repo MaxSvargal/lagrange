@@ -7,6 +7,8 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @platform ~w(Accounts Assets Billing Mailer Metering Operators Passkeys
                Storage Tenancy Lagrange)
   @above ~w(Engine ModelAccess Tracing Deliverables Observability)
@@ -28,7 +30,7 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
   end
 
   @tag subject: "platform/FR-001/module-concat-over-a-name-and"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "Module.concat over a name and an Elixir. atom count as references", %{tmp_dir: tmp_dir} do
     source = """
     defmodule Probe do

@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1171/S1
+    test: test/lagrange/observability/catalog_static_events_test.exs
+    app: lagrange_observability

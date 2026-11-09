@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-08
+status: approved
+level: process
+depends_on: [supersede-an-older-green-proof]
+blast_radius: contained
+autonomy: unattended
+stream: gates

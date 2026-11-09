@@ -8,7 +8,7 @@ defmodule Lagrange.Hosting.HostProvisionerRoleTest do
   alias Lagrange.Product.Names
   alias LagrangeHost.Playbook
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role_defaults Path.expand(
                    "../../../priv/ansible/roles/sandbox_databases/defaults/main.yml",
@@ -83,8 +83,7 @@ defmodule Lagrange.Hosting.HostProvisionerRoleTest do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, 0} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         [
           "--from",
           "ansible-core==#{version}",

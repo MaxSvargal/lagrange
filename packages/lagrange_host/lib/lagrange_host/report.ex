@@ -83,6 +83,10 @@ defmodule LagrangeHost.Report do
   @spec stream(keyword()) :: Enumerable.t() | Collectable.t()
   def stream(opts), do: if(opts[:json], do: IO.stream(:stderr, :line), else: IO.stream())
 
+  @doc "Prints `items` and raises nothing, whatever their status."
+  @spec print([item()], keyword()) :: :ok
+  def print(items, opts), do: IO.write(render(items, opts))
+
   @doc """
   Prints `items` and raises naming the last failing item's next command, if any fails.
   `failure` may set the raise's `:headline`, printed before the named item, and `:exit_status`.

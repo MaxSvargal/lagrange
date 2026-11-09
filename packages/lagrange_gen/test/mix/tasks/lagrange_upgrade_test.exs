@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
   @moduledoc "A pin bump runs in one command (`platform/FR-075`)."
   # Sync: node_cwd -- the task reads the product from the working directory and the Mix env, which the test changes
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
 
@@ -46,6 +46,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
       "mix.exs" =>
         ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|,
       "CHANGELOG.md" => "# Changelog\n\n## Unreleased\n",
+      "api.snapshot" => "module LagrangeFixture.Old\n",
       "lib/lagrange_fixture/old.ex" => @old
     })
 
@@ -466,6 +467,41 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     refute printed =~ "pin: "
   end
 
+  @tag subject: "platform/FR-131/S1"
+  test "a package named only in a comment adds none of its dependencies to the pre-check", %{
+    product: product,
+    tmp_dir: tmp
+  } do
+    framework = Path.join(tmp, "framework")
+
+    dashboard =
+      ~s|{:phoenix_live_dashboard, github: "phoenixframework/phoenix_live_dashboard", ref: "1"}|
+
+    write(framework, %{
+      "packages/lagrange_admin_kit/api.snapshot" => "",
+      "packages/lagrange_admin_kit/mix.exs" =>
+        ~s|defmodule LagrangeAdminKit.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_admin_kit, version: "0.1.0", deps: [#{dashboard}]]\nend\n|
+    })
+
+    kit = record(framework, "Add the admin kit")
+    mix_exs = Path.join(product, "mix.exs")
+
+    declared =
+      "# Only `lagrange_admin_kit` declares it, and this app does not depend on that kit.\n" <>
+        ~s|      {:phoenix_live_dashboard, "~> 0.9"}|
+
+    File.write!(
+      mix_exs,
+      String.replace(File.read!(mix_exs), "\n    ]\n", ",\n      #{declared}\n    ]\n")
+    )
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([kit, "--dry-run"]) end)
+    printed = output()
+
+    refute printed =~ "phoenix_live_dashboard"
+    assert printed =~ "pin: planned"
+  end
+
   @tag scenario: "platform/FR-105/S6"
   test "a new ref that moves a package's pin refreshes the product's lock before the upgraders",
        %{product: product, tmp_dir: tmp} do
@@ -577,6 +613,74 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert elem(locked[:sandbox_fixture], 0) == :git
   end
 
+  @nimble_options_new ~s|{:hex, :nimble_options, "1.2.0", "73e5c5fecb08e59f390e0f59c2320b585d72470dbdd9230a469e06881b9dd4a8", [:mix], [], "hexpm", "3a784a75ef9e407619c8c9e98239b1acd29216deb737044a8c1063e2671ce6d9"}|
+
+  @prewarm_writer """
+  defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
+    use Mix.Task
+
+    def run(argv), do: File.write!("docker/sandbox-prewarm/writer.args", Enum.join(argv, " "))
+  end
+
+  """
+
+  defp carrying(product, tmp, product_version, ref_version) do
+    LagrangeTestKit.Env.with_env(%{"HEX_OFFLINE" => "1"})
+    framework = Path.join(tmp, "framework")
+    entry = &if(&1 == "1.2.0", do: @nimble_options_new, else: @nimble_options)
+    write(framework, %{"mix.lock" => ~s|%{\n  "nimble_options": #{entry.(ref_version)},\n}\n|})
+    ref = record(framework, "Lock nimble_options #{ref_version}")
+    mix_exs = Path.join(product, "mix.exs")
+    declared = ~s|{:nimble_options, "~> 1.0"}|
+
+    File.write!(
+      mix_exs,
+      @prewarm_writer <>
+        String.replace(File.read!(mix_exs), "\n    ]\n", ",\n      #{declared}\n    ]\n")
+    )
+
+    lock = ~s|  "nimble_options": #{entry.(product_version)},\n|
+    product_lock = Path.join(product, "mix.lock")
+
+    File.write!(
+      product_lock,
+      String.replace(File.read!(product_lock), "\n}", "\n" <> lock <> "}")
+    )
+
+    write(product, %{
+      "docker/sandbox-prewarm/mix.exs" =>
+        ~s|defmodule Prewarm.MixProject do\n  use Mix.Project\n  def project, do: [app: :prewarm, version: "0.1.0", deps: [#{declared}]]\nend\n|,
+      "docker/sandbox-prewarm/mix.lock" => "%{\n" <> lock <> "}\n"
+    })
+
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ref, "--json"]) end)
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+
+    version = fn path -> elem(Mix.Dep.Lock.read(Path.join(product, path))[:nimble_options], 2) end
+    {steps, version.("mix.lock"), version.("docker/sandbox-prewarm/mix.lock")}
+  end
+
+  @tag subject: ["platform/FR-108/S1", "platform/FR-108/S3"]
+  test "a shared dependency moves up to the new ref's version in both locks, then the prebuilt writer runs",
+       %{product: product, tmp_dir: tmp} do
+    {steps, locked, prebuilt} = carrying(product, tmp, "1.1.1", "1.2.0")
+
+    assert {"deps.get", "ok"} in steps
+    assert {"lagrange_gen.prewarm.lock", "ok"} in steps
+    assert locked == "1.2.0"
+    assert prebuilt == "1.2.0"
+    assert File.read!(Path.join(product, "docker/sandbox-prewarm/writer.args")) == "--write"
+  end
+
+  @tag subject: "platform/FR-108/S2"
+  test "a product ahead of the new ref keeps its version", %{product: product, tmp_dir: tmp} do
+    {steps, locked, prebuilt} = carrying(product, tmp, "1.2.0", "1.1.1")
+
+    assert {"deps.get", "ok"} in steps
+    assert locked == "1.2.0"
+    assert prebuilt == "1.2.0"
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"
   test "a restated hex range is reported and the bump goes on", %{product: product, tmp_dir: tmp} do
     framework = Path.join(tmp, "framework")
@@ -600,5 +704,119 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert printed =~ "mix.exs:11: jason is declared by lagrange_fixture: delete this line"
     assert printed =~ "restated deps: reported"
     assert printed =~ "pin: planned"
+  end
+
+  @handing_task """
+  defmodule Mix.Tasks.Lagrange.Upgrade do
+    use Mix.Task
+
+    def run(args) do
+      strict = [from: :string, handed_off: :boolean, json: :boolean]
+      {opts, [ref], []} = OptionParser.parse(args, strict: strict)
+      File.write!("handed_off", inspect({ref, opts}))
+      result = if File.exists?("fail_upgrade"), do: "failed", else: "ok"
+
+      steps = [
+        %{step: "lagrange_fixture.upgrade", result: result},
+        %{step: "new ref step", result: "ok"},
+        %{step: "message", result: "ok"}
+      ]
+
+      if opts[:json],
+        do: IO.puts(JSON.encode!(%{steps: steps})),
+        else: Enum.each(steps, &IO.puts("\#{&1.step}: \#{&1.result}"))
+
+      if result == "failed", do: exit({:shutdown, 1})
+    end
+  end
+  """
+
+  defp handing(tmp) do
+    framework = Path.join(tmp, "framework")
+
+    write(framework, %{
+      "packages/lagrange_fixture/lib/mix/tasks/lagrange.upgrade.ex" => @handing_task
+    })
+
+    record(framework, "Hand the bump off to the new ref's task")
+  end
+
+  defp steps(printed) do
+    [line] = printed |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, ~s({"steps")))
+    for step <- JSON.decode!(line)["steps"], do: step["step"]
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/handed-off-leaves-the-restore"
+  test "a handed-off run with a failing upgrader neither pins nor restores", %{
+    product: product,
+    old: old,
+    new: new
+  } do
+    mix_exs = Path.join(product, "mix.exs")
+    File.write!(mix_exs, String.replace(File.read!(mix_exs), old, new))
+
+    {_out, 0} =
+      System.cmd("mix", ["deps.update", "lagrange"],
+        cd: product,
+        env: Enum.map(@cleared, &{&1, nil}),
+        stderr_to_stdout: true
+      )
+
+    File.write!(Path.join(product, "fail_upgrade"), "")
+    run = ["--from", old, "--handed-off", "--json"]
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new | run]) end)) ==
+             {:shutdown, 1}
+
+    assert steps(output()) == ["deps.update", "deps.get", "lagrange_fixture.upgrade"]
+    assert File.read!(mix_exs) =~ ~s|ref: "#{new}"|
+  end
+
+  @tag scenario: ["platform/FR-130/S1", "platform/FR-130/S3"]
+  test "a bump hands off to the new ref's task, and one JSON document holds both runs", %{
+    product: product,
+    old: old,
+    tmp_dir: tmp
+  } do
+    hand = handing(tmp)
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([hand, "--json"]) end)
+
+    assert steps(output()) == [
+             "pin",
+             "deps.update",
+             "deps.get",
+             "lagrange_fixture.upgrade",
+             "new ref step",
+             "message"
+           ]
+
+    assert File.read!(Path.join(product, "handed_off")) ==
+             inspect({hand, [from: old, handed_off: true, json: true]})
+  end
+
+  @tag scenario: "platform/FR-130/S2"
+  test "a failure in the new ref's run puts the pin, the lock and the checkout back", %{
+    product: product,
+    old: old,
+    tmp_dir: tmp
+  } do
+    hand = handing(tmp)
+    File.write!(Path.join(product, "fail_upgrade"), "")
+
+    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([hand]) end)) ==
+             {:shutdown, 1}
+
+    printed = output()
+    assert File.exists?(Path.join(product, "handed_off"))
+    assert printed =~ "lagrange_fixture.upgrade: failed"
+    assert printed =~ "restore: ok"
+    assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{old}"|
+    assert File.read!(Path.join(product, "mix.lock")) =~ old
+    refute File.read!(Path.join(product, "mix.lock")) =~ hand
+
+    {head, 0} =
+      System.cmd("git", ["-C", Path.join(product, "deps/lagrange"), "rev-parse", "HEAD"])
+
+    assert String.trim(head) == old
   end
 end

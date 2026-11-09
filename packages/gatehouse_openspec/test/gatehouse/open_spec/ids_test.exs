@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.IdsTest do
 
   alias Gatehouse.OpenSpec.{Ids, Tree, TreeFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp_dir} do
     Process.put(:root, tmp_dir)

@@ -1,0 +1,15 @@
+# Managed by Ansible (role platform), from {{ lagrange_edge_row.name }}'s row.
+{{ lagrange_edge_row.domains | join(", ") }} {
+	encode zstd gzip
+
+{% for ext in lagrange_edge_row.extensions | default([]) if (lagrange_edge_parts[ext] | default({})).handle is defined %}
+{{ lookup('ansible.builtin.template', (lagrange_edge_roles_path | select('search', '/' ~ ext ~ '/priv/ansible/roles/?$') | first) ~ '/../' ~ lagrange_edge_parts[ext].handle) }}
+{% endfor %}
+	handle {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base }} {
+			lb_policy first
+			health_uri {{ lagrange_edge_row.serving_path | default('/_lagrange/serving') }}
+			health_interval 1s
+		}
+	}
+}

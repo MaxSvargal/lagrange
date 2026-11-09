@@ -1,7 +1,7 @@
 defmodule LagrangeHost.LagrangeAsTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @template Path.join(LagrangeHost.package_roles(), "toolchain/templates/lagrange-as.j2")
   @data "/opt/shared/mise"
@@ -84,6 +84,45 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert out =~ "MISE_STATE_DIR=/inherited/home/.local/state/mise\n"
     end
 
+    test "both branches set LANG=C.UTF-8 and drop LC_ALL", ctx do
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+      {user, 0} = System.cmd("id", ["-un"])
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} =
+          System.cmd(ctx.helper, flags ++ [String.trim(user), "env"],
+            env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"LC_ALL", "C"}],
+            stderr_to_stdout: true
+          )
+
+        lines = String.split(out, "\n", trim: true)
+        assert "LANG=C.UTF-8" in lines
+        refute Enum.any?(lines, &String.starts_with?(&1, "LC_ALL="))
+      end
+    end
+
+    test "the account's ~/.local/bin leads PATH once, with and without mise", ctx do
+      local = ctx.home <> "/.local/bin"
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} = run(ctx, ["sh", "-c", "echo \"$PATH\""], flags)
+        path = String.trim(out)
+        assert String.starts_with?(path, local <> ":"), path
+        assert length(String.split(path, local)) == 2, path
+      end
+
+      path = local <> ":" <> ctx.bin <> ":" <> System.get_env("PATH")
+      {user, 0} = System.cmd("id", ["-un"])
+
+      {out, 0} =
+        System.cmd(ctx.helper, [String.trim(user), "sh", "-c", "echo \"$PATH\""],
+          env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}],
+          stderr_to_stdout: true
+        )
+
+      assert length(String.split(out, local)) == 2, out
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 
@@ -105,6 +144,53 @@ defmodule LagrangeHost.LagrangeAsTest do
         assert status == 2
         assert out =~ "run as root to become axonn-ci"
       end
+    end
+  end
+
+  describe "a switched account whose working directory is closed to it" do
+    setup ctx do
+      script(ctx.bin, "id", """
+      #!/bin/sh
+      [ "$1" = "-u" ] && { echo 0; exit 0; }
+      exec /usr/bin/id "$@"
+      """)
+
+      script(ctx.bin, "setpriv", """
+      #!/bin/sh
+      while [ "${1#--}" != "$1" ]; do
+        case "$1" in --reuid|--regid) shift ;; esac
+        shift
+      done
+      [ "$1" = test ] && [ -n "$DENY_CWD" ] && exit 1
+      exec "$@"
+      """)
+
+      :ok
+    end
+
+    defp pwd(ctx, deny) do
+      cwd = Path.join(ctx.home, "..") |> Path.expand()
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+
+      {out, 0} =
+        System.cmd(ctx.helper, ["-n", "other", "pwd"],
+          cd: cwd,
+          env: [{"PATH", path}, {"ACCOUNT_HOME", ctx.home}, {"DENY_CWD", deny}],
+          stderr_to_stdout: true
+        )
+
+      {String.trim(out), cwd}
+    end
+
+    test "starts in the account's HOME", ctx do
+      {out, _} = pwd(ctx, "1")
+      assert Path.basename(out) == "account"
+      assert File.stat!(out).type == :directory
+    end
+
+    test "keeps the caller's directory when the account can enter it", ctx do
+      {out, cwd} = pwd(ctx, "")
+      assert File.stat!(out).inode == File.stat!(cwd).inode
     end
   end
 
@@ -150,8 +236,7 @@ defmodule LagrangeHost.LagrangeAsTest do
 
       [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "--check", "play.yml"],
         cd: dir,
@@ -241,6 +326,20 @@ defmodule LagrangeHost.LagrangeAsTest do
 
       assert status != 0, out
       assert out =~ "mise is not installed on this host; converge the host owner demo first"
+    end
+
+    @tag subject: "deployment/FR-202/S15"
+    test "a tenant's mise notice and refusal name the host it was given", %{tmp_dir: dir} do
+      tenant = %{"lagrange_product" => "shop", "lagrange_host" => "box"}
+
+      {out, 0} =
+        toolchain(dir, "mise.yml", Map.put(tenant, "lagrange_mise_before", ["2025.6.0", "hold"]))
+
+      assert out =~ "NOTICE: mise 2025.6.0 is installed, held by the host box"
+
+      {out, status} = toolchain(dir, "mise.yml", Map.put(tenant, "lagrange_mise_before", []))
+      assert status != 0, out
+      assert out =~ "mise is not installed on this host; converge the host box first"
     end
   end
 end

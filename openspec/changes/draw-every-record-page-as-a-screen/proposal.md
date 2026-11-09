@@ -1,7 +1,7 @@
 ## Why
 
 A record page has three implementations. `LagrangeWeb.Screen`
-(`packages/lagrange_web_kit/lib/lagrange_web/screen.ex`, `web-shell/FR-417`)
+(`packages/lagrange_web_kit/lib/lagrange_web/screen.ex`, `web-shell/FR-429`)
 declares a page over a resource on AshBackpex in a few lines.
 `LagrangeAdminWeb.LiveResource`
 (`packages/lagrange_admin_kit/lib/lagrange_admin_web/live_resource.ex`,
@@ -55,7 +55,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: adds `web-shell/FR-418` and `web-shell/FR-419`.
+- `web-shell`: adds `web-shell/FR-430` and `web-shell/FR-419`.
 - `admin-console`: adds `admin-console/FR-062`.
 
 ## Impact
@@ -73,6 +73,6 @@ None.
 
 - Reelsberry, Axonn: generated pages they hold keep working; new ones
   are screens. Cost: none forced. Escape hatch: `live_view:` on a
-  screen draws a page of the product's own (`web-shell/FR-416`).
+  screen draws a page of the product's own (`web-shell/FR-428`).
 - RESHER: gains generated screens over tenant resources for its record
   pages when it moves. Cost: none now.

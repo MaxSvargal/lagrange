@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Screen.RouterTest do
-  @moduledoc "One router call mounts every screen and lists it in the navigation (`web-shell/FR-415`)."
+  @moduledoc "One router call mounts every screen and lists it in the navigation (`web-shell/FR-427`)."
   use Lagrange.Platform.DataCase, async: true
 
   import Phoenix.ConnTest
@@ -10,8 +10,8 @@ defmodule LagrangeWeb.Screen.RouterTest do
 
   @endpoint nil
 
-  @tag scenario: "web-shell/FR-415/S1"
-  @tag :tmp_dir
+  @tag scenario: "web-shell/FR-427/S1"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a new screen module answers at its path and is listed under its area",
        %{tmp_dir: dir} do
     screen =
@@ -38,7 +38,7 @@ defmodule LagrangeWeb.Screen.RouterTest do
     assert entry |> LazyHTML.text() |> String.trim() == screen.plural_name()
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a screen file added after the router compiled makes the router stale",
        %{tmp_dir: dir} do
     n = System.unique_integer([:positive])

@@ -7,7 +7,7 @@ defmodule LagrangeHost.MaskedServicesTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "base")
@@ -97,8 +97,7 @@ defmodule LagrangeHost.MaskedServicesTest do
 
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml) ++ flags,
       cd: dir,
       stderr_to_stdout: true,

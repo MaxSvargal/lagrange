@@ -20,12 +20,16 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
         Mix.raise("mix gatehouse.heavy: no executable named #{executable}")
 
     status =
-      Gatehouse.HeavyRun.hold(Enum.join(command, " "), fn ->
-        {_output, status} =
-          System.cmd(path, args, into: IO.stream(:stdio, :line), stderr_to_stdout: true)
+      Gatehouse.HeavyRun.hold(
+        Enum.join(command, " "),
+        fn ->
+          {_output, status} =
+            System.cmd(path, args, into: IO.stream(:stdio, :line), stderr_to_stdout: true)
 
-        status
-      end)
+          status
+        end,
+        root: Gatehouse.Config.root()
+      )
 
     if status != 0, do: exit({:shutdown, status})
   end

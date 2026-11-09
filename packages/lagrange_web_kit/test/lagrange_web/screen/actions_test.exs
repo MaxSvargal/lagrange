@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Screen.ActionsTest do
-  @moduledoc "A screen's item action is drawn by the policy on the record and runs its Ash action (`web-shell/FR-414`)."
+  @moduledoc "A screen's item action is drawn by the policy on the record and runs its Ash action (`web-shell/FR-426`)."
   use Lagrange.Platform.DataCase, async: true
 
   import Phoenix.ConnTest
@@ -21,7 +21,7 @@ defmodule LagrangeWeb.Screen.ActionsTest do
     %{owner: owner, stranger: person(), item: item(owner)}
   end
 
-  @tag scenario: "web-shell/FR-414/S1"
+  @tag scenario: "web-shell/FR-426/S1"
   test "the card draws no archive control for an actor the policy refuses on the record",
        %{stranger: stranger, item: item} do
     {:ok, view, _html} = live(signed_in(stranger), "/catalog/items/#{item.id}/show")

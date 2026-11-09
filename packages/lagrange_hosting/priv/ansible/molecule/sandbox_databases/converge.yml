@@ -1,0 +1,15 @@
+- name: Converge the sandbox databases on the Lima VM
+  hosts: all
+  gather_facts: false
+  become: true
+  pre_tasks:
+    - name: The pooler version the image installs, standing in for the pin
+      ansible.builtin.command: dpkg-query -W -f=${Version} pgbouncer
+      register: lagrange_molecule_pgbouncer
+      changed_when: false
+
+    - name: Pin the pooler there
+      ansible.builtin.set_fact:
+        lagrange_pgbouncer_apt: "{{ lagrange_molecule_pgbouncer.stdout }}"
+  roles:
+    - sandbox_databases

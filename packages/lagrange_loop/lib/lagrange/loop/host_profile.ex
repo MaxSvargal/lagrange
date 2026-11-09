@@ -1,0 +1,361 @@
+defmodule Lagrange.Loop.HostProfile do
+  @moduledoc """
+  The host profile (`coding-loop/FR-140`): the only values that may differ
+  between two hosts running one product's loop, read from the file
+  `LAGRANGE_LOOP_HOST` names, else `$XDG_CONFIG_HOME/lagrange/loop_host.exs`.
+  A missing file gives every default; any other key refuses. A `docker_host`
+  is the account's own container engine socket and reaches every process the
+  loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
+  CLI accounts every loop reading the profile spreads its turns over
+  (`coding-loop/FR-240`).
+  """
+  @moduledoc tier: :internal
+
+  @keys [
+    :name,
+    :root,
+    :database,
+    :service,
+    :docker_host,
+    :lanes,
+    :plan,
+    :weekly_tokens,
+    :reserve,
+    :accounts
+  ]
+  @budgets [:lanes, :plan, :weekly_tokens, :reserve]
+  @services [:launchd, :systemd, :none]
+  @default_database "ecto://localhost/lagrange_loop"
+
+  defstruct [:file, :path, :checkout, given: %{}] ++ @keys
+
+  @type t :: %__MODULE__{}
+
+  @doc "The path the profile is read from under `env`."
+  @spec path(map()) :: Path.t()
+  def path(env \\ os_env()) do
+    case env["LAGRANGE_LOOP_HOST"] do
+      path when is_binary(path) and path != "" ->
+        Path.expand(path)
+
+      _ ->
+        config =
+          env["XDG_CONFIG_HOME"] || Path.join(env["HOME"] || System.user_home!(), ".config")
+
+        Path.join([config, "lagrange", "loop_host.exs"])
+    end
+  end
+
+  @doc """
+  The profile of the checkout at `checkout` under `env`, every default
+  filled in, or `{:error, reason}` naming the file and what it may not hold.
+  """
+  @spec load(Path.t(), map()) :: {:ok, t()} | {:error, String.t()}
+  def load(checkout, env \\ os_env()) do
+    path = path(env)
+
+    with {:ok, terms} <- read(path) do
+      build(Path.expand(checkout), path, terms, env)
+    end
+  end
+
+  @doc "As `load/2`, raising `Mix.Error` with the reason."
+  @spec load!(Path.t(), map()) :: t()
+  def load!(checkout, env \\ os_env()) do
+    case load(checkout, env) do
+      {:ok, profile} -> profile
+      {:error, reason} -> Mix.raise("the loop refused to start: " <> reason)
+    end
+  end
+
+  @doc """
+  The machine budgets of `config` with the profile's values over the
+  `loop:` ones: per key `%{value:, source:, loop:}`, source `"profile"`
+  or `"loop"`.
+  """
+  @spec budgets(t(), keyword()) :: %{atom() => map()}
+  def budgets(%__MODULE__{} = profile, config) do
+    Map.new(@budgets, fn key ->
+      loop = loop_value(config, key)
+
+      case Map.fetch(profile.given, key) do
+        {:ok, value} -> {key, %{value: value, source: "profile", loop: loop}}
+        :error -> {key, %{value: loop, source: "loop", loop: loop}}
+      end
+    end)
+  end
+
+  @doc """
+  `config` as this host runs it: each machine budget the profile holds
+  put over the `loop:` value, every other key untouched.
+  """
+  @spec on_host(t(), keyword()) :: keyword()
+  def on_host(%__MODULE__{} = profile, config) do
+    Enum.reduce(budgets(profile, config), config, fn
+      {_key, %{source: "loop"}}, config ->
+        config
+
+      {key, %{value: value}}, config when key in [:weekly_tokens, :reserve] ->
+        Keyword.update(config, :budget, [{key, value}], &Keyword.put(&1, key, value))
+
+      {key, %{value: value}}, config ->
+        Keyword.put(config, key, value)
+    end)
+  end
+
+  @doc """
+  Puts the profile's `docker_host` into the OS environment as `DOCKER_HOST`, so every
+  process the loop starts inherits it; a profile without one leaves the environment alone.
+  """
+  @spec export(t()) :: :ok
+  def export(%__MODULE__{docker_host: nil}), do: :ok
+  def export(%__MODULE__{docker_host: host}), do: System.put_env("DOCKER_HOST", host)
+
+  @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
+  @spec turns_dir(t()) :: Path.t()
+  def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
+
+  @doc "Where the loop puts a run's worktree for the checkout of `profile`."
+  @spec worktrees_dir(t()) :: Path.t()
+  def worktrees_dir(%__MODULE__{root: root, checkout: checkout}),
+    do: Path.join([root, "worktrees", Path.basename(checkout)])
+
+  @doc "The profile block `status` prints: its file, values and budgets."
+  @spec block(t(), keyword()) :: map()
+  def block(%__MODULE__{} = profile, config) do
+    %{
+      "file" => profile.file,
+      "path" => profile.path,
+      "name" => profile.name,
+      "root" => profile.root,
+      "database" => redact(profile.database),
+      "service" => Atom.to_string(profile.service),
+      "accounts" => Enum.map(profile.accounts, & &1.name),
+      "supplied" => profile.given |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
+      "budgets" =>
+        Map.new(budgets(profile, config), fn {key, b} ->
+          {Atom.to_string(key),
+           %{"value" => json(b.value), "source" => b.source, "loop" => json(b.loop)}}
+        end)
+    }
+  end
+
+  @doc "The profile block as `status` lines."
+  @spec lines(t(), keyword()) :: [String.t()]
+  def lines(%__MODULE__{} = profile, config) do
+    head =
+      if profile.file,
+        do: "Host profile: #{profile.file}",
+        else: "Host profile: none (no file at #{profile.path}), every default"
+
+    values =
+      for key <- [:name, :root, :database, :service, :docker_host],
+          key != :docker_host or Map.has_key?(profile.given, :docker_host) do
+        source = if Map.has_key?(profile.given, key), do: "profile", else: "default"
+        value = if key == :database, do: redact(profile.database), else: Map.fetch!(profile, key)
+        "  #{key}: #{value} (#{source})"
+      end
+
+    budgets =
+      for key <- @budgets do
+        b = budgets(profile, config)[key]
+
+        case b.source do
+          "profile" -> "  #{key}: #{shown(b.value)} (profile; loop: #{shown(b.loop)})"
+          "loop" -> "  #{key}: #{shown(b.value)} (loop:)"
+        end
+      end
+
+    accounts =
+      if profile.accounts == [],
+        do: [],
+        else: ["  accounts: #{Enum.map_join(profile.accounts, ", ", & &1.name)} (profile)"]
+
+    [head | values ++ accounts ++ budgets]
+  end
+
+  defp shown(nil), do: "none"
+  defp shown(value), do: to_string(value)
+
+  defp json(value) when is_atom(value) and not is_nil(value) and not is_boolean(value),
+    do: Atom.to_string(value)
+
+  defp json(value), do: value
+
+  defp loop_value(config, key) when key in [:weekly_tokens, :reserve],
+    do: get_in(config, [:budget, key])
+
+  defp loop_value(config, key), do: config[key]
+
+  defp read(path) do
+    if File.regular?(path) do
+      try do
+        case Code.eval_file(path) do
+          {terms, _} when is_list(terms) ->
+            if Keyword.keyword?(terms),
+              do: {:ok, terms},
+              else: {:error, "the host profile #{path} is not a keyword list"}
+
+          {other, _} ->
+            {:error, "the host profile #{path} is not a keyword list: #{inspect(other)}"}
+        end
+      rescue
+        e -> {:error, "the host profile #{path} does not read: #{Exception.message(e)}"}
+      end
+    else
+      {:ok, :none}
+    end
+  end
+
+  defp build(checkout, path, terms, env) do
+    file = if terms == :none, do: nil, else: path
+    terms = if terms == :none, do: [], else: terms
+
+    with :ok <- closed(terms, path),
+         {:ok, supplied} <- values(terms, path) do
+      defaults = %{
+        name: hostname(),
+        root: Path.join(Path.dirname(checkout), "_loop"),
+        database: env["LAGRANGE_LOOP_DATABASE_URL"] || @default_database,
+        service: :none,
+        docker_host: nil,
+        lanes: nil,
+        plan: nil,
+        weekly_tokens: nil,
+        reserve: nil,
+        accounts: []
+      }
+
+      fields = Map.merge(defaults, supplied)
+
+      {:ok,
+       struct!(
+         __MODULE__,
+         Map.merge(fields, %{
+           file: file,
+           path: path,
+           checkout: checkout,
+           given: supplied
+         })
+       )}
+    end
+  end
+
+  defp closed(terms, path) do
+    case Keyword.keys(terms) -- @keys do
+      [] ->
+        :ok
+
+      [key | _] ->
+        {:error,
+         "the host profile #{path} holds `#{key}`, which a host may not set; " <>
+           "a host profile holds only #{Enum.map_join(@keys, ", ", &"`#{&1}`")}, " <>
+           "and behaviour stays in the product's `loop:` settings"}
+    end
+  end
+
+  defp values(terms, path) do
+    Enum.reduce_while(terms, {:ok, %{}}, fn {key, value}, {:ok, acc} ->
+      case value(key, value) do
+        {:ok, v} ->
+          {:cont, {:ok, Map.put(acc, key, v)}}
+
+        {:error, entry} ->
+          {:halt,
+           {:error,
+            "the host profile #{path} holds the `accounts` entry #{entry}, " <>
+              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user` and an " <>
+              "optional positive `turns`, no two with the same name, dir or user and at most " <>
+              "one with neither"}}
+
+        :error ->
+          {:halt,
+           {:error,
+            "the host profile #{path} sets `#{key}` to #{inspect(value)}, #{expected(key)}"}}
+      end
+    end)
+  end
+
+  defp value(key, v) when key in [:name, :database, :docker_host] and is_binary(v) and v != "",
+    do: {:ok, v}
+
+  defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
+  defp value(:service, v) when v in @services, do: {:ok, v}
+
+  defp value(key, v) when key in [:lanes, :weekly_tokens] and is_integer(v) and v > 0,
+    do: {:ok, v}
+
+  defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
+  defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
+  defp value(:accounts, v) when is_list(v), do: accounts(v, [])
+  defp value(_key, _v), do: :error
+
+  defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
+
+  defp accounts([entry | rest], acc) do
+    with true <- Keyword.keyword?(entry),
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
+         name when is_binary(name) and name != "" <- entry[:name],
+         {:ok, dir} <- account_dir(entry[:dir]),
+         {:ok, user} <- account_user(entry[:user], dir),
+         turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
+         account = %{name: name, dir: dir, user: user, turns: turns},
+         false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
+      accounts(rest, [account | acc])
+    else
+      _ ->
+        {:error,
+         if(Keyword.keyword?(entry) and is_binary(entry[:name]),
+           do: "`#{entry[:name]}`",
+           else: inspect(entry)
+         )}
+    end
+  end
+
+  defp account_dir(nil), do: {:ok, nil}
+  defp account_dir("/" <> _ = dir), do: {:ok, Path.expand(dir)}
+  defp account_dir(_dir), do: :error
+
+  defp account_user(nil, _dir), do: {:ok, nil}
+
+  defp account_user(user, nil) when is_binary(user) do
+    if Regex.match?(~r/\A[a-z_][a-z0-9_-]{0,31}\z/, user), do: {:ok, user}, else: :error
+  end
+
+  defp account_user(_user, _dir), do: :error
+
+  defp sign_in(%{dir: nil, user: nil}), do: :default
+  defp sign_in(%{dir: nil, user: user}), do: {:user, user}
+  defp sign_in(%{dir: dir}), do: dir
+
+  defp expected(:accounts), do: "expected a list of accounts"
+  defp expected(:service), do: "expected one of #{inspect(@services)}"
+  defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
+  defp expected(:plan), do: "expected an atom such as :max_5x"
+  defp expected(:reserve), do: "expected a share from 0 up to 1"
+  defp expected(_key), do: "expected a non-empty string"
+
+  defp hostname do
+    {:ok, name} = :inet.gethostname()
+    to_string(name)
+  end
+
+  defp redact(url) do
+    case URI.parse(url) do
+      %URI{userinfo: info} = uri when is_binary(info) ->
+        user = info |> String.split(":", parts: 2) |> hd()
+        URI.to_string(%{uri | userinfo: user})
+
+      _ ->
+        url
+    end
+  end
+
+  @doc """
+  The OS environment the loop reads its profile, home and `PATH` from: the
+  platform's reader, so under test the variables the test declared over the
+  node's.
+  """
+  @spec os_env() :: %{String.t() => String.t()}
+  def os_env, do: Lagrange.Env.all()
+end

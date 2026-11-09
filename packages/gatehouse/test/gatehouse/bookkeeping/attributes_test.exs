@@ -3,7 +3,7 @@ defmodule Gatehouse.Bookkeeping.AttributesTest do
 
   alias Gatehouse.Bookkeeping.Attributes
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp git!(root, args), do: {_, 0} = System.cmd("git", args, cd: root)
 

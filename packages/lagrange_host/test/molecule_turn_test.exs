@@ -2,7 +2,7 @@ defmodule LagrangeHost.MoleculeTurnTest do
   # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 60_000
 
   setup %{tmp_dir: root} do
@@ -28,6 +28,7 @@ defmodule LagrangeHost.MoleculeTurnTest do
       {~c"GATEHOUSE_HEAVY_PORT", to_charlist(port)},
       {~c"XDG_STATE_HOME", to_charlist(root)},
       {~c"GATEHOUSE_HEAVY_RUN", false},
+      {~c"GATEHOUSE_HEAVY_RUNS", false},
       {~c"PATH", to_charlist(bin <> ":" <> System.get_env("PATH"))}
     ]
 

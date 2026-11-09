@@ -1,0 +1,69 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-221/S1
+    test: test/gates/usage_rules_test.exs
+    app: lagrange_ops
+  - id: platform/FR-221/S2
+    test: test/gates/usage_rules_test.exs
+    app: lagrange_ops
+  - id: platform/FR-221/S3
+    test: test/gates/usage_rules_test.exs
+    app: lagrange_ops
+  - id: platform/FR-222/S1
+    test: test/gatehouse/tasks_test.exs
+    app: gatehouse
+  - id: platform/FR-222/S2
+    test: test/gatehouse/tasks_test.exs
+    app: gatehouse
+  - id: platform/FR-222/S3
+    test: test/gatehouse/tasks_test.exs
+    app: gatehouse
+  - id: platform/FR-222/S4
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-223/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-223/S2
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1154/S1
+    test: test/gatehouse/source_rules/platform_bypass_test.exs
+    app: gatehouse
+  - id: verification/FR-1154/S2
+    test: test/gatehouse/source_rules/platform_bypass_test.exs
+    app: gatehouse
+  - id: verification/FR-1154/S3
+    test: test/gatehouse/source_rules/platform_bypass_test.exs
+    app: gatehouse
+  - id: verification/FR-1155/S1
+    test: test/claude_plugin/bypass_guard_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1155/S2
+    test: test/claude_plugin/bypass_guard_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1155/S3
+    test: test/claude_plugin/bypass_guard_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1156/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1156/S2
+    test: test/gatehouse/source_rules/platform_bypass_test.exs
+    app: gatehouse
+  - id: verification/FR-1157/S1
+    test: test/gatehouse/source_rules/rule_change_test.exs
+    app: gatehouse
+  - id: verification/FR-1157/S2
+    test: test/gatehouse/source_rules/rule_change_test.exs
+    app: gatehouse
+  - id: verification/FR-1157/S3
+    test: test/gatehouse/source_rules/rule_change_test.exs
+    app: gatehouse

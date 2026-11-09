@@ -1,5 +1,5 @@
 - name: The kernel's sysctl drop-ins, which a guest leaves to the host owner
-  when: not lagrange_host_guest | bool
+  when: not lagrange_host_tenant | bool
   block:
     - name: What the sysctl drop-ins hold now, read once
       ansible.builtin.command:

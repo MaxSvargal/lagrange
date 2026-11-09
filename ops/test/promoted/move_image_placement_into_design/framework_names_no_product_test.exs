@@ -8,6 +8,8 @@ defmodule Axonn.Promoted.MoveImagePlacementIntoDesign.FrameworkNamesNoProductTes
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   @tag subject: "model-access/FR-042/no-l2-node-references-l3"

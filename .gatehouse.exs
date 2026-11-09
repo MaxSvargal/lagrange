@@ -3,15 +3,44 @@
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
   codemap: [doc: "docs/agents/codemap.md", packages: "packages/*", layers: "ops/layers.exs"],
+  # `mix gatehouse.brief <Context>` and `--change <id>` (`testing/FR-1036`):
+  # the packages whose contexts sit under `lib/lagrange`, declared with their
+  # layers in `ops/contexts.exs`.
+  brief: [
+    namespace: Lagrange,
+    contexts: "ops/contexts.exs",
+    trees: [
+      {"packages/lagrange_billing", "packages/lagrange_billing/lib/lagrange"},
+      {"packages/lagrange_engine", "packages/lagrange_engine/lib/lagrange"},
+      {"packages/lagrange_hosting", "packages/lagrange_hosting/lib/lagrange"},
+      {"packages/lagrange_kernel", "packages/lagrange_kernel/lib/lagrange"},
+      {"packages/lagrange_loop", "packages/lagrange_loop/lib/lagrange"},
+      {"packages/lagrange_model_access", "packages/lagrange_model_access/lib/lagrange"},
+      {"packages/lagrange_observability", "packages/lagrange_observability/lib/lagrange"},
+      {"packages/lagrange_resource", "packages/lagrange_resource/lib/lagrange"},
+      {"packages/lagrange_storage", "packages/lagrange_storage/lib/lagrange"}
+    ],
+    tests: "test/lagrange"
+  ],
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
-    count: "docs/agents/rules.count",
     bytes: "docs/agents/bytes.ceiling",
-    unenforced: "docs/agents/unenforced-rules.ceiling"
+    # Loaded by every session: over its row fails the diff that touched it
+    # (verification/FR-1094, owner decisions 2 and 3).
+    hot: ["CLAUDE.md", "AGENTS.md"],
+    unenforced: "docs/agents/unenforced-rules.ceiling",
+    links: [
+      "CLAUDE.md",
+      "AGENTS.md",
+      "docs/agents/**/*.md",
+      "docs/measurements/**/*.md",
+      "packages/*/usage-rules.md",
+      "packages/*/priv/claude_plugin/skills/**/*.md"
+    ]
   ],
   tests: [
     sources: [
-      "packages/*/{lib,dev,test}/**/*.ex",
+      "packages/*/{lib,test_kit,dev,test}/**/*.ex",
       "packages/*/test/support/**/*.exs",
       "ops/lib/**/*.ex",
       "ops/test/support/**/*.ex"
@@ -23,11 +52,14 @@
       "config/**",
       "packages/*/priv/repo/migrations/**",
       "packages/*/priv/repo/splits.exs",
-      "ops/test/test_helper.exs"
+      "ops/test/test_helper.exs",
+      "ops/lib/lanes.ex",
+      "ops/lib/tier_lanes.ex",
+      "ops/tiers.exs"
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
-    shared_tags: [:tmp_dir, :integration_docker, :a11y, :playwright],
+    shared_tags: [:integration_docker, :a11y, :playwright],
     store: "lagrange-test-passes",
     lanes: Ops.Lanes,
     rule_tests: "ops/baselines/rule_tests.tsv"
@@ -53,6 +85,13 @@
        owner: "declare-the-public-surface-in-one-place", ratchet: :down},
       {["ops/baselines/compile_connected.tsv", "ops/baselines/unlinked_scenarios.baseline"],
        owner: "@maxsvargal", debt: true},
+      # Budgets carry a band and fall only past two (verification/FR-1090):
+      # bytes max(10%, 512), counts max(10%, 1). Violation counts and the
+      # inventories stay pinned.
+      {["docs/agents/bytes.ceiling", "ops/baselines/memory.tsv"],
+       owner: "@maxsvargal", band: {10, 512}},
+      {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
+       owner: "@maxsvargal", band: {10, 1}},
       {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
        owner: "@maxsvargal", ratchet: :down}
     ],
@@ -81,12 +120,13 @@
     os_env_exempt: [
       "packages/gatehouse/lib/**/*.ex",
       "packages/lagrange_test_kit/lib/**/*.ex",
-      "packages/*/lib/lagrange/test_kit/**/*.ex",
+      "packages/*/test_kit/**/*.ex",
       "packages/*/lib/mix/**/*.ex",
       "packages/lagrange_ai/lib/**/*.ex",
       "packages/lagrange_app/lib/lagrange_app/env.ex",
       "packages/lagrange_resource/lib/lagrange/env.ex",
       "packages/lagrange_engine/lib/lagrange/engine/executor/recording/secrets.ex",
+      "packages/lagrange_hosting/lib/lagrange/hosting/sandbox_settings.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/env.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex",
       "packages/lagrange_model_access/lib/lagrange/model_access/credentials/env.ex",
@@ -138,6 +178,7 @@
     ]
   ],
   sobelow: [projects: "packages/*"],
+  heavy_run: [docker_free_floor: 3_000_000_000],
   text: [
     cyrillic: :forbid,
     allow: [
@@ -164,15 +205,20 @@
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.SourceRules.Templates,
+      Gatehouse.SourceRules.TestCodeInLib,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
-      Ops.Gates.SourceRules.DockerVolumes
+      Ops.Gates.SourceRules.DockerVolumes,
+      Ops.Gates.SourceRules.BulkErrors,
+      Ops.Gates.SourceRules.AlertResolution,
+      Ops.Gates.SourceRules.UnlistedSandbox,
+      Ops.Gates.SourceRules.ServicePins
     ],
     exclude: [
-      ~r{(^|/)packages/[^/]+/lib/lagrange/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
+      ~r{(^|/)packages/[^/]+/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
     ],
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
@@ -213,13 +259,25 @@
   openspec: [
     root: "openspec",
     trees: ["packages", "ops"],
-    source_dirs: ["lib", "dev", "priv/repo", "test/support"],
+    source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline",
-    bytes: "openspec/specs/bytes.ceiling",
+    # One readability cap for every living spec (verification/FR-071,
+    # owner decision 1); no per-spec rows.
+    spec_cap: 160_000,
     lock: "openspec/specs/obligations.lock",
     refs: "ops/baselines/spec_refs.baseline",
     cited: "ops/baselines/cited_ids.tsv",
-    proposed_contract: "proposed/contract.yaml"
+    proposed_contract: "proposed/contract.yaml",
+    # Sibling checkouts a platform draft's first consumer may name
+    # (`verification/FR-058`). A relative root resolves against the main
+    # checkout, so every linked worktree looks in the same place; a root
+    # not on disk, as in CI, is reported `not checked: <root>`.
+    consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
+    # Files an open change keeps on purpose (`verification/FR-1070`):
+    # patches a person applies, probe scripts and a back-translation check.
+    change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],
+    # The weekly report's targets (verification/FR-1134, design D6).
+    metrics_targets: "ops/baselines/metrics.tsv"
   ]
 ]

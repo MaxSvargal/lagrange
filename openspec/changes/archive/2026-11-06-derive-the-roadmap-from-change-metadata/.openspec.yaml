@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-11-05
+status: in-progress
+level: process
+depends_on: [read-a-products-openspec-dialect]
+blast_radius: contained

@@ -2,6 +2,7 @@
 
 # Illustrative: fixtures and examples in scenarios.
 packages/x/tmp/loop
+openspec/changes/x
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config
@@ -14,11 +15,17 @@ Shop.Basket
 Shop.Orders
 docs/agents/new-topic.md
 packages/lagrange_engine/lib/lagrange/engine/x.ex
+docs/agents/a.md
+packages/x/usage-rules.md
+Shop.SalesOrders
+openspec/specs/sales-orders/contract.md
+openspec/specs/sales/contract.md
 
 # Planned: arrives with register-billing-as-an-extension.
 
-# Removed: expire-compat-packages-in-one-change deleted it, and its delta drops the name when it archives.
-packages/lagrange_platform
+# Removed: budget-the-ratchets-with-headroom deleted them with its config patch; its testing/FR-059 and verification/FR-056 deltas drop the rule count, and its verification/FR-071 delta names the old row file only as one no longer read.
+docs/agents/rules.count
+openspec/specs/bytes.ceiling
 
 # Absent by requirement: the spec says it must not exist.
 Axonn.Agents
@@ -66,7 +73,6 @@ Axonn.Design.Reference
 Axonn.Design.Variant
 Axonn.Hosting
 Axonn.Hosting.Project
-Axonn.OpenspecCheck.Consumers.check/1
 Axonn.Release
 Axonn.Repo
 Axonn.Sandbox
@@ -79,3 +85,5 @@ docs/reference/pipelines/
 openspec/specs/sandbox/spec.md
 ops/host.exs
 ops/ported_references.exs
+packages/ledger/lib/ledger/entry.ex
+lib/stock/lot.ex

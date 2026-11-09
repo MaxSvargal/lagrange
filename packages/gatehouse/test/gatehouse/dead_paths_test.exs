@@ -3,7 +3,7 @@ defmodule Gatehouse.DeadPathsTest do
 
   alias Gatehouse.DeadPaths
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp project(root, config, files \\ []) do
     File.write!(Path.join(root, ".gatehouse.exs"), inspect(config, limit: :infinity))
@@ -52,6 +52,14 @@ defmodule Gatehouse.DeadPathsTest do
     )
 
     assert DeadPaths.findings(root) == []
+  end
+
+  # `verification/FR-1081`: a `docs: [links:]` glob that matches no file leaves
+  # `doc_links` reading nothing.
+  test "a doc_links glob that matches nothing is named", %{tmp_dir: root} do
+    project(root, [docs: [links: ["docs/agents/**/*.md", "gone/**/*.md"]]], ~w(docs/agents/a.md))
+
+    assert [%{message: "docs.links names `gone/**/*.md`" <> _}] = DeadPaths.findings(root)
   end
 
   defmodule Stepped do

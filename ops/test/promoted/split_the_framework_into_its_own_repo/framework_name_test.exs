@@ -7,6 +7,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.FrameworkNameTest do
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../../..", __DIR__)
 
   @tag scenario: "platform/FR-057/S1"

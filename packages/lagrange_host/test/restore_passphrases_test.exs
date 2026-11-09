@@ -5,7 +5,7 @@ defmodule LagrangeHost.RestorePassphrasesTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "backups")
@@ -50,8 +50,7 @@ defmodule LagrangeHost.RestorePassphrasesTest do
         lagrange_backup_rclone_env: Path.join(dir, "rclone.env")
       })
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local -e) ++
         [vars, "play.yml"] ++ flags,
       cd: dir,

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A task commit's subject is `CHANGE TASK: TEXT` with TEXT the task's first
+  sentence cut at a word boundary to 50 characters, not its first line cut
+  to 72 (`coding-loop/FR-237`).
+- `openspec: [spec_cap: n]` replaces the per-spec `bytes:` rows: a spec
+  over the cap is reported, and a row file still present is named as no
+  longer read (`verification/FR-071`). Without a cap the rows are read
+  as before.
+- `mix openspec.check` requires a raised limit row's `# change: <id>` to
+  name an open or archived change whose design names the row's file or
+  key (`verification/FR-1093`).
+
 ### Breaking
 
 - `gatehouse_openspec/*`: a module whose text moduledoc carries no `tier:` tag is
@@ -20,6 +31,131 @@
   (`verification/FR-1012`).
 
 ### Changes
+
+- `Gatehouse.OpenSpec.Approve.approve/3` is documented and public: the
+  coding loop's plan approval calls it with `by: {:rule, rule}`,
+  `person:` and `trailers:` (`coding-loop/FR-027`, change
+  `start-a-loop-when-a-change-is-approved`).
+- `mix gatehouse.openspec.approve CHANGE --reapprove` approves an
+  `in-progress` change on the same conditions as a draft (strict
+  validation, the status check, the proposed contract, escalation and
+  the actor rules) and keeps it `in-progress`, so an amended proposed
+  contract becomes its `contract.yaml` (`verification/FR-1103`).
+  `Gatehouse.OpenSpec.Approve.approve/3` takes `reapprove:`. Without the
+  flag the in-progress refusal stays, its `fix:` line naming the flag.
+- Each refusal of `mix gatehouse.openspec.approve`, `status` and `ids`
+  ends with the `fix:` line of each of its keys, from gatehouse's
+  `priv/refusal_fixes.tsv` (`verification/FR-1102`): the status refusal
+  names `mix gatehouse.openspec.status --fix` where it repairs, the
+  in-progress one `--reapprove`. `Gatehouse.OpenSpec.Approve.approve/3`
+  returns `fixes:`, the key of each refused change in order, and refuses
+  an in-progress change apart from a verified or archived one.
+- `mix gatehouse.openspec.task_commit CHANGE TASK` commits what is staged
+  as one task, with the message `Gatehouse.OpenSpec.TaskCommit.message/3`
+  builds: the subject `CHANGE TASK: TEXT`, then `Change:`, `Task:` and
+  any `--trailer` from `Test-Rewrite:` and
+  `Co-Authored-By:` (`coding-loop/FR-145`). It reads the tick from the
+  staged `tasks.md` and refuses, naming the cause, on nothing staged, an
+  unknown or open task, or another trailer. The subject fails this
+  repository's commit-msg hook; SCR-001 of
+  `give-each-loop-role-a-versioned-skill` asks the owner for a subject
+  that passes.
+- `Gatehouse.OpenSpec.TaskCommit.commit/5` takes `env:`, the environment
+  the commit runs under, so its hooks see the caller's actor; the loop's
+  runner passes `GATEHOUSE_ACTOR=runner` (`coding-loop/FR-145`).
+- The plugin registers a `SubagentStop` hook, `stop-on-running-job.sh`
+  (`verification/FR-1104`): a subagent whose transcript shows a
+  background shell with no completion or `TaskStop` after it is
+  blocked once from ending its turn, with the job ids and how to wait
+  for or stop them. With `stop_hook_active` set, or no readable
+  transcript, the stop passes.
+- `lagrange-lane-protocol` gains a "Harness" section: read before edit,
+  no `sleep`, gates in the foreground with a 10-minute timeout, no turn
+  ended on a running job, background jobs stopped before the hand-back.
+  The plugin's version is 0.2.0.
+- The commit hooks grade the checkout each `git ... commit` of a command
+  commits in: its `-C` options applied in order, else the session's
+  `cwd` (`verification/FR-1050`). A commit into an ungated directory
+  passes; two commits grade both checkouts.
+- `session-start.sh` records in the stamp, after the lock's hash and
+  env, each of `MIX_DEPS_PATH` and `MIX_BUILD_PATH` it prepared with, as
+  an absolute `NAME=path` line, and `scoped-tests.sh` runs an edited
+  test with the paths its checkout's stamp records; a checkout with no
+  stamp keeps the hook's environment (`verification/FR-1051`).
+- `mix gatehouse.hooks.check` runs each `Bash` `PreToolUse` hook of the
+  project's and the user's Claude settings and of the plugins they
+  enable over read-only commands, 10 s each, and fails naming each hook
+  and the command it refuses (`verification/FR-1052`).
+- The plugin's commit gate runs beside the agent (`testing/FR-1033`):
+  `precommit.sh` keeps the `readonly` and `test_integrity` guards in
+  front and refuses a commit on top of a red verdict, and the new
+  `PostToolUse` hook `background-gate.sh` runs the rest of
+  `mix gatehouse.run precommit` after the commit in a shadow worktree,
+  recording the verdict by tree hash. Nothing starts under
+  `GATEHOUSE_LOOP`.
+- `Gatehouse.OpenSpec.Renumber` renumbers a lane's draft ids the base has
+  since taken during `mix gatehouse.handback`'s trial merge, in the
+  change, the lane's tests and its contract draft, as one commit; an id
+  of a change past `draft` fails the hand-back naming both claimants
+  (`verification/FR-1031`).
+- `mix gatehouse.openspec.id_next` reserves the ids it prints for the
+  current branch in `<git-common-dir>/gatehouse/ids.tsv`, under a lock,
+  so lanes in worktrees of one clone get distinct ids; a reservation ends
+  when the base branch declares its id or its branch is deleted. Ids the
+  base declares count as taken. `--peek` prints without reserving
+  (`verification/FR-1105`, `Gatehouse.OpenSpec.IdReservations`,
+  `Gatehouse.OpenSpec.IdNext.reserve/4`).
+- `approve`, `status`, `ids` and the plugin's `precommit.sh` record each
+  refusal in the friction ledger (`verification/FR-1106`).
+  `lagrange-orchestrator` 0.1.1 runs `mix gatehouse.report --friction` at
+  the start of a session and names the top five causes in its plan.
+- New checks `Gatehouse.OpenSpec.ChangeFiles` (`verification/FR-1070`) and
+  `Gatehouse.OpenSpec.Consumers` (`verification/FR-058`), and new tasks
+  `gatehouse.openspec.ash_sync` (`verification/FR-074`, `FR-1069`),
+  `.evidence` (`FR-1071`), `.hygiene` (`FR-1072`), `.archive_ready`
+  (`FR-1073`) and `.scenario_skeleton` (`testing/FR-018`), with the
+  settings `consumer_roots:`, `change_files:`, `ash_sync:` and
+  `archive_ready:` (change
+  `move-the-openspec-process-tasks-into-gatehouse-openspec`).
+- `mix gatehouse.sessions ingest` records each agent's tokens, model,
+  effort, tool uses, parent and list-price USD as an `agent_usage` event
+  (`coding-loop/FR-168`, change `record-agent-work-in-one-event-shape`),
+  counting usage once per message id and adding only new messages on a
+  later run. No transcript text is kept.
+- The same ingest records an `agent_reliability` event per agent (failed
+  hand-back, resumes, nudges, questions, never-ask brief, stalls;
+  `coding-loop/FR-170`) and a `wait` event `on: person` per answered
+  question of a top-level session (`coding-loop/FR-169`).
+  `Gatehouse.OpenSpec.Sessions.ingest/2` returns counts per kind.
+- `mix gatehouse.openspec.person` on the default window appends a
+  `person_item` event `opened` for each item not recorded open and
+  `closed` for each recorded open item it no longer lists
+  (`coding-loop/FR-169`), through `Gatehouse.OpenSpec.PersonQueue.record/3`.
+- `Gatehouse.OpenSpec.Metrics.week/2` computes, over a window, each
+  landed lane's and change's lead time, first-pass rate by attempt (raw
+  and after flakes) and rework (`verification/FR-1130`, change
+  `report-cost-speed-and-quality-each-week`), from the events and the
+  first-parent history `Gatehouse.OpenSpec.Metrics.History.read/3` reads.
+- The same report counts escaped defects (`verification/FR-1131`): a
+  blocking step green on one base head and red on the next it ran on,
+  less flakes, environment failures and quarantined tests, and reverts;
+  each attributed to the one landing between, or listed as ambiguous.
+- It prices the work (`verification/FR-1132`): tokens and list-price USD
+  per landed task, change and class, orchestrator and unattributed spend
+  as overhead, and the north-star USD per accepted landed task; a task
+  is accepted when kept 14 days and, if critical, accepted by a person.
+- It reports operations (`verification/FR-1133`): waits by what was
+  waited on, open person items and the oldest one's age, agent
+  reliability per lane and per actor, and review quality as the
+  confirmed share of disposed findings and the misses.
+- `mix gatehouse.metrics` prints the weekly report
+  (`verification/FR-1134`): north-star and guardrails against the
+  ratcheted targets in `ops/baselines/metrics.tsv`, four weeks of
+  trends, the tables, and a data-quality line; it exits 0 on a missed
+  target, reports several `--repo` checkouts with a total, and appends
+  a `metrics_week` event to each. `--write` only tightens a target;
+  `--raise` loosens one for a named change; `--json` prints the figures
+  as one object for the nightly rung.
 
 - `mix gatehouse.openspec.ash_verify` ships here (`verification/FR-1077` to
   `FR-1080`, change `move-the-ash-contract-verifier-into-the-framework`):

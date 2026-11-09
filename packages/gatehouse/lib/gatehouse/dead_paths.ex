@@ -20,6 +20,7 @@ defmodule Gatehouse.DeadPaths do
     [:docs, :count],
     [:docs, :bytes],
     [:docs, :unenforced],
+    [:docs, :links],
     [:tests, :sources],
     [:tests, :tests],
     [:tests, :globals],

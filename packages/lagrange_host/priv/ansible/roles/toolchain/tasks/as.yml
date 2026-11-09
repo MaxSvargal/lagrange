@@ -12,4 +12,6 @@
     dest: /usr/local/bin/axonn-as
     state: link
     force: true
-  when: not lagrange_host_guest | bool
+  when:
+    - not lagrange_host_tenant | bool
+    - "('/usr/local/bin/axonn-as' | basename).split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"

@@ -11,18 +11,91 @@ defmodule Lagrange.Loop.Status do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.{Config, HostProfile}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @window 20
 
-  @doc "The status report of the repository at `root`."
-  @spec report(Path.t()) :: String.t()
-  def report(root) do
+  @doc """
+  The status report of the repository at `root`, opening with the host
+  profile's block when `profile` is given (`coding-loop/FR-140`).
+  """
+  @spec report(Path.t(), HostProfile.t() | nil) :: String.t()
+  def report(root, profile \\ nil) do
+    {loops, runs, events} = rows(root)
+    text = format(loops, runs, metrics(events))
+    text = red_main_line(root) <> holds(root) <> text
+
+    case profile do
+      nil -> text
+      profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+    end
+  end
+
+  defp red_main_line(root) do
+    case red_main(root) do
+      nil -> ""
+      red -> "Red main: #{red}\n\n"
+    end
+  end
+
+  @doc """
+  The sha and the log path or reason in `lagrange-green-failed` of the mirror `root` was cloned
+  from (`coding-loop/FR-238`), or `nil`.
+  """
+  @spec red_main(Path.t()) :: String.t() | nil
+  def red_main(root) do
+    with {:ok, origin} <- Lagrange.Loop.Git.run(root, ["remote", "get-url", "origin"]),
+         {:ok, text} <- File.read(Path.join(origin, "lagrange-green-failed")) do
+      case text |> String.trim() |> String.split("\t", parts: 2) do
+        [sha, why] -> "#{sha} #{why}"
+        [""] -> nil
+        [other] -> other
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp holds(root) do
+    case Lagrange.Loop.PriorityHold.lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  @doc "The report of `report/2` as data for `status --json`."
+  @spec json(Path.t(), HostProfile.t()) :: map()
+  def json(root, profile) do
+    {loops, runs, events} = rows(root)
+
+    %{
+      "profile" => HostProfile.block(profile, Config.load(root)),
+      "red_main" => red_main(root),
+      "loops" =>
+        Enum.map(loops, &%{"id" => &1.id, "changes" => &1.changes, "outcome" => &1.outcome}),
+      "runs" =>
+        Enum.map(
+          runs,
+          &%{
+            "id" => &1.id,
+            "loop" => &1.loop_id,
+            "change" => &1.change,
+            "task" => &1.task,
+            "state" => &1.state,
+            "ask" => &1.ask
+          }
+        ),
+      "metrics" => metrics(events)
+    }
+  end
+
+  defp rows(root) do
     root = Path.expand(root)
     loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     runs = TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     events = Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
-    format(loops, runs, metrics(events))
+    {loops, runs, events}
   end
 
   @doc "The figures of `events` (`kind`, `data`, `loop_id`, `change`), in order."
@@ -68,9 +141,19 @@ defmodule Lagrange.Loop.Status do
         complete: Enum.all?(recent, &(&1.data["complete"] != false))
       },
       overflows: Enum.map(overflows, & &1.data),
+      skipped: skipped(events),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
+  end
+
+  defp skipped(events) do
+    events
+    |> Enum.filter(&(&1.kind == "skipped"))
+    |> Enum.reverse()
+    |> Enum.uniq_by(&{&1.change, &1.data["task"]})
+    |> Enum.reverse()
+    |> Enum.map(&%{change: &1.change, task: &1.data["task"], reason: &1.data["reason"]})
   end
 
   defp decided_overflows(events) do
@@ -133,6 +216,7 @@ defmodule Lagrange.Loop.Status do
         tokens: tokens,
         cache_read_share: if(held > 0, do: sum.("cache_read") / held, else: 0.0),
         tokens_per_task: if(done != [], do: div(tokens, length(done))),
+        start: hd(turns).data["start_context"],
         peak: last.data["peak"] || 0,
         budget: last.data["budget"] || Enum.find_value(done, & &1.data["budget"]),
         first_pass: share(done, & &1.data["first_pass"]),
@@ -260,6 +344,11 @@ defmodule Lagrange.Loop.Status do
   defp mark(true), do: ""
   defp mark(_), do: " (incomplete)"
 
+  defp skipped_lines([]), do: []
+
+  defp skipped_lines(skipped),
+    do: ["", "Skipped:" | Enum.map(skipped, &"  #{&1.change} #{&1.task}: #{&1.reason}")]
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -276,6 +365,7 @@ defmodule Lagrange.Loop.Status do
               "    run #{short(run.id)} #{run.change} #{run.task}: #{run.state}#{ask}"
             end
         end) ++
+        skipped_lines(m.skipped) ++
         ["", "Per change (per closed task):"] ++
         Enum.map(m.changes, fn c ->
           "  #{c.change} (loop #{short(c.loop_id)}): #{c.closed} closed, #{c.tokens} tokens (input #{c.input}, cache-creation #{c.cache_creation}, cache-read #{c.cache_read}, output #{c.output}), $#{c.cost_usd}, #{c.wall_ms} ms, ramp-up #{c.ramp}#{mark(c.complete)}"
@@ -283,8 +373,9 @@ defmodule Lagrange.Loop.Status do
         ["", "Coder sessions:"] ++
         Enum.map(m.sessions, fn s ->
           left = if s.budget, do: ", budget #{s.budget}, #{s.budget - s.peak} left", else: ""
+          start = if s.start, do: "start #{s.start}, ", else: ""
 
-          "  #{s.id}: #{s.closed} closed #{inspect(s.tasks)}, ramp-up #{s.ramp}, cache-read #{pct(s.cache_read_share)}, #{s.tokens_per_task || "n/a"} tokens per closed task, peak #{s.peak}#{left}#{mark(s.complete)}"
+          "  #{s.id}: #{s.closed} closed #{inspect(s.tasks)}, ramp-up #{s.ramp} re-read, cache-read #{pct(s.cache_read_share)}, #{s.tokens_per_task || "n/a"} tokens per closed task, #{start}peak #{s.peak}#{left}#{mark(s.complete)}"
         end) ++
         [
           "",

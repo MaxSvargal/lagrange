@@ -226,10 +226,15 @@ defmodule Gatehouse.Tests.SuiteChecks do
     }
   end
 
-  @doc "Every finding for the package at `dir`: each check and its ceiling."
-  def report(dir) do
+  @doc """
+  Every finding for the package at `dir`: each check and, when the run's
+  diff touched the package (`touched?`, see `Gatehouse.Touched`), its
+  ceiling (`verification/FR-1092`).
+  """
+  def report(dir, touched? \\ true) do
     checks = for check <- @checks, finding <- findings(dir, check), do: {check, finding}
-    checks ++ for finding <- over(dir, counts(dir)), do: {:ceiling, finding}
+    over = if touched?, do: over(dir, counts(dir)), else: []
+    checks ++ for finding <- over, do: {:ceiling, finding}
   end
 
   # -- the repeat check ------------------------------------------------------
@@ -246,9 +251,11 @@ defmodule Gatehouse.Tests.SuiteChecks do
   schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
   (1 by default). `:slot`, `(kind, fun -> result)`, holds a budget slot
   around the compile and each seed; `compile: false` skips the compile a
-  caller already ran; `:mix` names the executable. It leaves out `:tmp_dir` tests: ExUnit puts
-  their folder at one path under `dir`, which runs side by side would share. `:env` is added to each run's environment, and
-  `:progress` receives a line as each seed finishes.
+  caller already ran; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
+  `tmp_dir: Gatehouse.Tests.TmpDir.run()` gets a folder of its own run. `:env` is added to each run's environment, and
+  `:progress` receives a line as each seed finishes. `:deadline`, in
+  milliseconds, stops a seed's run past it, killing its process tree; a seed
+  stopped so, or whose `:slot` raised waiting, ran no tests.
   """
   @spec repeat(Path.t(), pos_integer(), keyword()) :: [%{test: String.t(), seed: integer()}]
   def repeat(dir, runs, opts \\ []), do: dir |> seeded_runs(runs, opts) |> differing()
@@ -268,6 +275,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
     slot = Keyword.get(opts, :slot, fn _kind, fun -> fun.() end)
     mix = Keyword.get(opts, :mix, "mix")
+    deadline = Keyword.get(opts, :deadline, :infinity)
 
     if opts[:side_by_side] do
       if Keyword.get(opts, :compile, true), do: compile!(dir, env, slot, mix)
@@ -279,17 +287,21 @@ defmodule Gatehouse.Tests.SuiteChecks do
       |> Enum.with_index(first)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", cases, "--exclude", "tmp_dir" | files]
+          args = ["--no-compile", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 
           result =
-            slot.("lane", fn ->
-              run_once(mix, dir, seed, args, [
-                {"MIX_TEST_PARTITION", "#{index}"},
-                {"TMPDIR", tmp} | free_ports(Keyword.get(opts, :ports, [])) ++ env
-              ])
-            end)
+            try do
+              slot.("lane", fn ->
+                run_once(mix, dir, seed, args, deadline, [
+                  {"MIX_TEST_PARTITION", "#{index}"},
+                  {"TMPDIR", tmp} | free_ports(Keyword.get(opts, :ports, [])) ++ env
+                ])
+              end)
+            rescue
+              error in Mix.Error -> {:stopped, error.message}
+            end
 
           File.rm_rf(tmp)
           progress.(seed_done(seed, result, started))
@@ -304,7 +316,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
       end)
     else
       for seed <- seeds,
-          result = run_once(mix, dir, seed, files, env),
+          result = run_once(mix, dir, seed, files, deadline, env),
           progress.(seed_done(seed, result, started)),
           {:ok, failed, _pool} <- [result],
           do: {seed, failed}
@@ -350,6 +362,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
       {:error, tail} ->
         "seed #{seed} ran no tests after #{minutes} min; its output ended:\n#{tail}"
+
+      {:stopped, why} ->
+        "seed #{seed} ran no tests after #{minutes} min: #{why}"
     end
   end
 
@@ -385,9 +400,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
       results
       |> differing()
       |> Enum.split_with(fn %{test: test, seed: seed, file: file} ->
-        case run_once("mix", dir, seed, [file], env) do
+        case run_once("mix", dir, seed, [file], :infinity, env) do
           {:ok, failures, _pool} -> not Enum.any?(failures, &(&1.test == test))
-          {:error, _} -> false
+          _no_run -> false
         end
       end)
 
@@ -428,26 +443,94 @@ defmodule Gatehouse.Tests.SuiteChecks do
     |> Enum.map_join("\n", &("    " <> String.trim(&1)))
   end
 
-  defp run_once(mix, dir, seed, args, env) do
-    {out, _status} =
-      System.cmd(mix, ["test", "--seed", to_string(seed) | args],
-        cd: dir,
-        env: env,
-        stderr_to_stdout: true
-      )
+  defp run_once(mix, dir, seed, args, deadline, env) do
+    case cmd(mix, ["test", "--seed", to_string(seed) | args], dir, env, deadline) do
+      {:stopped, out} ->
+        {:stopped,
+         "stopped at its #{div(deadline, 1000)} s deadline; its output ended:\n#{tail(out)}"}
 
-    if Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out) do
-      pool = pool_line(out)
-
-      failures =
-        for block <- Regex.split(~r/^(?=\s+\d+\) test )/m, out),
-            [_, name, file] <- [Regex.run(~r/\A\s+\d+\) (test .+ \(.+\))\n\s+(\S+?):\d+/, block)],
-            do: %{test: name, file: file, detail: detail(block), pool: pool}
-
-      {:ok, failures, pool}
-    else
-      {:error, out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")}
+      {:ok, out} ->
+        if ran?(out) do
+          pool = pool_line(out)
+          {:ok, Enum.map(failures(out), &Map.put(&1, :pool, pool)), pool}
+        else
+          {:error, tail(out)}
+        end
     end
+  end
+
+  defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
+
+  # Runs `program`; past `deadline` milliseconds its process tree is killed,
+  # so no `mix test` of a stopped seed lives on.
+  defp cmd(program, args, dir, env, :infinity) do
+    {out, _status} = System.cmd(program, args, cd: dir, env: env, stderr_to_stdout: true)
+    {:ok, out}
+  end
+
+  defp cmd(program, args, dir, env, deadline) do
+    port =
+      Port.open({:spawn_executable, System.find_executable(program) || program}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        args: args,
+        cd: dir,
+        env: for({key, value} <- env, do: {~c"#{key}", if(value, do: ~c"#{value}", else: false)})
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    timer = Process.send_after(self(), {:deadline, port}, deadline)
+    result = collect(port, pid, [])
+    Process.cancel_timer(timer)
+
+    receive do
+      {:deadline, ^port} -> :ok
+    after
+      0 -> :ok
+    end
+
+    result
+  end
+
+  defp collect(port, pid, out) do
+    receive do
+      {^port, {:data, data}} ->
+        collect(port, pid, [out | data])
+
+      {^port, {:exit_status, _status}} ->
+        {:ok, IO.iodata_to_binary(out)}
+
+      {:deadline, ^port} ->
+        pids = pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
+        System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+        {:stopped, IO.iodata_to_binary(drain(port, out))}
+    end
+  end
+
+  defp drain(port, out) do
+    receive do
+      {^port, {:data, data}} -> drain(port, [out | data])
+      {^port, {:exit_status, _status}} -> out
+    after
+      5000 -> out
+    end
+  end
+
+  @doc false
+  @spec ran?(String.t()) :: boolean()
+  def ran?(out),
+    do: Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out)
+
+  # A failed property or doctest is a failure as a failed test is: ExUnit
+  # heads each with its kind, `property` or `doctest`, where a test has `test`.
+  @doc false
+  @spec failures(String.t()) :: [%{test: String.t(), file: String.t(), detail: String.t()}]
+  def failures(out) do
+    for block <- Regex.split(~r/^(?=\s+\d+\) (test|property|doctest) )/m, out),
+        [_, name, file] <-
+          [Regex.run(~r/\A\s+\d+\) ((?:test|property|doctest) .+ \(.+\))\n\s+(\S+?):\d+/, block)],
+        do: %{test: name, file: file, detail: detail(block)}
   end
 
   # -- the overlap scan --------------------------------------------------------

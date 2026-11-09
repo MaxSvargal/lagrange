@@ -22,7 +22,7 @@ defmodule LagrangeKernel.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md usage-rules.md usage-rules LICENSE)
+        files: ~w(lib test_kit priv mix.exs README.md usage-rules.md usage-rules LICENSE)
       ],
       docs: docs()
     ]
@@ -55,7 +55,7 @@ defmodule LagrangeKernel.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "dev/standalone", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]
   defp elixirc_paths(_), do: ["lib"]
 
@@ -121,6 +121,7 @@ defmodule LagrangeKernel.MixProject do
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
+      {:sourceror, "~> 1.7"},
       {:ash_oban, "~> 0.10"},
       {:ash_authentication, "~> 4.0"},
       {:assent, "~> 0.3.2", override: true},

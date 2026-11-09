@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1164/S1
+    test: test/lagrange/config_product_load_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1165/S1
+    test: test/gatehouse/hook_keeps_index_test.exs
+    app: gatehouse
+  - id: verification/FR-1166/S1
+    test: test/gatehouse/push_retry_test.exs
+    app: gatehouse
+  - id: verification/FR-1166/S2
+    test: test/gatehouse/push_retry_test.exs
+    app: gatehouse

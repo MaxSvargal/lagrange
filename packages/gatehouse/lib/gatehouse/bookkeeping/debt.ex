@@ -2,10 +2,11 @@ defmodule Gatehouse.Bookkeeping.Debt do
   @moduledoc """
   The `ratchets:` table of the `bookkeeping:` section held to its rows
   (`testing/FR-929`, `testing/FR-930`): each tracked ratchet file has an
-  entry naming its owner, a limit entry names `headroom:` (a count) or
-  `ratchet: :down`, and each row of a `debt: true` file names an owner and
-  an end date. A row past its date or without either fails. A project with
-  no `ratchets:` table is not checked.
+  entry naming its owner, a limit entry names `band: {pct, floor}`
+  (`verification/FR-1090`), `headroom:` (a count) or `ratchet: :down`,
+  and each row of a `debt: true` file names an owner and an end date. A
+  row past its date or without either fails. A project with no
+  `ratchets:` table is not checked.
   """
 
   @behaviour Gatehouse.Check
@@ -34,16 +35,22 @@ defmodule Gatehouse.Bookkeeping.Debt do
 
   defp entry_problems(options) do
     headroom = options[:headroom]
+    band = options[:band]
 
     [
       not is_binary(options[:owner]) && "names no `owner:`",
-      (options[:debt] != true and headroom == nil and options[:ratchet] != :down) &&
-        "is a limit with neither `headroom:` nor `ratchet: :down`",
-      (headroom != nil and not (is_integer(headroom) and headroom >= 0)) &&
-        "has a `headroom:` that is not a count"
+      (options[:debt] != true and headroom == nil and band == nil and options[:ratchet] != :down) &&
+        "is a limit with neither `band:`, `headroom:` nor `ratchet: :down`",
+      (headroom != nil and not count?(headroom)) && "has a `headroom:` that is not a count",
+      (band != nil and not match?({pct, floor} when is_integer(pct) and is_integer(floor), band)) &&
+        "has a `band:` that is not `{percent, floor}`",
+      (match?({_, _}, band) and not (count?(elem(band, 0)) and count?(elem(band, 1)))) &&
+        "has a `band:` with a negative part"
     ]
     |> Enum.filter(& &1)
   end
+
+  defp count?(n), do: is_integer(n) and n >= 0
 
   defp file(_root, path, nil, _settings, _today) do
     [blocking(path, nil, "no `bookkeeping: [ratchets:]` entry names its owner and kind")]

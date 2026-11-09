@@ -1,0 +1,54 @@
+- name: Whether the old drift units are on the host, read once
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_drift_read }}", sh, /etc/systemd/system/axonn-drift.service, /etc/systemd/system/axonn-drift.timer]
+  vars:
+    lagrange_drift_read: >-
+      for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done;
+      if systemctl is-enabled -q axonn-drift.timer 2>/dev/null || systemctl is-active -q axonn-drift.timer; then echo "unit axonn-drift.timer live"; fi;
+      true
+  register: lagrange_drift_now
+  changed_when: false
+  check_mode: false
+  tags: [drift]
+  when: "'axonn-drift.timer'.split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
+
+- name: The old drift units
+  tags: [drift]
+  when: "'axonn-drift.timer'.split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
+  block:
+    - name: The old drift timer, stopped and disabled
+      ansible.builtin.systemd_service:
+        name: axonn-drift.timer
+        enabled: false
+        state: stopped
+      failed_when: false
+      when: "'unit axonn-drift.timer live' in lagrange_drift_now.stdout_lines | default(['unit axonn-drift.timer live'])"
+
+    - name: The old drift units removed
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}"
+        state: absent
+      loop: [axonn-drift.service, axonn-drift.timer]
+      notify: Reload systemd
+      when: lagrange_drift_now.stdout_lines | default([]) | select('search', '  /etc/systemd/system/' ~ item ~ '$') | list | length > 0
+
+- name: The playbook runner
+  ansible.builtin.import_tasks: runner.yml
+  tags: [drift]
+
+- name: Read the runner after install
+  ansible.builtin.command:
+    argv: ["{{ lagrange_drift_runner }}", --version]
+  register: lagrange_drift_runner_after
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [drift]
+
+- name: Read-back, the host can run the playbook it is graded by
+  ansible.builtin.assert:
+    that: ("[core " ~ lagrange_drift_ansible_core ~ "]") in lagrange_drift_runner_after.stdout | default('')
+    fail_msg: ansible-playbook is not ansible-core {{ lagrange_drift_ansible_core }}; no drift timer can compare the host with its roles
+    quiet: true
+  when: not ansible_check_mode
+  tags: [drift]

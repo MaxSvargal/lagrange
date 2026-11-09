@@ -1,0 +1,123 @@
+defmodule Gatehouse.OpenSpec.TaskCommitTest do
+  # protects: a lane's task commit carries the runner's message shape and is refused on a foreign trailer or an open task (coding-loop/FR-145)
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.TaskCommit
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @change "add-a-profile-reader"
+  @tasks "openspec/changes/#{@change}/tasks.md"
+  @coauthor "Co-Authored-By: M <m@example.com>"
+
+  defp tasks(box),
+    do: """
+    ## 2. Profiles
+
+    - [#{box}] 2.1 Add the profile reader in lagrange_loop
+      Verify: the reader test passes.
+    - [ ] 2.2 Add the profile writer
+    """
+
+  # A fixture repository whose base commit holds the change with 2.1 open,
+  # then a staged source file and a staged tasks.md with 2.1 in `box`.
+  defp fixture(root, box) do
+    config(root, [])
+    change(root, @change, %{"tasks.md" => tasks(" ")})
+    git_init(root)
+    commit(root, "Base")
+    put(root, "lib/profile.ex", "defmodule Profile do\nend\n")
+    put(root, @tasks, tasks(box))
+    git(root, ["add", "lib/profile.ex", @tasks])
+  end
+
+  defp task_commit(root, argv) do
+    run =
+      ~s|File.cd!(System.fetch_env!("FIXTURE_ROOT")); | <>
+        ~s|Mix.Task.run("gatehouse.openspec.task_commit", #{inspect(argv)})|
+
+    System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
+      cd: Path.expand("..", __DIR__),
+      env: [{"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp head(root) do
+    {out, 0} = System.cmd("git", ~w(rev-parse HEAD), cd: root)
+    String.trim(out)
+  end
+
+  defp body(root) do
+    {out, 0} = System.cmd("git", ~w(log -1 --format=%B), cd: root)
+    out
+  end
+
+  @tag scenario: "coding-loop/FR-145/S1"
+  test "a lane's task commit carries the message the function builds", %{tmp_dir: root} do
+    fixture(root, "x")
+
+    assert {_, 0} = task_commit(root, [@change, "2.1", "--trailer", @coauthor])
+
+    task = %{id: "2.1", text: "Add the profile reader in lagrange_loop"}
+    assert body(root) == TaskCommit.message(@change, task, [@coauthor]) <> "\n"
+    assert body(root) =~ "\n\nChange: #{@change}\nTask: 2.1\n#{@coauthor}\n"
+    assert {"", 0} = System.cmd("git", ~w(status --porcelain), cd: root)
+  end
+
+  @tag scenario: "coding-loop/FR-145/S2"
+  test "a trailer outside the list is named and nothing is committed", %{tmp_dir: root} do
+    fixture(root, "x")
+    before = head(root)
+
+    assert {out, status} =
+             task_commit(root, [@change, "2.1", "--trailer", "Reviewed-by: someone"])
+
+    assert status != 0
+    assert out =~ "trailer `Reviewed-by: someone` is not one of"
+    assert head(root) == before
+  end
+
+  @tag scenario: "coding-loop/FR-145/S2"
+  test "a task the staged tasks.md leaves open is named even when the working tree ticks it",
+       %{tmp_dir: root} do
+    fixture(root, " ")
+    put(root, @tasks, tasks("x"))
+    before = head(root)
+
+    assert {out, status} = task_commit(root, [@change, "2.1"])
+
+    assert status != 0
+    assert out =~ "leaves task 2.1 open"
+    assert head(root) == before
+  end
+
+  test "nothing staged, or a task the change does not have, is named", %{tmp_dir: root} do
+    fixture(root, "x")
+
+    assert {:error, "task 9.9 is not a task of " <> _} =
+             TaskCommit.commit(root, @change, "9.9", [])
+
+    git(root, ~w(reset -q))
+    assert {:error, "nothing is staged" <> _} = TaskCommit.commit(root, @change, "2.1", [])
+  end
+
+  @tag scenario: "coding-loop/FR-237/S1"
+  test "the subject holds the task's first sentence cut at a word boundary" do
+    long = "Prove the test kit under rootless, after 3.5. As each account starts it runs more"
+
+    assert TaskCommit.message("c", %{id: "3.6", text: long}, []) ==
+             "c 3.6: Prove the test kit under rootless, after 3.5\n\nChange: c\nTask: 3.6\n"
+
+    text = "Prove the test kit under rootless mode with every account that starts a lane"
+    subject = "c 1.1: " <> "Prove the test kit under rootless mode with every"
+
+    assert TaskCommit.message("c", %{id: "1.1", text: text}, [])
+           |> String.starts_with?(subject <> "\n")
+
+    assert TaskCommit.message("c", %{id: "1.1", text: String.duplicate("x", 80)}, []) ==
+             "c 1.1: #{String.duplicate("x", 50)}\n\nChange: c\nTask: 1.1\n"
+  end
+end

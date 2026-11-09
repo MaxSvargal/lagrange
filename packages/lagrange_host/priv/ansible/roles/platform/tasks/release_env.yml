@@ -203,7 +203,7 @@
          | reject('search', lagrange_epmd_loopback)
          | select('search', '"epmd"')
          | map('regex_findall', 'pid=([0-9]+)')
-         | flatten | unique | list }}
+         | flatten | unique | map('int') | select('gt', 0) | map('string') | list }}
   register: lagrange_epmd_kill
   changed_when: lagrange_epmd_kill.rc == 0
   failed_when: lagrange_epmd_kill.rc > 1

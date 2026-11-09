@@ -1,6 +1,6 @@
 ; Managed by Ansible (role databases).
 [databases]
-* = host={{ lagrange_pgb_upstream_host }} port={{ lagrange_tenant_pool_port }}
+* = host={{ lagrange_pgb_upstream_host }} port={{ lagrange_tenant_pool_port }} pool_size={{ lagrange_pgb_sandbox_pool_size }}
 
 [pgbouncer]
 logfile =

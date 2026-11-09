@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Screen.OwnLiveViewTest do
-  @moduledoc "A screen leaves the template in two steps and keeps its entry (`web-shell/FR-416`)."
+  @moduledoc "A screen leaves the template in two steps and keeps its entry (`web-shell/FR-428`)."
   use Lagrange.Platform.DataCase, async: true
 
   import Phoenix.ConnTest
@@ -11,7 +11,7 @@ defmodule LagrangeWeb.Screen.OwnLiveViewTest do
 
   @endpoint LagrangeWeb.Test.ScreenEndpoint
 
-  @tag scenario: "web-shell/FR-416/S1"
+  @tag scenario: "web-shell/FR-428/S1"
   test "a screen with its own LiveView draws it at its path and keeps its navigation entry" do
     {:ok, _view, html} = live(signed_in(person()), "/storage/shelves")
     assert html =~ "Shelves, drawn by their own page"

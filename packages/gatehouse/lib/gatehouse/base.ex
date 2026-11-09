@@ -5,7 +5,12 @@ defmodule Gatehouse.Base do
   `.gatehouse.exs`, else `main`. A check compares the working tree, plus
   the files git does not track and does not ignore, with the commit where
   HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
-  after that are not the work's.
+  after that are not the work's. When `REF@{upstream}` exists and where
+  HEAD left it descends from where HEAD left REF, the diff starts there
+  instead, so upstream commits HEAD already holds are not the work's
+  whether REF is behind its upstream or diverged from it. During a merge,
+  HEAD counts `MERGE_HEAD` as its parent, so a merged base's own commits
+  are not the work's before the merge commit either.
 
   When the checkout is on the base branch, or a detached HEAD is the base
   commit, a diff against the base is only what is staged, and the checks
@@ -20,25 +25,13 @@ defmodule Gatehouse.Base do
   @doc "The base ref for the project at `root`."
   @spec ref(Path.t()) :: String.t()
   def ref(root \\ Config.root()),
-    do: Application.get_env(:gatehouse, :base) || Config.get(:base, nil, root) || "main"
+    do: Config.override(:base) || Config.get(:base, nil, root) || "main"
 
   @doc "Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes nothing."
   @spec with_ref(String.t() | nil, (-> result)) :: result when result: term()
   def with_ref(nil, fun), do: fun.()
 
-  def with_ref(ref, fun) do
-    previous = Application.fetch_env(:gatehouse, :base)
-    Application.put_env(:gatehouse, :base, ref)
-
-    try do
-      fun.()
-    after
-      case previous do
-        {:ok, value} -> Application.put_env(:gatehouse, :base, value)
-        :error -> Application.delete_env(:gatehouse, :base)
-      end
-    end
-  end
+  def with_ref(ref, fun), do: Config.with_override(:base, ref, fun)
 
   @doc """
   Why a diff check at `root` does not look, or `nil` when it does: `root`
@@ -131,14 +124,33 @@ defmodule Gatehouse.Base do
   @doc "The commit where HEAD left `ref`, which every diff against the base starts from."
   @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def fork(root, ref) do
+    heads = heads(root)
+
     with {:ok, _sha} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
-         {:ok, fork} <- git(root, ["merge-base", ref, "HEAD"]) do
-      {:ok, fork}
+         {:ok, fork} <- git(root, ["merge-base", ref | heads]) do
+      {:ok, nearer(root, ref, heads, fork)}
     else
       {:error, _} ->
         {:error,
          "the base #{ref} is no commit HEAD shares here; name it with `base:` in " <>
            ".gatehouse.exs or `mix gatehouse.run GATE --base REF`"}
+    end
+  end
+
+  defp heads(root) do
+    case git(root, ["rev-parse", "--verify", "-q", "MERGE_HEAD"]) do
+      {:ok, _merging} -> ["HEAD", "MERGE_HEAD"]
+      {:error, _} -> ["HEAD"]
+    end
+  end
+
+  defp nearer(root, ref, heads, fork) do
+    with {:ok, upstream} <- git(root, ["rev-parse", "--verify", "-q", ref <> "@{upstream}"]),
+         {:ok, other} <- git(root, ["merge-base", upstream | heads]),
+         {:ok, _} <- git(root, ["merge-base", "--is-ancestor", fork, other]) do
+      other
+    else
+      _no_nearer_upstream_fork -> fork
     end
   end
 

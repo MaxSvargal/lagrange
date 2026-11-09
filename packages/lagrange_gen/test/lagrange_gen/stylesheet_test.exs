@@ -45,7 +45,7 @@ defmodule LagrangeGen.StylesheetTest do
     options
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-106/S1"
   @tag subject: "platform/FR-106/S1/both-renders-compile-to-the-linked-path"
   test "both renders compile assets/css/app.css to the stylesheet the layout links", %{
@@ -64,7 +64,7 @@ defmodule LagrangeGen.StylesheetTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-106/S3"
   @tag subject: "platform/FR-106/S3/the-watcher-and-the-reload-pattern"
   test "development watches the stylesheet and reloads what it compiled", %{tmp_dir: dir} do
@@ -91,7 +91,7 @@ defmodule LagrangeGen.StylesheetTest do
   unless @cli && File.exists?(@cli),
     do: @tag(skip: "MIX_TAILWIND_PATH names no Tailwind CLI")
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-106/S2"
   @tag subject: "platform/FR-106/S2/assets-deploy-serves-a-template-s-utility"
   test "assets.deploy compiles a template's utility and the endpoint serves it", %{tmp_dir: dir} do

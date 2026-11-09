@@ -56,7 +56,7 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc """
   Whether `test` cannot run beside another seed of itself: it is machine-global,
-  writes a `:tmp_dir` (a fixed path under its app), drives the Docker sandbox, or runs `mix test` in a child.
+  carries a shared tag, drives the Docker sandbox, or runs `mix test` in a child.
   """
   def shares_the_machine?(%Graph{root: root, settings: settings} = graph, test) do
     machine_global?(graph, test) or
@@ -69,23 +69,36 @@ defmodule Gatehouse.Tests.Closure do
   @doc "The project-relative app directory a test file runs in."
   def app_dir(test, settings \\ Settings.get()), do: Settings.app_dir(settings, test)
 
+  # Every key holds the evaluated `tests:` section as one entry, so an edit
+  # elsewhere in `.gatehouse.exs` moves no key (`testing/FR-001`).
+  @settings_entry ".gatehouse.exs tests:"
+
   @doc """
   The graph of `root`. `cache:` names a file holding each source's parse by
   content hash, read before and rewritten after.
   """
   def build(root, opts \\ []) do
     settings = Keyword.get_lazy(opts, :settings, fn -> Settings.get(root) end)
-    files = list(root)
+    files = files(root)
     sources = Enum.filter(files, &Settings.source?(settings, &1))
     tests = Enum.filter(files, &Settings.test?(settings, &1))
     globals = Enum.filter(files, &Settings.global?(settings, &1))
-    hashes = hash_all(Enum.uniq(sources ++ tests ++ globals), root)
-    scans = scan_all(root, Enum.uniq(sources ++ tests), hashes, opts[:cache])
+    listed = MapSet.new(files)
+
+    helpers =
+      for test <- tests,
+          helper = Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs"),
+          MapSet.member?(listed, helper),
+          uniq: true,
+          do: helper
+
+    scanned = Enum.uniq(sources ++ tests ++ helpers)
+    hashes = hash_all(Enum.uniq(scanned ++ globals), root)
+    scans = scan_all(root, scanned, hashes, opts[:cache])
 
     defs = group(for {path, scan} <- scans, module <- scan.defs, do: {module, path})
     impls = group(for {path, scan} <- scans, target <- scan.impl_for, do: {target, path})
     wiring = wiring(root, settings, opts)
-    listed = MapSet.new(files)
 
     edges =
       Map.new(scans, fn {path, scan} ->
@@ -113,10 +126,10 @@ defmodule Gatehouse.Tests.Closure do
       settings: settings,
       tests: tests,
       edges: edges,
-      globals: globals,
+      globals: [@settings_entry | globals],
       names: Map.new(scans, fn {path, scan} -> {path, scan.refs} end),
       defs: defs,
-      hashes: hashes
+      hashes: Map.put(hashes, @settings_entry, settings.digest)
     }
   end
 
@@ -148,7 +161,8 @@ defmodule Gatehouse.Tests.Closure do
     |> Enum.find_value([], &Map.get(defs, &1))
   end
 
-  defp list(root) do
+  @doc "The project files under `root`: git's tracked and unignored files, else every file."
+  def files(root) do
     files =
       if File.exists?(Path.join(root, ".git")) do
         {out, 0} =
@@ -167,7 +181,7 @@ defmodule Gatehouse.Tests.Closure do
 
   def closure_in(%Graph{} = graph, test) do
     graph.edges
-    |> reach([test])
+    |> reach([test | local_globals(graph, test)])
     |> MapSet.union(MapSet.new(graph.globals ++ local_globals(graph, test)))
   end
 
@@ -209,7 +223,6 @@ defmodule Gatehouse.Tests.Closure do
     changed = changed |> Enum.map(&Path.relative_to(&1, graph.root)) |> Enum.uniq() |> Enum.sort()
     globals = MapSet.new(graph.globals)
     reverse = reverse(graph.edges)
-    tests = MapSet.new(graph.tests)
 
     seeds =
       Enum.map(changed, &{&1, [&1]}) ++
@@ -230,7 +243,12 @@ defmodule Gatehouse.Tests.Closure do
             Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
 
           true ->
-            reverse |> reach(starts) |> Enum.filter(&MapSet.member?(tests, &1))
+            reached = reach(reverse, starts)
+
+            Enum.filter(graph.tests, fn test ->
+              MapSet.member?(reached, test) or
+                MapSet.member?(reached, helper(graph.settings, test))
+            end)
         end
 
       Enum.reduce(selected, acc, &Map.put_new(&2, &1, cause))
@@ -265,6 +283,9 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp local_global?(path), do: Path.basename(path) in ["mix.exs", "test_helper.exs"]
+
+  defp helper(settings, test),
+    do: Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs")
 
   defp local_globals(%Graph{root: root, settings: settings}, test) do
     app = Settings.app_dir(settings, test)

@@ -31,7 +31,8 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
   def run([]) do
     Mix.Task.run("compile")
     root = Gatehouse.Config.root()
-    Quarantine.report(Enum.map(Quarantine.suites(root), &Path.join(root, &1)), suite_opts(root))
+    suites = Enum.map(Quarantine.suites(root), &Path.join(root, &1))
+    Quarantine.report(suites, [root: root] ++ suite_opts(root))
   end
 
   def run(_args), do: Mix.raise("usage: mix gatehouse.quarantine [--check]")

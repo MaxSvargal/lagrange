@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1051/S1
+    test: test/gatehouse/gates_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1051/S2
+    test: test/gatehouse/gates_budget_test.exs
+    app: gatehouse
+  - id: testing/FR-1062/S1
+    test: test/gatehouse/quiet_output_test.exs
+    app: gatehouse
+  - id: testing/FR-1062/S2
+    test: test/gatehouse/quiet_output_test.exs
+    app: gatehouse
+  - id: testing/FR-1031/S1
+    test: test/gatehouse/credo/test_hygiene_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1031/S2
+    test: test/gatehouse/credo/complexity_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1032/S1
+    test: test/gatehouse/preset_test.exs
+    app: gatehouse
+  - id: testing/FR-1032/S2
+    test: test/gatehouse/preset_test.exs
+    app: gatehouse

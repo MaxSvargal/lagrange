@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-07
+status: approved
+level: process
+depends_on: [start-a-loop-when-a-change-is-approved, pace-the-loop-to-a-weekly-budget-and-tune-it-live, report-cost-speed-and-quality-each-week, land-every-lane-through-one-queue, budget-the-ratchets-with-headroom]
+blast_radius: contained
+autonomy: attended
+stream: gates

@@ -4,7 +4,7 @@ defmodule Lagrange.ModelAccess.WrapperDrainTest do
 
   @harness Path.expand("../../fixtures/wrapper/drain.c", __DIR__)
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.ModelAccess.Cli.Launch/wrapper-drains-output-near-clock-wrap"
   test "output left in the pipe at exit is drained five seconds before the clock passes INT_MAX microseconds",
        %{tmp_dir: dir} do

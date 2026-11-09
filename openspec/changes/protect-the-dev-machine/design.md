@@ -37,9 +37,15 @@ Alternative: sobelow's `# sobelow_skip ["Check"]` comment above the function. Re
 
 `mix host.rehearse` wraps its fixture path in `Gatehouse.HeavyRun.turn/2` behind the same `Code.ensure_loaded?/1` guard `LagrangeHost.Molecule.in_turn/2` uses (`molecule.ex:58`), so `lagrange_host` keeps no compile-time dependency on Gatehouse. Alone, `turn/2` takes the machine's port; `hold/2` stays internal to Gatehouse (b80f4a2a). The scenario path already takes a turn inside `Molecule.run/4` and is unchanged. The lock stays the loopback port of `testing/FR-935`. A `flock` under the user's cache directory was considered and rejected, because the port already frees itself when its holder dies and a second lock would split the queue in two.
 
+### D6. A worktree owns its deps
+
+The root cause is a shared mutable directory, not a missed check. `lagrange-wt/main/deps` links to `lagrange/deps`, so a `mix deps.get` in any worktree rewrites the dependencies of all of them. The fix gives each worktree its own copy, and the check refuses the shared shape. `deps_own` runs first in precommit and reads two facts: `deps`'s resolved path against the checkout root, and each dependency's Mix status against the lock. It needs no compile, so it fails in a second. `mix gatehouse.worktree add PATH BRANCH` runs `git worktree add`, clones `deps` and `_build/dev` and `_build/test` from the main checkout with `cp -Rc`, which is copy-on-write on APFS and costs no disk until a file changes, then runs `mix deps.get` in the worktree. Rerunning it on an existing worktree only runs the last step. Alternative: a precommit check alone. Rejected, because Mix's own `deps.loadpaths` already refuses a mismatched dependency on compile, and the cost the finding records is the cold compile after an agent copied `deps` by hand. Alternative: keep the link and run `mix deps.get` before each gate. Rejected, because it rewrites the other worktrees' dependencies under their running suites.
+
+`prepare-the-checkout-a-session-opens`, on `lane/resher-proposals` and not on this base, runs `mix deps.get` when a session opens in a worktree without its lock's stamp (`testing/FR-1003`). Run in a worktree whose `deps` is a link, it would rewrite the shared directory. When both land, that hook calls `mix gatehouse.worktree` for a linked `deps`.
+
 ### Enforcement
 
-FR-945 by `HeavyRun.hold/2` itself, so every heavy entry point gets it; FR-946 by `Gatehouse.Sobelow` in precommit.
+FR-945 by `HeavyRun.hold/2` itself, so every heavy entry point gets it; FR-946 by `Gatehouse.Sobelow` in precommit; FR-1024 by the `deps_own` step in precommit.
 
 ### Reuse record (Principle XI)
 
@@ -51,12 +57,15 @@ FR-945 by `HeavyRun.hold/2` itself, so every heavy entry point gets it; FR-946 b
 | sobelow `# sobelow_skip` comment | Rejected (D3). |
 | `.sobelow-skips` + `Finding.fingerprint/1` | Retired by D4. |
 | Axonn `SOBELOW-SKIPS.md` | Its reasons feed the migration's `reason` column. |
+| `docs/agents/testing-runs.md:70-75` `cp -Rc` note | Adopted as the worktree command's clone step. |
+| Mix `deps.loadpaths` lock check | Kept; `deps_own` adds the link check and the fix line. |
 
 ## Risks / Trade-offs
 
 - [The probe costs a container start per heavy run] → About a second, against a run of minutes; `docker_free_floor: 0` drops it.
 - [`df` inside a container reads the wrong filesystem on some Docker setups] → The probe reads `/` in a container whose root is on the VM's data disk on Docker Desktop and on Linux's overlay root; a test pins the parse, and the assumption is stated in the proposal.
 - [Two identical flagged lines share a row] → Accepted; both are the same reviewed code.
+- [A clone outside APFS copies every byte] → The command prints the size first. Linux hosts run no worktrees today.
 
 ## Migration Plan
 

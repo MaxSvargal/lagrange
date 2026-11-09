@@ -29,6 +29,7 @@ defmodule Lagrange.Engine.Manifest do
   require Logger
 
   alias Lagrange.Engine.Digest
+  alias Lagrange.Engine.Changes.ReplaceNul
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.Engine.Harness
@@ -130,7 +131,7 @@ defmodule Lagrange.Engine.Manifest do
     # Read again: the context's stage predates the stage's earlier calls, and
     # their entries are kept beside this one.
     with {:ok, current} <- Lagrange.Engine.get_stage(stage.id, scope: scope),
-         manifest = Map.put(current.manifest || %{}, entry["call"], entry),
+         manifest = ReplaceNul.replace(Map.put(current.manifest || %{}, entry["call"], entry)),
          {:ok, _stage} <-
            Lagrange.Engine.record_manifest(current, manifest, digest(manifest), scope: scope) do
       Lagrange.Tracing.set_attributes(%{"lagrange.manifest_digest" => digest(manifest)})

@@ -2,7 +2,7 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
   @moduledoc "`deployment/FR-146`: a rewrite of the release environment keeps the replaced file until the overlap ends."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "platform")
@@ -56,8 +56,7 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
   defp playbook(dir, flag) do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook #{flag} -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,

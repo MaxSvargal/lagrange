@@ -4,7 +4,7 @@ defmodule LagrangeHost.ServingLinkTest do
 
   # guards: storage's serving link reporting a change on each run of a host with a release (rehearsal logs 41 to 44)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @tasks Path.join(LagrangeHost.package_roles(), "storage/tasks/release_layout.yml")
@@ -49,8 +49,7 @@ defmodule LagrangeHost.ServingLinkTest do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, 0} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "play.yml"],
         cd: dir,

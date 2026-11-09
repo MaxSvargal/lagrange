@@ -2,7 +2,7 @@ defmodule LagrangeHost.EscrowSettingsTest do
   @moduledoc "`deployment/FR-148`: the real `escrow` role over a real file, with real `sops` and `age`."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @roles LagrangeHost.package_roles()
@@ -43,8 +43,7 @@ defmodule LagrangeHost.EscrowSettingsTest do
   defp playbook(dir) do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -v -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,

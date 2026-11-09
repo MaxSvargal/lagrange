@@ -2,7 +2,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
   @moduledoc "`deployment/FR-212`: a host that has converged refuses to replace a marked secret."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "accounts")
@@ -56,8 +56,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
         lagrange_env_renames: Keyword.get(opts, :renames, [])
       })
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local -e) ++
         [vars, "play.yml"] ++ Keyword.get(opts, :flags, []),
       cd: dir,

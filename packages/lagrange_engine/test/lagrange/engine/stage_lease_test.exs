@@ -269,6 +269,22 @@ defmodule Lagrange.Engine.StageLeaseTest do
     :ok
   end
 
+  @tag scenario: "engine/FR-549/S1"
+  test "a renew the action refuses names the action and the cause" do
+    run = running_run()
+
+    error =
+      assert_raise Ash.Error.Invalid, fn ->
+        StageLease.renew_all([run.id, "not-a-uuid"], "node-a/1")
+      end
+
+    message = Exception.message(error)
+
+    assert message =~ "Lagrange.Engine.Run.renew_stage_lease"
+    assert message =~ "not-a-uuid"
+    refute message =~ "no errors were produced"
+  end
+
   defp lease(run) do
     fresh = Ash.get!(Run, run.id, authorize?: false)
     %{holder: fresh.stage_lease_holder, expires_at: fresh.stage_lease_expires_at}

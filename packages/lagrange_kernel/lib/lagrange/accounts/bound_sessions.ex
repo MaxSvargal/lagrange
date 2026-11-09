@@ -21,6 +21,7 @@ defmodule Lagrange.Accounts.BoundSessions do
 
   alias Lagrange.Accounts.Authority
   alias Lagrange.Accounts.BoundSession
+  alias Lagrange.Accounts.Telemetry
   alias Lagrange.Accounts.Token
 
   require Ash.Query
@@ -30,6 +31,10 @@ defmodule Lagrange.Accounts.BoundSessions do
 
   @typedoc "When the session goes idle if no request arrives first."
   @type deadline :: DateTime.t() | :never
+
+  @doc "Seconds within which a second request on a session records nothing."
+  @spec interval() :: pos_integer()
+  def interval, do: @interval
 
   @doc "The PubSub topic a session's open live pages hear `:disconnect` on."
   @spec topic(String.t()) :: String.t()
@@ -76,6 +81,7 @@ defmodule Lagrange.Accounts.BoundSessions do
       case row(tenant_id, jti) do
         nil ->
           record(user_id, tenant_id, jti)
+          Telemetry.binding_seen(user_id, tenant_id)
           {:ok, deadline(Authority.idle_after(tenant_id), now)}
 
         session ->
@@ -87,6 +93,7 @@ defmodule Lagrange.Accounts.BoundSessions do
 
             DateTime.diff(now, session.last_request_at) >= @interval ->
               touch(session)
+              Telemetry.binding_seen(user_id, tenant_id)
               {:ok, deadline(limit, now)}
 
             true ->

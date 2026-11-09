@@ -202,7 +202,7 @@ defmodule Gatehouse.Graph.References do
   """
   def tiers(path), do: Map.new(moduledocs(path), fn {module, {tier, _, _}} -> {module, tier} end)
 
-  @doc "The `facade:` each module of `path` names beside its tier: the module to use instead."
+  @doc "The `facade:` each module of `path` names beside its tier, as an alias or a string: the module to use instead."
   def facades(path),
     do: for({module, {_, facade, _}} <- moduledocs(path), facade, into: %{}, do: {module, facade})
 
@@ -255,6 +255,7 @@ defmodule Gatehouse.Graph.References do
   end
 
   defp alias_name({:__aliases__, _, parts}), do: Module.concat(parts)
+  defp alias_name(name) when is_binary(name), do: Module.concat([name])
   defp alias_name(nil), do: nil
 
   defp statements({:__block__, _, list}), do: list

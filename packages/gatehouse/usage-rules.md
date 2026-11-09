@@ -15,6 +15,16 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
+- The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
+  `mix prepush` records when it passes on a clean tree, which `mix
+  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
+- The shipped `pre-commit` hook formats the fully staged Elixir files and
+  refuses a partly staged one that is not formatted. A refusal ends with a
+  `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
+  refusal key gets a row there. Elixir reads it through
+  `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
+  `Gatehouse.Refusal.keys/0`, a hook through
+  `priv/githooks/fix-line KEY...`.
 - One `gatehouse.run` reports every failure with its fix
   (`verification/FR-044`, `FR-045`): a failed step does not stop the run, a
   step whose prerequisite failed is skipped by name, and the run ends with a
@@ -33,6 +43,23 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Holding the machine's turn, a run reads the Docker VM's free disk
+  (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
+  `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every gate run writes `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` under the common git directory
+  (`verification/FR-1127`). Another writer calls
+  `Gatehouse.Events.append/4` with a kind and `data` of numbers, booleans
+  and keys (`Gatehouse.Events.key/1`; a finding as
+  `Gatehouse.Events.signature/1`) and prints an `{:error, line}`; text is
+  refused. `Gatehouse.Events.context/2` resolves `GATEHOUSE_*`, the lane
+  file at `Gatehouse.Events.lane_file/1` (`mix gatehouse.events context`,
+  `Gatehouse.Events.write_context/2`), then git; `Gatehouse.Events.path/1`
+  is the file. A reader takes `Gatehouse.Events.read/2`, which skips test
+  and excluded events (`verification/FR-1128`); `mix gatehouse.events
+  count|exclude|compact|import` counts, excludes by id, folds rows past
+  `events: [retain_days:]` into weekly aggregates and imports the older
+  ledgers once (`verification/FR-1129`).
 - `mix gatehouse.affected` selects tests by the modules they load; a test
   that reads a file at runtime names it in `globals:`.
 - A lane table may split an app into partitions and give `:machine_global`
@@ -63,22 +90,38 @@
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
 - `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
-  dependencies or an umbrella app's. A reviewed false positive goes in that
-  project's `.sobelow-skips`.
+  dependencies or an umbrella app's. A reviewed false positive gets a row in
+  that project's `.sobelow-skips.tsv`: check, file, the flagged line's trimmed
+  text and a reason. `mix gatehouse.sobelow.migrate` moves an old
+  `.sobelow-skips` there.
 - `mix gatehouse.brief <Context>` prints what to know before editing a
   context; `brief: [trees: [{app, lib}], tests: dir]` says where contexts
   live, and `contexts:` and `namespace:` default to `graph:`'s. `contexts:`
   under either section is a file or the declaration itself.
-- `mix lagrange.maintain` proposes ratchet, in-range dependency, codemap
-  and dead-function updates as one commit per step on a new local branch
+  `mix gatehouse.brief --change <id>` starts a lane: the briefs of the
+  contexts the change's `tasks.md` and proposal Impact name, the rule
+  paragraphs of the docs whose front matter `paths:` hold their files, and
+  the gate verdict format (`Gatehouse.Brief.Change.text/2`).
+- `mix lagrange.maintain` proposes ratchet, in-range dependency and
+  dead-function updates as one commit per step on a new local branch
   `maintenance/<date>`, leaves out a step its `gate:` fails and never pushes;
   `--json` prints the summary. Gatehouse ships no schedule: the product picks
   when to run it (a local scheduled task, a cloud routine or a CI job) and
   names its steps under `maintain: [steps:, gate:, fix:]`. A `mix deps.*`
   step is left out while `deps` or `_build` is a symlink: give the checkout
   its own copy.
-- `mix gatehouse.codemap --write` regenerates the codemap's table; edit a
-  package's `mix.exs` description or a context's `@moduledoc`, not the row.
+- `mix gatehouse.handback [--base REF]` ends a lane: it refuses uncommitted
+  or untracked work, merges the base into a throwaway worktree of the
+  lane's head, runs `mix gatehouse.run prepush --json` there and records
+  the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
+  by the tree hash it judged under the common git directory:
+  `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
+  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
+  gate tables, generated on demand and never committed; edit a package's
+  `mix.exs` description or a context's `@moduledoc`, not a row.
 - `:"deps.audit"` belongs in `prepush`: it runs `mix hex.audit` and `mix
   deps.audit` (add `mix_audit`), and fails on a finding `deps.accepted` does
   not name. Clear an advisory with an in-range `mix deps.update`; accept one
@@ -109,3 +152,12 @@
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.
+- Tag a test `tmp_dir: Gatehouse.Tests.TmpDir.run()` rather than
+  `:tmp_dir` when two runs of its suite can share one checkout:
+  `Gatehouse.Tests.TmpDir.run/0` puts the test's directory under
+  `run-<os pid>`, removes it when the suite ends, and removes the
+  directories of runs no longer alive.
+- `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]` runs a test file
+  or one test N times (default 20) under fresh seeds beside K busy OS
+  processes per online scheduler (default 2), and prints each failing run's
+  seed and test. `Gatehouse.Tests.Load.run/2` is its library form.

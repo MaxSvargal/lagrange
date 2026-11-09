@@ -5,7 +5,7 @@ defmodule LagrangeHost.DescriptorsTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/product-descriptors")
   @alert_tests Path.join(LagrangeHost.package_roles(), "alerting/tests")
@@ -230,6 +230,7 @@ defmodule LagrangeHost.DescriptorsTest do
                System.cmd(
                  "python3",
                  ["-m", "unittest", "discover", "-s", @alert_tests, "-k", "release_slot"],
+                 env: [{"PYTHONDONTWRITEBYTECODE", "1"}],
                  stderr_to_stdout: true
                )
 
@@ -256,6 +257,7 @@ defmodule LagrangeHost.DescriptorsTest do
                    "-k",
                    "descriptor"
                  ],
+                 env: [{"PYTHONDONTWRITEBYTECODE", "1"}],
                  stderr_to_stdout: true
                )
 

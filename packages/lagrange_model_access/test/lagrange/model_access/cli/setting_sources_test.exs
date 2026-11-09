@@ -5,10 +5,12 @@ defmodule Lagrange.ModelAccess.Cli.SettingSourcesTest do
 
   alias Lagrange.ModelAccess.Cli.Args
 
+  @tag subject: "Lagrange.ModelAccess.Cli.Args/default-loads-no-settings"
   test "the default loads no settings" do
     assert sources(Args.pinned_config_args([])) == ""
   end
 
+  @tag subject: "Lagrange.ModelAccess.Cli.Args/caller-setting-sources-reach-cli"
   test "a caller's setting sources reach the CLI" do
     assert sources(Args.pinned_config_args(setting_sources: "project")) == "project"
   end

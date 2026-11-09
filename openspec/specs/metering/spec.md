@@ -138,7 +138,7 @@ source was established, the write MUST become an `AccountingGap`, never a row de
 to `:platform_supplied`. A caller MUST NOT be able to declare its own: billing that the
 caller can assert is billing the platform cannot audit.
 
-Evidence: [2026-09-17-remediate-architecture-review](../../changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
+Evidence: [2026-09-17-remediate-architecture-review](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-17-remediate-architecture-review/specs/metering/spec.md).
 
 #### Scenario: an unestablished funder is a gap, not a default {#metering/FR-003/S1}
 
@@ -181,7 +181,7 @@ both.
 A refused call SHALL still answer its caller with a refusal the caller can
 act on. It SHALL NOT raise into the person's request.
 
-Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](../../changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
+Evidence: [2026-09-26-invoke-and-meter-a-delegated-call-in-one-place](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-26-invoke-and-meter-a-delegated-call-in-one-place/specs/metering/spec.md).
 
 #### Scenario: a design variant refused before launch leaves no gap {#metering/FR-022/S1}
 
@@ -392,7 +392,7 @@ A run the harness reports as using no key, in a launch that carried none of the 
 
 A funder that neither observation establishes remains an accounting gap and is never defaulted (`metering/FR-003`).
 
-Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](../../changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
+Evidence: [2026-10-13-platform-credential-spend-is-platform-spend](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-13-platform-credential-spend-is-platform-spend/specs/metering/spec.md).
 
 #### Scenario: a run on the platform's OAuth token is platform spend {#metering/FR-030/S1}
 

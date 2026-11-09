@@ -1,0 +1,51 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-228/S1
+    test: test/lagrange/loop/state_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-229/S1
+    test: test/lagrange/loop/decision_schema_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-230/S1
+    test: test/lagrange/loop/views_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-232/S1
+    test: test/lagrange/loop/import_decisions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-228/S2
+    test: test/lagrange/loop/state_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-229/S2
+    test: test/lagrange/loop/decision_schema_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-230/S2
+    test: test/lagrange/loop/views_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-232/S2
+    test: test/lagrange/loop/import_decisions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-228/S3
+    test: test/lagrange/loop/state_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-229/S3
+    test: test/lagrange/loop/decision_schema_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-230/S3
+    test: test/lagrange/loop/views_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-232/S3
+    test: test/lagrange/loop/import_decisions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-231/S1
+    test: test/lagrange/loop/state_memory_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-231/S2
+    test: test/lagrange/loop/state_memory_test.exs
+    app: lagrange_loop

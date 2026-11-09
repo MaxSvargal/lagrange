@@ -147,7 +147,7 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
       The port itself was opened input-only. That closes the descriptor
       `acknowledge/2` writes muontrap's flow-control acks on (`port.ex:114-127`)
       and the one whose EOF is muontrap's orphan-prevention signal
-      (`muontrap.c:864-868`) -- so the launch would stall after one stdio window
+      (`muontrap.c:870-874`) -- so the launch would stall after one stdio window
       and a cancelled run would lose its reaping.
       """
 

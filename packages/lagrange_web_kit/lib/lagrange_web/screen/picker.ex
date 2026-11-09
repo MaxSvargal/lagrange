@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Screen.Picker do
   @moduledoc """
-  The options a screen's reference picker offers (`web-shell/FR-413`): the
+  The options a screen's reference picker offers (`web-shell/FR-425`): the
   rows of the referenced resource its read policy lets the actor read,
   through the relationship's own filter and sort. `LagrangeWeb.Screen.Dsl`
   sets it on every relationship field that names no `options_query`.

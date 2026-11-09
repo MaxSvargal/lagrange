@@ -2,7 +2,7 @@ defmodule LagrangeHost.BackupBeforeSetupTest do
   @moduledoc "`deployment/FR-145`: the unit, the sudoers line and the dump that a deploy's backup rests on."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @roles LagrangeHost.package_roles()
@@ -108,8 +108,7 @@ defmodule LagrangeHost.BackupBeforeSetupTest do
 
       [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
         cd: dir,
         stderr_to_stdout: true

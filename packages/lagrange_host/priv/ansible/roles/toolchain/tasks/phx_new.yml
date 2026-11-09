@@ -1,0 +1,44 @@
+# The Hex archive `phx_new` lives in each account's own ~/.mix/archives, so it
+# is installed as that account and only when the account lacks it. The newest is
+# taken unless `lagrange_phx_new_version` names one.
+- name: What Mix archives each account holds, read once
+  ansible.builtin.command:
+    argv: "{{ [lagrange_toolchain_as, '-n', item, 'mix', 'archive'] }}"
+  loop: "{{ lagrange_toolchain_phx_new_accounts }}"
+  register: lagrange_phx_new_held
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Hex and the phx_new archive, installed as an account that lacks the archive
+  ansible.builtin.command:
+    argv: >-
+      {{ [lagrange_toolchain_as, '-n', item.item, 'sh', '-c',
+          'mix local.hex --force --if-missing && mix archive.install hex phx_new ' ~ lagrange_phx_new_arg ~ ' --force'] }}
+    chdir: /
+  vars:
+    lagrange_phx_new_arg: "{{ lagrange_phx_new_version | default('') }}"
+    lagrange_phx_new_needle: "phx_new-{{ lagrange_phx_new_version | default('') }}"
+  loop: "{{ lagrange_phx_new_held.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: lagrange_phx_new_needle not in item.stdout
+  changed_when: true
+
+- name: What Mix archives each account holds now, read once
+  ansible.builtin.command:
+    argv: "{{ [lagrange_toolchain_as, '-n', item, 'mix', 'archive'] }}"
+  loop: "{{ lagrange_toolchain_phx_new_accounts }}"
+  register: lagrange_phx_new_now
+  changed_when: false
+  check_mode: false
+
+- name: Read-back, every account holds the phx_new archive
+  ansible.builtin.assert:
+    that: "'phx_new-' in item.stdout"
+    fail_msg: "{{ item.item }} holds no phx_new archive after the install; run `mix archive.install hex phx_new --force` as that account to see why"
+    quiet: true
+  loop: "{{ lagrange_phx_new_now.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode

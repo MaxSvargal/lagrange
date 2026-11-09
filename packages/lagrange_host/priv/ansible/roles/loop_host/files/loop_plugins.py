@@ -1,0 +1,72 @@
+import json
+import os
+import subprocess
+import sys
+
+checkout, home = sys.argv[1], sys.argv[2]
+
+
+def load(path):
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def same(a, b):
+    return bool(a) and bool(b) and os.path.realpath(a) == os.path.realpath(b)
+
+
+def claude(*args):
+    done = subprocess.run(
+        ["claude", "plugin", *args], cwd=home, capture_output=True, text=True, stdin=subprocess.DEVNULL
+    )
+    tail = (done.stderr or done.stdout).strip().splitlines()[-1:]
+    return done.returncode == 0, " ".join(tail)
+
+
+name = load(os.path.join(checkout, ".claude-plugin", "marketplace.json")).get("name")
+if not name:
+    sys.exit(0)
+
+enabled = load(os.path.join(checkout, ".claude", "settings.json")).get("enabledPlugins") or {}
+wanted = sorted(key for key, on in enabled.items() if on is True and key.rpartition("@")[2] == name)
+
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
+known = load(os.path.join(config, "plugins", "known_marketplaces.json")).get(name)
+known = known if isinstance(known, dict) else None
+here = known is not None and same((known.get("source") or {}).get("path"), checkout)
+moved = known is not None and not here
+
+if not here:
+    ok, tail = claude("marketplace", "add", checkout)
+    if not ok:
+        print("warning: the marketplace %s of %s was not added: %s" % (name, checkout, tail))
+        sys.exit(0)
+    print("changed: marketplace %s now points at %s" % (name, checkout))
+
+head = subprocess.run(
+    ["git", "-C", checkout, "rev-parse", "HEAD"], capture_output=True, text=True, stdin=subprocess.DEVNULL
+).stdout.strip()
+
+
+def recorded(entry):
+    entry = entry[0] if isinstance(entry, list) and entry else entry
+    return entry.get("gitCommitSha") if isinstance(entry, dict) else None
+
+
+installed = load(os.path.join(config, "plugins", "installed_plugins.json")).get("plugins") or {}
+for key in wanted:
+    if not installed.get(key):
+        verb = "install"
+    elif moved or (head and recorded(installed[key]) not in (None, head)):
+        verb = "update"
+    else:
+        continue
+    ok, tail = claude(verb, key)
+    if ok:
+        print("changed: %s %s" % (verb, key))
+    else:
+        print("warning: plugin %s was not %sed: %s" % (key, verb.rstrip("e"), tail))

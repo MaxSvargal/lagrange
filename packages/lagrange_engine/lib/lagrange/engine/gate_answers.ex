@@ -13,13 +13,13 @@ defmodule Lagrange.Engine.GateAnswers do
   @test_code [
     "test/**/*.{ex,exs}",
     "dev/test_kit/**/*.ex",
-    "lib/lagrange/test_kit/**/*.ex",
+    "test_kit/**/*.ex",
     "lib/lagrange_test_kit.ex",
     "lib/lagrange_test_kit/**/*.ex"
   ]
   @kits [
     "/dev/test_kit/",
-    "/lib/lagrange/test_kit/",
+    "/test_kit/",
     "/lagrange_test_kit/lib/",
     "/test/support/kit/",
     "/test/support/test_kit/",

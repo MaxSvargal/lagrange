@@ -1,0 +1,16 @@
+#!/bin/sh
+# Written by the loop_host role (deployment/FR-262); a hand edit is restored.
+# After a push of main, record the sha for {{ lagrange_acct.name }}'s lagrange-green.path unit. Starts nothing.
+mirror="$(pwd)"
+request="$mirror/lagrange-green-request"
+marker="$mirror/lagrange-green-failed"
+while read -r _old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  case "$new" in *[!0]*) ;; *) continue ;; esac
+  if err="$({ printf '%s\n' "$new" > "$request.$$" && chmod g+w "$request.$$" && mv -f "$request.$$" "$request"; } 2>&1)"; then
+    continue
+  fi
+  rm -f "$request.$$"
+  { printf '%s\trequest not written: %s\n' "$new" "$(printf '%s' "$err" | tr '\n\t' '  ')" > "$marker.$$" && mv -f "$marker.$$" "$marker"; } 2>/dev/null
+done
+exit 0

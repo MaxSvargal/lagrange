@@ -233,7 +233,8 @@ defmodule Gatehouse.SourceRules do
       not match?({_, 0}, git(dir, ~w(check-ignore -q .)))
   end
 
-  defp git(dir, args), do: System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+  defp git(dir, args),
+    do: System.cmd("git", args, cd: dir, stderr_to_stdout: true, env: [{"LC_ALL", "C"}])
 
   @doc """
   The files git lists under `root`, tracked or untracked but not ignored,
@@ -328,80 +329,26 @@ defmodule Gatehouse.SourceRules do
   @doc "A rule whose check is `fun.(root)`."
   def rule(name, fun), do: %{name: name, check: fun}
 
-  @doc "A matcher: the lines containing any of `strings`."
-  def text(strings) do
-    strings = List.wrap(strings)
+  alias Gatehouse.SourceRules.Matchers
 
-    fn source ->
-      re_lines(source, Regex.compile!(Enum.map_join(strings, "|", &Regex.escape/1)))
-    end
-  end
+  @doc "A matcher: the lines containing any of `strings`."
+  defdelegate text(strings), to: Matchers
 
   @doc "A matcher: the lines each match of `regex` starts on."
-  def re(regex), do: &re_lines(&1, regex)
+  defdelegate re(regex), to: Matchers
 
   @doc "A matcher: the lines of the AST nodes `pred` holds for; prose is not code."
-  def ast(pred) do
-    fn source ->
-      case Code.string_to_quoted(source, columns: false) do
-        {:ok, quoted} ->
-          {_, lines} =
-            Macro.prewalk(quoted, [], fn node, acc ->
-              if pred.(node), do: {node, [line(node) | acc]}, else: {node, acc}
-            end)
-
-          lines |> Enum.reverse()
-
-        {:error, _} ->
-          []
-      end
-    end
-  end
+  defdelegate ast(pred), to: Matchers
 
   @doc "`matcher` over the code of a source: its leading heredoc and its comment lines blanked."
-  def code(matcher), do: fn source -> matcher.(code_of(source)) end
+  defdelegate code(matcher), to: Matchers
 
   @doc "`matcher` over the text between `from` and `to` (`nil`: the end), or `[1]` when either is missing."
-  def section(from, to, matcher) do
-    fn source ->
-      case cut(source, from, to) do
-        {offset, text} -> Enum.map(matcher.(text), &(&1 + offset))
-        nil -> [1]
-      end
-    end
-  end
+  defdelegate section(from, to, matcher), to: Matchers
 
   @doc "The text between `from` and `to` in `source` with its starting line offset, or `nil`."
-  def cut(source, from, to) do
-    with [before, rest] <- String.split(source, from, parts: 2),
-         [text | _] <- if(to, do: String.split(rest, to, parts: 2), else: [rest, ""]),
-         true <- to == nil or String.contains?(rest, to) do
-      {length(String.split(before, "\n")) - 1, text}
-    else
-      _ -> nil
-    end
-  end
+  defdelegate cut(source, from, to), to: Matchers
 
   @doc "`source` with its first heredoc and its comment lines blank, line numbers kept."
-  def code_of(source) do
-    source
-    |> String.split(~s("""), parts: 3)
-    |> case do
-      [before, doc, rest] -> before <> String.duplicate("\n", count_lines(doc) - 1) <> rest
-      _ -> source
-    end
-    |> String.split("\n")
-    |> Enum.map(&if(String.starts_with?(String.trim_leading(&1), "#"), do: "", else: &1))
-    |> Enum.join("\n")
-  end
-
-  defp count_lines(text), do: length(String.split(text, "\n"))
-
-  defp re_lines(source, regex) do
-    for [{at, _}] <- Regex.scan(regex, source, return: :index, capture: :first),
-        do: count_lines(binary_part(source, 0, at))
-  end
-
-  defp line({_, meta, _}) when is_list(meta), do: meta[:line] || 1
-  defp line(_), do: 1
+  defdelegate code_of(source), to: Matchers
 end
