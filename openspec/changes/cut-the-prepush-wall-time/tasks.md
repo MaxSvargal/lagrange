@@ -47,6 +47,7 @@ Needs `slim-the-docker-tier` task 3.2 (`LagrangeHost.MovedChecks`).
 - [ ] 8.1 Write `testing/FR-1126/S1` to `S3` first in `packages/lagrange_host/test/molecule_wait_test.exs`, S1 and S2 over a fake `ssh` that answers after a set time, S3 as a scan of the harness files (`LagrangeHost.Molecule` `@harness`, the scenario folders, `backups-scenario.sh`) for fixed sleeps and constant-delay retries with an allowlist; red on `main` at the `Process.sleep(1000)` wait and the `sleep 2` lines. Then replace each wait by design D7. Done when S1 to S3 pass. Oracle: with ssh ready after 150 ms the wait returns before 400 ms; a wait that sleeps a fixed second fails it.
   Fault-injection: the pause stops growing at 25 ms, and then one `sleep 2` returns to the script.
   Caught-by: `packages/lagrange_host/test/molecule_wait_test.exs`.
+  Needs a Docker run: S3 makes it edit `ansible/molecule/backups/verify.yml`, `ansible/molecule/cohost/nodes.yml`, `ansible/molecule/cohost/converge.yml` and `molecule/backups-scenario.sh` under `packages/lagrange_host/priv`, which only a heavy run checks.
 
 ## 9. Stage times and retry classification (`testing/FR-1127`, `testing/FR-1128`)
 
