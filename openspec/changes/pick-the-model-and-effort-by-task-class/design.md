@@ -6,10 +6,10 @@ share that entry; `coding-loop/FR-034` reports per tier (role, radius,
 model); `coding-loop/FR-065` tunes the model per radius one tier at a
 time. A task has no attribute that could select a different entry.
 
-Lane mode (`start-and-hand-back-a-lane-by-command`, on
-`lane/agent-throughput`, `coding-loop/FR-151` to `FR-154`) starts a lane
-by command and reads its report from a file its state writes. It is
-named here in prose and added to `depends_on` at its trial merge. The
+Lane mode starts a lane with `mix gatehouse.lane.new` (`testing/FR-1109`)
+and reads its report from a file its state writes
+(`start-and-hand-back-a-lane-by-command`, `coding-loop/FR-152` to
+`FR-154`). The
 `lane-worker` agent of `give-every-repository-one-gate-ladder-and-lane-worker`
 is the agent a lane starts as.
 
@@ -55,7 +55,7 @@ and the `class_escalated` event makes the escalation count in `status`.
 
 ### D5 - Lane mode records what it ran on
 
-`lane.start` writes `.gatehouse/lane.json` under the lane's git
+`lane.new` writes `.gatehouse/lane.json` under the lane's git
 directory (not a tracked file, like `handback.json`), holding each task's
 class, model and effort; `lane.report` reads it. The orchestrator cannot
 choose the model of an agent after it starts, so it starts one lane per
@@ -70,8 +70,8 @@ class.
 - `coding-loop/FR-034` status: per-class figures sit beside the per-tier
   ones, from the same run events.
 - `coding-loop/FR-004` repair rounds: the escalation trigger.
-- `mix gatehouse.lane.start` and `lane.report` (`coding-loop/FR-151`,
-  `FR-153`, on `lane/agent-throughput`): print and record the entry.
+- `mix gatehouse.lane.new` (`testing/FR-1109`) and `lane.report`
+  (`coding-loop/FR-153`): print and record the entry.
 - The `lane-worker` agent (`coding-loop/FR-161`): what a lane starts as.
 
 ## Enforcement
