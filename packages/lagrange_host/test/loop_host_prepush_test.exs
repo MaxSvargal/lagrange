@@ -107,6 +107,7 @@ esac
             "lagrange_loop_mirror_owner" => user(),
             "lagrange_loop_mirror_root_group" => group(),
             "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+            "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),

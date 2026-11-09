@@ -26,13 +26,13 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Creates and prepares the worktree for `name` from checkout `root`. Options:
-  `:base` (default `origin/main`), `:dir` (default `default_dir/2`), `:env`
-  (extra environment for the preparation) and `:change` (the change the lane
-  claims).
+  `:base` (default `origin/main`), `:dir` (default `default_dir/2`),
+  `:branch` (default `lane/NAME`), `:env` (extra environment for the
+  preparation) and `:change` (the change the lane claims).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do
-    branch = "lane/" <> name
+    branch = opts[:branch] || "lane/" <> name
     dir = Path.expand(opts[:dir] || default_dir(root, name))
     base = opts[:base] || "origin/main"
 

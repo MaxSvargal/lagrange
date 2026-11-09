@@ -5,13 +5,14 @@ defmodule Lagrange.Loop.Inbox do
   notices, planned drafts waiting for approval, and the approved changes
   the watch leaves waiting with their reason. `digest/4` builds the idle
   report once per base commit (`coding-loop/FR-025`), and `notify/3` runs
-  the product's `on_wait` command (`coding-loop/FR-010`).
+  the product's `on_wait` command (`coding-loop/FR-010`). `withdraw/2`
+  ends the asks of tasks the picker now skips (`coding-loop/FR-248`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.Config
+  alias Lagrange.Loop.{Config, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -133,6 +134,37 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   defp scr?(ask), do: is_binary(ask) and String.starts_with?(ask, "change request filed:")
+
+  @doc """
+  Withdraws each waiting run of `root` whose task, read under `tree`, the
+  picker now skips (`coding-loop/FR-248`): the run ends with the ask
+  `withdrawn: REASON` and a `skipped` event records the reason. The
+  withdrawn runs.
+  """
+  @spec withdraw(Path.t(), Path.t()) :: [struct()]
+  def withdraw(root, tree) do
+    for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+        run.state == :waiting,
+        task <- Tasks.open(tree, run.change),
+        task.id == run.task,
+        reason = Tasks.skip_reason(tree, task) do
+      Ash.create!(
+        Event,
+        %{
+          loop_id: run.loop_id,
+          task_run_id: run.id,
+          repo_root: root,
+          change: run.change,
+          task: run.task,
+          kind: "skipped",
+          data: %{"task" => run.task, "reason" => reason, "withdrawn" => run.id}
+        },
+        action: :record
+      )
+
+      Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    end
+  end
 
   @doc """
   The idle digest of `commit` (`coding-loop/FR-025`): built and sent once

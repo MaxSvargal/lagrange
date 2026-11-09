@@ -78,11 +78,17 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
-**Make a lane worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--change CHANGE]`**
-(`testing/FR-1109`): it adds `lane/NAME` under `<repo>-wt/`, clones `deps/` and
-`_build/` from the invoking checkout, prepares it once per lock and installs the
-githooks. Do not run `git worktree add` and copy by hand. `--change` first claims
-the change for the lane, so the loop does not start it too (`coding-loop/FR-241`).
+**Make every worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE]`**
+(`testing/FR-1109`), lanes and the orchestrator's fix trees alike: it adds
+`lane/NAME` (or `--branch`) under `<repo>-wt/`, clones `deps/` and `_build/`
+from the invoking checkout, prepares it once per lock and installs the
+githooks. Do not run `git worktree add` and copy by hand: an empty `_build`
+compiles every dependency again. MEASURED 2026-11-09 on the owner's Mac (load
+average 19 to 29): first `MIX_ENV=test mix compile` 370 s from an empty
+`_build`; the whole command 73 s, its compile only the workspace's packages.
+`--change` first claims the change for the lane, so the loop does not start it
+too (`coding-loop/FR-241`). Land branches with `mix lagrange.land`
+([`gates.md`](gates.md), "Push").
 (check: packages/gatehouse_openspec/test/lane_new_test.exs)
 
 **A lane worktree's `deps/` comes from the gates' preparation**

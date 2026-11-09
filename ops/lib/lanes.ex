@@ -321,9 +321,11 @@ defmodule Ops.Lanes do
 
   defp clone(source, target) do
     partial =
-      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+      Path.join(
+        Path.dirname(target),
+        "../.seeding-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(target)}"
+      )
 
-    File.rm_rf!(partial)
     with :ok <- copy(source, partial), do: File.rename(partial, target)
     File.rm_rf!(partial)
   end
