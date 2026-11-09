@@ -67,7 +67,12 @@ defmodule LagrangeTestKit.SourceRulesTest do
 
   test "a live form with a text input is named unless it recovers, keeps a draft or is marked",
        %{tmp_dir: dir} do
-    put(dir, ".gatehouse.exs", "[]\n")
+    put(
+      dir,
+      ".gatehouse.exs",
+      ~s([source_rules: [form_recovery: [sources: "apps/*/lib/**/*.ex"]]])
+    )
+
     input = ~s(<.input field={@form[:name]} type="text" />)
 
     for {name, open} <- [

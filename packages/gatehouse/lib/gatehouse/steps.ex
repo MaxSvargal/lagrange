@@ -33,36 +33,35 @@ defmodule Gatehouse.Steps do
     :shellcheck
   ]
   @product_prepush [:connection, :sobelow, :"deps.audit", :"test.affected"]
-  @openspec Gatehouse.OpenSpec
 
   @doc """
   The steps the preset `name` gives `gate`. `:product`: precommit's steps,
   prepush's adding `connection`, `sobelow`, `deps.audit` and `test.affected`,
-  and `openspec_check`'s the OpenSpec checks when `gatehouse_openspec` is
-  loaded (`testing/FR-1132`).
+  and `openspec_check`'s the checks of each module of `extensions` that
+  exports `checks/0`, such as `gatehouse_openspec`'s (`testing/FR-1132`).
   """
-  @spec preset(:product, atom()) :: [atom() | {String.t(), module()}]
-  def preset(:product, :precommit), do: @product_precommit
-  def preset(:product, :prepush), do: @product_precommit ++ @product_prepush
-  def preset(:product, :openspec_check), do: openspec_checks()
-  def preset(:product, _gate), do: []
+  @spec preset(:product, atom(), [module()]) :: [atom() | {String.t(), module()}]
+  def preset(name, gate, extensions \\ [])
+  def preset(:product, :precommit, _extensions), do: @product_precommit
+  def preset(:product, :prepush, _extensions), do: @product_precommit ++ @product_prepush
+  def preset(:product, :openspec_check, extensions), do: extension_checks(extensions)
+  def preset(:product, _gate, _extensions), do: []
 
-  def preset(name, _gate),
+  def preset(name, _gate, _extensions),
     do: raise(ArgumentError, "gates: unknown preset #{inspect(name)}; the presets are [:product]")
 
-  defp openspec_checks do
-    if Code.ensure_loaded?(@openspec) do
-      for check <- apply(@openspec, :checks, []) do
-        name =
-          check
-          |> Module.split()
-          |> Enum.drop(2)
-          |> Enum.map_join(".", &Macro.underscore/1)
+  defp extension_checks(extensions) do
+    for extension <- extensions,
+        Code.ensure_loaded?(extension),
+        function_exported?(extension, :checks, 0),
+        check <- extension.checks() do
+      name =
+        check
+        |> Module.split()
+        |> Enum.drop(2)
+        |> Enum.map_join(".", &Macro.underscore/1)
 
-        {name, check}
-      end
-    else
-      []
+      {name, check}
     end
   end
 

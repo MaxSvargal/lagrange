@@ -47,8 +47,15 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
       own = if File.regular?(Path.join(root, "test/test_helper.exs")), do: [""], else: []
 
       apps =
-        for helper <- Path.wildcard(Path.join(root, "apps/*/test/test_helper.exs")),
-            do: helper |> Path.dirname() |> Path.dirname() |> Path.relative_to(root)
+        case Mix.Project.config()[:apps_path] do
+          nil ->
+            []
+
+          apps_path ->
+            for helper <-
+                  Path.wildcard(Path.join([root, apps_path, "*", "test", "test_helper.exs"])),
+                do: helper |> Path.dirname() |> Path.dirname() |> Path.relative_to(root)
+        end
 
       own ++ Enum.sort(apps)
     end

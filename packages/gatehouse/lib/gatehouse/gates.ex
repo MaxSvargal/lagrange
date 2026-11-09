@@ -370,7 +370,7 @@ defmodule Gatehouse.Gates do
       case Keyword.get(config, :gates) do
         nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
         module when is_atom(module) -> module.steps(gate)
-        gates when is_list(gates) -> keyword_steps(gates, gate)
+        gates when is_list(gates) -> keyword_steps(gates, gate, config[:extensions] || [])
       end
 
     if gate in [:precommit, :prepush],
@@ -378,13 +378,13 @@ defmodule Gatehouse.Gates do
       else: declared
   end
 
-  defp keyword_steps(gates, gate) do
+  defp keyword_steps(gates, gate, extensions) do
     skipped = skips(gates)
 
     preset =
       case Keyword.get(gates, :preset) do
         nil -> []
-        name -> Gatehouse.Steps.preset(name, gate)
+        name -> Gatehouse.Steps.preset(name, gate, extensions)
       end
 
     (preset ++ Keyword.get(gates, gate, []))

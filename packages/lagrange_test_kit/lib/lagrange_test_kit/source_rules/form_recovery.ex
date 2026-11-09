@@ -5,7 +5,8 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
     (`deployment/FR-070/S2`): its text inputs are under the `.Draft` hook
     (`LagrangeWeb.Shell.Draft`), or it carries an `id` and a `phx-change`, or
     it says `phx-auto-recover` itself. `source_rules: [form_recovery:
-    [sources:]]` names the globs scanned, by default every app's `lib/`.
+    [sources:]]` names the globs scanned, by default every umbrella app's
+    `lib/`, or the project's own.
     """
     @moduledoc tier: :public
 
@@ -13,7 +14,6 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
 
     import Gatehouse.SourceRules
 
-    @sources ["apps/*/lib/**/*.ex", "apps/*/lib/**/*.heex"]
     @attrs "((?:[^>{}]|\\{[^{}]*(?:\\{[^{}]*\\}[^{}]*)*\\})*)>"
     @open Regex.compile!("<(\\.form|form)\\b" <> @attrs, "s")
     @input Regex.compile!("<(\\.?textarea|\\.input|input)\\b" <> @attrs, "s")
@@ -29,11 +29,21 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
       [
         forbids(
           "form_recovery",
-          config |> Keyword.get(:form_recovery, []) |> Keyword.get(:sources, @sources),
+          config |> Keyword.get(:form_recovery, []) |> Keyword.get_lazy(:sources, &sources/0),
           &unrecoverable/1,
           "a LiveView form with a text input loses what was typed on a reconnect; put the input under LagrangeWeb.Shell.Draft, give the form an `id` and a `phx-change`, or mark it `phx-auto-recover`"
         )
       ]
+    end
+
+    defp sources do
+      base =
+        case Mix.Project.config()[:apps_path] do
+          nil -> ["lib"]
+          apps_path -> [apps_path, "*", "lib"]
+        end
+
+      [Path.join(base ++ ["**", "*.ex"]), Path.join(base ++ ["**", "*.heex"])]
     end
 
     defp unrecoverable(source) do

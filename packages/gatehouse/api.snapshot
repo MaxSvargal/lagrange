@@ -214,6 +214,7 @@ fun Gatehouse.SourceRules.text/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.preset/2
+fun Gatehouse.Steps.preset/3
 fun Gatehouse.Steps.step/1
 fun Gatehouse.Tests.Affected.around/3
 fun Gatehouse.Tests.Affected.async_weighted/4
