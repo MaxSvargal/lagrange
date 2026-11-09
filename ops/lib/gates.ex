@@ -542,7 +542,7 @@ defmodule Ops.Gates do
       ),
       step(
         "boundary.packages",
-        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`)",
+        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
         scope: "boundary.packages",
         run: &Runs.boundary_packages/1,
         needs: [@compile_step],
@@ -672,8 +672,11 @@ defmodule Ops.Gates do
         command: "host.image_packages --check",
         paths: [
           "packages/*/priv/ansible/roles/*/defaults/main.yml",
+          "packages/*/priv/ansible/roles/roles.exs",
           "packages/lagrange_host/priv/molecule/**",
-          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex"
+          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex",
+          "packages/lagrange_host/lib/lagrange_host/playbook.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.image_packages.ex"
         ],
         needs: [@compile_step],
         run: task("host.image_packages", ["--check"]),

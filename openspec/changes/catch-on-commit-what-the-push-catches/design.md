@@ -44,7 +44,50 @@ suite asserts.
   fix is in the reason text alone, and every reason is checked by one
   scenario per kind in the existing tests plus `verification/FR-1049/S1`.
 
+- **D7. Scope by the fork, not by `HEAD`.** The red: `image_packages`
+  failed the server prepush after 3a6c86c35 and 4b3eeca24, while the
+  background precommit of 3a6c86c35 at 19:32Z called it unaffected.
+  The gate worker runs on a clean shadow worktree, and `Gates.changed/0`
+  read only the diff against `HEAD`, so every scoped step of a committed
+  change was unaffected. It now reads `Gatehouse.Base.changes/2`, the
+  fork diff `verification/FR-1003` already defines. The step's inputs
+  also gain `roles.exs`, `LagrangeHost.Playbook` and the task, which
+  decide which roles the image reads. Alternative: widen the paths
+  alone (rejected: the step was unaffected by its own listed path).
+- **D8. Load test files inside `boundary.packages`.** The red: the
+  server prepush of 8e17ed69 failed `mix test --warnings-as-errors` on
+  `~S|...\|...|`, deprecated in Elixir 1.20, in a test no precommit
+  step compiles. The owner froze new steps on 2026-11-09, so the load
+  extends the step that already compiles each changed package in
+  `MIX_ENV=test` with its own build. `--dry-run` compiles the test
+  files and runs none. Measured with a warm build:
+  `packages/lagrange_host` 3.5 to 4.2 s, `packages/lagrange_kernel`
+  19.5 s, side by side over packages. Whole, as `prepush` runs it, the
+  step loads nothing, since the suites compile the same files.
+- **D9. Dash first on the lanes' `PATH`.** The red: the same prepush
+  failed `deployment/FR-267/S3` under dash, which `/bin/sh` is on the
+  server, from 24299a2c9 until 8e17ed697; bash, macOS's `/bin/sh`,
+  passed it. The test's fake `ssh` runs `sh -c` from the `PATH`, as do
+  most fixtures here. A `sh` link to dash in `_build/dash-sh` replays
+  it: `host_deploy_test.exs` with 8e17ed697 reversed passes 8 of 8
+  under bash and 7 of 8 with the link. `dash -n` was rejected: it only
+  parses, `deploy.sh` is bash, and the failing script is written at
+  run time. A fixture that names `/bin/sh` still meets bash on macOS.
+- **D10. No `depends_on`.** What tasks 1, 2 and 4 read from
+  keep-people-on-the-specs-and-agents-on-the-code, the modules
+  `Gatehouse.OpenSpec.ProposedContract`, `Contract` and `Escalation`
+  and the approve command, is on `main`. Its open tasks 2.1, 3.2 and
+  4.1 change nothing this change reads.
+
 ## Risks / Trade-offs
+
+- **A test helper that needs a service.** `--dry-run` still runs
+  `test_helper.exs`, so the kernel's load needs its database, as its
+  suite does. A load that fails without a warning names the package
+  and the output's tail.
+- **A branch far from its base scopes more.** A lane with many commits
+  runs more scoped steps on each precommit; that is the work the push
+  runs anyway.
 
 - **A planner names an app in a task just to pass D2.** The reviewer of
   the plan (`coding-loop/FR-027`) reads the tasks; a task that names an
@@ -55,4 +98,4 @@ suite asserts.
 
 ## Open Questions
 
-None; D1 to D6 record the planner's decisions.
+None; D1 to D10 record the decisions.
