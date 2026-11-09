@@ -30,4 +30,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate tell-a-stopped-task-from-an-overflow --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate tell-a-stopped-task-from-an-overflow --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
