@@ -48,6 +48,7 @@ lagrange_platform_migrator_env: "/etc/{{ lagrange_product }}/migrator.env"
 lagrange_platform_migrator_on: "{{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') | length > 0 }}"
 lagrange_platform_statement_timeout: 60s
 lagrange_platform_pg_port: 5432
+lagrange_db_socket: /var/run/postgresql
 
 lagrange_caddy_reconciler: ""
 lagrange_admin_password_auth: ""
