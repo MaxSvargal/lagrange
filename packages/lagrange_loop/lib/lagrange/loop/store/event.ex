@@ -33,6 +33,22 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :repairs_of_task do
+      description("The `finish_repair` events of one task of one change of one loop, in order.")
+      argument(:loop_id, :uuid, allow_nil?: false)
+      argument(:change, :string, allow_nil?: false)
+      argument(:task, :string, allow_nil?: false)
+
+      filter(
+        expr(
+          loop_id == ^arg(:loop_id) and change == ^arg(:change) and task == ^arg(:task) and
+            kind == "finish_repair"
+        )
+      )
+
+      prepare(build(sort: [seq: :asc]))
+    end
+
     read :in_repo do
       description("The events of one repository, in order.")
       argument(:repo_root, :string, allow_nil?: false)

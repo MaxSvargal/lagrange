@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.IdNextTest do
 
   alias Gatehouse.OpenSpec.IdNext
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     File.mkdir_p!(Path.join(root, "openspec/changes"))

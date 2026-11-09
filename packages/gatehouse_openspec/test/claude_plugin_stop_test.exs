@@ -14,7 +14,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginStopTest do
   @package Path.expand("..", __DIR__)
   @hooks Path.join(@package, "priv/claude_plugin/hooks/hooks.json")
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp registered_commands do
     for entry <- JSON.decode!(File.read!(@hooks))["hooks"]["SubagentStop"] || [],

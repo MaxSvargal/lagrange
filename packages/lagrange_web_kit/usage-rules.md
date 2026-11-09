@@ -15,6 +15,14 @@ invitations, and the endpoint's security headers.
 - Set `LagrangeWebKit.SecurityHeaders` and a `LagrangeWebKit.CSP` policy on
   every endpoint, and check the live socket's origin with
   `LagrangeWebKit.Origin`.
+- Name what a page loads from elsewhere (an analytics host, a frame origin,
+  `LagrangeWebKit.CSP.hash/1` of an inline script) in `shell_pipelines(csp:
+  {module, function, args})`; it adds to the shell's default policy. Put
+  `LagrangeWeb.Plugs.ContentSecurityPolicy` first in a pipeline of the
+  product's own.
+- The shell's policy is report-only by default. Once the console
+  reports no violation, enforce it with
+  `shell_pipelines(enforce_csp: true)` (the plug's `enforce: true`).
 - List `LagrangeWeb.Shell.CapabilityTier` in `config :lagrange_observability,
   :telemetry_modules`; `CapabilityTier.metrics/0` puts its events on the dashboard.
 - Mount `plug LagrangeWeb.Plugs.Health` in the endpoint, ahead of the router

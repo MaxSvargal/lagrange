@@ -5,7 +5,7 @@ defmodule LagrangeHost.GatewayStatusTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
   @gateway "ex-sandbox-gateway.service"

@@ -10,7 +10,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
   @practices Path.join(@root, "docs/agents/testing-practices.md")
   @check Ops.KitSurface
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(root, rel, body) do
     path = Path.join(root, rel)

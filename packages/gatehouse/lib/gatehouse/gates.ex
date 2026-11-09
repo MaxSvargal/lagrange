@@ -359,20 +359,63 @@ defmodule Gatehouse.Gates do
   def fix_text({:edit, text}), do: "edit #{text}"
   def fix_text(nil), do: "no fix declared"
 
-  @doc "The steps of `gate` under the project's config."
+  @doc """
+  The steps of `gate` under the project's config. A keyword `gates:` runs
+  its `preset:`'s steps (`Gatehouse.Preset.steps/2`), then the ones it lists
+  under `gate`, minus each `skip:` (`testing/FR-1132`).
+  """
   @spec steps(atom(), keyword()) :: [Step.t()]
   def steps(gate, config \\ Config.read()) do
     declared =
       case Keyword.get(config, :gates) do
         nil -> Gatehouse.Steps.build(Gatehouse.Steps.defaults(gate))
         module when is_atom(module) -> module.steps(gate)
-        gates when is_list(gates) -> Gatehouse.Steps.build(Keyword.get(gates, gate, []))
+        gates when is_list(gates) -> keyword_steps(gates, gate, config[:extensions] || [])
       end
 
     if gate in [:precommit, :prepush],
       do: declared ++ [Gatehouse.Steps.step(:dead_paths)],
       else: declared
   end
+
+  defp keyword_steps(gates, gate, extensions) do
+    skipped = skips(gates)
+
+    preset =
+      case Keyword.get(gates, :preset) do
+        nil -> []
+        name -> Gatehouse.Preset.steps(name, gate, extensions)
+      end
+
+    (preset ++ Keyword.get(gates, gate, []))
+    |> Enum.uniq()
+    |> Gatehouse.Steps.build()
+    |> Enum.reject(&Map.has_key?(skipped, &1.name))
+  end
+
+  @doc """
+  The `skip:` entries of a keyword `gates:`, each step name with its reason;
+  raises naming an entry that gives no reason (`testing/FR-1132`).
+  """
+  @spec skips(keyword() | module() | nil) :: %{String.t() => String.t()}
+  def skips(gates) when is_list(gates) do
+    Map.new(Keyword.get(gates, :skip, []), fn
+      {name, reason} when is_binary(reason) and reason != "" ->
+        {to_string(name), reason}
+
+      {name, _reason} ->
+        raise ArgumentError, no_reason(name)
+
+      name ->
+        raise ArgumentError, no_reason(name)
+    end)
+  end
+
+  def skips(_gates), do: %{}
+
+  defp no_reason(name),
+    do:
+      "gates: skip #{inspect(name)} gives no reason; write {#{inspect(name)}, \"why it is skipped\"}"
 
   @doc "The configured `Gatehouse.Gate` module, or `nil` when `gates:` is a keyword."
   def module(config \\ Config.read()) do
@@ -656,7 +699,11 @@ defmodule Gatehouse.Gates do
   def tree_hash(root \\ Config.root()) do
     with {index, 0} <-
            System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
-      copy = Path.join(System.tmp_dir!(), "gates-index-#{System.unique_integer([:positive])}")
+      copy =
+        Path.join(
+          System.tmp_dir!(),
+          "gates-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+        )
 
       try do
         if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)

@@ -88,4 +88,20 @@ defmodule Ops.Gates.LoopRehearsalTest do
     refute File.exists?(Path.join(dir, @rehearsal))
     assert run(dir) == :ok
   end
+
+  @tag scenario: "coding-loop/FR-246/S4"
+  test "the rehearsal of an archived change counts, one of another tree fails", %{tmp_dir: dir} do
+    lane!(dir)
+    File.mkdir_p!(Path.join(dir, "openspec/changes/archive"))
+    git!(dir, ["mv", "openspec/changes/c", "openspec/changes/archive/2026-11-09-c"])
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    archived = "openspec/changes/archive/2026-11-09-c/rehearsal.txt"
+
+    put!(dir, archived, "tree: #{git!(dir, ["rev-parse", "main:" <> @lib])}\n")
+    assert {:error, text} = run(dir)
+    assert text =~ "mix lagrange.loop rehearse c"
+
+    put!(dir, archived, "tree: #{Ops.LoopRehearsal.tree(dir)}\n")
+    assert run(dir) == :ok
+  end
 end

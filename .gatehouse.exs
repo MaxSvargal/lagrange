@@ -54,12 +54,12 @@
       "packages/*/priv/repo/splits.exs",
       "ops/test/test_helper.exs",
       "ops/lib/lanes.ex",
-      "ops/lib/tier_lanes.ex",
+      "packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex",
       "ops/tiers.exs"
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
-    shared_tags: [:tmp_dir, :integration_docker, :a11y, :playwright],
+    shared_tags: [:integration_docker, :a11y, :playwright],
     store: "lagrange-test-passes",
     lanes: Ops.Lanes,
     rule_tests: "ops/baselines/rule_tests.tsv"

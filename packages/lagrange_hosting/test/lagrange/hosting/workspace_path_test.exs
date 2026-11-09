@@ -16,7 +16,7 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
   use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   # guards: unstated -- a sandbox opens over the agent's derived workspace, never a supplied path
 
   @moduletag :machine_global

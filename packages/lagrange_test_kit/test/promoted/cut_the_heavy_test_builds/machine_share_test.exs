@@ -6,7 +6,7 @@ defmodule Lagrange.Promoted.CutTheHeavyTestBuilds.MachineShareTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @shares Module.concat([LagrangeTestKit, Shares])
 
   defp run!(root) do

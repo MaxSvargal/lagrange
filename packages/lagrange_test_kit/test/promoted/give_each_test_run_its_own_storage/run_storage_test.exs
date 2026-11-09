@@ -6,7 +6,7 @@ defmodule Lagrange.Promoted.GiveEachTestRunItsOwnStorage.RunStorageTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @kit Module.concat([LagrangeTestKit, Storage])
 
   defp dead_pid do

@@ -3,7 +3,7 @@ defmodule Gatehouse.SobelowSkipsTest do
 
   alias Gatehouse.Sobelow
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @bin_to_term "Misc.BinToTerm: Unsafe `binary_to_term`"
   @flagged "{:ok, binary} -> :erlang.binary_to_term(binary)"

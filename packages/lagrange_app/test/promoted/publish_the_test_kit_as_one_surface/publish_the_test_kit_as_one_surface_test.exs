@@ -56,7 +56,7 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitReadersTest do
 
   describe "no overlay in production" do
     @describetag scenario: "testing/FR-056/S4"
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     test "a :prod compile of every reader holds no kit and only the plain call", %{tmp_dir: tmp} do
       files = Enum.map(@readers, &elem(&1, 0)) ++ Enum.map(@builder, &elem(&1, 0))

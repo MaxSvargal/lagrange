@@ -188,15 +188,17 @@ defmodule LagrangeHost do
   def roles_path(config, root),
     do: Enum.join([Path.expand(config.roles, root) | LagrangeHost.Playbook.package_dirs()], ":")
 
-  @doc "The Ansible release the product's pin file names."
+  @doc "The Ansible release the product's pin file names, else the one this package pins."
   @spec ansible_core(config(), Path.t()) :: String.t()
   def ansible_core(config, root) do
-    pin = Path.expand(config.pin, root)
+    pins = [Path.expand(config.pin, root), Path.join(priv(), "ansible/tools.pin")]
 
-    case Regex.run(~r/^ANSIBLE_CORE=(\S+)/m, File.read!(pin)) do
-      [_, version] -> version
-      nil -> raise ArgumentError, "#{pin} names no ANSIBLE_CORE"
-    end
+    Enum.find_value(pins, fn pin ->
+      with {:ok, text} <- File.read(pin),
+           [_, version] <- Regex.run(~r/^ANSIBLE_CORE=(\S+)/m, text),
+           do: version,
+           else: (_ -> nil)
+    end) || raise ArgumentError, "#{hd(pins)} names no ANSIBLE_CORE"
   end
 
   @doc """

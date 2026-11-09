@@ -1,7 +1,7 @@
 defmodule LagrangeGen.TestHygieneSandboxTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "a test that sets the sandbox's mode or checks out by hand is a hit naming the kit option",
        %{tmp_dir: dir} do

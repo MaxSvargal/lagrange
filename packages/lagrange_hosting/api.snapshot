@@ -190,6 +190,7 @@ fun Lagrange.Hosting.PaymentWebhook.remove_endpoints/3
 fun Lagrange.Hosting.PaymentWebhook.unset_secret/3
 fun Lagrange.Hosting.PaymentWebhook.webhook_secret_name/0
 fun Lagrange.Hosting.Probe.compiles/2
+fun Lagrange.Hosting.Probe.links_served/2
 fun Lagrange.Hosting.Probe.serves/3
 fun Lagrange.Hosting.Product.impl/0
 fun Lagrange.Hosting.Product.port?/1
@@ -208,6 +209,7 @@ fun Lagrange.Hosting.Provision.service_port/1
 fun Lagrange.Hosting.Provision.template_ref/1
 fun Lagrange.Hosting.Provision.undo_destroy/1
 fun Lagrange.Hosting.Provision.workspace_path/1
+fun Lagrange.Hosting.Provisioner.run/0
 fun Lagrange.Hosting.Publish.MigrationClassifier.analyze/1
 fun Lagrange.Hosting.Publish.MigrationClassifier.classify/1
 fun Lagrange.Hosting.Publish.MigrationClassifier.version_from_path/1
@@ -283,6 +285,7 @@ fun Lagrange.Hosting.Routing.CaddyClient.admin_socket/1
 fun Lagrange.Hosting.Routing.CaddyClient.admin_url/1
 fun Lagrange.Hosting.Routing.CaddyClient.admin_url/2
 fun Lagrange.Hosting.Routing.CaddyClient.crawler_path/0
+fun Lagrange.Hosting.Routing.CaddyClient.failed_header/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/1
 fun Lagrange.Hosting.Routing.CaddyClient.place/2
@@ -573,6 +576,7 @@ module Lagrange.Hosting.Product
 module Lagrange.Hosting.Project
 module Lagrange.Hosting.ProvenVersion
 module Lagrange.Hosting.Provision
+module Lagrange.Hosting.Provisioner
 module Lagrange.Hosting.Publish.MigrationClassifier
 module Lagrange.Hosting.Publish.Prover
 module Lagrange.Hosting.Publish.Steps
@@ -618,6 +622,10 @@ module Lagrange.Hosting.StoreSnapshot
 module Lagrange.Hosting.StripeConnect
 module Lagrange.Hosting.Telemetry
 module Lagrange.Hosting.TenantLifecycle
+module Lagrange.Hosting.Web.AiGateway
+module Lagrange.Hosting.Web.ColdStart
+module Lagrange.Hosting.Web.Release
+module Lagrange.Hosting.Web.TlsAuthorize
 module Lagrange.Hosting.Workers.ApplyEgressWorker
 module Lagrange.Hosting.Workers.AwaitCapacity
 module Lagrange.Hosting.Workers.CheckApplications

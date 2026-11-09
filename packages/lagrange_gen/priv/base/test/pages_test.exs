@@ -5,11 +5,11 @@ defmodule MyAppWeb.PagesTest do
 
   @paths MY_APP_PATHS
 
-  test "every page of the design is served at its own address", %{conn: conn} do
-    for path <- @paths do
+  test "a signed-out visitor lands where each page of the design is expected", %{conn: conn} do
+    for {path, expected} <- @paths do
       conn
       |> visit(path)
-      |> assert_path(path)
+      |> assert_path(expected)
     end
   end
 end

@@ -29,7 +29,6 @@ defmodule LagrangeWeb.Auth.IdleSessionTest do
 
   setup do
     with_config(:lagrange_kernel, product: AuthorityProduct)
-    start_supervised!({LagrangeWeb.Auth.Throttle.Counter, clean_period: :timer.minutes(1)})
 
     tenant = Generators.Tenancy.active_tenant()
     {member, password} = Generators.Accounts.confirmed_user()
@@ -89,6 +88,7 @@ defmodule LagrangeWeb.Auth.IdleSessionTest do
       })
       |> Plug.Test.init_test_session(%{"return_to" => @page, "tenant_id" => ctx.tenant.id})
       |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
+      |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
       |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
       |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
 

@@ -40,7 +40,7 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
     assert_received {:mix_shell, :info, ["skip queues"]}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-073/S4"
   @tag subject: "platform/FR-073/S4/doctor-fails-a-removed-module"
   test "a framework module nothing compiled defines fails the doctor, and --skip leaves it out",

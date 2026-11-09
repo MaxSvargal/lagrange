@@ -6,7 +6,7 @@ defmodule Lagrange.Hosting.MixCommandTest do
 
   alias Lagrange.Hosting.MixCommand
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @skipped "do deps.loadpaths --no-deps-check + "
 
   setup %{tmp_dir: tmp} do

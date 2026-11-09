@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
 
   alias Gatehouse.OpenSpec.ArchivedScenarios
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @change "2026-01-01-old"
   @header "# change\ttest\tlive\n"

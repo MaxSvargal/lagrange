@@ -13,7 +13,7 @@ defmodule Lagrange.Assets.MaterializationTest do
   update them.
   """
   use Lagrange.Platform.DataCase, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import Lagrange.TestKit.Context, only: [scope_for: 1]
 

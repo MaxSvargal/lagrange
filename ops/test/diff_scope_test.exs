@@ -82,7 +82,7 @@ defmodule Ops.DiffScopeTest do
   end
 
   @tag subject: "Ops.DiffScope/shellcheck-runs-changed-scripts"
-  test "shellcheck runs on the changed scripts that exist, whole when the script changes" do
+  test "shellcheck runs on the changed scripts that exist, whole when .shellcheckrc changes" do
     script = "packages/lagrange_host/priv/molecule/a.sh"
 
     read = fn
@@ -91,7 +91,7 @@ defmodule Ops.DiffScopeTest do
     end
 
     assert plan("shellcheck", [script, "ops/gone.sh", "README.md"], read) == {:run, [script]}
-    assert plan("shellcheck", ["ops/scripts/shellcheck.sh", script], read) == {:run, []}
+    assert plan("shellcheck", [".shellcheckrc", script], read) == {:run, []}
     assert plan("shellcheck", ["README.md", "mix.exs"], read) == :skip
   end
 
@@ -106,7 +106,7 @@ defmodule Ops.DiffScopeTest do
            ) == {:run, []}
 
     assert plan("ansible_lint", ["ops/scripts/ansible-lint.sh"], read) == {:run, []}
-    assert plan("ansible_lint", ["ops/scripts/shellcheck.sh", "mix.exs"], read) == :skip
+    assert plan("ansible_lint", ["ops/scripts/other.sh", "mix.exs"], read) == :skip
   end
 
   @tag subject: "Ops.DiffScope/platform-fr-040-package-surface"
@@ -150,7 +150,7 @@ defmodule Ops.DiffScopeTest do
     root
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1083/S1"
   test "doc_links runs on the changed doc alone and leaves the other doc's link", %{
     tmp_dir: root
@@ -170,7 +170,7 @@ defmodule Ops.DiffScopeTest do
              {:run, ["docs/agents/a.md"]}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1083/S2"
   test "a deleted target runs the step whole", %{tmp_dir: root} do
     fixture(root, %{"docs/agents/b.md" => "[gone](../../packages/x/usage-rules.md)\n"})

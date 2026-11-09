@@ -1,6 +1,5 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
-lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/x86_64-unknown-linux-musl/garage"
+lagrange_garage_url: "https://garagehq.deuxfleurs.fr/_releases/{{ lagrange_garage_version }}/{{ ansible_facts.architecture }}-unknown-linux-musl/garage"
+lagrange_garage_digest: "{{ lagrange_garage_sha256_aarch64 if ansible_facts.architecture == 'aarch64' else lagrange_garage_sha256 }}"
 lagrange_garage_bin: /usr/local/bin/garage
 lagrange_garage_conf: /etc/garage.toml
 lagrange_garage_home: /var/lib/garage
@@ -8,9 +7,8 @@ lagrange_garage_unit: /etc/systemd/system/garage.service
 lagrange_objects_endpoint: http://127.0.0.1:9000
 lagrange_objects_bucket: "{{ lagrange_product }}-assets"
 lagrange_objects_key_name: "{{ lagrange_product }}"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_objects_backup_key_name: "{{ lagrange_backup_key_name | default((lagrange_host_owner | default(lagrange_host | default(lagrange_product))) ~ '-backup') }}"
 # Who installs what a tenant shares: the host its inventory names, or the owner-form host owner.
-lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
 lagrange_objects_stamp: "{{ lagrange_garage_home }}/.provisioned{{ lagrange_objects_stamp_suffix }}"
 lagrange_objects_rules_stamp: "{{ lagrange_garage_home }}/.bucket-rules{{ lagrange_objects_stamp_suffix }}"
 lagrange_objects_stamp_suffix: "{{ ('-' ~ lagrange_product) if lagrange_host_tenant | bool else '' }}"

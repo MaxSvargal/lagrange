@@ -1,3 +1,4 @@
 {
-	admin unix//run/caddy/admin.sock
+	admin unix//run/caddy-admin/admin.sock|0660
+	persist_config off
 }

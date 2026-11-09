@@ -1,0 +1,49 @@
+lagrange_accounts:
+  serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
+  build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
+  cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
+lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
+lagrange_db_socket: /var/run/postgresql
+lagrange_default_slot_table:
+  a: {port_base: 4000, dist_port: 4370}
+  b: {port_base: 4100, dist_port: 4470}
+lagrange_elixir_version: "{{ lagrange_toolchain_pins.elixir }}"
+lagrange_env_renames: []
+lagrange_erlang_version: "{{ lagrange_toolchain_pins.erlang }}"
+lagrange_host_guests: []
+lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
+lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"
+lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
+lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
+lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+lagrange_memtotal_mb: "{{ ansible_facts['memtotal_mb'] }}"
+lagrange_mise_data: "/opt/{{ lagrange_product }}/mise"
+lagrange_node_version: "{{ lagrange_toolchain_pins.node }}"
+lagrange_pg_version_default: "{{ lagrange_postgres_version.split('.')[0] }}"
+lagrange_platform_db_min_mb: "{{ [(lagrange_total_mb | int) // 16, 256] | max }}"
+lagrange_platform_memory_high_mb: "{{ (lagrange_total_mb | int) * 3 // 8 }}"
+lagrange_platform_min_mb: "{{ [(lagrange_total_mb | int) // 16, 512] | max }}"
+lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
+lagrange_product_accounts: >-
+  {{ lagrange_accounts
+     if lagrange_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
+     else {'serve': {'name': lagrange_product, 'home': '/opt/' ~ lagrange_product},
+           'build': {'name': lagrange_product ~ '-ci', 'home': '/var/lib/' ~ lagrange_product ~ '-ci'},
+           'cutover': {'name': lagrange_product ~ '-deploy', 'home': '/var/lib/' ~ lagrange_product ~ '-deploy'}} }}
+lagrange_repo_root: "{{ lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT', default='') or (playbook_dir ~ '/../..') }}"
+lagrange_restart_services: true
+lagrange_restore: false
+lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
+lagrange_storage_dir: "/var/lib/{{ lagrange_product }}"
+lagrange_subid_count: 65536
+lagrange_subid_start: 200000
+lagrange_tenant_max_connections: 180
+lagrange_tenants_memory_high_mb: "{{ (lagrange_total_mb | int) // 4 }}"
+lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_tenant | bool else 'lagrange-as' }}"
+lagrange_total_mb: "{{ lagrange_memtotal_mb | int }}"
+lagrange_wireguard_enabled: false
+lagrange_pin_file: "{{ lagrange_repo_root }}/mise.toml"
+lagrange_toolchain_pins:
+  erlang: "{{ lookup('ansible.builtin.ini', 'erlang section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"
+  elixir: "{{ lookup('ansible.builtin.ini', 'elixir section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"
+  node: "{{ lookup('ansible.builtin.ini', 'node section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"

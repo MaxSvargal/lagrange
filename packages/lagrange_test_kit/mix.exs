@@ -30,7 +30,19 @@ defmodule LagrangeTestKit.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :ex_unit, :inets, :ssl]]
+  def application do
+    [
+      extra_applications: [:logger, :ex_unit, :inets, :ssl],
+      env: [
+        gatehouse_source_rules: [
+          LagrangeTestKit.SourceRules.PlatformReads,
+          LagrangeTestKit.SourceRules.FormRecovery,
+          LagrangeTestKit.SourceRules.SmokeFiles,
+          LagrangeTestKit.SourceRules.JourneyWaits
+        ]
+      ]
+    ]
+  end
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]

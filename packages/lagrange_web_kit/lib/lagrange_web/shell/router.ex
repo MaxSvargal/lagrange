@@ -28,54 +28,96 @@ defmodule LagrangeWeb.Shell.Router do
   @groups [:auth, :organizations, :invitations]
   @library_overrides AshAuthentication.Phoenix.Overrides.Default
 
+  @pipelines [
+    :browser,
+    :browser_session,
+    :browser_user,
+    :require_member,
+    :tenant,
+    :identity_throttle,
+    :passkey_offer
+  ]
+
+  @doc false
+  def pipelines, do: @pipelines
+
   @doc """
-  Defines the pipelines. `otp_app:` defaults to `:lagrange_kernel`, the app
-  whose `ash_domains` hold `Lagrange.Accounts`.
+  Defines the pipelines, each led by `LagrangeWeb.Plugs.ContentSecurityPolicy`
+  (`web-shell/FR-434`).
+
+    * `otp_app:` defaults to `:lagrange_kernel`, the app whose `ash_domains`
+      hold `Lagrange.Accounts`.
+    * `csp:` is a `{module, function, args}` answering further sources per
+      directive on each request, added to the default policy's.
+    * `enforce_csp: true` sends the policy as `content-security-policy`;
+      by default it is `content-security-policy-report-only`.
   """
   defmacro shell_pipelines(opts \\ []) do
     otp_app = Keyword.get(opts, :otp_app, :lagrange_kernel)
+    csp = [csp: Keyword.get(opts, :csp), enforce: Keyword.get(opts, :enforce_csp, false)]
+
+    pipelines =
+      for name <- @pipelines do
+        quote do
+          pipeline unquote(name) do
+            plug LagrangeWeb.Plugs.ContentSecurityPolicy, unquote(csp)
+            unquote(pipeline_body(name, otp_app))
+          end
+        end
+      end
 
     quote do
-      pipeline :browser do
-        plug :browser_session
-        plug :browser_user
-      end
-
-      pipeline :browser_session do
-        plug :accepts, ["html"]
-        plug :fetch_session
-        plug LagrangeWeb.Plugs.UnchangedSession
-        plug :fetch_live_flash
-        plug :put_root_layout, html: {LagrangeWeb.Layouts, :root}
-        plug :protect_from_forgery
-        plug :put_secure_browser_headers
-      end
-
-      pipeline :browser_user do
-        plug :load_from_session, otp_app: unquote(otp_app)
-        plug LagrangeWeb.Plugs.Locale
-        plug LagrangeWeb.Auth.Throttle, :recall
-      end
-
-      pipeline :require_member do
-        plug LagrangeWeb.Plugs.RequireUser
-      end
-
-      pipeline :tenant do
-        plug LagrangeWeb.Plugs.BindOrganization
-        plug LagrangeWeb.Plugs.LoadScope
-      end
-
-      pipeline :identity_throttle do
-        plug LagrangeWeb.Auth.MethodGate
-        plug LagrangeWeb.Auth.Throttle
-      end
-
-      pipeline :passkey_offer do
-        plug LagrangeWeb.Plugs.TakePasskeyOffer
-      end
+      @lagrange_shell_csp unquote(csp)
+      unquote_splicing(pipelines)
     end
   end
+
+  defp pipeline_body(:browser, _otp_app) do
+    quote do
+      plug :browser_session
+      plug :browser_user
+    end
+  end
+
+  defp pipeline_body(:browser_session, _otp_app) do
+    quote do
+      plug :accepts, ["html"]
+      plug :fetch_session
+      plug LagrangeWeb.Plugs.UnchangedSession
+      plug :fetch_live_flash
+      plug :put_root_layout, html: {LagrangeWeb.Layouts, :root}
+      plug :protect_from_forgery
+      plug :put_secure_browser_headers
+    end
+  end
+
+  defp pipeline_body(:browser_user, otp_app) do
+    quote do
+      plug :load_from_session, otp_app: unquote(otp_app)
+      plug LagrangeWeb.Plugs.Locale
+      plug LagrangeWeb.Auth.Throttle, :recall
+    end
+  end
+
+  defp pipeline_body(:require_member, _otp_app),
+    do: quote(do: plug(LagrangeWeb.Plugs.RequireUser))
+
+  defp pipeline_body(:tenant, _otp_app) do
+    quote do
+      plug LagrangeWeb.Plugs.BindOrganization
+      plug LagrangeWeb.Plugs.LoadScope
+    end
+  end
+
+  defp pipeline_body(:identity_throttle, _otp_app) do
+    quote do
+      plug LagrangeWeb.Auth.MethodGate
+      plug LagrangeWeb.Auth.Throttle
+    end
+  end
+
+  defp pipeline_body(:passkey_offer, _otp_app),
+    do: quote(do: plug(LagrangeWeb.Plugs.TakePasskeyOffer))
 
   @doc """
   Mounts the platform's routes and each registered extension's `routes/0`
@@ -95,10 +137,7 @@ defmodule LagrangeWeb.Shell.Router do
   defmacro lagrange_routes(opts \\ []) do
     opts = Keyword.validate!(opts, [:product, :layouts, :auth_overrides, except: []])
 
-    product =
-      Macro.expand(opts[:product], __CALLER__) ||
-        Lagrange.Config.get_env(:lagrange_kernel, :product)
-
+    product = product(opts, __CALLER__)
     extensions = registered(product)
 
     case opts[:except] -- @groups do
@@ -117,11 +156,59 @@ defmodule LagrangeWeb.Shell.Router do
     end
   end
 
+  @doc """
+  Mounts each registered extension's `internal_routes/0` in the router
+  `LagrangeWeb.InternalEndpoint` serves (`web-shell/FR-432`). `product:` as
+  for `lagrange_routes/1`.
+  """
+  defmacro lagrange_internal_routes(opts \\ []) do
+    contributed(:internal_routes, opts, __CALLER__)
+  end
+
+  @doc """
+  Plugs each registered extension's `endpoint_plugs/0`, in registration
+  order, where the product's endpoint calls it, before its router
+  (`web-shell/FR-433`). `product:` as for `lagrange_routes/1`.
+  """
+  defmacro lagrange_endpoint_plugs(opts \\ []) do
+    extensions = opts |> Keyword.validate!([:product]) |> product(__CALLER__) |> registered()
+
+    plugs =
+      for extension <- extensions,
+          {plug, plug_opts} <- Lagrange.Extension.get(extension, :endpoint_plugs) do
+        quote do: plug(unquote(plug), unquote(Macro.escape(plug_opts)))
+      end
+
+    quote do: (unquote_splicing(plugs))
+  end
+
+  defp contributed(callback, opts, caller) do
+    product = opts |> Keyword.validate!([:product]) |> product(caller)
+    extensions = registered(product)
+
+    quote do
+      unquote_splicing(for module <- extensions, do: quote(do: require(unquote(module))))
+
+      unquote_splicing(
+        Enum.flat_map(extensions, &List.wrap(Lagrange.Extension.get(&1, callback)))
+      )
+    end
+  end
+
+  defp product(opts, caller) do
+    Macro.expand(opts[:product], caller) || Lagrange.Config.get_env(:lagrange_kernel, :product)
+  end
+
   defp registered(nil), do: []
 
   defp registered(product) do
     Code.ensure_compiled!(product)
-    extensions = Enum.map(Lagrange.Product.Info.extensions(product) || [], & &1.module)
+
+    extensions =
+      Enum.map(Lagrange.Platform.Application.extensions(product), fn {module, _options} ->
+        module
+      end)
+
     Enum.each(extensions, &Code.ensure_compiled!/1)
     extensions
   end
@@ -146,6 +233,9 @@ defmodule LagrangeWeb.Shell.Router do
   defp layout_pipeline(layouts) do
     quote do
       pipeline :lagrange_layouts do
+        plug LagrangeWeb.Plugs.ContentSecurityPolicy,
+             Module.get_attribute(__MODULE__, :lagrange_shell_csp, [])
+
         plug :put_root_layout, html: {unquote(layouts), :root}
       end
     end

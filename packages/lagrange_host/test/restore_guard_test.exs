@@ -2,7 +2,7 @@ defmodule LagrangeHost.RestoreGuardTest do
   @moduledoc "`deployment/FR-147`: an in-place restore refuses while any product's unit serves."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @roles LagrangeHost.package_roles()

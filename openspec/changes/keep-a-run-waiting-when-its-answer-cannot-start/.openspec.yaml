@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-09
+status: approved
+level: process
+depends_on: [let-a-person-answer-a-blocked-finish-task]
+blast_radius: coupled
+autonomy: unattended
+stream: coding-loop
+origin: agent

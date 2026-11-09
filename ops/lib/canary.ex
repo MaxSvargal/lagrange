@@ -1,12 +1,12 @@
 defmodule Ops.Canary do
   @moduledoc """
   Builds each product of `ops/canary.exs` against a Lagrange checkout: a
-  clone under `tmp/canary/`, then `deps.get` in the dev and test envs and
+  clone, or a copy of an in-repo product, under `tmp/canary/`, then `deps.get` in the dev and test envs and
   `compile --warnings-as-errors`, which stop at a failure, then `usage_rules.sync
   --yes` when `mix.exs` holds a `usage_rules:` config, as `mix
   lagrange.upgrade` runs it after the pin moves, `precommit --all` and
-  `test`, each run whatever the others did, all with `LAGRANGE_PATH` set
-  (`testing/FR-295`). A failure warns and names every failed step; a product
+  `test`, each run whatever the others did, all with `LAGRANGE_PATH` and `GATEHOUSE_PATH` set
+  (`testing/FR-295`, `testing/FR-1176`). A failure warns and names every failed step; a product
   that cannot be fetched is skipped (`testing/FR-923`). A product declared
   `blocking: true` fails the step instead (`testing/FR-295`).
 
@@ -32,9 +32,28 @@ defmodule Ops.Canary do
   @tail 30
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
   @after_push "mix lagrange.canary --after-push"
+  @identity ~w(-c user.name=canary -c user.email=canary@localhost -c commit.gpgsign=false -c core.hooksPath=/dev/null)
 
-  @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`."
-  def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
+  @doc """
+  The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` or `[path: dir]`, a
+  directory of `root` copied from its `HEAD` with no clone (`testing/FR-1176`), and an optional `blocking: true`.
+  A product the loop host mirrors, a bare `<product>.git` under `mirrors` (`LAGRANGE_CANARY_MIRRORS`),
+  is fetched from the mirror, since the host holds no credentials for the declared address.
+  """
+  def products(root, mirrors \\ System.get_env("LAGRANGE_CANARY_MIRRORS")) do
+    root
+    |> Path.join("ops/canary.exs")
+    |> Code.eval_file()
+    |> elem(0)
+    |> Map.new(fn {product, source} -> {product, mirrored(product, source, mirrors)} end)
+  end
+
+  defp mirrored(_product, source, mirrors) when mirrors in [nil, ""], do: source
+
+  defp mirrored(product, source, mirrors) do
+    mirror = Path.join(mirrors, "#{product}.git")
+    if File.dir?(mirror), do: Keyword.put(source, :git, mirror), else: source
+  end
 
   @doc """
   The products the push gate builds: the blocking ones when `root`'s
@@ -523,6 +542,10 @@ defmodule Ops.Canary do
   end
 
   defp resolve(source, root) do
+    if source[:path], do: rev(root, "HEAD:" <> source[:path]), else: remote(source, root)
+  end
+
+  defp remote(source, root) do
     args = ["ls-remote", location(source[:git], root), Keyword.fetch!(source, :ref)]
 
     case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
@@ -536,6 +559,35 @@ defmodule Ops.Canary do
   end
 
   defp fetch(source, checkout, root) do
+    if source[:path],
+      do: copy(source[:path], checkout, root),
+      else: clone_ref(source, checkout, root)
+  end
+
+  # The product as the checkout's commit holds it, in a repository of its own like a clone.
+  defp copy(path, checkout, root) do
+    archive = checkout <> ".tar"
+    File.mkdir_p!(checkout)
+
+    for entry <- File.ls!(checkout),
+        entry not in ["deps", "_build"],
+        do: File.rm_rf!(Path.join(checkout, entry))
+
+    with :ok <- git(["archive", "--output", archive, "HEAD:" <> path], root),
+         :ok <- untar(archive, checkout),
+         :ok <- git(["init", "--quiet"], checkout),
+         :ok <- git(["add", "--all"], checkout) do
+      git(@identity ++ ["commit", "--quiet", "--message", "#{path} at #{commit(root)}"], checkout)
+    end
+  end
+
+  defp untar(archive, checkout) do
+    result = :erl_tar.extract(String.to_charlist(archive), cwd: String.to_charlist(checkout))
+    File.rm(archive)
+    with {:error, reason} <- result, do: {:error, inspect(reason)}
+  end
+
+  defp clone_ref(source, checkout, root) do
     ref = Keyword.fetch!(source, :ref)
 
     with :ok <- clone(source[:git], checkout, root),
@@ -562,7 +614,12 @@ defmodule Ops.Canary do
   end
 
   defp build(checkout, root, product) do
-    env = [{"LAGRANGE_PATH", root} | Enum.map(@unset, &{&1, nil})]
+    env = [
+      {"LAGRANGE_PATH", root},
+      {"GATEHOUSE_PATH", Path.join(root, "packages")}
+      | Enum.map(@unset, &{&1, nil})
+    ]
+
     skills? = checkout |> Path.join("mix.exs") |> File.read!() |> String.match?(@skills_config)
     checks = Enum.reject(@checks, &(elem(&1, 0) == "usage_rules.sync" and not skills?))
 

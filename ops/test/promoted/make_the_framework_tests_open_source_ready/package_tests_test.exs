@@ -8,7 +8,7 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
   use ExUnit.Case, async: true
 
   @moduletag closure: :tree
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @moduletag slow: "scans every package tree in the repository"
 

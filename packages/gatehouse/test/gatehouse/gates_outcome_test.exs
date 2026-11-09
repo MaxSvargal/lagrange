@@ -4,7 +4,7 @@ defmodule Gatehouse.GatesOutcomeTest do
 
   alias Gatehouse.{Catches, Gates, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @openspec_failure "fail product precommit: openspec.ash.sync (lagrange 3a1f)"
 

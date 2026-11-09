@@ -7,7 +7,7 @@ defmodule Lagrange.Hosting.SandboxSettingsTest do
   alias Lagrange.Product.Names
   alias Lagrange.Product.Runtime
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "platform/FR-133/S6"
 
   defmodule Port do

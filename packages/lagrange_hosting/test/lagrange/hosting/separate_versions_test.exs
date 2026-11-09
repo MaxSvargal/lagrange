@@ -4,7 +4,7 @@ defmodule Lagrange.Hosting.SeparateVersionsTest do
 
   alias Lagrange.Hosting.Schema
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(dir, name, mtime) do
     path = Path.join([dir, Schema.migrations_path(), name])

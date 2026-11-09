@@ -265,6 +265,10 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @spec route_id(String.t()) :: String.t()
   def route_id(hostname), do: prefix() <> "route-" <> String.replace(hostname, ".", "-")
 
+  @doc "The request header, lowercased, the edge marks a failed dial with."
+  @spec failed_header() :: String.t()
+  def failed_header, do: String.downcase(@failed_header)
+
   @doc "The path the crawler leg answers."
   @spec crawler_path() :: String.t()
   def crawler_path, do: @crawler_path

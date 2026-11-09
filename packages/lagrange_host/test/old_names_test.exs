@@ -2,7 +2,7 @@ defmodule LagrangeHost.OldNamesTest do
   @moduledoc "`deployment/FR-099` and `deployment/FR-123`: the old inventory keys, and a variable's rename over one deploy."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @old_names Path.join(LagrangeHost.package_roles(), "base/tasks/old_names.yml")
@@ -413,7 +413,7 @@ defmodule LagrangeHost.OldNamesTest do
         vars:
           lagrange_secrets_dir: #{dir}/secrets
           lagrange_restore_env_file: #{dir}/absent.env
-          lagrange_generated_secrets: #{JSON.encode!(generated)}
+          lagrange_secret_rows: #{JSON.encode!(generated)}
           lagrange_env_renames: #{JSON.encode!(renames)}
         tasks:
           - ansible.builtin.include_tasks: tasks.yml

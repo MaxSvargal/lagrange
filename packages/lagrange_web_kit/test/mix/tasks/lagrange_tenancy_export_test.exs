@@ -17,7 +17,7 @@ defmodule Lagrange.Tenancy.ExportTaskTest do
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Tenancy.Export/queues-export-whose-job-stores-archive"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "queues an export whose job stores the archive", %{tmp_dir: tmp_dir} do
     tenant = Generators.Tenancy.active_tenant()
 

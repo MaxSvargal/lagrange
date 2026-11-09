@@ -3,7 +3,7 @@ defmodule Gatehouse.BoundaryCoverageTest do
 
   alias Gatehouse.BoundaryCoverage
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @covered "defmodule C.MixProject do\n  def project, do: [compilers: [:boundary | Mix.compilers()]]\nend\n"
   @bare "defmodule B.MixProject do\n  def project, do: [app: :b]\nend\n"

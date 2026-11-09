@@ -66,6 +66,7 @@ defmodule LagrangeGen.MixProject do
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
+      {:phoenix_live_view, "~> 1.0", only: :test},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

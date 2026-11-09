@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
   alias Lagrange.Hosting.MixCommand
   alias Lagrange.Hosting.Schema
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag slow: "compiles a mix project and its git dependency twice"
 
   @old "0.7.6"

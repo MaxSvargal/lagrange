@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
 
   alias Gatehouse.OpenSpec.SkillsInstall
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @shipped Path.expand("../priv/claude_plugin/skills", __DIR__)
   @skill "lagrange-orchestrator"
   @entry %{"command" => "mix", "args" => ["lagrange.loop", "mcp"]}

@@ -4,7 +4,7 @@ defmodule Ops.Gates.OldNamesTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)

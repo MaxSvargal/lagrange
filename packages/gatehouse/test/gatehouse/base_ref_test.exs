@@ -8,7 +8,7 @@ defmodule Gatehouse.BaseRefTest do
 
   alias Gatehouse.Base
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp config(dir, text), do: put!(dir, ".gatehouse.exs", text)
 
@@ -130,6 +130,18 @@ defmodule Gatehouse.BaseRefTest do
       put!(dir, "lib/new.ex", "new\n")
 
       assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+    end
+
+    @tag scenario: "verification/FR-1003/S7"
+    test "leaves out the upstream's commits when the ref diverged from it", %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "lib/local.ex", "local\n")
+      commit!(dir, "local only")
+      git!(dir, ["checkout", "-q", "work"])
+      put!(dir, "lib/new.ex", "new\n")
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+      assert Base.changes(dir, "origin/main") == {:ok, [{:added, "lib/new.ex"}]}
     end
   end
 end

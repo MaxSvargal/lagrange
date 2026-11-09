@@ -110,7 +110,7 @@ defmodule Lagrange.Product.UpgradeLayoutTest do
   end
   """
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(tmp, files) do
     defaults = %{

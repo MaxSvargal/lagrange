@@ -15,7 +15,7 @@ defmodule Lagrange.Hosting.StoreSnapshotsTest do
   use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Hosting.Credentials.Credential
   alias Lagrange.Hosting.DataStore

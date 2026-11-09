@@ -75,8 +75,22 @@ defmodule Ops.Gates do
   @spec classes() :: %{String.t() => :reads | :writes | :alone}
   def classes, do: @classes
 
+  @preset_skips %{
+    "graph" => "Lagrange is the framework: gatehouse.api checks every package's api.snapshot",
+    "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
+    "connection" => "Lagrange is the framework: it sets no product config",
+    "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
+    "test.affected" => "runs as the `affected` step beside the package suites"
+  }
+
   @impl true
   def steps(gate), do: list(gate)
+
+  @doc """
+  The product preset's steps (`Gatehouse.Preset.steps/2`) Lagrange's gates
+  run under another name or leave out, each with why (`testing/FR-1132`).
+  """
+  def preset_skips, do: @preset_skips
 
   @impl true
   def tables do
@@ -140,7 +154,8 @@ defmodule Ops.Gates do
       ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
-             run: task("openspec.check"),
+             command: "openspec.check --all",
+             run: task("openspec.check", ["--all"]),
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
@@ -480,13 +495,7 @@ defmodule Ops.Gates do
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
-      step("shellcheck", "shell scripts pass shellcheck at warning severity",
-        command: "ops/scripts/shellcheck.sh",
-        scope: "shellcheck",
-        run: &Gatehouse.Gates.script!("ops/scripts/shellcheck.sh", &1, @root),
-        after: [],
-        fix: {:edit, "each file:line shellcheck printed above"}
-      ),
+      Gatehouse.Steps.step(:shellcheck),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [

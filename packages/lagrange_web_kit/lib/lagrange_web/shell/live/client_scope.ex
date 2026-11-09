@@ -29,25 +29,34 @@ defmodule LagrangeWeb.Shell.Live.ClientScope do
 
   @doc "The first-paint script the endpoint's application built, or `\"\"` before the assets are built."
   @spec boot_script() :: String.t()
-  def boot_script do
+  def boot_script, do: elem(boot(), 0)
+
+  @doc "The `script-src` hash of `boot_script/0` (`web-shell/FR-434`)."
+  @spec boot_hash() :: String.t()
+  def boot_hash, do: elem(boot(), 1)
+
+  @unbuilt {"", LagrangeWebKit.CSP.hash("")}
+
+  defp boot do
     endpoint = Application.fetch_env!(:lagrange_web_kit, :endpoint)
     path = Application.app_dir(endpoint.config(:otp_app), @boot)
 
     case File.stat(path) do
       {:ok, %{mtime: mtime, size: size}} -> cached(path, {mtime, size})
-      {:error, _absent} -> ""
+      {:error, _absent} -> @unbuilt
     end
   end
 
   defp cached(path, version) do
     case :persistent_term.get({__MODULE__, :boot}, nil) do
-      {^version, script} ->
-        script
+      {^version, script, hash} ->
+        {script, hash}
 
       _stale ->
         script = File.read!(path)
-        :persistent_term.put({__MODULE__, :boot}, {version, script})
-        script
+        hash = LagrangeWebKit.CSP.hash(script)
+        :persistent_term.put({__MODULE__, :boot}, {version, script, hash})
+        {script, hash}
     end
   end
 

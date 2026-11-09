@@ -13,7 +13,7 @@ defmodule Lagrange.Storage.FilesystemTest do
   still look correct.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   # guards: agents-roles requirement: the platform chooses the working directory
 
   alias Lagrange.Storage.Filesystem

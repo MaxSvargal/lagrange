@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.SuiteChecks.failures/1` reads a failed property and a
+  failed doctest as it reads a failed test, so a seed whose only failure is
+  a property fails `package_repeat`, and `mix gatehouse.flake` names it.
+- `Gatehouse.Tests.Repeat.packages/4` and `product/3` diff against the
+  gate's base (`:base`, else `Gatehouse.Base.ref/1`) from where HEAD left
+  it, not against `origin/main`. `:deadline` (30 minutes by default)
+  bounds each wait for a lane slot (`Lanes.with_slot/4`) and each seed's
+  run (`SuiteChecks.seeded_runs/3`); past it the seed's process tree is
+  killed and the step fails, naming the package. The step's failure
+  heading is now `package_repeat failed:`.
+- A `failed` row of the catch ledger ends with the first 500 characters
+  of the step's message, as `warned` and `skipped` rows end with theirs.
+- `Gatehouse.Tests.TmpDir.run/0` is a `:tmp_dir` tag value of one suite
+  run's own, so two runs of a suite in one checkout keep apart; seeded
+  repeats run `:tmp_dir` tests again, and `shared_tags` no longer holds
+  `:tmp_dir` by default.
+- `mix gatehouse.flake --load` takes a fraction of the schedulers, such as
+  `0.5`.
+
+- `Gatehouse.Base.fork/2` (`verification/FR-1003`): during a merge it
+  counts `MERGE_HEAD` as HEAD's parent, so a merged base's commits are not
+  the work's before the merge commit; and with an upstream it takes the
+  nearer of the ref's and the upstream's fork, also when the local ref
+  diverged from its upstream.
 - `Gatehouse.HeavyRun.turn/2` inside a run takes one of the run's turn
   slots (`testing/FR-1094`): the port after its seat, then ports above the
   lane slots. The count is `GATEHOUSE_DOCKER_TURNS`, else the smaller of the

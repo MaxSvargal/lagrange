@@ -358,7 +358,7 @@ defmodule ShopFloor.MixProject do
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],
-        "assets.deploy": ["tailwind shop_floor --minify"]
+        "assets.deploy": ["tailwind shop_floor --minify", "esbuild shop_floor --minify"]
       ]
     ]
   end
@@ -411,13 +411,13 @@ defmodule ShopFloorWeb.PagesTest do
 
   import PhoenixTest
 
-  @paths ["/"]
+  @paths [{"/", "/"}]
 
-  test "every page of the design is served at its own address", %{conn: conn} do
-    for path <- @paths do
+  test "a signed-out visitor lands where each page of the design is expected", %{conn: conn} do
+    for {path, expected} <- @paths do
       conn
       |> visit(path)
-      |> assert_path(path)
+      |> assert_path(expected)
     end
   end
 end

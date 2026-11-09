@@ -5,7 +5,7 @@ defmodule Gatehouse.BoundaryOptOutsTest do
 
   alias Gatehouse.BoundaryOptOuts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp tree(dir, files) do
     File.write!(
@@ -212,7 +212,7 @@ defmodule Gatehouse.BoundaryOptOutsSettingsTest do
 
   alias Gatehouse.BoundaryOptOuts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @wrapped """
   defmodule Web.Wrapped do

@@ -8,7 +8,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
   alias Lagrange.Hosting.SandboxProbe
   alias Lagrange.Hosting.Test.Mechanism
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @template Path.expand(
               "../../../priv/ansible/roles/builder_platform/templates/product-probe@.service.j2",

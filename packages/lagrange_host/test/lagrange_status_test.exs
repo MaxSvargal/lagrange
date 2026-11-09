@@ -1,7 +1,7 @@
 defmodule LagrangeHost.LagrangeStatusTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")
 
@@ -104,6 +104,19 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert out =~ "ok backup:restore-drill"
     end
 
+    @tag scenario: "deployment/FR-289/S2"
+    test "a summary of an older tree is a pending check, not a failure", ctx do
+      File.write!(
+        Path.join(ctx.state, "drift.json"),
+        ~s({"checked_at": "2020-01-01T00:00:00+00:00", "changed": 2, "failed": 3, "tree": "#{String.duplicate("c", 40)}"})
+      )
+
+      stub(ctx.bin, "git", "echo #{String.duplicate("d", 40)}")
+
+      assert {out, 0} = status(ctx)
+      assert out =~ "warn drift checked ccccccccc, tree at ddddddddd; a check is pending"
+    end
+
     test "a stale drift summary, a failed unit and a full volume each fail", ctx do
       File.write!(
         Path.join(ctx.state, "drift.json"),
@@ -204,14 +217,12 @@ defmodule LagrangeHost.LagrangeStatusTest do
     end
 
     @tag subject: "deployment/FR-202/S15"
-    test "a guest's reader is its own, and the old name stays the owner's", %{dir: dir} do
+    test "a guest's reader is its own, and the owner keeps the host-wide one", %{dir: dir} do
       {out, 0} = status_task(dir, @guest)
       assert out =~ "READER /usr/local/bin/shop-status"
-      assert out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
 
       {out, 0} = status_task(dir, %{"lagrange_product" => "demo"})
       assert out =~ "READER /usr/local/bin/lagrange-status"
-      refute out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
     end
 
     @tag subject: "deployment/FR-202/S15"

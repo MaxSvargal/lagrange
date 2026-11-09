@@ -4,7 +4,7 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
 
   alias LagrangeHost.CheckReport
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.join(LagrangeHost.package_roles(), "platform")
   @filter Path.join(@role, "filter_plugins/release_env.py")

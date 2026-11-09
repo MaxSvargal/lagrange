@@ -47,7 +47,7 @@ A product that imports the framework's development env file SHALL have the varia
 
 ### Requirement: `platform/FR-228` — every variable a package reads has an owning row
 
-Every environment variable a framework package reads SHALL be declared by an extension's `config_keys`. The framework SHALL declare the endpoint's bind address, the sandbox database password and maintenance database, and the sandbox credential key. A product SHALL read none of them by hand.
+Every `LAGRANGE_*` environment variable that the kernel or a package contributing `lagrange_extensions` reads through `System.get_env/fetch_env` or `Lagrange.Env.get/fetch`, in `lib` outside `lib/mix/` and outside a `quote`, SHALL be declared by an extension's `config_keys` row, except the suite and tooling switches the guard names: `LAGRANGE_PATH`, `LAGRANGE_DB_HOST`, `LAGRANGE_DB_PORT`, `LAGRANGE_INTEGRATION_CLI` and `LAGRANGE_TEST_DB_*`. The framework SHALL declare the endpoint's bind address, the sandbox database password and maintenance database, and the sandbox credential key. A product SHALL read none of them by hand.
 
 #### Scenario: the bind address from the framework {#platform/FR-228/S1}
 - **GIVEN** a product with no runtime config for its endpoint's address and `LAGRANGE_HTTP_BIND=127.0.0.1`

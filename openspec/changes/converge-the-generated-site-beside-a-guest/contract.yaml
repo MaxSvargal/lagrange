@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-285/S1
+    test: test/site_cohost_molecule_test.exs
+    app: lagrange_host

@@ -7,7 +7,7 @@ defmodule Gatehouse.ReadonlyTest do
 
   alias Gatehouse.{Readonly, Steps}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "verification/FR-1003/S1"
   test "an agent's diff that changes .gatehouse.exs blocks and names the path and glob",

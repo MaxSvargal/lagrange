@@ -8,7 +8,7 @@ defmodule Gatehouse.Tests.DurationsTest do
 
   alias Gatehouse.Tests.{Affected, Recorder, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Gatehouse.Tests.Store/duration-per-file-and-tier"
   test "a duration is the median of the last five per file and tier", %{tmp_dir: dir} do
@@ -64,7 +64,7 @@ defmodule Gatehouse.Tests.DurationsTest do
     end
 
     GenServer.cast(recorder, {:suite_finished, %{}})
-    :sys.get_state(recorder)
+    GenServer.stop(recorder)
 
     assert %{"apps/axonn/test/global_test.exs" => global_ms} =
              Store.durations(store, :machine_global)
@@ -107,7 +107,7 @@ defmodule Gatehouse.Tests.DurationsTest do
     end
 
     GenServer.cast(recorder, {:suite_finished, %{}})
-    :sys.get_state(recorder)
+    GenServer.stop(recorder)
 
     assert Store.skipped?(store, "excluded-key")
     refute Store.passed?(store, "excluded-key")

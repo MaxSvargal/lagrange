@@ -25,7 +25,7 @@ defmodule Gatehouse.Tests.AffectedTest do
     assert %{store: store, keys: keys} = selection.run |> File.read!() |> :erlang.binary_to_term()
     assert store == ctx.store
     assert map_size(keys) == 2
-    assert Path.basename(Path.dirname(selection.run)) =~ ~r/^shop-test-run-\d+$/
+    assert Path.basename(Path.dirname(selection.run)) =~ ~r/^shop-test-run-\d+-\d+$/
   end
 
   test "--dry-run lists the selection and runs nothing", ctx do

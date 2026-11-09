@@ -36,6 +36,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 ### Long forms, in `docs/agents/`
 
 - Where code lives: `codemap.md`. Read it before searching.
+- Host roles, the generated playbook, converging a host, Molecule: `packages/lagrange_host/usage-rules/hosts.md`.
 - Ash or Phoenix work: load the `ash-framework` or `phoenix-framework` skill first. Stack, specs, naming and Elixir rules: `conventions.md`.
 - Tests: `testing.md`. While iterating, run only the package you are editing: `cd packages/<p> && MIX_DEPS_PATH="$PWD/../../deps" mix test`.
 - Baseline against `main`; out-of-scope failures: `baseline-and-collisions.md`.

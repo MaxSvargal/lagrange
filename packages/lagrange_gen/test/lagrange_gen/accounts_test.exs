@@ -204,4 +204,108 @@ defmodule LagrangeGen.AccountsTest do
       assert {:ok, _ast} = Code.string_to_quoted(source), path
     end
   end
+
+  describe "platform/FR-237" do
+    defp followed(scope, extra \\ %{}) do
+      Plan.new(
+        Map.merge(
+          %{
+            "items" => ["accounts", "organizations"],
+            "entities" => [
+              %{"name" => "Deal", "scope" => scope, "fields" => @fields}
+              |> Map.merge(if(scope == "visitor", do: %{"follows" => "account"}, else: %{}))
+            ],
+            "operations" => [
+              %{"slug" => "create_deal", "entity" => "Deal", "kind" => "create"},
+              %{"slug" => "delete_deal", "entity" => "Deal", "kind" => "delete"}
+            ]
+          },
+          extra
+        )
+      )
+    end
+
+    @tag scenario: "platform/FR-237/S1"
+    test "platform/FR-237/S1 an entity rescoped to its organization leaves the claim" do
+      before = Accounts.wire(@base, "tasks", followed("visitor"))
+      assert before["lib/tasks/accounts/claim.ex"] =~ "Tasks.Content.Deal"
+
+      after_ = Accounts.wire(before, "tasks", followed("organization"))
+      refute after_["lib/tasks/accounts/claim.ex"] =~ "Deal"
+      assert Accounts.stale(after_, "tasks", followed("organization")) == []
+    end
+
+    @tag scenario: "platform/FR-237/S2"
+    test "platform/FR-237/S2 a new role reaches the matrix" do
+      before = Accounts.wire(@base, "tasks", followed("organization"))
+      refute before["lib/tasks/accounts/roles.ex"] =~ "viewer"
+
+      plan = followed("organization", %{"roles" => %{"viewer" => ["create_deal"]}})
+      roles = Accounts.wire(before, "tasks", plan)["lib/tasks/accounts/roles.ex"]
+
+      assert roles =~ ~s("viewer" => [:create_deal])
+      assert roles =~ ~s("owner" => :all)
+
+      assert Accounts.wire(Accounts.wire(before, "tasks", plan), "tasks", plan)[
+               "lib/tasks/accounts/roles.ex"
+             ] == roles
+    end
+
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 an edited claim is kept and named" do
+      before = Accounts.wire(@base, "tasks", followed("visitor"))
+
+      edited =
+        String.replace(
+          before["lib/tasks/accounts/claim.ex"],
+          "  def claim(_visitor_id, _user), do: :ok",
+          "  # Ours.\n  def claim(_visitor_id, _user), do: :ok"
+        )
+
+      files = Map.put(before, "lib/tasks/accounts/claim.ex", edited)
+      plan = followed("organization")
+
+      assert Accounts.wire(files, "tasks", plan)["lib/tasks/accounts/claim.ex"] == edited
+
+      assert Accounts.stale(files, "tasks", plan) == [
+               {"lib/tasks/accounts/claim.ex",
+                "the plan's entities that follow the account: none"}
+             ]
+    end
+
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a claim that does not parse is kept and named" do
+      before = Accounts.wire(@base, "tasks", followed("visitor"))
+      broken = before["lib/tasks/accounts/claim.ex"] <> "\n  def half(\n"
+      files = Map.put(before, "lib/tasks/accounts/claim.ex", broken)
+      plan = followed("organization")
+
+      assert Accounts.wire(files, "tasks", plan)["lib/tasks/accounts/claim.ex"] == broken
+      assert [{"lib/tasks/accounts/claim.ex", _wanted}] = Accounts.stale(files, "tasks", plan)
+    end
+
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a claim moved elsewhere is not written again at its old path" do
+      before = Accounts.wire(@base, "tasks", followed("visitor"))
+      {claim, files} = Map.pop(before, "lib/tasks/accounts/claim.ex")
+      files = Map.put(files, "lib/tasks/accounts/claims/claim.ex", claim)
+
+      refute Map.has_key?(
+               Accounts.wire(files, "tasks", followed("organization")),
+               "lib/tasks/accounts/claim.ex"
+             )
+    end
+
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a generated claim reformatted is still recognised" do
+      before = Accounts.wire(@base, "tasks", followed("visitor"))
+      claim = before["lib/tasks/accounts/claim.ex"]
+      reflowed = String.replace(claim, "\n\n", "\n\n\n", global: false)
+      files = Map.put(before, "lib/tasks/accounts/claim.ex", reflowed)
+
+      refute Accounts.wire(files, "tasks", followed("organization"))[
+               "lib/tasks/accounts/claim.ex"
+             ] =~ "Deal"
+    end
+  end
 end

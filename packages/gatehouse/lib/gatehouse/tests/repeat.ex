@@ -14,18 +14,23 @@ defmodule Gatehouse.Tests.Repeat do
   alias Gatehouse.Tests.{Affected, Closure, Flake, Lanes, Store, SuiteChecks}
 
   @batch 100
+  @deadline 30 * 60_000
 
   @doc """
-  Repeats the suite of each of `dirs` (relative to `root`) that a changed
-  path since `base` falls under, every one when the diff cannot be read;
-  raises naming each test whose outcome follows the seed. Every compile and
-  seed holds a slot of the lanes' budget (`testing/FR-903`).
+  Repeats the suite of each of `dirs` (relative to `root`) that the work
+  changed since HEAD left the base (`:base`, else `Gatehouse.Base.ref/1`),
+  every one when the diff cannot be read; raises naming each test whose
+  outcome follows the seed. Every compile and seed holds a slot of the
+  lanes' budget (`testing/FR-903`). `:deadline` (#{div(@deadline, 60_000)}
+  minutes by default) bounds each wait for a slot and each seed's run; past
+  it the step fails, naming the package.
   """
   def packages(root, dirs, runs, opts \\ []) do
     table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
+    deadline = Keyword.get(opts, :deadline, @deadline)
 
     changed =
-      case Gatehouse.ChangedFiles.list(Keyword.get(opts, :base, "origin/main")) do
+      case changed_paths(root, opts) do
         {:ok, paths} -> changed_dirs(dirs, paths)
         {:error, _} -> dirs
       end
@@ -36,21 +41,26 @@ defmodule Gatehouse.Tests.Repeat do
         fn dir ->
           {:ok, empty} = Agent.start_link(fn -> [] end)
 
-          results =
-            SuiteChecks.seeded_runs(Path.join(root, dir), runs,
-              side_by_side: true,
-              progress: &note_empty(empty, &1),
-              ports: Keyword.get(opts, :ports, []),
-              env: Keyword.get(opts, :env, []),
-              max_cases: Lanes.max_cases(table),
-              slot: &Lanes.with_slot(table, &2, &1),
-              mix: Keyword.get(opts, :mix, "mix")
-            )
+          try do
+            results =
+              SuiteChecks.seeded_runs(Path.join(root, dir), runs,
+                side_by_side: true,
+                progress: &note_empty(empty, &1),
+                ports: Keyword.get(opts, :ports, []),
+                env: Keyword.get(opts, :env, []),
+                max_cases: Lanes.max_cases(table),
+                slot: &Lanes.with_slot(table, &2, &1, deadline),
+                deadline: deadline,
+                mix: Keyword.get(opts, :mix, "mix")
+              )
 
-          record_seeded(Path.join(root, dir), results, SuiteChecks.differing(results))
-          reports = package_reports(dir, runs, results, Agent.get(empty, &Enum.reverse/1))
-          Agent.stop(empty)
-          reports
+            record_seeded(Path.join(root, dir), results, SuiteChecks.differing(results))
+            package_reports(dir, runs, results, Agent.get(empty, &Enum.reverse/1))
+          rescue
+            error in Mix.Error -> ["  #{dir}: #{error.message}"]
+          after
+            Agent.stop(empty)
+          end
         end,
         timeout: :infinity,
         max_concurrency: max(length(changed), 1)
@@ -59,7 +69,15 @@ defmodule Gatehouse.Tests.Repeat do
 
     if reports == [],
       do: Mix.shell().info("package_repeat: #{length(changed)} changed packages steady"),
-      else: Mix.raise("tests whose outcome follows the seed:\n" <> Enum.join(reports, "\n"))
+      else: Mix.raise("package_repeat failed:\n" <> Enum.join(reports, "\n"))
+  end
+
+  # The paths the work at `root` changed since HEAD left the base.
+  defp changed_paths(root, opts) do
+    base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
+
+    with {:ok, changes} <- Gatehouse.Base.changes(root, base),
+         do: {:ok, Enum.map(changes, &elem(&1, 1))}
   end
 
   @doc "The members of `dirs` that some path in `paths` falls under."
@@ -104,19 +122,20 @@ defmodule Gatehouse.Tests.Repeat do
 
   @doc """
   Repeats the product test files `selection/4` picks from the diff since
-  `origin/main`, batch by batch; a file steady under every seed is recorded
+  HEAD left the base (`Gatehouse.Base.ref/1`), batch by batch; a file steady under every seed is recorded
   steady under its test-tree key and passing under its full key, so a lib
   edit reruns it once in `test.affected` and a test edit repeats it here.
   Files that share the machine are left to `test.affected`.
 
   Options besides the shared ones: `:apps`, `:ignore` (as in `selection/4`),
-  `:batch` (files per run, default #{@batch}) and `:prepare`, called as
-  `prepare.(app, dir, files)` before an app's batches and returning extra env.
+  `:batch` (files per run, default #{@batch}), `:base` and `:deadline` (as
+  in `packages/4`), and `:prepare`, called as `prepare.(app, dir, files)`
+  before an app's batches and returning extra env.
   """
   def product(root, runs, opts) do
-    case Gatehouse.ChangedFiles.list("origin/main") do
+    case changed_paths(root, opts) do
       {:ok, paths} -> product_on(root, runs, paths, opts)
-      error -> Mix.raise("product_repeat: no diff against origin/main: #{inspect(error)}")
+      {:error, reason} -> Mix.raise("product_repeat: no diff against the base: #{reason}")
     end
   end
 
@@ -169,7 +188,17 @@ defmodule Gatehouse.Tests.Repeat do
     prepare = Keyword.get(opts, :prepare, fn _app, _dir, _files -> [] end)
     env = Keyword.get(opts, :env, []) ++ prepare.(app, dir, files)
     table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
-    SuiteChecks.compile!(dir, [{"MIX_ENV", "test"} | env], &Lanes.with_slot(table, &2, &1))
+    deadline = Keyword.get(opts, :deadline, @deadline)
+
+    try do
+      SuiteChecks.compile!(
+        dir,
+        [{"MIX_ENV", "test"} | env],
+        &Lanes.with_slot(table, &2, &1, deadline)
+      )
+    rescue
+      error in Mix.Error -> Mix.raise("product_repeat: #{app}: #{error.message}")
+    end
 
     batches
     |> Enum.with_index(1)
@@ -184,7 +213,8 @@ defmodule Gatehouse.Tests.Repeat do
                 settle_env: Keyword.get(opts, :env, []),
                 ports: Keyword.get(opts, :ports, []),
                 max_cases: Lanes.max_cases(table),
-                slot: &Lanes.with_slot(table, &2, &1),
+                slot: &Lanes.with_slot(table, &2, &1, deadline),
+                deadline: deadline,
                 first_partition: lane * runs + 1
               ),
             do: report
@@ -204,6 +234,7 @@ defmodule Gatehouse.Tests.Repeat do
         side_by_side: true,
         compile: false,
         slot: opts[:slot],
+        deadline: opts[:deadline],
         ports: opts[:ports],
         env: opts[:env],
         max_cases: opts[:max_cases],

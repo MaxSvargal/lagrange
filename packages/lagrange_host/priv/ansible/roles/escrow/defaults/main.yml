@@ -1,4 +1,3 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_escrow_secrets_dir: "{{ lagrange_secrets_dir | default('/etc/' ~ lagrange_product ~ '/secrets') }}"
 lagrange_escrow_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 lagrange_escrow_file: ops/secrets/platform.sops.yaml

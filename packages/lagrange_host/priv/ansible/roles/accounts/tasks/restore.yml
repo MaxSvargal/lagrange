@@ -30,8 +30,8 @@
   ansible.builtin.copy:
     content: "{{ lagrange_escrow.secrets[item] }}"
     dest: "{{ lagrange_secrets_dir }}/{{ item }}"
-    owner: "{{ (lagrange_generated_secrets | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
-    group: "{{ (lagrange_generated_secrets | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
+    owner: "{{ (lagrange_secret_rows | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
+    group: "{{ (lagrange_secret_rows | selectattr('name', 'equalto', item) | map(attribute='owner') | first) | default('root') }}"
     mode: "0600"
   loop: "{{ lagrange_escrow_names | reject('match', '^ENV[.]') | list }}"
   no_log: true
@@ -49,7 +49,7 @@
 - name: Secrets the escrow lacks are generated, with new database role passwords
   ansible.builtin.debug:
     msg: "{{ item.name }} is not in the escrow; generating it and setting the role passwords for this run"
-  loop: "{{ lagrange_generated_secrets }}"
+  loop: "{{ lagrange_secret_rows }}"
   loop_control:
     label: "{{ item.name }}"
   when: item.name not in lagrange_escrow_names

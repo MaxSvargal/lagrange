@@ -5,7 +5,7 @@ defmodule Gatehouse.HeavyRunTest do
   # protects: testing/FR-935, heavy runs on the machine take turns, a light run waits on none;
   # coding-loop/FR-169, each wait for the lock is recorded with its length
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @prelude """
@@ -49,6 +49,11 @@ defmodule Gatehouse.HeavyRunTest do
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
+  # A child prints `booted` once its VM is up and `Gatehouse.HeavyRun` is
+  # loaded, and `beam/3` returns only then, so the waits that follow time
+  # the heavy-run lock and not a VM boot under load.
+  @booted ~s|Code.ensure_loaded!(Gatehouse.HeavyRun)\nIO.puts("booted")\n|
+
   defp beam(context, script, env \\ []) do
     port =
       Port.open({:spawn_executable, System.find_executable("elixir")}, [
@@ -56,14 +61,28 @@ defmodule Gatehouse.HeavyRunTest do
         :exit_status,
         :stderr_to_stdout,
         {:line, 4096},
-        {:args, code_path() ++ ["-e", @prelude <> script]},
+        {:args, code_path() ++ ["-e", @prelude <> @booted <> script]},
         {:cd, context.dir},
         {:env, charlists(context.env ++ env)}
       ])
 
     {:os_pid, pid} = Port.info(port, :os_pid)
     on_exit(fn -> System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true) end)
+    booted(port, [])
     %{port: port, pid: pid}
+  end
+
+  defp booted(port, lines) do
+    receive do
+      {^port, {:data, {:eol, "booted"}}} ->
+        :ok
+
+      {^port, {:data, {:eol, line}}} ->
+        booted(port, [line | lines])
+
+      {^port, {:exit_status, status}} ->
+        flunk("exited #{status} before booting:\n#{Enum.join(Enum.reverse(lines), "\n")}")
+    end
   end
 
   defp charlists(env) do

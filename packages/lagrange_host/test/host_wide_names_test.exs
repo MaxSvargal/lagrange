@@ -4,14 +4,14 @@ defmodule LagrangeHost.HostWideNamesTest do
   use ExUnit.Case, async: true
 
   @moduletag :integration_docker
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(90)
 
   describe "deployment/FR-093/S3" do
     @describetag scenario: "deployment/FR-093/S3"
 
     @tag subject: ["deployment/FR-093/S3", "deployment/FR-202/S15"]
-    test "the old units go, the old script names link, and a second converge changes nothing",
+    test "the owner keeps the host-wide names, the guest gets its own, and a second converge changes nothing",
          %{tmp_dir: root} do
       File.mkdir_p!(Path.join(root, "ops/ansible"))
       File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "axonn"}))

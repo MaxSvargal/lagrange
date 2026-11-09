@@ -1,3 +1,2 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_browser_dir: "/opt/{{ lagrange_product }}/browser"
 lagrange_browser_package: "{{ role_path }}/../../../template-recorder/package.json"

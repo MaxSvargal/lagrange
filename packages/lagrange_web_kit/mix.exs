@@ -36,7 +36,11 @@ defmodule LagrangeWebKit.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger]]
+  def application,
+    do: [
+      extra_applications: [:logger],
+      env: [lagrange_extensions: [default: [LagrangeWeb.Extension]]]
+    ]
 
   defp elixirc_paths(:test), do: ["lib", "test/support", "dev/mix_tasks"]
   defp elixirc_paths(:dev), do: ["lib", "dev/mix_tasks"]
@@ -74,6 +78,8 @@ defmodule LagrangeWebKit.MixProject do
       {:phoenix_live_view, "~> 1.2"},
       {:live_optimistic, path: "../live_optimistic", env: Mix.env()},
       {:ash, "~> 3.0"},
+      {:ash_json_api, "~> 1.4"},
+      {:open_api_spex, "~> 3.16"},
       {:ash_authentication, "~> 4.0"},
       {:ash_authentication_phoenix, "~> 2.0"},
       # A pre-1.0 package pins `~> <major>.<minor>`, at the admin kit's pins.

@@ -28,7 +28,7 @@ defmodule Lagrange.Hosting.DeclarationTest do
   end
 
   describe "reconcile_workspace/3" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "deployment/FR-121/S7"
     test "reads the file under its old name, and the new name first", %{tmp_dir: workspace} do
       project = %{id: "project"}
@@ -43,7 +43,7 @@ defmodule Lagrange.Hosting.DeclarationTest do
                Declaration.reconcile_workspace(project, workspace)
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "deployment/FR-121/S7"
     test "an entry only the old file declares survives the new file", %{tmp_dir: workspace} do
       File.write!(

@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
 
   @today ~D[2026-10-20]
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, name, body) do
     path = Path.join([dir, "test", name])
@@ -229,7 +229,7 @@ defmodule Gatehouse.Tests.QuarantineTest do
       )
 
       GenServer.cast(recorder, {:suite_finished, %{}})
-      :sys.get_state(recorder)
+      GenServer.stop(recorder)
 
       assert Map.has_key?(
                Store.durations(store, :plain),

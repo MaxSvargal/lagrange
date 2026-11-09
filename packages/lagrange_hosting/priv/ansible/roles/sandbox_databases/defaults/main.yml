@@ -1,4 +1,3 @@
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_provisioner_role: lagrange_provisioner
 lagrange_provisioner_secret: ""
 lagrange_pgb_lookup_role: lagrange_pgbouncer_lookup
@@ -13,3 +12,7 @@ lagrange_pgb_tmpfiles: /etc/tmpfiles.d/{{ lagrange_product }}-db.conf
 
 lagrange_sandbox_ceiling: 64
 lagrange_pgb_sandbox_pool_size: 2
+lagrange_tenant_reserved_connections: 10
+lagrange_pgb_max_db_connections: "{{ lagrange_tenant_max_connections | int - lagrange_tenant_reserved_connections | int }}"
+lagrange_pgb_default_pool_size: 20
+lagrange_pgb_max_client_conn: 400

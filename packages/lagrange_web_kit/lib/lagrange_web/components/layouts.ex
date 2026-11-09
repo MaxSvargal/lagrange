@@ -8,6 +8,15 @@ defmodule LagrangeWeb.Layouts do
   # Embeds layouts/*, including the root.html.heex HTML skeleton.
   embed_templates "layouts/*"
 
+  @theme_script ~S|try { const t = localStorage.getItem("phx:theme"); if (t) document.documentElement.setAttribute("data-theme", t) } catch (_) {}|
+  @theme_hash LagrangeWebKit.CSP.hash(@theme_script)
+
+  defp theme_script, do: Phoenix.HTML.raw(@theme_script)
+
+  @doc "The `script-src` hash of the root layout's theme script."
+  @spec theme_hash() :: String.t()
+  def theme_hash, do: @theme_hash
+
   defp root_extras(assigns) do
     case Lagrange.Platform.Config.root_extras() do
       {module, function} -> apply(module, function, [assigns])

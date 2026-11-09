@@ -41,6 +41,7 @@ defmodule LagrangeApp.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
       {:ash, "~> 3.0"},
+      {:picosat_elixir, "~> 0.2", only: :test},
       {:lazy_html, "~> 0.1", optional: true},
       {:phoenix, "~> 1.8", optional: true},
       {:lagrange_test_kit, path: "../lagrange_test_kit", optional: true},

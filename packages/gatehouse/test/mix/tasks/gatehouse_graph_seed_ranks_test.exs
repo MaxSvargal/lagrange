@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Gatehouse.GraphSeedRanksTest do
   use ExUnit.Case, async: false
   # Sync: node_global -- the task finds `.gatehouse.exs` from the working directory.
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Edges do
     @moduledoc false

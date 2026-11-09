@@ -3,7 +3,7 @@ defmodule LagrangeHost.HostProductsTest do
   # Sync: cwd -- host.converge reads the product from the working directory
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @lock Path.join(LagrangeHost.priv(), "bin/deploy-lock.sh")
 

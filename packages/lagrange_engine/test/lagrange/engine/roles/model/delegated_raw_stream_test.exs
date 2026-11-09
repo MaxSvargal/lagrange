@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStreamTest do
   costs the run.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   # guards: agents-transcript requirement: the raw stream is kept by decision, bounded and swept
 
   import ExUnit.CaptureLog

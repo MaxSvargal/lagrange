@@ -5,7 +5,7 @@ defmodule Gatehouse.ReportedOverflowTest do
   alias Gatehouse.{GitFixture, Touched}
   alias Gatehouse.Tests.SuiteChecks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp tree!(dir) do
     GitFixture.repo!(dir, %{

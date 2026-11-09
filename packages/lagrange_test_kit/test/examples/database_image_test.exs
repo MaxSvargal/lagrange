@@ -3,7 +3,7 @@ defmodule KitTest.Examples.DatabaseImageTest do
 
   alias LagrangeTestKit.Database
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "deep/er"))

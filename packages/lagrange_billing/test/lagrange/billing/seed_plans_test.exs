@@ -93,7 +93,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Billing/changed-allowance-updates-plan-place"
   test "a changed allowance updates the plan in place", %{tmp_dir: dir} do
     path = Path.join(dir, "plans.yaml")
@@ -115,7 +115,7 @@ defmodule Lagrange.Billing.SeedPlansTest do
     assert [%{key: "solo", included_tokens: 20}] = plans()
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Billing/file-without-plans-list-seeds"
   test "a file without a plans list seeds nothing", %{tmp_dir: dir} do
     path = Path.join(dir, "plans.yaml")

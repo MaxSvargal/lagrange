@@ -13,7 +13,7 @@ defmodule Lagrange.Engine.PromptDataClassTest do
   @counterparty %{"name" => "Roga i Kopyta", "phone" => "+7 900 000-00-00"}
 
   describe "model-access/FR-064/S3: an undeclared class does not render" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "model-access/FR-064/S3"
     test "a call that sends nothing fails on a counterparty's phone, naming it and :personal",
          %{tmp_dir: tmp} do
@@ -24,7 +24,7 @@ defmodule Lagrange.Engine.PromptDataClassTest do
       assert Exception.message(error) =~ ":personal"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "model-access/FR-064/S3/loop"
     test "a loop over counterparties carries the class to its variable", %{tmp_dir: tmp} do
       role = role!(tmp, "{% for c in counterparty %}{{ c.phone }}{% endfor %}\n", [])
@@ -33,7 +33,7 @@ defmodule Lagrange.Engine.PromptDataClassTest do
       assert Exception.message(error) =~ "`c.phone`"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "model-access/FR-064/S3/attribute-source"
     test "a variable sourced from one attribute takes its class", %{tmp_dir: tmp} do
       role = role!(tmp, "Call {{ phone }}\n", [], phone: {Counterparty, :phone})
@@ -44,14 +44,14 @@ defmodule Lagrange.Engine.PromptDataClassTest do
   end
 
   describe "model-access/FR-064: a declared class, or no class, renders" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "model-access/FR-064/declared-class-renders"
     test "a call that sends :personal renders the phone", %{tmp_dir: tmp} do
       role = role!(tmp, "Call {{ counterparty.phone }}\n", plan: [:personal])
       assert role.sent(counterparty: @counterparty) == "Call +7 900 000-00-00\n"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "model-access/FR-064/unclassified-renders"
     test "an unclassified attribute renders for a call that sends nothing", %{tmp_dir: tmp} do
       role = role!(tmp, "Hello {{ counterparty.name }}\n", [])

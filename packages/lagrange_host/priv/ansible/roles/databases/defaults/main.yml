@@ -3,10 +3,15 @@ lagrange_pgdg_keyring: /etc/apt/keyrings/pgdg-archive-keyring.gpg
 lagrange_pgdg_list: /etc/apt/sources.list.d/pgdg.list
 lagrange_apt_sources_dir: /etc/apt/sources.list.d
 
-lagrange_db_socket: /var/run/postgresql
 lagrange_db_extra_clusters: []
 lagrange_db_clusters: "{{ [{'name': 'platform', 'port': 5432, 'role': 'platform', 'shared_mb': lagrange_platform_shared_mb, 'cache_mb': lagrange_platform_cache_mb, 'work_mb': lagrange_platform_work_mb, 'max_conn': lagrange_platform_max_connections}] + lagrange_db_extra_clusters }}"
 lagrange_tenant_pool_port: ""
 lagrange_db_absent_roles: []
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 lagrange_pg_etc: /etc/postgresql
+lagrange_platform_shared_mb: "{{ (lagrange_total_mb | int) // 8 }}"
+lagrange_tenant_shared_mb: "{{ (lagrange_total_mb | int) // 16 }}"
+lagrange_platform_cache_mb: "{{ (lagrange_total_mb | int) // 4 }}"
+lagrange_tenant_cache_mb: "{{ (lagrange_total_mb | int) // 8 }}"
+lagrange_platform_max_connections: 100
+lagrange_platform_work_mb: 16
+lagrange_tenant_work_mb: 8

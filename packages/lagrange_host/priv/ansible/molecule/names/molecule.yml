@@ -23,7 +23,6 @@ provisioner:
             ansible_user: "{{ lookup('env', 'LIMA_SSH_USER') }}"
             ansible_ssh_private_key_file: "{{ lookup('env', 'LIMA_SSH_KEY') }}"
   playbooks:
-    prepare: prepare.yml
     converge: converge.yml
     verify: verify.yml
 verifier:
@@ -31,7 +30,6 @@ verifier:
 scenario:
   test_sequence:
     - destroy
-    - prepare
     - converge
     - idempotence
     - verify

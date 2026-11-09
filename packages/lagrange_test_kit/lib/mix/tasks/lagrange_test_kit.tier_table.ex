@@ -38,7 +38,7 @@ defmodule Mix.Tasks.LagrangeTestKit.TierTable do
 
         #{Enum.join(drift, "\n")}
 
-        A tier is declared once, in LagrangeTestKit.Tiers or ops/tiers.exs.
+        A tier is declared once, in LagrangeTestKit.Tiers or the tier file `tests: [tiers:]` names.
         `mix lagrange_test_kit.tier_table --write` writes the rows from it.
         """)
     end

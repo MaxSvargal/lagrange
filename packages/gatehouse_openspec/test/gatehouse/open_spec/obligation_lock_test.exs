@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
 
   alias Gatehouse.OpenSpec.ObligationLock
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @spec_path "openspec/specs/billing/spec.md"
   @lock "openspec/specs/obligations.lock"
 

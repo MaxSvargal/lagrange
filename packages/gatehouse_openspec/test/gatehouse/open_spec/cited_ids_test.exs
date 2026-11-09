@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
 
   alias Gatehouse.OpenSpec.{CitedIds, IdNext}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @ceiling "ops/cited.tsv"
   @agents "agents"
   @deployment "deployment"

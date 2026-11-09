@@ -150,7 +150,7 @@ defmodule LagrangeApp.Probe do
     findings =
       (Enum.flat_map(driven, &elem(&1, 1)) ++
          reads(probe, operations) ++ roles(probe, operations))
-      |> Enum.reject(&(&1["check"] == "not_covered"))
+      |> Enum.reject(&(&1["check"] in ["not_covered", "not_probed"]))
       |> Enum.map(&ruled/1)
 
     {Enum.flat_map(driven, &elem(&1, 0)), findings}
@@ -602,6 +602,7 @@ defmodule LagrangeApp.Probe do
         controls = Form.controls(node)
         seeded = seeded(resource, inputs)
         element = submit_name(node, selector)
+        {foreign, readable} = foreign_ids(probe, resource, controls)
 
         form = %{
           page: page,
@@ -616,13 +617,14 @@ defmodule LagrangeApp.Probe do
             required?: &required_field?(resource, &1),
             limit: &limit(resource, &1),
             typed?: &typed?(resource, &1),
-            foreign: foreign_ids(probe, resource, controls)
+            foreign: foreign
           )
           |> Enum.reject(&(operation.kind == :delete and &1.variant == "twice"))
 
         {Enum.map(variants, & &1.variant),
          unsent(op, form, resource) ++
            not_covered(op, page, controls) ++
+           not_probed(op, page, readable) ++
            Enum.flat_map(variants, &submission(probe, op, resource, form, &1)) ++
            others(probe, op, resource, form)}
     end
@@ -761,6 +763,19 @@ defmodule LagrangeApp.Probe do
         "control" => name,
         "tried" => %{"element" => ~s([name="#{name}"]), "event" => "visit"},
         "said" => "the #{name} input of the #{op["slug"]} form on #{page} has no label"
+      }
+    end
+  end
+
+  defp not_probed(op, page, relations) do
+    for relation <- relations do
+      %{
+        "check" => "not_probed",
+        "operation" => op["slug"],
+        "page" => page,
+        "relation" => relation,
+        "tried" => %{"element" => ~s([name="#{relation}"]), "event" => "visit"},
+        "said" => "relation not probed: every other owner's row is readable"
       }
     end
   end
@@ -1309,17 +1324,46 @@ defmodule LagrangeApp.Probe do
   defp foreign_ids(probe, resource, controls) do
     for %{source_attribute: source, destination: destination} <-
           Ash.Resource.Info.relationships(resource),
-        Enum.any?(
-          controls,
-          &(&1.field in [to_string(source), String.trim_trailing(to_string(source), "_id")])
-        ),
-        {:ok, row, _opts} <- [foreign_row(probe, destination)],
-        name <- [to_string(source), String.trim_trailing(to_string(source), "_id")],
-        into: %{},
-        do: {name, to_string(row.id)}
+        names = [to_string(source), String.trim_trailing(to_string(source), "_id")],
+        Enum.any?(controls, &(&1.field in names)),
+        reduce: {%{}, []} do
+      {ids, readable} ->
+        case unreadable_row(probe, destination) do
+          {:ok, row} -> {Map.merge(ids, Map.new(names, &{&1, to_string(row.id)})), readable}
+          :readable -> {ids, readable ++ [to_string(source)]}
+          :no_row -> {ids, readable}
+        end
+    end
   rescue
-    _unreachable -> %{}
+    _unreachable -> {%{}, []}
   end
+
+  defp unreadable_row(probe, resource) do
+    Enum.reduce_while(1..3, :no_row, fn _try, _found ->
+      case foreign_row(probe, resource) do
+        {:ok, row, _opts} ->
+          if readable?(probe, resource, row),
+            do: {:cont, :readable},
+            else: {:halt, {:ok, row}}
+
+        _none ->
+          {:halt, :no_row}
+      end
+    end)
+  end
+
+  defp readable?(%{accounts: %{owner: owner}}, resource, row) do
+    Ash.Policy.Authorizer in Ash.Resource.Info.authorizers(resource) and
+      Ash.can?(
+        {resource, Ash.Resource.Info.primary_action!(resource, :read).name},
+        owner.user,
+        Keyword.take(opts(resource), [:tenant]) ++ [data: row]
+      )
+  rescue
+    _undecided -> false
+  end
+
+  defp readable?(_probe, _resource, _row), do: false
 
   defp seeded(resource, inputs) do
     row =
@@ -1402,43 +1446,49 @@ defmodule LagrangeApp.Probe do
     end
   end
 
+  @owners [:visitor_id, :user_id, :organization_id, :sample_of]
+
   defp foreign_row(%{accounts: %{other: other}}, resource) do
     case {scope(resource), Ash.read_first(resource, opts(resource))} do
       {:organization, {:ok, %{} = row}} when is_binary(other.organization_id) ->
         tenant = [tenant: other.organization_id]
-        row = Ash.Seed.seed!(resource, copied(resource, row, [:organization_id]), tenant)
+        row = Ash.Seed.seed!(resource, others(resource, row, other), tenant)
         {:ok, row, [authorize?: false] ++ tenant}
 
       {:account, {:ok, %{} = row}} ->
-        attributes = Map.put(copied(resource, row, [:user_id]), :user_id, other.user.id)
-        {:ok, Ash.Seed.seed!(resource, attributes), [authorize?: false]}
+        {:ok, Ash.Seed.seed!(resource, others(resource, row, other)), [authorize?: false]}
 
       {scope, _row} when scope in [:visitor, :public] ->
-        foreign_row(nil, resource)
+        visitor_row(resource, other)
 
       _no_row ->
         :no_row
     end
   end
 
-  defp foreign_row(_probe, resource) do
+  defp foreign_row(_probe, resource), do: visitor_row(resource, nil)
+
+  defp visitor_row(resource, other) do
     with %{} <- Ash.Resource.Info.attribute(resource, :visitor_id),
          {:ok, %{} = row} <- Ash.read_first(resource, authorize?: false) do
-      attributes =
-        for attribute <- Ash.Resource.Info.attributes(resource),
-            not attribute.primary_key?,
-            attribute.name not in [:visitor_id, :inserted_at, :updated_at],
-            into: %{},
-            do: {attribute.name, Map.get(row, attribute.name)}
-
-      other = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
-
-      {:ok, Ash.Seed.seed!(resource, Map.put(attributes, :visitor_id, other)),
-       [authorize?: false]}
+      {:ok, Ash.Seed.seed!(resource, others(resource, row, other)), [authorize?: false]}
     else
       nil -> :unscoped
       _no_row -> :no_row
     end
+  end
+
+  defp others(resource, row, other) do
+    owner = [
+      visitor_id: Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false),
+      user_id: other && other.user.id
+    ]
+
+    for {name, value} <- owner,
+        value != nil,
+        Ash.Resource.Info.attribute(resource, name),
+        into: copied(resource, row, @owners),
+        do: {name, value}
   end
 
   defp copied(resource, row, owner) do
@@ -1528,23 +1578,38 @@ defmodule LagrangeApp.Probe do
     end
   end
 
-  defp own_row(%{accounts: %{owner: owner}}, resource) do
-    with scope when scope in [:organization, :account] <- scope(resource),
-         0 <- count(resource) do
-      seed_own(owner, resource, scope)
+  defp own_row(%{accounts: %{owner: owner}} = probe, resource) do
+    case scope(resource) do
+      :visitor ->
+        own_visitor_row(probe, resource, %{user_id: owner.user.id})
+
+      scope when scope in [:organization, :account] ->
+        if count(resource) == 0, do: seed_own(owner, resource, scope)
+
+      :public ->
+        nil
     end
   rescue
     _unseedable -> nil
   end
 
   defp own_row(probe, resource) do
-    with :visitor <- scope(resource),
-         visitor when is_binary(visitor) <- probe |> conn() |> Plug.Conn.get_session(:visitor_id),
-         [] <- Ash.read!(resource, authorize?: false) |> Enum.filter(&(&1.visitor_id == visitor)) do
-      Ash.Seed.seed!(resource, Map.put(defaults(resource), :visitor_id, visitor))
-    end
+    if scope(resource) == :visitor, do: own_visitor_row(probe, resource, %{})
   rescue
     _unseedable -> nil
+  end
+
+  defp own_visitor_row(probe, resource, owner) do
+    with visitor when is_binary(visitor) <- probe |> conn() |> Plug.Conn.get_session(:visitor_id),
+         [] <- Ash.read!(resource, authorize?: false) |> Enum.filter(&(&1.visitor_id == visitor)) do
+      owned =
+        for {name, value} <- owner,
+            Ash.Resource.Info.attribute(resource, name),
+            into: %{visitor_id: visitor},
+            do: {name, value}
+
+      Ash.Seed.seed!(resource, Map.merge(defaults(resource), owned))
+    end
   end
 
   defp seed_own(owner, resource, scope) do

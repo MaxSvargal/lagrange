@@ -3,7 +3,7 @@ defmodule Ops.Gates.BulkErrorsTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../../..", __DIR__)
 

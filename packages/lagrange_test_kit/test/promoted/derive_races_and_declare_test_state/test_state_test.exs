@@ -62,7 +62,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.TestStateTagsTest do
   describe "a tagged temp dir" do
     @describetag scenario: "testing/FR-039/S2"
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a directory a tagged test wrote to no longer exists after it ends", %{tmp_dir: dir} do
       child =
         as_a_test(%{tmp_dir: dir}, fn context ->
@@ -74,7 +74,7 @@ defmodule Lagrange.Promoted.DeriveRacesAndDeclareTestState.TestStateTagsTest do
       refute File.exists?(dir)
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a case template's :tmp_dir test is watched" do
       assert %{state_watcher: watcher} = LagrangeTestKit.State.context()
       assert Process.alive?(watcher)

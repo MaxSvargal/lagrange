@@ -2,7 +2,7 @@ defmodule LagrangeHost.ReleaseBackupTest do
   @moduledoc "`deployment/FR-145`: `release.sh activate` backs up before setup and fails closed."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @release Path.expand("../priv/bin/release.sh", __DIR__)
   @old String.duplicate("b", 40)

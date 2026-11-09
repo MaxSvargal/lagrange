@@ -20,7 +20,7 @@ defmodule Gatehouse.ComplexityTest do
   end
 
   @tag subject: "testing/FR-299/S1"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "one more module past 400 lines than the ceiling allows is reported by its path", %{
     tmp_dir: dir
   } do
@@ -39,7 +39,7 @@ defmodule Gatehouse.ComplexityTest do
   end
 
   @tag subject: "testing/FR-299/S2"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "writing lowers a row above its measure, adds a missing one and never raises one", %{
     tmp_dir: dir
   } do
@@ -62,7 +62,7 @@ defmodule Gatehouse.ComplexityTest do
   end
 
   @tag subject: "Gatehouse.Complexity.measure/1/counts-each-measure"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "functions exclude heredoc lines; config, env and lone behaviours count once", %{
     tmp_dir: dir
   } do
@@ -118,7 +118,7 @@ defmodule Gatehouse.ComplexityTest do
   end
 
   @tag subject: "testing/FR-930/S2"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a lowered row keeps its owner and end date", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/small.ex", module("Small", 10))
 
@@ -135,7 +135,7 @@ defmodule Gatehouse.ComplexityTest do
   end
 
   @tag subject: "testing/FR-930/S3"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a write lowers a row to the measure plus its entry's headroom", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/big.ex", module("Big", 410))
     put(dir, "packages/p/complexity.ceiling", "modules_over_400 6\n")

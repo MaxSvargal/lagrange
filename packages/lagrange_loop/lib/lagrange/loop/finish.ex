@@ -95,12 +95,20 @@ defmodule Lagrange.Loop.Finish do
   @doc "A synthetic task that hands `findings` of `kind` to a fresh coder of `change`."
   @spec repair_task(String.t(), atom(), [map()], non_neg_integer()) :: map()
   def repair_task(change, kind, findings, n) do
+    text =
+      "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
+        Enum.map_join(findings, "\n", &("- " <> place(&1)))
+
+    recorded_repair(change, kind, "finish-#{n}", text)
+  end
+
+  @doc "The repair task `id` of `change` again, from its recorded `kind` and `text`."
+  @spec recorded_repair(String.t(), atom(), String.t(), String.t()) :: map()
+  def recorded_repair(change, kind, id, text) do
     %{
-      id: "finish-#{n}",
+      id: id,
       change: change,
-      text:
-        "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
-          Enum.map_join(findings, "\n", &("- " <> place(&1))),
+      text: text,
       estimate: nil,
       line: nil,
       paths: [],

@@ -34,6 +34,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       title = igniter.args.options[:title] || LagrangeGen.humanize(slug)
       web = LagrangeGen.web(igniter)
       dir = LagrangeGen.web_dir(igniter)
+      members? = members?(igniter, path)
 
       igniter
       |> LagrangeGen.create_once("#{dir}/controllers/page_html/#{slug}.html.heex", """
@@ -42,6 +43,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       </main>
       """)
       |> serve(base(igniter), web, dir, path, slug)
+      |> behind_sign_in(members?, path)
       |> LagrangeGen.create_module(
         Module.concat([web, Pages, LagrangeGen.camelize(slug) <> "Test"]),
         """
@@ -50,15 +52,58 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
           import PhoenixTest
 
-          test "a visitor reaches #{path}", %{conn: conn} do
-            conn
-            |> visit("#{path}")
-            |> assert_path("#{path}")
-            |> assert_has("h1", text: #{inspect(title)})
-          end
+          #{reaches(path, title, members?)}
         end
         """,
         :test
+      )
+    end
+
+    # A page the plan keeps for members (`platform/FR-240`, `FR-241`).
+    defp members?(igniter, path) do
+      files =
+        for file <- [LagrangeGen.Plan.path(), LagrangeGen.Plan.old_path()],
+            Igniter.exists?(igniter, file),
+            {:ok, source} =
+              Rewrite.source(Igniter.include_existing_file(igniter, file).rewrite, file),
+            into: %{},
+            do: {file, Rewrite.Source.get(source, :content)}
+
+      path in LagrangeGen.Plan.members_pages(LagrangeGen.Accounts.Igniter.plan(files))
+    end
+
+    defp reaches(path, _title, true) do
+      """
+      test "a signed-out visitor at #{path} is sent to sign in", %{conn: conn} do
+          conn
+          |> visit("#{path}")
+          |> assert_path("/sign-in")
+        end
+      """
+    end
+
+    defp reaches(path, title, false) do
+      """
+      test "a visitor reaches #{path}", %{conn: conn} do
+          conn
+          |> visit("#{path}")
+          |> assert_path("#{path}")
+          |> assert_has("h1", text: #{inspect(title)})
+        end
+      """
+    end
+
+    defp behind_sign_in(igniter, false, _path), do: igniter
+
+    defp behind_sign_in(igniter, true, path) do
+      app = to_string(LagrangeGen.app(igniter))
+
+      Igniter.update_file(
+        igniter,
+        LagrangeGen.web_dir(igniter) <> "/router.ex",
+        &Rewrite.Source.update(&1, :content, fn source ->
+          LagrangeGen.Accounts.Members.router(source, app, [path])
+        end)
       )
     end
 

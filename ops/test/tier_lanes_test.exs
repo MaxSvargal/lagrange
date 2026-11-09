@@ -1,7 +1,7 @@
 defmodule Ops.TierLanesTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
   @suites ["packages/lagrange_host", "packages/lagrange_browser", "ops"]
 
@@ -30,28 +30,30 @@ defmodule Ops.TierLanesTest do
   test "testing/FR-936/S2 affected lanes hold the tier back and the gate names a lane per suite" do
     assert "integration_docker" in Ops.Lanes.held_tags()
 
-    lanes = for {:integration_docker, lane} <- Ops.TierLanes.gate([]), do: lane
+    lanes = for {:integration_docker, lane} <- LagrangeTestKit.Lanes.gate([]), do: lane
     assert Enum.map(lanes, &elem(&1, 1)) == @suites
     assert Enum.all?(lanes, &(elem(&1, 2) == ["--only", "integration_docker"]))
 
     molecule = "packages/lagrange_host/test/host_wide_names_test.exs"
     plain = "packages/lagrange_host/test/host_logs_test.exs"
 
-    assert Ops.TierLanes.held(@root, [molecule, plain]) == %{molecule => :integration_docker}
+    assert LagrangeTestKit.Lanes.held(@root, [molecule, plain]) == %{
+             molecule => :integration_docker
+           }
   end
 
   test "the gateway wire tier is one hosting lane with its switch on, held from plain runs" do
     assert "gateway_wire" in Ops.Lanes.held_tags()
 
     assert [{"tier-gateway_wire-hosting", "packages/lagrange_hosting", args, env}] =
-             for({:gateway_wire, lane} <- Ops.TierLanes.gate([]), do: lane)
+             for({:gateway_wire, lane} <- LagrangeTestKit.Lanes.gate([]), do: lane)
 
     assert args == ["--only", "gateway_wire"]
     assert {"LAGRANGE_GATEWAY_WIRE", "1"} in env
 
     peer = "packages/lagrange_hosting/test/lagrange/hosting/gateway_wire_versions_test.exs"
     plain = "packages/lagrange_hosting/test/lagrange/hosting/gateway_wire_test.exs"
-    assert Ops.TierLanes.held(@root, [peer, plain]) == %{peer => :gateway_wire}
+    assert LagrangeTestKit.Lanes.held(@root, [peer, plain]) == %{peer => :gateway_wire}
   end
 
   @tag subject: "testing/FR-936/S3"
@@ -60,7 +62,7 @@ defmodule Ops.TierLanesTest do
   } do
     {output, 0} =
       with_docker_answering(dir, 1, """
-      IO.inspect(Ops.TierLanes.off([:integration_docker]), label: "off")
+      IO.inspect(LagrangeTestKit.Lanes.off([:integration_docker]), label: "off")
       names = for {name, _dir, _args, _env} <- Ops.Lanes.due_tiers(), do: name
       IO.inspect(Enum.filter(names, &(&1 =~ "integration_docker")), label: "docker lanes")
       """)
@@ -74,7 +76,7 @@ defmodule Ops.TierLanesTest do
   test "testing/FR-936/S3 a probe answering yes keeps them", %{tmp_dir: dir} do
     {output, 0} =
       with_docker_answering(dir, 0, """
-      IO.inspect(Ops.TierLanes.off([:integration_docker]), label: "off")
+      IO.inspect(LagrangeTestKit.Lanes.off([:integration_docker]), label: "off")
       """)
 
     assert output =~ "off: []"

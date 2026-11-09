@@ -2,7 +2,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
   @moduledoc "`deployment/FR-212`: a host that has converged refuses to replace a marked secret."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "accounts")
@@ -46,15 +46,24 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
 
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
+    framework =
+      case Keyword.get(opts, :framework, []) do
+        :default -> %{lagrange_product_accounts: %{serve: %{name: "nobody"}}}
+        rows -> %{lagrange_framework_secrets: rows}
+      end
+
     vars =
-      JSON.encode!(%{
+      framework
+      |> Map.merge(%{
         lagrange_product: "demo",
         lagrange_restore: Keyword.get(opts, :restore, false),
         lagrange_secrets_dir: secrets(dir),
         lagrange_restore_env_file: env_file(dir),
-        lagrange_generated_secrets: table() ++ Keyword.get(opts, :rows, []),
+        lagrange_generated_secrets:
+          Keyword.get(opts, :table, table()) ++ Keyword.get(opts, :rows, []),
         lagrange_env_renames: Keyword.get(opts, :renames, [])
       })
+      |> JSON.encode!()
 
     LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local -e) ++
@@ -180,5 +189,28 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
 
     assert status == 0, output
     assert held(dir) == Enum.sort(@marked ++ @unmarked)
+  end
+
+  @tag scenario: "deployment/FR-278/S1"
+  test "a product whose table names none of the framework secrets still gets them", %{
+    tmp_dir: dir
+  } do
+    {output, status} = converge(dir, table: [], framework: :default)
+
+    assert status == 0, output
+
+    assert held(dir) ==
+             ~w(GARAGE_RPC_SECRET OBJECTS_ACCESS_KEY_ID OBJECTS_SECRET_ACCESS_KEY PLATFORM_DB_PASSWORD RELEASE_COOKIE SECRET_KEY_BASE)
+
+    assert File.read!(Path.join(secrets(dir), "OBJECTS_ACCESS_KEY_ID")) =~ ~r/^GK[0-9a-f]{24}$/
+  end
+
+  @tag scenario: "deployment/FR-278/S2"
+  test "a product row named like a framework secret replaces the framework row", %{tmp_dir: dir} do
+    {output, status} = converge(dir, framework: :default)
+
+    assert status == 0, output
+    assert File.read!(Path.join(secrets(dir), "SECRET_KEY_BASE")) == "new"
+    assert "GARAGE_RPC_SECRET" in held(dir)
   end
 end

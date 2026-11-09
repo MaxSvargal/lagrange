@@ -8,8 +8,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     whose `precommit` runs the graph and read-only steps, the `precommit`,
     `prepush` and `fix` aliases in the `test` environment, a
     `.gitattributes` line for each bookkeeping glob, and the merge driver and
-    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Run
-    it again freely; a `.gatehouse.exs` already there stays as it is.
+    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. With
+    `gatehouse_openspec` a dependency, `.claude/settings.json` enables its
+    plugin (`testing/FR-1137`). Run it again freely; a `.gatehouse.exs`
+    already there stays as it is, and so does a plugin entry.
 
     ```bash
     #{@example}
@@ -21,6 +23,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     alias Gatehouse.Bookkeeping
     alias Gatehouse.Bookkeeping.Attributes
+
+    @settings ".claude/settings.json"
+    @plugin "gatehouse-openspec@gatehouse"
+    @marketplace %{"source" => %{"source" => "github", "repo" => "GravitinoUp/lagrange"}}
 
     @gates [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
 
@@ -54,6 +60,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       )
       |> Igniter.Project.TaskAliases.add_alias(:setup, "gatehouse.githooks", if_exists: :append)
       |> attributes()
+      |> plugin()
       |> Igniter.add_task("gatehouse.merge_driver")
       |> Igniter.add_task("gatehouse.githooks")
       |> Igniter.add_notice(
@@ -113,6 +120,33 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {config, _binding} = Code.eval_string(Rewrite.Source.get(source, :content))
       get_in(config, [:bookkeeping, :kinds]) || Bookkeeping.default_kinds()
     end
+
+    defp plugin(igniter) do
+      if Igniter.Project.Deps.has_dep?(igniter, :gatehouse_openspec),
+        do: Igniter.create_or_update_file(igniter, @settings, encode(enable(%{})), &enable_in/1),
+        else: igniter
+    end
+
+    defp enable_in(source) do
+      settings = Jason.decode!(Rewrite.Source.get(source, :content))
+
+      case enable(settings) do
+        ^settings -> source
+        enabled -> Rewrite.Source.update(source, :content, encode(enabled))
+      end
+    end
+
+    defp enable(settings) do
+      settings
+      |> Map.update("enabledPlugins", %{@plugin => true}, &Map.put_new(&1, @plugin, true))
+      |> Map.update(
+        "extraKnownMarketplaces",
+        %{"gatehouse" => @marketplace},
+        &Map.put_new(&1, "gatehouse", @marketplace)
+      )
+    end
+
+    defp encode(settings), do: Jason.encode!(settings, pretty: true) <> "\n"
 
     defp add_lines(source, lines) do
       content = Rewrite.Source.get(source, :content)

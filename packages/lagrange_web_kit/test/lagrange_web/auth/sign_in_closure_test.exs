@@ -47,6 +47,7 @@ defmodule LagrangeWeb.Auth.SignInClosureTest do
     |> Plug.Test.init_test_session(%{})
     |> AshAuthentication.Plug.Helpers.store_in_session(user)
     |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
+    |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
     |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
     |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
   end

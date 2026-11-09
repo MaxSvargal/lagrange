@@ -8,7 +8,7 @@ defmodule LagrangeGen.Accounts do
   """
   @moduledoc tier: :public
 
-  alias LagrangeGen.Accounts.{OwnerSources, Sources, TeamSources}
+  alias LagrangeGen.Accounts.{Members, OwnerSources, Sources, TeamSources}
   alias LagrangeGen.{Backend, Plan, Template}
 
   @client_address_1_1 "c1e87f428efe605334c3fdc155bb2c35fcac2c45191bd7787c6119619b666167"
@@ -23,8 +23,10 @@ defmodule LagrangeGen.Accounts do
 
       files
       |> Map.merge(new_files(files, app, plan, organizations?), fn _path, kept, _new -> kept end)
+      |> regenerate(app, plan, organizations?)
       |> upgrade(app, organizations?)
       |> Backend.wire(Enum.map(edits(app, organizations?), &spelled(&1, spell)))
+      |> Members.wire(app, plan)
       |> replace_all(app)
       |> for_who(app, plan)
       |> without_scoped_seeds(app, plan)
@@ -91,6 +93,7 @@ defmodule LagrangeGen.Accounts do
         ),
       "#{web}/who.ex" => template("accounts/who.ex", organizations?: organizations?),
       "#{web}/client_address.ex" => template("accounts/client_address.ex"),
+      "#{web}/members.ex" => template("accounts/members.ex"),
       "#{web}/controllers/auth_controller.ex" => template("accounts/auth_controller.ex"),
       "#{web}/controllers/auth_html.ex" => template("accounts/auth_html.ex")
     }
@@ -126,6 +129,117 @@ defmodule LagrangeGen.Accounts do
     |> Map.merge(teams)
     |> Map.new(fn {path, source} -> {path, spell(source, app)} end)
     |> absent(files)
+  end
+
+  # The files the plan decides and a person may edit (`platform/FR-237`):
+  # path, the names the current file lists, the source for names, the plan's
+  # names, and how a notice says them.
+  defp regenerable(app, plan, organizations?) do
+    lib = "lib/#{app}"
+
+    claim =
+      {"#{lib}/accounts/claim.ex", &claimed/1, &Sources.claim/1, followers(plan),
+       &"the plan's entities that follow the account: #{listed(&1)}"}
+
+    roles =
+      {"#{lib}/accounts/roles.ex", &matrix/1,
+       fn {roles, scoped} -> TeamSources.roles(roles, scoped) end, {roles(plan), scoped(plan)},
+       fn {roles, scoped} ->
+         "the plan's roles: #{listed(Enum.map(roles, &elem(&1, 0)))}; " <>
+           "organization-scoped operations: #{listed(scoped)}"
+       end}
+
+    if organizations?, do: [claim, roles], else: [claim]
+  end
+
+  defp listed([]), do: "none"
+  defp listed(names), do: Enum.join(names, ", ")
+
+  # Each generated file still as the generator wrote it, rewritten for the plan.
+  defp regenerate(files, app, plan, organizations?) do
+    Enum.reduce(regenerable(app, plan, organizations?), files, fn
+      {path, read, source_for, wanted, _say}, files ->
+        case generated(files[path], read, source_for, app) do
+          true -> Map.put(files, path, spell(source_for.(wanted), app))
+          false -> files
+        end
+    end)
+  end
+
+  @doc """
+  The files of `app` a person edited that the plan of `plan` would write
+  otherwise (`platform/FR-237`), as `{path, what the plan wants}`. The wiring
+  keeps them as they are.
+  """
+  @spec stale(%{Path.t() => String.t()}, String.t(), Plan.t()) :: [{Path.t(), String.t()}]
+  def stale(files, app, %Plan{} = plan) do
+    if Plan.accounts?(plan) do
+      for {path, read, source_for, wanted, say} <-
+            regenerable(app, plan, Plan.organizations?(plan)),
+          source = files[path],
+          source != nil,
+          not generated(source, read, source_for, app),
+          formatted(source) != formatted(spell(source_for.(wanted), app)),
+          do: {path, say.(wanted)}
+    else
+      []
+    end
+  end
+
+  # Whether `source` is what `source_for` renders for the names it lists.
+  defp generated(nil, _read, _source_for, _app), do: false
+
+  defp generated(source, read, source_for, app) do
+    case Code.string_to_quoted(source) do
+      {:ok, quoted} ->
+        names = read.(quoted)
+        names != :unread and formatted(source) == formatted(spell(source_for.(names), app))
+
+      {:error, _unparsed} ->
+        false
+    end
+  end
+
+  defp formatted(source) do
+    source |> Code.format_string!() |> IO.iodata_to_binary()
+  rescue
+    _unparsed -> nil
+  end
+
+  defp attribute(quoted, name) do
+    {_quoted, found} =
+      Macro.prewalk(quoted, :unread, fn
+        {:@, _, [{^name, _, [value]}]} = node, :unread -> {node, value}
+        node, found -> {node, found}
+      end)
+
+    found
+  end
+
+  defp claimed(quoted) do
+    case attribute(quoted, :resources) do
+      :unread ->
+        []
+
+      list when is_list(list) ->
+        for {:__aliases__, _, parts} <- list, do: to_string(List.last(parts))
+
+      _other ->
+        :unread
+    end
+  end
+
+  defp matrix(quoted) do
+    with {:%{}, _, pairs} <- attribute(quoted, :matrix),
+         scoped when is_list(scoped) <- attribute(quoted, :scoped) do
+      roles =
+        for {role, slugs} <- pairs,
+            do: {role, if(slugs == :all, do: :all, else: Enum.map(slugs, &to_string/1))}
+
+      {roles, Enum.map(scoped, &to_string/1)}
+    else
+      _other -> :unread
+    end
   end
 
   defp absent(new, files) do
@@ -220,6 +334,9 @@ defmodule LagrangeGen.Accounts do
        &(&1 <> "    plug :who\n")},
       {:insert, router, "AuthController", ~r/^  scope "\/", MyAppWeb do\n/m,
        &(Sources.routes() <> &1)},
+      {:insert, "#{web}/controllers/auth_controller.ex", "MyAppWeb.Members.back()",
+       "    |> put_session(:organization_id, organization)\n    |> redirect(to: \"/\")\n",
+       "    |> put_session(:organization_id, organization)\n    |> MyAppWeb.Members.back()\n"},
       {:insert, router, "defp who(", ~r/\nend\s*\z/,
        "\n  defp who(conn, _opts), do: assign(conn, :who, MyAppWeb.Who.from_conn(conn))\nend\n"},
       {:insert, live, "Who.from_session", ~s(visitor = session["visitor_id"]),

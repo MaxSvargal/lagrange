@@ -61,6 +61,18 @@ defmodule Lagrange.Extension do
   run's own folder.
   """
   @callback suite() :: keyword()
+  @doc "The routes, quoted, that `LagrangeWeb.Shell.Router.lagrange_internal_routes/1` expands in the internal endpoint's router (`web-shell/FR-432`)."
+  @callback internal_routes() :: Macro.t() | nil
+  @doc "`{plug, opts}` pairs `LagrangeWeb.Shell.Router.lagrange_endpoint_plugs/0` runs before the product's router (`web-shell/FR-433`)."
+  @callback endpoint_plugs() :: [{module(), term()}]
+  @doc "`{name, fun}` steps `Lagrange.Platform.Release.setup/0` runs after the kernel's (`platform/FR-224`)."
+  @callback setup_steps() :: [{String.t(), (-> term())}]
+  @doc "`{name, {module, function}, summary}` commands `mix lagrange.op` and `Lagrange.Platform.Release.op/2` run (`platform/FR-225`)."
+  @callback operator_commands() :: [{String.t(), {module(), atom()}, String.t()}]
+  @doc "`{name, fun(repo, opts)}` rewrites the rehearsal export runs on its copy, in order (`platform/FR-229`)."
+  @callback rehearsal_rewrites() :: [{String.t(), (module(), keyword() -> term())}]
+  @doc "Former worker names mapped to the extension's own current modules (`platform/FR-230`)."
+  @callback renamed_workers() :: %{String.t() => module()}
 
   @optional_callbacks children: 1,
                       queues: 0,
@@ -74,9 +86,21 @@ defmodule Lagrange.Extension do
                       config_keys: 0,
                       boot: 0,
                       running: 0,
-                      suite: 0
+                      suite: 0,
+                      internal_routes: 0,
+                      endpoint_plugs: 0,
+                      setup_steps: 0,
+                      operator_commands: 0,
+                      rehearsal_rewrites: 0,
+                      renamed_workers: 0
 
-  @empty %{routes: nil, migrations_path: nil, boot: :ok}
+  @empty %{
+    routes: nil,
+    internal_routes: nil,
+    migrations_path: nil,
+    boot: :ok,
+    renamed_workers: %{}
+  }
 
   @doc "What `extension` returns from `callback`, or the callback's empty default when it does not define it."
   @spec get(module(), atom(), list()) :: term()

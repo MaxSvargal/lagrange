@@ -41,7 +41,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
   alias Gatehouse.OpenSpec.AshVerifySettingsTest.Catalog
   alias Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @item "resource:Gatehouse.OpenSpec.AshVerifySettingsTest.Catalog.Item"
 
   def catalog_domains, do: [Catalog]

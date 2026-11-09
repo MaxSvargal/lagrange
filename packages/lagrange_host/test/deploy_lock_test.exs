@@ -1,7 +1,7 @@
 defmodule LagrangeHost.DeployLockTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @lock Path.join(LagrangeHost.priv(), "bin/deploy-lock.sh")
 

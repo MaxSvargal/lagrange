@@ -62,10 +62,12 @@ from them; `mix gates.check` fails on a step with no fix.
 
 ### Push
 
-- **`mix openspec.check` runs once per push**: `pre-push` on every branch,
-  `main` included, `prepush`, and `verify`. A push to `main` then runs `mix
-  precommit` (`testing/FR-1112`), which returns at once on a tree that already
-  passed (`testing/FR-1113`). `pre-push` reads no `prepush` pass.
+- **`mix openspec.check --all` runs once per push**: `pre-push` on every
+  branch, `main` included, `prepush`, and `verify`. Without `--all` it
+  returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
+  A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
+  returns at once on a tree that already passed (`testing/FR-1113`).
+  `pre-push` reads no `prepush` pass.
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -79,8 +81,10 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`mix lagrange.land BRANCH... [--name NAME]` lands up to the push**
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made by
   `mix gatehouse.lane.new`, each branch merged with `git merge --no-edit` as
-  the orchestrator, `mix precommit`, `mix openspec.check`, and `origin/main`
-  fetched and checked to be an ancestor. It prints the push command and
+  the orchestrator, `origin/main` merged in, `mix precommit`,
+  `mix openspec.check`, and `origin/main` fetched again; if it moved, it is
+  merged and gated once more (`coding-loop/FR-251`, two rounds; a conflict
+  aborts the merge). It prints the push command and
   never pushes; the first red step stops it with its fix, and a second run
   reuses the tree. (check: ops/test/land_test.exs)
 - **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when

@@ -766,7 +766,7 @@ defmodule ShopFloorWeb.AuthController do
     |> put_session(:live_socket_id, live_socket_id(user))
     |> delete_session(:invitation)
     |> put_session(:organization_id, organization)
-    |> redirect(to: "/")
+    |> ShopFloorWeb.Members.back()
   end
 
   defp strategy, do: Info.strategy!(User, :password)
@@ -923,6 +923,52 @@ defmodule ShopFloorWeb.Endpoint do
   plug ShopFloorWeb.Router
 end
 
+=== lib/shop_floor_web/members.ex
+defmodule ShopFloorWeb.Members do
+  @moduledoc """
+  The pages the plan keeps for members. A signed-out visitor at one is sent
+  to `/sign-in`, and back to it once signed in. As a plug it guards the
+  router's `:members` pipeline; as an `on_mount` hook, a live members' page.
+  """
+
+  import Plug.Conn
+  import Phoenix.Controller, only: [current_path: 1, redirect: 2]
+
+  @doc false
+  def init(opts), do: opts
+
+  @doc "Sends a signed-out visitor to `/sign-in`, keeping the page they asked for."
+  def call(conn, _opts) do
+    if conn.assigns.who.user do
+      conn
+    else
+      conn
+      |> put_session(:return_to, current_path(conn))
+      |> redirect(to: "/sign-in")
+      |> halt()
+    end
+  end
+
+  @doc "The same check when a live members' page mounts."
+  def on_mount(:default, _params, session, socket) do
+    if ShopFloorWeb.Who.from_session(session).user,
+      do: {:cont, socket},
+      else: {:halt, Phoenix.LiveView.redirect(socket, to: "/sign-in")}
+  end
+
+  @doc "Redirects a person who just signed in to the page kept for them, else home."
+  def back(conn) do
+    to = get_session(conn, :return_to)
+
+    conn
+    |> delete_session(:return_to)
+    |> redirect(to: if(local?(to), do: to, else: "/"))
+  end
+
+  defp local?("/" <> rest), do: not String.starts_with?(rest, ["/", "\\"])
+  defp local?(_other), do: false
+end
+
 === lib/shop_floor_web/router.ex
 defmodule ShopFloorWeb.Router do
   use Phoenix.Router
@@ -1017,7 +1063,7 @@ defmodule ShopFloor.MixProject do
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],
-        "assets.deploy": ["tailwind shop_floor --minify"]
+        "assets.deploy": ["tailwind shop_floor --minify", "esbuild shop_floor --minify"]
       ]
     ]
   end
@@ -1070,13 +1116,13 @@ defmodule ShopFloorWeb.PagesTest do
 
   import PhoenixTest
 
-  @paths ["/"]
+  @paths [{"/", "/"}]
 
-  test "every page of the design is served at its own address", %{conn: conn} do
-    for path <- @paths do
+  test "a signed-out visitor lands where each page of the design is expected", %{conn: conn} do
+    for {path, expected} <- @paths do
       conn
       |> visit(path)
-      |> assert_path(path)
+      |> assert_path(expected)
     end
   end
 end
