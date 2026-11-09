@@ -45,9 +45,9 @@ plan with no scope change adds no diff.
 
 ## Enforcement
 
-- `platform/FR-224`: `packages/lagrange_gen/test/lagrange_gen/accounts_test.exs`,
+- `platform/FR-237`: `packages/lagrange_gen/test/lagrange_gen/accounts_test.exs`,
   over `LagrangeGen.Accounts.wire/3` on in-memory file maps.
-- `platform/FR-225`:
+- `platform/FR-238`:
   `packages/lagrange_gen/test/lagrange_gen/plan_accounts_test.exs`,
   over `Igniter.Test` with a generated application's files.
 

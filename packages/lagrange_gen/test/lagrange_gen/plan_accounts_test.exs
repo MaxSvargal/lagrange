@@ -1,4 +1,4 @@
-# protects: platform/FR-225 - gen.plan wires the accounts again from the plan it applies
+# protects: platform/FR-238 - gen.plan wires the accounts again from the plan it applies
 defmodule LagrangeGen.PlanAccountsTest do
   use ExUnit.Case, async: true
 
@@ -86,8 +86,8 @@ defmodule LagrangeGen.PlanAccountsTest do
   end
 
   @tag :tmp_dir
-  @tag scenario: "platform/FR-225/S1"
-  test "platform/FR-225/S1 an entity moved to its organization is neither seeded nor claimed",
+  @tag scenario: "platform/FR-238/S1"
+  test "platform/FR-238/S1 an entity moved to its organization is neither seeded nor claimed",
        %{tmp_dir: dir} do
     igniter = apply_plan(app(), plan("organization"), dir)
 
@@ -98,16 +98,16 @@ defmodule LagrangeGen.PlanAccountsTest do
   end
 
   @tag :tmp_dir
-  @tag scenario: "platform/FR-225/S2"
-  test "platform/FR-225/S2 an unchanged plan changes no account file", %{tmp_dir: dir} do
+  @tag scenario: "platform/FR-238/S2"
+  test "platform/FR-238/S2 an unchanged plan changes no account file", %{tmp_dir: dir} do
     igniter = apply_plan(app(), plan("visitor"), dir)
 
     assert Enum.filter(changed(igniter), &String.starts_with?(&1, "lib/test/accounts/")) == []
   end
 
   @tag :tmp_dir
-  @tag scenario: "platform/FR-224/S3"
-  test "platform/FR-224/S3 gen.plan names an edited claim it keeps", %{tmp_dir: dir} do
+  @tag scenario: "platform/FR-237/S3"
+  test "platform/FR-237/S3 gen.plan names an edited claim it keeps", %{tmp_dir: dir} do
     files =
       Map.update!(
         app(),

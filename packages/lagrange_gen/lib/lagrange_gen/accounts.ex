@@ -131,7 +131,7 @@ defmodule LagrangeGen.Accounts do
     |> absent(files)
   end
 
-  # The files the plan decides and a person may edit (`platform/FR-224`):
+  # The files the plan decides and a person may edit (`platform/FR-237`):
   # path, the names the current file lists, the source for names, the plan's
   # names, and how a notice says them.
   defp regenerable(app, plan, organizations?) do
@@ -168,7 +168,7 @@ defmodule LagrangeGen.Accounts do
 
   @doc """
   The files of `app` a person edited that the plan of `plan` would write
-  otherwise (`platform/FR-224`), as `{path, what the plan wants}`. The wiring
+  otherwise (`platform/FR-237`), as `{path, what the plan wants}`. The wiring
   keeps them as they are.
   """
   @spec stale(%{Path.t() => String.t()}, String.t(), Plan.t()) :: [{Path.t(), String.t()}]

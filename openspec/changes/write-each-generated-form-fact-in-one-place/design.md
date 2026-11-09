@@ -42,11 +42,11 @@ instead of a literal.
 
 ## Enforcement
 
-- `platform/FR-230`:
+- `platform/FR-243`:
   `packages/lagrange_gen/test/lagrange_gen/forms_test.exs`, rendering
   generated forms in both renders with a style module that sets every
   class.
-- `platform/FR-231`:
+- `platform/FR-244`:
   `packages/lagrange_gen/test/lagrange_gen/operations_test.exs`, over
   the generated dispatcher and test sources and a compiled fixture.
 

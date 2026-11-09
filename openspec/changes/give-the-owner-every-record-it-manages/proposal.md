@@ -17,7 +17,7 @@ same list-and-act page by hand for every entity.
 ## What Changes
 
 - **An owner page for every entity the plan gives the owner
-  (`platform/FR-229`).** A plan entity with `"owner_page": true` gets
+  (`platform/FR-242`).** A plan entity with `"owner_page": true` gets
   `/owner/<table>` in the owner area, linked from `/owner`: it lists
   every row of the entity, whoever wrote it, and offers each of the
   plan's update and delete operations on it, each acting on the server.
@@ -65,7 +65,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-229`.
+- `platform`: adds `platform/FR-242`.
 
 ## Impact
 

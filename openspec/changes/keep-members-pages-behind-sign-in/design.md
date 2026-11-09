@@ -46,17 +46,17 @@ asserts `assert_path(expected)`.
 
 ## Enforcement
 
-- `platform/FR-227`:
+- `platform/FR-240`:
   `packages/lagrange_gen/test/lagrange_gen/members_pages_test.exs`,
   over a rendered fixture application with accounts and one members'
   page in each render.
-- `platform/FR-228`: the same file, asserting the rendered
+- `platform/FR-241`: the same file, asserting the rendered
   `pages_test.exs` and running it in the fixture application.
 
 ## Risks / Trade-offs
 
 - [Route order] a members' scope must sit after the auth routes, so
-  `/sign-in` is never behind sign-in; S2 of `platform/FR-227` guards it.
+  `/sign-in` is never behind sign-in; S2 of `platform/FR-240` guards it.
 
 ## Migration Plan
 

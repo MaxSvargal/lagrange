@@ -33,7 +33,7 @@ refused submission keeps its flash across the redirect, as now.
 
 ## Enforcement
 
-- `platform/FR-226`:
+- `platform/FR-239`:
   `packages/lagrange_gen/test/lagrange_gen/page_render_test.exs`, which
   renders generated pages; S1 posts through the generated controller of a
   rendered fixture application, S2 drives the live page with

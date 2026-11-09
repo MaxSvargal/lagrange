@@ -58,7 +58,7 @@ none is unreadable.
 
 ## Enforcement
 
-- `platform/FR-221` to `FR-223`:
+- `platform/FR-234` to `FR-236`:
   `packages/lagrange_app/test/lagrange_app/probe_test.exs` over the
   probe fixture endpoint, asserting on the probe's findings as the
   generated operation test reads them.

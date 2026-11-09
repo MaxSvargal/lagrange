@@ -104,7 +104,7 @@ defmodule LagrangeGen.Base do
 
   # The `{path, expected}` pairs the generated pages test visits, in plan
   # order: a signed-out visitor at a page `plan` keeps for members is expected
-  # at `/sign-in`, at every other page at its own address (`platform/FR-228`).
+  # at `/sign-in`, at every other page at its own address (`platform/FR-241`).
   defp paths(%LagrangeGen.Plan{pages: []}), do: [{"/", "/"}]
 
   defp paths(%LagrangeGen.Plan{} = plan) do

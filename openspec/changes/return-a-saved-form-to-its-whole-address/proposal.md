@@ -17,7 +17,7 @@ the socket; the plain render is the one that loses it.
 ## What Changes
 
 - **A plain form returns to the address it was sent from
-  (`platform/FR-226`).** The generated plain form carries the page's
+  (`platform/FR-239`).** The generated plain form carries the page's
   whole local address, path and query, in a hidden `_return` input. The
   controller redirects to it, saved or refused, when it is a local
   address of a page the application serves; otherwise it falls back to
@@ -60,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-226`.
+- `platform`: adds `platform/FR-239`.
 
 ## Impact
 

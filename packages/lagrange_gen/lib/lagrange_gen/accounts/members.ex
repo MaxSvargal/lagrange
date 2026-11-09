@@ -1,7 +1,7 @@
 defmodule LagrangeGen.Accounts.Members do
   @moduledoc """
   The router of an application whose plan keeps pages for members
-  (`platform/FR-227`): a `:members` pipeline through `MyAppWeb.Members`, and
+  (`platform/FR-240`): a `:members` pipeline through `MyAppWeb.Members`, and
   each members' route moved out of the open scopes into one scope piped
   through it, its live routes in a `live_session` mounting the same check.
   The scope sits after the sign-in routes, which stay open. Applying it again
@@ -32,7 +32,7 @@ defmodule LagrangeGen.Accounts.Members do
   end
 
   # The pages test `source` expecting a signed-out visitor at each of `paths`
-  # on `/sign-in` (`platform/FR-228`): its `{path, path}` pairs become
+  # on `/sign-in` (`platform/FR-241`): its `{path, path}` pairs become
   # `{path, "/sign-in"}`. A test without pairs is left as it is.
   defp pages_test(source, paths) do
     Enum.reduce(paths, source, fn path, source ->

@@ -7,18 +7,18 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-224/S1
+  - id: platform/FR-237/S1
     test: test/lagrange_gen/accounts_test.exs
     app: lagrange_gen
-  - id: platform/FR-224/S2
+  - id: platform/FR-237/S2
     test: test/lagrange_gen/accounts_test.exs
     app: lagrange_gen
-  - id: platform/FR-224/S3
+  - id: platform/FR-237/S3
     test: test/lagrange_gen/accounts_test.exs
     app: lagrange_gen
-  - id: platform/FR-225/S1
+  - id: platform/FR-238/S1
     test: test/lagrange_gen/plan_accounts_test.exs
     app: lagrange_gen
-  - id: platform/FR-225/S2
+  - id: platform/FR-238/S2
     test: test/lagrange_gen/plan_accounts_test.exs
     app: lagrange_gen

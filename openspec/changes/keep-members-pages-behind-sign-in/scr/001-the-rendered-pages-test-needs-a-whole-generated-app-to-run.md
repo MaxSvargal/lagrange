@@ -1,4 +1,4 @@
-# SCR-001: `platform/FR-228/S1` asks the rendered pages test to run, which needs a whole generated application
+# SCR-001: `platform/FR-241/S1` asks the rendered pages test to run, which needs a whole generated application
 
 Recommended: accept the proposed text: S1 is decided over the rendered router and the rendered `@paths`, and the real run joins the generated-application check of `platform/FR-233`.
 
@@ -7,7 +7,7 @@ Status: open
 ## Trigger
 
 Signature: verify-exit-3
-Criterion: `platform/FR-228/S1`
+Criterion: `platform/FR-241/S1`
 Iterations affected: 1 (task 2.1)
 Cost to date on this criterion: $0.00
 
@@ -20,7 +20,7 @@ Task 2.1's oracle adds: "the rendered test exits 0".
 
 ## Why the loop cannot satisfy it
 
-The plan of `platform/FR-227/S1` brings accounts, so the generated
+The plan of `platform/FR-240/S1` brings accounts, so the generated
 application needs AshPostgres, a migrated database, AshAuthentication and
 the vendored `lagrange_test_kit` before its `test/pages_test.exs` can run.
 No test in `lagrange_gen` generates, fetches and runs such an application
@@ -74,7 +74,7 @@ Capabilities affected: platform
 - [ ] contract.yaml
 - [ ] specs/platform/spec.md (the scenario above)
 - [ ] tasks.md (regenerate, do not hand-patch)
-- [ ] tests for `platform/FR-228/S1`, which pass under both texts
+- [ ] tests for `platform/FR-241/S1`, which pass under both texts
 
 ## Alternatives considered
 

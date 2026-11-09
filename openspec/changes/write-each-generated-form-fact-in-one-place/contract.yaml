@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-230/S1
+  - id: platform/FR-243/S1
     test: test/lagrange_gen/forms_test.exs
     app: lagrange_gen
-  - id: platform/FR-230/S2
+  - id: platform/FR-243/S2
     test: test/lagrange_gen/forms_test.exs
     app: lagrange_gen
-  - id: platform/FR-231/S1
+  - id: platform/FR-244/S1
     test: test/lagrange_gen/operations_test.exs
     app: lagrange_gen
-  - id: platform/FR-231/S2
+  - id: platform/FR-244/S2
     test: test/lagrange_gen/operations_test.exs
     app: lagrange_gen

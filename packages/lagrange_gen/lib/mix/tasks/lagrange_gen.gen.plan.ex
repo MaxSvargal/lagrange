@@ -41,7 +41,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     # After the entities, so the claim and the seeds read the plan applied
-    # (`platform/FR-225`).
+    # (`platform/FR-238`).
     defp accounts(igniter, plan) do
       if LagrangeGen.Plan.accounts?(plan),
         do: LagrangeGen.Accounts.Igniter.rewire(igniter, plan),

@@ -7,21 +7,21 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-221/S1
+  - id: platform/FR-234/S1
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app
-  - id: platform/FR-221/S2
+  - id: platform/FR-234/S2
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app
-  - id: platform/FR-221/S3
+  - id: platform/FR-234/S3
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app
-  - id: platform/FR-222/S1
+  - id: platform/FR-235/S1
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app
-  - id: platform/FR-223/S1
+  - id: platform/FR-236/S1
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app
-  - id: platform/FR-223/S2
+  - id: platform/FR-236/S2
     test: test/lagrange_app/probe_test.exs
     app: lagrange_app

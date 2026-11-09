@@ -145,8 +145,8 @@ defmodule LagrangeGen.PlanTest do
     refute Plan.subscriptions?(Plan.new(%{}))
   end
 
-  @tag scenario: "platform/FR-227/S4"
-  test "platform/FR-227/S4 a page marked for members brings accounts" do
+  @tag scenario: "platform/FR-240/S4"
+  test "platform/FR-240/S4 a page marked for members brings accounts" do
     plan =
       Plan.new(%{
         "entities" => [%{"name" => "Note"}],

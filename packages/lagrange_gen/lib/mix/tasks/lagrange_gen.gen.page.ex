@@ -59,7 +59,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       )
     end
 
-    # A page the plan keeps for members (`platform/FR-227`, `FR-228`).
+    # A page the plan keeps for members (`platform/FR-240`, `FR-241`).
     defp members?(igniter, path) do
       files =
         for file <- [LagrangeGen.Plan.path(), LagrangeGen.Plan.old_path()],

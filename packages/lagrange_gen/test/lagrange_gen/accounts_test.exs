@@ -205,7 +205,7 @@ defmodule LagrangeGen.AccountsTest do
     end
   end
 
-  describe "platform/FR-224" do
+  describe "platform/FR-237" do
     defp followed(scope, extra \\ %{}) do
       Plan.new(
         Map.merge(
@@ -225,8 +225,8 @@ defmodule LagrangeGen.AccountsTest do
       )
     end
 
-    @tag scenario: "platform/FR-224/S1"
-    test "platform/FR-224/S1 an entity rescoped to its organization leaves the claim" do
+    @tag scenario: "platform/FR-237/S1"
+    test "platform/FR-237/S1 an entity rescoped to its organization leaves the claim" do
       before = Accounts.wire(@base, "tasks", followed("visitor"))
       assert before["lib/tasks/accounts/claim.ex"] =~ "Tasks.Content.Deal"
 
@@ -235,8 +235,8 @@ defmodule LagrangeGen.AccountsTest do
       assert Accounts.stale(after_, "tasks", followed("organization")) == []
     end
 
-    @tag scenario: "platform/FR-224/S2"
-    test "platform/FR-224/S2 a new role reaches the matrix" do
+    @tag scenario: "platform/FR-237/S2"
+    test "platform/FR-237/S2 a new role reaches the matrix" do
       before = Accounts.wire(@base, "tasks", followed("organization"))
       refute before["lib/tasks/accounts/roles.ex"] =~ "viewer"
 
@@ -251,8 +251,8 @@ defmodule LagrangeGen.AccountsTest do
              ] == roles
     end
 
-    @tag scenario: "platform/FR-224/S3"
-    test "platform/FR-224/S3 an edited claim is kept and named" do
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 an edited claim is kept and named" do
       before = Accounts.wire(@base, "tasks", followed("visitor"))
 
       edited =
@@ -273,8 +273,8 @@ defmodule LagrangeGen.AccountsTest do
              ]
     end
 
-    @tag scenario: "platform/FR-224/S3"
-    test "platform/FR-224/S3 a claim that does not parse is kept and named" do
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a claim that does not parse is kept and named" do
       before = Accounts.wire(@base, "tasks", followed("visitor"))
       broken = before["lib/tasks/accounts/claim.ex"] <> "\n  def half(\n"
       files = Map.put(before, "lib/tasks/accounts/claim.ex", broken)
@@ -284,8 +284,8 @@ defmodule LagrangeGen.AccountsTest do
       assert [{"lib/tasks/accounts/claim.ex", _wanted}] = Accounts.stale(files, "tasks", plan)
     end
 
-    @tag scenario: "platform/FR-224/S3"
-    test "platform/FR-224/S3 a claim moved elsewhere is not written again at its old path" do
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a claim moved elsewhere is not written again at its old path" do
       before = Accounts.wire(@base, "tasks", followed("visitor"))
       {claim, files} = Map.pop(before, "lib/tasks/accounts/claim.ex")
       files = Map.put(files, "lib/tasks/accounts/claims/claim.ex", claim)
@@ -296,8 +296,8 @@ defmodule LagrangeGen.AccountsTest do
              )
     end
 
-    @tag scenario: "platform/FR-224/S3"
-    test "platform/FR-224/S3 a generated claim reformatted is still recognised" do
+    @tag scenario: "platform/FR-237/S3"
+    test "platform/FR-237/S3 a generated claim reformatted is still recognised" do
       before = Accounts.wire(@base, "tasks", followed("visitor"))
       claim = before["lib/tasks/accounts/claim.ex"]
       reflowed = String.replace(claim, "\n\n", "\n\n\n", global: false)

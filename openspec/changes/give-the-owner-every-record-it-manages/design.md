@@ -49,7 +49,7 @@ from, and passes the chosen one as the tenant.
 
 ## Enforcement
 
-- `platform/FR-229`:
+- `platform/FR-242`:
   `packages/lagrange_gen/test/lagrange_gen/owner_pages_test.exs`, over a
   rendered fixture application with accounts, signed in to the owner
   area with the fixture's `ADMIN_PASSWORD`.

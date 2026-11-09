@@ -1,6 +1,6 @@
 defmodule LagrangeGen.MembersPagesTest do
   @moduledoc """
-  `platform/FR-227` and `FR-228`: a page the plan keeps for members, over a
+  `platform/FR-240` and `FR-241`: a page the plan keeps for members, over a
   rendered application. Its router and its `Members` module are compiled as
   rendered; the controllers, the live page and `Who` are stand-ins that read
   the signed-in person from the session.
@@ -101,9 +101,9 @@ defmodule LagrangeGen.MembersPagesTest do
     request(router, :post, "/sign-in", %{"_csrf_token" => form.resp_body}, form)
   end
 
-  describe "platform/FR-227" do
-    @tag scenario: "platform/FR-227/S1"
-    test "platform/FR-227/S1 a visitor at a members' page signs in and lands on it", %{
+  describe "platform/FR-240" do
+    @tag scenario: "platform/FR-240/S1"
+    test "platform/FR-240/S1 a visitor at a members' page signs in and lands on it", %{
       plain: %{router: router, files: files}
     } do
       first = request(router, :get, "/")
@@ -121,8 +121,8 @@ defmodule LagrangeGen.MembersPagesTest do
                "|> MembersPlainWeb.Members.back()"
     end
 
-    @tag scenario: "platform/FR-227/S1"
-    test "platform/FR-227/S1 only a local page is kept to return to", %{
+    @tag scenario: "platform/FR-240/S1"
+    test "platform/FR-240/S1 only a local page is kept to return to", %{
       plain: %{members: members}
     } do
       for {kept, landing} <- [{"/notes?x=1", "/notes?x=1"}, {"//elsewhere.test", "/"}, {nil, "/"}] do
@@ -135,16 +135,16 @@ defmodule LagrangeGen.MembersPagesTest do
       end
     end
 
-    @tag scenario: "platform/FR-227/S2"
-    test "platform/FR-227/S2 open pages and sign-in stay open", %{plain: plain, live: live} do
+    @tag scenario: "platform/FR-240/S2"
+    test "platform/FR-240/S2 open pages and sign-in stay open", %{plain: plain, live: live} do
       for %{router: router} <- [plain, live], path <- ["/about", "/sign-in", "/sign-up"] do
         conn = request(router, :get, path)
         assert {path, conn.status, location(conn)} == {path, 200, nil}
       end
     end
 
-    @tag scenario: "platform/FR-227/S3"
-    test "platform/FR-227/S3 a live members' page sends a signed-out visitor to sign in", %{
+    @tag scenario: "platform/FR-240/S3"
+    test "platform/FR-240/S3 a live members' page sends a signed-out visitor to sign in", %{
       live: %{router: router, members: members}
     } do
       conn = request(router, :get, "/")
@@ -164,9 +164,9 @@ defmodule LagrangeGen.MembersPagesTest do
     end
   end
 
-  describe "platform/FR-227 after the accounts are wired" do
-    @tag scenario: "platform/FR-227/S1"
-    test "platform/FR-227/S1 a members' page added later moves behind sign-in, once", %{
+  describe "platform/FR-240 after the accounts are wired" do
+    @tag scenario: "platform/FR-240/S1"
+    test "platform/FR-240/S1 a members' page added later moves behind sign-in, once", %{
       plain: %{files: files}
     } do
       router = files["lib/members_plain_web/router.ex"]
@@ -196,8 +196,8 @@ defmodule LagrangeGen.MembersPagesTest do
       assert Members.router(moved, "members_plain", ["/", "/notes"]) == moved
     end
 
-    @tag scenario: "platform/FR-227/S1"
-    test "platform/FR-227/S1 a router without the sign-in routes keeps every route" do
+    @tag scenario: "platform/FR-240/S1"
+    test "platform/FR-240/S1 a router without the sign-in routes keeps every route" do
       router = """
       defmodule ShopWeb.Router do
         use Phoenix.Router
@@ -213,8 +213,8 @@ defmodule LagrangeGen.MembersPagesTest do
       assert Members.router(router, "shop", ["/"]) == router
     end
 
-    @tag scenario: "platform/FR-227/S1"
-    test "platform/FR-227/S1 lagrange_gen.gen.page puts a members' page behind sign-in" do
+    @tag scenario: "platform/FR-240/S1"
+    test "platform/FR-240/S1 lagrange_gen.gen.page puts a members' page behind sign-in" do
       plan =
         Plan.new(%{
           "pages" => [
@@ -270,9 +270,9 @@ defmodule LagrangeGen.MembersPagesTest do
     Rewrite.Source.get(source, :content)
   end
 
-  describe "platform/FR-228" do
-    @tag scenario: "platform/FR-228/S1"
-    test "platform/FR-228/S1 wiring the accounts marks a members' page in the pages test" do
+  describe "platform/FR-241" do
+    @tag scenario: "platform/FR-241/S1"
+    test "platform/FR-241/S1 wiring the accounts marks a members' page in the pages test" do
       files =
         "members_late"
         |> Base.files("plain", routes: @routes["plain"])
@@ -282,8 +282,8 @@ defmodule LagrangeGen.MembersPagesTest do
       assert Code.string_to_quoted!(literal) == [{"/", "/sign-in"}]
     end
 
-    @tag scenario: "platform/FR-228/S1"
-    test "platform/FR-228/S1 the pages test expects a members' page at sign-in", %{
+    @tag scenario: "platform/FR-241/S1"
+    test "platform/FR-241/S1 the pages test expects a members' page at sign-in", %{
       plain: %{router: router, files: files}
     } do
       source = files["test/pages_test.exs"]

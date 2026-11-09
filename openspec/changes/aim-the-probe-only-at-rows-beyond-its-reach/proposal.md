@@ -29,15 +29,15 @@ the fix they reach for is to weaken a correct policy.
 
 ## What Changes
 
-- **Another owner's row owns nothing of the probe's (`platform/FR-221`).**
+- **Another owner's row owns nothing of the probe's (`platform/FR-234`).**
   The row the probe makes for another visitor, account or organization
   carries none of the probe's ownership attributes: no `visitor_id`,
   `user_id`, `organization_id` or `sample_of` of the probe's own rows.
 - **A signed-in probe writes a visitor row of its own
-  (`platform/FR-222`).** With accounts, `own_row/2` also seeds a row of
+  (`platform/FR-235`).** With accounts, `own_row/2` also seeds a row of
   the probe's visitor for a visitor-scoped resource that has none.
 - **A relation is aimed only at a row the owner may not read
-  (`platform/FR-223`).** `foreign_ids/3` skips a candidate row the probe's
+  (`platform/FR-236`).** `foreign_ids/3` skips a candidate row the probe's
   owner may read under the resource's policies, and uses one it may not.
 
 ## Non-Goals
@@ -61,7 +61,7 @@ the fix they reach for is to weaken a correct policy.
 
 ## Risks and decided questions
 
-- **Q1. What does "may read" mean for FR-223?** Decided: `Ash.can?` of the
+- **Q1. What does "may read" mean for FR-236?** Decided: `Ash.can?` of the
   destination's primary read for the probe's owner actor, as the policies
   say, with the probe's tenant. Reading the policy text instead would miss
   a check written as a filter.
@@ -81,8 +81,8 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-221`, `platform/FR-222` and
-  `platform/FR-223`.
+- `platform`: adds `platform/FR-234`, `platform/FR-235` and
+  `platform/FR-236`.
 
 ## Impact
 

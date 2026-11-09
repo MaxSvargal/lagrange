@@ -51,8 +51,8 @@ defmodule LagrangeApp.ProbeTest do
 
   defp seller, do: Ash.UUID.generate()
 
-  describe "platform/FR-221" do
-    test "platform/FR-221/S1 another visitor's row carries none of the probe's ownership values" do
+  describe "platform/FR-234" do
+    test "platform/FR-234/S1 another visitor's row carries none of the probe's ownership values" do
       LagrangeApp.Probe.findings(:edit_note, @accounts)
       owner = owner()
       notes = Ash.read!(Note, authorize?: false)
@@ -72,12 +72,12 @@ defmodule LagrangeApp.ProbeTest do
       end
     end
 
-    test "platform/FR-221/S2 an update that refuses another owner's row is not a finding" do
+    test "platform/FR-234/S2 an update that refuses another owner's row is not a finding" do
       {_submitted, findings} = LagrangeApp.Probe.findings(:edit_note, @accounts)
       assert Enum.filter(findings, &(&1["check"] in @others)) == []
     end
 
-    test "platform/FR-221/S3 an update with no ownership check is still found" do
+    test "platform/FR-234/S3 an update with no ownership check is still found" do
       {_submitted, findings} = LagrangeApp.Probe.findings(:rename_note, @accounts)
 
       assert [%{"check" => "other_visitor", "response" => "changed"} = finding] =
@@ -88,7 +88,7 @@ defmodule LagrangeApp.ProbeTest do
     end
   end
 
-  test "platform/FR-222/S1 a signed-in probe updates a visitor row of its own" do
+  test "platform/FR-235/S1 a signed-in probe updates a visitor row of its own" do
     {submitted, findings} = LagrangeApp.Probe.findings(:edit_memo, @accounts)
     owner = owner()
 
@@ -103,14 +103,14 @@ defmodule LagrangeApp.ProbeTest do
     assert user_id == owner.id
   end
 
-  describe "platform/FR-223" do
+  describe "platform/FR-236" do
     setup do
       Ash.Seed.seed!(PublicItem, %{name: "Lamp", user_id: seller()})
       Ash.Seed.seed!(PrivateItem, %{name: "Desk", user_id: seller()})
       :ok
     end
 
-    test "platform/FR-223/S1 an order on another seller's public item is not probed" do
+    test "platform/FR-236/S1 an order on another seller's public item is not probed" do
       {submitted, findings} = LagrangeApp.Probe.findings(:order_public, @accounts)
 
       refute "foreign" in submitted
@@ -127,7 +127,7 @@ defmodule LagrangeApp.ProbeTest do
       assert said["said"] =~ "every other owner's row is readable"
     end
 
-    test "platform/FR-223/S2 a private item is still tried, expecting a refusal" do
+    test "platform/FR-236/S2 a private item is still tried, expecting a refusal" do
       {submitted, findings} = LagrangeApp.Probe.findings(:order_private, @accounts)
 
       assert "foreign" in submitted

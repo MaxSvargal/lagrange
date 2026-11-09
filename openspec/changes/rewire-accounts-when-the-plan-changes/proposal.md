@@ -24,12 +24,12 @@ stale wiring directly.
 
 ## What Changes
 
-- **The claim and the roles follow the plan (`platform/FR-224`).** The
+- **The claim and the roles follow the plan (`platform/FR-237`).** The
   generator rewrites `claim.ex` and `roles.ex` from the current plan
   whenever the file is still exactly what the generator wrote for the
   entities or roles it names. A file a person edited is kept, and the
   generator says it kept it.
-- **Applying a plan rewires accounts (`platform/FR-225`).** `mix
+- **Applying a plan rewires accounts (`platform/FR-238`).** `mix
   lagrange_gen.gen.plan` on an application with accounts applies the
   account wiring again from the applied plan, and its report lists every
   file the wiring changed.
@@ -72,7 +72,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-224` and `platform/FR-225`.
+- `platform`: adds `platform/FR-237` and `platform/FR-238`.
 
 ## Impact
 

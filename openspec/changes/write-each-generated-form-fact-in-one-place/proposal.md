@@ -22,12 +22,12 @@ files and misses one.
 ## What Changes
 
 - **Every generated form takes its classes from one module
-  (`platform/FR-230`).** The generator writes
+  (`platform/FR-243`).** The generator writes
   `lib/<app>_web/form_style.ex` once, with an empty class for each part
   (form, label, input, select, textarea, checkbox, button, errors), and
   every generated form reads its classes from it. A hidden input
   carries none. A module a person changed is kept.
-- **An operation's inputs are written once (`platform/FR-231`).** The
+- **An operation's inputs are written once (`platform/FR-244`).** The
   dispatcher's operations list is the one place; each `run/3` clause
   and the generated operation test read the inputs from it.
 
@@ -63,7 +63,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-230` and `platform/FR-231`.
+- `platform`: adds `platform/FR-243` and `platform/FR-244`.
 
 ## Impact
 

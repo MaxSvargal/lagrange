@@ -63,7 +63,7 @@ if Code.ensure_loaded?(Igniter) do
 
     @doc """
     `igniter` wired again for `plan`, the plan `lagrange_gen.gen.plan`
-    applies (`platform/FR-225`): an unedited claim and role matrix follow
+    applies (`platform/FR-238`): an unedited claim and role matrix follow
     it, and each edited one is kept and named in a notice.
     """
     def rewire(igniter, %LagrangeGen.Plan{} = plan) do
@@ -73,7 +73,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     # A notice for each file a person edited that the plan would rewrite
-    # (`platform/FR-224`): the wiring keeps it, so say what the plan wants.
+    # (`platform/FR-237`): the wiring keeps it, so say what the plan wants.
     defp stale(igniter, plan_of) do
       {igniter, files} = included(igniter)
       app = to_string(LagrangeGen.app(igniter))

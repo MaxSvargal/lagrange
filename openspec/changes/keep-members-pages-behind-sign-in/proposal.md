@@ -16,13 +16,13 @@ every page at its own address, then fails on the page they closed.
 
 ## What Changes
 
-- **A plan page may be for members (`platform/FR-227`).** A page entry
+- **A plan page may be for members (`platform/FR-240`).** A page entry
   takes `"access": "members"`; the default stays public. A members' page
   is served behind sign-in: a signed-out visitor is redirected to
   `/sign-in`, and after signing in returns to the page. Sign-in,
   sign-up and public pages stay open. A plan with a members' page has
   accounts.
-- **The pages test expects it (`platform/FR-228`).** The generated pages
+- **The pages test expects it (`platform/FR-241`).** The generated pages
   test expects a signed-out visitor at a members' page to land on
   `/sign-in`, and every other page at its own address.
 
@@ -64,7 +64,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-227` and `platform/FR-228`.
+- `platform`: adds `platform/FR-240` and `platform/FR-241`.
 
 ## Impact
 
