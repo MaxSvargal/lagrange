@@ -67,11 +67,12 @@ defmodule Mix.Tasks.Openspec.Check do
 
   # lagrange_ops and every dependency it takes by path inside the repository.
   defp ebins do
-    root = Gatehouse.Config.root()
+    inside = &String.starts_with?(Path.expand(&2), Path.expand(&1) <> "/")
 
     apps =
       for {app, path} <- Mix.Project.deps_paths(),
-          String.starts_with?(Path.expand(path), Path.expand(root) <> "/"),
+          inside.(Gatehouse.Config.root(), path),
+          not inside.(Mix.Project.deps_path(), path),
           do: app
 
     for app <- [:lagrange_ops | apps],
