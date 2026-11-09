@@ -72,6 +72,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.SessionMismatchTest do
     if out == "", do: nil, else: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
   end
 
+  @tag scenario: "testing/FR-1035/S2"
   test "testing/FR-1035/S2 another repository's session names both paths and the inactive hooks",
        ctx do
     text = start(ctx, ctx.other, ctx.worktree)
