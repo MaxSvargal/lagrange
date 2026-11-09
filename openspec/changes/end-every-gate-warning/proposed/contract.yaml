@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1175/S1
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S2
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S3
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S4
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S5
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1176/S1
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S2
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S3
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S4
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S5
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
