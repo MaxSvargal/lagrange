@@ -523,4 +523,114 @@ defmodule Ops.CanaryTest do
       0 -> :ok
     end
   end
+
+  @in_repo_mix """
+  defmodule Fixture.MixProject do
+    use Mix.Project
+
+    def project,
+      do: [
+        app: :fixture,
+        version: "0.0.0",
+        aliases: [precommit: &record/1, test: ["compile"]]
+      ]
+
+    defp record(_args), do: File.write!("gatehouse.path", System.fetch_env!("GATEHOUSE_PATH"))
+  end
+  """
+
+  # A fixture Lagrange checkout that holds its product under `example/`.
+  defp in_repo(tmp) do
+    lagrange = Path.join(tmp, "lagrange")
+
+    commit =
+      repo(lagrange, %{
+        "marker" => "here",
+        "example/mix.exs" => @in_repo_mix,
+        "example/lib/fixture.ex" => @lib,
+        "example/stale.txt" => "",
+        "example/.gitignore" => "/_build/\n/deps/\n",
+        "packages/gatehouse_openspec/mix.exs" => "defmodule G.MixProject, do: nil\n",
+        "ops/canary.exs" => inspect(%{fixture: [path: "example"]}),
+        ".gitignore" => "/tmp/\n"
+      })
+
+    {lagrange, commit}
+  end
+
+  defp commit_all!(dir, message) do
+    git!(dir, ["add", "-A"])
+    git!(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message])
+  end
+
+  @tag scenario: "testing/FR-1176/S1"
+  test "a product declared by a path in the checkout is built from the commit under test, with no clone",
+       %{tmp_dir: tmp} do
+    {lagrange, commit} = in_repo(tmp)
+    File.write!(Path.join(lagrange, "example/uncommitted.txt"), "")
+    dir = Path.join(tmp, "canary")
+    checkout = Path.join(dir, "fixture")
+
+    assert [%{status: :ok} = result] =
+             Ops.Canary.run(Ops.Canary.products(lagrange, nil), lagrange, dir)
+
+    assert Ops.Canary.line(result) == "ok fixture test (lagrange #{commit})"
+    assert File.read!(Path.join(checkout, "gatehouse.path")) == Path.join(lagrange, "packages")
+    refute File.exists?(Path.join(checkout, "uncommitted.txt"))
+    assert {top, 0} = System.cmd("git", ["rev-parse", "--show-toplevel"], cd: checkout)
+    assert String.trim(top) == checkout
+
+    File.rm!(Path.join(lagrange, "example/stale.txt"))
+    commit_all!(lagrange, "drop stale")
+
+    assert [%{status: :ok}] = Ops.Canary.run(Ops.Canary.products(lagrange, nil), lagrange, dir)
+    refute File.exists?(Path.join(checkout, "stale.txt"))
+    assert File.dir?(Path.join(checkout, "_build"))
+  end
+
+  @tag scenario: "testing/FR-1176/S2"
+  test "an in-repo product's stamp is its tree at the commit, so a change to it reruns the step",
+       %{tmp_dir: tmp} do
+    {lagrange, _commit} = in_repo(tmp)
+    {tree, 0} = System.cmd("git", ["rev-parse", "HEAD:example"], cd: lagrange)
+
+    assert Ops.Canary.stamp(lagrange) == "fixture=#{String.trim(tree)}"
+
+    File.write!(Path.join(lagrange, "example/added.txt"), "")
+    commit_all!(lagrange, "change the product")
+
+    refute Ops.Canary.stamp(lagrange) == "fixture=#{String.trim(tree)}"
+    assert Ops.Canary.stamp(lagrange) =~ ~r/^fixture=[0-9a-f]{40}$/
+  end
+
+  @tag scenario: "testing/FR-1176/S3"
+  test "a push that removes a package an in-repo product names is refused", %{tmp_dir: tmp} do
+    {lagrange, _commit} = in_repo(tmp)
+
+    naming =
+      String.replace(
+        @in_repo_mix,
+        "aliases:",
+        ~s(deps: [{:gatehouse_openspec, path: "../packages/gatehouse_openspec"}],\n        aliases:)
+      )
+
+    File.write!(Path.join(lagrange, "example/mix.exs"), naming)
+    commit_all!(lagrange, "name the package")
+    git!(lagrange, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+    File.rm_rf!(Path.join(lagrange, "packages/gatehouse_openspec"))
+    commit_all!(lagrange, "remove the package")
+
+    assert {:error, refusal} = Ops.Canary.removed(lagrange, Path.join(tmp, "canary"))
+    assert refusal =~ ~r/fixture mix\.exs:\d+ names gatehouse_openspec/
+  end
+
+  @tag scenario: "testing/FR-1176/S4"
+  test "the canary file builds the in-repo example product, blocking, against the tree" do
+    root = Ops.Gates.root()
+
+    assert %{example: source} = Ops.Canary.products(root, nil)
+    assert source[:blocking] == true
+    mix = Path.join([root, source[:path], "mix.exs"])
+    assert File.read!(mix) =~ ~s/System.get_env("GATEHOUSE_PATH")/
+  end
 end
