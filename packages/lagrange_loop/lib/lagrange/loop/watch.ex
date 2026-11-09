@@ -56,6 +56,7 @@ defmodule Lagrange.Loop.Watch do
     settings = Gatehouse.OpenSpec.settings(view)
     rows = read(view, settings)
     orphans(root)
+    Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
 
