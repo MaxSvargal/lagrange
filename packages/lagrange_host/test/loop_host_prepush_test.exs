@@ -26,10 +26,11 @@ while [ "${1#--}" != "$1" ]; do
     --unit=*) unit=${1#--unit=} ;;
     --working-directory=*) cd "${1#--working-directory=}" ;;
     --setenv=*) export "${1#--setenv=}" ;;
+    --slice=*) slice=${1#--slice=} ;;
   esac
   shift
 done
-echo "systemd-run unit=$unit in $(pwd)" >> "$STUB_LOG"
+echo "systemd-run unit=$unit in $(pwd) slice=$slice" >> "$STUB_LOG"
 exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
@@ -280,6 +281,66 @@ esac
 
       {_, 0} = helper(dir, ["develop"])
       assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* heavy=2$/))
+    end
+  end
+
+  describe "deployment/FR-294" do
+    setup :ready
+
+    defp proof_slice(dir), do: Path.join(home(dir), ".config/systemd/user/prepush.slice")
+
+    defp work_slice(dir),
+      do: Path.join(home(dir), ".config/systemd/user/app.slice.d/10-lagrange.conf")
+
+    @tag scenario: "deployment/FR-294/S1"
+    test "S1 the converge weighs the proof slice ten to one over app.slice, and settles",
+         %{tmp_dir: dir} do
+      proof = File.read!(proof_slice(dir))
+      work = File.read!(work_slice(dir))
+
+      for body <- [proof, work], do: assert(body =~ ~r/^\[Slice\]$/m, body)
+      assert proof =~ ~r/^CPUWeight=1000$/m, proof
+      assert proof =~ ~r/^IOWeight=1000$/m, proof
+      assert work =~ ~r/^CPUWeight=100$/m, work
+      assert work =~ ~r/^IOWeight=100$/m, work
+      refute Path.basename(proof_slice(dir), ".slice") =~ "-"
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    @tag scenario: "deployment/FR-294/S3"
+    test "S3 the converge caps the memory of the proof slice and of app.slice",
+         %{tmp_dir: dir} do
+      proof = File.read!(proof_slice(dir))
+      work = File.read!(work_slice(dir))
+
+      assert proof =~ ~r/^MemoryHigh=14G$/m, proof
+      assert proof =~ ~r/^MemoryMax=18G$/m, proof
+      assert work =~ ~r/^MemoryHigh=50%$/m, work
+      assert work =~ ~r/^MemoryMax=60%$/m, work
+    end
+
+    @tag scenario: "deployment/FR-294/S2"
+    test "S2 the prepush unit starts in the proof slice", %{tmp_dir: dir, short: short} do
+      {_, 0} = helper(dir, ["develop"])
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~ ~r/^systemd-run unit=lagrange-prepush-#{short} in .* slice=prepush\.slice$/)
+             ),
+             Enum.join(log_lines(dir), "\n")
+    end
+  end
+
+  describe "deployment/FR-294 without a repository marked prepush" do
+    @tag scenario: "deployment/FR-294/S3"
+    test "S3 the account still gets the ceiling of app.slice", %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {out, 0} = converge(dir, @plain)
+
+      body = File.read!(Path.join(home(dir), ".config/systemd/user/app.slice.d/10-lagrange.conf"))
+      assert body =~ ~r/^MemoryMax=60%$/m, out
     end
   end
 

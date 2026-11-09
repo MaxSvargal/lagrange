@@ -39,6 +39,12 @@ lagrange_loop_prepush_seats: 2
 lagrange_loop_logs_dir: "~/loops/logs"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
+# The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
+# runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
+lagrange_loop_proof_memory_high: "14G"
+lagrange_loop_proof_memory_max: "18G"
+lagrange_loop_work_memory_high: "50%"
+lagrange_loop_work_memory_max: "60%"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 

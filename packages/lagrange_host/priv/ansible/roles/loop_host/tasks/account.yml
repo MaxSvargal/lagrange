@@ -94,6 +94,9 @@
       which the loop reads first; the file is neither read nor deleted here, remove it when you no longer need it
   when: lagrange_acct_old_profile.stat.exists
 
+- name: The proof slice above the loop's sessions, and the memory ceiling of both
+  ansible.builtin.include_tasks: slices.yml
+
 - name: The repository the owner proves with prepush, the row marked prepush
   ansible.builtin.set_fact:
     lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | first | default('') }}"
