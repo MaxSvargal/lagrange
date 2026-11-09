@@ -35,6 +35,7 @@ defmodule Ops.Gates do
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
+    "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
     "package_tests" => :reads,
@@ -472,6 +473,14 @@ defmodule Ops.Gates do
           {:edit,
            "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
       ),
+      step(
+        "loop.rehearsal",
+        "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
+        command: "Ops.LoopRehearsal.run/1",
+        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        paths: ["packages/lagrange_loop/lib/**"],
+        fix: {:command, "mix lagrange.loop rehearse CHANGE"}
+      ),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",
         scope: "shellcheck",
@@ -543,7 +552,7 @@ defmodule Ops.Gates do
       ),
       step(
         "boundary.packages",
-        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`)",
+        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
         scope: "boundary.packages",
         run: &Runs.boundary_packages/1,
         needs: [@compile_step],
@@ -673,8 +682,11 @@ defmodule Ops.Gates do
         command: "host.image_packages --check",
         paths: [
           "packages/*/priv/ansible/roles/*/defaults/main.yml",
+          "packages/*/priv/ansible/roles/roles.exs",
           "packages/lagrange_host/priv/molecule/**",
-          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex"
+          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex",
+          "packages/lagrange_host/lib/lagrange_host/playbook.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.image_packages.ex"
         ],
         needs: [@compile_step],
         run: task("host.image_packages", ["--check"]),

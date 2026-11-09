@@ -37,6 +37,7 @@ defmodule Lagrange.Loop.Runner do
     Progress,
     Prompt,
     Reviewer,
+    RolePrompt,
     Skills,
     Tasks,
     Worktree
@@ -824,6 +825,7 @@ defmodule Lagrange.Loop.Runner do
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
+      tools: RolePrompt.tools(:coder),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
       on_call: on_call
     }
@@ -915,6 +917,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_read" => figures.cache_read,
       "output" => figures.output,
       "turn_peak" => figures.peak,
+      "start_context" => figures.start_context,
       "peak" => st.session.peak,
       "budget" => st.config[:session_tokens],
       "cost_usd" => figures.cost_usd,
@@ -930,7 +933,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
-    overflow = overflow(turn, figures, note)
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
     cond do
@@ -967,6 +971,9 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
+      overflow == nil and note != nil and partial?(note) ->
+        stopped(st, run, task, figures, note, soft)
+
       overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, overflow, note, check)
 
@@ -999,10 +1006,10 @@ defmodule Lagrange.Loop.Runner do
 
   defp partial?(note), do: note["partial"] == true
 
-  defp overflow(turn, figures, note) do
+  defp overflow(turn, figures, note, soft) do
     cond do
       turn.halted -> "hard"
-      note && partial?(note) -> "soft"
+      note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
       true -> nil
     end
@@ -1184,9 +1191,11 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        not is_integer(rest) or rest > room ->
-          {"split",
-           "the rest's estimate #{inspect(rest)} does not fit #{room} tokens of a new session"}
+        not is_integer(rest) ->
+          {"choose", "no estimate of the rest"}
+
+        rest > room ->
+          {"split", "the rest's estimate #{rest} does not fit #{room} tokens of a new session"}
 
         true ->
           {"choose",
@@ -1265,6 +1274,33 @@ defmodule Lagrange.Loop.Runner do
         )
     end
   end
+
+  defp stopped(st, run, task, figures, note, soft) do
+    {:ok, ref} = keep(st, run, task)
+
+    record(st, run, task.change, "stopped", %{
+      "task" => task.id,
+      "peak" => figures.peak,
+      "soft" => soft,
+      "ref" => ref,
+      "note" => note
+    })
+
+    reason =
+      ["blocked", "not_done", "next"]
+      |> Enum.find_value(fn key -> first_line(note[key]) end)
+
+    park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+  end
+
+  defp first_line(text) when is_binary(text) do
+    case text |> String.split("\n", parts: 2) |> hd() |> String.trim() do
+      "" -> nil
+      line -> String.slice(line, 0, 200)
+    end
+  end
+
+  defp first_line(_text), do: nil
 
   defp park_kept(st, run, task, ask, ref) do
     record(st, run, task.change, "verdict", %{

@@ -321,9 +321,11 @@ defmodule Ops.Lanes do
 
   defp clone(source, target) do
     partial =
-      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+      Path.join(
+        Path.dirname(target),
+        "../.seeding-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(target)}"
+      )
 
-    File.rm_rf!(partial)
     with :ok <- copy(source, partial), do: File.rename(partial, target)
     File.rm_rf!(partial)
   end
@@ -533,7 +535,20 @@ defmodule Ops.Lanes do
 
   defp deps, do: Path.join(@root, "deps")
 
-  defp lane_env, do: [{"MIX_ENV", "test"}]
+  defp lane_env, do: [{"MIX_ENV", "test"} | dash_sh()]
+
+  defp dash_sh do
+    case Enum.find(["/bin/dash", System.find_executable("dash")], &(&1 && File.regular?(&1))) do
+      nil ->
+        []
+
+      dash ->
+        dir = Path.join(@root, "_build/dash-sh")
+        File.mkdir_p!(dir)
+        File.ln_s(dash, Path.join(dir, "sh"))
+        [{"PATH", dir <> ":" <> System.get_env("PATH", "")}]
+    end
+  end
 
   defp env_count(name) do
     case Integer.parse(System.get_env(name, "")) do

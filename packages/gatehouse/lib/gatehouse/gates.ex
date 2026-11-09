@@ -23,8 +23,8 @@ defmodule Gatehouse.Gates do
   `slot` starts its run only once it holds a lane slot and a machine seat
   (`testing/FR-1115`). `opts`:
   `changed:` the changed paths (a scoped step whose scope they cannot affect
-  is `:unaffected`), `:diff` to read them against `HEAD` when each scoped step
-  starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
+  is `:unaffected`), `:diff` to read them with `changed/0` when each scoped
+  step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
   where a binary is the warning recorded with it, reported `:earlier` without
   running; `on_result:` called with each result as it lands; `before_step:`
@@ -284,10 +284,16 @@ defmodule Gatehouse.Gates do
     end)
   end
 
-  @doc "The changed paths against `HEAD`, or `nil` when the diff cannot be read."
+  @doc """
+  The paths that differ from where HEAD left the base (`Gatehouse.Base`),
+  committed or not (`verification/FR-1172`), or `nil` when the diff cannot be
+  read.
+  """
   def changed do
-    case Gatehouse.ChangedFiles.list("HEAD") do
-      {:ok, paths} -> paths
+    root = Config.root()
+
+    case Gatehouse.Base.changes(root, Gatehouse.Base.ref(root)) do
+      {:ok, changes} -> Enum.map(changes, &elem(&1, 1))
       _ -> nil
     end
   end

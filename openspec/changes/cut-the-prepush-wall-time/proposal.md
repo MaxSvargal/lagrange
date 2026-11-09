@@ -45,4 +45,29 @@ None.
 
 ## Dependencies
 
-`speed-up-the-dev-loop` (FR-1041, FR-1072, FR-1073), `slim-the-docker-tier` (FR-1089 to FR-1094), `make-tests-fast-by-construction` (FR-1099, FR-1102), `spend-fewer-heavy-runs` (FR-1005), `report-what-the-canary-and-molecule-keys-miss` (gates/FR-005, the periodic full run this change extends), `keep-one-flake-ledger-and-owned-quarantines` (FR-1083), `keep-lanes-from-filling-the-disk` (FR-1059) and `run-the-gate-steps-beside-the-suites` (FR-1115, which `testing/FR-1124` narrows to per-package edges).
+Blocking, because a task reads what they have not shipped yet:
+
+- `slim-the-docker-tier`: task 4.1 extends
+  `LagrangeHost.MovedChecks` (its task 3.2), task 9.2 writes stage
+  rows beside the waited time of `testing/FR-1093` (its task 5.2),
+  and task 12.1 turns off its baked image and converge-once runs.
+- `report-what-the-canary-and-molecule-keys-miss`: task 12.1 widens
+  `gates/FR-005`, `mix lagrange.molecule_full` and
+  `ops/test/molecule_full_test.exs` (its task 1.2).
+
+Read but already on `main`, so not blocking:
+`speed-up-the-dev-loop` (`Ops.TierLanes.scenarios/1` of
+`testing/FR-1072`, the in-step stop and `GATEHOUSE_KEEP_GOING` of
+`testing/FR-1073` in `Gatehouse.Tests.Lanes`),
+`spend-fewer-heavy-runs` (`LagrangeHost.Molecule.Reach` of
+`testing/FR-1005`), `keep-one-flake-ledger-and-owned-quarantines`
+(`Gatehouse.Tests.Flake` of `testing/FR-1083`),
+`keep-lanes-from-filling-the-disk` (`Gatehouse.Environment` of
+`testing/FR-1059`) and `run-the-gate-steps-beside-the-suites`
+(`stage_needs/2` in `ops/lib/gates.ex` of `testing/FR-1115`).
+`make-tests-fast-by-construction` is not read: D7 copies the pause
+shape of `testing/FR-1099`, not its code.
+
+`spend-fewer-heavy-runs` task 1.3 (`testing/FR-1006`) rewrites the
+same lane retry that task 9.3 gates for heavy tiers; whichever lands
+second keeps the other's rule.

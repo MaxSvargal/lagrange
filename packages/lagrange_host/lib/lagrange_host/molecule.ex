@@ -374,7 +374,9 @@ defmodule LagrangeHost.Molecule do
       {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(config, root)},
       {"LAGRANGE_HOST_ANSIBLE", LagrangeHost.Playbook.dir(config, root)},
       {"LAGRANGE_REPO_ROOT", root},
-      {"LAGRANGE_PRODUCT", config.release}
+      {"LAGRANGE_PRODUCT", config.release},
+      {"ANSIBLE_PIPELINING", "True"},
+      {"ANSIBLE_SSH_ARGS", "-oControlMaster=auto -oControlPersist=30m -oControlPath=/tmp/lgm-%C"}
     ]
 
     case runner.("uvx", args, cd: project, env: env, stderr_to_stdout: true) do

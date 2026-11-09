@@ -78,6 +78,13 @@ from them; `mix gates.check` fails on a step with no fix.
   Linux, naming skips.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
+- **`mix lagrange.land BRANCH... [--name NAME]` lands up to the push**
+  (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made by
+  `mix gatehouse.lane.new`, each branch merged with `git merge --no-edit` as
+  the orchestrator, `mix precommit`, `mix openspec.check`, and `origin/main`
+  fetched and checked to be an ancestor. It prints the push command and
+  never pushes; the first red step stops it with its fix, and a second run
+  reuses the tree. (check: ops/test/land_test.exs)
 - **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
   main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
   tree, and it pushes again, at most three times; a conflict aborts the
