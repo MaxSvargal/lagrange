@@ -17,7 +17,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
+echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
 if [ "$1" = prepush ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
 |,
     "systemd-run" => ~S|#!/bin/sh
@@ -254,6 +254,20 @@ esac
 
       assert out =~ "unit lagrange-prepush-#{String.slice(sha, 0, 8)}", out
       assert git(~w(rev-parse HEAD), cd: clone(dir)) == sha
+    end
+  end
+
+  describe "deployment/FR-256/canary-mirrors" do
+    @describetag subject: "deployment/FR-256/canary-mirrors"
+    setup :ready
+
+    test "the prepush run reads the products from the host mirrors, not their declared addresses",
+         %{tmp_dir: dir} do
+      mirrors = Path.join(dir, "srv/git")
+      assert File.read!(settings(dir)) =~ "PREPUSH_MIRRORS=#{mirrors}\n"
+
+      {_, 0} = helper(dir, ["develop"])
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* mirrors=#{mirrors} heavy=2$/))
     end
   end
 

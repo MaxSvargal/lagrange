@@ -8,7 +8,7 @@ defmodule LagrangeHost.StorageImageFstabTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "deployment/FR-006/S3"
 
   @ansible Path.join(LagrangeHost.priv(), "ansible")

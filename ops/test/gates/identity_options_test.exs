@@ -5,7 +5,7 @@ defmodule Ops.Gates.IdentityOptionsTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @rule "identity_options_read_through_info"
 
   defp findings(dir, rel, body) do

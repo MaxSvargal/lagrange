@@ -4,7 +4,7 @@ defmodule Gatehouse.StepRunTest do
 
   alias Gatehouse.{Finding, Step, StepRun}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Reported do
     @moduledoc "Advice only."

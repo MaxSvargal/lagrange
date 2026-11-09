@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
 
   alias Gatehouse.OpenSpec.PromotedPointers
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @ledger "openspec/promoted.tsv"
 
   setup %{tmp_dir: root} do

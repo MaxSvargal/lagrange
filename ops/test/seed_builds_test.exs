@@ -9,7 +9,7 @@ defmodule Ops.SeedBuildsTest do
 
   # protects: testing/FR-909, testing/FR-1045
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root_lock Path.expand("../../mix.lock", __DIR__)
   @root_deps Path.expand("../../deps", __DIR__)
@@ -288,6 +288,23 @@ defmodule Ops.SeedBuildsTest do
     assert :ok = Ops.Lanes.prepare_deps(wt, mix)
 
     refute File.exists?(log)
+  end
+
+  @tag subject: "testing/FR-1045/linked-deps"
+  test "a worktree whose deps links to the main checkout's fetches into a clone of its own",
+       %{tmp_dir: root} do
+    {main, wt} = linked_worktree(root, @lock)
+    {mix, _log} = mix_stub(root)
+    versions!(main, %{"ash" => "3.5.0", "jason" => "1.4.4", "oban" => "2.19.0"})
+    File.ln_s!(Path.join(main, "deps"), Path.join(wt, "deps"))
+    File.mkdir_p!(Path.join(wt, "_build"))
+    File.write!(Path.join(wt, "_build/gatehouse_prepared"), stamp(wt))
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(Path.join(wt, "deps"))
+    assert {version(wt, "jason"), version(wt, "oban")} == {"1.4.4", "2.20.1"}
+    assert version(main, "oban") == "2.19.0"
   end
 
   @tag subject: "testing/FR-1045/failed-fetch"

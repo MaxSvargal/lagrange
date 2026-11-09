@@ -240,7 +240,12 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
   # Runs `command` under bash in `cwd` with `payload` on stdin; past `bound`
   # ms its process tree is killed.
   defp bounded(command, payload, cwd, env, bound) do
-    input = Path.join(System.tmp_dir!(), "hooks-check-#{System.unique_integer([:positive])}")
+    input =
+      Path.join(
+        System.tmp_dir!(),
+        "hooks-check-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.write!(input, payload)
 
     port =

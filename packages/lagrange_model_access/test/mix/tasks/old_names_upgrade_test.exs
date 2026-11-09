@@ -118,7 +118,7 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
 
   describe "deployment/FR-053/S3" do
     @describetag scenario: "deployment/FR-053/S3"
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     test "the upgrade drops the pins the framework holds and names the overrides", %{
       tmp_dir: checkout
@@ -148,7 +148,7 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Product.Upgrade.drop_framework_pins/4/keeps-a-hold-at-the-new-default"
   test "a pin equal only to the framework's new default stays and is named", %{
     tmp_dir: checkout
@@ -167,7 +167,7 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
            )
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Product.Upgrade.drop_framework_pins/4/reads-the-framework-at-the-refs"
   test "the framework's pins come from the refs, not the checkout's working tree", %{
     tmp_dir: checkout
@@ -442,7 +442,7 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
     refute Enum.any?(upgrade.("5416057e").notices, &(&1 =~ "sets lagrange_pin"))
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/reads-an-umbrella-product-on-disk"
   test "the upgrade reads every runtime.exs of a product on disk", %{tmp_dir: product} do
     LagrangeTestKit.Env.with_env(LAGRANGE_PATH: Path.expand("../../../../..", __DIR__))

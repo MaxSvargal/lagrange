@@ -3,7 +3,7 @@ defmodule Gatehouse.TextTest do
 
   alias Gatehouse.Text
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # "Hello" in Russian, as escapes so this file holds no Cyrillic.
   @word "\u{041F}\u{0440}\u{0438}\u{0432}\u{0435}\u{0442}"

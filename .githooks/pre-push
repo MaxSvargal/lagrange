@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A branch or tag push runs `mix openspec.check`, a push to `main` then `mix precommit`; `prepush` runs on the loop host after the push lands: docs/agents/gates.md. Bypass: --no-verify.
+# A branch or tag push runs `mix openspec.check --all`, a push to `main` then `mix precommit`; `prepush` runs on the loop host after the push lands: docs/agents/gates.md. Bypass: --no-verify.
 set -e
 
 # `--show-toplevel` is right for a worktree push too, where `--git-dir` points elsewhere.
@@ -28,8 +28,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
 
-echo "pre-push: mix openspec.check"
-mix openspec.check
+echo "pre-push: mix openspec.check --all"
+mix openspec.check --all
 
 # The lanes' precommit pass: a tree that already passed returns at once (`testing/FR-1113`).
 if [ -n "$trunk" ]; then

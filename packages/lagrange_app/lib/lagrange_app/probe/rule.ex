@@ -18,6 +18,9 @@ defmodule LagrangeApp.Probe.Rule do
   def expected(%{"check" => "not_covered"}),
     do: "every control of a form must have a label a person can read"
 
+  def expected(%{"check" => "not_probed"}),
+    do: "a relation is probed only with another owner's row the person may not read"
+
   def expected(%{"check" => "form", "field" => _field}),
     do: "a create form must render a control for every required input"
 

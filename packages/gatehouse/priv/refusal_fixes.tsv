@@ -25,7 +25,7 @@ status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the conf
 status.unknown	set `status:` by hand to a state of the vocabulary named above (docs/agents/conventions.md#change-metadata)
 status.draft_with_work	run `mix gatehouse.openspec.status --fix`, which sets the change to `in-progress`
 status.operator_marker	give each named `{operator: }` its text: what the operator does
-status.agent_approval	put back the status the base holds; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`
+status.agent_approval	put back the status the base holds, `draft` for a new change; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`
 ids.claimed_twice	run `mix gatehouse.openspec.id_next CAPABILITY` and renumber the draft's claim to the id it prints
 ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or ADD it under the id `mix gatehouse.openspec.id_next CAPABILITY` prints
 ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints

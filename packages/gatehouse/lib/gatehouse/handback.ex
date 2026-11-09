@@ -56,7 +56,11 @@ defmodule Gatehouse.Handback do
   end
 
   defp trial(root, head, base, opts, renumbered?) do
-    dir = Path.join(System.tmp_dir!(), "gatehouse-handback-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-handback-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
 
     try do
       with {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),

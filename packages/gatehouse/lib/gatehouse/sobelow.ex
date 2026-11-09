@@ -67,7 +67,12 @@ defmodule Gatehouse.Sobelow do
   end
 
   defp sobelow(dir, root, argv) do
-    out = Path.join(System.tmp_dir!(), "gatehouse-sobelow-#{System.unique_integer([:positive])}")
+    out =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-sobelow-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     args = ["sobelow", "--format", "json", "--out", out, "--root", dir, "--threshold", "medium"]
 
     try do

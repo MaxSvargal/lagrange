@@ -30,7 +30,7 @@ defmodule Mix.Tasks.Lagrange.MaintainTest do
     %{root: root}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "testing/FR-302/S3"
   test "--json prints one object naming the branch, each commit and each left-out step", %{
     root: root

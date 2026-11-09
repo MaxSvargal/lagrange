@@ -52,7 +52,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
   end
 
   @tag scenario: "verification/FR-066/S3"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a hygiene finding in a generated app is printed and passes", %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "test"))
 

@@ -1,7 +1,7 @@
 defmodule Ops.TierLanesTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
   @suites ["packages/lagrange_host", "packages/lagrange_browser", "ops"]
 

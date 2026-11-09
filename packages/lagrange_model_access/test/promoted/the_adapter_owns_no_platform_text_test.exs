@@ -19,7 +19,7 @@ defmodule Lagrange.ModelAccess.TheAdapterOwnsNoPlatformTextTest do
             "retrying it or moving it elsewhere will be refused the same way."
 
   @tag subject: "model-access/FR-021/S4"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the confinement note is the locked text, and a confined launch ends with it", %{
     tmp_dir: tmp_dir
   } do

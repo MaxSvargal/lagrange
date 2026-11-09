@@ -9,7 +9,7 @@ defmodule Lagrange.ModelAccess.ProductNameTest do
     :ok
   end
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "platform/FR-103/S1"
   test "the declared identity name shows on the passkey prompt, the TOTP issuer and the MCP server",

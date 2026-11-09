@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Lagrange.Gen.ExtensionTest do
   # Sync: compiles_modules -- it compiles the generated extension.
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Mix.Tasks.Lagrange.Gen.Extension/scaffolds-a-package-that-compiles"
   test "scaffolds a package whose extension compiles and implements the contract", %{tmp_dir: dir} do

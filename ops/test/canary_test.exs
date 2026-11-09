@@ -2,7 +2,7 @@ defmodule Ops.CanaryTest do
   @moduledoc "`mix lagrange.canary` builds each product at the Lagrange checkout and reports it (`testing/FR-295`, `testing/FR-1044`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @mix """
   defmodule Fixture.MixProject do
@@ -259,6 +259,41 @@ defmodule Ops.CanaryTest do
              Ops.Canary.report(lagrange, nil)
 
     assert Ops.Canary.stamp(lagrange) == nil
+  end
+
+  @tag subject: "testing/FR-923/host-mirror"
+  test "a product the host mirrors is fetched from the mirror, not from its declared address",
+       %{tmp_dir: tmp} do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"})
+    product = Path.join(tmp, "product")
+    mirrors = Path.join(tmp, "mirrors")
+    File.mkdir_p!(mirrors)
+
+    {_, 0} =
+      System.cmd("git", ["clone", "--quiet", "--bare", product, Path.join(mirrors, "fixture.git")])
+
+    File.rename!(product, Path.join(tmp, "moved"))
+    dir = Path.join(tmp, "canary")
+
+    assert [%{status: :skipped, step: "fetch"}] =
+             Ops.Canary.run(Ops.Canary.products(lagrange, nil), lagrange, dir)
+
+    File.rm_rf!(dir)
+
+    assert [%{status: :ok} = result] =
+             Ops.Canary.run(Ops.Canary.products(lagrange, mirrors), lagrange, dir)
+
+    assert Ops.Canary.line(result) == "ok fixture test (lagrange #{commit})"
+  end
+
+  @tag subject: "testing/FR-923/host-mirror"
+  test "a product the mirror directory lacks keeps its declared address", %{tmp_dir: tmp} do
+    {lagrange, _commit} = lagrange(tmp, %{"marker" => "here"})
+    mirrors = Path.join(tmp, "mirrors")
+    File.mkdir_p!(mirrors)
+    products = Ops.Canary.products(lagrange, mirrors)
+
+    assert [%{status: :ok}] = Ops.Canary.run(products, lagrange, Path.join(tmp, "canary"))
   end
 
   @tag subject: "testing/FR-923/stamp"

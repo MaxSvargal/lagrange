@@ -6,7 +6,7 @@ defmodule LagrangeTestKit.RenamedVariablesTest do
 
   alias LagrangeTestKit.Database
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp port(url), do: URI.parse(url).port
 

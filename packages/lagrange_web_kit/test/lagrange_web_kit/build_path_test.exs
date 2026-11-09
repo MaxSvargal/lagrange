@@ -1,7 +1,7 @@
 defmodule LagrangeWebKit.BuildPathTest do
   @moduledoc "The kit run as its own project builds outside a product's deps (`platform/FR-107`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE)
 

@@ -2,7 +2,7 @@ defmodule LagrangeHost.HostProbeCapabilitiesTest do
   @moduledoc "`mix host.probe --capabilities` asks the serving release on the host (`deployment/FR-233/S2`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag subject: "Mix.Tasks.Host.Probe/capabilities-run-as-the-serving-account"
 
   @script Path.join(LagrangeHost.priv(), "bin/probe-capabilities.sh")

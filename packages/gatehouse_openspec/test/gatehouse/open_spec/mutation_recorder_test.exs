@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.MutationRecorderTest do
   alias Gatehouse.Mutation.{Mutant, Report}
   alias Gatehouse.OpenSpec.MutationRecorder
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tasks """
   ## 1. Limits

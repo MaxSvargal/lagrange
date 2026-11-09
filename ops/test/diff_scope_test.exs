@@ -150,7 +150,7 @@ defmodule Ops.DiffScopeTest do
     root
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1083/S1"
   test "doc_links runs on the changed doc alone and leaves the other doc's link", %{
     tmp_dir: root
@@ -170,7 +170,7 @@ defmodule Ops.DiffScopeTest do
              {:run, ["docs/agents/a.md"]}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1083/S2"
   test "a deleted target runs the step whole", %{tmp_dir: root} do
     fixture(root, %{"docs/agents/b.md" => "[gone](../../packages/x/usage-rules.md)\n"})

@@ -3,7 +3,7 @@ defmodule Gatehouse.Tests.RecordedSuitesTest do
 
   alias Gatehouse.Tests.{Affected, Closure, Lanes, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
   @ebin Path.dirname(to_string(:code.which(Gatehouse.Tests.Recorder)))
   @attach "Code.prepend_path(#{inspect(@ebin)})\nGatehouse.Tests.Recorder.attach()\n"

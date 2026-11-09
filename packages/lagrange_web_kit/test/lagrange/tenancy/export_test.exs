@@ -40,7 +40,7 @@ defmodule Lagrange.Tenancy.ExportTest do
     def export_objects(tenant_id), do: {:ok, ["#{tenant_id}/gone/1"]}
   end
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup do
     {tenant, _scope} = Generators.Tenancy.tenant_with_scope()

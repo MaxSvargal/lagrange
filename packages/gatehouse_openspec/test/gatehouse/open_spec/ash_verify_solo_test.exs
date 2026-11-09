@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.AshVerifySoloTest do
 
   alias Gatehouse.OpenSpec.AshVerify.Solo
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "parse splits each pair at its last =, and refuses what is not one" do
     assert Solo.parse(["/app", "/r", "/c/a=b_test.exs=fixture-shop/FR-1/S1"]) ==

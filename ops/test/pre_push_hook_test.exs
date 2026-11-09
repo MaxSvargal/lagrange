@@ -41,23 +41,25 @@ defmodule Ops.PrePushHookTest do
   end
 
   @tag scenario: "testing/FR-1112/S1"
-  test "a push to main runs openspec.check, then precommit", %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/main", @sha) == {0, ["openspec.check", "precommit"]}
+  test "a push to main runs openspec.check --all, then precommit", %{tmp_dir: repo} do
+    assert hook(repo, "refs/heads/main", @sha) == {0, ["openspec.check --all", "precommit"]}
   end
 
   @tag scenario: "testing/FR-1112/S2"
   test "a failed check refuses the push and precommit does not run", %{tmp_dir: repo} do
-    assert {1, ["openspec.check"]} = hook(repo, "refs/heads/main", @sha, ["openspec.check"])
-    assert {1, ["openspec.check"]} = hook(repo, "refs/heads/feature", @sha, ["openspec.check"])
+    assert {1, ["openspec.check --all"]} = hook(repo, "refs/heads/main", @sha, ["openspec.check"])
+
+    assert {1, ["openspec.check --all"]} =
+             hook(repo, "refs/heads/feature", @sha, ["openspec.check"])
   end
 
   @tag scenario: "testing/FR-1112/S3"
   test "another branch and a deletion of main run no precommit, a red precommit refuses main",
        %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/feature", @sha) == {0, ["openspec.check"]}
-    assert hook(repo, "refs/heads/main", @zero) == {0, ["openspec.check"]}
+    assert hook(repo, "refs/heads/feature", @sha) == {0, ["openspec.check --all"]}
+    assert hook(repo, "refs/heads/main", @zero) == {0, ["openspec.check --all"]}
 
     assert hook(repo, "refs/heads/main", @sha, ["precommit"]) ==
-             {1, ["openspec.check", "precommit"]}
+             {1, ["openspec.check --all", "precommit"]}
   end
 end

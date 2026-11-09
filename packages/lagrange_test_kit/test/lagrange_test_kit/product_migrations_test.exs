@@ -7,7 +7,7 @@ defmodule LagrangeTestKit.ProductMigrationsTest do
   # guards: an umbrella's web app, which has no migrations, still runs the product's
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @tag scenario: "testing/FR-920/S1"

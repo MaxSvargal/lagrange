@@ -6,7 +6,7 @@ defmodule Lagrange.Engine.Prompt.ShippedTest do
 
   use ExUnit.Case, async: true
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Engine.Prompt.Shipped.load!/2#missing"
   test "a subject with no shipped template fails to compile, naming it", %{tmp_dir: tmp} do
     File.write!(Path.join(tmp, "fragment.present.md"), "Said once.\n")
@@ -28,7 +28,7 @@ defmodule Lagrange.Engine.Prompt.ShippedTest do
     assert Exception.message(error) =~ "fragment.missing has no shipped template"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Engine.Prompt.Shipped.load!/2#present"
   test "every subject present compiles", %{tmp_dir: tmp} do
     File.write!(Path.join(tmp, "fragment.present.md"), "Said {{ what }}.\n")

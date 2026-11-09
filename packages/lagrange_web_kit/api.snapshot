@@ -170,6 +170,7 @@ fun LagrangeWeb.Shell.Live.CapabilityTier.assign_tier/2
 fun LagrangeWeb.Shell.Live.CapabilityTier.on_mount/4
 fun LagrangeWeb.Shell.Live.ClientScope.assign/1
 fun LagrangeWeb.Shell.Live.ClientScope.attributes/1
+fun LagrangeWeb.Shell.Live.ClientScope.boot_hash/0
 fun LagrangeWeb.Shell.Live.ClientScope.boot_script/0
 fun LagrangeWeb.Shell.Live.ClientScope.project_id/1
 fun LagrangeWeb.Shell.Live.Drafts.clear/2
@@ -381,6 +382,7 @@ module LagrangeWeb.Live.PasskeysLive
 module LagrangeWeb.OrganizationController
 module LagrangeWeb.OrganizationHTML
 module LagrangeWeb.Plugs.BackgroundAnswer
+module LagrangeWeb.Plugs.ContentSecurityPolicy
 module LagrangeWeb.Plugs.Health
 module LagrangeWeb.Plugs.RawBody
 module LagrangeWeb.Screen

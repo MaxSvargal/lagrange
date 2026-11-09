@@ -4,7 +4,7 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
 
   alias Lagrange.ModelAccess.Cli.Launch
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "platform/FR-133/S4"
   test "the launch names the command, the arguments, the directory and the env",

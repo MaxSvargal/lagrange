@@ -91,7 +91,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
   end
 
   @tag scenario: "deployment/FR-033/S1"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a drift alert names the role and task, never the diff", %{tmp_dir: dir} do
     path = Path.join(dir, "drift.json")
 
@@ -114,7 +114,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     refute text =~ "PermitRootLogin"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the notification's link stays absolute with no admin host set", %{tmp_dir: dir} do
     path = Path.join(dir, "drift.json")
 

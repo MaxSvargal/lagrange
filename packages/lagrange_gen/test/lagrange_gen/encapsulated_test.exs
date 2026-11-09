@@ -1,7 +1,7 @@
 defmodule LagrangeGen.EncapsulatedTest do
   @moduledoc "A product reaches an encapsulated library through the platform (`platform/FR-132`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias LagrangeGen.Encapsulated
   alias LagrangeGen.Encapsulated.Check

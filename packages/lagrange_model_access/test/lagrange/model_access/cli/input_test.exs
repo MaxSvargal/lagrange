@@ -5,7 +5,7 @@ defmodule Lagrange.ModelAccess.Cli.InputTest do
   alias Lagrange.ModelAccess.Cli.Input
   alias Lagrange.ModelAccess.TestSupport.Eventually
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Lagrange.ModelAccess.Cli.Input/owner-killed-before-child-opens"
   test "an owner killed before the child opens the channel leaves no FIFO and no cat", %{

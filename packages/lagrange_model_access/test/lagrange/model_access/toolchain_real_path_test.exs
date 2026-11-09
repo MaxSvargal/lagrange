@@ -18,7 +18,7 @@ defmodule Lagrange.ModelAccess.ToolchainRealPathTest do
   """
 
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   # guards: c967d7ef6, a symlinked toolchain was judged and named by its link
 
   alias Lagrange.ModelAccess.Cli.Launch

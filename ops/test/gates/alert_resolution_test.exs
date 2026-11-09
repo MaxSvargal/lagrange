@@ -3,7 +3,7 @@ defmodule Ops.Gates.AlertResolutionTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp findings(dir, body) do
     path = Path.join(dir, "packages/p/lib/a.ex")

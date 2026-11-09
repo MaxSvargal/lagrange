@@ -6,7 +6,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
 
   import Gatehouse.GitFixture, only: [git!: 2, put!: 3]
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
   @unformatted "defmodule A do\ndef a(  x ),do:   x\nend\n"

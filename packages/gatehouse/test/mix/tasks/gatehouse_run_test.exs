@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Gatehouse.RunTest do
 
   import Gatehouse.GitFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # The task's JSON lines over `args`, run from `dir`; a gate that fails still prints them.
   defp json(dir, args) do

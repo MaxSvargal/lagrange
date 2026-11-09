@@ -11,7 +11,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.SessionMismatchTest do
 
   @script Path.expand("../../priv/claude_plugin/scripts/session-start.sh", __DIR__)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")

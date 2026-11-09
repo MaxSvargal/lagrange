@@ -4,7 +4,7 @@ defmodule Ops.Gates.NoRootWalkTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @bodies %{
     "called.ex" => ~S|def a(root), do: Path.wildcard(Path.join(root, "**/*.ex"))|,

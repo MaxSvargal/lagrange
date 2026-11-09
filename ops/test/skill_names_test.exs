@@ -6,7 +6,7 @@ defmodule Ops.SkillNamesTest do
   use ExUnit.Case, async: true
   # guards: packages/gatehouse_openspec/priv/claude_plugin/skills
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../..", __DIR__)
   @package Path.join(@root, "packages/gatehouse_openspec")

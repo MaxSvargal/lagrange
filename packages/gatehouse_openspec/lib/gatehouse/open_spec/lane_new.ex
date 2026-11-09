@@ -1,9 +1,10 @@
 defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
   Creates a lane worktree ready to commit in (`testing/FR-1109`): `git
-  worktree add -b lane/NAME DIR BASE`, the invoking checkout's `deps/` and
-  `_build/` cloned in (copy-on-write where the OS allows), then the session
-  hook's once-per-lock preparation (`testing/FR-1003`) run on it, which also
+  worktree add -b lane/NAME DIR BASE`, the directories the invoking
+  checkout's `deps/` and `_build/` resolve to cloned in (copy-on-write
+  where the OS allows), never a link to them, then the session hook's
+  once-per-lock preparation (`testing/FR-1003`) run on it, which also
   installs the githooks. Refuses an existing branch or directory before
   touching anything. With a change, claims it for the lane on the claims
   remote first (`coding-loop/FR-241`) and creates nothing when the claim is
@@ -111,16 +112,16 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
       _ ->
         File.rm_rf!(target)
-        {_, 0} = System.cmd("cp", ["-R", source, target], stderr_to_stdout: true)
+        {_, 0} = System.cmd("cp", ["-R", "-H", source, target], stderr_to_stdout: true)
         :ok
     end
   end
 
   defp fast_flags do
     case :os.type() do
-      {:unix, :darwin} -> ["-c", "-R"]
-      {:unix, :linux} -> ["-R", "--reflink=auto"]
-      _ -> ["-R"]
+      {:unix, :darwin} -> ["-c", "-R", "-H"]
+      {:unix, :linux} -> ["-R", "-H", "--reflink=auto"]
+      _ -> ["-R", "-H"]
     end
   end
 

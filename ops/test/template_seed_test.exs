@@ -1,7 +1,7 @@
 defmodule Ops.TemplateSeedTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @kernel "packages/lagrange_kernel"
 
   defp kernel(root, deps, config \\ nil) do

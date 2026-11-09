@@ -14,7 +14,7 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
   alias LagrangeTestKit.Database
 
   @moduletag :machine_global
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup_all do
     {:run, run} = Database.open(%{}, "sweeper", own: true)

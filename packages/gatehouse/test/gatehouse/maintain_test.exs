@@ -7,7 +7,7 @@ defmodule Gatehouse.MaintainTest do
   @date ~D[2026-10-29]
   @branch "maintenance/2026-10-29"
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp_dir} do
     root = Path.join(tmp_dir, "repo")

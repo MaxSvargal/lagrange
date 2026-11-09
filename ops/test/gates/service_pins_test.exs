@@ -4,7 +4,7 @@ defmodule Ops.Gates.ServicePinsTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @sha String.duplicate("ab", 32)
   @aarch64 String.duplicate("cd", 32)

@@ -13,7 +13,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @plugin Path.join(@package, "priv/claude_plugin")
   @script Path.join(@plugin, "scripts/session-start.sh")
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")
@@ -137,6 +137,22 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     refute File.exists?(Path.join(ctx.main, "deps"))
     assert git(ctx.main, ["status", "--porcelain"]) == ""
+  end
+
+  @tag subject: "testing/FR-1003/linked-deps"
+  test "a worktree whose deps links to a shared directory is prepared in a clone of its own",
+       ctx do
+    shared = Path.join(ctx.tmp_dir, "shared")
+    File.mkdir_p!(Path.join(shared, "dep_old"))
+    File.ln_s!(shared, Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    deps = Path.join(ctx.worktree, "deps")
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(deps)
+    assert File.ls!(deps) |> Enum.sort() == ["dep_a", "dep_old"]
+    assert File.ls!(shared) == ["dep_old"]
   end
 
   @tag scenario: "testing/FR-1003/S2"

@@ -211,7 +211,7 @@ defmodule Gatehouse.BookkeepingTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the driver under plain elixir reads the project's kinds and writes markers over ours",
        %{tmp_dir: dir} do
     File.write!(Path.join(dir, ".gatehouse.exs"), "[bookkeeping: #{inspect(@section)}]")

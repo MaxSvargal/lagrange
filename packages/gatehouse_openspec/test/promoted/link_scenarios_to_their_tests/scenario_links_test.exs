@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.Promoted.LinkScenariosToTheirTests.ScenarioLinksTes
   repo root.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     put(root, "openspec/specs/fixture-routing/spec.md", """

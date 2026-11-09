@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
 
   alias Gatehouse.OpenSpec.ProposedContract
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @plan_delta """
   ## ADDED Requirements

@@ -39,7 +39,7 @@ defmodule Gatehouse.Tests.Settings do
     globals: ["mix.lock", "config/**"],
     app_depth: 0,
     serial_tags: [],
-    shared_tags: [:tmp_dir],
+    shared_tags: [],
     machine_shared: [],
     ports: nil,
     store: "gatehouse-test-passes",

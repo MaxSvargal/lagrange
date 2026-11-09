@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.SchemasTest do
 
   alias Gatehouse.OpenSpec.Schemas
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     File.mkdir_p!(Path.join(root, "openspec"))

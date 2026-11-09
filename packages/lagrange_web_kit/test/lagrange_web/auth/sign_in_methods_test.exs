@@ -70,6 +70,7 @@ defmodule LagrangeWeb.Auth.SignInMethodsTest do
       build_conn(method, path)
       |> init_test_session(%{})
       |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
+      |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
       |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
 
     LagrangeWeb.Test.Router.call(conn, LagrangeWeb.Test.Router.init([]))

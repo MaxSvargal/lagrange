@@ -327,7 +327,13 @@ defmodule Gatehouse.Tests.Affected do
     keys = TestClosure.keys_in(graph, tests)
     ranks = Risk.ranks(graph, Risk.changed(graph.root), store, tests)
     prefix = store |> Store.beside("run") |> Path.basename()
-    dir = Path.join(System.tmp_dir!(), "#{prefix}-#{System.unique_integer([:positive])}")
+
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "#{prefix}-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(dir)
     run = Path.join(dir, "run.etf")
 

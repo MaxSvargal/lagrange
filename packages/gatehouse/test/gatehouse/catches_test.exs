@@ -3,7 +3,7 @@ defmodule Gatehouse.CatchesTest do
 
   alias Gatehouse.{Catches, Gates, Result, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "main")
@@ -40,7 +40,7 @@ defmodule Gatehouse.CatchesTest do
              [_, "precommit", "compile", "ok", _, _],
              [_, "precommit", "format", "ok", _, _],
              [_, "precommit", "compile", "ok", _, _],
-             [_, "precommit", "format", "failed", _, head]
+             [_, "precommit", "format", "failed", _, head, "unformatted"]
            ] = rows
 
     assert head != ""
@@ -64,6 +64,32 @@ defmodule Gatehouse.CatchesTest do
   test "a step passed in an earlier run is not a row", %{main: main} do
     Catches.record(main, "prepush", [%Result{step: step("compile"), status: :earlier}])
     refute File.exists?(Catches.path(main))
+  end
+
+  @tag subject: "Gatehouse.Tests.Repeat.package_reports/3"
+  test "a failed row ends with what the step said, so a seed that ran no tests says why",
+       %{main: main} do
+    report =
+      Enum.join(
+        [
+          "package_repeat failed:",
+          "  packages/a: seed 7 ran no tests after 0.5 min; its output ended:",
+          "** (CompileError) lib/a.ex:1: undefined function b/0"
+        ],
+        "\n"
+      )
+
+    Catches.record(
+      main,
+      "prepush",
+      Gates.run([step("package_repeat", fn _ -> Mix.raise(report) end)])
+    )
+
+    [row] = main |> Catches.path() |> File.read!() |> String.split("\n", trim: true)
+
+    assert [_, "prepush", "package_repeat", "failed", _, _, detail] = String.split(row, "\t")
+    assert detail =~ "packages/a: seed 7 ran no tests after 0.5 min; its output ended:"
+    assert detail =~ "(CompileError) lib/a.ex:1: undefined function b/0"
   end
 
   defp step(name, run \\ fn _ -> :ok end), do: %Step{name: name, run: run, fix: {:edit, "x"}}

@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.HostGatewayTest do
   @moduledoc "The platform's gateway step switches, probes and reports (`deployment/FR-233/S1`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "deployment/FR-233/S1"
 
   @script Path.expand("../../../priv/bin/gateway-switch.sh", __DIR__)

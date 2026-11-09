@@ -82,7 +82,7 @@ defmodule Axonn.Promoted.StopFalseGreensAndRedsInTheGates.RepeatLoadTest do
 
   @compile {:no_warn_undefined, [{Ops.PackageTests, :settle, 2}]}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "test"))

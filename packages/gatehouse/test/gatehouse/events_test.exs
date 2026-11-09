@@ -37,7 +37,7 @@ defmodule Gatehouse.EventsTest do
   test "a gate step carries the lane's context", %{lane: lane} do
     Catches.record(lane, "precommit", Gates.run([fail("format")]), env: %{})
 
-    assert [[_, "precommit", "format", "failed", _, short]] = ledger(lane)
+    assert [[_, "precommit", "format", "failed", _, short, "bad"]] = ledger(lane)
     assert [event] = events(lane, "gate_step")
 
     assert %{

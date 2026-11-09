@@ -13,7 +13,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
   @script Path.expand("../priv/claude_plugin/scripts/precommit.sh", __DIR__)
 
   setup do
-    dir = Path.join(System.tmp_dir!(), "commit-dir-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "commit-dir-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     on_exit(fn -> File.rm_rf!(dir) end)
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)

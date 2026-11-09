@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Host.EscrowInitTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     for tool <- ~w(age-keygen sops) do

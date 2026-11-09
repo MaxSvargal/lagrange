@@ -6,7 +6,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   @scripts Path.join(@package, "priv/claude_plugin/scripts")
 
   setup do
-    dir = Path.join(System.tmp_dir!(), "claude-plugin-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "claude-plugin-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     on_exit(fn -> File.rm_rf!(dir) end)
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
@@ -194,7 +199,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert skill_failures(@skills, "lagrange-reviewer", @reviewer) == []
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a reference it names that is missing fails naming the file", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
       references = Path.join(dir, "lagrange-reviewer/references")
@@ -225,7 +230,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert skill_failures(@skills, "lagrange-lane-protocol", @protocol) == []
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a copy without the stash rule fails naming `git stash`", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
       file = Path.join(dir, "lagrange-lane-protocol/SKILL.md")
@@ -243,7 +248,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   describe "graded prompts" do
     @skills Path.join(@package, "priv/claude_plugin/skills")
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "verification/FR-1061/S1"
     test "a lagrange skill without evals fails naming it", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
@@ -252,7 +257,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert eval_failures(dir) == ["lagrange-reviewer: no evals/evals.json"]
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "verification/FR-1061/S2"
     test "a prompt without expectations fails naming the skill and the prompt", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
@@ -266,7 +271,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
              ]
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a skill with two prompts fails even when another has many", %{tmp_dir: dir} do
       File.cp_r!(@skills, dir)
       file = Path.join(dir, "lagrange-orchestrator/evals/evals.json")

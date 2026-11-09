@@ -154,7 +154,8 @@ defmodule Ops.Gates do
       ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
-             run: task("openspec.check"),
+             command: "openspec.check --all",
+             run: task("openspec.check", ["--all"]),
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),

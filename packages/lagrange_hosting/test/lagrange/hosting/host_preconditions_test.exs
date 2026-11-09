@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.HostPreconditionsTest do
 
   alias Lagrange.Hosting.HostPreconditions
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Lagrange.Hosting.HostPreconditions.verify!/1"
   test "an absent slice names the slice and the confinement role and creates nothing",

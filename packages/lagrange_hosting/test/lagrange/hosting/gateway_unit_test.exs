@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.GatewayUnitTest do
   @moduledoc "`deployment/FR-091` S3 and S4: what the rendered gateway unit holds and runs under."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @gateway Path.expand(

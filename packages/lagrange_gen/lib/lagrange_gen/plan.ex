@@ -287,8 +287,16 @@ defmodule LagrangeGen.Plan do
   @doc "Whether people sign in to the application `plan` builds."
   def accounts?(%__MODULE__{} = plan) do
     organizations?(plan) or "accounts" in plan.items or subscriptions?(plan) or
+      members_pages(plan) != [] or
       Enum.any?(plan.entities, &(scope(&1) == "account" or &1["follows"] == "account"))
   end
+
+  @doc """
+  The paths of the pages `plan` marks `"access": "members"`, in plan order:
+  a signed-out visitor at one is sent to sign in.
+  """
+  def members_pages(%__MODULE__{} = plan),
+    do: for(%{"path" => path, "access" => "members"} <- plan.pages, do: path)
 
   @doc """
   The plan with every visitor entity following the account when people

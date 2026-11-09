@@ -8,7 +8,7 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
   alias Gatehouse.{Actor, SourceRules}
   alias Gatehouse.SourceRules.TestIntegrity
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @test_file "test/shop_test.exs"
 
@@ -147,5 +147,34 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
 
     assert {:error, text} = TestIntegrity.run(dir, actor: :agent, config: config)
     assert text =~ "1 assertion lines removed and 0 added"
+  end
+
+  describe "a merge of the base into the work" do
+    # The work commits its lib change; `main` rewrites the test, dropping
+    # three assertion lines; the work then merges `main` without committing.
+    setup %{tmp_dir: dir} do
+      touch_lib(dir)
+      commit!(dir, "work")
+      git!(dir, ["checkout", "-q", "main"])
+      weaken(dir)
+      commit!(dir, "main rewrites its test")
+      git!(dir, ["checkout", "-q", "work"])
+      git!(dir, ["merge", "-q", "--no-ff", "--no-commit", "main"])
+      :ok
+    end
+
+    @tag scenario: "verification/FR-1002/S7"
+    test "the base's own test rewrite is not the agent's", %{tmp_dir: dir} do
+      assert TestIntegrity.run(dir, actor: :agent) == :ok
+    end
+
+    @tag scenario: "verification/FR-1002/S8"
+    test "an assertion the merge drops from the base's side still blocks", %{tmp_dir: dir} do
+      merged = File.read!(Path.join(dir, @test_file))
+      put!(dir, @test_file, String.replace(merged, "    assert Shop.total([1, 2]) == 3\n", ""))
+
+      assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+      assert text =~ "#{@test_file}: 1 assertion lines removed and 0 added"
+    end
   end
 end
