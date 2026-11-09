@@ -495,7 +495,8 @@ defmodule Lagrange.Loop.Runner do
 
       record(st, nil, change, "finish_repair", %{
         "kind" => Atom.to_string(kind),
-        "task" => task.id
+        "task" => task.id,
+        "text" => task.text
       })
 
       {st, outcome} = run_task(%{st | session: nil}, task)
@@ -1089,17 +1090,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
-
-    record(
-      st,
-      run,
-      task.change,
-      "verdict",
-      Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
-    )
-
-    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
-    {%{st | session: nil, last_check: nil}, :waiting}
+    park_kept(st, run, task, ask, ref, data)
   end
 
   defp keep(st, run, task) do
@@ -1302,13 +1293,14 @@ defmodule Lagrange.Loop.Runner do
 
   defp first_line(_text), do: nil
 
-  defp park_kept(st, run, task, ask, ref) do
-    record(st, run, task.change, "verdict", %{
-      "task" => task.id,
-      "verdict" => "waiting",
-      "ask" => ask,
-      "ref" => ref
-    })
+  defp park_kept(st, run, task, ask, ref, data \\ %{}) do
+    record(
+      st,
+      run,
+      task.change,
+      "verdict",
+      Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
+    )
 
     Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
     {%{st | session: nil, last_check: nil}, :waiting}
@@ -1516,15 +1508,14 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, run} <- parked(root, prefix),
          {:ok, rewrite} <- rewrite_reason(run, text),
-         {:ok, profile} <- answer_profile(root, opts) do
-      loop = Ash.get!(Loop, run.loop_id)
+         {:ok, profile} <- answer_profile(root, opts),
+         loop = Ash.get!(Loop, run.loop_id),
+         worktree = loop.worktree,
+         :ok = Worktree.switch(worktree, run.branch),
+         {:ok, task} <- task_of(worktree, run) do
       config = HostProfile.on_host(profile, Config.load(root))
-      worktree = loop.worktree
-      :ok = Worktree.switch(worktree, run.branch)
       if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
       run = Ash.update!(run, %{}, action: :resume)
-      [task] = worktree |> Tasks.all(run.change) |> Enum.filter(&(&1.id == run.task))
-      task = Map.put(task, :change, run.change)
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
 
@@ -1608,6 +1599,31 @@ defmodule Lagrange.Loop.Runner do
       [run] -> {:error, "run #{run.id} is #{run.state}, not waiting on a person"}
       [] -> {:error, "no run of #{root} starts with #{prefix}"}
       _ -> {:error, "#{prefix} names more than one run; give more of its id"}
+    end
+  end
+
+  defp task_of(worktree, run) do
+    case Enum.filter(Tasks.all(worktree, run.change), &(&1.id == run.task)) do
+      [task] -> {:ok, Map.put(task, :change, run.change)}
+      [] -> repair_of(run)
+    end
+  end
+
+  defp repair_of(run) do
+    Event
+    |> Ash.Query.for_read(:repairs_of_task, %{
+      loop_id: run.loop_id,
+      change: run.change,
+      task: run.task
+    })
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{data: %{"kind" => kind, "text" => text}} when is_binary(text) ->
+        {:ok, Finish.recorded_repair(run.change, String.to_existing_atom(kind), run.task, text)}
+
+      _ ->
+        {:error, "run #{run.id}'s task #{run.task} is in neither tasks.md nor a recorded repair"}
     end
   end
 
