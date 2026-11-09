@@ -74,6 +74,24 @@ defmodule Lagrange.Hosting.Extension do
   def provides, do: [:app_hosting]
 
   @impl Lagrange.Extension
+  def routes do
+    quote do
+      forward "/gateway/v1", Lagrange.Hosting.Web.AiGateway
+    end
+  end
+
+  @impl Lagrange.Extension
+  def internal_routes do
+    quote do
+      get "/internal/tls/authorize", Lagrange.Hosting.Web.TlsAuthorize, []
+      get "/internal/release", Lagrange.Hosting.Web.Release, []
+    end
+  end
+
+  @impl Lagrange.Extension
+  def endpoint_plugs, do: [{Lagrange.Hosting.Web.ColdStart, []}]
+
+  @impl Lagrange.Extension
   def config_keys do
     [
       {:lagrange_hosting, nil,

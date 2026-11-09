@@ -4,10 +4,10 @@
 
 ## 2. Web
 
-- [ ] 2.1 Add `LagrangeWeb.Extension` (children, the API routes moved from Axonn's `axonn_web/api/*`) and `LagrangeAdminWeb.Extension` (`AtlasLive.Feed`). Verify `web-shell/FR-431/S1`. Oracle: without registration, the feed is not running.
-- [ ] 2.2 Move hosting's web face into `Lagrange.Hosting.Web.*` as plugs (design D1), add `plug` to hosting's deps, and declare `routes/0`. Verify `web-shell/FR-431/S2`. Oracle: with `/gateway/v1` unmounted, S2 answers 404.
-- [ ] 2.3 Add `lagrange_internal_routes/1` and hosting's `internal_routes/0`. Verify `web-shell/FR-432/S1`. Oracle: expanding the routes in the public router makes the public request answer.
-- [ ] 2.4 Add `lagrange_endpoint_plugs/0` and hosting's ColdStart. Verify `web-shell/FR-433/S1` with the cold-start cases from Axonn's plug test. Oracle: without the call, the stopped host's request reaches the router.
+- [x] 2.1 Add `LagrangeWeb.Extension` (children, the API routes moved from Axonn's `axonn_web/api/*`) and `LagrangeAdminWeb.Extension` (`AtlasLive.Feed`). Verify `web-shell/FR-431/S1`. Oracle: without registration, the feed is not running. Done: web kit and admin kit extension tests pass; the admin feed test is in the admin kit.
+- [x] 2.2 Move hosting's web face into `Lagrange.Hosting.Web.*` as plugs (design D1), add `plug` to hosting's deps, and declare `routes/0`. Verify `web-shell/FR-431/S2`. Oracle: with `/gateway/v1` unmounted, S2 answers 404. Done: hosting routes_test passes (forged tokens reach the gateway and the API).
+- [x] 2.3 Add `lagrange_internal_routes/1` and hosting's `internal_routes/0`. Verify `web-shell/FR-432/S1`. Oracle: expanding the routes in the public router makes the public request answer. Done: internal_routes_test passes; the public endpoint answers 404.
+- [x] 2.4 Add `lagrange_endpoint_plugs/0` and hosting's ColdStart. Verify `web-shell/FR-433/S1` with the cold-start cases from Axonn's plug test. Oracle: without the call, the stopped host's request reaches the router. Done: cold_start_test passes (503, one job, unread body, no restart, own hosts pass).
 
 ## 3. Setup and commands
 
