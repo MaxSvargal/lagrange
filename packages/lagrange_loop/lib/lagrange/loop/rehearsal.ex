@@ -88,9 +88,8 @@ defmodule Lagrange.Loop.Rehearsal do
 
   defp tree(root) do
     with tree when is_binary(tree) <- Gatehouse.Gates.tree_hash(root),
-         {sub, 0} <-
-           System.cmd("git", ["rev-parse", "#{tree}:#{@lib}"], cd: root, stderr_to_stdout: true) do
-      {:ok, String.trim(sub)}
+         {:ok, sub} <- Git.run(root, ["rev-parse", "#{tree}:#{@lib}"]) do
+      {:ok, sub}
     else
       _ -> {:error, "#{root} holds no #{@lib}: rehearse runs in the Lagrange checkout"}
     end
