@@ -3,7 +3,8 @@ defmodule Lagrange.Product.Wiring do
   Each place a product knows the framework checkout beyond resolving its
   dependencies (`platform/FR-079`): a `lagrange.exs`, an evaluation of it or
   another use of its path in any source file, a config import from outside
-  the product's `config/`, and a test helper naming a package's migrations
+  the product's `config/` other than a package's `priv/` file found through
+  `Mix.Project.deps_paths/0`, and a test helper naming a package's migrations
   directory. `findings/1` adds a suite on the kit whose `test` alias starts the application
   (`testing/FR-920`) and the product's departures from the standard shape
   (`platform/FR-093`).
@@ -274,7 +275,23 @@ defmodule Lagrange.Product.Wiring do
   defp inside_config?({:<<>>, _meta, parts}),
     do: Enum.all?(parts, &(is_binary(&1) or match?({:"::", _, _}, &1))) and not dot_dot?(parts)
 
-  defp inside_config?(_variable), do: false
+  defp inside_config?(file), do: package_priv?(file)
+
+  defp package_priv?(file) do
+    {_ast, {deps?, literals}} =
+      Macro.prewalk(file, {false, []}, fn
+        {{:., _, [{:__aliases__, _, [:Mix, :Project]}, :deps_paths]}, _, _} = node, {_, acc} ->
+          {node, {true, acc}}
+
+        literal, {deps?, acc} when is_binary(literal) ->
+          {literal, {deps?, [literal | acc]}}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    deps? and Enum.all?(literals, &String.starts_with?(&1, "priv/"))
+  end
 
   defp dot_dot?(parts), do: Enum.any?(parts, &(is_binary(&1) and String.contains?(&1, "..")))
 

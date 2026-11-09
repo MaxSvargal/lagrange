@@ -62,3 +62,6 @@
   (`routing/FR-061`): the last pass and `failing_since`, or `:no_router` on a
   node without a reconciler. Ask for a pass with `CaddyReconciler.request/0`;
   never wait on one from a request.
+- `db.provisioner` (`Lagrange.Hosting.Provisioner.run/0`) creates or
+  reasserts the sandbox provisioning role as `LAGRANGE_DB_SUPERUSER`:
+  `mix lagrange.op db.provisioner`, or `Lagrange.Platform.Release.op/2` in a release.

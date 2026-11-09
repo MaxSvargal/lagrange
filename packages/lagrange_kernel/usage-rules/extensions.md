@@ -103,3 +103,17 @@ the key or command that fixes it, never a value (`platform/FR-073`).
   the slot's setup unit runs it before migrations, so a failing check stops
   the deploy before the switch.
 - Add a check as an extension's `boot_checks/0`; never a second list.
+
+## Setup steps and operator commands
+
+- `Lagrange.Platform.Release.setup/0` runs the kernel's steps, then each
+  registered extension's `setup_steps/0` (`[{name, fun}]`, the shape of
+  `steps/0`), the product's own last (`platform/FR-224`). A host's setup unit
+  runs it unless the product sets `lagrange_release_module`. Declare a seed
+  there; never write a product `Release.setup/0`.
+- Declare an operator command as `{name, {module, function}, summary}` in
+  `operator_commands/0`; the function takes string arguments and returns
+  `{:ok, line}` or `{:error, line}`. `mix lagrange.op NAME ARGS` runs it in
+  development and `Lagrange.Platform.Release.op/2` in a release
+  (`platform/FR-225`). The kernel declares `operators.*` and
+  `telegram.register` (`Lagrange.Accounts.Notification.Telegram.register/0`).

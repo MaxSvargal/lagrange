@@ -48,6 +48,30 @@ defmodule Lagrange.Engine.Kernel do
   def boot, do: Lagrange.Tracing.setup()
 
   @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_engine, Lagrange.Engine.Workers.CompactRunHistoryWorker,
+       [
+         enabled?: [
+           type: :boolean,
+           variable: "LAGRANGE_RUN_HISTORY_COMPACTION_ENABLED",
+           former: ["<APP>_RUN_HISTORY_COMPACTION_ENABLED"],
+           parse: &(&1 == "true")
+         ]
+       ]},
+      {:lagrange_engine, Lagrange.Tracing,
+       [
+         enabled: [
+           type: :boolean,
+           variable: "LAGRANGE_TRACING",
+           former: ["<APP>_TRACING"],
+           parse: &%{"1" => true, "0" => false}[&1]
+         ]
+       ]}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def running, do: StageRunner.running()
 
   @impl Lagrange.Extension

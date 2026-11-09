@@ -1,24 +1,26 @@
 ## 1. Callbacks
 
-- [ ] 1.1 Add the optional `internal_routes/0`, `endpoint_plugs/0`, `setup_steps/0`, `operator_commands/0`, `rehearsal_rewrites/0` and `renamed_workers/0` to `Lagrange.Extension`, with empty defaults in `@empty`. Verify by compiling every package unchanged. Oracle: a missing default makes `mix compile --warnings-as-errors` fail in billing.
+- [x] 1.1 Add the optional `internal_routes/0`, `endpoint_plugs/0`, `setup_steps/0`, `operator_commands/0`, `rehearsal_rewrites/0` and `renamed_workers/0` to `Lagrange.Extension`, with empty defaults in `@empty`. Verify by compiling every package unchanged. Oracle: a missing default makes `mix compile --warnings-as-errors` fail in billing. Done: resource and billing compile clean.
 
 ## 2. Web
 
-- [ ] 2.1 Add `LagrangeWeb.Extension` (children, the API routes moved from Axonn's `axonn_web/api/*`) and `LagrangeAdminWeb.Extension` (`AtlasLive.Feed`). Verify `web-shell/FR-431/S1`. Oracle: without registration, the feed is not running.
-- [ ] 2.2 Move hosting's web face into `Lagrange.Hosting.Web.*` as plugs (design D1), add `plug` to hosting's deps, and declare `routes/0`. Verify `web-shell/FR-431/S2`. Oracle: with `/gateway/v1` unmounted, S2 answers 404.
-- [ ] 2.3 Add `lagrange_internal_routes/1` and hosting's `internal_routes/0`. Verify `web-shell/FR-432/S1`. Oracle: expanding the routes in the public router makes the public request answer.
-- [ ] 2.4 Add `lagrange_endpoint_plugs/0` and hosting's ColdStart. Verify `web-shell/FR-433/S1` with the cold-start cases from Axonn's plug test. Oracle: without the call, the stopped host's request reaches the router.
+- [x] 2.1 Add `LagrangeWeb.Extension` (children, the API routes moved from Axonn's `axonn_web/api/*`) and `LagrangeAdminWeb.Extension` (`AtlasLive.Feed`). Verify `web-shell/FR-431/S1`. Oracle: without registration, the feed is not running. Done: web kit and admin kit extension tests pass; the admin feed test is in the admin kit.
+- [x] 2.2 Move hosting's web face into `Lagrange.Hosting.Web.*` as plugs (design D1), add `plug` to hosting's deps, and declare `routes/0`. Verify `web-shell/FR-431/S2`. Oracle: with `/gateway/v1` unmounted, S2 answers 404. Done: hosting routes_test passes (forged tokens reach the gateway and the API).
+- [x] 2.3 Add `lagrange_internal_routes/1` and hosting's `internal_routes/0`. Verify `web-shell/FR-432/S1`. Oracle: expanding the routes in the public router makes the public request answer. Done: internal_routes_test passes; the public endpoint answers 404.
+- [x] 2.4 Add `lagrange_endpoint_plugs/0` and hosting's ColdStart. Verify `web-shell/FR-433/S1` with the cold-start cases from Axonn's plug test. Oracle: without the call, the stopped host's request reaches the router. Done: cold_start_test passes (503, one job, unread body, no restart, own hosts pass).
 
 ## 3. Setup and commands
 
-- [ ] 3.1 Add `Lagrange.Platform.Release.setup/0` (design D4) with `harden` in the kernel, and declare the model-access and billing seeds. Point `lagrange_release_module` and `lagrange_backup_rehearsal_module` at it. Verify `platform/FR-224/S1` and `S2`, and a `product-setup` template test for `my_shop`. Oracle: the old `capitalize` default renders `My_shop.Release`.
-- [ ] 3.2 Add `operator_commands/0` declarations, `mix lagrange.op` and `Release.op/2`. Verify `platform/FR-225/S1` and `S2`. Oracle: an unknown name exits 0.
+- [x] 3.1 Add `Lagrange.Platform.Release.setup/0` (design D4) with `harden` in the kernel, and declare the model-access and billing seeds. Point `lagrange_release_module` and `lagrange_backup_rehearsal_module` at it. Verify `platform/FR-224/S1` and `S2`, and a `product-setup` template test for `my_shop`. Oracle: the old `capitalize` default renders `My_shop.Release`. Done: platform_release_setup_test and the host release_module_default_test pass.
+- [x] 3.2 Add `operator_commands/0` declarations, `mix lagrange.op` and `Release.op/2`. Verify `platform/FR-225/S1` and `S2`. Oracle: an unknown name exits 0. Done: operator_commands_test passes; hosting declares db.provisioner.
 
 ## 4. Boot and config
 
-- [ ] 4.1 Add the kernel's `:mailer` boot check. Verify `platform/FR-226/S1`. Oracle: the check returns `:ok` with the key unset.
-- [ ] 4.2 Ship `priv/config/dotenv.exs` and add the `import_config` line to `lagrange_kernel.install`. Verify `platform/FR-227/S1` in a fixture worktree. Oracle: without the gitdir fallback, the worktree prints `false`.
-- [ ] 4.3 Add the `LAGRANGE_HTTP_BIND`, sandbox password, maintenance database and `SANDBOX_CREDENTIAL_KEY` rows, then each row of Axonn's `environment.ex` that names a framework variable to its owning extension. Add `config_keys_cover_reads_test.exs`. Verify `platform/FR-228/S1` and `S2`. Oracle: deleting the hosting password row fails S2.
+- [x] 4.1 Add the kernel's `:mailer` boot check. Verify `platform/FR-226/S1`. Oracle: the check returns `:ok` with the key unset. Done: `mailer_boot_check_test.exs` passes.
+- [x] 4.2 Ship `priv/config/dotenv.exs` and add the `import_config` line to `lagrange_kernel.install`. Verify `platform/FR-227/S1` in a fixture worktree. Oracle: without the gitdir fallback, the worktree prints `false`. Done: `dotenv_test.exs` passes; Wiring admits a `priv/` import found through `deps_paths`.
+- [x] 4.3 Add the `LAGRANGE_HTTP_BIND`, sandbox password, maintenance database and `SANDBOX_CREDENTIAL_KEY` rows, then each row of Axonn's `environment.ex` that names a framework variable to its owning extension. Add `config_keys_cover_reads_test.exs`. Verify `platform/FR-228/S1` and `S2`. Oracle (SCR-001): deleting hosting's `LAGRANGE_SANDBOX_TOOLCHAIN` row fails S2, naming `sandbox_settings.ex:77`. Done: `http_bind_test.exs` and `config_keys_cover_reads_test.exs` pass.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex -- renamed the `LAGRANGE_SANDBOX_TOOLCHAIN` row's variable
+  Caught-by: packages/lagrange_kernel/test/lagrange/config_keys_cover_reads_test.exs -- "the runtime packages read only variables an extension's config_keys declares"
 
 ## 5. Moved behaviour
 

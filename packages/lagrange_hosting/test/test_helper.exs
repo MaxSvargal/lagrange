@@ -30,6 +30,7 @@ LagrangeTestKit.start_platform(
         [
           {Finch, name: Lagrange.Hosting.Routing.CaddyFinch},
           Lagrange.Hosting.CredentialProbe.Secrets,
+          {Lagrange.Hosting.Test.Endpoint, secret_key_base: String.duplicate("h", 64)},
           {LagrangeTestKit.Shares,
            resources: elem(Code.eval_file(Path.expand("shares.exs", __DIR__)), 0)}
         ],

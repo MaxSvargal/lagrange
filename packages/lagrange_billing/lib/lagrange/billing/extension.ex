@@ -34,10 +34,64 @@ defmodule Lagrange.Billing.Extension do
   end
 
   @impl Lagrange.Extension
+  def setup_steps do
+    [
+      {"seed_billing_plans", fn -> seeded(&Lagrange.Billing.seed_plans/0) end},
+      {"seed_credit_packs", fn -> seeded(&Lagrange.Billing.seed_credit_packs/0) end}
+    ]
+  end
+
+  defp seeded(seed) do
+    with {:ok, keys} <- Lagrange.Platform.Release.with_repo([:ash, :ecto_sql], seed),
+         do: {:ok, "seeded: #{Lagrange.Platform.Release.fmt(keys)}"}
+  end
+
+  @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.Billing]
 
   @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_billing, "priv/repo/migrations")
+
+  @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_billing, Lagrange.Billing,
+       [
+         rates: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_BILLING_RATES",
+           former: ["<APP>_BILLING_RATES"]
+         ]
+       ]},
+      {:lagrange_payments, :ameriabank,
+       [
+         mode: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_MODE",
+           former: ["AMERIABANK_MODE"],
+           not_in: [:test]
+         ],
+         bindings: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_BINDINGS",
+           former: ["AMERIABANK_BINDINGS"],
+           not_in: [:test]
+         ],
+         language: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_LANGUAGE",
+           former: ["AMERIABANK_LANGUAGE"],
+           not_in: [:test]
+         ],
+         currencies: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_CURRENCIES",
+           former: ["AMERIABANK_CURRENCIES"],
+           not_in: [:test]
+         ]
+       ]}
+    ]
+  end
 
   @impl Lagrange.Extension
   def boot_checks do
