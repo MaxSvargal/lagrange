@@ -915,6 +915,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_read" => figures.cache_read,
       "output" => figures.output,
       "turn_peak" => figures.peak,
+      "start_context" => figures.start_context,
       "peak" => st.session.peak,
       "budget" => st.config[:session_tokens],
       "cost_usd" => figures.cost_usd,

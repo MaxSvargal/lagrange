@@ -216,6 +216,7 @@ defmodule Lagrange.Loop.Status do
         tokens: tokens,
         cache_read_share: if(held > 0, do: sum.("cache_read") / held, else: 0.0),
         tokens_per_task: if(done != [], do: div(tokens, length(done))),
+        start: hd(turns).data["start_context"],
         peak: last.data["peak"] || 0,
         budget: last.data["budget"] || Enum.find_value(done, & &1.data["budget"]),
         first_pass: share(done, & &1.data["first_pass"]),
@@ -372,8 +373,9 @@ defmodule Lagrange.Loop.Status do
         ["", "Coder sessions:"] ++
         Enum.map(m.sessions, fn s ->
           left = if s.budget, do: ", budget #{s.budget}, #{s.budget - s.peak} left", else: ""
+          start = if s.start, do: "start #{s.start}, ", else: ""
 
-          "  #{s.id}: #{s.closed} closed #{inspect(s.tasks)}, ramp-up #{s.ramp}, cache-read #{pct(s.cache_read_share)}, #{s.tokens_per_task || "n/a"} tokens per closed task, peak #{s.peak}#{left}#{mark(s.complete)}"
+          "  #{s.id}: #{s.closed} closed #{inspect(s.tasks)}, ramp-up #{s.ramp} re-read, cache-read #{pct(s.cache_read_share)}, #{s.tokens_per_task || "n/a"} tokens per closed task, #{start}peak #{s.peak}#{left}#{mark(s.complete)}"
         end) ++
         [
           "",

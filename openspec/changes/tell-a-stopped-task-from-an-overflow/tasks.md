@@ -9,7 +9,9 @@
 
 ## 2. Counting
 
-- [ ] 2.1 Write `coding-loop/FR-244/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/turn_figures_test.exs`, S1 on `test/fixtures/loop/streams/usage_peak.jsonl` and S2 with a scripted session; both are red on `main`. Then add `start_context` and the result's output to `Agent.Stream.figures/1`, `"start_context"` to `Runner.record_turn/6`, and `start N` and `ramp-up N re-read` to the session line of `Lagrange.Loop.Status` by design D4. Verify S1, S2, `recorded_stream_test.exs` and `status_metrics_test.exs` pass. Oracle: the per-call sum gives 51 in S1; printing the first turn's ramp-up as the start gives 64328 for start in S2.
+- [x] 2.1 Write `coding-loop/FR-244/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/turn_figures_test.exs`, S1 on `test/fixtures/loop/streams/usage_peak.jsonl` and S2 with a scripted session; both are red on `main`. Then add `start_context` and the result's output to `Agent.Stream.figures/1`, `"start_context"` to `Runner.record_turn/6`, and `start N` and `ramp-up N re-read` to the session line of `Lagrange.Loop.Status` by design D4. Verify S1, S2, `recorded_stream_test.exs` and `status_metrics_test.exs` pass. Oracle: the per-call sum gives 51 in S1; printing the first turn's ramp-up as the start gives 64328 for start in S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- `start: hd(turns).data["start_context"]` became `start: hd(turns).data["before_first_edit"]` in `sessions/2`; the per-call output sum on `main` is the other fault
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/turn_figures_test.exs -- "the start context stands beside the budget, the ramp-up apart"; on `main`, "output tokens come from the result event" (51 for 316)
 
 ## 3. Recorded turns
 
