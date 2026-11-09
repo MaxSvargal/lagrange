@@ -49,11 +49,11 @@
 - name: Find ffprobe at the path media work names
   ansible.builtin.stat:
     path: "{{ lagrange_ffprobe }}"
-  register: lagrange_ffprobe
+  register: lagrange_ffprobe_found
 
 - name: Read-back, ffprobe is executable
   ansible.builtin.assert:
-    that: lagrange_ffprobe.stat.exists and lagrange_ffprobe.stat.executable
+    that: lagrange_ffprobe_found.stat.exists and lagrange_ffprobe_found.stat.executable
     fail_msg: ffprobe is not at {{ lagrange_ffprobe }}
     quiet: true
   when: not ansible_check_mode
