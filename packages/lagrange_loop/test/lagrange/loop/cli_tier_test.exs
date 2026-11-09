@@ -63,6 +63,19 @@ defmodule Lagrange.Loop.CliTierTest do
     refute turn.text =~ "loop-fixture-secret"
   end
 
+  @tag scenario: "coding-loop/FR-250/S1"
+  test "a CLI not on PATH is a harness fault naming it, not an agent exit", %{dir: dir} do
+    assert {:error, reason} = Cli.turn(request(dir), executable: "lagrange-loop-no-such-cli")
+    assert reason == Cli.missing("lagrange-loop-no-such-cli")
+    assert reason =~ "lagrange-loop-no-such-cli"
+
+    assert {:error, ^reason} =
+             Cli.turn(Map.put(request(dir), :as, "nobody"),
+               executable: "claude",
+               sudo: "lagrange-loop-no-such-cli"
+             )
+  end
+
   test "a CLI tier test flunks with the sign-in hint when the CLI is not signed in", %{dir: dir} do
     cli = executable!(Path.join(dir, "claude"), "cat > /dev/null\n" <> @unsigned)
 
