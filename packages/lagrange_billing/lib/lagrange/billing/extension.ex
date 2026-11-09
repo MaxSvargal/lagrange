@@ -34,6 +34,19 @@ defmodule Lagrange.Billing.Extension do
   end
 
   @impl Lagrange.Extension
+  def setup_steps do
+    [
+      {"seed_billing_plans", fn -> seeded(&Lagrange.Billing.seed_plans/0) end},
+      {"seed_credit_packs", fn -> seeded(&Lagrange.Billing.seed_credit_packs/0) end}
+    ]
+  end
+
+  defp seeded(seed) do
+    with {:ok, keys} <- Lagrange.Platform.Release.with_repo([:ash, :ecto_sql], seed),
+         do: {:ok, "seeded: #{Lagrange.Platform.Release.fmt(keys)}"}
+  end
+
+  @impl Lagrange.Extension
   def ash_domains, do: [Lagrange.Billing]
 
   @impl Lagrange.Extension

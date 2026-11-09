@@ -11,7 +11,7 @@
 
 ## 3. Setup and commands
 
-- [ ] 3.1 Add `Lagrange.Platform.Release.setup/0` (design D4) with `harden` in the kernel, and declare the model-access and billing seeds. Point `lagrange_release_module` and `lagrange_backup_rehearsal_module` at it. Verify `platform/FR-224/S1` and `S2`, and a `product-setup` template test for `my_shop`. Oracle: the old `capitalize` default renders `My_shop.Release`.
+- [x] 3.1 Add `Lagrange.Platform.Release.setup/0` (design D4) with `harden` in the kernel, and declare the model-access and billing seeds. Point `lagrange_release_module` and `lagrange_backup_rehearsal_module` at it. Verify `platform/FR-224/S1` and `S2`, and a `product-setup` template test for `my_shop`. Oracle: the old `capitalize` default renders `My_shop.Release`. Done: platform_release_setup_test and the host release_module_default_test pass.
 - [ ] 3.2 Add `operator_commands/0` declarations, `mix lagrange.op` and `Release.op/2`. Verify `platform/FR-225/S1` and `S2`. Oracle: an unknown name exits 0.
 
 ## 4. Boot and config

@@ -6,6 +6,23 @@ defmodule Lagrange.ModelAccess.Extension do
   @impl Lagrange.Extension
   def children(_options), do: [Lagrange.ModelAccess.Supervisor]
 
+  @impl Lagrange.Extension
+  def setup_steps do
+    [
+      {"seed_plan_caps",
+       fn ->
+         {:ok, report} =
+           Lagrange.Platform.Release.with_repo([:ash, :ecto_sql], &Lagrange.ModelAccess.Seed.run/0)
+
+         {:ok,
+          "created: #{fmt(report.created)}; kept: #{fmt(report.kept)}; " <>
+            "layers: #{length(report.layers)}; image models: #{fmt(report.image_models)}"}
+       end}
+    ]
+  end
+
+  defp fmt(names), do: Lagrange.Platform.Release.fmt(names)
+
   # A suite's credential key: fixed so every developer's fixtures decrypt, and
   # never a host's, since a release reads SANDBOX_CREDENTIAL_KEY.
   @suite_credential_key "i6Sg1FnEGhBjbEhsbJeNTwnKJdFIab25N8B1g3bpYnI="

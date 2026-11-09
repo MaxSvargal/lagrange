@@ -63,7 +63,7 @@ lagrange_backup_units:
   - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-restore-drill"}
   - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-wal-archive-check"}
 
-lagrange_backup_rehearsal_module: "{{ lagrange_product | capitalize }}.Release"
+lagrange_backup_rehearsal_module: Lagrange.Platform.Release
 
 lagrange_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/' ~ lagrange_product ~ '-rehearsal-export'}] if lagrange_rehearsal_recipient | length > 0 else [] }}"
 

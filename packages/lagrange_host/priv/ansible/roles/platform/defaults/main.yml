@@ -27,7 +27,7 @@ lagrange_host_reserved_ports:
   - {port: 9000, claimant: "Garage's S3 API"}
   - {port: 9443, claimant: "the backup TLS front"}
 lagrange_release_root: "/opt/{{ lagrange_product }}/current"
-lagrange_release_module: "{{ lagrange_product.split('_') | map('capitalize') | join }}.Release"
+lagrange_release_module: Lagrange.Platform.Release
 lagrange_release_bin: "{{ lagrange_release_root }}/bin/{{ lagrange_release_name }}"
 lagrange_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
 lagrange_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ lagrange_release_name }}"

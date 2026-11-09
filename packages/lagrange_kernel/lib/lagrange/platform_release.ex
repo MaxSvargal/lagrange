@@ -199,6 +199,163 @@ defmodule Lagrange.Platform.Release do
   end
 
   @doc """
+  The whole deploy chain (`platform/FR-224`), halting non-zero on the first
+  failure: `setup_steps/1` for the configured product through `run_steps/1`.
+  Re-running it is a no-op.
+  """
+  @spec setup() :: :ok | no_return()
+  def setup do
+    load()
+
+    case setup_steps(Lagrange.Config.get_env(:lagrange_kernel, :product)) do
+      {:ok, steps} ->
+        run_steps(steps)
+        IO.puts("setup: complete")
+
+      {:error, message} ->
+        IO.puts(:stderr, "setup: #{message}")
+        System.halt(1)
+    end
+  end
+
+  @doc """
+  The steps `setup/0` runs: `kernel` (`steps/0`, `harden` before `verify`,
+  and `rename_workers`), then each registered extension's `setup_steps/0` in
+  registration order, the product's own extension last. `{:error, message}`
+  names a step two of them declare.
+  """
+  @spec setup_steps(module() | nil, [step()]) :: {:ok, [step()]} | {:error, String.t()}
+  def setup_steps(product, kernel \\ kernel_steps()) do
+    declared =
+      for extension <- own_last(product), step <- Lagrange.Extension.get(extension, :setup_steps) do
+        {extension, step}
+      end
+
+    owners = Enum.map(kernel, fn {name, _fun} -> {name, Lagrange.Platform.Kernel} end)
+
+    declared
+    |> Enum.map(fn {extension, {name, _fun}} -> {name, extension} end)
+    |> then(&(owners ++ &1))
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.filter(fn {_name, by} -> length(by) > 1 end)
+    |> case do
+      [] ->
+        {:ok, kernel ++ Enum.map(declared, &elem(&1, 1))}
+
+      duplicates ->
+        {:error,
+         Enum.map_join(duplicates, "; ", fn {name, by} ->
+           "step #{inspect(name)} is declared by #{Enum.map_join(by, " and ", &inspect/1)}"
+         end)}
+    end
+  end
+
+  defp kernel_steps do
+    {verify, steps} = List.keytake(steps(), "verify", 0)
+    steps ++ [{"harden", &harden/0}, verify, {"rename_workers", &rename_workers/0}]
+  end
+
+  defp own_last(product) do
+    app = product && Application.get_application(product)
+
+    product
+    |> Lagrange.Platform.Application.contributors()
+    |> Enum.reject(&(&1 == Lagrange.Platform.Kernel))
+    |> Enum.sort_by(&(app != nil and Application.get_application(&1) == app))
+  end
+
+  @doc """
+  Revokes `CONNECT` on the platform database from `PUBLIC` on `repo/0`'s
+  own server, then reads it back.
+  """
+  @spec harden() :: {:ok, String.t()} | {:error, term()}
+  def harden, do: Database.revoke_public(start_postgrex())
+
+  @doc """
+  Points the jobs waiting in `oban_jobs` under a worker name an extension's
+  `renamed_workers/0` lists at its current module (`platform/FR-230`).
+  Idempotent; `{:ok, line}` names how many moved.
+  """
+  @spec rename_workers() :: {:ok, String.t()} | {:error, term()}
+  def rename_workers do
+    case renamed_workers() do
+      renames when renames == %{} ->
+        {:ok, "no renamed workers"}
+
+      renames ->
+        with_repo([:ecto_sql], fn -> rename_workers(repo(), renames) end)
+    end
+  end
+
+  @doc false
+  @spec rename_workers(module(), %{String.t() => module()}) :: {:ok, String.t()} | {:error, term()}
+  def rename_workers(repo, renames) do
+    {former, current} = renames |> Enum.map(fn {from, to} -> {from, inspect(to)} end) |> Enum.unzip()
+
+    sql = """
+    UPDATE oban_jobs AS j SET worker = r.current
+    FROM unnest($1::text[], $2::text[]) AS r(former, current)
+    WHERE j.worker = ANY($1) AND j.worker = r.former
+      AND j.state IN ('available', 'scheduled', 'retryable')
+    """
+
+    with {:ok, %{num_rows: count}} <- repo.query(sql, [former, current]) do
+      {:ok, "#{count} job(s) moved to their current worker"}
+    end
+  end
+
+  @doc "The former worker names every running extension maps to its current module."
+  @spec renamed_workers() :: %{String.t() => module()}
+  def renamed_workers do
+    product = Lagrange.Config.get_env(:lagrange_kernel, :product)
+
+    product
+    |> Lagrange.Platform.Application.contributors()
+    |> Enum.reduce(%{}, &Map.merge(&2, Lagrange.Extension.get(&1, :renamed_workers)))
+  end
+
+  @doc """
+  Runs the operator command `name` an extension's `operator_commands/0`
+  declares with `args`, through `operator_command/1` (`platform/FR-225`).
+  An unknown name prints the commands and halts with status 1.
+  """
+  @spec op(String.t(), [String.t()]) :: :ok | no_return()
+  def op(name, args) do
+    load()
+
+    case operator(name) do
+      {:ok, {module, function}} -> operator_command(fn -> apply(module, function, args) end)
+      :error -> print({:error, unknown_operator(name)})
+    end
+  end
+
+  @doc "Every declared operator command as `{name, {module, function}, summary}`, sorted by name."
+  @spec operator_commands() :: [{String.t(), {module(), atom()}, String.t()}]
+  def operator_commands do
+    :lagrange_kernel
+    |> Lagrange.Config.get_env(:product)
+    |> Lagrange.Platform.Application.contributors()
+    |> Enum.flat_map(&Lagrange.Extension.get(&1, :operator_commands))
+    |> Enum.sort_by(&elem(&1, 0))
+  end
+
+  @doc false
+  @spec operator(String.t()) :: {:ok, {module(), atom()}} | :error
+  def operator(name) do
+    case List.keyfind(operator_commands(), name, 0) do
+      {^name, mfa, _summary} -> {:ok, mfa}
+      nil -> :error
+    end
+  end
+
+  @doc false
+  @spec unknown_operator(String.t()) :: String.t()
+  def unknown_operator(name) do
+    lines = Enum.map_join(operator_commands(), "\n", fn {n, _, summary} -> "  #{n} -- #{summary}" end)
+    "no operator command #{inspect(name)}; the commands are:\n#{lines}"
+  end
+
+  @doc """
   Grants or revokes a platform role:
 
       bin/<release> eval 'Lagrange.Platform.Release.grant_role("person@example.com", "curator")'
