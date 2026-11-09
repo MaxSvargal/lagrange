@@ -368,16 +368,6 @@ defmodule Lagrange.Engine do
   def fork_thread(run_id, opts), do: Lagrange.Engine.Fork.fork(run_id, opts)
 
   @doc """
-  Sends the flow run `run_id` the signal `name` with `payload`
-  (`agents/FR-465`): kept until a `wait on: {:signal, name}` takes it.
-  `:ok` only when it was written; a run already over under its lock takes
-  none and answers `{:error, {:run_finished, state}}` (`engine/FR-572`).
-  """
-  @spec signal(String.t(), atom(), map(), keyword()) :: :ok | {:error, term()}
-  def signal(run_id, name, payload, opts),
-    do: Lagrange.Engine.Flow.Signals.send(run_id, name, payload, opts)
-
-  @doc """
   The run figures of `split` in `[from, to)` (`agents/FR-292`); a `nil` bound
   is open. `pipeline:` names whose runs are counted (`agents/FR-396`, default
   `Lagrange.Engine.Pipelines.default/0`); the split `:stage` groups them by the
@@ -433,29 +423,6 @@ defmodule Lagrange.Engine do
   @spec run_design_request(Lagrange.Engine.Run.t(), keyword()) :: map() | nil
   def run_design_request(run, opts \\ [authorize?: false]),
     do: run |> content(:design_request, opts) |> nil_if_empty()
-
-  @doc "A stage's `output`, `plan`, `self_check_detail` or `size`, from its artifacts (`engine/FR-436`)."
-  @spec stage_product(Lagrange.Engine.Stage.t(), Lagrange.Engine.StageProducts.field()) ::
-          map() | nil
-  defdelegate stage_product(stage, field), to: Lagrange.Engine.StageProducts, as: :get
-
-  @doc "The stages with their products read in one query (`engine/FR-436`)."
-  @spec load_stage_products([Lagrange.Engine.Stage.t()]) :: [Lagrange.Engine.Stage.t()]
-  defdelegate load_stage_products(stages), to: Lagrange.Engine.StageProducts, as: :load
-
-  @doc "Each stage's `field` product by stage id, read for that field only (`engine/FR-436`)."
-  @spec stage_products_of([Ecto.UUID.t()], Lagrange.Engine.StageProducts.field()) :: %{
-          Ecto.UUID.t() => map()
-        }
-  defdelegate stage_products_of(ids, field), to: Lagrange.Engine.StageProducts, as: :of
-
-  @doc "The environment a run works in, from its hosting attachment (`engine/FR-435`)."
-  @spec run_environment_id(Lagrange.Engine.Run.t()) :: Ecto.UUID.t() | nil
-  defdelegate run_environment_id(run), to: Lagrange.Engine.RunWorkspace, as: :environment_id
-
-  @doc "The engine clock's now: a test's bound fake clock, else the system's (`testing/FR-041`)."
-  @spec now() :: DateTime.t()
-  defdelegate now(), to: Lagrange.Engine.Clock
 
   defp content(run, type, opts),
     do: run |> Lagrange.Engine.Artifacts.latest(type, opts) |> content_of()

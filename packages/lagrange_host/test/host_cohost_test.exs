@@ -88,8 +88,7 @@ defmodule LagrangeHost.HostCohostTest do
 
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
         ["-c", "local", "play.yml"] ++ (opts[:args] || []),
       cd: root,
@@ -284,6 +283,98 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-236/S7" do
+    @describetag scenario: "deployment/FR-236/S7"
+
+    defp hosting(ask_port) do
+      %{"lagrange_hosting" => %{"contract" => %{"ask_port" => ask_port, "ask_path" => "/ask"}}}
+    end
+
+    defp holding(ask_port) do
+      update_in(host_form()["tenants"]["demo"], fn row ->
+        Map.merge(row, %{
+          "extensions" => ["lagrange_hosting"],
+          "contracts" => %{
+            "lagrange_hosting" => hosting(ask_port)["lagrange_hosting"]["contract"]
+          }
+        })
+      end)
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "a tenant whose pin declares another ask port names the extension, the field and both",
+         %{tmp_dir: root} do
+      vars = tenant(%{"lagrange_product" => "demo", "lagrange_edge_parts" => hosting(4010)})
+      out = refused(root, vars, ledger: holding(4009), marked: ~w(demo shop))
+
+      assert out =~
+               "demo's row in #{root}/host.json holds lagrange_hosting's ask_port 4009, " <>
+                 "and this pin declares 4010"
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "a tenant whose pin declares the held contract passes", %{tmp_dir: root} do
+      vars = tenant(%{"lagrange_product" => "demo", "lagrange_edge_parts" => hosting(4009)})
+      passed(root, vars, ledger: holding(4009), marked: ~w(demo shop))
+    end
+
+    @tag subject: "deployment/FR-236/S7"
+    test "the host writes each part's contract into the row naming it", %{tmp_dir: root} do
+      rows =
+        Enum.map(
+          allocation(),
+          &if(&1["name"] == "demo", do: Map.put(&1, "extensions", ["lagrange_hosting"]), else: &1)
+        )
+
+      vars =
+        host(root, %{"lagrange_host_allocation" => rows, "lagrange_edge_parts" => hosting(4009)})
+
+      passed(root, vars, tasks: [writer()], env: with_filters(root))
+
+      assert JSON.decode!(ledger(root))["tenants"] == holding(4009)["tenants"]
+    end
+  end
+
+  describe "deployment/FR-237/S5" do
+    @describetag scenario: "deployment/FR-237/S5"
+
+    @tag subject: "deployment/FR-237/S5"
+    test "the caddy group holds the release of the row naming the runtime-routes part only", %{
+      tmp_dir: root
+    } do
+      hosting = Path.expand("../../lagrange_hosting/priv/ansible/roles", __DIR__)
+      {:ok, parts} = LagrangeHost.Edge.parts([hosting])
+
+      demo =
+        &if(&1["name"] == "demo", do: Map.put(&1, "extensions", ["lagrange_hosting"]), else: &1)
+
+      expression = "{{ lagrange_caddy_writers | join(' ') }}"
+
+      vars =
+        host(root, %{
+          "lagrange_host_allocation" => Enum.map(allocation(), demo),
+          "lagrange_edge_parts" => LagrangeHost.Edge.runtime(parts)
+        })
+
+      assert rendered(root, "platform", expression, vars) == "demo"
+
+      assert rendered(
+               root,
+               "platform",
+               expression,
+               Map.put(vars, "lagrange_host_allocation", allocation())
+             ) ==
+               ""
+
+      alone = %{
+        "lagrange_product" => "demo",
+        "lagrange_products" => [%{"name" => "demo"}, %{"name" => "shop"}]
+      }
+
+      assert rendered(root, "platform", expression, alone) == "demo shop"
+    end
+  end
+
   describe "deployment/FR-231/S1" do
     @describetag scenario: "deployment/FR-231/S1"
 
@@ -349,6 +440,22 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert out =~ "retire shop first and declare it again to move it"
       assert JSON.decode!(ledger(root)) == host_form()
+    end
+  end
+
+  describe "deployment/FR-270: a declared guest passes the converge guard" do
+    defp guard(root), do: from(site(root)["pre_tasks"], ~w(foreign_products))
+
+    @tag scenario: "deployment/FR-270/S1"
+    test "a guest the inventory declares is counted as listed", %{tmp_dir: root} do
+      passed(root, owner(), marked: ["shop"], tasks: guard(root), args: ["--check"])
+    end
+
+    @tag scenario: "deployment/FR-270/S2"
+    test "a product the inventory does not name stops the converge", %{tmp_dir: root} do
+      vars = Map.delete(owner(), "lagrange_host_guests")
+      out = refused(root, vars, marked: ["shop"], tasks: guard(root), args: ["--check"])
+      assert out =~ "this host carries shop, which this inventory neither lists nor removes"
     end
   end
 
@@ -983,16 +1090,23 @@ defmodule LagrangeHost.HostCohostTest do
     @remote_words ~w(
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
+      ansible/roles/loop_host/files/lagrange-prepush
+      ansible/roles/loop_host/tasks/prepush.yml
+      ansible/roles/loop_host/tasks/repo.yml
       ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
+      bin/graders.sh
+      bin/host-health.sh
       bin/pg-upgrade.sh
+      bin/probe-loop.sh
     )
 
-    # Those files use the words as a Python variable, Garage's secret, git's remote config and a
+    # Those files use the words as a Python variable, Garage's secret, git's remote config (also `git remote` in repo.yml and prepush.yml, `git ls-remote` in probe-loop.sh and lagrange-prepush) and a
     # shell variable, and
-    # the stand-in release sets ERL_EPMD_PORT itself.
+    # the stand-in release sets ERL_EPMD_PORT itself; host-health.sh sources the slot's env,
+    # which host_health_script_test.exs proves.
     # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
     test "no role or script makes a release call that would miss the slot's variable", %{
       tmp_dir: _
@@ -1116,7 +1230,7 @@ defmodule LagrangeHost.HostCohostTest do
       check all(
               {reserved, claimant} <-
                 member_of([
-                  {4009, "the host's ask endpoint"},
+                  {9443, "the backup TLS front"},
                   {5432, "the platform cluster"},
                   {443, "Caddy"}
                 ]),

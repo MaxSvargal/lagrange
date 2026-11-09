@@ -1,0 +1,39 @@
+# An older major on the loop port is upgraded by copy, so the old cluster stays
+# intact on disk, stopped and on `manual`, until a person drops it (design D4).
+# The data copy needs the room, so a host without it is refused before anything moves.
+- name: The size of the old data directory and the room beside it
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'printf "%s %s\n" "$(du -sk "$1" | cut -f1)" "$(df -Pk "$1" | awk "NR==2 {print \$4}")"'
+      - sh
+      - "{{ lagrange_loop_found[5] }}"
+  register: lagrange_loop_room
+  changed_when: false
+  check_mode: false
+
+- name: The copy fits beside the old data
+  ansible.builtin.assert:
+    that: lagrange_loop_room.stdout.split()[1] | int > lagrange_loop_room.stdout.split()[0] | int
+    fail_msg: >-
+      upgrading {{ lagrange_loop_found[0] }}/{{ lagrange_loop_found[1] }} copies {{ (lagrange_loop_room.stdout.split()[0] | int / 1024) | round | int }}MB
+      and {{ lagrange_loop_found[5] }} has {{ (lagrange_loop_room.stdout.split()[1] | int / 1024) | round | int }}MB free; free the space
+      or drop the cluster, then converge again
+    quiet: true
+
+- name: The older cluster is upgraded, the old one left intact
+  ansible.builtin.command: >-
+    pg_upgradecluster -v {{ lagrange_pg_version }} -m upgrade
+    {{ lagrange_loop_found[0] }} {{ lagrange_loop_found[1] }}
+  changed_when: true
+
+- name: The old cluster does not start with the machine
+  ansible.builtin.copy:
+    content: "manual\n"
+    dest: "{{ lagrange_pg_etc }}/{{ lagrange_loop_found[0] }}/{{ lagrange_loop_found[1] }}/start.conf"
+    mode: "0644"
+
+- name: The upgrade is noted for the notice
+  ansible.builtin.set_fact:
+    lagrange_loop_upgraded: true

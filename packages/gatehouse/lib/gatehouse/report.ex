@@ -6,7 +6,7 @@ defmodule Gatehouse.Report do
   (`verification/FR-079`).
   """
 
-  alias Gatehouse.{Bookkeeping, Catches, Config, DocRules, Gates}
+  alias Gatehouse.{Bookkeeping, Catches, Config, DocRules, Friction, Gates}
 
   @window_days 56
   @demote %{"precommit" => "prepush", "prepush" => "nightly", "openspec.check" => "nightly"}
@@ -140,8 +140,35 @@ defmodule Gatehouse.Report do
   defp percent(_part, 0), do: "0%"
   defp percent(part, total), do: "#{round(part * 100 / total)}%"
 
-  @doc "`mix gatehouse.report [--since DAYS] [LEDGER ...]`: the local ledger and any given ones."
+  @doc """
+  `mix gatehouse.report [--since DAYS] [LEDGER ...]`: the local ledger and
+  any given ones. With `--friction` it is `Gatehouse.Friction.report/3`.
+  """
   def main(argv, config \\ Config.read()) do
+    if "--friction" in argv,
+      do: friction(argv, config),
+      else: gates_report(argv, config)
+  end
+
+  defp friction(argv, config) do
+    fixes =
+      for gate <- gates(config),
+          step <- Gates.steps(gate, config),
+          into: %{},
+          do: {"#{gate}/#{step.name}", Gates.fix_text(step.fix)}
+
+    Config.root() |> Friction.report(argv, fixes) |> Mix.shell().info()
+  end
+
+  defp gates(config) do
+    module = Gates.module(config)
+
+    if module && function_exported?(module, :tables, 0),
+      do: Enum.map(module.tables(), &elem(&1, 0)),
+      else: [:precommit, :prepush]
+  end
+
+  defp gates_report(argv, config) do
     {opts, paths} = OptionParser.parse!(argv, strict: [since: :integer])
     days = Keyword.get(opts, :since, @window_days)
     root = Config.root()
@@ -152,15 +179,9 @@ defmodule Gatehouse.Report do
           do: File.read!(path)
 
     rows = rows(texts)
-    module = Gates.module(config)
-
-    gates =
-      if module && function_exported?(module, :tables, 0),
-        do: Enum.map(module.tables(), &elem(&1, 0)),
-        else: [:precommit, :prepush]
 
     guards =
-      for gate <- gates,
+      for gate <- gates(config),
           step <- Gates.steps(gate, config),
           step.guards,
           into: %{},

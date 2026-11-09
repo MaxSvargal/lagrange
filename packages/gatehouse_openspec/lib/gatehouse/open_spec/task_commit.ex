@@ -1,0 +1,156 @@
+defmodule Gatehouse.OpenSpec.TaskCommit do
+  @moduledoc """
+  The one task commit shape a lane and the loop's runner both write
+  (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject `CHANGE TASK:
+  TEXT`, TEXT being the task's first sentence cut at a word boundary to
+  50 characters, then the trailers `Change:` and
+  `Task:`, then those the caller passes from `Test-Rewrite:` and
+  `Co-Authored-By:`.
+
+  `commit/5` commits what is staged with that message through git, so the
+  repository's hooks run. It reads the task from the staged `tasks.md`,
+  never the working tree, and refuses, naming the cause, when nothing is
+  staged, when the task is not in the change's `tasks.md`, when the staged
+  `tasks.md` leaves it open, or when a trailer is outside the list.
+  """
+
+  alias Gatehouse.OpenSpec.Tasks
+
+  @trailers ~w(Test-Rewrite Co-Authored-By)
+  @text_limit 50
+
+  @type task :: %{
+          required(:id) => String.t(),
+          required(:text) => String.t(),
+          optional(atom()) => term()
+        }
+
+  @doc """
+  The message of `task`'s commit in `change`, with `trailers` (each
+  `"Key: value"`) after `Change:` and `Task:`. `task` is a task as
+  `Gatehouse.OpenSpec.Tasks.line/1` reads it: its id and its first line.
+  """
+  @spec message(String.t(), task(), [String.t()]) :: String.t()
+  def message(change, %{id: id, text: text}, trailers) do
+    subject = "#{change} #{id}: #{summary(text)}"
+
+    Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
+  end
+
+  defp summary(text) do
+    sentence =
+      text |> String.split("\n", parts: 2) |> hd() |> String.split(~r/\.(\s|$)/, parts: 2) |> hd()
+
+    sentence = String.trim(sentence)
+
+    if String.length(sentence) <= @text_limit do
+      sentence
+    else
+      head = String.slice(sentence, 0, @text_limit + 1)
+
+      case Regex.run(~r/^(.+)\s\S*$/, head, capture: :all_but_first) do
+        [words] -> String.trim_trailing(words, ",;: ")
+        nil -> String.slice(sentence, 0, @text_limit)
+      end
+    end
+  end
+
+  @doc """
+  Commits what is staged in `root` as `task` of `change`. `openspec:` is
+  the OpenSpec root relative to `root`, `"openspec"` by default; `env:`
+  is the environment the commit runs under, so its hooks see the actor,
+  as the loop's runner passes `GATEHOUSE_ACTOR=runner`. Returns the new
+  commit's sha, or the reason nothing was committed.
+  """
+  @spec commit(Path.t(), String.t(), String.t(), [String.t()], keyword()) ::
+          {:ok, String.t()} | {:error, String.t()}
+  def commit(root, change, task, trailers, opts \\ []) do
+    tasks_md =
+      Path.join([Keyword.get(opts, :openspec, "openspec"), "changes", change, "tasks.md"])
+
+    with :ok <- trailers(trailers),
+         :ok <- staged(root),
+         {:ok, body} <- staged_tasks(root, change, tasks_md),
+         {:ok, found} <- ticked(body, change, task) do
+      run(root, message(change, found, trailers), Keyword.get(opts, :env, []))
+    end
+  end
+
+  defp trailers(trailers) do
+    case Enum.reject(trailers, &allowed?/1) do
+      [] ->
+        :ok
+
+      [bad | _] ->
+        {:error,
+         "trailer `#{bad}` is not one of " <>
+           Enum.map_join(@trailers, ", ", &"`#{&1}:`") <> "; drop it"}
+    end
+  end
+
+  defp allowed?(trailer) do
+    case Regex.run(~r/^([A-Za-z-]+): \S/, trailer, capture: :all_but_first) do
+      [key] -> key in @trailers
+      nil -> false
+    end
+  end
+
+  defp staged(root) do
+    case git(root, ~w(diff --cached --name-only)) do
+      {:ok, ""} -> {:error, "nothing is staged; stage the task's files and its tick in tasks.md"}
+      {:ok, _} -> :ok
+      error -> error
+    end
+  end
+
+  defp staged_tasks(root, change, tasks_md) do
+    case git(root, ["show", ":./" <> tasks_md]) do
+      {:ok, body} -> {:ok, body}
+      {:error, _} -> {:error, "change #{change} has no #{tasks_md} in the index"}
+    end
+  end
+
+  defp ticked(body, change, task) do
+    found =
+      body
+      |> String.split("\n")
+      |> Enum.map(&Tasks.line/1)
+      |> Enum.find(&match?(%{id: ^task}, &1))
+
+    case found do
+      nil ->
+        {:error, "task #{task} is not a task of #{change}'s tasks.md"}
+
+      %{box: :ticked} ->
+        {:ok, found}
+
+      %{} ->
+        {:error,
+         "the staged tasks.md of #{change} leaves task #{task} open; tick it and stage tasks.md"}
+    end
+  end
+
+  # The message goes through a file under the git directory, so no shell
+  # or argument quoting changes it, and the commit runs the hooks.
+  defp run(root, message, env) do
+    with {:ok, path} <- git(root, ~w(rev-parse --git-path TASK_COMMIT_MSG)) do
+      file = Path.expand(path, root)
+      File.write!(file, message)
+
+      try do
+        with {:ok, _} <- git(root, ["commit", "-q", "-F", file], env),
+             {:ok, sha} <- git(root, ~w(rev-parse HEAD)),
+             do: {:ok, sha}
+      after
+        File.rm(file)
+      end
+    end
+  end
+
+  defp git(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, String.trim(out)}
+      {out, _} -> {:error, "git #{Enum.join(args, " ")}: #{String.trim(out)}"}
+    end
+  end
+end

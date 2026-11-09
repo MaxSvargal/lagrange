@@ -1,0 +1,21 @@
+# The group the loop accounts share, and lingering, which keeps a detached run
+# and a `systemd --user` unit alive after the person logs out (`deployment/FR-250`).
+- name: The loop group
+  ansible.builtin.group:
+    name: "{{ lagrange_loop_group }}"
+    state: present
+
+- name: The loop owner and each pool user are in the loop group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ lagrange_loop_group }}"
+    append: true
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
+
+- name: Each loop account lingers
+  ansible.builtin.command:
+    cmd: loginctl enable-linger {{ item.name }}
+    creates: /var/lib/systemd/linger/{{ item.name }}
+  loop: "{{ [lagrange_loop_owner] }}"
+  loop_control:
+    label: "{{ item.name }}"

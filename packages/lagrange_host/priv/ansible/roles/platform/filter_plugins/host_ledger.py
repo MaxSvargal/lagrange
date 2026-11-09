@@ -1,11 +1,49 @@
 """The host ledger, which the host's converge writes last and a tenant's reads first (deployment/FR-202, deployment/FR-230, deployment/FR-231)."""
 
+import json
+
 NUMBERS = ("index", "slots", "epmd_port", "subid_start")
 
 
-def lagrange_host_ledger_rows(allocation):
-    """Each tenant's allocated row by name, as the ledger holds it."""
-    return {row["name"]: {key: value for key, value in row.items() if key != "name"} for row in allocation}
+def lagrange_host_ledger_rows(allocation, parts=None):
+    """Each tenant's allocated row by name, as the ledger holds it, with the contract of
+    each edge part it names under `contracts` (deployment/FR-236)."""
+    rows = {}
+    for row in allocation:
+        held = {key: value for key, value in row.items() if key != "name"}
+        contracts = {
+            ext: (parts or {})[ext]["contract"]
+            for ext in row.get("extensions") or []
+            if "contract" in (parts or {}).get(ext, {})
+        }
+        if contracts:
+            held["contracts"] = contracts
+        rows[row["name"]] = held
+    return rows
+
+
+def _shown(contract, field):
+    return json.dumps(contract[field], sort_keys=True) if field in contract else "none"
+
+
+def lagrange_host_contract_refusal(ledger, products, parts, path):
+    """Why a tenant's pin breaks a contract its ledger row holds, or an empty text.
+
+    The host writes each edge part's contract into the row of the tenant naming it, and the
+    tenant's pin declares the same part; the first differing field stops the converge.
+    """
+    for name in products:
+        held = ledger.get("tenants", {}).get(name, {}).get("contracts", {})
+        for ext, contract in sorted(held.items()):
+            declared = parts.get(ext, {}).get("contract", {})
+            for field in sorted(set(contract) | set(declared)):
+                if contract.get(field) != declared.get(field):
+                    return (
+                        f"{name}'s row in {path} holds {ext}'s {field} {_shown(contract, field)}, and this pin "
+                        f"declares {_shown(declared, field)}: a contract changes only with the host contract, so "
+                        f"converge the host repo at this pin's Lagrange, or move {name}'s pin to the host's"
+                    )
+    return ""
 
 
 def _subids(subuid):
@@ -91,6 +129,7 @@ def lagrange_host_refusal(ledger, products, host, removed, path):
 class FilterModule:
     def filters(self):
         return {
+            "lagrange_host_contract_refusal": lagrange_host_contract_refusal,
             "lagrange_host_ledger_adopt": lagrange_host_ledger_adopt,
             "lagrange_host_ledger_rows": lagrange_host_ledger_rows,
             "lagrange_host_refusal": lagrange_host_refusal,

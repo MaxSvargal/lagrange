@@ -347,6 +347,14 @@ defmodule Lagrange.Hosting.Beam.Gateway do
       change(atomic_update(:memory_reserved_mb, expr(memory_reserved_mb + ^arg(:memory_mb))))
     end
 
+    update :recount do
+      description(
+        "Sets the reserved memory to the sum of the gateway's active placements (`sandbox/FR-309`)."
+      )
+
+      accept([:memory_reserved_mb])
+    end
+
     update :release_memory do
       description(
         "Returns a released sandbox's cap to this gateway's capacity, never below zero."

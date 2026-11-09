@@ -1,0 +1,165 @@
+defmodule Lagrange.Loop.Land do
+  @moduledoc """
+  Lands a branch on the base one at a time (`coding-loop/FR-032`): rebase
+  on the base head OLD, grade the rebased head with the finish gate, make
+  one `--no-ff` merge commit M naming the change, and move the base from
+  OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
+  or `git merge --ff-only M` in a checkout that has the base. A lost swap
+  rebases and grades again. A conflict, a red gate or a checkout whose
+  uncommitted files block the fast-forward leaves the base unchanged.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Git
+
+  @attempts 5
+
+  @doc """
+  Lands `branch`, checked out in `worktree` of `root`, on the local
+  branch `base`. Options: `:subject` (the merge's subject), `:body`,
+  `:grade` (`fn worktree -> check end`, a map with `:passed` and
+  `:findings`; default passes), `:attempts`. `{:ok, m}`, or
+  `{:error, :conflict | :gate | :checkout, detail}` with the base
+  unchanged and the worktree back on `branch`.
+  """
+  @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, atom(), term()}
+  def land(root, worktree, branch, base, opts \\ []) do
+    grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
+    attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+  end
+
+  @doc "The local branch a base ref names: `origin/main` gives `main`, `develop` gives `develop`."
+  @spec branch_of(Path.t(), String.t()) :: String.t()
+  def branch_of(root, base) do
+    case Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> base]) do
+      {:ok, _} ->
+        base
+
+      _ ->
+        case String.split(base, "/", parts: 2) do
+          [_remote, name] -> name
+          [name] -> name
+        end
+    end
+  end
+
+  defp attempt(_root, _worktree, _branch, base, _grade, _opts, 0),
+    do: {:error, :conflict, "the base #{base} kept moving; no swap held"}
+
+  defp attempt(root, worktree, branch, base, grade, opts, left) do
+    old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
+
+    with :ok <- rebase(worktree, old),
+         :ok <- graded(worktree, grade),
+         {:ok, m} <- merge(worktree, branch, old, opts) do
+      case swap(root, base, m, old) do
+        :ok ->
+          Git.run!(worktree, ["switch", "-q", branch])
+          {:ok, m}
+
+        :moved ->
+          Git.run!(worktree, ["switch", "-q", branch])
+          attempt(root, worktree, branch, base, grade, opts, left - 1)
+
+        {:error, kind, detail} ->
+          Git.run!(worktree, ["switch", "-q", branch])
+          {:error, kind, detail}
+      end
+    else
+      {:error, kind, detail} ->
+        _ = Git.run(worktree, ["switch", "-q", branch])
+        {:error, kind, detail}
+    end
+  end
+
+  defp rebase(worktree, old) do
+    case Git.run(worktree, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+      {:ok, _} -> :ok
+      {:error, _} -> replay(worktree, old)
+    end
+  end
+
+  defp replay(worktree, old) do
+    case Git.run(worktree, ["rebase", "-q", old], env: Git.runner_env()) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {_, out}} ->
+        files =
+          Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"])
+          |> String.split("\n", trim: true)
+
+        _ = Git.run(worktree, ["rebase", "--abort"])
+        {:error, :conflict, %{files: files, output: out}}
+    end
+  end
+
+  defp graded(worktree, grade) do
+    case grade.(worktree) do
+      %{passed: true} -> :ok
+      check -> {:error, :gate, check.findings}
+    end
+  end
+
+  defp merge(worktree, branch, old, opts) do
+    subject = opts[:subject] || "Land #{branch}"
+    message = if body = opts[:body], do: subject <> "\n\n" <> body, else: subject
+    Git.run!(worktree, ["switch", "-q", "--detach", old])
+
+    case Git.run(worktree, ["merge", "-q", "--no-ff", "--no-edit", "-m", message, branch],
+           env: Git.runner_env()
+         ) do
+      {:ok, _} ->
+        {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+
+      {:error, {_, out}} ->
+        _ = Git.run(worktree, ["merge", "--abort"])
+        {:error, :conflict, %{files: [], output: out}}
+    end
+  end
+
+  defp swap(root, base, m, old) do
+    case checkout_of(root, base) do
+      nil ->
+        case Git.run(root, ["update-ref", "refs/heads/" <> base, m, old]) do
+          {:ok, _} -> :ok
+          {:error, _} -> :moved
+        end
+
+      checkout ->
+        cond do
+          Git.run!(checkout, ["rev-parse", "HEAD"]) != old ->
+            :moved
+
+          true ->
+            case Git.run(checkout, ["merge", "-q", "--ff-only", m], env: Git.runner_env()) do
+              {:ok, _} ->
+                :ok
+
+              {:error, {_, out}} ->
+                {:error, :checkout,
+                 %{checkout: checkout, files: Git.changed(checkout), output: out}}
+            end
+        end
+    end
+  end
+
+  @doc "The checkout of `root`'s repository that has `base` checked out, or nil."
+  @spec checkout_of(Path.t(), String.t()) :: Path.t() | nil
+  def checkout_of(root, base) do
+    root
+    |> Git.run!(["worktree", "list", "--porcelain"])
+    |> String.split("\n\n", trim: true)
+    |> Enum.find_value(fn block ->
+      lines = String.split(block, "\n")
+
+      if ("branch refs/heads/" <> base) in lines do
+        Enum.find_value(lines, fn
+          "worktree " <> path -> path
+          _ -> nil
+        end)
+      end
+    end)
+  end
+end

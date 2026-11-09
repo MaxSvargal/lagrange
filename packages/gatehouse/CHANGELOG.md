@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+- `Gatehouse.HeavyRun.turn/2` inside a run takes one of the run's turn
+  slots (`testing/FR-1094`): the port after its seat, then ports above the
+  lane slots. The count is `GATEHOUSE_DOCKER_TURNS`, else the smaller of the
+  Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs
+  (`docker info`), at least one; with neither set it stays one. Every turn
+  now checks the Docker VM's free-disk floor, inside a run too.
+- `Gatehouse.Signal.group/2` signals a process group through the shell's
+  builtin `kill`, and refuses a group below 2 and the caller's own group.
+  The mutation runner ends a mutant's suite with it: procps-ng 4.0.4
+  `/usr/bin/kill -TERM -<pgid>` sent `kill(-1, SIGTERM)` and ended every
+  process of the user. `Gatehouse.Mutation.Runner.group_target/1`
+  (`@doc false`) is gone.
+- The four test seams read from the `:gatehouse` application env, `:root`,
+  `:base`, `:cache_dir` and `:docker_free_bytes`, are now keys of the one
+  `:gatehouse, :overrides` keyword. A test sets one with
+  `Gatehouse.Config.put_override/2` (`@doc false`); a project that set
+  `config :gatehouse, root: ...` sets `overrides: [root: ...]` instead.
+- `Gatehouse.DocRules` ignores a rule word inside a code span, so a
+  paragraph that only names `never-block` or `SHALL` in backticks is not
+  a rule paragraph (`verification/FR-048`).
+- `Gatehouse.Refusal` reads `priv/refusal_fixes.tsv`, compiled in:
+  `fix/1` gives a key's `fix:` line, or one naming the missing row,
+  `lines/1` the lines of several keys once each, `keys/0` every key,
+  `friction/1` a key's friction ledger row (`verification/FR-1102`,
+  `verification/FR-1106`). The table gains the rows of `mix
+  gatehouse.openspec.approve`, `status` and `ids`.
+- The shipped hooks gain `pre-commit` (`verification/FR-1101`): it runs
+  `mix format` once over the staged Elixir source files whose working
+  copy equals their staged copy and stages the result. A file with
+  unstaged edits is never formatted or staged; if its staged copy is not
+  formatted, the commit is refused with the commands that format and
+  stage it. With no Elixir file staged it starts no `mix`.
+- `priv/githooks/commit-msg-repair` repairs a commit message's layout in
+  place before a `commit-msg` hook judges it (`verification/FR-1100`):
+  it capitalises the subject, drops one final period from it and
+  rewraps at 72 columns each body paragraph with a longer line, keeping
+  trailers, indented lines, one-token overflows, comments and the
+  `commit --verbose` diff as typed, and names each repair.
+  `priv/githooks/fix-line KEY...` prints the `fix:` line of each refusal
+  key from the new `priv/refusal_fixes.tsv` (`verification/FR-1102`).
 - `Gatehouse.Tests.Repeat.packages/4` reports each seed that ran no tests
   with its seed and the tail of its output, where it said only "a seed
   ran no tests"; `package_reports/4` takes those lines.
@@ -28,6 +68,88 @@
 - `mix gatehouse.api` lets a deprecated row go only once it has been
   deprecated for 30 days and the latest `Removed after` date its
   deprecation names has passed, whichever is later (`platform/FR-101`).
+- `Gatehouse.Friction` keeps a friction ledger, `gatehouse/friction.tsv`
+  beside the catch ledger: one row per refusal outside a gate run, with
+  time, source, key, branch, head and fix line, never the refused text
+  (`verification/FR-1106`). Shell hooks append through
+  `priv/githooks/friction-record`, which never fails the hook.
+- `mix gatehouse.report --friction [--since 7] [--transcripts DIR]` ranks
+  the friction ledger's keys and the catch ledger's failed steps by count,
+  with branches, repeats on one head and fix lines, and counts the
+  harness's own refusals in session files by `priv/harness_refusals.tsv`
+  (`verification/FR-1107`).
+- A ratchets entry may carry `band: {pct, floor}` (`headroom: n` reads as
+  `{0, n}`): a row lowers only when the measure falls more than two bands
+  below it, and then to measure plus one band (`verification/FR-1090`).
+- Doc rows may be globs, read as one pooled limit; a file two rows match
+  fails (`verification/FR-1091`). Docs matched by `cold:` are not
+  measured, and the rule count and `rules.count` are gone
+  (`verification/FR-056`). A doc matched by `hot:` over its row fails the
+  diff that touches it (`verification/FR-1094`).
+- A limit finding counts only when the diff touched a file its row
+  measures; a run with no base counts all (`verification/FR-1092`).
+  `mix gatehouse.limits` lists each ratchets entry with its band, and
+  every row over its limit with its size and owner.
+- The `bookkeeping.raises` step fails a limit row raised above its base
+  value without a `# change: <id>` tail (`verification/FR-1093`).
+- A hygiene count over its row is reported, not failed
+  (`testing/FR-053`).
+- The gate and codemap tables leave git: `mix gatehouse.brief --gates`
+  and `--codemap` print them and write `_build/docs/`, and a doc holding
+  a table marker fails `docs.rules` (`testing/FR-1039`,
+  `verification/FR-046`). `mix gatehouse.lower --commit` lowers every
+  row after a green run in a commit holding only ratchet files
+  (`testing/FR-1038`).
+
+- The recorder counts each test's runs per week beside the pass store,
+  and `mix gatehouse.flake.rate [--days N]` prints each flaky test: 2
+  flake events in 28 days, or 1% over at least 20 runs, set by
+  `tests: [flake:]` (`testing/FR-1085`).
+- `mix gatehouse.quarantine` appends a `quarantine_run` event per
+  quarantined test it runs, a `quarantine_lane` `flake` event per
+  failure, and prints each test's owner, expiry, days left, flakes and
+  passes in a row, naming it `releasable` after 10 (`testing/FR-1084`).
+- The quarantine check refuses a tag whose owner names an archived
+  change, appends one `quarantined` event per new tag with its test key,
+  owner and expiry, and warns on a tag whose test has no `flake` event
+  (`testing/FR-1084`).
+- Each `gate_step` event carries `tree`, the hash of the tracked content
+  it ran on, and a step that failed and then passes in the next run of
+  its gate on the same tree is a `step_flake` event
+  (`testing/FR-1083`).
+- The seed-repeat appends a `seed_repeat` `flake` event for each test
+  whose outcome follows the seed, with the seeds it failed under and the
+  seeds run, before the step fails (`testing/FR-1083`).
+- `Gatehouse.Tests.Recorder` appends a `recorder` `flake` event for each
+  test that fails in a file whose closure key has a recorded pass, keyed
+  by the test key of `Gatehouse.Tests.Flake.key/3`, without changing the
+  run's outcome (`testing/FR-1083`).
+- A test key that does not fit 80 bytes with no whitespace hashes its
+  path, then its app name (`~<hash>/~<hash>:<hash>`), so a test in an app
+  directory whose name holds a space keeps its `flake` event;
+  `mix gatehouse.flake.rate` names it through `Gatehouse.Tests.Flake.app?/2`
+  (`testing/FR-1083`, SCR-001).
+- `Gatehouse.HeavyRun.hold/3` takes `root:`, `clock:` and `sleep:` and,
+  given a root, appends a `wait` event on `heavy_run` with the time from
+  the first attempt to the lock taken and the holder's label
+  (`coding-loop/FR-169`). The gate, the test lanes and
+  `mix gatehouse.heavy` pass the root.
+- `Gatehouse.Events.context/2` maps the diff checks' actors into the
+  envelope's: `GATEHOUSE_ACTOR=agent` is `loop` under `GATEHOUSE_LOOP=1`
+  and `subagent` otherwise, and `runner` is `loop` (`verification/FR-1127`).
+
+- Every gate run appends `gate_step` and `gate_run` events to
+  `gatehouse/events.jsonl` beside the catch ledger, each carrying the
+  lane, change, task, actor, model and effort from `GATEHOUSE_*`, the
+  lane context file or git (`verification/FR-1127`). `Gatehouse.Events`
+  is the writer; `mix gatehouse.events context` writes the lane file.
+  `Gatehouse.Catches.record/4` takes `env:` and `seconds:`. `.gatehouse.exs`
+  accepts `repo:`, `events:`, `sessions:`, `prices:` and `prices_as_of:`.
+- An event holds no text: a finding is its signature, test events are
+  marked, `mix gatehouse.events exclude` appends an exclusion, `compact`
+  folds rows past the retention into weekly aggregates and `import` brings
+  in the catch ledger, friction ledger and verdict record once
+  (`verification/FR-1128`, `FR-1129`).
 - `mix gatehouse.prompt_names` and the `:prompt_names` step fail when a
   shipped prompt, usage rule or installer text names a mix task the
   workspace does not define, alias or conventionally have, or a backticked

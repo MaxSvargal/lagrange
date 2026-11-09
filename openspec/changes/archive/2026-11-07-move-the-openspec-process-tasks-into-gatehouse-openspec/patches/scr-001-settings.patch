@@ -1,0 +1,18 @@
+--- a/.gatehouse.exs
++++ b/.gatehouse.exs
+@@ -220,6 +220,14 @@
+     lock: "openspec/specs/obligations.lock",
+     refs: "ops/baselines/spec_refs.baseline",
+     cited: "ops/baselines/cited_ids.tsv",
+-    proposed_contract: "proposed/contract.yaml"
++    proposed_contract: "proposed/contract.yaml",
++    # Sibling checkouts a platform draft's first consumer may name
++    # (`verification/FR-058`). A relative root resolves against the main
++    # checkout, so every linked worktree looks in the same place; a root
++    # not on disk, as in CI, is reported `not checked: <root>`.
++    consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
++    # Files an open change keeps on purpose (`verification/FR-1070`):
++    # patches a person applies, probe scripts and a back-translation check.
++    change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]]
+   ]
+ ]

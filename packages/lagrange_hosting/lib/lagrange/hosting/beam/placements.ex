@@ -17,7 +17,9 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   A browser run has no sandbox record and binds a directory on this host, so
   `admit/2` places it on the local gateway only, waiting there for room
-  (`sandbox/FR-283`).
+  (`sandbox/FR-283`). Its holder renews the placement's lease; `release_dead/0`
+  releases a placement whose record is settled or whose lease expired
+  (`sandbox/FR-307`).
   """
   @moduledoc tier: :public
 
@@ -43,6 +45,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @reservation_headroom 0.25
   @cold_start_allowance_mb 512
   @pressure_limit 10.0
+  @lease_ttl_ms 90_000
   @mib 1024 * 1024
 
   @doc "The operation-record detail of a start that waited for capacity."
@@ -79,13 +82,21 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @spec admit(module(), ExSandbox.Sandbox.t()) :: {:ok, pid() | nil} | {:error, term()}
   def admit(mechanism, %ExSandbox.Sandbox{} = sandbox) do
     case placed?(mechanism) && local_gateway() do
-      %Gateway{memory_total_mb: total} ->
+      %Gateway{memory_total_mb: total} = gateway ->
         memory_mb = min(reservation_mb(sandbox), total)
         wait_ms = Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
         deadline = System.monotonic_time(:millisecond) + wait_ms
 
-        with {:ok, _gateway} <- reserve_local(sandbox.id, memory_mb, deadline, @first_backoff_ms) do
-          hold(self(), sandbox.id)
+        case reserve_after_sweep(sandbox.id, memory_mb, deadline) do
+          {:ok, _gateway} ->
+            hold(self(), sandbox.id)
+
+          {:error, :no_capacity} = refused ->
+            log_refusal(gateway, sandbox.id, memory_mb)
+            refused
+
+          error ->
+            error
         end
 
       _unplaced ->
@@ -108,8 +119,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   @doc "Releases `sandbox_id`'s active placement and returns its cap to the gateway."
   @spec release(module(), String.t(), non_neg_integer() | nil) :: :ok
-  def release(mechanism, sandbox_id, memory_mb) do
-    if placed?(mechanism), do: release_active(sandbox_id, memory_mb)
+  def release(_mechanism, sandbox_id, memory_mb) do
+    release_active(sandbox_id, memory_mb)
     :ok
   end
 
@@ -144,7 +155,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @doc """
   Registers and admits the platform's own host as the gateway with no launch
   target, then releases the placements no sandbox outlived: a restart of the
-  platform node ends every `:peer` sandbox, local or remote.
+  platform node ends every `:peer` sandbox, local or remote. Without a placed
+  mechanism it only releases the placements whose holder is gone.
   """
   @spec register_local() :: :ok
   def register_local do
@@ -160,7 +172,135 @@ defmodule Lagrange.Hosting.Beam.Placements do
         Logger.error("hosting: the local gateway was not registered: #{inspect(reason)}")
     end
 
+    release_dead()
     :ok
+  end
+
+  @doc """
+  Releases every active placement whose sandbox record is settled, or which has
+  no record and was not renewed within `:lease_ttl_ms`, and answers how many
+  (`sandbox/FR-307`).
+  """
+  @spec release_dead() :: non_neg_integer()
+  def release_dead do
+    placements =
+      Placement
+      |> Ash.Query.filter(active == true)
+      |> Ash.Query.load(:gateway)
+      |> Ash.read!(authorize?: false)
+
+    records = records(Enum.map(placements, & &1.sandbox_id))
+    expired_before = lease_cutoff()
+
+    Enum.count(placements, fn placement ->
+      case holder_gone(placement, records, expired_before) do
+        false ->
+          false
+
+        why ->
+          release_dead(placement, records, why, still_expired(placement, records, expired_before))
+      end
+    end)
+  end
+
+  defp release_dead(placement, records, why, unless_renewed) do
+    memory_mb = placement.memory_mb || memory_mb(get_in(records, [placement.sandbox_id, :cap]))
+    released? = release_placement(placement, memory_mb, unless_renewed)
+
+    if released? do
+      Logger.warning(
+        "hosting: released #{memory_mb}MB that #{placement.sandbox_id} held on " <>
+          "#{placement.gateway.node_name} since #{placement.placed_at}: #{why}"
+      )
+    end
+
+    released?
+  end
+
+  defp still_expired(%Placement{sandbox_id: id}, records, expired_before) do
+    if Map.has_key?(records, id), do: nil, else: expired_before
+  end
+
+  @doc """
+  Sets each gateway's reserved memory to the sum of its active placements
+  under the gateway's row lock, logging any drift it corrects (`sandbox/FR-309`).
+  """
+  @spec recount() :: :ok
+  def recount do
+    Gateway
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&recount_gateway(&1.id))
+  end
+
+  defp recount_gateway(gateway_id) do
+    Ash.transact([Gateway, Placement], fn ->
+      gateway =
+        Gateway
+        |> Ash.Query.filter(id == ^gateway_id)
+        |> Ash.Query.lock("FOR UPDATE")
+        |> Ash.read_one!(authorize?: false)
+
+      held =
+        Placement
+        |> Ash.Query.filter(gateway_id == ^gateway_id and active == true)
+        |> Ash.sum!(:memory_mb, authorize?: false)
+        |> Kernel.||(0)
+
+      if gateway && gateway.memory_reserved_mb != held do
+        Logger.warning(
+          "hosting: gateway #{gateway.node_name} reserved #{gateway.memory_reserved_mb}MB " <>
+            "while its placements hold #{held}MB; corrected by " <>
+            "#{gateway.memory_reserved_mb - held}MB"
+        )
+
+        gateway
+        |> Ash.Changeset.for_update(:recount, %{memory_reserved_mb: held}, authorize?: false)
+        |> Ash.update!()
+      end
+    end)
+
+    :ok
+  end
+
+  defp holder_gone(%Placement{sandbox_id: id} = placement, records, expired_before) do
+    case Map.fetch(records, id) do
+      {:ok, %{state: state}} ->
+        state in AshSandbox.RegistryTemplate.settled_states() && "its record reads #{state}"
+
+      :error ->
+        (expired_before != nil and DateTime.before?(placement.updated_at, expired_before)) &&
+          "its lease expired at #{DateTime.add(placement.updated_at, lease_ttl_ms(), :millisecond)}"
+    end
+  end
+
+  defp records(sandbox_ids) do
+    case for(id <- sandbox_ids, {:ok, uuid} <- [Ecto.UUID.cast(id)], do: uuid) do
+      [] ->
+        %{}
+
+      ids ->
+        SandboxRecord
+        |> Ash.Query.filter(id in ^ids)
+        |> Ash.Query.select([:id, :state, :memory_limit_mb])
+        |> Ash.read!(authorize?: false)
+        |> Map.new(&{&1.id, %{state: &1.state, cap: &1.memory_limit_mb}})
+    end
+  end
+
+  defp lease_ttl_ms, do: Keyword.get(config(), :lease_ttl_ms, @lease_ttl_ms)
+
+  defp lease_cutoff do
+    case lease_ttl_ms() do
+      :infinity -> nil
+      ttl -> DateTime.add(DateTime.utc_now(), -ttl, :millisecond)
+    end
+  end
+
+  defp renew_every_ms do
+    case lease_ttl_ms() do
+      :infinity -> :infinity
+      ttl -> max(div(ttl, 3), 1)
+    end
   end
 
   @doc "Whether an available gateway has room for a cap of `memory_mb`."
@@ -293,6 +433,32 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
+  defp reserve_after_sweep(sandbox_id, memory_mb, deadline) do
+    with {:error, :no_capacity} <- reserve(sandbox_id, memory_mb, :local) do
+      release_dead()
+      reserve_local(sandbox_id, memory_mb, deadline, @first_backoff_ms)
+    end
+  end
+
+  defp log_refusal(gateway, sandbox_id, memory_mb) do
+    held =
+      Placement
+      |> Ash.Query.filter(gateway_id == ^gateway.id and active == true)
+      |> Ash.read!(authorize?: false)
+
+    oldest =
+      held
+      |> Enum.map(& &1.placed_at)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.min(DateTime, fn -> "none" end)
+
+    Logger.warning(
+      "hosting: no room for #{sandbox_id} (#{memory_mb}MB) on gateway #{gateway.node_name}: " <>
+        "#{length(held)} active placements hold #{Enum.sum_by(held, &(&1.memory_mb || 0))}MB " <>
+        "of #{gateway.memory_total_mb}MB, the oldest placed #{oldest}"
+    )
+  end
+
   defp reserve_local(sandbox_id, memory_mb, deadline, backoff) do
     case reserve(sandbox_id, memory_mb, :local) do
       {:error, :no_capacity} ->
@@ -366,14 +532,39 @@ defmodule Lagrange.Hosting.Beam.Placements do
   defp hold(owner, sandbox_id) do
     Task.Supervisor.start_child(Lagrange.TaskSupervisor, fn ->
       ref = Process.monitor(owner)
-
-      receive do
-        :discharge -> :ok
-        {:DOWN, ^ref, :process, _pid, _reason} -> :ok
-      end
-
+      await_release(ref, sandbox_id, renew_every_ms())
       release_active(sandbox_id, 0)
     end)
+  end
+
+  defp await_release(ref, sandbox_id, renew_ms) do
+    receive do
+      :discharge -> :ok
+      {:DOWN, ^ref, :process, _pid, _reason} -> :ok
+    after
+      renew_ms ->
+        renew(sandbox_id)
+        await_release(ref, sandbox_id, renew_ms)
+    end
+  end
+
+  defp renew(sandbox_id) do
+    Placement
+    |> Ash.Query.filter(sandbox_id == ^sandbox_id and active == true)
+    |> Ash.bulk_update!(:renew, %{},
+      strategy: [:atomic, :stream],
+      return_errors?: true,
+      authorize?: false
+    )
+
+    :telemetry.execute([:lagrange, :hosting, :placement, :renewed], %{count: 1}, %{
+      sandbox_id: sandbox_id
+    })
+  rescue
+    error ->
+      Logger.warning(
+        "hosting: #{sandbox_id}'s lease was not renewed, retrying: #{Exception.message(error)}"
+      )
   end
 
   defp local_gateway do
@@ -423,19 +614,39 @@ defmodule Lagrange.Hosting.Beam.Placements do
     %{sandbox | context: Map.put(context, :exec_via, Remote.exec_via(target))}
   end
 
-  defp release_placement(placement, memory_mb) do
-    Ash.transact([Placement, Gateway], fn ->
-      placement
-      |> Ash.Changeset.for_update(:release, %{}, authorize?: false)
-      |> Ash.update!()
+  defp release_placement(placement, memory_mb, renewed_before \\ nil) do
+    {:ok, released?} =
+      Ash.transact([Placement, Gateway], fn ->
+        Placement
+        |> Ash.Query.filter(id == ^placement.id and active == true)
+        |> not_renewed_since(renewed_before)
+        |> Ash.Query.lock("FOR UPDATE")
+        |> Ash.read_one!(authorize?: false)
+        |> case do
+          nil ->
+            false
 
-      placement.gateway
-      |> Ash.Changeset.for_update(:release_memory, %{memory_mb: memory_mb}, authorize?: false)
-      |> Ash.update!()
-    end)
+          current ->
+            current
+            |> Ash.Changeset.for_update(:release, %{}, authorize?: false)
+            |> Ash.update!()
 
-    AwaitCapacity.wake()
+            placement.gateway
+            |> Ash.Changeset.for_update(:release_memory, %{memory_mb: memory_mb},
+              authorize?: false
+            )
+            |> Ash.update!()
+
+            true
+        end
+      end)
+
+    if released?, do: AwaitCapacity.wake()
+    released?
   end
+
+  defp not_renewed_since(query, nil), do: query
+  defp not_renewed_since(query, cutoff), do: Ash.Query.filter(query, updated_at < ^cutoff)
 
   defp release_all do
     Gateway

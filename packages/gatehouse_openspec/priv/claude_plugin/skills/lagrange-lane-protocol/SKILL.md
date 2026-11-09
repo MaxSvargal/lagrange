@@ -41,8 +41,8 @@ where they say more, follow them too.
   through `mix gatehouse.openspec.task_commit CHANGE TASK`. It writes
   the one commit shape the runner writes (subject, `Change:` and
   `Task:` trailers). Stage your files and the tick in `tasks.md` first.
-  Add trailers only with `--trailer`, and only `Test-Rewrite:`,
-  `Ratchet-Raise:` or `Co-Authored-By:`.
+  Add trailers only with `--trailer`, and only `Test-Rewrite:`
+  or `Co-Authored-By:`.
 - Until that command exists in the product, commit with
   `git -C <wt> commit` and the same shape by hand:
   `references/handback.md`, "Task commit shape".
@@ -68,6 +68,21 @@ where they say more, follow them too.
   the hand-back, do not fix it unless your task says so.
 - Never weaken a check, an assertion or a gate's configuration to pass.
 
+## Harness
+
+- **Read a file with the read tool before you edit it**, and read it
+  again after a formatter or a hook rewrote it. A file shown by `cat`
+  or `sed` counts as unread, and the edit is refused.
+- **Never `sleep`.** Wait for a condition with a Monitor until-loop.
+- **Run `mix precommit`, `mix test` and `openspec` in the foreground
+  with a 10-minute timeout.** Only `mix prepush` goes to the background.
+- **Never end a turn while a job you started runs.** Wait for it with a
+  Monitor until-loop, or stop it with TaskStop, then finish. A
+  subagent that ends its turn is gone; its job's result reaches no one.
+- **Stop every background job of yours before the hand-back.**
+- Send long output to a file and read its tail, not the whole stream.
+- No Python. English only in the repository.
+
 ## Text
 
 - **English only** in every repository text: code, comments, specs,
@@ -79,6 +94,18 @@ where they say more, follow them too.
 - A change whose proposed contract lists an app names it in its
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
+
+## Requirement ids
+
+- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
+  new requirement id**, and use the ids it prints. Never pick one by
+  hand, never count on from the highest id you can see: other lanes
+  and clones hold ids you cannot see. Add `--count N` for several.
+- It reserves what it prints, so do not run it twice for one id.
+  `--peek` only looks and reserves nothing.
+- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
+  --claim ID`** reserves it for your branch, here and on the shared
+  remote, or names the branch that holds it and the next free id.
 
 ## Budget
 

@@ -4,11 +4,12 @@ defmodule Gatehouse.Catches do
   `gatehouse/ledger.tsv` under the checkout's common git directory, which
   every worktree shares and nothing commits (`verification/FR-078`). A
   `warned` or `skipped` row ends with what it found or why it did not look
-  (`testing/FR-923`).
+  (`testing/FR-923`). Each row is also a `gate_step` event, and the run a
+  `gate_run` event (`Gatehouse.Events`, `verification/FR-1127`).
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.Result
+  alias Gatehouse.{Events, Result}
 
   @doc "The ledger's absolute path for the checkout at `root`, or nil outside git."
   @spec path(Path.t()) :: Path.t() | nil
@@ -19,10 +20,21 @@ defmodule Gatehouse.Catches do
     end
   end
 
-  @doc "Appends a row per result that ran; a failed write is printed and changes nothing."
-  @spec record(Path.t(), String.t(), [Result.t()]) :: :ok
-  def record(root, gate, results) do
-    with rows when rows != "" <- rows(root, gate, results),
+  @doc """
+  Appends a row and a `gate_step` event per result that ran, and one
+  `gate_run` event; a failed write is printed and changes nothing. `env:`
+  the environment the events' context is read from; `seconds:` the run's
+  wall time, else the sum of its steps'.
+  """
+  @spec record(Path.t(), String.t(), [Result.t()], keyword()) :: :ok
+  def record(root, gate, results, opts \\ []) do
+    at = DateTime.utc_now()
+    write_rows(root, gate, results, at)
+    write_events(root, gate, results, [at: at] ++ opts)
+  end
+
+  defp write_rows(root, gate, results, at) do
+    with rows when rows != "" <- rows(root, gate, results, at),
          path when is_binary(path) <- path(root),
          :ok <- File.mkdir_p(Path.dirname(path)),
          :ok <- File.write(path, rows, [:append]) do
@@ -38,11 +50,133 @@ defmodule Gatehouse.Catches do
     :ok
   end
 
-  defp rows(root, gate, results) do
-    time = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp write_events(root, gate, results, opts) do
+    ran =
+      for %Result{status: status} = result <- results,
+          status not in [:earlier, :environment],
+          do: result
+
+    seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
+    opts = [source: gate] ++ Keyword.take(opts, [:env, :at])
+    steps = write_steps(root, gate, ran, opts)
+
+    failed =
+      for %Result{status: status} = r <- results,
+          status in [:failed, :blocked],
+          do: Events.key(r.step.name)
+
+    run =
+      Events.append(
+        root,
+        "gate_run",
+        %{
+          "gate" => Events.key(gate),
+          "status" => run_status(failed, results),
+          "seconds" => Float.round(seconds / 1, 1),
+          "steps" => length(results),
+          "failed" => failed
+        },
+        opts
+      )
+
+    case Enum.find([run | steps], &match?({:error, _}, &1)) do
+      {:error, line} -> Mix.shell().error(line)
+      nil -> :ok
+    end
+
+    :ok
+  end
+
+  defp run_status([_ | _], _results), do: "failed"
+
+  defp run_status([], results),
+    do: if(Enum.any?(results, &(&1.status == :environment)), do: "environment", else: "passed")
+
+  # A `gate_step` per step that ran, then a `step_flake` per step that
+  # failed in the previous run of the gate on the same tree and passed now.
+  defp write_steps(root, gate, ran, opts) do
+    tree = tree(root)
+    flaked = flaked(root, gate, ran, tree)
+    steps = for r <- ran, do: Events.append(root, "gate_step", step_data(gate, r, tree), opts)
+
+    steps ++
+      for step <- flaked do
+        data = %{"gate" => Events.key(gate), "step" => step, "tree" => tree}
+        Events.append(root, "step_flake", data, opts)
+      end
+  end
+
+  defp step_data(gate, %Result{} = result, tree) do
+    data = %{
+      "gate" => Events.key(gate),
+      "step" => Events.key(result.step.name),
+      "status" => Atom.to_string(result.status),
+      "seconds" => Float.round(result.seconds / 1, 1)
+    }
+
+    data = if tree, do: Map.put(data, "tree", tree), else: data
+
+    if is_binary(result.message) and result.status in [:warned, :skipped, :failed],
+      do: Map.put(data, "signature", Events.signature(result.message)),
+      else: data
+  end
+
+  # The steps that passed now and failed in the previous run of `gate` on
+  # the same tree: `step_flake`s (`testing/FR-1083`, design D2). Only the
+  # lines naming the tree are decoded, so the event file's size costs a
+  # scan, not a parse.
+  defp flaked(_root, _gate, _ran, nil), do: []
+
+  defp flaked(root, gate, ran, tree) do
+    passed =
+      for %Result{status: status} = r <- ran,
+          status in [:ok, :warned],
+          do: Events.key(r.step.name)
+
+    last = if passed == [], do: %{}, else: previous(root, Events.key(gate), tree)
+    for step <- passed, last[step] == "failed", do: step
+  end
+
+  defp previous(root, gate, tree) do
+    with path when is_binary(path) <- Events.path(root),
+         {:ok, text} <- File.read(path) do
+      needle = ~s("tree":"#{tree}")
+
+      for line <- String.split(text, "\n", trim: true),
+          String.contains?(line, needle),
+          {:ok, %{"kind" => "gate_step", "data" => %{"gate" => ^gate} = data}} <-
+            [JSON.decode(line)],
+          into: %{},
+          do: {data["step"], data["status"]}
+    else
+      _ -> %{}
+    end
+  end
+
+  # The checkout's tracked content: HEAD's tree and the diff from it,
+  # untracked files left out; nil outside git or with no HEAD yet.
+  defp tree(root) do
+    with {head, 0} <- git(root, ~w(rev-parse -q --verify HEAD^{tree})),
+         {diff, 0} <- git(root, ~w(diff HEAD --binary --no-ext-diff --no-color)) do
+      :crypto.hash(:sha256, [head, diff]) |> Base.encode16(case: :lower) |> binary_part(0, 16)
+    else
+      _ -> nil
+    end
+  end
+
+  defp git(root, args) do
+    System.cmd("git", args, cd: root, stderr_to_stdout: true)
+  rescue
+    _ -> {"", 1}
+  end
+
+  defp rows(root, gate, results, at) do
+    time = at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
     head = head(root)
 
-    for %Result{status: status} = result <- results, status != :earlier, into: "" do
+    for %Result{status: status} = result <- results,
+        status not in [:earlier, :environment],
+        into: "" do
       seconds = :erlang.float_to_binary(result.seconds / 1, decimals: 1)
 
       Enum.join([time, gate, result.step.name, status, seconds, head | detail(result)], "\t") <>

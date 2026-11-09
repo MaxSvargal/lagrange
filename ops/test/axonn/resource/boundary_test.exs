@@ -28,6 +28,8 @@ defmodule Axonn.Resource.BoundaryTest do
   learn to work around by not writing examples.
   """
   use ExUnit.Case, async: true
+
+  @moduletag closure: :tree
   # guards: lint: the Lagrange.Resource extension references no umbrella domain module
 
   @extension_files [

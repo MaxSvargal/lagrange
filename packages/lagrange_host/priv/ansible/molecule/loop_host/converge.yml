@@ -1,0 +1,39 @@
+- name: Converge the loop host
+  hosts: all
+  become: true
+  gather_facts: true
+  gather_subset: [min]
+  vars_files: [loop.yml]
+  pre_tasks:
+    - name: The service pins
+      ansible.builtin.import_tasks: pins.yml
+
+    - name: A row naming an account the host lacks stops the converge
+      ansible.builtin.include_role:
+        name: loop_host
+        tasks_from: accounts_exist
+  tasks:
+    - name: The base
+      ansible.builtin.include_role:
+        name: base
+
+    - name: The toolchain
+      ansible.builtin.include_role:
+        name: toolchain
+
+    - name: Access
+      ansible.builtin.include_role:
+        name: access
+
+    - name: The loop cluster
+      ansible.builtin.include_role:
+        name: databases
+
+    - name: Kernel facilities
+      ansible.builtin.include_role:
+        name: confinement
+        tasks_from: kernel_facilities
+
+    - name: The loop host
+      ansible.builtin.include_role:
+        name: loop_host

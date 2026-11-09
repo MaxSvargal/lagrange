@@ -21,7 +21,7 @@ In a push gate, a step that runs no test suite SHALL need no step but `compile`,
 #### Scenario: two static failures in one run {#testing/FR-939/S1}
 - **GIVEN** a tree where the dependency audit and `prewarm_lock` both fail
 - **WHEN** `mix prepush` runs
-- **THEN** the summary names both failures with their fixes, neither reads skipped, and no test stage starts
+- **THEN** the summary names both failures with their fixes, neither reads skipped, and no test stage that waits on the static steps starts (the suites step waits only on the build writers, `testing/FR-1115`)
 
 #### Scenario: a declared edge {#testing/FR-939/S2}
 - **WHEN** a gate list declares a static step that needs another static step

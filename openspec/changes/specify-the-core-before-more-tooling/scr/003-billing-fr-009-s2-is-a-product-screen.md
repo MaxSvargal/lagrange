@@ -2,8 +2,7 @@
 
 Recommended: B, move S2 and its page sentence to the product capability that owns the settings page; behaviour does not change.
 
-Status: decided
-Decision: option A (owner, 2026-11-05); see `## Decision`.
+Status: accepted
 
 ## Trigger
 
@@ -73,7 +72,9 @@ Until it is decided, `billing/FR-009/S2` keeps its row in
 
 ## Decision
 
-Decided 2026-11-05: option A (owner, 2026-11-05).
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: option A (owner, 2026-11-05).
 `Lagrange.Billing.plan_choices/1` gives a tenant every plan in order,
 each marked `:current`, `:upgrade`, `:downgrade` or `:contact`, and
 S2's WHEN reads "a Pro tenant's plan choices are read". Applied to this

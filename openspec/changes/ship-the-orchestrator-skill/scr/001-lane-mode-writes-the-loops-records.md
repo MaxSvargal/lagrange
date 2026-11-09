@@ -1,5 +1,7 @@
 # SCR-001: `coding-loop/FR-127` lands a lane with its own recipe, not the runner's
 
+Status: accepted
+
 ## Trigger
 
 Signature: contradiction
@@ -91,7 +93,9 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed. Authority: "Local loop must
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed. Authority: "Local loop must
 work the same as the remote one" (owner, 2026-11-05, in chat). Applied
 to `specs/coding-loop/spec.md`: FR-127's first sentence, its landing
 sentence, and S2's THEN. The test for `coding-loop/FR-127/S2` is task

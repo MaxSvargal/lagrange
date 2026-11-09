@@ -1,0 +1,11 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1117/S1
+    test: test/gates/gate_guard_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1117/S2
+    test: test/gates/gate_guard_test.exs
+    app: lagrange_ops

@@ -9,3 +9,16 @@
   when: lagrange_tenant_pool_port | string | length > 0
   ignore_errors: false
   tags: [always]
+
+- name: The sandbox ceiling fits the tenants cluster's connections
+  ansible.builtin.assert:
+    that:
+      - (lagrange_sandbox_ceiling | int) * (lagrange_pgb_sandbox_pool_size | int) + (lagrange_tenant_reserved_connections | int) <= (lagrange_tenant_max_connections | int)
+    fail_msg: >-
+      {{ lagrange_sandbox_ceiling }} sandboxes x pool_size {{ lagrange_pgb_sandbox_pool_size }}
+      + {{ lagrange_tenant_reserved_connections }} reserved exceeds the tenants cluster's
+      max_connections {{ lagrange_tenant_max_connections }}; the largest pool_size that fits is
+      {{ ((lagrange_tenant_max_connections | int) - (lagrange_tenant_reserved_connections | int)) // (lagrange_sandbox_ceiling | int) }}
+    quiet: true
+  when: lagrange_tenant_pool_port | string | length > 0
+  tags: [always]

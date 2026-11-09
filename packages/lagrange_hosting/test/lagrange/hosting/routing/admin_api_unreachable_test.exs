@@ -58,7 +58,8 @@ defmodule Lagrange.Hosting.Routing.AdminApiUnreachableTest do
                CaddyClient.replace_routes([%{hostname: hostname, upstream: "127.0.0.1:9"}])
 
       assert {:ok, routes} = list_routes()
-      assert [%{"@id" => "axonn-route-" <> _} = route | _] = routes
+      assert [%{"@id" => id} = route | _] = routes
+      assert String.starts_with?(id, CaddyClient.route_id(""))
       assert inspect(route) =~ hostname
 
       assert {:ok, 0} = CaddyClient.replace_routes([])

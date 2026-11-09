@@ -1,0 +1,69 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1139/S1
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S2
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S3
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S4
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S5
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S6
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1139/S7
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1140/S1
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1140/S2
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1140/S3
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1140/S4
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1140/S5
+    test: test/claude_plugin_person_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1141/S1
+    test: test/claude_plugin_path_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1141/S2
+    test: test/claude_plugin_path_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1141/S3
+    test: test/claude_plugin_path_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1141/S4
+    test: test/claude_plugin_path_scope_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-195/S1
+    test: test/claude_plugin_person_gate_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-195/S2
+    test: test/claude_plugin_person_gate_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-195/S3
+    test: test/claude_plugin_person_gate_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-195/S4
+    test: test/claude_plugin_person_gate_skill_test.exs
+    app: gatehouse_openspec

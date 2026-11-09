@@ -245,7 +245,7 @@ defmodule LagrangeTestKit do
     if watchdog, do: ExUnit.after_suite(&watchdog.after_suite/1)
     if repos != [], do: LagrangeTestKit.IdleDb.attach(repos)
     if repos != [], do: LagrangeTestKit.PoolWaits.attach(repos)
-    record(env)
+    record()
     if fun = opts[:after], do: fun.()
     if mode = opts[:sandbox], do: Enum.each(repos, &Ecto.Adapters.SQL.Sandbox.mode(&1, mode))
     if mutant = env["GATEHOUSE_MUTANT"], do: Code.require_file(mutant)
@@ -414,7 +414,25 @@ defmodule LagrangeTestKit do
   end
 
   defp use_bucket({app, key}, env) do
-    config = LagrangeTestKit.Bucket.connection(Application.get_env(app, key, []), env)
+    store_env = LagrangeTestKit.ObjectStore.env(env)
+    app_config = Application.get_env(app, key, [])
+
+    # The app config, read before the container existed, names the development store; a
+    # container the kit started takes its connection over.
+    app_config =
+      if store_env == env,
+        do: app_config,
+        else:
+          Keyword.merge(
+            app_config,
+            Keyword.take(
+              LagrangeTestKit.Bucket.connection([], store_env),
+              [:endpoint, :access_key_id, :secret_access_key]
+            )
+          )
+
+    env = store_env
+    config = LagrangeTestKit.Bucket.connection(app_config, env)
     Application.put_env(app, key, config)
 
     case LagrangeTestKit.Bucket.provision(config, env) do
@@ -545,8 +563,8 @@ defmodule LagrangeTestKit do
         "\e[33mskipping #{Enum.map_join(excluded, ", ", &":#{&1}")} tests -- tiers off in this run.\e[0m"
       )
 
-  defp record(env) do
-    if env["GATEHOUSE_TEST_PASSES"] && Code.ensure_loaded?(Gatehouse.Tests.Recorder),
+  defp record do
+    if Code.ensure_loaded?(Gatehouse.Tests.Recorder),
       do: Gatehouse.Tests.Recorder.attach(),
       else: :ok
   end

@@ -13,11 +13,6 @@ defmodule Gatehouse.PromptNames do
   `openspec/` passes when it exists from the root or from its package, or is
   a file gatehouse itself has a product keep. A path holding a placeholder
   (`*`, `<`, `{` or an upper-case segment) is not checked.
-
-  A line that starts by naming one of the `products:` (or "In" before one)
-  describes that product and is skipped. `.gatehouse.exs` may set
-  `prompt_names: [paths: globs, products: names, allow: [{name, reason}]]`;
-  only a person adds an `allow:` entry, and one without a reason is a finding.
   """
   @moduledoc tier: :public
 
@@ -49,7 +44,10 @@ defmodule Gatehouse.PromptNames do
 
   # The findings for the project at `root`. Options: `:tasks`, the task
   # names that exist; `:paths`, `:products` and `:allow`, as `.gatehouse.exs`
-  # sets them.
+  # sets them: `prompt_names: [paths: globs, products: names, allow: [{name,
+  # reason}]]`. A line that starts by naming one of the `products:` (or "In"
+  # before one) describes that product and is skipped. Only a person adds an
+  # `allow:` entry, and one without a reason is a finding.
   @doc false
   @spec check(Path.t(), keyword()) :: [Finding.t()]
   def check(root, opts) do

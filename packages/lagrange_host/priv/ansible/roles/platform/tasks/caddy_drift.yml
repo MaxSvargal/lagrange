@@ -1,0 +1,34 @@
+- name: The edge Caddy serves is /etc/caddy's, less each runtime namespace
+  when:
+    - lagrange_host_allocation is defined
+    - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
+    - not (lagrange_caddyfile | default({}) is changed or lagrange_caddy_env_file | default({}) is changed
+      or lagrange_caddy_site_files | default({}) is changed)
+  block:
+    - name: Caddy's live configuration
+      ansible.builtin.command:
+        argv: [curl, --silent, --show-error, --fail, --unix-socket, /run/caddy-admin/admin.sock, "http://localhost/config/"]
+      register: lagrange_edge_live
+      changed_when: false
+      check_mode: false
+
+    - name: What /etc/caddy adapts to
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: set -a; . {{ lagrange_caddy_env | quote }}; set +a; caddy adapt --adapter caddyfile --config {{ lagrange_caddy_file | quote }}
+      register: lagrange_edge_adapted
+      changed_when: false
+      check_mode: false
+
+    - name: Read-back, the live edge differs from /etc/caddy only inside the runtime namespaces
+      ansible.builtin.assert:
+        that: lagrange_edge_drift_at | length == 0
+        fail_msg: >-
+          Caddy's live configuration differs from caddy adapt of {{ lagrange_caddy_file }} at {{ lagrange_edge_drift_at }},
+          outside the runtime namespaces {{ lagrange_edge_namespaces | join(', ') if lagrange_edge_namespaces else '(none)' }}
+        quiet: true
+      vars:
+        lagrange_edge_namespaces: "{{ lagrange_caddy_writers | map('regex_replace', '$', '-') | list }}"
+        lagrange_edge_drift_at: >-
+          {{ (lagrange_edge_live.stdout | from_json)
+             | lagrange_edge_drift(lagrange_edge_adapted.stdout | from_json, lagrange_edge_namespaces) }}

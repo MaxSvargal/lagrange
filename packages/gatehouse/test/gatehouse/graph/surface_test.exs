@@ -45,4 +45,15 @@ defmodule Gatehouse.Graph.SurfaceTest do
     assert Api.problems(pkg, previous) == []
     assert Api.problems(pkg, :head, :test_kit) == []
   end
+
+  @tag scenario: "testing/FR-928/S2"
+  test "a module the kit's listing holds is on the surface", %{tmp_dir: root} do
+    pkg = Path.join(root, "packages/pkg")
+    write(pkg, "lib/pkg/runner.ex", @runner)
+    write(pkg, "test_kit/pkg/case.ex", @case)
+    snapshot!(pkg, :api)
+    snapshot!(pkg, :test_kit)
+
+    assert Surface.modules([pkg]) == MapSet.new([Pkg.Case, Pkg.Runner])
+  end
 end

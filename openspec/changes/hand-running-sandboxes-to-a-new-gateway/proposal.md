@@ -27,13 +27,12 @@ None.
 
 - `lagrange_host`: the alerting role's `product-alert` (one check over `deploys.log`), and `priv/bin/gateway.sh` (one `gateway_adopt` function the gateway step calls).
 - `lagrange_hosting`: `Lagrange.Hosting.Extension` gains a release command that starts the gateway client at runtime and moves the platform's sandboxes, reusing `BootRecovery` and `ColdStartWorker`'s owed starts.
-- Axonn's `ops/host/deploy.sh --gateway` calls `gateway_adopt` where it now prints the next-deploy line.
+- `lagrange_host`: `priv/bin/gateway-switch.sh` calls `gateway_adopt` where it now prints the next-deploy line.
 
 ## Non-Goals
 
 - When the gateway switches, and how a sandbox crosses the socket. `keep-the-gateway-and-product-compatible` (on `lane/gateway-wire`) owns the wire version, the cutover check and the order of gateway and product. This change runs after its `gateway_compatible` check and changes neither.
 - Switching the gateway inside a product deploy. `deployment/FR-091` and that change's design D3 keep the lifecycles apart.
-- Lifting `--gateway` into the platform's deploy script. `keep-one-copy-of-the-tooling` gives `host.deploy` that hook, and `gateway_adopt` moves with it.
 - Zero-downtime moves. A moved sandbox restarts under the gateway, as a gateway restart already relaunches every sandbox.
 
 ## Assumptions
@@ -44,7 +43,7 @@ None.
 
 ## Consumers
 
-- Axonn's `--gateway` step gains one call, and its host gains the alert at the next converge.
+- Axonn's gateway step gains the call through its pin, and its host gains the alert at the next converge.
 - Reelsberry takes both through its Lagrange pin when it joins the shared host.
 
 Cost: one alert check, one shell function, one release command.

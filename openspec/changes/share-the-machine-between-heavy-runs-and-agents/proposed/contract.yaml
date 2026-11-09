@@ -22,12 +22,6 @@ scenarios:
   - id: testing/FR-935/S14
     test: test/mix/tasks/gatehouse_heavy_test.exs
     app: gatehouse
-  - id: testing/FR-935/S15
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S16
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
   - id: testing/FR-935/S17
     test: test/gatehouse/heavy_run_test.exs
     app: gatehouse

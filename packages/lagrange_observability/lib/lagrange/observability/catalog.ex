@@ -69,12 +69,18 @@ defmodule Lagrange.Observability.Catalog do
   def events(%{kind: :queue, prefix: prefix}), do: [prefix]
   def events(%{kind: :health, prefix: prefix}), do: [prefix]
 
-  @doc "Every derived event and every hand-written one."
+  @doc """
+  The events the platform itself declares: every hand-written one and the
+  verification event. Reads no product configuration.
+  """
   @spec events() :: [[atom()]]
   def events do
-    derived = Enum.flat_map(entries(), &events/1)
-    Enum.uniq(derived ++ [Lagrange.Verification.Runtime.event() | hand_written()])
+    Enum.uniq([Lagrange.Verification.Runtime.event() | hand_written()])
   end
+
+  @doc "The events of every declaration of the running product."
+  @spec derived_events() :: [[atom()]]
+  def derived_events, do: Enum.flat_map(entries(), &events/1)
 
   @doc """
   The hand-written events: each `config :lagrange_observability, :telemetry_modules` module's

@@ -1,0 +1,5 @@
+schema: lagrange
+created: 2026-11-09
+level: platform
+status: draft
+depends_on: [deploy-every-product-with-the-framework-scripts, lagrange-hosting-owns-its-gateway]

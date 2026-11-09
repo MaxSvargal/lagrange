@@ -7,6 +7,12 @@ requires: []
 resources: []
 
 scenarios:
+  - id: verification/FR-1031/S1
+    test: test/gatehouse/open_spec/renumber_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1031/S2
+    test: test/gatehouse/open_spec/renumber_test.exs
+    app: gatehouse_openspec
   - id: verification/FR-1111/S1
     test: test/gatehouse/open_spec/renumber_test.exs
     app: gatehouse_openspec

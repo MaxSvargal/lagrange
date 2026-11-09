@@ -35,7 +35,7 @@ defmodule Ops.Lanes do
     prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
     seed_template(@root)
-    lanes
+    Ops.TierLanes.preflight(lanes, env: &suite_env/1)
   end
 
   @doc """
@@ -45,16 +45,20 @@ defmodule Ops.Lanes do
   `mix deps.get` in the gates' env, which fetches what is missing and
   replaces what does not match the lock. It writes the stamp of
   `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
-  exists. A failed `mix deps.get` raises, naming `root` and Mix's output.
+  is a directory of the worktree's own. A `deps/` that links elsewhere is
+  replaced by the worktree's own first, so its fetch reaches no other
+  checkout. A failed `mix deps.get` raises, naming `root` and Mix's output.
   The main checkout is left to its own session hook.
   """
   def prepare_deps(root, mix \\ "mix", env \\ []) do
     stamp = Path.join(root, "_build/gatehouse_prepared")
     want = lock_stamp(root)
+    deps = Path.join(root, "deps")
 
     with main when main != nil <- main_checkout(root),
-         false <- File.dir?(Path.join(root, "deps")) and File.read(stamp) == {:ok, want} do
-      clone_missing_deps(Path.join(main, "deps"), Path.join(root, "deps"))
+         false <- own_dir?(deps) and File.read(stamp) == {:ok, want} do
+      unless own_dir?(deps), do: File.rm(deps)
+      clone_missing_deps(Path.join(main, "deps"), deps)
 
       case System.cmd(mix, ["deps.get"],
              cd: root,
@@ -116,6 +120,8 @@ defmodule Ops.Lanes do
 
     Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
   end
+
+  defp own_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
 
   defp clone_missing_deps(from, to) do
     with {:ok, deps} <- File.ls(from) do
@@ -321,9 +327,11 @@ defmodule Ops.Lanes do
 
   defp clone(source, target) do
     partial =
-      Path.join(Path.dirname(target), "../.seeding-#{System.pid()}-#{Path.basename(target)}")
+      Path.join(
+        Path.dirname(target),
+        "../.seeding-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(target)}"
+      )
 
-    File.rm_rf!(partial)
     with :ok <- copy(source, partial), do: File.rename(partial, target)
     File.rm_rf!(partial)
   end
@@ -430,7 +438,10 @@ defmodule Ops.Lanes do
   `lane` as it runs now: none when every tagged file's key holds a pass in the
   tier's store beside `passes`, else the lane over the files that do not. A
   key covers the file's closure in `graph` and the files `inputs` matches;
-  with `:all`, every tagged file runs (`testing/FR-1041`).
+  with `:all`, every tagged file runs (`testing/FR-1041`). With
+  `{:scenario, fallback}`, a file that names Molecule scenarios by literal
+  keys over those scenarios' inputs, and any other file over `fallback`
+  (`testing/FR-1072`).
   """
   def due_tier({name, dir, ["--only", tag], env}, inputs, graph, passes) do
     store = Path.join([Path.dirname(passes), "lagrange-test-tiers", tag])
@@ -441,8 +452,11 @@ defmodule Ops.Lanes do
           Ops.TierLanes.tagged?(File.read!(Path.join(graph.root, test)), tag),
           do: test
 
-    graph = with_inputs(graph, inputs)
-    due = if inputs == :all, do: files, else: Closure.unpassed_in(graph, store, files)
+    due =
+      for {globs, group} <- Enum.group_by(files, &file_inputs(&1, inputs, graph.root)),
+          group_due = due_in(with_inputs(graph, globs), globs, store, group),
+          group_due != [],
+          do: {globs, group_due}
 
     case due do
       [] ->
@@ -450,13 +464,49 @@ defmodule Ops.Lanes do
         []
 
       due ->
-        selection = Affected.selection(graph, store, due)
-        args = ["--only", tag | Enum.map(due, &Path.relative_to(&1, dir))]
-        [{name, dir, args, [{"GATEHOUSE_TEST_PASSES", selection.run} | env]}]
+        tests = due |> Enum.flat_map(&elem(&1, 1)) |> Enum.sort()
+        run = due |> Enum.map(&selection_run(&1, graph, store)) |> merge_runs()
+        args = ["--only", tag | Enum.map(tests, &Path.relative_to(&1, dir))]
+        [{name, dir, args, [{"GATEHOUSE_TEST_PASSES", run} | env]}]
     end
   end
 
   def due_tier(lane, _inputs, _graph, _store), do: [lane]
+
+  defp due_in(_graph, :all, _store, group), do: group
+  defp due_in(graph, _globs, store, group), do: Closure.unpassed_in(graph, store, group)
+
+  defp selection_run({globs, group}, graph, store),
+    do: Affected.selection(with_inputs(graph, globs), store, group).run
+
+  # One run file for the lane: the keys and ranks of each group's run file, which share the store.
+  defp merge_runs([run]), do: run
+
+  defp merge_runs([first | _] = runs) do
+    merged =
+      runs
+      |> Enum.map(&(&1 |> File.read!() |> :erlang.binary_to_term()))
+      |> Enum.reduce(fn run, acc ->
+        %{acc | keys: Map.merge(acc.keys, run.keys), ranks: Map.merge(acc.ranks, run.ranks)}
+      end)
+
+    File.write!(first, :erlang.term_to_binary(merged))
+    first
+  end
+
+  # The globs a tagged file keys over: its tier's, or for `{:scenario, fallback}` its scenarios'.
+  defp file_inputs(_test, {:scenario, fallback}, _root) when fallback == :all, do: :all
+  defp file_inputs(test, {:scenario, fallback}, root), do: scenario_inputs(test, fallback, root)
+  defp file_inputs(_test, inputs, _root), do: inputs
+
+  defp scenario_inputs(test, fallback, root) do
+    names = Ops.TierLanes.scenarios(File.read!(Path.join(root, test)))
+    inputs = for name <- names || [], do: LagrangeHost.Molecule.inputs(root, name)
+
+    if names in [nil, []] or :error in inputs,
+      do: fallback,
+      else: inputs |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort()
+  end
 
   defp with_inputs(graph, :all), do: graph
 
@@ -491,7 +541,20 @@ defmodule Ops.Lanes do
 
   defp deps, do: Path.join(@root, "deps")
 
-  defp lane_env, do: [{"MIX_ENV", "test"}]
+  defp lane_env, do: [{"MIX_ENV", "test"} | dash_sh()]
+
+  defp dash_sh do
+    case Enum.find(["/bin/dash", System.find_executable("dash")], &(&1 && File.regular?(&1))) do
+      nil ->
+        []
+
+      dash ->
+        dir = Path.join(@root, "_build/dash-sh")
+        File.mkdir_p!(dir)
+        File.ln_s(dash, Path.join(dir, "sh"))
+        [{"PATH", dir <> ":" <> System.get_env("PATH", "")}]
+    end
+  end
 
   defp env_count(name) do
     case Integer.parse(System.get_env(name, "")) do

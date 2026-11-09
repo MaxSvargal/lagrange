@@ -7,10 +7,10 @@ defmodule Gatehouse.ChangedFiles do
   """
   @moduledoc tier: :public
 
-  @doc "Changed and untracked paths since `base`, sorted and unique."
-  @spec list(String.t()) :: {:ok, [String.t()]} | {:error, String.t()}
-  def list(base \\ "HEAD") do
-    with {:ok, root} <- git(["rev-parse", "--show-toplevel"], File.cwd!()),
+  @doc "Changed and untracked paths since `base` in the repository holding `dir`, sorted and unique."
+  @spec list(String.t(), Path.t()) :: {:ok, [String.t()]} | {:error, String.t()}
+  def list(base \\ "HEAD", dir \\ File.cwd!()) do
+    with {:ok, root} <- git(["rev-parse", "--show-toplevel"], dir),
          root = String.trim(root),
          {:ok, diff} <- git(["diff", "--name-only", base], root),
          {:ok, new} <- git(["ls-files", "--others", "--exclude-standard"], root) do

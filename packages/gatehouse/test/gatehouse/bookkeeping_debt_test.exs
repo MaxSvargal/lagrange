@@ -113,6 +113,6 @@ defmodule Gatehouse.BookkeepingDebtTest do
 
     assert [finding] = Debt.findings(root, @today)
     assert finding.blocking
-    assert finding.message =~ "neither `headroom:` nor `ratchet: :down`"
+    assert finding.message =~ "neither `band:`, `headroom:` nor `ratchet: :down`"
   end
 end

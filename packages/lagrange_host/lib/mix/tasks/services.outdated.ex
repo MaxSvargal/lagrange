@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Services.Outdated do
   @caddy "https://dl.cloudsmith.io/public/caddy/stable/deb/debian/dists/any-version/main/binary-amd64/Packages"
   @mise "https://mise.jdx.dev/deb/dists/stable/main/binary-amd64/Packages"
   @garage_tags "https://git.deuxfleurs.fr/api/v1/repos/Deuxfleurs/garage/tags?limit=50"
-  @garage_binary "https://garagehq.deuxfleurs.fr/_releases/~s/x86_64-unknown-linux-musl/garage"
+  @garage_binary "https://garagehq.deuxfleurs.fr/_releases/~s/~a-unknown-linux-musl/garage"
 
   @impl Mix.Task
   def run(argv) do
@@ -46,7 +46,7 @@ defmodule Mix.Tasks.Services.Outdated do
       garage: for(%{"name" => name} <- get!(@garage_tags).body, do: name),
       tags: &tags/2,
       digest: &digest/1,
-      sha256: &sha256/1
+      sha256: &sha256/2
     }
   end
 
@@ -84,8 +84,8 @@ defmodule Mix.Tasks.Services.Outdated do
     end
   end
 
-  defp sha256(version) do
-    url = String.replace(@garage_binary, "~s", version)
+  defp sha256(version, arch) do
+    url = @garage_binary |> String.replace("~s", version) |> String.replace("~a", arch)
     script = ~S[set -o pipefail; curl -fsSL "$1" | { sha256sum 2>/dev/null || shasum -a 256; }]
 
     case System.cmd("bash", ["-c", script, "bash", url], stderr_to_stdout: true) do

@@ -140,3 +140,6 @@ identity_undeclared	identity_noter
 identity_declared	identity_noter
 flow_actor_order	reserve
 flow_actor_order	charge
+flow_approval	approval_draft
+flow_approval	await_approval
+flow_approval	approval_release

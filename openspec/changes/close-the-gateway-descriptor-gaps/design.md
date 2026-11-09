@@ -98,7 +98,7 @@ Enforcement: the gate step, and the upgrade's exit status.
 1. Lagrange pins ex_sandbox 827dbad, and each product takes it with `mix lagrange.upgrade`.
 2. `lane/upgrade-shared-pins` and the role changes of tasks 4 to 6 land in Lagrange. `lane/gw-headroom` lands with its own change.
 3. Axonn and Reelsberry land `lane/no-platform-pins`, then bump their pin.
-4. After the soak ends, no earlier than 2026-11-05 00:33 UTC, Axonn deploys. The product's `ops/host/deploy.sh --gateway` then restarts the gateway on the new release, as `deployment/FR-091` keeps that a separate step.
+4. After the soak ends, no earlier than 2026-11-05 00:33 UTC, Axonn deploys. The product's gateway step then restarts the gateway on the new release, as `deployment/FR-091` keeps that a separate step: `mix host.gateway` once the product's pin carries `encapsulate-the-sandbox-libraries` task 4.1, and `ops/host/deploy.sh --gateway` before that.
 5. The operator reads the gateway's descriptor count each minute for an hour, and records the first and last readings under task 8.3.
 
 Rollback: the previous release stays under `previous`. A gateway that fails its probe sandbox is not switched to (`deployment/FR-091` S5).

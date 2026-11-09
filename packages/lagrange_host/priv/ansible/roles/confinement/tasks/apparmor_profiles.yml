@@ -24,7 +24,11 @@
     - name: One profile attaches unshare
       ansible.builtin.import_tasks: apparmor_unshare_attachments.yml
 
+    - name: No other profile file attaches bwrap
+      ansible.builtin.import_tasks: apparmor_foreign.yml
+
     - name: Enable apparmor.service so it loads the profiles at boot
+      when: lagrange_kernel_apply | default(true) | bool
       ansible.builtin.systemd_service:
         name: apparmor.service
         enabled: true
@@ -44,8 +48,10 @@
       register: lagrange_aa_loaded
       changed_when: lagrange_aa_loaded.stdout_lines | select('match', '^loaded ') | list | length > 0
       check_mode: false
+      when: lagrange_kernel_apply | default(true) | bool
 
     - name: Read-back, both profiles are loaded in the kernel
+      when: lagrange_kernel_apply | default(true) | bool
       ansible.builtin.assert:
         that: lagrange_aa_loaded.stdout_lines | default([]) | select('match', '^profile ' ~ item ~ ' ') | list | length > 0
         fail_msg: "{{ item }} AppArmor profile is not loaded in the kernel"

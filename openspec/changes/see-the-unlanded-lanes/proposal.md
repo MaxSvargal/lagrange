@@ -60,7 +60,7 @@ None.
 
 ## Consumers
 
-- Reelsberry and Axonn: take both through their pin, and their lanes read the same way.
+- Reelsberry and Axonn: take both through their pin (`mix.lock`), and their lanes read the same way.
   Cost: one `git grep` over the lane tips per id request, and one `merge-tree` per unlanded lane per report.
   Escape hatch: `branches: [lanes: nil]` in `.gatehouse.exs` restores today's checkout-only read.
 - Agents landing Lagrange lanes: replace `land.sh` with `mix lagrange.land`.

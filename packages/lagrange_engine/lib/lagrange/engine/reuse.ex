@@ -23,6 +23,7 @@ defmodule Lagrange.Engine.Reuse do
   alias Lagrange.Engine.Profiles.Subjects
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.StageProducts
 
   @unreadable [:lagrange, :engine, :artifact, :reuse_unreadable]
 
@@ -158,7 +159,7 @@ defmodule Lagrange.Engine.Reuse do
              Engine.finish_reused_stage(
                stage,
                source.id,
-               %{output: Engine.stage_product(source, :output)},
+               %{output: StageProducts.get(source, :output)},
                scope: scope
              ),
            :ok <- record(run, finished, artifacts, scope) do

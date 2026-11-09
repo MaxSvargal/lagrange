@@ -1,22 +1,21 @@
 defmodule Gatehouse.Codemap do
   @moduledoc """
-  The codemap's table between `<!-- codemap:start -->` and
-  `<!-- codemap:end -->`, generated from declarations (`testing/FR-301`): a
+  The codemap's tables, generated from declarations into the build
+  directory and printed by `mix gatehouse.brief --codemap`, never committed
+  (`testing/FR-301`, `testing/FR-1039`): a
   row per package with its path, its layer and its `mix.exs` description's
   first sentence, and a row per context the `brief:` settings declare with its
   directory, its layer and its module's `@moduledoc` first sentence, read from
   `<lib>/<dir>.ex`, or else `<lib>/<dir>/<dir>.ex`.
 
-  `codemap:` in `.gatehouse.exs` names `doc:`, the codemap, and optionally
+  `codemap:` in `.gatehouse.exs` names `doc:`, whose base name the generated
+  file takes, and optionally
   `packages:`, a glob of package directories, and `layers:`, the layer file.
   Every fact is read from source, so the table needs no compiled code.
   """
 
   alias Gatehouse.{Brief, Config}
   alias Gatehouse.Graph.Layers
-
-  @start "<!-- codemap:start -->"
-  @stop "<!-- codemap:end -->"
 
   @type row :: %{name: String.t(), path: String.t(), layer: String.t(), text: String.t()}
 
@@ -174,67 +173,30 @@ defmodule Gatehouse.Codemap do
   defp code(""), do: ""
   defp code(path), do: path |> String.split(", ") |> Enum.map_join(", ", &"`#{&1}`")
 
-  @doc "`doc` with its region replaced by `table`."
-  @spec write_region(String.t(), String.t()) :: String.t()
-  def write_region(doc, table) do
-    [head, rest] = String.split(doc, @start <> "\n", parts: 2)
-    [_, tail] = String.split(rest, @stop, parts: 2)
-    head <> @start <> "\n" <> table <> @stop <> tail
+  @doc "The codemap's tables under `root`, generated from its declarations."
+  @spec text(Path.t()) :: String.t()
+  def text(root \\ Config.root()), do: root |> rows() |> table()
+
+  # Where `mix gatehouse.codemap` writes the tables under `root`: the build directory.
+  defp generated(root) do
+    doc = Config.section(:codemap, root)[:doc] || "codemap.md"
+    Path.join([root, "_build", "docs", Path.basename(doc)])
   end
 
-  @doc "`:ok`, or `{:error, problems}` naming each stale row and each missing one."
-  @spec check(String.t(), String.t(), String.t()) :: :ok | {:error, [String.t()]}
-  def check(doc, table, doc_path \\ "the doc") do
-    case region(doc) do
-      :error ->
-        {:error, ["#{doc_path} has no #{@start} ... #{@stop} region"]}
+  @doc """
+  `mix gatehouse.codemap [--write]` over `root`: writes the tables to the
+  build directory. `--write` is accepted and changes nothing.
+  """
+  def main(_argv, root \\ Config.root()) do
+    Config.section(:codemap, root)[:doc] ||
+      Mix.raise("gatehouse.codemap: no `codemap: [doc: path]` in .gatehouse.exs")
 
-      {:ok, ^table} ->
-        :ok
+    path = generated(root)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, text(root))
 
-      {:ok, region} ->
-        held = String.split(region, "\n", trim: true)
-        fresh = String.split(table, "\n", trim: true)
-
-        {:error,
-         Enum.map(held -- fresh, &"stale row: #{&1}") ++
-           Enum.map(fresh -- held, &"missing row: #{&1}")}
-    end
-  end
-
-  defp region(doc) do
-    with [_, rest] <- String.split(doc, @start <> "\n", parts: 2),
-         [region, _] <- String.split(rest, @stop, parts: 2) do
-      {:ok, region}
-    else
-      _ -> :error
-    end
-  end
-
-  @doc "`mix gatehouse.codemap [--write]` over `root`."
-  def main(argv, root \\ Config.root()) do
-    doc_path =
-      Config.section(:codemap, root)[:doc] ||
-        Mix.raise("gatehouse.codemap: no `codemap: [doc: path]` in .gatehouse.exs")
-
-    path = Path.join(root, doc_path)
-    table = root |> rows() |> table()
-
-    if "--write" in argv do
-      File.write!(path, write_region(File.read!(path), table))
-      Mix.shell().info("codemap: wrote the table in #{doc_path}")
-    end
-
-    case check(File.read!(path), table, doc_path) do
-      :ok ->
-        Mix.shell().info("codemap: #{doc_path} matches the packages and contexts")
-
-      {:error, problems} ->
-        Mix.raise("""
-        codemap: #{doc_path}'s table differs from the declarations:
-        #{Enum.map_join(problems, "\n", &"  #{&1}")}
-        Fix: run `mix gatehouse.codemap --write`
-        """)
-    end
+    Mix.shell().info(
+      "codemap: wrote #{Path.relative_to(path, root)}; `mix gatehouse.brief --codemap` prints it"
+    )
   end
 end

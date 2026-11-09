@@ -1,0 +1,60 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1130/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1130/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1130/S3
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1131/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1131/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1131/S3
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1132/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1132/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1132/S3
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1132/S4
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1133/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1133/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1133/S3
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1134/S1
+    test: test/mix/tasks/gatehouse_metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1134/S2
+    test: test/mix/tasks/gatehouse_metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1134/S3
+    test: test/mix/tasks/gatehouse_metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1134/S4
+    test: test/mix/tasks/gatehouse_metrics_test.exs
+    app: gatehouse_openspec

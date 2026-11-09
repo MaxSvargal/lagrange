@@ -1,0 +1,81 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1127/S1
+    test: test/gatehouse/events_test.exs
+    app: gatehouse
+  - id: verification/FR-1127/S2
+    test: test/gatehouse/events_test.exs
+    app: gatehouse
+  - id: verification/FR-1127/S3
+    test: test/gatehouse/events_test.exs
+    app: gatehouse
+  - id: verification/FR-1127/S4
+    test: test/gatehouse/events_test.exs
+    app: gatehouse
+  - id: verification/FR-1128/S1
+    test: test/gatehouse/events_hygiene_test.exs
+    app: gatehouse
+  - id: verification/FR-1128/S2
+    test: test/gatehouse/events_hygiene_test.exs
+    app: gatehouse
+  - id: verification/FR-1128/S3
+    test: test/gatehouse/events_hygiene_test.exs
+    app: gatehouse
+  - id: verification/FR-1128/S4
+    test: test/gatehouse/events_hygiene_test.exs
+    app: gatehouse
+  - id: verification/FR-1129/S1
+    test: test/gatehouse/events_import_test.exs
+    app: gatehouse
+  - id: verification/FR-1129/S2
+    test: test/gatehouse/events_import_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-168/S1
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-168/S2
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-168/S3
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-168/S4
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-168/S5
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-169/S1
+    test: test/gatehouse/heavy_run_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-169/S2
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-169/S3
+    test: test/gatehouse/open_spec/person_queue_events_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-170/S1
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-170/S2
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-170/S3
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-170/S4
+    test: test/gatehouse/open_spec/sessions_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-171/S1
+    test: test/gatehouse/open_spec/review_findings_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-171/S2
+    test: test/gatehouse/open_spec/review_findings_test.exs
+    app: gatehouse_openspec

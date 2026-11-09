@@ -15,6 +15,10 @@ lagrange_product_slices: "{{ lagrange_host_rows | map(attribute='name') | map('r
 lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
 lagrange_aa_dir: /etc/apparmor.d
 lagrange_aa_profile_files: "{{ [] if lagrange_host_tenant | bool else [lagrange_product ~ '-bwrap', lagrange_product ~ '-unshare'] }}"
+# The accounts the bwrap read-back runs as; the loop play passes its loop accounts.
+lagrange_bwrap_accounts: ["{{ lagrange_accounts.serve.name }}"]
+# Whether a profile file no package owns that attaches /usr/bin/bwrap is removed; only the loop play sets it.
+lagrange_aa_remove_foreign: false
 lagrange_subid_start: 200000
 lagrange_subid_count: 65536
 lagrange_sysctls:

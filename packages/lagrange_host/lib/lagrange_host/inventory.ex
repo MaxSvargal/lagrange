@@ -3,8 +3,8 @@ defmodule LagrangeHost.Inventory do
   The host a `mix host.*` task acts on, read from the product's Ansible inventory
   (`deployment/FR-079`).
 
-  Without a name, the single host of the `platform` group; several hosts are refused
-  with their names listed. A host with no `ansible_host` is refused rather than guessed.
+  Without a name, the single host of the `platform` group (`loop` for a loop host,
+  `deployment/FR-247`); several hosts are refused with their names listed. A host with no `ansible_host` is refused rather than guessed.
 
   The tenants a host serves are `lagrange_tenants` of the inventory's `all` vars or of a
   `group_vars/all` file beside it (`deployment/FR-094`).
@@ -18,9 +18,11 @@ defmodule LagrangeHost.Inventory do
   def resolve(config, root, name \\ nil) do
     path = Path.expand(config.inventory, root)
 
+    group = group(config)
+
     with {:ok, inventory} <- read(path),
-         {:ok, hosts} <- hosts(inventory, path),
-         {:ok, chosen} <- choose(hosts, name, path) do
+         {:ok, hosts} <- hosts(inventory, group, path),
+         {:ok, chosen} <- choose(hosts, name, group, path) do
       address(chosen, hosts[chosen], path)
     end
   end
@@ -34,10 +36,13 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  defp hosts(inventory, path) do
+  defp group(%{kind: :loop_host}), do: "loop"
+  defp group(_config), do: "platform"
+
+  defp hosts(inventory, group, path) do
     all = get_in(inventory, ["all", "hosts"]) || %{}
-    platform = get_in(inventory, ["all", "children", "platform", "hosts"]) || %{}
-    names = if map_size(platform) > 0, do: Map.keys(platform), else: Map.keys(all)
+    members = get_in(inventory, ["all", "children", group, "hosts"]) || %{}
+    names = if map_size(members) > 0, do: Map.keys(members), else: Map.keys(all)
 
     case names do
       [] -> {:error, "#{path} lists no host"}
@@ -45,18 +50,18 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  defp choose(hosts, nil, path) do
+  defp choose(hosts, nil, group, path) do
     case Map.keys(hosts) do
       [only] ->
         {:ok, only}
 
       names ->
         {:error,
-         "#{path} has several platform hosts (#{Enum.join(Enum.sort(names), ", ")}); pass --host NAME"}
+         "#{path} has several #{group} hosts (#{Enum.join(Enum.sort(names), ", ")}); pass --host NAME"}
     end
   end
 
-  defp choose(hosts, name, path) do
+  defp choose(hosts, name, _group, path) do
     if Map.has_key?(hosts, name),
       do: {:ok, name},
       else:
@@ -78,11 +83,26 @@ defmodule LagrangeHost.Inventory do
   # the tenant play for `lagrange_host`, both, host first, for neither, and a refusal for both.
   @doc false
   @spec plays(LagrangeHost.config(), Path.t()) ::
-          {:ok, [:host | :tenant, ...]} | {:error, String.t()}
+          {:ok, [:host | :tenant | :loop, ...]} | {:error, String.t()}
   def plays(config, root) do
     path = Path.expand(config.inventory, root)
     vars = inventory_vars(path)
 
+    if config.kind == :loop_host, do: loop_plays(vars, path), else: product_plays(vars, path)
+  end
+
+  # A loop host runs the `loop` play alone and serves no tenant (`deployment/FR-247`).
+  defp loop_plays(vars, path) do
+    if var(vars, "lagrange_tenants") || var(vars, "lagrange_host") do
+      {:error,
+       "#{path} sets lagrange_tenants or lagrange_host, and a loop host serves no tenant; " <>
+         "declare it as kind :host to serve tenants"}
+    else
+      {:ok, [:loop]}
+    end
+  end
+
+  defp product_plays(vars, path) do
     # A guest of the owner form names its owner; it is a tenant until 7.2 deletes the form.
     case {var(vars, "lagrange_tenants"),
           var(vars, "lagrange_host") || var(vars, "lagrange_host_owner")} do
@@ -102,15 +122,24 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`).
+  # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`). The rows
+  # meet the edge parts of the package roles directories `dirs` (`deployment/FR-236`).
   @doc false
-  @spec allocation(LagrangeHost.config(), Path.t()) ::
+  @spec allocation(LagrangeHost.config(), Path.t(), [Path.t()]) ::
           {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
-  def allocation(config, root) do
+  def allocation(config, root, dirs \\ LagrangeHost.Playbook.package_dirs()) do
     case var(inventory_vars(Path.expand(config.inventory, root)), "lagrange_tenants") do
-      nil -> {:ok, []}
-      tenants when is_list(tenants) -> LagrangeHost.Allocation.rows(tenants)
-      _ -> {:error, "lagrange_tenants is not a list of tenant rows"}
+      nil ->
+        {:ok, []}
+
+      tenants when is_list(tenants) ->
+        with {:ok, rows} <- LagrangeHost.Allocation.rows(tenants),
+             {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
+             :ok <- LagrangeHost.Edge.check(tenants, parts),
+             do: {:ok, rows}
+
+      _ ->
+        {:error, "lagrange_tenants is not a list of tenant rows"}
     end
   end
 
@@ -142,17 +171,49 @@ defmodule LagrangeHost.Inventory do
     end)
   end
 
+  # The rows of a loop host's `lagrange_loop_owner`, `lagrange_loop_repos` and
+  # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`).
+  @doc false
+  @spec loop_rows(LagrangeHost.config(), Path.t()) ::
+          {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
+  def loop_rows(config, root) do
+    path = Path.expand(config.inventory, root)
+    vars = inventory_vars(path)
+
+    LagrangeHost.LoopRows.check(
+      var(vars, "lagrange_loop_owner"),
+      var(vars, "lagrange_loop_accounts"),
+      var(vars, "lagrange_loop_repos") || [],
+      var(vars, "lagrange_loop_claude_accounts") || [],
+      path
+    )
+  end
+
+  @doc false
+  @spec loop_var(LagrangeHost.config(), Path.t(), String.t()) :: term()
+  def loop_var(config, root, name) do
+    config.inventory |> Path.expand(root) |> inventory_vars() |> var(name)
+  end
+
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
   defp inventory_vars(path) do
     inventory =
       case read(path) do
-        {:ok, inventory} -> [get_in(inventory, ["all", "vars"]) || %{}]
-        {:error, _} -> []
+        {:ok, inventory} ->
+          [
+            get_in(inventory, ["all", "vars"]) || %{},
+            get_in(inventory, ["all", "children", "loop", "vars"]) || %{}
+          ]
+
+        {:error, _} ->
+          []
       end
 
     group_vars =
-      for file <- Path.wildcard(Path.join(Path.dirname(path), "group_vars/all/*.{yml,yaml}")),
+      for group <- ~w(all loop),
+          file <-
+            Path.wildcard(Path.join(Path.dirname(path), "group_vars/#{group}/*.{yml,yaml}")),
           {:ok, %{} = vars} <- [YamlElixir.read_from_file(file)],
           do: vars
 

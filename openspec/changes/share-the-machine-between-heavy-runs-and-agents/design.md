@@ -4,12 +4,12 @@ Related changes, and what each leaves to this one:
 
 - `speed-up-the-dev-loop` (on `lane/speed-plan`, landing before this
   change) owns two guards this change builds on and does not build
-  again. Its Decision 8 makes light runs wait while a heavy run holds
-  the lock, through `Gatehouse.HeavyRun.yield/1` called from
-  `Recorder.attach/0` (`testing/FR-935` S8, S9). Its Decision 9 caps the
+  again. Its Decision 8 made light runs wait while a heavy run held
+  the lock; the archived `let-light-gate-runs-pass-a-heavy-run` removed
+  that, and a light run never waits (`testing/FR-935/S19`). Its Decision 9 caps the
   test lanes of every runner on the machine at the CPU count, one
-  loopback port per slot (`testing/FR-901` S5, S6). The deltas here are
-  written over its text and keep its scenarios as they are.
+  loopback port per slot (`testing/FR-901` S5, S6). The `testing/FR-935` delta here is
+  written over the living text, which holds those changes.
 - `heavy-runs-take-turns` (archived) wrote `Gatehouse.HeavyRun`: one
   listening port, 47047, held by the process doing the work and freed by
   the kernel when it dies, and a JSON record naming the holder. Waiters
@@ -85,6 +85,8 @@ Docker fails today already; the slot count does not hide that.
 
 ### D3. Starvation: a bounded wait, then a reserved light slot
 
+Narrowed on 2026-11-09: the archived `let-light-gate-runs-pass-a-heavy-run` removed `yield/1` and `GATEHOUSE_HEAVY_YIELD`, so a light run never waits on a heavy run (`testing/FR-935/S19`). The bounded wait, `GATEHOUSE_LIGHT_WAIT` and `testing/FR-935/S15` and `S16` are dropped; the light slot of `testing/FR-901` stays. The text below is the reasoning as drafted.
+
 The two options were a share no heavy run ever takes (1 slot, or a
 quarter of the slots), or a bounded wait after which a light run takes
 a reserved slot. Chosen: both halves of the second, with the smallest
@@ -157,7 +159,7 @@ moved function first, so `coding-loop/FR-051`'s tests guard the move.
 
 ## Reuse record
 
-- `Gatehouse.HeavyRun` (`hold/2`, `yield/1` from `speed-up-the-dev-loop`,
+- `Gatehouse.HeavyRun` (`hold/2` from `speed-up-the-dev-loop`,
   the record, `holder/1`, `alive?/1`, the state directory and
   `GATEHOUSE_HEAVY_PORT`): extended with the queue and the bind errors.
 - The machine slots of `speed-up-the-dev-loop` Decision 9: the memory
@@ -213,13 +215,13 @@ moved function first, so `coding-loop/FR-051`'s tests guard the move.
 
 The queue in `Gatehouse.HeavyRun` with `--status` and `--class`, then the
 bind failure rule, then the memory term and the Docker slots of the
-machine cap, then the light slot and the bounded wait, then the
+machine cap, then the light slot, then the
 measurement, then `mix gatehouse.admit`, then the batching move, then
 the skill text. Consumers take it with their next gatehouse bump; an
 older waiter retries outside the queue meanwhile.
 
 ## Open Questions
 
-None blocking. The proposal's Q1 to Q3 are decided; Q4 to Q6 carry
-the recommended defaults this design takes (D2 to D4), pending the
-orchestrator, and the tasks follow them.
+None open. The proposal's Q1 to Q6 are decided by the orchestrator on
+2026-11-06 as it records them; D2 to D4 take Q4 to Q6's answers, and
+the tasks follow them.

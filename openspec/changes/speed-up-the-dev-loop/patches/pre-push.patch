@@ -1,0 +1,42 @@
+Recommended: apply: after a recorded prepush pass, the hook starts the non-blocking canary detached, once the push lands (design.md Decision 6, task 6.2). Until it is applied, the push gate's canary step keeps building every product.
+
+--- a/.githooks/pre-push
++++ b/.githooks/pre-push
+@@ -7,11 +7,16 @@
+ 
+ # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
+ trunk_heads=""
+-while read -r _local_ref local_sha remote_ref _remote_sha; do
++trunk_pushes=""
++while read -r _local_ref local_sha remote_ref remote_sha; do
+   case "$remote_ref" in
+     refs/heads/main | refs/heads/master)
+       # An all-zero sha deletes the branch and pushes no commit.
+-      case "$local_sha" in *[!0]*) trunk_heads="$trunk_heads $local_sha" ;; esac
++      case "$local_sha" in *[!0]*)
++        trunk_heads="$trunk_heads $local_sha"
++        trunk_pushes="$trunk_pushes $local_sha:$remote_sha"
++        ;;
++      esac
+       ;;
+   esac
+ done
+@@ -27,6 +32,18 @@
+     echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
+     mix gatehouse.passed prepush "$head"
+   done
++
++  # testing/FR-295: the non-blocking products build once the push lands, detached from it.
++  if [ "${LAGRANGE_CANARY:-1}" != 0 ]; then
++    mkdir -p tmp/canary
++    for push in $trunk_pushes; do
++      head=${push%%:*}
++      since=${push#*:}
++      nohup mix lagrange.canary --after-push "$head" --since "$since" \
++        >"tmp/canary/$head.log" 2>&1 </dev/null &
++      echo "pre-push: the canary builds the products once $head lands; log tmp/canary/$head.log, result in the next mix prepush"
++    done
++  fi
+ else
+   # The process check holds on a feature branch as much as on trunk.
+   echo "pre-push: mix openspec.check (not trunk -- the suite runs when this lands on main)"

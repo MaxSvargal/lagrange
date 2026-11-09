@@ -181,7 +181,9 @@ reads as red, and not one of the loop's own exit codes (10, 12, 16, 20).
   event naming the kind, without counting a repair or a restart.
   `waiting` is the loop's existing stop for work that is not wrong; task
   5.2 reads the runner to confirm that outcome fits and records the
-  choice here if it does not.
+  choice here if it does not. Task 3.1 confirmed it fits: `judge/8` parks
+  the task through the existing `park/5` (ask, kept ref, `waiting`
+  verdict), so the person's answer resumes the same session.
 - **The commit hook.** `precommit.sh` blocks a commit on any non-zero
   `mix precommit`. On 75 it still blocks, but the message it prints is the
   `environment:` line, so the agent reads "free space with `mix

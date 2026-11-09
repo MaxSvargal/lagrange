@@ -12,7 +12,10 @@ defmodule Gatehouse.OpenSpec.ContractFixtureTest do
     files = [Path.join(package, "mix.exs") | Path.wildcard(Path.join(package, "lib/**/*.ex"))]
 
     for file <- files do
-      refute File.read!(file) =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
+      # verification/FR-058 itself names the `packages/<name>/lib` path a draft may not cite.
+      text = String.replace(File.read!(file), ~r/^  @package_lib .*$/m, "")
+
+      refute text =~ ~r/\b(?:Axonn|LagrangeWeb)\b|\bOps\.|\b(?:apps|packages|ops)\//,
              file
     end
 

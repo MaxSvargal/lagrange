@@ -122,8 +122,7 @@ defmodule LagrangeHost.BootstrapTest do
     File.write!(Path.join(dir, "extensions.yml"), vars)
 
     {out, status} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ~w(--from ansible-core==#{ansible_core()} ansible localhost -i localhost, -c local -m debug -a) ++
           [~s({"msg": "{{ lagrange_postgres_version }} {{ lagrange_pin['LAGRANGE_SHOP'] }}"})] ++
           ~w(-e @extensions.yml -e lagrange_repo_root=#{shipped}),

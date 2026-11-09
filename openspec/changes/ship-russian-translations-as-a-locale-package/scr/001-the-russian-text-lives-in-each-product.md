@@ -1,5 +1,7 @@
 # SCR-001: the change assumes a shared locale repository that the owner does not want
 
+Status: accepted
+
 ## Trigger
 
 Signature: contradiction
@@ -99,7 +101,9 @@ Capabilities affected: platform, engine
 
 ## Decision
 
-Decided 2026-11-05: accepted as proposed. Authority: "in each product"
+By: owner
+Date: 2026-11-05
+Rationale: Decided 2026-11-05: accepted as proposed. Authority: "in each product"
 (owner, 2026-11-05, in chat), on where Russian interface translations
 live: the framework ships the `.pot` templates and no Russian text, and
 each product (Axonn, Reelsberry, RESHER) carries its own `ru`

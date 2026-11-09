@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.CoderPromptTest do
   # protects: the coder's first prompt invokes the product's skill with the
   # change and task before the handoff, falls back to built-in text as a
-  # run event, and every prompt's fixed text says the runner commits.
+  # run event, every prompt's fixed text says the runner commits, and each
+  # task commit is the shared task commit's message, made as the runner.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.Log
@@ -51,6 +52,49 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert log =~ "skill_fallback"
   end
 
+  defp plugin_change(enabled?) do
+    files = %{
+      ".claude/settings.json" =>
+        JSON.encode!(%{
+          "extraKnownMarketplaces" => %{
+            "kit" => %{"source" => %{"source" => "directory", "path" => "./market"}}
+          },
+          "enabledPlugins" => %{"loopkit@kit" => enabled?}
+        }),
+      "market/.claude-plugin/marketplace.json" =>
+        JSON.encode!(%{
+          "name" => "kit",
+          "plugins" => [%{"name" => "loopkit", "source" => "./loopkit"}]
+        }),
+      "market/loopkit/.claude-plugin/plugin.json" =>
+        JSON.encode!(%{"name" => "loopkit", "skills" => ["./extra/skills/"]}),
+      "market/loopkit/extra/skills/openspec-apply-change/SKILL.md" =>
+        "---\nname: openspec-apply-change\n---\n"
+    }
+
+    body = "## 2. Work\n\n- [ ] 2.1 Handle the thing for `fixture-x/FR-009/S1`\n"
+    %{"chg" => %{tasks: body, spec: @spec_md, files: files}}
+  end
+
+  @tag scenario: "coding-loop/FR-002/S2"
+  test "a skill an enabled plugin provides is invoked by its plugin-qualified name", %{dir: dir} do
+    root = repo!(dir, plugin_change(true))
+    {{:ok, :converged, _}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
+    [first] = ScriptedAgent.requests(script)
+    assert first.prompt =~ "/loopkit:openspec-apply-change chg 2.1"
+    refute first.prompt =~ "/openspec-apply-change chg"
+    refute first.prompt =~ "Handle the thing"
+  end
+
+  @tag scenario: "coding-loop/FR-002/S3"
+  test "a disabled plugin's skill is not present and the built-in text runs", %{dir: dir} do
+    root = repo!(dir, plugin_change(false))
+    {{:ok, :converged, _}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
+    [first] = ScriptedAgent.requests(script)
+    assert first.prompt =~ "Handle the thing"
+    refute first.prompt =~ "openspec-apply-change chg"
+  end
+
   @tag scenario: "coding-loop/FR-002/S4"
   test "every prompt says the runner commits and git names the worktree with -C", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})
@@ -67,13 +111,49 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert length(requests) == 3
 
     for r <- requests do
-      assert String.starts_with?(r.prompt, "The runner commits each task")
+      assert r.prompt =~ "\nStop: The runner commits each task once its check passes"
       assert r.prompt =~ "one `-C` and its absolute path: `git -C #{wt} ...`"
     end
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    authors = git!(root, ["log", "--format=%an %s", "main..#{branch}"]) |> String.split("\n")
-    assert length(authors) == 2
-    assert Enum.all?(authors, &(&1 =~ ~r/^Loop c: task/))
+    authors = git!(root, ["log", "--reverse", "--format=%an %s", "main..#{branch}"])
+    assert String.split(authors, "\n") == ["Loop c 1.1: One", "Loop c 1.2: Two"]
+  end
+
+  @tag scenario: "coding-loop/FR-002/S4"
+  test "each task commit carries the shared task commit message, written as the runner", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})
+
+    # A commit-msg hook in the product records the actor each commit ran under.
+    hooks = Path.join(dir, "hooks")
+    actors = Path.join(dir, "actors")
+    File.mkdir_p!(hooks)
+    hook = Path.join(hooks, "commit-msg")
+    File.write!(hook, "#!/bin/sh\nprintf '%s\\n' \"$GATEHOUSE_ACTOR\" >> '#{actors}'\n")
+    File.chmod!(hook, 0o755)
+    git!(root, ["config", "core.hooksPath", hooks])
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
+
+    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    shas = git!(root, ["rev-list", "--reverse", "main..#{branch}"]) |> String.split("\n")
+
+    for {sha, task} <- Enum.zip(shas, [%{id: "1.1", text: "One"}, %{id: "1.2", text: "Two"}]) do
+      body = git!(root, ["log", "-1", "--format=%B", sha])
+      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, []))
+    end
+
+    assert File.read!(actors) == "runner\nrunner\n"
+  end
+
+  @tag scenario: "verification/FR-1159/S3"
+  test "every role's prompt names the lane protocol" do
+    for role <- [:coder, :planner, :reviewer] do
+      lines = Lagrange.Loop.RolePrompt.lines(%Lagrange.Loop.RolePrompt{role: role, change: "c"})
+      assert {:protocol, "Follow `lagrange-lane-protocol`."} in lines
+    end
   end
 end

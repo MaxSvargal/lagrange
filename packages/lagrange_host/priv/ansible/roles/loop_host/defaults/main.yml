@@ -1,0 +1,50 @@
+# The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
+lagrange_loop_group: loopers
+lagrange_loop_repos: []
+# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
+lagrange_loop_claude_accounts: []
+# The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
+lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
+lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
+# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
+lagrange_loop_retired: []
+lagrange_loop_retire_wait: 3600
+lagrange_loop_mirror_root: /srv/git
+lagrange_loop_mirror_owner: root
+lagrange_loop_mirror_root_group: root
+
+# The loop owner's rootless Docker engine, one per host (`deployment/FR-252`, `deployment/FR-264`).
+# The group `docker` is root-equivalent, so no account joins it.
+lagrange_docker_key_url: https://download.docker.com/linux/ubuntu/gpg
+lagrange_docker_keyring: /etc/apt/keyrings/docker-archive-keyring.gpg
+lagrange_docker_list: /etc/apt/sources.list.d/docker.list
+lagrange_subid_start: 200000
+lagrange_subid_count: 65536
+lagrange_subuid_file: /etc/subuid
+lagrange_subgid_file: /etc/subgid
+
+# Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
+# command that touches an account's files runs as that account.
+lagrange_loop_as: /usr/local/bin/lagrange-as
+lagrange_loop_database_socket_dir: /var/run/postgresql
+# The prepush helper and where an account keeps its prepush clone and run logs (`deployment/FR-256`).
+# A repository row with `prepush: true` is the one the helper proves.
+lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
+lagrange_loop_prepush_owner: root
+# Proves a landed main and moves the mirror's green, started by the mirror's post-receive hook (`deployment/FR-258`).
+lagrange_loop_green: /usr/local/bin/lagrange-green
+lagrange_loop_prepush_dir: "~/prepush"
+# How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
+lagrange_loop_prepush_seats: 2
+lagrange_loop_logs_dir: "~/loops/logs"
+# How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
+lagrange_loop_heavy_runs: 2
+# The docker-buildx-plugin package version; empty installs the newest and holds nothing.
+lagrange_docker_buildx_apt: ""
+
+# Whether this converge may write the running kernel and rely on what only a real kernel
+# gives: sysctl load, AppArmor policy, user namespaces for the rootless engine and bwrap.
+# A rehearsal container shares its kernel with its Docker host, so a rehearsal on a host
+# that is not disposable sets it false and the steps that would write that kernel are
+# skipped (design D3a, D5a). Every other task, and every file the steps read, runs.
+lagrange_kernel_apply: true

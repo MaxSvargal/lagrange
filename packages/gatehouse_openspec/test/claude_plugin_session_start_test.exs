@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   The plugin's `SessionStart` hook prepares the checkout it opens in once per
   `mix.lock`, in the gates' env, without holding the session
   (`testing/FR-1003`). The `mix` stub logs each command's checkout, env and
-  arguments; `STUB_HOLD` holds `mix deps.get`, the first step, until a line arrives.
+  arguments; `STUB_HOLD` holds the step `STUB_HOLD_STEP` names (`mix compile`) until a line arrives.
   """
   use ExUnit.Case, async: true
 
@@ -23,7 +23,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
-    if [ "$1" = deps.get ] && [ -n "${STUB_HOLD:-}" ]; then
+    ps -o pgid= -p $$ >> "#{dir}/pgids"
+    if [ "$1" = "${STUB_HOLD_STEP:-compile}" ] && [ -n "${STUB_HOLD:-}" ]; then
       # Opened read-write and bounded, so a hook that waits on the step ends.
       exec 3<>"$STUB_HOLD"
       read -t 30 -r _ <&3
@@ -62,7 +63,9 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
         [
           {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
           {"CLAUDE_PROJECT_DIR", ctx.main},
-          {"MIX_ENV", nil}
+          {"MIX_ENV", nil},
+          {"MIX_DEPS_PATH", nil},
+          {"MIX_BUILD_PATH", nil}
         ] ++ env
     )
   end
@@ -82,12 +85,37 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     path
   end
 
-  # A pipe opened read-write never blocks its opener, so neither call can hang the test.
-  defp send_line(fifo, line),
-    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; echo "$1" >&3), fifo, line])
+  # A pipe drops what it holds once its last open end closes, so a line sent
+  # before the stub opens the pipe would be lost and the stub would wait out
+  # its bound. The test holds the pipe open until it ends; `Port.command/2`
+  # sends a line through it, and the port's close ends `cat`. `cat` is not
+  # exec'd: bash keeps its stdout to the port, whose EOF would close the port.
+  defp hold_open!(fifo) do
+    bash = System.find_executable("bash")
 
+    Port.open({:spawn_executable, bash}, [
+      :binary,
+      args: ["-c", ~s(exec 3<>"$0"; cat >&3), fifo]
+    ])
+  end
+
+  # A pipe opened read-write never blocks its opener, so the read cannot hang the test.
   defp receive_line(fifo),
     do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
+
+  # A port's child leads its own process group and the hook's background step
+  # stays in it, so ending the groups the stub saw ends whatever the hook left
+  # running, however the test ended. `Gatehouse.Signal` never ends a group
+  # below 2 or the BEAM's own.
+  defp end_groups(dir) do
+    case File.read(Path.join(dir, "pgids")) do
+      {:ok, text} ->
+        for group <- Enum.uniq(String.split(text)), do: Gatehouse.Signal.group(group, "TERM")
+
+      {:error, _} ->
+        []
+    end
+  end
 
   defp context(""), do: nil
   defp context(out), do: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
@@ -98,6 +126,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     out
   end
 
+  @tag scenario: "testing/FR-1003/S1"
   test "testing/FR-1003/S1 a fresh linked worktree is prepared, not the main checkout", ctx do
     assert {_, 0} = session(ctx, Path.join(ctx.worktree, "lib"))
 
@@ -110,6 +139,23 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert git(ctx.main, ["status", "--porcelain"]) == ""
   end
 
+  @tag subject: "testing/FR-1003/linked-deps"
+  test "a worktree whose deps links to a shared directory is prepared in a clone of its own",
+       ctx do
+    shared = Path.join(ctx.tmp_dir, "shared")
+    File.mkdir_p!(Path.join(shared, "dep_old"))
+    File.ln_s!(shared, Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    deps = Path.join(ctx.worktree, "deps")
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(deps)
+    assert File.ls!(deps) |> Enum.sort() == ["dep_a", "dep_old"]
+    assert File.ls!(shared) == ["dep_old"]
+  end
+
+  @tag scenario: "testing/FR-1003/S2"
   test "testing/FR-1003/S2 a failed deps.get starts the session and names it", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps/dep_a"))
     assert {out, 0} = session(ctx, ctx.worktree, [{"STUB_FAIL", "deps.get"}])
@@ -127,7 +173,8 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
                "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
   end
 
-  test "testing/FR-1003/S4 the session entry ends the hook at five minutes" do
+  @tag subject: "testing/FR-1003"
+  test "the session entry is declared with a five-minute timeout" do
     hooks = JSON.decode!(File.read!(Path.join(@plugin, "hooks/hooks.json")))["hooks"]
 
     assert [%{"hooks" => [entry]}] = hooks["SessionStart"]
@@ -135,27 +182,32 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert entry["timeout"] == 300
   end
 
+  @tag scenario: "testing/FR-1003/S4"
   test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
        ctx do
+    on_exit(fn -> end_groups(ctx.tmp_dir) end)
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
-    # The first step is held, so the wait ends inside it however loaded the host is.
-    env = [{"GATEHOUSE_PREPARE_WAIT", "1"}, {"STUB_HOLD", hold}]
+    holder = hold_open!(hold)
+
+    # `mix compile` is held and the wait outlasts the stubbed `mix deps.get`, so the wait ends inside the compile.
+    env = [{"GATEHOUSE_PREPARE_WAIT", "10"}, {"STUB_HOLD", hold}]
 
     assert {out, 0} = session(ctx, ctx.worktree, env)
 
     text = context(out)
     assert text =~ ctx.worktree
-    assert text =~ "mix deps.get"
+    assert text =~ "mix compile"
     assert text =~ Path.join(ctx.worktree, "_build/gatehouse_prepare.log")
     refute File.exists?(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
 
     # The stamp is a pipe, so the read below waits for the background step's write.
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
-    send_line(hold, "go")
+    Port.command(holder, "go\n")
     assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 
+  @tag scenario: "testing/FR-1003/S5"
   test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
     stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
@@ -164,6 +216,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
   end
 
+  @tag scenario: "testing/FR-1003/S6"
   test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
     stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
@@ -178,6 +231,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
              lock_hash(ctx.worktree) <> " test\n"
   end
 
+  @tag scenario: "testing/FR-1003/S7"
   test "testing/FR-1003/S7 the hook compiles in the env the gates use and in no other", ctx do
     assert {_, 0} = session(ctx, ctx.worktree)
 

@@ -21,7 +21,6 @@ lagrange_host_reserved_ports:
   - {port: 3901, claimant: "Garage"}
   - {port: 3902, claimant: "Garage"}
   - {port: 3903, claimant: "Garage"}
-  - {port: 4009, claimant: "the host's ask endpoint"}
   - {port: 5432, claimant: "the platform cluster"}
   - {port: 5433, claimant: "the tenants cluster"}
   - {port: 6432, claimant: "the pooler"}
@@ -49,6 +48,7 @@ lagrange_platform_migrator_env: "/etc/{{ lagrange_product }}/migrator.env"
 lagrange_platform_migrator_on: "{{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_PASSWORD | default('') | length > 0 }}"
 lagrange_platform_statement_timeout: 60s
 lagrange_platform_pg_port: 5432
+lagrange_db_socket: /var/run/postgresql
 
 lagrange_caddy_reconciler: ""
 lagrange_admin_password_auth: ""
@@ -100,6 +100,17 @@ lagrange_caddy_env: /etc/caddy/caddy.env
 lagrange_caddy_file: /etc/caddy/Caddyfile
 lagrange_caddy_src: "{{ lagrange_repo_root }}/ops/caddy/Caddyfile"
 lagrange_caddy_sites: /etc/caddy/sites
+# The extensions' edge parts, which `mix lagrange.host.playbook` writes into extensions.yml, and
+# the roles path their templates are found beside (`<package>/priv/ansible`).
+lagrange_edge_parts: {}
+lagrange_edge_roles_path: "{{ lookup('ansible.builtin.config', 'DEFAULT_ROLES_PATH') }}"
+# The accounts in the caddy group, which reaches the admin socket: the release of each row
+# naming a part with runtime routes (deployment/FR-237), else every product's on its own.
+lagrange_caddy_writers: >-
+  {{ (lagrange_host_allocation | subelements('extensions', skip_missing=True)
+      | selectattr('1', 'in', lagrange_edge_parts | dict2items | selectattr('value.runtime_routes', 'defined') | map(attribute='key') | list)
+      | map(attribute='0.name') | unique | list)
+     if lagrange_host_allocation is defined else lagrange_host_products | map(attribute='name') | list }}
 lagrange_caddy_autosave: /var/lib/caddy/.config/caddy/autosave.json
 
 lagrange_marker_root: /etc

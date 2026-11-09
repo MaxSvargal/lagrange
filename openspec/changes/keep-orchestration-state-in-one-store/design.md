@@ -1,0 +1,134 @@
+## Context
+
+The orchestrator's state is scattered by accident. `hand-the-orchestrator-to-a-fresh-session`
+(`coding-loop/FR-196`) gives the loop database an orchestrator ledger
+(kinds `lane`, `merge`, `decision`, `plan`; a decision is immutable and
+at most 280 characters with a small `data` map) and a `brief
+--orchestrator` command that prints the whole picture as a pure function
+of the database and the base ref. That draft does not say what else is
+state, where it should live, what a decision must carry, or what becomes
+of the files that exist today: `~/.claude/orchestrator/decisions.tsv`
+(columns date, session, repo, what, why, evidence, undo; about 160 rows)
+and `merge-queue.md` (a queue, debts seen and notes in one file).
+
+`record-agent-work-in-one-event-shape` keeps a different thing: an events
+file beside the catch ledger, with no free text. A decision is text, so
+it does not belong there.
+
+## Decisions
+
+### D1. Four classes, split by who reads and how long it lives
+
+| Class | Holds | Lives | Read by | Home |
+|---|---|---|---|---|
+| `truth` | specs, changes, `tasks.md`, ADRs, lessons | the project | every agent and person | git |
+| `run` | ledger entries, handoff records, run events | until archived | loop and orchestrators | loop store |
+| `preference` | how a person works, not a project fact | the person | that person's sessions | Claude memory |
+| `view` | rendered `decisions.tsv`, `merge-queue.md` | until re-rendered | a person or a tool | file, never edited |
+
+A lesson stays `truth` because its reader is the proposal flow
+(`learn-from-each-incident`). A handoff record is `run`
+(`keep-loop-agents-silent-until-the-handoff`). The table is a file in the
+loop package so that a check can compare writers to rows; a class system
+that lives in prose is the situation today.
+
+### D2. The ledger is the store; no new database
+
+`coding-loop/FR-196` already adds the ledger, its commands, its rules for
+concurrent clients and `brief`. This change adds only a schema for a
+decision's `data`, because a decision is the one entry whose later reader
+needs more than a line: the evidence to check it and a way to undo it. Both
+are bounded (140 characters, 5 references) so the 280-character text rule
+and the brief's cap still hold. Alternative: free text in `why`
+(rejected: the existing `decisions.tsv` has `evidence` and `undo` columns
+because the orchestrator needed them, and a column that is optional in
+text is empty in practice).
+
+### D3. A reversal is a new decision
+
+A decision cannot be edited (`coding-loop/FR-196`). An undo that the
+orchestrator performs is a decision with `reverses: KEY`; the brief and the
+view mark the reversed one. Undo as a command is stored in the earlier
+decision so the orchestrator or a person can run it from the brief.
+
+### D4. Views are rendered, checked, never read
+
+A file view is convenient for a person with a pager and for tools that
+want a path. It is dangerous as input, since an edit would diverge from the
+store. So the header carries the body hash, `view --check` reports drift,
+and a source test pins that no code reads the default paths. The next
+session's brief is `brief --orchestrator`, not a file.
+
+### D5. Memory is classified by front matter only
+
+Memory files are a person's private notes, outside the repository. The
+command reads names and the declared type, prints a proposed home and the
+move command, and copies nothing, since memory may hold material the
+person has not put in a project. The move itself is a command the person
+runs. Alternative: move project-typed files automatically (rejected: wrong
+guess cost is a lost preference).
+
+### D6. The import is idempotent and leaves the source alone
+
+The rows are keyed by their hash, so a second run adds nothing, and the
+source file is never edited. Too-long fields are cut and counted; evidence
+that is not a reference (chat remarks) is dropped and counted, since the
+point of the schema is checkable evidence. After the import a person
+replaces the file by `view decisions` when they trust the count; the
+orchestrator skill says so. `merge-queue.md` is not parsed: it has no
+schema, and a session enters its open items with `ledger put` once.
+
+## Reuse record
+
+- Reused: the ledger, `ledger put|done|list`, `brief --orchestrator` and
+  `handoff` of `hand-the-orchestrator-to-a-fresh-session`; the idempotent
+  import pattern of `verification/FR-1129`; the handoff record of
+  `keep-loop-agents-silent-until-the-handoff`; the orchestrator skill of
+  `ship-the-orchestrator-skill`.
+- New: the class table and its check, the decision data schema, two
+  renderers, the memory listing, the decisions import.
+- Rejected: a second database; storing decisions in the gate events file
+  (no free text there); automatic memory moves; parsing `merge-queue.md`.
+
+## Enforcement
+
+- `coding-loop/FR-228`: tests in `lagrange_loop` over the shipped table
+  and a fixture skill text.
+- `coding-loop/FR-229`: tests over the ledger with fixture decisions.
+- `coding-loop/FR-230`: tests over a fixture ledger and a source search.
+- `coding-loop/FR-231`: tests over a fixture memory directory.
+- `coding-loop/FR-232`: tests over a fixture `decisions.tsv`.
+- Each task's Fault-injection and Caught-by lines are in `tasks.md`.
+
+## Risks / Trade-offs
+
+- [The ledger is not on the tree] every requirement here depends on
+  `hand-the-orchestrator-to-a-fresh-session`. The tasks are marked
+  blocked on it; nothing here is written to the ledger's schema before
+  that change lands, and the class table is written against its kinds.
+- [A strict decision schema slows the orchestrator] five fields a
+  decision. The orchestrator already writes `what`, `why`, `evidence` and
+  `undo` in `decisions.tsv`; the schema keeps that, and `undo: none`
+  is a valid answer.
+- [Views drift] a person edits the rendered file. `view --check` says so
+  and the next render restores it; the ledger is the truth.
+- [Memory guess wrong] the command only proposes.
+
+## Migration Plan
+
+The class table and check, then the decision schema, then the renderers,
+then the import (run once by the orchestrator after a yes), then the
+memory listing, then the skill text. Until the import, the files stay as
+they are and the orchestrator keeps writing them; after it, new decisions
+go to the ledger and the files are regenerated.
+
+## Open Questions
+
+1. Which `data` fields the ledger's "small data map" allows
+   (`coding-loop/FR-196`) is not fixed in that draft. This change assumes
+   the five fields of `coding-loop/FR-229` fit; task 2.1 reads the
+   ledger's limit once it is on the tree and renumbers the bounds if they
+   do not.
+2. Where the person's memory directory is for a given account is
+   configuration of the client, not of the project; the command takes it
+   as an argument and assumes no default.

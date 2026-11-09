@@ -21,7 +21,13 @@ defmodule LagrangeHost.StorageImageFstabTest do
 
   setup_all do
     install = fn args ->
-      {out, status} = System.cmd("uvx", args, cd: @ansible, stderr_to_stdout: true)
+      {out, status} =
+        LagrangeHost.LocalPlay.cmd(
+          args,
+          cd: @ansible,
+          stderr_to_stdout: true
+        )
+
       if status != 0, do: IO.puts(out)
       status
     end
@@ -57,8 +63,7 @@ defmodule LagrangeHost.StorageImageFstabTest do
 
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,

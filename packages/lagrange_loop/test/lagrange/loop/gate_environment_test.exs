@@ -1,0 +1,78 @@
+defmodule Lagrange.Loop.GateEnvironmentTest do
+  # protects: a gate run that ended `environment` (exit 75) is read as the
+  # machine's fault: the check carries the kind and no finding, and the
+  # runner waits on it instead of repairing a disk.
+  use Lagrange.Loop.Case, async: false
+
+  alias Lagrange.Loop.Gate
+
+  @gate """
+  #!/bin/sh
+  echo '{"name":"compile","status":"environment","kind":"disk","findings":[{"file":null,"line":null,"message":"no space left on device"}],"fix":"edit x"}'
+  exit 75
+  """
+
+  defp gate!(dir) do
+    path = Path.join(dir, "gate.sh")
+    File.write!(path, @gate)
+    File.chmod!(path, 0o755)
+    path
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "a run that ends environment parses to the kind and no finding" do
+    out =
+      ~s({"name":"compile","status":"environment","kind":"disk","findings":[{"message":"no space"}]}\n)
+
+    assert %{environment: :disk, findings: [], passed: false, failing: []} = Gate.parse(out, 75)
+
+    assert %{environment: :unknown, findings: []} = Gate.parse("", 75)
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "a plain failure still reaches the coder as a finding" do
+    assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse("boom\n", 1)
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "a printed environment line is not a machine failure" do
+    printed = "environment: docker, the daemon is down\n"
+
+    assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse(printed, 1)
+    assert %{environment: :unknown} = Gate.parse(printed, 75)
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "code failures printed beside an environment step stay findings" do
+    out =
+      ~s({"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":1,"message":"not formatted"}],"fix":"mix format"}\n) <>
+        ~s({"name":"compile","status":"environment","kind":"disk","findings":[]}\n)
+
+    assert %{environment: :disk, findings: [%{file: "lib/a.ex"}]} = Gate.parse(out, 75)
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "the check script's 75 reaches the check as the kind", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    check = Gate.check(root, "precommit", "main", command: [gate!(dir)])
+
+    assert %{environment: :disk, findings: [], passed: false} = check
+  end
+
+  @tag scenario: "testing/FR-1059/S6"
+  test "the runner parks the task waiting, with no repair and no restart", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    gate = gate!(dir)
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
+        check: fn d, g, b, o -> Gate.check(d, g, b, o ++ [command: [gate]]) end
+      )
+
+    assert events(loop, "repair") == []
+    assert events(loop, "restart") == []
+    [run] = runs(loop)
+    assert run.state == :waiting
+    assert run.ask =~ "disk"
+  end
+end

@@ -7,6 +7,7 @@ defmodule Lagrange.Repo.Migrations.AshFunctionsV7Extensions1 do
 
   use Ecto.Migration
 
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
   @contraction true
 
   def up do

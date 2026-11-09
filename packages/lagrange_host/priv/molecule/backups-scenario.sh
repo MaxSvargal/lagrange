@@ -77,7 +77,12 @@ start_garage() {
   cat /tmp/garage.log >&2
   return 1
 }
-stop_garage() { kill "$(cat /tmp/garage.pid)"; while kill -0 "$(cat /tmp/garage.pid)" 2>/dev/null; do sleep 0.2; done; }
+stop_garage() {
+  garage_pid=$(cat /tmp/garage.pid)
+  [ "$garage_pid" -gt 0 ] || return 1
+  kill "$garage_pid"
+  while kill -0 "$garage_pid" 2>/dev/null; do sleep 0.2; done
+}
 start_garage
 for _ in $(seq 1 60); do garage bucket create demo-backups >/dev/null 2>&1 && break; sleep 0.5; done
 garage bucket create demo-assets >/dev/null
@@ -310,7 +315,7 @@ fact plaintext_hits "$(grep -r -l -a -e keep-me-row-marker -e "$asset_marker" -e
 load=$!
 rc=0
 out=$(demo-restore-drill 2>&1) || rc=$?
-kill "$load"
+if [ "$load" -gt 0 ]; then kill "$load"; fi
 wait "$load" 2>/dev/null || true
 fact drill_exit "$rc"
 fact drill_out "$out"

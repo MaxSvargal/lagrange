@@ -1,28 +1,5 @@
-- name: The PGDG signing key
-  ansible.builtin.shell:
-    cmd: >-
-      set -o pipefail;
-      install -d -m 0755 /etc/apt/keyrings
-      && curl -fsSL {{ lagrange_pgdg_key_url }} | gpg --dearmor > {{ lagrange_pgdg_keyring }}
-      && chmod 0644 {{ lagrange_pgdg_keyring }}
-    creates: "{{ lagrange_pgdg_keyring }}"
-    executable: /bin/bash
-
-- name: The PGDG apt source
-  ansible.builtin.copy:
-    content: >-
-      deb [signed-by={{ lagrange_pgdg_keyring }}] https://apt.postgresql.org/pub/repos/apt
-      {{ ansible_facts.distribution_release }}-pgdg main
-    dest: "{{ lagrange_pgdg_list }}"
-    owner: root
-    group: root
-    mode: "0644"
-  register: lagrange_pgdg_source
-
-- name: Refresh the package index after the source changed
-  ansible.builtin.apt:
-    update_cache: true
-  when: lagrange_pgdg_source is changed
+- name: The PGDG source
+  ansible.builtin.import_tasks: pgdg_source.yml
 
 - name: PostgreSQL and its client
   ansible.builtin.apt:

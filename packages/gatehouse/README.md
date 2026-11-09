@@ -51,14 +51,16 @@ Three built-in steps read a section of their own and check nothing without it:
 | --- | --- |
 | `mix gatehouse.run GATE` | runs a gate's steps |
 | `mix gatehouse.fix` | runs the fixes of the steps that failed |
-| `mix gatehouse.table` | writes or checks the gate table in a doc |
+| `mix gatehouse.table` | writes the gate table to `_build/docs/` and fails on a step with no fix; `mix gatehouse.brief --gates` prints it |
 | `mix gatehouse.affected` | runs the tests whose source closure a diff reaches |
 | `mix gatehouse.lanes` | runs test lanes side by side |
 | `mix gatehouse.heavy` | runs a command as the machine's one heavy run |
 | `mix gatehouse.quarantine` | runs quarantined tests and checks their tags |
 | `mix gatehouse.durations` | prints recorded test durations |
+| `mix gatehouse.flake.rate` | prints the flaky tests from flake events and run counts |
 | `mix gatehouse.mutate` | mutates the clauses a diff touches |
 | `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |
+| `mix gatehouse.push` | pushes HEAD, and when the remote branch moved, rebases onto it and pushes again, at most three times |
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |
 | `mix gatehouse.complexity` | reports each package measure above its `complexity.ceiling` row |
 | `mix gatehouse.deprecations` | reports each deprecation past its removal date or with none; `--fail-after DAYS` fails on one later than that |
@@ -66,4 +68,4 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.registries` | fails on a queue, config key, env var or test subject declared and unused, or used and undeclared |
 | `mix gatehouse.graph` | checks the graph's edges against layers, contexts and baseline |
 | `mix gatehouse.brief` | prints what an agent needs to edit one context |
-| `mix gatehouse.codemap` | writes or checks the codemap's package and context table |
+| `mix gatehouse.codemap` | writes the codemap's package and context tables to `_build/docs/`; `mix gatehouse.brief --codemap` prints them |

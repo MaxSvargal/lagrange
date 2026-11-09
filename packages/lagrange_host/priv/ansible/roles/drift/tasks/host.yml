@@ -10,9 +10,11 @@
   changed_when: false
   check_mode: false
   tags: [drift]
+  when: "'axonn-drift.timer'.split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
 
 - name: The old drift units
   tags: [drift]
+  when: "'axonn-drift.timer'.split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
   block:
     - name: The old drift timer, stopped and disabled
       ansible.builtin.systemd_service:

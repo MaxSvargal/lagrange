@@ -2,6 +2,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoProductAp
   @moduledoc "`platform/FR-057/S3` -- no package source or config names a product OTP app."
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../../..", __DIR__)
 
   @tag scenario: "platform/FR-057/S3"

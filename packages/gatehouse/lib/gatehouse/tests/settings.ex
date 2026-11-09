@@ -4,8 +4,8 @@ defmodule Gatehouse.Tests.Settings do
   sources, tests and globals, how deep a test's own app directory sits, the
   tags that make a test serial or keep it off a shared machine, the ports
   file, the pass store's name, the lane table and the parts a gate splits
-  the selection into, and the tags that key a test (`key_tags:`, the first
-  one a test holds wins).
+  the selection into, the tags that key a test (`key_tags:`, the first
+  one a test holds wins), and when a test is flaky (`flake:`).
   """
 
   defstruct [
@@ -25,8 +25,11 @@ defmodule Gatehouse.Tests.Settings do
     lanes: nil,
     parts: [],
     suites: "test.ceiling",
-    key_tags: [:subject, :scenario]
+    key_tags: [:subject, :scenario],
+    flake: [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
   ]
+
+  @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
 
   @keys [
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
@@ -43,7 +46,8 @@ defmodule Gatehouse.Tests.Settings do
     parts: [],
     suites: "test.ceiling",
     rule_tests: nil,
-    key_tags: [:subject, :scenario]
+    key_tags: [:subject, :scenario],
+    flake: @flake
   ]
 
   @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."
@@ -84,7 +88,8 @@ defmodule Gatehouse.Tests.Settings do
       lanes: section[:lanes],
       parts: section[:parts],
       suites: section[:suites],
-      key_tags: section[:key_tags]
+      key_tags: section[:key_tags],
+      flake: Keyword.validate!(section[:flake], @flake)
     }
   end
 

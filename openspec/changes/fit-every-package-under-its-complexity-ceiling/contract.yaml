@@ -1,0 +1,93 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1145/S1
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1145/S2
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1145/S3
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1146/S1
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1146/S2
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1146/S3
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1146/S4
+    test: test/gatehouse/complexity_test.exs
+    app: gatehouse
+  - id: verification/FR-1147/S1
+    test: test/gatehouse/claude_dir_test.exs
+    app: gatehouse
+  - id: verification/FR-1147/S2
+    test: test/gatehouse/claude_dir_test.exs
+    app: gatehouse
+  - id: verification/FR-1147/S3
+    test: test/gatehouse/claude_dir_test.exs
+    app: gatehouse
+  - id: verification/FR-1147/S4
+    test: test/gatehouse/open_spec/claude_dir_reads_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1148/S1
+    test: test/gatehouse/env_surface_test.exs
+    app: gatehouse
+  - id: verification/FR-1148/S2
+    test: test/gatehouse/env_surface_test.exs
+    app: gatehouse
+  - id: verification/FR-1148/S3
+    test: test/gatehouse/env_surface_test.exs
+    app: gatehouse
+  - id: verification/FR-1148/S4
+    test: test/gatehouse/env_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S1
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S2
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S3
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S4
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S5
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: verification/FR-1149/S6
+    test: test/gatehouse/limits_diff_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-208/S1
+    test: test/gatehouse/handback_limits_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-208/S2
+    test: test/gatehouse/handback_limits_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-208/S3
+    test: test/gatehouse/handback_limits_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-208/S4
+    test: test/gatehouse/handback_limits_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-208/S5
+    test: test/gatehouse/handback_limits_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-209/S1
+    test: test/claude_plugin/limits_in_the_lane_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-209/S2
+    test: test/claude_plugin/limits_in_the_lane_skill_test.exs
+    app: gatehouse_openspec

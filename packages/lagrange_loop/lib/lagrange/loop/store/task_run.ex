@@ -106,7 +106,12 @@ defmodule Lagrange.Loop.Store.TaskRun do
     attribute(:branch, :string, allow_nil?: false, public?: true)
     attribute(:session_id, :string, public?: true)
     attribute(:model, :string, public?: true)
-    attribute(:radius, :atom, public?: true)
+
+    attribute(:radius, :atom,
+      public?: true,
+      constraints: [one_of: [:contained, :coupled, :critical]]
+    )
+
     attribute(:ask, :string, public?: true)
     attribute(:ref, :string, public?: true)
     create_timestamp(:inserted_at)

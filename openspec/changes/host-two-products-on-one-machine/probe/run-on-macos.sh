@@ -81,7 +81,8 @@ rm -f disk.qcow2
   -drive if=virtio,format=raw,file=seed.iso,readonly=on \
   -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=net0 &
 qemu_pid=$!
-trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
+stop_qemu() { if [ "$qemu_pid" -gt 0 ] 2>/dev/null; then kill "$qemu_pid" 2>/dev/null || true; fi; }
+trap stop_qemu EXIT
 
 vm() {
   ssh -q -i key -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \

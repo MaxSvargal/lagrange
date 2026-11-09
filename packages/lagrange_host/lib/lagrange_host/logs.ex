@@ -32,9 +32,10 @@ defmodule LagrangeHost.Logs do
   end
 
   @doc false
-  # The units a deploy's window reads: the product's own and the sandbox gateway.
-  @spec units(LagrangeHost.config()) :: [String.t()]
-  def units(config), do: ["#{config.release}*", "ex-sandbox-gateway.service"]
+  # The units a deploy's window reads: the product's own and those the registered manifests
+  # declare (`deployment/FR-276`).
+  @spec units(LagrangeHost.config(), Path.t()) :: [String.t()]
+  def units(config, root), do: ["#{config.release}*" | LagrangeHost.Playbook.units(config, root)]
 
   @doc false
   # The journal argv for `units` from `from` to `to`, one JSON object per line.

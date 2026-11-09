@@ -2,8 +2,11 @@
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
 # the gates' env in a background subshell logging to _build/; the stamp
-# _build/gatehouse_prepared holds the lock's hash and the env once all three
-# pass, and a matching stamp runs only gatehouse.githooks. The hook waits
+# _build/gatehouse_prepared holds the lock's hash and the env, then the deps
+# and build paths set, once all three pass, and a matching stamp runs only
+# gatehouse.githooks. A deps/ that links elsewhere is first replaced by a
+# clone of its own, copy-on-write where the disk allows, with no stamp, so
+# this lock's fetch never reaches a checkout on another. The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
@@ -23,6 +26,16 @@ log=_build/gatehouse_prepare.log
 step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
 want="$lock $MIX_ENV"
+# Then each of MIX_DEPS_PATH and MIX_BUILD_PATH the steps run with, made
+# absolute, one `NAME=path` line each; no line records that none was set
+# (verification/FR-1051). scoped-tests.sh runs an edited test with them.
+for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
+  value=${!var:-}
+  [ -n "$value" ] || continue
+  case "$value" in /*) ;; *) value="$PWD/$value" ;; esac
+  want="$want
+$var=$value"
+done
 
 notes=""
 context() {
@@ -48,6 +61,16 @@ failed() {
   context "gatehouse could not prepare $dir: \`mix $1\` failed. Run it there before \`mix precommit\`, which fails until it passes. Its output ends:
 $(tail -n 20 <<<"$2")"
 }
+
+if [ -L deps ]; then
+  shared=$(cd -P deps 2>/dev/null && pwd) || shared=""
+  rm -f deps "$stamp"
+  if [ -n "$shared" ]; then
+    cp -c -R "$shared" deps 2>/dev/null ||
+      { rm -rf deps && cp --reflink=auto -R "$shared" deps 2>/dev/null; } ||
+      { rm -rf deps && cp -R "$shared" deps; }
+  fi
+fi
 
 if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"

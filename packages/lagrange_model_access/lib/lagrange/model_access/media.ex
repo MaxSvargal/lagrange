@@ -422,7 +422,7 @@ defmodule Lagrange.ModelAccess.Media do
   defp signal(%MediaJob{run_id: nil}), do: :ok
 
   defp signal(%MediaJob{} = job) do
-    Lagrange.Engine.signal(
+    Lagrange.Engine.Flow.signal(
       job.run_id,
       :job,
       %{"job_id" => job.id, "status" => to_string(job.status)},

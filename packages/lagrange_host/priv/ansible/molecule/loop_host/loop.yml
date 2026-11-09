@@ -1,0 +1,43 @@
+# What the loop play sets for the roles it reuses and the rows a declaration holds,
+# as `LagrangeHost.Playbook` writes them for `kind: :loop_host` (`deployment/FR-247`).
+lagrange_host_tenant: false
+lagrange_product: lagrange-loop
+lagrange_masked_services: []
+lagrange_confinement_slices: []
+lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session]
+lagrange_toolchain_owner: root
+lagrange_toolchain_root: /opt/lagrange-loop
+lagrange_mise_data: /opt/mise
+lagrange_mise_config: /etc/lagrange-loop/mise.toml
+lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
+lagrange_mise_list: /etc/apt/sources.list.d/mise.list
+lagrange_pin_file: mise.toml
+lagrange_toolchain_link: true
+lagrange_db_loop: true
+lagrange_toolchain_link_accounts: "{{ [lagrange_loop_owner.name] }}"
+lagrange_toolchain_phx_new_accounts: "{{ [lagrange_loop_owner.name] }}"
+
+# The pins a repository's mise.toml would give, and the platform's service pins.
+lagrange_toolchain_pins:
+  uv: 0.10.9
+lagrange_toolchain_tools: "{{ lagrange_toolchain_pins | list }}"
+
+lagrange_loop_group: loopers
+lagrange_loop_repos:
+  - name: demo
+    branch: main
+  - name: fresh
+    branch: main
+lagrange_loop_owner:
+  name: dev1
+lagrange_loop_claude_accounts:
+  - name: dev1
+  - name: dev2
+lagrange_restart_services: true
+
+# Whether this scenario may write the kernel it runs on and use user namespaces. A container
+# shares its kernel with the Docker host, so the scenario leaves the sysctl load, the AppArmor
+# policy, bwrap and the rootless engines alone unless LAGRANGE_MOLECULE_OWN_KERNEL=1 says the
+# Docker host is a disposable machine (a VM). The loop host's own converge sets it true.
+lagrange_kernel_apply: "{{ lookup('ansible.builtin.env', 'LAGRANGE_MOLECULE_OWN_KERNEL', default='') == '1' }}"
+

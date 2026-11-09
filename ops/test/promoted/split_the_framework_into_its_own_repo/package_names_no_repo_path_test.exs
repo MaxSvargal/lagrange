@@ -6,6 +6,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoRepoPathT
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @root Path.expand("../../../..", __DIR__)
 
   @tag scenario: "platform/FR-056/S2"

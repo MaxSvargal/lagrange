@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-07
+status: approved
+level: platform
+depends_on: [host-owns-the-machine, run-the-loop-the-same-on-every-host, drive-a-loop-from-a-chat-within-limits, keep-lanes-from-filling-the-disk]
+blast_radius: coupled
+autonomy: attended
+stream: runtime

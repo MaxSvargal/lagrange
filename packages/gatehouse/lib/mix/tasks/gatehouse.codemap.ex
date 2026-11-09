@@ -1,13 +1,12 @@
 defmodule Mix.Tasks.Gatehouse.Codemap do
   use Boundary, classify_to: Gatehouse
-  @shortdoc "Writes or checks the codemap's package and context table"
+  @shortdoc "Writes the codemap's package and context tables to the build directory"
   @moduledoc """
-  Checks the table between the codemap markers in the doc `.gatehouse.exs`
-  names under `codemap: [doc: ...]` against the packages and contexts
-  (`testing/FR-301`), through `Gatehouse.Codemap`.
+  Writes the codemap's tables, generated from the packages and contexts
+  (`testing/FR-301`) through `Gatehouse.Codemap`, to `_build/docs/`. `mix
+  gatehouse.brief --codemap` prints them; no doc commits them.
 
-      mix gatehouse.codemap           # checks
-      mix gatehouse.codemap --write   # rewrites the region, then checks
+      mix gatehouse.codemap
   """
 
   use Mix.Task

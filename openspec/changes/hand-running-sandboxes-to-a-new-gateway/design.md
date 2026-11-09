@@ -25,9 +25,9 @@ See proposal.md, Why. The facts this design rests on, read in Lagrange at ea550c
 
 Restarting the release slot so it boots with the socket was rejected, because a slot restart is a platform deploy in all but name and drops every connection the release holds.
 
-### D3. Where the call lives until the step moves
+### D3. The call lives in the platform's gateway step
 
-Until `keep-one-copy-of-the-tooling` gives `host.deploy` a gateway hook, the call sits in Axonn's `ops/host/deploy.sh`, handed over as a change in Axonn's tree. `gateway_adopt` lives in Lagrange's `gateway.sh`, which that script already sources, so the hook later moves one line.
+`encapsulate-the-sandbox-libraries` moves the gateway step into `lagrange_host` as `gateway-switch.sh` behind `mix host.gateway`, and deletes Axonn's `--gateway` branch. The call to `gateway_adopt` sits in `gateway-switch.sh`, so Axonn and Reelsberry take it through their Lagrange pin and neither tree changes.
 
 ### D4. Adoption follows the hosting decision point (amended 2026-11-05)
 
@@ -71,7 +71,7 @@ FR-224 by the `deploy.degraded` observation in `product-alert`, tested in `test_
 ## Migration Plan
 
 1. Land the alert. A host gains it at its next converge.
-2. Land `adopt_gateway/1` and `gateway_adopt`, then hand Axonn the one-line call.
+2. Land `adopt_gateway/1` and `gateway_adopt`, then the one-line call in `gateway-switch.sh`, in whichever of this change and `encapsulate-the-sandbox-libraries` merges second.
 3. The next gateway switch on the shared host moves its sandboxes and reports the count.
 
 ## Open Questions

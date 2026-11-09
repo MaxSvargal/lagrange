@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: approved
+level: process
+depends_on: [keep-lanes-from-filling-the-disk, give-every-ratchet-an-owner-and-an-end, budget-the-ratchets-with-headroom, review-and-land-a-finished-change, queue-every-persons-decision-in-one-place]
+blast_radius: coupled
+autonomy: attended
+stream: gates

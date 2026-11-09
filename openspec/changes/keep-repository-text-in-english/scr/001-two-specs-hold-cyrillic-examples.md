@@ -1,5 +1,7 @@
 # SCR-001: two living specs hold Cyrillic examples an agent may not translate
 
+Status: proposed
+
 Recommended: accept as a translation-only edit by the person: each Cyrillic example becomes English prose or an escape; behaviour NO.
 Covers: openspec/changes/keep-repository-text-in-english/tasks.md#4.1
 

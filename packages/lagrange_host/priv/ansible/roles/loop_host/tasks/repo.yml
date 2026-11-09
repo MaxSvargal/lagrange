@@ -1,0 +1,397 @@
+- name: The repository row, the mirror and the checkout path
+  ansible.builtin.set_fact:
+    lagrange_repo: "{{ lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first }}"
+    lagrange_repo_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_repo_name }}.git"
+    lagrange_repo_path: "{{ (lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first).path | default('~/loops/' ~ lagrange_repo_name) | regex_replace('^~', lagrange_acct_home) }}"
+    lagrange_repo_stamp: "{{ lagrange_acct_home }}/.local/state/lagrange/loop_setup.{{ lagrange_repo_name }}"
+
+- name: Whether the mirror holds a branch to clone
+  ansible.builtin.set_fact:
+    lagrange_repo_filled: "{{ (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_repo_name) | first).stdout | default('') | length > 0 }}"
+
+- name: Whether the checkout exists
+  ansible.builtin.stat:
+    path: "{{ lagrange_repo_path }}/.git"
+    get_checksum: false
+  register: lagrange_repo_git
+
+# An existing checkout is never reset, cleaned or checked out; it only fast-forwards when that is safe (design D6).
+- name: A missing checkout is cloned from the mirror, as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
+    creates: "{{ lagrange_repo_path }}/.git"
+  when: lagrange_repo_filled
+
+- name: Whether the checkout exists now
+  ansible.builtin.stat:
+    path: "{{ lagrange_repo_path }}/.git"
+    get_checksum: false
+  register: lagrange_repo_git
+
+- name: The checkout's origin, read as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', '-C', lagrange_repo_path, 'remote', 'get-url', 'origin'] }}"
+  register: lagrange_repo_origin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_repo_git.stat.exists
+
+- name: An origin that is not the mirror is kept and named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} has origin
+      {{ lagrange_repo_origin.stdout }}, not the mirror {{ lagrange_repo_mirror }};
+      the origin is kept as it is
+  when:
+    - lagrange_repo_origin is not skipped
+    - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
+
+- name: The loop checkout's server remote points at the mirror, for shared requirement-id claims
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        path=$1; mirror=$2
+        cur=$(git -C "$path" remote get-url server 2>/dev/null) || { git -C "$path" remote add server "$mirror" && echo added; exit; }
+        [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
+      - sh
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_repo_mirror }}"
+  register: lagrange_repo_server
+  changed_when: lagrange_repo_server.stdout | trim != ''
+  when: lagrange_repo_git.stat.exists
+
+- name: Whether the checkout can fast-forward to the mirror's branch, read as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        path=$1; branch=$2; fetch=$3
+        cd "$path" || exit 0
+        cur=$(git symbolic-ref --short -q HEAD) || { echo "warn: the checkout is on a detached HEAD"; exit 0; }
+        [ "$cur" = "$branch" ] || { echo "warn: the checkout is on branch $cur, not $branch"; exit 0; }
+        [ -z "$(git status --porcelain)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
+        if [ "$fetch" = 1 ] && ! err=$(git fetch --quiet origin 2>&1); then
+          echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0
+        fi
+        up=refs/remotes/origin/$branch
+        git rev-parse --quiet --verify "$up" >/dev/null || { echo "warn: the mirror holds no branch $branch"; exit 0; }
+        if git merge-base --is-ancestor HEAD "$up"; then
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$up")" ]; then echo current; else echo fast-forward; fi
+        elif git merge-base --is-ancestor "$up" HEAD; then
+          echo "warn: the checkout is ahead of the mirror's $branch"
+        else
+          echo "warn: the checkout has diverged from the mirror's $branch"
+        fi
+      - sh
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_repo.branch }}"
+      - "{{ '0' if ansible_check_mode else '1' }}"
+  register: lagrange_repo_ff
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - lagrange_repo_git.stat.exists
+    - lagrange_repo_origin.stdout | default('') | trim == lagrange_repo_mirror
+
+- name: A checkout that stays where it is is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} stays where it is;
+      {{ lagrange_repo_ff.stdout | trim | regex_replace('^warn: ', '') }}
+  when:
+    - lagrange_repo_ff is not skipped
+    - "lagrange_repo_ff.stdout | trim is match('warn: ')"
+
+- name: A checkout behind the mirror's branch fast-forwards, as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', '-C', lagrange_repo_path, 'merge', '--ff-only', 'refs/remotes/origin/' ~ lagrange_repo.branch] }}"
+  register: lagrange_repo_merged
+  changed_when: true
+  failed_when: false
+  when:
+    - lagrange_repo_ff is not skipped
+    - lagrange_repo_ff.stdout | trim == 'fast-forward'
+
+- name: A fast-forward that failed is named and the checkout is kept
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} did not fast-forward:
+      {{ (lagrange_repo_merged.stderr | default('')) | trim }}
+  when:
+    - lagrange_repo_merged is not skipped
+    - lagrange_repo_merged.rc != 0
+
+# A checkout that holds a marketplace becomes each Claude account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`, `deployment/FR-264`).
+- name: The checkout's own marketplace and the plugins its settings enable, installed as the account
+  ansible.builtin.command:
+    argv: >-
+      {{ [lagrange_loop_as, '-n', lagrange_acct.name]
+         + (['env', 'CLAUDE_CONFIG_DIR=' ~ item] if item else [])
+         + ['python3', '-I', '-', lagrange_repo_path, lagrange_acct_home] }}
+    stdin: "{{ lookup('ansible.builtin.file', 'loop_plugins.py') }}"
+  loop: "{{ (lagrange_acct_claude | rejectattr('user') | map(attribute='dir') | list) or [''] }}"
+  register: lagrange_repo_plugins
+  changed_when: "lagrange_repo_plugins.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  failed_when: false
+  when:
+    - lagrange_repo_git.stat.exists
+    - not ansible_check_mode
+
+- name: A marketplace or plugin that could not be set up is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the plugins of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }}{{ ' in ' ~ item.item if item.item else '' }} are not set up:
+      {{ ((item.stdout_lines | select('match', 'warning: ') | list) + (item.stderr_lines | default([]) | select | list)[-1:]) | join(' | ') }}
+  loop: "{{ lagrange_repo_plugins.results | default([]) | rejectattr('skipped', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item or 'default' }}"
+  when: >-
+    item.rc != 0 or
+    (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
+
+# A pool user works in the owner's checkouts through the loop group (deployment/FR-264, design D8).
+- name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
+        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o -type d ! -perm -2070 \) -print | head -n 1)" ]; then
+          find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
+          find "$shared" -user "$me" ! -type l -exec chmod g+rwX {} +
+          find "$shared" -user "$me" -type d -exec chmod g+s {} +
+          echo "changed: $shared is shared with $grp"
+        fi
+        if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
+          git -C "$repo" config core.sharedRepository group && echo "changed: $repo is a shared repository"
+        fi
+        case "$shared" in "$home"/*) d=$(dirname "$shared") ;; *) d= ;; esac
+        while [ -n "$d" ]; do
+          getfacl -p "$d" 2>/dev/null | grep -q "^group:$grp:..x" || { setfacl -m "g:$grp:x" "$d" && echo "changed: $grp may pass $d"; }
+          [ "$d" = "$home" ] && break
+          d=$(dirname "$d")
+        done
+      - sh
+      - "{{ lagrange_loop_group }}"
+      - "{{ lagrange_acct_home }}"
+      - "{{ lagrange_repo_path | dirname }}"
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_shared
+  changed_when: "lagrange_repo_shared.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  when:
+    - lagrange_repo_git.stat.exists
+    - lagrange_acct_claude | selectattr('user') | list | length > 0
+
+- name: What the setup last ran against, and what the checkout and profile hold now
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        lock=$1; profile=$2; stamp=$3
+        printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")"
+        cat "$stamp" 2>/dev/null || true
+      - sh
+      - "{{ lagrange_repo_path }}/mix.lock"
+      - "{{ lagrange_acct_profile }}"
+      - "{{ lagrange_repo_stamp }}"
+  register: lagrange_repo_state
+  changed_when: false
+  check_mode: false
+  when: lagrange_repo_git.stat.exists
+
+- name: Whether the setup is due
+  ansible.builtin.set_fact:
+    lagrange_repo_setup_due: "{{ lagrange_repo_git.stat.exists and ((lagrange_repo_state.stdout_lines[0] | default('')) != (lagrange_repo_state.stdout_lines[1] | default('')) or lagrange_acct_profile_written is changed) }}"
+
+# A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again (design D7).
+- name: Dependencies and setup run as the account when the lock file or profile changed
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix lagrange.loop setup
+      - sh
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_setup
+  when: lagrange_repo_setup_due
+  changed_when: true
+  failed_when: false
+
+- name: A setup that failed is named with the end of its output
+  ansible.builtin.debug:
+    msg: >-
+      warning: the setup of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} failed
+      with status {{ lagrange_repo_setup.rc }} and left no stamp, so the next converge runs it again:
+      {{ ((lagrange_repo_setup.stderr_lines | default([])) | select | list)[-5:] | join(' | ') }}
+  when:
+    - lagrange_repo_setup is not skipped
+    - lagrange_repo_setup.rc != 0
+
+# The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
+- name: The stamp records what the setup ran against
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - printf '%s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" > "$3"
+      - sh
+      - "{{ lagrange_repo_path }}/mix.lock"
+      - "{{ lagrange_acct_profile }}"
+      - "{{ lagrange_repo_stamp }}"
+  when:
+    - lagrange_repo_setup is not skipped
+    - lagrange_repo_setup.rc == 0
+  changed_when: true
+
+# The unit is the one `mix lagrange.loop setup` writes for the checkout; its name is the checkout's (Lagrange.Loop.ServiceUnit.name/1).
+- name: The loop's user unit and whether it is enabled or active
+  ansible.builtin.set_fact:
+    lagrange_repo_unit: "lagrange-loop-{{ lagrange_repo_path | basename | regex_replace('[^A-Za-z0-9_-]+', '-') }}.service"
+
+- name: Whether setup wrote the unit
+  ansible.builtin.stat:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
+    get_checksum: false
+  register: lagrange_repo_unit_file
+
+- name: Whether the unit is enabled and active, read as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - |
+        e=0; a=0
+        systemctl --user is-enabled "$1" >/dev/null 2>&1 && e=1
+        systemctl --user is-active "$1" >/dev/null 2>&1 && a=1
+        echo "$e$a"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_repo_unit_file.stat.exists
+
+# A failed enable is named, not raised, like the setup (design D7).
+- name: With watch, the unit is enabled and started after a setup that did not fail
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now "$1"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_on
+  changed_when: true
+  failed_when: false
+  when:
+    - lagrange_repo.watch | default(false) | bool
+    - lagrange_repo_unit_file.stat.exists
+    - (lagrange_repo_setup is skipped) or lagrange_repo_setup.rc == 0
+    - lagrange_repo_unit_state.stdout | trim != '11'
+
+# A running loop keeps its BEAM, code and profile until it restarts, so moved code restarts it (`deployment/FR-284`); a failed restart is named, not raised.
+- name: With watch, a running unit is restarted onto code or a profile that moved
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user restart "$1"
+      - sh
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_restart
+  changed_when: true
+  failed_when: false
+  when:
+    - lagrange_repo.watch | default(false) | bool
+    - lagrange_repo_unit_file.stat.exists
+    - lagrange_repo_unit_state.stdout | trim == '11'
+    - >-
+      (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
+      (lagrange_repo_merged is not skipped and lagrange_repo_merged.rc == 0)
+
+- name: Without watch, the unit is disabled and stopped
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_acct_uid }}/bus"
+      - systemctl
+      - --user
+      - disable
+      - --now
+      - "{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_off
+  changed_when: true
+  failed_when: false
+  when:
+    - not (lagrange_repo.watch | default(false) | bool)
+    - lagrange_repo_unit_file.stat.exists
+    - lagrange_repo_unit_state.stdout | trim != '00'
+
+- name: A unit that could not be enabled or disabled is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} did not change as watch asks:
+      {{ ((item.stderr | default('')) | trim).split('\n')[-1] }}
+  loop: "{{ [lagrange_repo_unit_on | default({}), lagrange_repo_unit_off | default({})] }}"
+  loop_control:
+    label: "{{ lagrange_repo_unit }}"
+  when:
+    - item.rc is defined
+    - item.rc != 0
+
+- name: A running unit that could not be restarted is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} was not restarted onto the new code:
+      {{ ((lagrange_repo_unit_restart.stderr | default('')) | trim).split('\n')[-1] }}
+  when:
+    - lagrange_repo_unit_restart is not skipped
+    - lagrange_repo_unit_restart.rc != 0

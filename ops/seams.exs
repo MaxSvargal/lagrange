@@ -72,6 +72,12 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.trace.ex" =>
+      "a diagnostic that starts the repo alone, so no worker claims the parked " <>
+        "run it prints; it reads `engine_runs` and `oban_jobs` rows as stored",
+    "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.timeline.ex" =>
+      "a diagnostic that reads one run across `engine_runs`, `engine_stages`, " <>
+        "`engine_gates` and `oban_jobs` in one ordered union, which no Ash read spans",
     "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
       "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
@@ -231,6 +237,8 @@
       "a gate tool: names modules the scanned packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/package_surface/api.ex" =>
       "a gate tool: names modules the scanned packages declare, in a mix run",
+    "packages/gatehouse/lib/gatehouse/package_surface/api/dsl.ex" =>
+      "a gate tool: names modules the scanned packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/registries/source.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/source_rules/new_exports.ex" =>
@@ -360,7 +368,7 @@
       "reads the interval the reconciler schedules on, which it emits nowhere"
   },
   "no_root_walk" => %{
-    "packages/gatehouse/lib/gatehouse/brief.ex" =>
+    "packages/gatehouse/lib/gatehouse/brief/files.ex" =>
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
@@ -380,26 +388,40 @@
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
     "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1175`)",
+    "packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs" =>
+      "links a worktree's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1003`)",
+    "packages/gatehouse_openspec/test/lane_new_test.exs" =>
+      "links a checkout's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1109`)",
+    "ops/test/seed_builds_test.exs" =>
+      "links a worktree's `deps` to its sibling main checkout's, never an ancestor (`testing/FR-1045`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
+    "packages/lagrange_host/test/slot_rpc_test.exs" =>
+      "links a deployed slot to the release `host-health.sh` asks",
+    "packages/lagrange_host/test/deploy_steps_test.exs" =>
+      "links a host's previous release to a sibling release, as the host's does, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
-    "packages/lagrange_host/test/host_gateway_test.exs" =>
-      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
+    "packages/lagrange_host/test/host_health_script_test.exs" =>
+      "links a host's current release and slots to sibling releases, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/old_names_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
     "packages/lagrange_host/test/release_backup_test.exs" =>
       "links a host's current release to a sibling slot, never an ancestor",
-    "packages/lagrange_host/test/release_gateway_wire_test.exs" =>
-      "links a host's slots and gateway release to sibling directories, never an ancestor",
     "packages/lagrange_host/test/release_probe_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
     "packages/lagrange_host/test/serving_link_test.exs" =>
       "links a host's serving path through its deployed directory to a sibling release, never an ancestor",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_upgrade_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the switch repoints it",
+    "packages/lagrange_hosting/test/lagrange/hosting/host_gateway_test.exs" =>
+      "links a gateway root's `current` to a sibling gateway, as the host's does; the script repoints it",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_model_access/test/lagrange/model_access/delegated_launch_test.exs" =>
@@ -418,6 +440,8 @@
       "`phx.new` makes a project that must sit outside this umbrella",
     "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
       "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",
+    "packages/gatehouse_openspec/test/claude_plugin_commit_dir_test.exs" =>
+      "the commit hook walks up to the nearest `.gatehouse.exs`, so an ungated fixture checkout sits outside this repository (`verification/FR-1050`)",
     "packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_install_test.exs" =>
       "runs `git init` for a tree that must sit outside this repository",
     "ops/test/gates/old_names_test.exs" =>
@@ -470,6 +494,12 @@
       "the stage-cap graders time how long the kit's settle waits",
     "packages/lagrange_model_access/test/support/eventually.ex" =>
       "the package's wait primitive, which the subprocess tests use where no event is emitted",
+    "packages/lagrange_model_access/test/lagrange/model_access/delegated_cancellation_test.exs" =>
+      "waits for OS processes the wrapper signalled to leave the process table; " <>
+        "an OS process's death emits no BEAM event",
+    "packages/lagrange_model_access/test/lagrange/model_access/delegated_confinement_test.exs" =>
+      "waits for a confined child, its confiner and its loopback bridge to leave " <>
+        "the process table; an OS process's death emits no BEAM event",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
   },

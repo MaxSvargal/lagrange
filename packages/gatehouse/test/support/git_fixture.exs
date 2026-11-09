@@ -32,3 +32,39 @@ defmodule Gatehouse.GitFixture do
     dir
   end
 end
+
+defmodule Gatehouse.DocsRepo do
+  @moduledoc "A git repository of agent docs with byte rows, on a lane branch cut from `main`, for the limit checks."
+
+  alias Gatehouse.GitFixture
+
+  @doc """
+  A repository on `main` holding `files` and a `.gatehouse.exs` whose
+  `docs:` section adds `docs` (Elixir source), committed, then checked out
+  on `lane`.
+  """
+  def lane!(dir, files, docs \\ "") do
+    GitFixture.repo!(
+      dir,
+      Map.merge(
+        %{
+          ".gatehouse.exs" => """
+          [
+            gates: [precommit: [:format, :doc_rules]],
+            docs: [paths: ["CLAUDE.md", "docs/**/*.md"], bytes: "docs/bytes.ceiling"#{docs}],
+            bookkeeping: [ratchets: [{"docs/bytes.ceiling", owner: "@ana", band: {10, 512}}]]
+          ]
+          """,
+          "CLAUDE.md" => "Code must be formatted. (check: format)\n"
+        },
+        files
+      )
+    )
+
+    GitFixture.git!(dir, ["checkout", "-q", "-b", "lane"])
+    dir
+  end
+
+  @doc "A text of `n` bytes holding no rule."
+  def sized(n), do: String.duplicate("x", n - 1) <> "\n"
+end

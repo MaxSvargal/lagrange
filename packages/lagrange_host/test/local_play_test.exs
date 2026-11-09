@@ -1,0 +1,80 @@
+defmodule LagrangeHost.LocalPlayTest do
+  @moduledoc """
+  A test that runs a play against its own machine runs it as the developer,
+  on the real host. `LocalPlay` is the one door, and it stays shut to
+  escalation and to a working directory that is not scratch.
+  """
+  # protects: a local play never escalates to root on the machine that runs the suite
+  use ExUnit.Case, async: true
+
+  alias LagrangeHost.LocalPlay
+
+  @moduletag :tmp_dir
+  @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+
+  describe "local?/1" do
+    test "names an Ansible run whatever the connection, since the inventory may be a file" do
+      assert LocalPlay.local?([
+               "--from",
+               "x",
+               "ansible-playbook",
+               "-i",
+               "localhost,",
+               "-c",
+               "local",
+               "play.yml"
+             ])
+
+      assert LocalPlay.local?(~w(--from x ansible-playbook --connection=local site.yml))
+      assert LocalPlay.local?(~w(--from x ansible localhost -m debug))
+    end
+
+    test "names a run whose inventory is a file, which the arguments do not show" do
+      assert LocalPlay.local?(~w(--from x ansible-playbook -i hosts.ini play.yml))
+    end
+
+    test "leaves a tool install alone" do
+      refute LocalPlay.local?(~w(--from x ansible-galaxy collection install a.b))
+    end
+  end
+
+  describe "guard/1" do
+    test "refuses a working directory that is not scratch" do
+      assert_raise ArgumentError, ~r/scratch/, fn -> LocalPlay.guard(cd: System.user_home!()) end
+      assert_raise ArgumentError, ~r/scratch/, fn -> LocalPlay.guard(cd: File.cwd!()) end
+      assert_raise ArgumentError, ~r/needs :cd/, fn -> LocalPlay.guard([]) end
+    end
+
+    test "turns escalation off and keeps the caller's environment", %{tmp_dir: dir} do
+      env = LocalPlay.guard(cd: dir, env: [{"A", "1"}, {"ANSIBLE_SUDO_EXE", "sudo"}])[:env]
+
+      assert {"A", "1"} in env
+      assert {"ANSIBLE_SUDO_EXE", "false"} in env
+      refute {"ANSIBLE_SUDO_EXE", "sudo"} in env
+      assert {"LAGRANGE_LOCAL_PLAY", "1"} in env
+    end
+  end
+
+  test "a task that asks for root fails instead of running as root", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "play.yml"), """
+    - hosts: localhost
+      gather_facts: false
+      tasks:
+        - ansible.builtin.command: touch #{dir}/escalated
+          become: true
+    """)
+
+    [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+    {out, status} =
+      LocalPlay.cmd(
+        ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [{"ANSIBLE_NOCOLOR", "1"}]
+      )
+
+    assert status != 0 and out =~ "FAILED", out
+    refute File.exists?(Path.join(dir, "escalated"))
+  end
+end

@@ -16,6 +16,14 @@
   loop_control:
     label: "{{ item.dest }}"
 
+- name: The needrestart drop-in directory
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Set needrestart to list and restart nothing
   ansible.builtin.copy:
     src: needrestart-50-product.conf

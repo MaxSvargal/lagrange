@@ -36,7 +36,13 @@ defmodule Lagrange.Loop.BatchTest do
 
     assert [_] = Enum.uniq(sessions(script))
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    assert subjects(root, branch) == ["c: task 1.1", "c: task 1.2", "c: task 1.3"]
+
+    assert subjects(root, branch) == [
+             "c 1.1: Do `fixture-x/FR-001/S1`",
+             "c 1.2: Do `fixture-x/FR-002/S1`",
+             "c 1.3: Do `fixture-x/FR-003/S1`"
+           ]
+
     assert Enum.all?(events(loop, "closed"), &is_map(&1.data["note"]))
     assert length(events(loop, "closed")) == 3
   end
@@ -103,8 +109,8 @@ defmodule Lagrange.Loop.BatchTest do
     run = String.slice(loop.id, 0, 8)
     assert second.prompt =~ "switched to change d, branch `loop/d/#{run}`"
     assert second.prompt =~ "lib/c.ex"
-    assert subjects(root, "loop/c/#{run}") == ["c: task 1.2"]
-    assert subjects(root, "loop/d/#{run}") == ["d: task 1.1"]
+    assert subjects(root, "loop/c/#{run}") == ["c 1.2: Do `fixture-x/FR-001/S1`"]
+    assert subjects(root, "loop/d/#{run}") == ["d 1.1: Do `fixture-x/FR-002/S1`"]
     assert Enum.map(events(loop, "finish_gate"), & &1.change) == ["c", "d"]
   end
 

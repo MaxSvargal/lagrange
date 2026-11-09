@@ -1,0 +1,78 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: accounts/FR-047/S1
+    test: test/lagrange_web/controllers/invitation_home_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-049/S1
+    test: test/lagrange_web/auth/throttle_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-049/S2
+    test: test/lagrange_web/auth/throttle_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-049/S3
+    test: test/lagrange_web/auth/throttle_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-049/S4
+    test: test/lagrange_web/auth/throttle_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-050/S1
+    test: test/lagrange_web/auth/bind_refusal_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-050/S2
+    test: test/lagrange_web/auth/bind_refusal_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-052/S1
+    test: test/lagrange_web/auth/switch_isolation_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-052/S2
+    test: test/lagrange_web/auth/switch_isolation_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-053/S1
+    test: test/lagrange_web/live/membership_halt_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-053/S2
+    test: test/lagrange_web/live/membership_halt_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-053/S3
+    test: test/lagrange_web/live/membership_halt_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-053/S4
+    test: test/lagrange_web/live/membership_halt_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-078/S1
+    test: test/lagrange/accounts/invitation_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-078/S2
+    test: test/lagrange/accounts/invite_member_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-079/S1
+    test: test/lagrange/accounts/password_reset_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-079/S2
+    test: test/lagrange/accounts/password_reset_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-080/S1
+    test: test/lagrange/accounts/password_reset_link_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-080/S2
+    test: test/lagrange/accounts/password_reset_link_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-081/S1
+    test: test/lagrange/accounts/invitation_mail_escape_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-082/S1
+    test: test/lagrange_web/auth/throttle_address_limit_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-082/S2
+    test: test/lagrange_web/auth/throttle_address_limit_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-082/S3
+    test: test/lagrange_web/auth/throttle_address_limit_test.exs
+    app: lagrange_web_kit

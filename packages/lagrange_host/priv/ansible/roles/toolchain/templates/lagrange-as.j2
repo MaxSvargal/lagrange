@@ -11,6 +11,9 @@
 # The account's groups and HOME come from the passwd database. mise's data
 # and config are shared and read-only; its state and cache live under the
 # account's own HOME, so nothing under another account's home is written.
+# The account's own $HOME/.local/bin leads PATH on both branches: the agent CLI installs there.
+# The caller's working directory is kept unless the account cannot enter it,
+# then the command starts in the account's HOME (Erlang will not boot otherwise).
 set -euo pipefail
 
 die() { printf 'lagrange-as: %s\n' "$*" >&2; exit 2; }
@@ -60,7 +63,13 @@ else
   die "run as root to become $account"
 fi
 
-if [ "$plain" -eq 1 ]; then
-  exec "${switch[@]}" env "HOME=$home" "$@"
+if [ "${switch[0]}" != env ] && ! "${switch[@]}" test -r . -a -x . 2>/dev/null; then
+  cd "$home" 2>/dev/null || cd /
 fi
-exec "${switch[@]}" env "HOME=$home" "${env_vars[@]}" mise exec -- "$@"
+
+with_local_bin='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
+
+if [ "$plain" -eq 1 ]; then
+  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" sh -c "$with_local_bin" sh "$@"
+fi
+exec "${switch[@]}" env -u LC_ALL "HOME=$home" "${env_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"

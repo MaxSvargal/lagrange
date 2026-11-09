@@ -13,6 +13,8 @@ Depends on: nothing here, though it lands after `stop-the-gates-reporting-green`
 - **`--surface` lists the promise.** `mix gatehouse.tier --surface` prints what a product may name, by package.
 - **The ceiling tells the truth.** Each product's internal-reference ceiling is reset once to the real count, and from then on only falls.
 
+- **The web edge and the host allocator are tagged.** `LagrangeWeb`, `LagrangeAdminWeb` and `Lagrange.Hosting.Routing.Allocate` get `tier: :public`, and `LagrangeWeb.Journey.RunHost` joins the `api.snapshot`, since products name them (added 2026-11-08).
+
 ## Capabilities
 
 ### New Capabilities

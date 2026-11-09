@@ -1,0 +1,453 @@
+defmodule Lagrange.Loop.Staging do
+  @moduledoc """
+  The staging deploy (`coding-loop/FR-045`, `coding-loop/FR-046`). Each
+  watch tick passes the base head here; with `loop: [staging: [host:]]`
+  set and the head stable, it runs `mix host.deploy --host HOST --json`
+  as the runner in a clean scratch worktree at the head, then each
+  `smoke:` command, and on success moves `refs/deploy/staging` to the
+  head and tags it `staging-YYYY-MM-DD-N` with the release's digest, the
+  changes landed since the previous deploy and each smoke's exit; both
+  are pushed only with `push: true`.
+
+  The head is stable when no hold `staging` or `all` is set, no revert or
+  landing is in progress, something landed since the ref, no landing
+  came within `quiet_minutes`, and `prepush` passed on its tree: read
+  from the verdict record, or run in the scratch worktree and recorded.
+
+  A failure leaves the ref unchanged. Exit 1 means the cutover failed and
+  the previous release still serves, so nothing rolls back; exit 3 or a
+  failed smoke means the new release serves, so `mix host.rollback` runs.
+  Every failure sets the hold `staging`, which stops staging deploys and
+  nothing else, and opens one item for the orchestrator with the failing
+  step, its output's last lines and the rollback's result.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Gatehouse.Verdicts
+  alias Lagrange.Loop.{Gate, Git, Inbox}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop}
+
+  @ref "refs/deploy/staging"
+  @gate "prepush"
+  @hold "staging"
+  @tail 20
+
+  @type result ::
+          :off
+          | {:waiting, String.t()}
+          | {:deployed, %{commit: String.t()}}
+          | {:failed, %{commit: String.t(), step: String.t()}}
+
+  @doc """
+  Deploys `head` to the staging host of `config` when it is stable.
+  Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
+  the commands the deploy runs), `:grade` (`fn dir -> %{passed: boolean}
+  end`, the `prepush` run on a head the verdict record does not hold),
+  `:base` and `:worktrees`.
+  """
+  @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
+  def tick(root, head, config, opts \\ []) do
+    staging = config[:staging] || []
+
+    case staging[:host] do
+      nil ->
+        :off
+
+      host ->
+        now = opts[:now] || DateTime.utc_now()
+
+        with :ok <- stable(root, head, staging, now),
+             :ok <- prepush(root, head, opts) do
+          deploy(root, head, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
+        else
+          {:wait, reason} -> {:waiting, reason}
+        end
+    end
+  end
+
+  # The rule of `coding-loop/FR-045`, cheapest first; `prepush/3` runs last
+  # because it may grade the head.
+  defp stable(root, head, staging, now) do
+    deployed = Git.commit(root, @ref)
+
+    cond do
+      reason = held(root) ->
+        {:wait, reason}
+
+      reason = paused(root) ->
+        {:wait, reason}
+
+      change = reverting(root) ->
+        {:wait, "the revert of #{change} has not landed"}
+
+      change = landing(root) ->
+        {:wait, "the landing of #{change} is in progress"}
+
+      deployed != nil and not new?(root, deployed, head) ->
+        {:wait, "nothing landed since staging's #{short(deployed)}"}
+
+      wait = quiet(root, head, staging[:quiet_minutes] || 30, now) ->
+        {:wait, wait}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp paused(root) do
+    Enum.find_value(active(root, "all"), fn hold ->
+      "the base is paused by #{hold.by}: #{hold.reason}"
+    end)
+  end
+
+  defp new?(root, deployed, head),
+    do: Git.run!(root, ["rev-list", "--count", deployed <> ".." <> head]) != "0"
+
+  # A revert (`coding-loop/FR-044`) is in progress from its `revert_started`
+  # event until a `revert_landed` event of the same change follows.
+  defp reverting(root),
+    do: open_step(events(root), "revert_started", "revert_landed")
+
+  # A loop lands from its `archived` event until its `landed` event; a loop
+  # that parks instead gets an outcome and stops being live.
+  defp landing(root) do
+    Loop
+    |> Ash.Query.for_read(:live, %{repo_root: root})
+    |> Ash.read!()
+    |> Enum.find_value(fn loop ->
+      Event
+      |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+      |> Ash.read!()
+      |> open_step("archived", "landed")
+    end)
+  end
+
+  defp open_step(events, open, close) do
+    events
+    |> Enum.filter(&(&1.kind in [open, close]))
+    |> Enum.reduce(%{}, &Map.put(&2, &1.change, &1.kind))
+    |> Enum.find_value(fn {change, kind} ->
+      if kind == open, do: change || "an unnamed change"
+    end)
+  end
+
+  # The window runs from the last landing: the newest `landed` event, or the
+  # head's commit time when that is later (a person pushed it).
+  defp quiet(root, head, minutes, now) do
+    committed =
+      root
+      |> Git.run!(["log", "-1", "--format=%cI", head])
+      |> DateTime.from_iso8601()
+      |> elem(1)
+
+    last =
+      root
+      |> events()
+      |> Enum.filter(&(&1.kind == "landed"))
+      |> Enum.map(& &1.inserted_at)
+      |> Enum.concat([committed])
+      |> Enum.max(DateTime)
+
+    since = DateTime.diff(now, last, :minute)
+
+    if since < minutes,
+      do: "the quiet window: the last landing was #{since} of #{minutes} minutes ago"
+  end
+
+  # The `prepush` verdict on the head's tree; with none recorded, `prepush`
+  # runs in the scratch worktree at the head and its verdict is recorded.
+  # A `precommit` or `handback` verdict on the same tree does not count.
+  defp prepush(root, head, opts) do
+    tree = Git.run!(root, ["rev-parse", head <> "^{tree}"])
+
+    status =
+      case Verdicts.fetch(root, tree, @gate) do
+        %{"status" => status} -> status
+        nil -> grade(root, head, tree, opts)
+      end
+
+    if status == "ok",
+      do: :ok,
+      else:
+        {:wait,
+         "#{@gate} failed on #{short(head)}'s tree; mix gatehouse.run #{@gate} names the findings"}
+  end
+
+  defp grade(root, head, tree, opts) do
+    dir = scratch(root, head, opts)
+    grade = opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main"))
+    check = grade.(dir)
+    status = if check.passed, do: "ok", else: "failed"
+
+    failed =
+      for f <- Map.get(check, :findings, []), do: %{"step" => f.step, "finding" => f.message}
+
+    :ok =
+      Verdicts.record(root, %{
+        tree: tree,
+        gate: @gate,
+        status: status,
+        commit: head,
+        failed: failed
+      })
+
+    status
+  end
+
+  @doc "Why staging deploys are held in `root`, or nil."
+  @spec held(Path.t()) :: String.t() | nil
+  def held(root) do
+    Enum.find_value(active(root), fn hold ->
+      "the hold #{@hold} set by #{hold.by}: #{hold.reason}; lift it with mix lagrange.loop resume --staging"
+    end)
+  end
+
+  @doc "Sets the hold `staging` in `root` for `by`, the person or the orchestrator."
+  @spec pause(Path.t(), String.t(), String.t()) :: :ok
+  def pause(root, by, reason) do
+    hold!(root, by, reason)
+    event(root, "staging_paused", %{"by" => by, "reason" => reason})
+    :ok
+  end
+
+  @doc "Lifts the hold `staging` in `root` for `by`; `{:ok, holds lifted}`."
+  @spec resume(Path.t(), String.t()) :: {:ok, non_neg_integer()}
+  def resume(root, by) do
+    holds = active(root)
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: by}, action: :lift))
+    event(root, "staging_resumed", %{"by" => by, "lifted" => length(holds)})
+    {:ok, length(holds)}
+  end
+
+  @doc "The staging deploys, failures, holds and lifts of `root`, one line each, oldest first."
+  @spec log(Path.t()) :: String.t()
+  def log(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(like(kind, "staging_%"))
+    |> Ash.read!()
+    |> Enum.map_join("", fn e ->
+      data =
+        e.data
+        |> Map.drop(["output"])
+        |> Enum.sort()
+        |> Enum.map_join(" ", fn {k, v} ->
+          "#{k}=#{if is_binary(v), do: v, else: JSON.encode!(v)}"
+        end)
+
+      "#{e.seq} #{e.kind} #{data}\n"
+    end)
+  end
+
+  defp active(root, target \\ @hold) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target == ^target and (is_nil(repo_root) or repo_root == ^root))
+    |> Ash.read!()
+  end
+
+  defp events(root),
+    do: Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+
+  defp deploy(root, head, host, staging, opts) do
+    dir = scratch(root, head, opts)
+    run = opts[:cmd] || (&cmd/3)
+    env = Git.runner_env()
+    deployed = Git.commit(root, @ref)
+
+    with {:ok, _} <- step(run, "deps", ["mix", "deps.get"], dir, env),
+         {:ok, out} <-
+           step(run, "deploy", ["mix", "host.deploy", "--host", host, "--json"], dir, env),
+         {:ok, smokes} <- smoke(run, staging[:smoke] || [], dir, env) do
+      Git.run!(root, ["update-ref", @ref, head])
+
+      tag =
+        tag!(root, head, opts[:now], [
+          "commit: #{head}",
+          "digest: #{digest(out)}",
+          "called by: runner"
+          | Enum.map(landed(root, deployed, head), &("landed: " <> &1)) ++
+              Enum.map(smokes, fn {command, status} -> "smoke: #{command} exited #{status}" end)
+        ])
+
+      pushed = opts[:push] == true and push(root, tag)
+
+      event(root, "staging_deployed", %{
+        "commit" => head,
+        "host" => host,
+        "tag" => tag,
+        "pushed" => pushed
+      })
+
+      {:deployed, %{commit: head}}
+    else
+      {:error, failure} ->
+        rollback = if rollback?(failure), do: rollback(run, host, dir, env)
+        failed(root, head, Map.put(failure, :rollback, rollback))
+    end
+  end
+
+  defp step(run, name, argv, dir, env) do
+    case run.(argv, dir, env) do
+      {out, 0} ->
+        {:ok, out}
+
+      {out, status} ->
+        {:error, %{step: name, command: Enum.join(argv, " "), status: status, output: out}}
+    end
+  end
+
+  defp smoke(run, commands, dir, env) do
+    Enum.reduce_while(commands, {:ok, []}, fn command, {:ok, done} ->
+      case run.(["sh", "-c", command], dir, env) do
+        {_out, 0} ->
+          {:cont, {:ok, done ++ [{command, 0}]}}
+
+        {out, status} ->
+          {:halt, {:error, %{step: "smoke", command: command, status: status, output: out}}}
+      end
+    end)
+  end
+
+  # The `digest` item of `mix host.deploy --json`, one JSON object per line.
+  defp digest(out) do
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.find_value("unknown", fn line ->
+      case JSON.decode(line) do
+        {:ok, %{"item" => "digest", "detail" => digest}} -> digest
+        _other -> nil
+      end
+    end)
+  end
+
+  # The changes landed between the previous staging deploy and `head`, by
+  # their `landed` events; with none recorded, the commits' subjects.
+  defp landed(root, deployed, head) do
+    range = if deployed, do: deployed <> ".." <> head, else: head
+    commits = root |> Git.run!(["rev-list", range]) |> String.split("\n", trim: true)
+
+    changes =
+      for e <- events(root),
+          e.kind == "landed" and e.data["merge"] in commits,
+          uniq: true,
+          do: e.change
+
+    if changes == [],
+      do:
+        root
+        |> Git.run!(["log", "-#{@tail}", "--format=%s", range])
+        |> String.split("\n", trim: true),
+      else: changes
+  end
+
+  # `staging-YYYY-MM-DD-N`, N one past the day's highest.
+  defp tag!(root, head, now, lines) do
+    day = "staging-" <> Calendar.strftime(now, "%Y-%m-%d") <> "-"
+
+    n =
+      root
+      |> Git.run!(["tag", "-l", day <> "*"])
+      |> String.split("\n", trim: true)
+      |> Enum.map(&(&1 |> String.replace_prefix(day, "") |> Integer.parse()))
+      |> Enum.flat_map(fn
+        {n, ""} -> [n]
+        _other -> []
+      end)
+      |> Enum.max(fn -> 0 end)
+
+    name = day <> Integer.to_string(n + 1)
+    message = Enum.join(["staging deploy of #{short(head)}", "" | lines], "\n")
+    Git.run!(root, ["tag", "-a", name, "-m", message, head], env: Git.runner_env())
+    name
+  end
+
+  defp push(root, tag),
+    do:
+      match?(
+        {:ok, _},
+        Git.run(root, ["push", "origin", "#{@ref}:#{@ref}", "refs/tags/" <> tag],
+          env: Git.runner_env()
+        )
+      )
+
+  # Exit 3 of the deploy and a failed smoke leave the new release serving.
+  defp rollback?(%{step: "smoke"}), do: true
+  defp rollback?(%{step: "deploy", status: 3}), do: true
+  defp rollback?(_failure), do: false
+
+  defp rollback(run, host, dir, env) do
+    {out, status} = run.(["mix", "host.rollback", "--host", host], dir, env)
+    %{"status" => status, "output" => tail(out)}
+  end
+
+  defp failed(root, head, failure) do
+    reason =
+      "the staging deploy of #{short(head)} failed at #{failure.step}: `#{failure.command}` exited #{failure.status}"
+
+    hold!(root, "runner", reason)
+
+    data = %{
+      "commit" => head,
+      "step" => failure.step,
+      "command" => failure.command,
+      "status" => failure.status,
+      "output" => tail(failure.output),
+      "rollback" => failure.rollback
+    }
+
+    Inbox.open(root, %{
+      kind: "staging",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "mix lagrange.loop log --staging",
+      key: "staging:" <> head,
+      data: data
+    })
+
+    event(root, "staging_failed", data)
+    {:failed, %{commit: head, step: failure.step}}
+  end
+
+  defp hold!(root, by, reason),
+    do:
+      Ash.create!(
+        Hold,
+        %{repo_root: root, target: @hold, reason: reason, by: by, lifts: "resume --staging"},
+        action: :place
+      )
+
+  defp tail(out),
+    do: out |> String.split("\n", trim: true) |> Enum.take(-@tail) |> Enum.join("\n")
+
+  # A detached checkout of `head` beside the loop's worktrees, made once and
+  # moved on each deploy; ignored build output survives, so a deploy does not
+  # fetch and compile every dependency again.
+  defp scratch(root, head, opts) do
+    dir =
+      Path.join(
+        opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop"),
+        "staging"
+      )
+
+    if File.exists?(Path.join(dir, ".git")) do
+      Git.run!(dir, ["checkout", "-q", "--detach", "--force", head])
+      Git.run!(dir, ["clean", "-q", "-fdx", "-e", "/deps", "-e", "/_build"])
+    else
+      File.mkdir_p!(Path.dirname(dir))
+      Git.run!(root, ["worktree", "add", "-q", "--detach", dir, head])
+    end
+
+    dir
+  end
+
+  defp cmd([exe | args], dir, env),
+    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+
+  defp event(root, kind, data),
+    do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)
+
+  defp short(sha), do: String.slice(sha, 0, 12)
+end

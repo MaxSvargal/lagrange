@@ -2061,3 +2061,174 @@ message SHALL take the same set.
 #### Scenario: both sides agree on any tree {#platform/FR-131/S3}
 - **WHEN** the gate step and the upgrade's pre-check run over a generated product and framework at one ref
 - **THEN** their findings are equal
+
+### Requirement: `platform/FR-120` — PubSub refreshes views and nothing else subscribes to it
+
+A module outside the web app's live views and components SHALL NOT
+subscribe to a resource's PubSub topic, outside a shrinking allowance that
+names each module with a reason. A check SHALL read the source of every
+package and product, report each subscription outside that set with its
+line, and fail the precommit gate while a finding is not in the allowance.
+
+#### Scenario: a background writer on PubSub is flagged {#platform/FR-120/S1}
+- **WHEN** the check reads a `GenServer` that subscribes to `"documents:" <> tenant_id` and recalculates a balance on each message
+- **THEN** it reports the module and line, and the gate fails
+
+#### Scenario: a live view's subscription is not a finding {#platform/FR-120/S2}
+- **WHEN** the check reads a live view whose rows fold that topic under `platform/FR-020`
+- **THEN** it reports nothing for it
+
+### Requirement: `platform/FR-121` — a durable signal listener runs after commit and takes effect once
+
+A signal listener whose `delivery` is the platform's durable delivery SHALL
+be enqueued in the emitting transaction with the signal, its path, the
+tenant and a reference to the actor. A rolled-back action SHALL leave no
+job, and the listener SHALL NOT run before the commit. After the commit the
+listener SHALL run with the emitter's tenant and the reloaded actor,
+retried as `platform/FR-021` states for effects. The delivery SHALL record
+a receipt keyed by the signal id and the listener in the listener's
+transaction and SHALL skip a signal it has a receipt for, so a listener
+that writes only to the platform's repo takes effect once per signal even
+when its job runs twice. Tests SHALL capture the job as `platform/FR-022`
+states.
+
+#### Scenario: a rolled-back posting triggers no recalculation {#platform/FR-121/S1}
+- **GIVEN** a listener `recalculate` on `:document_posted` with the durable delivery
+- **WHEN** a posting emits the signal and its transaction rolls back
+- **THEN** no job is recorded and `recalculate` never runs
+
+#### Scenario: a repeated job takes effect once {#platform/FR-121/S2}
+- **GIVEN** a posting committed and `recalculate` committed its write for that signal
+- **WHEN** the job runs again because the node stopped before the job completed
+- **THEN** the delivery finds the receipt, `recalculate` writes nothing, and the job completes
+
+#### Scenario: a failed listener leaves no receipt {#platform/FR-121/S3}
+- **WHEN** `recalculate` raises and its transaction rolls back
+- **THEN** no receipt is recorded, and the next attempt runs the listener under the same tenant and actor
+
+### Requirement: `platform/FR-122` — each signal listener's commit point is listed and checked
+
+`mix lagrange.signals` SHALL list every signal listener with its emitting
+resource, its own domain, its delivery and its commit point: the same
+commit for an inline delivery, after commit for the durable delivery. A
+listener with the inline delivery whose resource belongs to a domain other
+than the emitter's SHALL be reported by the check, which SHALL fail the
+precommit gate outside a shrinking allowance.
+
+#### Scenario: an inline listener in another domain is refused {#platform/FR-122/S1}
+- **WHEN** a ledger resource in the `Ledgers` domain declares an inline listener on a signal a `Sales` resource emits
+- **THEN** the check reports the listener and the two domains, and the gate fails
+
+#### Scenario: the same listener with the durable delivery passes {#platform/FR-122/S2}
+- **WHEN** the listener changes to the durable delivery
+- **THEN** the check reports nothing and the listing shows it after commit
+
+### Requirement: `platform/FR-126` — an outbox key is unique per tenant
+
+An outbox entry SHALL be unique by its effect, its key and its tenant. Two
+tenants that record the same effect with the same key SHALL each get an
+entry and a run. A tenant that records the same effect and key twice SHALL
+get one entry, as today. A platform entry with no tenant SHALL stay unique
+by effect and key.
+
+#### Scenario: two tenants with one key both run {#platform/FR-126/S1}
+- **WHEN** tenants A and B each record `send_month_report` with the key `2026-10`
+- **THEN** two entries are recorded and the effect runs once for each tenant
+
+#### Scenario: one tenant repeats a key {#platform/FR-126/S2}
+- **WHEN** tenant A records `send_month_report` with the key `2026-10` again
+- **THEN** the second record answers `:duplicate` and the effect does not run again
+
+### Requirement: `platform/FR-140` - an outbox key counts as recorded only in its own tenant
+
+`Lagrange.Outbox` SHALL answer whether an effect's key is recorded for
+one tenant: the check SHALL take the tenant and SHALL answer true only
+for a row of that effect, key and tenant. A check of a tenant-scoped
+effect without a tenant SHALL raise naming the effect. The effects
+callback and the effects test kit SHALL pass the tenant they run under.
+
+#### Scenario: the same key in another tenant {#platform/FR-140/S1}
+- **GIVEN** effect `invite_mail` recorded with key `k1` in tenant A
+- **WHEN** the outbox is asked whether `invite_mail` with key `k1` is recorded in tenant B
+- **THEN** it answers false
+
+#### Scenario: no tenant for a tenant effect {#platform/FR-140/S2}
+- **WHEN** the outbox is asked about a tenant-scoped effect without a tenant
+- **THEN** it raises naming the effect, and answers nothing
+
+### Requirement: `platform/FR-099` — events and tasks are part of the surface
+
+A package's snapshot SHALL hold its telemetry events and its product-facing mix tasks. Removing one SHALL need the same breaking entry as removing a function.
+
+#### Scenario: a removed event {#platform/FR-099/S1}
+- **WHEN** a package stops declaring an event and its changelog has no breaking entry
+- **THEN** the gate fails and names the event
+
+#### Scenario: a renamed task {#platform/FR-099/S2}
+- **WHEN** a product-facing task's name changes without a breaking entry
+- **THEN** the gate fails and names the task
+
+### Requirement: `platform/FR-100` — an upgrade shows its impact before it runs
+
+`mix lagrange.upgrade` with a dry-run option SHALL list each row the target commit drops that this product names, with the files naming it and whether an upgrader covers it. It SHALL change no file.
+
+#### Scenario: a dropped function {#platform/FR-100/S1}
+- **WHEN** the target drops a function the product calls in two files, with no upgrader
+- **THEN** the output names the function and the two files, says no upgrader covers it, and no file changed
+
+### Requirement: `platform/FR-101` — a published row leaves with notice
+
+A published row SHALL leave only when an upgrader rewrites its callers or when it has carried a deprecation for at least 30 days and its `Removed after` date, when it names one, has passed: the window opens at the later of the two.
+
+#### Scenario: an abrupt removal {#platform/FR-101/S1}
+- **WHEN** a row is removed with no upgrader and no 30-day-old deprecation
+- **THEN** the gate fails and names the row
+
+#### Scenario: an upgrader covers it {#platform/FR-101/S2}
+- **WHEN** a row is removed and an upgrader names it
+- **THEN** the gate passes
+
+#### Scenario: the later of 30 days and the `Removed after` date {#platform/FR-101/S3}
+- **GIVEN** row A deprecated on 2026-10-20 naming `Removed after 2026-10-25`, where the 30 days end later, and row B deprecated on 2026-09-01 naming `Removed after 2026-12-31`, where the date ends later, each removed with no upgrader
+- **WHEN** the gate runs on 2026-11-05, on 2026-11-19 and on 2027-01-01
+- **THEN** on 2026-11-05 it fails naming A and B, on 2026-11-19 it passes A and fails naming B, and on 2027-01-01 it passes both
+
+### Requirement: `platform/FR-156` - a package-wide breaking entry covers only the rows its own commit dropped
+
+A `<package>/*` entry under `### Breaking` SHALL name only the rows that
+the commit adding the entry dropped from that package's snapshot. A row
+dropped by any later commit in the same version SHALL need its own
+breaking entry, and the check SHALL name it.
+
+#### Scenario: a later drop under the wildcard {#platform/FR-156/S1}
+- **GIVEN** a fixture package whose `CHANGELOG.md` holds a `<package>/*` entry added by commit C, which dropped rows R1 and R2, and a later commit dropping row R3
+- **WHEN** `mix gatehouse.api` runs
+- **THEN** it passes R1 and R2, fails on R3 and names it
+
+#### Scenario: the wildcard's own commit {#platform/FR-156/S2}
+- **GIVEN** the fixture package at commit C
+- **WHEN** `mix gatehouse.api` runs
+- **THEN** it passes
+
+### Requirement: `platform/FR-217` - a base template comment speaks to the application's editor
+
+`mix lagrange_gen.check_comments` SHALL fail on each comment under
+`lagrange_gen`'s `priv/base`, or under `--root`, that matches
+`materializ` or `scaffold` without regard to case, matches a `--forbid`
+pattern, or repeats a line of at least 30 characters from the `--guide`
+file, printing `path:line: comment`. It SHALL read `#` lines in Elixir,
+YAML, TOML and shell files, `<%# %>` and `<%!-- --%>` anywhere, and `//`
+lines in JavaScript and TypeScript. Lagrange's precommit SHALL run it.
+
+#### Scenario: a comment about the generator {#platform/FR-217/S1}
+- **WHEN** a file under `priv/base` holds `# materialized by the generator`
+- **THEN** the task fails printing that file, line and comment
+
+#### Scenario: a product's own pattern and guide {#platform/FR-217/S2}
+- **GIVEN** a root whose `.ex` file holds `# See Shop.Builder` and a comment repeating a 40-character line of `guide.md`
+- **WHEN** the task runs with `--forbid 'Shop\.'` and `--guide guide.md`
+- **THEN** it fails printing both comments
+
+#### Scenario: a rule for the application passes {#platform/FR-217/S3}
+- **WHEN** every comment under the root states a rule for the generated application
+- **THEN** the task passes

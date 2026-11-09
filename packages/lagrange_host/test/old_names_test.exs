@@ -34,8 +34,7 @@ defmodule LagrangeHost.OldNamesTest do
             msg: "product={{ lagrange_release_name }}"
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       [
         "--from",
         "ansible-core==#{ansible_core()}",
@@ -113,8 +112,7 @@ defmodule LagrangeHost.OldNamesTest do
       """)
 
       {out, status} =
-        System.cmd(
-          "uvx",
+        LagrangeHost.LocalPlay.cmd(
           ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i inventory.yml play.yml --tags x),
           cd: root,
           stderr_to_stdout: true,
@@ -173,8 +171,7 @@ defmodule LagrangeHost.OldNamesTest do
     end
 
     defp ansible_playbook(dir) do
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         [
           "--from",
           "ansible-core==#{ansible_core()}",
@@ -422,8 +419,7 @@ defmodule LagrangeHost.OldNamesTest do
           - ansible.builtin.include_tasks: tasks.yml
       """)
 
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i localhost, -c local play.yml),
         cd: dir,
         stderr_to_stdout: true,
@@ -527,8 +523,7 @@ defmodule LagrangeHost.OldNamesTest do
       """)
 
       {out, status} =
-        System.cmd(
-          "uvx",
+        LagrangeHost.LocalPlay.cmd(
           ~w(--from ansible-core==#{ansible_core()} ansible-playbook -i localhost, -c local play.yml),
           cd: dir,
           stderr_to_stdout: true,

@@ -17,17 +17,17 @@ showed 43 (MEASURED 2026-11-06, `sysctl -n vm.loadavg`, 14 schedulers,
   them overload the machine whatever the heavy-run lock does, and two
   orchestrators cannot see each other's agents.
 
-`speed-up-the-dev-loop` (on `lane/speed-plan`, landing first) already
-makes light runs wait while a heavy run holds the lock (`testing/FR-935`
-S8 and S9, its Decision 8) and caps test lanes across the machine at the
+`speed-up-the-dev-loop` (on `lane/speed-plan`, landing first) made
+light runs wait while a heavy run holds the lock (its Decision 8, since
+removed by the archived `let-light-gate-runs-pass-a-heavy-run`) and caps test lanes across the machine at the
 CPU count (`testing/FR-901` S5 and S6, its Decision 9). This change
 builds on those and adds only what they lack: the order in which heavy
 runs are served, the admission of agents, which are not test lanes and
-which neither guard sees, and four gaps in the two guards themselves. A
+which neither guard sees, and the gaps in the two guards themselves. A
 cap of one lane per CPU lets 14 lanes start on a 36 GiB machine that
-holds about 8, and takes no account of the Docker VM; a light run waits
-for as long as heavy runs keep queueing, which was 37 minutes on
-2026-11-06; and a lock port that cannot be bound is read as held, so
+holds about 8, and takes no account of the Docker VM; a light run waited
+for as long as heavy runs kept queueing, 37 minutes on 2026-11-06,
+before light runs stopped waiting; and a lock port that cannot be bound is read as held, so
 the caller waits forever.
 
 ## What Changes
@@ -38,13 +38,14 @@ the caller waits forever.
   `landing` goes before every waiter of class `run`. A queued waiter
   whose process died, or whose pid was reused, is dropped by the next
   reader. `mix gatehouse.heavy --status` prints the holder and the queue
-  and replaces the hand-made hold file. The lock stays one run at a
-  time.
-- **A light run's wait is bounded (`testing/FR-935`, `testing/FR-901`).**
+  and replaces the hand-made hold file. The lock still admits
+  `GATEHOUSE_HEAVY_RUNS` runs at a time.
+- **A heavy run leaves one slot (`testing/FR-901`).**
   A heavy run's lanes take at most the machine cap less one, so one
-  slot, the light slot, is never held by a heavy run. A light run still
-  yields first and takes the light slot after `GATEHOUSE_LIGHT_WAIT`,
-  default 10 minutes; one light run at a time holds it.
+  slot, the light slot, is never held by a heavy run. A light run never
+  waits on a heavy run (`testing/FR-935`, as the archived
+  `let-light-gate-runs-pass-a-heavy-run` left it); the bounded wait and
+  `GATEHOUSE_LIGHT_WAIT` this change once proposed are dropped.
 - **A lock that cannot work fails visibly (`testing/FR-935`,
   `testing/FR-901`).** Any bind error but "in use", and a listener on
   the port that writes no holder record within 5 seconds, make the
@@ -71,19 +72,19 @@ the caller waits forever.
 
 ## Non-Goals
 
-- Anything `speed-up-the-dev-loop` owns: light runs waiting for a heavy
-  run (`testing/FR-935` S8, S9), the machine slots shared by every
+- Anything `speed-up-the-dev-loop` owns: the machine slots shared by every
   runner (`testing/FR-901` S5, S6), and each run's budget
   (`testing/FR-901` S1 to S4). This change keeps their text and
   scenarios, and adds to the count and the wait only.
 - The canary's silence and the Molecule key backstop, which amend the
   same plan's Decisions 6 and 7; they are
   `report-what-the-canary-and-molecule-keys-miss`.
-- More than one heavy run at a time. An earlier draft of this change
+- Heavy-run slots sized from cores and memory. An earlier draft of this change
   added heavy-run slots sized from cores and memory, a per-slot share of
   each run's budget and a machine-wide Docker turn; with light runs
   waiting and lanes capped machine-wide those duplicate guards that
-  `speed-up-the-dev-loop` already builds, and are dropped.
+  `speed-up-the-dev-loop` already builds, and are dropped. The living `GATEHOUSE_HEAVY_RUNS` (default 1)
+  is the only count of heavy runs.
 - Pausing or killing a running agent or run. Admission decides only
   whether to start one; a held lock is never taken from its holder.
 - A daemon. Every reader decides from the port, the queue files and the
@@ -118,21 +119,21 @@ the caller waits forever.
   (orchestrator, 2026-11-06): yes, unchanged. The lock stays port 47047,
   so an older gatehouse's holder is the holder; an older waiter retries
   outside the queue and may overtake it, which is today's behaviour.
-- **Q4. A reserved light share, or a bounded wait?** Recommended,
-  pending the orchestrator: both halves of the second, one reserved
-  slot used only after a 10-minute wait. A quarter of the slots would
-  idle a quarter of the machine through every heavy run; a reserved
-  slot with no wait gives back what Decision 8 gained; a wait with no
-  reserved slot would overload a machine whose every slot is held.
-  Design D3 has the reasoning; task 1.5 checks the 10 minutes against a
-  measured prepush.
-- **Q5. Total or available memory for the cap?** Recommended,
-  pending the orchestrator: total, so every runner computes the same
-  cap at once; the live free-memory check of `testing/FR-901` still
-  gates each start.
-- **Q6. What does a lock port that cannot be bound do?** Recommended,
-  pending the orchestrator: exit 1 at once with the port and the
-  reason, both for a refused bind and for a foreign listener; never run
+- **Q4. A reserved light share, or a bounded wait?** Decided by the
+  orchestrator, 2026-11-06: both halves of the second, one reserved slot
+  used only after a 10-minute wait. A quarter of the slots would idle a
+  quarter of the machine through every heavy run; a reserved slot with
+  no wait gives back what Decision 8 gained; a wait with no reserved
+  slot would overload a machine whose every slot is held. Design D3 has
+  the reasoning. Narrowed on 2026-11-09: light runs no longer wait at
+  all (`testing/FR-935/S19`), so only the reserved slot remains.
+- **Q5. Total or available memory for the cap?** Decided by the
+  orchestrator, 2026-11-06: total, so every runner computes the same cap
+  at once; the live free-memory check of `testing/FR-901` still gates
+  each start.
+- **Q6. What does a lock port that cannot be bound do?** Decided by the
+  orchestrator, 2026-11-06: exit 1 at once with the port and the reason,
+  both for a refused bind and for a foreign listener; never run
   unguarded, never wait without end.
 - Risk: pid reuse makes a dead waiter look alive. An entry holds the pid
   and its start time, and both must match.
@@ -156,11 +157,10 @@ None.
 
 ## Impact
 
-- `packages/gatehouse`: `Gatehouse.HeavyRun` (the queue and its classes,
-  over the `yield/1` that `speed-up-the-dev-loop` adds), the bounded
-  wait and the bind errors, the machine cap's memory term, Docker slots
-  and light slot, `mix gatehouse.heavy` (`--status`, `--class`), a new `Gatehouse.Admit` and
-  `mix gatehouse.admit`.
+- `packages/gatehouse`: `Gatehouse.HeavyRun` (the queue and its classes),
+  the bind errors, the machine cap's memory term, Docker slots
+  and light slot, `mix gatehouse.heavy` (`--status`, `--class`), a new
+  `Gatehouse.Admit` and `mix gatehouse.admit`.
 - `packages/gatehouse_openspec`: a new `Gatehouse.OpenSpec.Batches`
   holding the write-set rule moved from `Lagrange.Loop.Batch` and
   `Lagrange.Loop.Tasks`, and `mix gatehouse.openspec.batches`.
@@ -172,8 +172,6 @@ None.
 
 - RESHER, Axonn, Reelsberry: their heavy runs queue in order once they
   bump gatehouse, and wait as today until then. Cost: none to adopt.
-  Escape hatch: `GATEHOUSE_HEAVY_YIELD=0` from `speed-up-the-dev-loop`
-  for light runs; a heavy run has no reason to skip the queue.
+  Escape hatch: a heavy run has no reason to skip the queue.
   `GATEHOUSE_MACHINE_SLOTS` and `GATEHOUSE_DOCKER_SLOTS` pin the caps
-  when the derived counts misjudge a machine; `GATEHOUSE_LIGHT_WAIT`
-  moves the bound.
+  when the derived counts misjudge a machine.

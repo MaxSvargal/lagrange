@@ -15,7 +15,7 @@ defmodule LagrangeWeb.Plugs.Locale do
   through `String.to_atom/1`. Anything else, malformed or `q=0` resolves to
   `Lagrange.Accounts.Locale.default/0` rather than raising.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
   @behaviour Plug
 
   import Plug.Conn

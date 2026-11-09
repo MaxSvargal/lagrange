@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :preview, :reachability_changed]` | reachability is checked (never emitted while it is a constant) | `Lagrange.Hosting.StatusWatcher` | `project_id`, `environment_id`, `reachability`, `tenant_id` |
   | `[:lagrange, :hosting, :default_secret_refused]` | a declared secret's platform default is a live key and is withheld | `Lagrange.Hosting.ApplicationEnv` | the secret's name, never its value |
   | `[:lagrange, :hosting, :data_store, :creating]` | a sandbox's database is about to be created | `Lagrange.Hosting.DataStore` | `name` |
+  | `[:lagrange, :hosting, :placement, :renewed]` | a run's holder extends its placement's lease (`sandbox/FR-307`) | `Lagrange.Hosting.Beam.Placements` | `sandbox_id` |
   """
   @moduledoc tier: :public
 
@@ -36,7 +37,8 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :idle_sweep, :refused],
       [:lagrange, :hosting, :idle_sweep, :swept],
       [:lagrange, :hosting, :default_secret_refused],
-      [:lagrange, :hosting, :data_store, :creating]
+      [:lagrange, :hosting, :data_store, :creating],
+      [:lagrange, :hosting, :placement, :renewed]
     ] ++ preview_events()
   end
 

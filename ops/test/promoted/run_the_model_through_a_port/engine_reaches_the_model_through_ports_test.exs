@@ -8,6 +8,8 @@ defmodule Axonn.Promoted.RunTheModelThroughAPort.EngineReachesTheModelThroughPor
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   @tag subject: "engine/FR-441/no-module-under-axonn-engine"

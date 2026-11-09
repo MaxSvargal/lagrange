@@ -1,50 +1,59 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-060` - the runner keeps a weekly ledger of tokens per model
+### Requirement: `coding-loop/FR-060` - the runner keeps a weekly ledger of tokens per account and model
 
 The runner SHALL record each agent turn's input, cache-creation,
 cache-read and output tokens per model, read from the `result` event's
 per-model usage when the CLI reports it and otherwise attributed to the
-session's model, into a ledger of the machine keyed by week and model.
-Each row SHALL also hold weighted tokens: the sum of each class times its
-weight in `loop: [budget: [weights:]]` (default `input: 1.0,
-cache_creation: 1.25, cache_read: 0.1, output: 5.0`). A week SHALL run
-from one weekly reset to the next: the reset time the CLI last reported
-with a plan-usage share, carried forward by seven days, and otherwise
-Monday 00:00 UTC. A week with a turn that reported no usage SHALL be
-marked incomplete wherever its figures are shown.
+session's model, into a ledger keyed by agent account, week and model.
+A turn belongs to the account its session ran under, and one account's
+turns SHALL never enter another account's ledger, reading, calibration,
+forecast or report. Each row SHALL also hold weighted tokens: the sum of
+each class times its weight in `loop: [budget: [weights:]]` (default
+`input: 1.0, cache_creation: 1.25, cache_read: 0.1, output: 5.0`). A
+week SHALL run from one weekly reset to the next: the `resetsAt` that
+account's last `rate_limit_event` of type `seven_day` reported, carried
+forward by seven days, and otherwise Monday 00:00 UTC. A week with a
+turn that reported no usage SHALL be marked incomplete wherever its
+figures are shown.
 
 #### Scenario: one turn weighted {#coding-loop/FR-060/S1}
-- **GIVEN** default weights and a turn on model M1 reporting 1000 input, 2000 cache-creation, 100000 cache-read and 3000 output tokens
+- **GIVEN** default weights and a turn of account A on model M1 reporting 1000 input, 2000 cache-creation, 100000 cache-read and 3000 output tokens
 - **WHEN** the turn ends
-- **THEN** the week's ledger row for M1 holds those four counts and 28500 weighted tokens
+- **THEN** A's ledger row for M1 holds those four counts and 28500 weighted tokens
 
 #### Scenario: a turn that used two models {#coding-loop/FR-060/S2}
-- **GIVEN** a coder session on M1 whose `result` event reports per-model usage for M1 and M2
+- **GIVEN** a coder session of account A on M1 whose `result` event reports per-model usage for M1 and M2
 - **WHEN** the turn ends
-- **THEN** the week's ledger holds one row for M1 and one for M2, each with its own counts
+- **THEN** A's ledger holds one row for M1 and one for M2, each with its own counts
 
 #### Scenario: a turn across the reset {#coding-loop/FR-060/S3}
-- **GIVEN** the CLI last reported a weekly reset at Monday 10:00
-- **WHEN** one turn ends at Monday 09:59 and another at Monday 10:01
+- **GIVEN** account A's last `seven_day` event carried a `resetsAt` of Monday 10:00
+- **WHEN** one turn of A ends at Monday 09:59 and another at Monday 10:01
 - **THEN** the first counts in the week that ends at 10:00 and the second in the week that starts there
 
 #### Scenario: a turn with no usage {#coding-loop/FR-060/S4}
 - **WHEN** a turn ends whose `result` event reports no usage
-- **THEN** `metrics` and `status` mark that week's figures incomplete
+- **THEN** `metrics` and `status` mark that account's week figures incomplete
+
+#### Scenario: two accounts stay apart {#coding-loop/FR-060/S5}
+- **GIVEN** accounts A and B with different `resetsAt` times, and a turn of each on M1
+- **WHEN** both turns end
+- **THEN** each turn is in its own account's ledger and week, and neither account's figures include the other's
 
 ### Requirement: `coding-loop/FR-061` - the weekly allowance is calibrated from data or set by a person
 
 `loop: [plan:]` SHALL name the subscription plan, `:max_5x` or
-`:max_20x`. The loop SHALL hold, per model, the weighted tokens that use
+`:max_20x`. The loop SHALL hold, per agent account and model, the weighted tokens that use
 one percent of the plan's weekly allowance, from the first source that
 gives one: `budget: [weekly_tokens: [MODEL: N]]`, N weighted tokens of
 that model using the whole allowance on the configured plan; a fit over
-the plan-usage share readings the agent CLI reported in the last four
-weeks, each the share and reset carried by the CLI's plan-usage
-event, matched by the event's type and not its text, a stream without
-that event giving no reading; a weekly `:quota` refusal (`model-access/FR-066`), read as a
-share of 100 at its time. The fit SHALL take each interval between two
+the readings the account's own turns reported in the last four weeks,
+each the `utilization` and `resetsAt` of a `rate_limit_event` whose
+`rateLimitType` is `seven_day`, matched by the event's type and not its
+text, a stream without that event giving no reading and a `five_hour`
+event giving none for the week; a weekly `:quota` refusal
+(`model-access/FR-066`), read as a share of 100 at its time. The fit SHALL take each interval between two
 consecutive readings of one week in which the share rose, solve the
 interval's share rise as the sum of each model's weighted tokens divided
 by that model's tokens per percent by non-negative least squares, drop
@@ -55,9 +64,10 @@ own and SHALL take the smallest estimate among the calibrated models. A
 calibration SHALL be stored with the plan it was measured on, and a
 plan's figure SHALL be another plan's times the ratio of their entries
 in `budget: [plan_ratio:]` (default `max_5x: 1.0, max_20x: 4.0`). With
-no source the loop SHALL be uncalibrated: `status` SHALL say so and name
-what would calibrate it, and pacing (`coding-loop/FR-062` to
-`coding-loop/FR-064`) SHALL gate nothing.
+no source an account SHALL be uncalibrated: `status` SHALL say so, name
+what would calibrate it and show the last reading's `utilization` as
+used when there is one, and the loop's own share and the forecast
+(`coding-loop/FR-062`) SHALL be left out for that account.
 
 #### Scenario: one model from readings {#coding-loop/FR-061/S1}
 - **GIVEN** a synthetic stream of one week in which only M1 burns, at 10000 weighted tokens per percent, with a share reading every two hours
@@ -97,116 +107,66 @@ what would calibrate it, and pacing (`coding-loop/FR-062` to
 #### Scenario: uncalibrated {#coding-loop/FR-061/S8}
 - **GIVEN** no `weekly_tokens:`, no share reading and no weekly refusal
 - **WHEN** a person runs `status`
-- **THEN** it shows the budget as uncalibrated, names `weekly_tokens:` and the CLI's share report as the sources, and the watch defers and refuses no start for the budget
+- **THEN** it shows the account's budget as uncalibrated and names `weekly_tokens:` and the CLI's `rate_limit_event` as the sources
 
 #### Scenario: a plan-usage reading from a recorded stream {#coding-loop/FR-061/S9}
-- **GIVEN** a `stream-json` transcript recorded from the agent CLI that holds one plan-usage event, and a second recorded transcript with no plan-usage event whose `result` text mentions a percentage
+- **GIVEN** a `stream-json` transcript recorded from the agent CLI that holds one `seven_day` and one `five_hour` `rate_limit_event`, and a second recorded transcript with no such event whose `result` text mentions a percentage
 - **WHEN** the runner reads both
-- **THEN** the first gives one reading with the event's share and reset time, and the second gives none
+- **THEN** the first gives one weekly reading with the event's `utilization`, `resetsAt` and `surpassedThreshold`, and the five-hour event is kept apart for `status`, and the second gives none
 
-### Requirement: `coding-loop/FR-062` - the loop forecasts the week and `status` shows it
+#### Scenario: one account's reading calibrates only itself {#coding-loop/FR-061/S10}
+- **GIVEN** accounts A and B, each with turns on M1, and share readings reported only by A's turns
+- **WHEN** the loop calibrates
+- **THEN** A has a figure from readings and B is uncalibrated
 
-When calibrated, the loop SHALL compute, in percent of the weekly
-allowance: used, the last share reading plus the loop's weighted tokens
-since it converted per model, or with no reading the loop's weighted
+### Requirement: `coding-loop/FR-062` - the loop forecasts each account's week and `status` shows it
+
+For each calibrated account (`coding-loop/FR-061`) the loop SHALL
+compute, in percent of the account's weekly allowance: used, the last
+`seven_day` `utilization` reading plus the account's weighted tokens
+since it converted per model, or with no reading the account's weighted
 tokens since the reset converted; the ceiling, 100 less `budget:
-[reserve:]` times 100 (default reserve 0.25); the rate, used over the
-last `budget: [rate_hours:]` hours (default 24, or since the reset when
-the week is younger); the forecast, used plus the rate times the hours
-to the reset; and today's share, the ceiling less used divided by the
-days to the reset. The week SHALL be over pace when the forecast exceeds
-the ceiling, SHALL be on pace again only when the forecast falls below
-0.95 of the ceiling, and SHALL be under pace when the forecast is below
-0.85 of the ceiling. `status` SHALL show the plan, the calibration's
-source and age, used, and when a reading exists the loop's own share and
-the rest as other use, the forecast, the reserve, the ceiling, today's
-share, the pace, the reset, and the time used reaches the ceiling at the
-current rate, or "not at the current rate" when that is after the reset
-or the rate is zero.
+[reserve:]` times 100 (default reserve 0, so the ceiling is 100); the
+rate, used over the last `budget: [rate_hours:]` hours (default 24, or
+since the reset when the week is younger); the forecast, used plus the
+rate times the hours to the reset; and today's share, the ceiling less
+used divided by the days to the reset. The account's week SHALL be over
+pace when the forecast exceeds the ceiling, SHALL be on pace again only
+when the forecast falls below 0.95 of the ceiling, and SHALL be under
+pace when the forecast is below 0.85 of the ceiling. These figures are
+advisory (`coding-loop/FR-070`). A product MAY set `reserve:` for an
+account it shares with people. `status` SHALL show, per account, the
+plan, the calibration's source and age, used, and when a reading exists
+the loop's own share and the rest as other use, the forecast, the
+reserve, the ceiling, today's share, the pace, the reset, the time used
+reaches the ceiling at the current rate (or "not at the current rate"
+when that is after the reset or the rate is zero), and the last
+`five_hour` reading when there is one.
 
 #### Scenario: a week over pace {#coding-loop/FR-062/S1}
-- **GIVEN** M1 at 10000 per percent, reserve 0.25, a reset on Monday 00:00, the loop's only burn 300000 weighted tokens of M1 since then of which 120000 in the last 24 hours, and the time Wednesday 00:00
+- **GIVEN** account A with M1 at 10000 per percent, a product-set reserve of 0.25, a reset on Monday 00:00, the account's only burn 300000 weighted tokens of M1 since then of which 120000 in the last 24 hours, and the time Wednesday 00:00
 - **WHEN** a person runs `status`
-- **THEN** it shows used 30, forecast 90, reserve 25, ceiling 75, today's share 9, over pace, and the ceiling reached on Saturday 18:00
+- **THEN** it shows for A used 30, forecast 90, reserve 25, ceiling 75, today's share 9, over pace, and the ceiling reached on Saturday 18:00
 
 #### Scenario: other use from a reading {#coding-loop/FR-062/S2}
-- **GIVEN** the setup of S1 and a share reading of 40 at Wednesday 00:00
+- **GIVEN** the setup of S1 and a `seven_day` reading of 40 on A's turns at Wednesday 00:00
 - **WHEN** a person runs `status`
-- **THEN** it shows used 40, the loop's share 30 and other use 10
+- **THEN** it shows for A used 40, the loop's share 30 and other use 10
 
-#### Scenario: an idle loop {#coding-loop/FR-062/S3}
+#### Scenario: an idle account {#coding-loop/FR-062/S3}
 - **GIVEN** the setup of S1 with no burn in the last 24 hours
 - **WHEN** a person runs `status`
 - **THEN** it shows forecast 30, under pace, and "not at the current rate" for the ceiling
 
-### Requirement: `coding-loop/FR-063` - over pace, the loop slows down before it refuses
+#### Scenario: no reserve by default {#coding-loop/FR-062/S4}
+- **GIVEN** the setup of S1 without a `reserve:`
+- **WHEN** a person runs `status`
+- **THEN** it shows reserve 0 and ceiling 100 for A, and the forecast 90 as on pace
 
-While the week is over pace (`coding-loop/FR-062`), the controller
-(`coding-loop/FR-065`) SHALL take its spend-down steps, in order: one
-lane fewer while lanes are above their minimum; then, for the
-`contained` radius, the next cheaper model in `tune: [tiers:]` when its
-first-pass check rate over the window is at least 0.7; then the start
-order `:cheapest_first`. Whether or not the controller runs, the watch
-SHALL defer the start of each change whose `priority:` is unset or
-greater than `budget: [defer_priority:]` (default 2), and `status` SHALL
-list it as waiting on the budget's pace with the forecast and the
-ceiling. A deferred change SHALL start once the week is on pace again. A
-task run in progress, and the next task of a running change, SHALL NOT
-be held for pace.
-
-#### Scenario: one lane fewer {#coding-loop/FR-063/S1}
-- **GIVEN** the week of `coding-loop/FR-062/S1`, the controller on, lanes 3 within bounds 1 to 3, and no open window
-- **WHEN** the controller decides
-- **THEN** lanes become 2, the run event names over pace with forecast 90 and ceiling 75, and no start is refused
-
-#### Scenario: a cheaper model for contained work {#coding-loop/FR-063/S2}
-- **GIVEN** an over-pace week, lanes at their minimum 1, `tiers: [contained: [M0, M1]]` with M1 in use, and a contained first-pass rate of 0.8
-- **WHEN** the controller decides
-- **THEN** new contained sessions run on M0, and coupled and critical sessions keep their models
-
-#### Scenario: low priority deferred with the controller off {#coding-loop/FR-063/S3}
-- **GIVEN** `tune: [enabled: false]`, an over-pace week, and startable changes A with `priority: 1` and B with no priority
-- **WHEN** the watch reads the base
-- **THEN** A starts, and `status` lists B as waiting on the budget's pace with the forecast and the ceiling
-
-#### Scenario: back on pace with hysteresis {#coding-loop/FR-063/S4}
-- **GIVEN** B deferred in a week with ceiling 75
-- **WHEN** the forecast falls to 74, and later to 70
-- **THEN** B stays deferred at 74 and starts at 70
-
-### Requirement: `coding-loop/FR-064` - at the ceiling the machine holds, and a start that cannot fit is refused
-
-When used reaches the ceiling (`coding-loop/FR-062`), the loop SHALL
-hold the machine with a hold named `budget` (`coding-loop/FR-011`): the
-step in progress and its check complete, no coder turn starts, and
-`on_wait` runs once with used, the ceiling and the reset. The hold SHALL
-lift by itself at the reset, and a person's `resume --budget` SHALL lift
-it until the reset. Before a change's first coder turn, next to the
-checks of `coding-loop/FR-021`, the loop SHALL refuse the start when the
-machine is held for `budget`, or when the change's forecast cost exceeds
-the ceiling less used: its open tasks times the median weighted tokens
-per closed task of its blast radius over the machine's last 20 closed
-tasks of that radius (all radii when fewer than five), converted at its
-coder model's figure. A change with no such history SHALL have no
-forecast cost. The refusal SHALL name both numbers, spend no coder turn,
-and be a run event. A person's `run C --spend-reserve` SHALL start C past
-both refusals, as a run event naming the person and the numbers; an
-agent actor SHALL be refused `--spend-reserve` and `resume --budget`.
-
-#### Scenario: the ceiling reached mid-turn {#coding-loop/FR-064/S1}
-- **GIVEN** a week with ceiling 75 and a coder turn in progress
-- **WHEN** used reaches 75
-- **THEN** the turn and its check complete, no turn starts on the machine, `on_wait` received used 75, the ceiling and the reset, and at the reset the next turn starts
-
-#### Scenario: a change that does not fit {#coding-loop/FR-064/S2}
-- **GIVEN** an on-pace week with used 65 and ceiling 75, M1 at 10000 per percent, a median of 60000 weighted tokens per closed `coupled` task, startable `coupled` change C with four open tasks and D with one
-- **WHEN** the watch reads the base
-- **THEN** C's start is refused naming 24 and 10 with no coder turn, and D starts
-
-#### Scenario: a person spends the reserve {#coding-loop/FR-064/S3}
-- **GIVEN** the setup of S2
-- **WHEN** a person runs `run C --spend-reserve`, and the same command runs with `GATEHOUSE_ACTOR=agent`
-- **THEN** the person's start runs C with a run event naming the person, 24 and 10, and the agent's is refused
+#### Scenario: accounts read apart {#coding-loop/FR-062/S5}
+- **GIVEN** the setup of S1 for A and an account B with its own reading of 10 and no burn
+- **WHEN** a person runs `status`
+- **THEN** it shows A's figures of S1 and B's own used 10, and no figure of either is summed with the other's
 
 ### Requirement: `coding-loop/FR-065` - a deterministic controller moves bounded knobs one step at a time
 
@@ -225,19 +185,17 @@ default `[:id, :cheapest_first, :fewest_locks_first]`). Each knob SHALL
 have a person-set minimum and maximum and SHALL never leave them. A step
 SHALL move lanes or batch size by one, the session budget by a tenth of
 its configured value, a model by one position, or the order to another
-value. Its inputs SHALL be the week's pace (`coding-loop/FR-062`) and,
-over the last `tune: [window_tasks:]` closed tasks (default 8): weighted
+value. Its inputs SHALL be, over the last `tune: [window_tasks:]` closed tasks (default 8): weighted
 tokens per closed task, the overflow rate of the session budget, the
 first-pass check rate and repairs per task (`coding-loop/FR-034`), the
 gate wait share, reviewer findings per change (`coding-loop/FR-019`) and
 the lock wait share (`coding-loop/FR-016`), per blast radius where the
-knob is per radius. The rules SHALL be a module implementing the
+knob is per radius. No input SHALL be an account's pace, forecast, used
+or ceiling, and no rule SHALL lower a knob for them (`coding-loop/FR-070`). The rules SHALL be a module implementing the
 controller's behaviour, `tune: [rules:]` naming a product's own (default
 the loop's). After a step the knob's window SHALL stay open, and no
 other step SHALL be taken, until both `tune: [dwell_hours:]` (default 6)
-have passed and `window_tasks` tasks have closed; a spend-down step of
-`coding-loop/FR-063` MAY be taken in an open window, closing it as
-interrupted. When a window closes, the controller SHALL compare the
+have passed and `window_tasks` tasks have closed. When a window closes, the controller SHALL compare the
 knob's objective over the window with the same figure over the
 `window_tasks` closed tasks before the step, and when it is worse by more
 than `tune: [tolerance:]` (default 0.10) SHALL step the knob back and not
@@ -246,34 +204,34 @@ SHALL be skipped when it would put a radius's coder on the model of its
 reviewer or fallback.
 
 #### Scenario: one step when two rules fire {#coding-loop/FR-065/S1}
-- **GIVEN** an under-pace week, lanes 1 within bounds 1 to 3, batch size 4 within 1 to 6, and an overflow rate of 0.3
+- **GIVEN** lanes 1 within bounds 1 to 3, batch size 4 within 1 to 6, and an overflow rate of 0.3
 - **WHEN** the controller decides, and decides again two hours and three closed tasks later
 - **THEN** the first decision lowers the batch size to 3, and the second changes nothing
 
 #### Scenario: a knob at its bound {#coding-loop/FR-065/S2}
-- **GIVEN** an under-pace week, lanes 3 within bounds 1 to 3, batch size 6 within 1 to 6, the session budget at its maximum, an overflow rate of 0.1, a first-pass rate of 0.9, no reviewer findings and no lock wait
+- **GIVEN** lanes 3 within bounds 1 to 3, batch size 6 within 1 to 6, the session budget at its maximum, an overflow rate of 0.1, a first-pass rate of 0.9, no reviewer findings and no lock wait
 - **WHEN** the controller decides
 - **THEN** no knob moves
 
 #### Scenario: a step that made things worse {#coding-loop/FR-065/S3}
-- **GIVEN** an under-pace week, an overflow rate of 0, lanes at their maximum, and batch size 4 within 1 to 6 with 50000 weighted tokens per closed task over the last 8 tasks
+- **GIVEN** an overflow rate of 0, lanes at their maximum, and batch size 4 within 1 to 6 with 50000 weighted tokens per closed task over the last 8 tasks
 - **WHEN** the controller raises the batch size to 5, and 6 hours and 8 closed tasks later the window shows 65000 per closed task
 - **THEN** the batch size returns to 4, the run event names 50000 and 65000, and the batch size is not raised again for 12 hours
 
-#### Scenario: an interrupted window {#coding-loop/FR-065/S4}
-- **GIVEN** an open window after lanes went from 2 to 3
-- **WHEN** the week turns over pace inside the window
-- **THEN** lanes return to 2 at once, and the window closes as interrupted
-
 #### Scenario: a model step onto the reviewer's model {#coding-loop/FR-065/S5}
-- **GIVEN** an over-pace week, lanes at their minimum, `tiers: [contained: [M3, M1]]` with M1 in use, a contained first-pass rate of 0.8, and M3 the `contained` reviewer's model
+- **GIVEN** `tiers: [contained: [M1, M3]]` with M1 in use, a contained first-pass rate of 0.4, and M3 the `contained` reviewer's model
 - **WHEN** the controller decides
-- **THEN** the contained model stays M1, and the start order becomes `:cheapest_first`
+- **THEN** the contained model stays M1, and the next rule that fires, if any, decides instead
 
 #### Scenario: bounded and quiet over any stream {#coding-loop/FR-065/S6}
-- **GIVEN** generated synthetic streams of turns, checks, gate waits, lock waits and share readings over four weeks, and generated bounds
+- **GIVEN** generated synthetic streams of turns, checks, gate waits, lock waits and share readings over four weeks, at any pace, and generated bounds
 - **WHEN** the controller runs over each stream
-- **THEN** every knob stays inside its bounds, no two steps fall inside one dwell time unless the second is a spend-down step, and no knob moves back inside twice the dwell time unless a window's verdict or a spend-down step moved it
+- **THEN** every knob stays inside its bounds, no two steps fall inside one dwell time, and no knob moves back inside twice the dwell time unless a window's verdict moved it
+
+#### Scenario: a burst over pace changes no knob {#coding-loop/FR-065/S7}
+- **GIVEN** an account whose week is over pace with forecast 90 and ceiling 75, lanes 3 within bounds 1 to 3, no open window, and a first-pass rate of 0.9, an overflow rate of 0.1, and no lock wait
+- **WHEN** the controller decides
+- **THEN** no knob moves and no run event names the pace
 
 ### Requirement: `coding-loop/FR-066` - every adjustment is a run event the same inputs reproduce
 
@@ -287,9 +245,9 @@ only on the run events, the settings and the clock, so replaying a
 period's run events through it SHALL produce the same steps.
 
 #### Scenario: a step in the log {#coding-loop/FR-066/S1}
-- **GIVEN** the step of `coding-loop/FR-063/S1`
+- **GIVEN** the first step of `coding-loop/FR-065/S1`
 - **WHEN** a person runs `log`
-- **THEN** it shows lanes from 3 to 2, the over-pace rule, forecast 90 and ceiling 75, the window, and the controller as actor
+- **THEN** it shows the batch size from 4 to 3, the overflow rule, the overflow rate 0.3, the window, and the controller as actor
 
 #### Scenario: a replayed week {#coding-loop/FR-066/S2}
 - **GIVEN** a fixture week of run events in which the controller took four steps
@@ -301,16 +259,16 @@ period's run events through it SHALL produce the same steps.
 With `tune: [enabled: false]` the controller SHALL take no step, and the
 knobs SHALL hold their configured values: lanes at the machine's limit,
 the batch size and session budget as configured, each radius on the
-model `coding-loop/FR-022` names, and the order `:id`. Pacing's deferral
-and the `budget` hold (`coding-loop/FR-063`, `coding-loop/FR-064`)
-SHALL still apply. `pause --tune` SHALL set a hold named `tune`
+model `coding-loop/FR-022` names, and the order `:id`. The ledger, the forecast
+and the report (`coding-loop/FR-060` to `coding-loop/FR-062`) SHALL still
+run, and the hold of `coding-loop/FR-013` SHALL still apply. `pause --tune` SHALL set a hold named `tune`
 (`coding-loop/FR-011`) under which the controller takes no step and the
 knobs keep their current values, and `resume --tune` SHALL lift it.
 
 #### Scenario: fixed knobs {#coding-loop/FR-067/S1}
 - **GIVEN** `tune: [enabled: false]` and the fixture week of `coding-loop/FR-066/S2`
 - **WHEN** the loop runs through it
-- **THEN** no step is recorded, the knobs keep their configured values, and the deferrals of the over-pace days still happen
+- **THEN** no step is recorded, the knobs keep their configured values, and the forecast and the notices of the over-pace days are still produced
 
 #### Scenario: a frozen controller {#coding-loop/FR-067/S2}
 - **GIVEN** the controller had moved lanes to 2
@@ -323,8 +281,8 @@ knobs keep their current values, and `resume --tune` SHALL lift it.
 window and last step. `tune KNOB VALUE --reason TEXT` SHALL set a knob
 within its bounds as a step of its actor (`coding-loop/FR-066`) that
 opens a window the controller does not step back before it closes,
-except by a spend-down step (`coding-loop/FR-063`), and SHALL refuse a value outside the bounds naming the bound, and an agent
-actor. `tune --dry-run` SHALL print the controller's next decision and
+and SHALL refuse a value outside the bounds naming the bound, and an
+agent actor. `tune --dry-run` SHALL print the controller's next decision and
 change nothing. No command SHALL change a bound, the reserve, the plan
 or `weekly_tokens:`; they are read from the product's settings. When a
 rule has asked to move a knob past its bound without a break for twice
@@ -345,19 +303,19 @@ the rule and its figures, and `on_wait` SHALL run once for it.
 - **THEN** it refuses, and lanes are unchanged
 
 #### Scenario: a controller pinned at its bound {#coding-loop/FR-068/S4}
-- **GIVEN** lanes at their maximum 3, batch size at its maximum, an under-pace week, a gate wait share of 0.1 and no lock wait
+- **GIVEN** lanes at their maximum 3, batch size at its maximum, a gate wait share of 0.1 and no lock wait
 - **WHEN** 12 hours pass with the lanes rule asking for more
 - **THEN** the inbox lists lanes, the maximum 3, the rule and its figures, and `on_wait` ran once
 
 #### Scenario: a dry run {#coding-loop/FR-068/S5}
-- **GIVEN** the setup of `coding-loop/FR-063/S1`
+- **GIVEN** the setup of `coding-loop/FR-065/S1`
 - **WHEN** `tune --dry-run` runs
-- **THEN** it prints lanes from 3 to 2 with the over-pace rule, and lanes stay 3
+- **THEN** it prints the batch size from 4 to 3 with the overflow rule, and the batch size stays 4
 
 ### Requirement: `coding-loop/FR-069` - one metrics surface for the person, the orchestrator and the controller
 
 `mix lagrange.loop metrics` and its MCP tool SHALL print, with `--weeks
-N` (default 1) and `--json`, per week: the plan, the calibration and its
+N` (default 1), `--account NAME` (default every account) and `--json`, per account and week: the plan, the calibration and its
 source, used, the loop's share and other use, the forecast or the final
 figure, weighted and raw tokens per model, tasks closed, converged and
 parked, weighted tokens per closed task, the first-pass check rate,
@@ -368,14 +326,14 @@ closed, weighted tokens per closed task, the first-pass check rate,
 repairs per task, reviewer findings per change and the overflow rate.
 The controller SHALL read its figures from the same computation, so the
 figures a step names SHALL equal what `metrics` prints for that moment.
-`status` SHALL show the budget of `coding-loop/FR-062`, each knob's
+`status` SHALL show each account's budget of `coding-loop/FR-062`, each knob's
 value and bounds, and the open window. A figure from turns that reported
 no usage SHALL be marked incomplete.
 
 #### Scenario: two weeks by tier {#coding-loop/FR-069/S1}
 - **GIVEN** a fixture of two weeks with contained tasks on M0 and M1 and coupled tasks on M1
 - **WHEN** a person runs `metrics --weeks 2 --json`
-- **THEN** it holds one row per week with every figure above, and tier rows for M0 contained, M1 contained and M1 coupled
+- **THEN** it holds one row per account and week with every figure above, and tier rows for M0 contained, M1 contained and M1 coupled
 
 #### Scenario: the chat reads the same {#coding-loop/FR-069/S2}
 - **WHEN** a chat calls the `metrics` tool with two weeks
@@ -385,3 +343,37 @@ no usage SHALL be marked incomplete.
 - **GIVEN** the fixture week of `coding-loop/FR-066/S2`
 - **WHEN** `metrics` is computed at each step's time
 - **THEN** every figure each step names equals the figure `metrics` gives for that time
+### Requirement: `coding-loop/FR-070` - the forecast is advisory, and a server loop spends its account to the hard limit
+
+The loop SHALL NOT throttle, defer, hold or refuse any start, task, lane
+or turn because of an account's used, forecast, pace, ceiling or reserve
+(`coding-loop/FR-062`), and SHALL NOT lower lanes, batch size, session
+budget, model tier or start order for them. A burst of changes SHALL run
+as fast as the machine's limit of `coding-loop/FR-012` and the other
+checks allow. The only hold on volume is the provider's hard refusal
+(`coding-loop/FR-013`). When an account's forecast rises above its
+ceiling, and when a `seven_day` event reports a `surpassedThreshold` the
+loop has not yet announced for that account's week, `on_wait` SHALL run
+once for that crossing with the account, used, forecast, ceiling,
+threshold and reset; the forecast SHALL announce again only after it has
+fallen below 0.95 of the ceiling and risen above the ceiling again.
+
+#### Scenario: a burst is not throttled {#coding-loop/FR-070/S1}
+- **GIVEN** the over-pace week of `coding-loop/FR-062/S1`, `tune: [enabled: false]`, and startable changes A with `priority: 1` and B with no priority
+- **WHEN** the watch reads the base
+- **THEN** both start at once, lanes stay at the machine's limit, no run event names the budget, and `status` shows the week over pace
+
+#### Scenario: no reserve is held back {#coding-loop/FR-070/S2}
+- **GIVEN** a product-set reserve of 0.25, used 90 and a startable change C needing more than the 10 left
+- **WHEN** the watch reads the base
+- **THEN** C starts, and `status` shows used above the ceiling
+
+#### Scenario: one notice per crossing {#coding-loop/FR-070/S3}
+- **GIVEN** an account with ceiling 75
+- **WHEN** its forecast rises to 80, hovers at 74 and 76, falls to 70, and rises to 78
+- **THEN** `on_wait` ran twice, once at 80 and once at 78, each naming the account, used, forecast, ceiling and reset
+
+#### Scenario: a threshold the CLI reports {#coding-loop/FR-070/S4}
+- **GIVEN** a `seven_day` event on account A's turn carrying a `surpassedThreshold` of 0.75 not seen before in the week, and the same event again on the next turn
+- **WHEN** the turns end
+- **THEN** `on_wait` ran once for A and 0.75, and no start was deferred

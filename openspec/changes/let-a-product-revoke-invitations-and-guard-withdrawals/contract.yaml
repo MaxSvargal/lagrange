@@ -1,0 +1,55 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Accounts.Invitation
+    domain: Lagrange.Accounts
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        Isolated by check through `tenant_isolation isolated?(:by_check)`,
+        as today; an invitation is read by its invited address across
+        organizations. This change adds no Ash multitenancy.
+    attributes:
+      - name: revoked_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    actions:
+      - name: revoke
+        operation: added
+        type: update
+        accept: []
+
+scenarios:
+  - id: accounts/FR-075/S1
+    test: test/lagrange/accounts/invitation_revoke_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-075/S2
+    test: test/lagrange/accounts/invitation_revoke_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-075/S3
+    test: test/lagrange/accounts/invitation_revoke_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-075/S4
+    test: test/lagrange/accounts/invitation_revoke_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-076/S1
+    test: test/lagrange/accounts/grant_invitation_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-076/S2
+    test: test/lagrange/accounts/grant_invitation_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-077/S1
+    test: test/lagrange/accounts/withdrawal_guard_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-077/S2
+    test: test/lagrange/accounts/withdrawal_guard_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-077/S3
+    test: test/lagrange/accounts/withdrawal_guard_test.exs
+    app: lagrange_kernel

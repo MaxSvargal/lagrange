@@ -161,7 +161,7 @@ defmodule Lagrange.Tracing.Egress do
   end
 
   defp record(:ok) do
-    :persistent_term.put(@last_export, Lagrange.Engine.now())
+    :persistent_term.put(@last_export, Lagrange.Engine.Clock.now())
     :persistent_term.put(@failing, false)
     :ok
   end

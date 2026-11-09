@@ -3,8 +3,9 @@ defmodule Gatehouse.HeavyRun.DockerDisk do
   The Docker VM's free disk, read by `df` in a throwaway container, and the
   floor a heavy run refuses below (`testing/FR-945`). The floor is
   `heavy_run: [docker_free_floor:]` in `.gatehouse.exs`, 3 GB by default;
-  `0` turns the check off. A `:gatehouse, :docker_free_bytes` application
-  env stands for the probe's answer, for a test.
+  `0` turns the check off. The `:docker_free_bytes` override
+  (`Gatehouse.Config.put_override/2`) stands for the probe's answer, for a
+  test.
   """
   @moduledoc tier: :internal
 
@@ -20,8 +21,7 @@ defmodule Gatehouse.HeavyRun.DockerDisk do
     floor = configured_floor(root)
 
     if floor > 0,
-      do:
-        refuse_below(Application.get_env(:gatehouse, :docker_free_bytes) || free_bytes(), floor),
+      do: refuse_below(Config.override(:docker_free_bytes) || free_bytes(), floor),
       else: :ok
   end
 

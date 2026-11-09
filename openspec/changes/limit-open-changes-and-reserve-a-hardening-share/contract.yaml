@@ -1,0 +1,75 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-210/S1
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-210/S2
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-210/S3
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-210/S4
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-210/S5
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-210/S6
+    test: test/lagrange/loop/untouched_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S1
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S2
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S3
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S4
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S5
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-211/S6
+    test: test/lagrange/loop/hardening_share_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1151/S1
+    test: test/gatehouse/open_spec/backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1151/S2
+    test: test/gatehouse/open_spec/backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1151/S3
+    test: test/gatehouse/open_spec/backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1151/S4
+    test: test/gatehouse/open_spec/backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1152/S1
+    test: test/gatehouse/open_spec/lane_kind_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1152/S2
+    test: test/gatehouse/open_spec/lane_kind_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1152/S3
+    test: test/gatehouse/open_spec/lane_kind_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1153/S1
+    test: test/gatehouse/open_spec/metrics_backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1153/S2
+    test: test/gatehouse/open_spec/metrics_backlog_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1153/S3
+    test: test/gatehouse/open_spec/metrics_backlog_test.exs
+    app: gatehouse_openspec

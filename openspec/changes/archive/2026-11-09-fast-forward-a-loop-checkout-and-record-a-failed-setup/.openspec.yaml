@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-08
+status: in-progress
+level: platform
+depends_on: [converge-a-loop-host-in-one-command]
+blast_radius: contained
+autonomy: attended
+stream: runtime

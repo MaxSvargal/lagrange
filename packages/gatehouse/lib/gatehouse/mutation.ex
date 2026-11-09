@@ -1,8 +1,9 @@
 defmodule Gatehouse.Mutation do
   @moduledoc """
   On-demand mutation testing behind `mix gatehouse.mutate` (`verification/FR-020` to
-  `verification/FR-028`). Never a gate: nothing but a person or an agent
-  calls it.
+  `verification/FR-028`). Not a step of any gate: a person, an agent or a
+  product's `loop: [finish:]` command runs it, as the coding loop's
+  finish does for a `critical` change (`coding-loop/FR-020`).
 
   `opts`: `base:`, `module:`, `file:`, `function:` (each repeatable),
   `timeout:`, `baseline_timeout:`, `jobs:`, `env:` (extra `{name, value}`

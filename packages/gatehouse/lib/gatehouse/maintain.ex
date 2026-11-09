@@ -24,7 +24,6 @@ defmodule Gatehouse.Maintain do
        "mix deps.unlock --unused",
        "test ! -d docker/sandbox-prewarm || mix lagrange_gen.prewarm.lock --write"
      ]},
-    {"codemap", run: ["mix gatehouse.codemap --write"]},
     {"unused surface", run: ["mix gatehouse.surface --write"], keep: :report},
     {"registries", run: ["mix gatehouse.registries"], keep: :report},
     {"dead functions", keep: :deletions}

@@ -463,4 +463,81 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert status != 0
     assert output =~ "--by is person or orchestrator"
   end
+
+  describe "--reapprove" do
+    @old_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/a_test.exs\n    app: demo\n"
+    @amended_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/b_test.exs\n    app: demo\n"
+
+    # An in-progress change whose amended contract waits in proposed/.
+    defp in_progress_fixture(root) do
+      config(root, proposed_contract: "proposed/contract.yaml")
+
+      valid(root, "a", %{
+        ".openspec.yaml" => "status: in-progress\n",
+        "contract.yaml" => @old_contract,
+        "proposed/contract.yaml" => @amended_contract
+      })
+
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    defp contract_of(root), do: File.read!(Path.join(root, "openspec/changes/a/contract.yaml"))
+
+    @tag scenario: "verification/FR-1103/S1"
+    test "re-approval moves the amended contract and keeps the status in-progress", %{
+      tmp_dir: root
+    } do
+      in_progress_fixture(root)
+
+      assert {output, 0} = approve_task(root, "", ["a", "--reapprove", "--commit"])
+      assert output =~ "approved a"
+      assert contract_of(root) == @amended_contract
+      refute File.exists?(Path.join(root, "openspec/changes/a/proposed"))
+      assert status(root, "a") == "status: in-progress\n"
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1103/S2"
+    test "without the flag an in-progress change is refused, nothing written, the fix names it",
+         %{tmp_dir: root} do
+      head = in_progress_fixture(root)
+
+      assert {output, status} = approve_task(root, "", ["a", "--commit"])
+      assert status != 0
+      assert output =~ "is in-progress"
+      assert output =~ ~r/^fix: .*--reapprove/m
+      assert contract_of(root) == @old_contract
+      assert status(root, "a") == "status: in-progress\n"
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1103/S3"
+    test "an agent is refused with --reapprove and nothing is written", %{tmp_dir: root} do
+      head = in_progress_fixture(root)
+
+      assert {output, status} = approve_task(root, "agent", ["a", "--reapprove", "--commit"])
+      assert status != 0
+      assert output =~ "GATEHOUSE_ACTOR is agent"
+      assert contract_of(root) == @old_contract
+      assert status(root, "a") == "status: in-progress\n"
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+
+      assert {:error, "GATEHOUSE_ACTOR is agent" <> _} =
+               Approve.approve(root, ~w(a), actor: :agent, reapprove: true)
+
+      assert contract_of(root) == @old_contract
+    end
+
+    test "a draft named with --reapprove is approved as a draft", %{tmp_dir: root} do
+      fixture(root, ~w(b))
+
+      assert {:ok, %{approved: ["b"]}} =
+               Approve.approve(root, ~w(b), actor: :person, reapprove: true)
+
+      assert status(root, "b") == "status: approved\n"
+    end
+  end
 end

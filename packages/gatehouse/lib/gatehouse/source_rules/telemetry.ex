@@ -54,6 +54,7 @@ defmodule Gatehouse.SourceRules.Telemetry do
     env = if Code.ensure_loaded?(Mix), do: Mix.env(), else: :dev
 
     for ebin <- Path.wildcard(Path.join(root, "_build/#{env}/lib/*/ebin")),
+        live?(ebin),
         do: Code.prepend_path(ebin)
 
     Enum.reduce_while(seam(config, "telemetry_declared"), [], fn module, acc ->
@@ -61,6 +62,16 @@ defmodule Gatehouse.SourceRules.Telemetry do
         do: {:cont, acc ++ module.events()},
         else: {:halt, {:error, module}}
     end)
+  end
+
+  defp live?(ebin) do
+    if Code.ensure_loaded?(Mix.Project) and Mix.Project.get() do
+      app = ebin |> Path.dirname() |> Path.basename()
+      apps = [Mix.Project.config()[:app] | Map.keys(Mix.Project.deps_paths())]
+      Enum.any?(apps, &(to_string(&1) == app))
+    else
+      true
+    end
   end
 
   defp call_sites(root, config) do

@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: approved
+level: platform
+depends_on: [read-a-loops-sessions-and-report, drive-a-loop-from-a-chat-within-limits, start-a-loop-when-a-change-is-approved, give-each-capability-an-owner, host-owns-the-machine, know-who-drives-the-loop]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop

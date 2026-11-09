@@ -1,0 +1,84 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-158/S1
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-158/S2
+    test: test/gatehouse/open_spec/land_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-158/S3
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-158/S4
+    test: test/gatehouse/open_spec/land_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-158/S5
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-159/S1
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-159/S2
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-159/S3
+    test: test/gatehouse/lanes/sweep_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-160/S1
+    test: test/gatehouse/open_spec/stale_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-160/S2
+    test: test/gatehouse/open_spec/stale_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-160/S3
+    test: test/gatehouse/open_spec/stale_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-160/S4
+    test: test/gatehouse/open_spec/stale_lane_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1123/S1
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1123/S2
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1123/S3
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1123/S4
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1124/S1
+    test: test/gatehouse/open_spec/land_warnings_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1124/S2
+    test: test/gatehouse/open_spec/land_warnings_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1124/S3
+    test: test/gatehouse/open_spec/land_warnings_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1124/S4
+    test: test/gatehouse/open_spec/land_warnings_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1125/S1
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1125/S2
+    test: test/gatehouse/warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1125/S3
+    test: test/gatehouse/open_spec/person_queue_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1126/S1
+    test: test/gatehouse/report_warnings_test.exs
+    app: gatehouse
+  - id: verification/FR-1126/S2
+    test: test/gatehouse/report_warnings_test.exs
+    app: gatehouse

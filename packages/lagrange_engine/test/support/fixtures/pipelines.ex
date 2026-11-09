@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.Flows.StuckSaga,
       Lagrange.Engine.Test.Flows.Waits,
       Lagrange.Engine.Test.Flows.Signals,
+      Lagrange.Engine.Test.Flows.Approval,
       Lagrange.Engine.Test.Flows.Checkpoint,
       Lagrange.Engine.Test.Flows.PureChain,
       Lagrange.Engine.Test.Flows.PureFive,

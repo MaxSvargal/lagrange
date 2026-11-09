@@ -1,6 +1,6 @@
 - name: Install ffmpeg
   ansible.builtin.apt:
-    name: ffmpeg
+    name: "{{ lagrange_media_programs_packages }}"
     state: present
   when: not lagrange_host_tenant | bool
 
@@ -29,7 +29,7 @@
     that: lagrange_ffmpeg_installed.stdout | length > 0
     fail_msg: >-
       ffmpeg is not installed on this host; register media_programs in the host owner
-      {{ lagrange_host_owner }} and converge it first, which installs it
+      {{ lagrange_host | default(lagrange_host_owner | default(lagrange_product)) }} and converge it first, which installs it
     quiet: true
   when:
     - not ansible_check_mode
@@ -39,7 +39,7 @@
   ansible.builtin.debug:
     msg: >-
       NOTICE: ffmpeg {{ lagrange_ffmpeg_installed.stdout }} is installed by the host owner
-      {{ lagrange_host_owner }}; this product pins the {{ lagrange_ffmpeg_series }} series and installs nothing
+      {{ lagrange_host | default(lagrange_host_owner | default(lagrange_product)) }}; this product pins the {{ lagrange_ffmpeg_series }} series and installs nothing
   when:
     - lagrange_host_tenant | bool
     - lagrange_ffmpeg_installed.stdout | length > 0
@@ -49,11 +49,11 @@
 - name: Find ffprobe at the path media work names
   ansible.builtin.stat:
     path: "{{ lagrange_ffprobe }}"
-  register: lagrange_ffprobe
+  register: lagrange_ffprobe_found
 
 - name: Read-back, ffprobe is executable
   ansible.builtin.assert:
-    that: lagrange_ffprobe.stat.exists and lagrange_ffprobe.stat.executable
+    that: lagrange_ffprobe_found.stat.exists and lagrange_ffprobe_found.stat.executable
     fail_msg: ffprobe is not at {{ lagrange_ffprobe }}
     quiet: true
   when: not ansible_check_mode

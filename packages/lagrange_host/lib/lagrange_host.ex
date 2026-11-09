@@ -8,11 +8,15 @@ defmodule LagrangeHost do
 
   * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
     machine and its tenants and has no release (`deployment/FR-227`).
+  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
+    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
+    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
   * `release` -- the Mix release name, required of a product and refused of a host.
   * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
   * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
   * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
-  * `push_tags` -- the playbook tags a push-deploy converges before it sends the checkout.
+  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
+    checkout, in place of `runtime` (`deployment/FR-267`).
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
 
@@ -38,7 +42,7 @@ defmodule LagrangeHost do
   }
 
   @type config :: %{
-          kind: :product | :host,
+          kind: :product | :host | :loop_host,
           release: String.t() | nil,
           inventory: String.t(),
           playbook: String.t(),
@@ -65,6 +69,11 @@ defmodule LagrangeHost do
     {data, _binding} = Code.eval_file(path)
     config = Map.merge(@defaults, Map.new(data))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+
+    with %{kind: :loop_host} <- config,
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         do: raise(ArgumentError, message)
+
     config
   end
 
@@ -94,25 +103,41 @@ defmodule LagrangeHost do
   defp declared!(%{kind: :host}, path, _plays),
     do: raise(ArgumentError, "#{path} declares a host, which has no `release`; remove it")
 
+  defp declared!(%{kind: :loop_host, release: nil}, _path, plays),
+    do: with({:error, message} <- plays, do: raise(ArgumentError, message))
+
+  defp declared!(%{kind: :loop_host}, path, _plays),
+    do:
+      raise(
+        ArgumentError,
+        "#{path} declares a loop host, and a loop host has no `release`; remove it"
+      )
+
   defp declared!(%{kind: kind}, path, _plays),
-    do: raise(ArgumentError, "#{path} sets kind #{inspect(kind)}; a kind is :product or :host")
+    do:
+      raise(
+        ArgumentError,
+        "#{path} sets kind #{inspect(kind)}; a kind is :product, :host or :loop_host"
+      )
 
   @doc false
-  @spec deploy_script(config(), Path.t()) :: {Path.t(), [{String.t(), String.t()}]}
-  def deploy_script(config, root) do
-    own = Path.join(root, @own_deploy)
+  @spec workstation_script(config(), Path.t(), String.t()) ::
+          {Path.t(), [{String.t(), String.t()}]}
+  def workstation_script(config, root, name) do
+    own = Path.join([root, "ops/host", name])
 
     if File.regular?(own),
       do: {own, []},
-      else: {Path.join(priv(), "bin/deploy.sh"), [{"LAGRANGE_PRODUCT", config.release}]}
+      else: {Path.join([priv(), "bin", name]), [{"LAGRANGE_PRODUCT", config.release}]}
   end
 
   @doc false
-  @spec host_command(config(), :status | :gateway | :capabilities) :: [String.t()]
+  @spec host_command(config(), :status | :capabilities | :health) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
 
-  def host_command(config, action) when action in [:gateway, :capabilities] do
-    script = if action == :gateway, do: "gateway-switch.sh", else: "probe-capabilities.sh"
+  def host_command(config, action) when action in [:capabilities, :health] do
+    script =
+      Map.fetch!(%{capabilities: "probe-capabilities.sh", health: "host-health.sh"}, action)
 
     [
       "sudo",
@@ -131,14 +156,23 @@ defmodule LagrangeHost do
 
     if File.regular?(Path.join(root, @own_deploy)),
       do: ["sudo", "-n", build <> @own_deploy, flag],
-      else: [
-        "sudo",
-        "-n",
-        "env",
-        "LAGRANGE_PRODUCT=#{config.release}",
-        build <> @lagrange_deploy,
-        flag
-      ]
+      else:
+        [
+          "sudo",
+          "-n",
+          "env",
+          "LAGRANGE_PRODUCT=#{config.release}"
+          | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
+        ] ++ [build <> @lagrange_deploy, flag]
+  end
+
+  @doc false
+  @spec steps_env(config(), Path.t()) :: [{String.t(), String.t()}]
+  def steps_env(config, root) do
+    case LagrangeHost.Playbook.steps(config, root) do
+      [] -> []
+      steps -> [{"LAGRANGE_DEPLOY_STEPS", Enum.join(steps, "\n")}]
+    end
   end
 
   @doc "The package's roles directory."

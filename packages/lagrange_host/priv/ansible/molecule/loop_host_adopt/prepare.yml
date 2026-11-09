@@ -1,0 +1,40 @@
+- name: A host whose loop cluster is an older major, with PostgreSQL 18 installed and no 18 cluster
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: PostgreSQL 17 and 18, and what the roles expect
+      ansible.builtin.apt:
+        name: [postgresql-common, acl, python3-psycopg2, git, bubblewrap, apparmor, apparmor-utils]
+        state: present
+        update_cache: true
+
+    - name: The PGDG repository
+      ansible.builtin.command: /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+      changed_when: true
+
+    - name: Both majors, with no cluster made by the package
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          sed -i 's/^#\?create_main_cluster.*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold postgresql-17 postgresql-18
+      changed_when: true
+
+    - name: The accounts
+      ansible.builtin.user:
+        name: dev1
+        shell: /bin/bash
+        create_home: true
+
+    - name: Cluster 17/main on 5432 with a thousand rows
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          pg_createcluster 17 main --port 5432 --start
+          sudo -u postgres psql -p 5432 -c 'create role dev1 login createdb'
+          sudo -u postgres psql -p 5432 -c 'create database lagrange_loop_dev1 owner dev1'
+          sudo -u postgres psql -p 5432 -d lagrange_loop_dev1 -c 'create table t as select generate_series(1,1000) as n; alter table t owner to dev1'
+      changed_when: true

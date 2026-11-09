@@ -1,3 +1,15 @@
+- name: The serving account's uid, for an extension's unit
+  ansible.builtin.command: id -u {{ lagrange_product }}
+  register: lagrange_unit_serving_id
+  changed_when: false
+  check_mode: false
+  when: lagrange_uid is not defined
+
+- name: The uid as a fact, for an extension's unit
+  ansible.builtin.set_fact:
+    lagrange_uid: "{{ lagrange_unit_serving_id.stdout | trim }}"
+  when: lagrange_uid is not defined
+
 - name: An extension's unit, under the platform's names and hardening
   ansible.builtin.template:
     src: "{{ lagrange_unit_template }}"

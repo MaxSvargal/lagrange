@@ -1,0 +1,50 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Accounts.BoundSession
+    domain: Lagrange.Accounts
+    operation: modified
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: client_address
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: user_agent
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: record
+        operation: modified
+        type: create
+        accept: [user_id, jti, client_address, user_agent]
+
+scenarios:
+  - id: accounts/FR-072/S1
+    test: test/lagrange/accounts/bound_session_journal_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-072/S2
+    test: test/lagrange/accounts/bound_session_journal_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-072/S3
+    test: test/lagrange/accounts/bound_session_journal_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-073/S1
+    test: test/lagrange/accounts/withdrawal_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-073/S2
+    test: test/lagrange/accounts/withdrawal_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-074/S1
+    test: test/lagrange/accounts/end_refused_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-074/S2
+    test: test/lagrange/accounts/end_refused_test.exs
+    app: lagrange_kernel

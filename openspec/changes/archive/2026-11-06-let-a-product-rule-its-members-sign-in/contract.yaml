@@ -1,0 +1,57 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: accounts/FR-059/S1
+    test: test/lagrange_web/auth/sign_in_methods_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-059/S2
+    test: test/lagrange_web/auth/sign_in_methods_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-059/S3
+    test: test/lagrange_web/auth/sign_in_methods_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-060/S1
+    test: test/lagrange/accounts/sign_in_policy_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-060/S2
+    test: test/lagrange/accounts/sign_in_policy_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-060/S3
+    test: test/lagrange_web/auth/sign_in_closure_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-061/S1
+    test: test/lagrange/accounts/sign_in_password_policy_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-062/S1
+    test: test/lagrange_web/auth/idle_session_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-062/S2
+    test: test/lagrange_web/auth/idle_session_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-063/S1
+    test: test/lagrange_web/auth/binding_journal_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-064/S1
+    test: test/lagrange_web/auth/sign_in_refusal_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-065/S1
+    test: test/lagrange/accounts/change_password_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-065/S2
+    test: test/lagrange/accounts/change_password_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-066/S1
+    test: test/lagrange_web/auth/bound_sessions_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-066/S2
+    test: test/lagrange/accounts/bound_sessions_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-066/S3
+    test: test/lagrange/accounts/bound_sessions_test.exs
+    app: lagrange_kernel

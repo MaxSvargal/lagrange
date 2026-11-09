@@ -15,7 +15,6 @@ dead Lagrange.Engine.StageLeases.start_link/1
 dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.TestKit.GeneratedApp.DepsCache.fill!/1
-option attempts
 option consumes
 option default_run_kind
 option durable
@@ -27,6 +26,7 @@ option invariant
 option invariants
 option judges
 option not_implemented
+option on_bound
 option on_deadline
 option optional?
 option preconditions
@@ -95,6 +95,8 @@ env lib/lagrange/engine/workers/compact_run_history_worker.ex 1
 env lib/lagrange/engine/workers/raw_capture_sweep_worker.ex 1
 env lib/lagrange/engine/workspace.ex 1
 env lib/lagrange/tracing.ex 3
+env lib/mix/tasks/lagrange.engine.lint.examples.ex 1
+env lib/mix/tasks/lagrange.engine.run.timeline.ex 1
 env test_kit/lagrange/engine/port/fake.ex 1
 env test_kit/lagrange/test_kit/conformance/ports.ex 1
 env test_kit/lagrange/test_kit/examples/coverage.ex 1

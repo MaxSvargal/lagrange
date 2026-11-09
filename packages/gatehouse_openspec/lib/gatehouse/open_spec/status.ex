@@ -34,31 +34,35 @@ defmodule Gatehouse.OpenSpec.Status do
 
   # For an `:agent` actor, each change whose `status:` reads `approved` and
   # did not where HEAD left the `base` ref (`Gatehouse.Base`): an agent's
-  # diff never approves a change (`verification/FR-1009`). Any other
+  # diff never approves a change (`verification/FR-1009`). Only a
+  # `.openspec.yaml` the diff touches can differ from the base. Any other
   # actor, or a base HEAD shares no commit with, finds nothing.
   @doc false
   @spec approval_findings(Tree.t(), Gatehouse.Actor.t(), String.t()) :: [Finding.t()]
   def approval_findings(%Tree{} = tree, :agent, base) do
-    approved = Enum.filter(tree.changes, &(Metadata.text(&1.metadata, "status") == "approved"))
-
-    if approved != [] and match?({:ok, _}, Gatehouse.Base.fork(tree.root, base)) do
-      for change <- approved,
-          before = status_at(tree.root, base, change.yaml_path),
-          before != "approved" do
-        %Finding{
-          rule: "change status",
-          file: change.yaml_path,
-          message:
-            "#{change.id}: an agent's diff sets `status: approved` (#{before} at #{base}); " <>
-              "a person or the orchestrator approves it with `mix gatehouse.openspec.approve`"
-        }
-      end
-    else
-      []
+    case Gatehouse.Base.changes(tree.root, base) do
+      {:ok, changes} -> approvals(tree, base, MapSet.new(changes, &elem(&1, 1)))
+      {:error, _} -> []
     end
   end
 
   def approval_findings(%Tree{}, _actor, _base), do: []
+
+  defp approvals(tree, base, touched) do
+    for change <- tree.changes,
+        change.yaml_path in touched,
+        Metadata.text(change.metadata, "status") == "approved",
+        before = status_at(tree.root, base, change.yaml_path),
+        before != "approved" do
+      %Finding{
+        rule: "change status",
+        file: change.yaml_path,
+        message:
+          "#{change.id}: an agent's diff sets `status: approved` (#{before} at #{base}); " <>
+            "a person or the orchestrator approves it with `mix gatehouse.openspec.approve`"
+      }
+    end
+  end
 
   defp status_at(root, base, path) do
     with {:ok, text} <- Gatehouse.Base.show(root, base, path),

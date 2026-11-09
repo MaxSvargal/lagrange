@@ -17,12 +17,20 @@ defmodule Lagrange.Loop.Case do
     end
   end
 
-  setup %{tmp_dir: dir}, do: {:ok, dir: dir}
+  # Every loop test reads a host profile path that holds no file, so a
+  # profile on the machine running the tests never reaches it.
+  setup %{tmp_dir: dir} do
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs")})
+    {:ok, dir: dir}
+  end
 
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>
   %{tasks: text, contract: yaml, files: %{path => content}, radius:}}`,
-  `config:` (the `loop:` section's source) and `files:`.
+  `config:` (the `loop:` section's source), `openspec:` (the `openspec:`
+  section's source) and `files:`. A change may also carry `meta:` (more
+  metadata lines), `design:`, and `tasks: nil` for no `tasks.md`. The
+  checkout holds a `lagrange-lane-protocol` skill unless `protocol: false`.
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")
@@ -34,25 +42,36 @@ defmodule Lagrange.Loop.Case do
 
     loop = Keyword.get(opts, :config, "[]")
     base = if b = opts[:base], do: "base: #{inspect(b)},\n", else: ""
+    openspec = if o = opts[:openspec], do: "openspec: #{o},\n", else: ""
 
     write!(root, ".gatehouse.exs", """
     [
-      #{base}extensions: [Lagrange.Loop.Config],
+      #{base}#{openspec}extensions: [Lagrange.Loop.Config#{if opts[:openspec], do: ", Gatehouse.OpenSpec", else: ""}],
       loop: #{loop}
     ]
     """)
 
     write!(root, "lib/app.ex", "defmodule App do\nend\n")
 
+    if Keyword.get(opts, :protocol, true) do
+      write!(
+        root,
+        ".claude/skills/lagrange-lane-protocol/SKILL.md",
+        "---\nname: lagrange-lane-protocol\n---\n"
+      )
+    end
+
     for {name, change} <- changes do
       dir = Path.join(["openspec", "changes", name])
-      write!(root, Path.join(dir, "tasks.md"), change.tasks)
+      if t = change[:tasks], do: write!(root, Path.join(dir, "tasks.md"), t)
+      if d = change[:design], do: write!(root, Path.join(dir, "design.md"), d)
       write!(root, Path.join(dir, "proposal.md"), "# #{name}\n")
 
       write!(
         root,
         Path.join(dir, ".openspec.yaml"),
-        "schema: lagrange\nblast_radius: #{Map.get(change, :radius, "coupled")}\n"
+        "schema: lagrange\nblast_radius: #{Map.get(change, :radius, "coupled")}\n" <>
+          Map.get(change, :meta, "")
       )
 
       if c = change[:contract], do: write!(root, Path.join(dir, "contract.yaml"), c)
@@ -78,26 +97,88 @@ defmodule Lagrange.Loop.Case do
   def run_loop(root, changes, steps, opts \\ []) do
     script = ScriptedAgent.start(steps)
     test = self()
+    {review, opts} = Keyword.pop(opts, :review)
+
+    review =
+      cond do
+        is_pid(review) -> [review: [agent_opts: [script: review]]]
+        review -> [review: [agent_opts: [script: ScriptedAgent.start(review)]]]
+        true -> []
+      end
 
     opts =
       Keyword.merge(
         [
           agent: ScriptedAgent,
           agent_opts: [script: script],
-          check: fn dir, gate, base ->
+          check: fn dir, gate, base, _opts ->
             check = check(dir)
             send(test, {:check, gate, base, check.tree})
             check
           end,
           prepare: false,
           preflight: false,
+          land: review != [],
           worktrees: Path.join(Path.dirname(root), "worktrees")
-        ],
+        ] ++ review,
         opts
       )
 
     {Runner.run(root, changes, opts), script}
   end
+
+  @doc """
+  Runs a plan run of `change` with the scripted planner `steps`, the
+  scripted check and no `openspec` CLI; `{result, script}`.
+  `review: steps` scripts the plan reviewer in its own script.
+  """
+  def run_plan(root, change, steps, opts \\ []) do
+    script = ScriptedAgent.start(steps)
+    {review, opts} = Keyword.pop(opts, :review)
+
+    review =
+      if review, do: [review: [agent_opts: [script: ScriptedAgent.start(review)]]], else: []
+
+    opts =
+      Keyword.merge(
+        [
+          agent: ScriptedAgent,
+          agent_opts: [script: script],
+          check: fn dir, _gate, _base, _opts -> check(dir) end,
+          prepare: false,
+          preflight: false,
+          base: "main",
+          plan_validate: fn _dir, _change -> [] end,
+          worktrees: Path.join(Path.dirname(root), "worktrees")
+        ] ++ review,
+        opts
+      )
+
+    {Lagrange.Loop.PlanRun.run(root, change, opts), script}
+  end
+
+  @doc "A draft change with a proposal and a spec and no plan; `meta` its metadata lines."
+  def unplanned(meta \\ "status: draft\n"),
+    do: %{spec: "## ADDED Requirements\n", meta: meta}
+
+  @doc "The files of a plan of `change`: design, tasks of `lines` and the proposed contract."
+  def plan_files(change, lines \\ ["1.1 Do the work {tokens: 1000}"], contract \\ contract_of([])) do
+    dir = "openspec/changes/#{change}/"
+
+    %{
+      (dir <> "design.md") => "# Design\n",
+      (dir <> "tasks.md") => tasks(lines),
+      (dir <> "proposed/contract.yaml") => contract
+    }
+  end
+
+  @doc "A reviewer step answering `verdict` with `findings`."
+  def verdict(verdict, findings \\ []),
+    do: %{note: %{"verdict" => verdict, "findings" => findings, "summary" => "judged"}}
+
+  @doc "The metadata of `change` on `root`'s checkout."
+  def meta(root, change),
+    do: File.read!(Path.join([root, "openspec", "changes", change, ".openspec.yaml"]))
 
   @doc """
   One turn of the real agent CLI for a CLI-tier test, flunking with the
@@ -165,6 +246,80 @@ defmodule Lagrange.Loop.Case do
 
   @doc "A tasks.md body of numbered open tasks."
   def tasks(lines), do: "## 1. Work\n\n" <> Enum.map_join(lines, "", &"- [ ] #{&1}\n")
+
+  @doc """
+  A planned change: a proposal, a spec, design, tasks and a contract.
+  `meta` holds its metadata lines (default approved); `extra` overrides
+  the change's keys.
+  """
+  def planned(meta \\ "status: approved\n", extra \\ %{}) do
+    Map.merge(
+      %{
+        tasks: tasks(["1.1 Do the work {tokens: 1000}"]),
+        design: "# Design\n",
+        contract: contract_of([]),
+        spec: "## ADDED Requirements\n",
+        meta: meta
+      },
+      extra
+    )
+  end
+
+  @doc "A contract body listing `resources` as `{module, operation}` and scenarios of `apps`."
+  def contract_of(resources, apps \\ []) do
+    res =
+      if resources == [],
+        do: "resources: []\n",
+        else:
+          "resources:\n" <>
+            Enum.map_join(resources, "", fn {m, op} -> "- module: #{m}\n  operation: #{op}\n" end)
+
+    scen =
+      if apps == [],
+        do: "scenarios: []\n",
+        else:
+          "scenarios:\n" <>
+            Enum.map_join(Enum.with_index(apps, 1), "", fn {app, i} ->
+              "- id: x/FR-#{100 + i}/S1\n  test: test/x_test.exs\n  app: #{app}\n"
+            end)
+
+    "status: draft\nlevel: platform\nversion: 1\nrequires: []\n" <> res <> scen
+  end
+
+  @doc "Archives `name` under `root`'s archive folder in one commit."
+  def archive!(root, name) do
+    dir = "openspec/changes/archive/2026-01-01-#{name}"
+    write!(root, dir <> "/proposal.md", "# #{name}\n")
+
+    write!(
+      root,
+      dir <> "/.openspec.yaml",
+      "schema: lagrange\nstatus: approved\nblast_radius: contained\n"
+    )
+
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "archive #{name}"])
+  end
+
+  @doc """
+  One read of the base by the watch, recording each start as
+  `{:started, kind, changes, opts}` to the test instead of running it.
+  """
+  def tick(root, opts \\ []) do
+    test = self()
+
+    Lagrange.Loop.Watch.tick(
+      root,
+      Keyword.merge(
+        [
+          base: "main",
+          worktrees: Path.join(Path.dirname(root), "worktrees"),
+          start: fn kind, changes, o -> send(test, {:started, kind, changes, o}) end
+        ],
+        opts
+      )
+    )
+  end
 
   @doc "The worktree of `loop`."
   def worktree(loop), do: hd(events(loop, "loop_started")).data["worktree"]
