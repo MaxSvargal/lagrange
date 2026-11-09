@@ -91,15 +91,22 @@ defmodule Ops.LoopRehearsal do
   end
 
   defp recorded(root, name) do
-    case File.read(Path.join(root, "openspec/changes/#{name}/rehearsal.txt")) do
-      {:ok, text} ->
+    archived =
+      root
+      |> Path.join("openspec/changes/archive/*-#{name}/rehearsal.txt")
+      |> Path.wildcard()
+      |> Enum.sort(:desc)
+
+    [Path.join(root, "openspec/changes/#{name}/rehearsal.txt") | archived]
+    |> Enum.find_value(fn path ->
+      with {:ok, text} <- File.read(path) do
         Enum.find_value(String.split(text, "\n"), fn
           "tree: " <> hash -> String.trim(hash)
           _line -> nil
         end)
-
-      _missing ->
-        nil
-    end
+      else
+        _missing -> nil
+      end
+    end)
   end
 end
