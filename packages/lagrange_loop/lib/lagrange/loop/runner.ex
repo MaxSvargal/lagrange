@@ -698,7 +698,7 @@ defmodule Lagrange.Loop.Runner do
           reason
 
         session ->
-          Batch.refusal(session.batch, task, entry[:model], :line, st.config[:batch_tasks]) ||
+          Batch.refusal(session.batch, task, entry[:model], :line, session_cap(st, session)) ||
             Batch.over_budget(
               session.peak,
               task.estimate || mean(session),
@@ -714,18 +714,28 @@ defmodule Lagrange.Loop.Runner do
         if st.session,
           do: record(st, nil, task.change, "rotated", %{"task" => task.id, "reason" => reason})
 
+        started = Map.get(st, :started, 0)
+        arm = arm(st.config[:batch_rotate], started)
+
         session = %{
           id: nil,
           model: entry,
           batch: Batch.new(task, entry[:model], :line),
           peak: 0,
           sizes: [],
-          ended: nil
+          ended: nil,
+          arm: arm
         }
 
-        {%{st | session: session}, :new}
+        {Map.put(%{st | session: session}, :started, started + 1), :new}
     end
   end
+
+  defp arm(true, started), do: if(rem(started, 2) == 0, do: "one", else: "config")
+  defp arm(_, _started), do: nil
+
+  defp session_cap(_st, %{arm: "one"}), do: 1
+  defp session_cap(st, _session), do: st.config[:batch_tasks]
 
   defp plan_session(st, task, entry) do
     prior = st[:prior]
@@ -966,6 +976,7 @@ defmodule Lagrange.Loop.Runner do
       "model" => entry[:model],
       "effort" => entry[:effort],
       "session" => turn.session_id,
+      "arm" => Map.get(st.session, :arm),
       "new_session" => is_nil(a.resume),
       "input" => figures.input,
       "cache_creation" => figures.cache_creation,
@@ -1180,6 +1191,7 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "closed", %{
       "task" => task.id,
+      "arm" => Map.get(st.session, :arm),
       "note" => note,
       "commit" => sha,
       "session" => st.session.id,
