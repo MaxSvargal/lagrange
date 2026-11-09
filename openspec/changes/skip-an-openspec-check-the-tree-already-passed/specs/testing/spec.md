@@ -4,18 +4,19 @@
 
 A green `mix openspec.check` SHALL append an `openspec.check` verdict,
 `status` `ok`, to the verdict record, keyed by the hash of the working
-tree it checked (`Gatehouse.Gates.tree_hash/1`) and naming the commit
-where HEAD left the base (`Gatehouse.Base.fork/2`) and the actor
+tree it checked (`Gatehouse.Gates.tree_hash/1`) and a hash of the
+compiled modules the checks run from, and naming the commit where HEAD
+left the base (`Gatehouse.Base.fork/2`) and the actor
 (`Gatehouse.Actor.current/0`), and SHALL append none when a check
 fails or when the working tree is not that tree after the run.
 Before running a check, `mix openspec.check` SHALL print
 `openspec.check: passed on tree <short>, nothing to rerun`, run no
 check and exit 0 when the record's last `openspec.check` verdict on
-the current working-tree hash is green and names the same fork commit
-and actor. With `--all`, a red verdict, no verdict, another fork
-commit or another actor it SHALL run every check over every open
-change, archived change and spec. `mix prepush` SHALL run
-`mix openspec.check --all`.
+the current working-tree hash is green and names the same check
+build, fork commit and actor. With `--all`, a red verdict, no
+verdict, another check build, fork commit or actor it SHALL run every
+check over every open change, archived change and spec.
+`mix prepush` SHALL run `mix openspec.check --all`.
 
 #### Scenario: a second run on the same tree runs nothing {#testing/FR-1172/S1}
 - **GIVEN** a green `mix openspec.check` recorded on the working tree
@@ -24,7 +25,7 @@ change, archived change and spec. `mix prepush` SHALL run
 
 #### Scenario: an edit, a failure or --all runs every check {#testing/FR-1172/S2}
 - **GIVEN** a green `mix openspec.check` recorded on a tree
-- **WHEN** a change's `tasks.md` is edited, or `--all` is given, or the last verdict on the tree is red or names another fork commit or actor
+- **WHEN** a change's `tasks.md` is edited, or `--all` is given, or the last verdict on the tree is red or names another check build, fork commit or actor
 - **THEN** every check runs, and a run whose check fails appends no verdict
 
 #### Scenario: a broken change outside the diff still fails {#testing/FR-1172/S3}

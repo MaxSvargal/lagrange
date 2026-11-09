@@ -15,13 +15,16 @@ already returns at once on a tree it passed (`testing/FR-1113`);
 `openspec.check` appends an `openspec.check` row to
 `Gatehouse.Verdicts` after a green run, with the tree hash from
 `Gatehouse.Gates.tree_hash/1` and `base`, the fork commit
-`Gatehouse.Base.fork/2` names, and `actor`. A run whose tree, fork and
-actor match a green row prints
+`Gatehouse.Base.fork/2` names, `actor`, and `source`, a hash of every
+`.beam` of `lagrange_ops` and the packages it takes by path. A run whose
+tree, source, fork and actor match a green row prints
 `openspec.check: passed on tree <short>, nothing to rerun`.
 The fork is in the key because `unreserved ids` and the agent-approval
 part of `openspec.status.check` read the diff from it: one tree on
 another fork can fail them. The actor is in the key because an agent
-fails findings a person is only warned of. No second cache.
+fails findings a person is only warned of. The source is in the key so a
+changed check never reuses a pass of the old one, even on a build
+the tree hash does not see. No second cache.
 
 ### D2. Fix the two slow checks at the root; scope nothing else
 

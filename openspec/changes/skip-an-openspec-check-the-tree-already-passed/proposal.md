@@ -13,8 +13,9 @@ only a `.openspec.yaml` the diff touches can differ from the base.
 ## What Changes
 
 - A green `mix openspec.check` records an `openspec.check` verdict on
-  the working-tree hash, the fork commit and the actor, in the verdict
-  record `precommit` uses; a rerun that matches all three returns at once
+  the working-tree hash, the check build, the fork commit and the actor,
+  in the verdict record `precommit` uses; a rerun that matches all four
+  returns at once
   (`testing/FR-1172`).
 - `--all` ignores the verdict and runs every check. `mix prepush` and
   `.githooks/pre-push` run `mix openspec.check --all`
