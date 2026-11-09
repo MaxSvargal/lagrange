@@ -18,6 +18,7 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     #!/usr/bin/env bash
     printf '%s %s\\n' "$(basename "$PWD")" "$*" >> "#{dir}/mix.log"
     if [ "$1" = deps.get ] && [ -n "${STUB_FAIL:-}" ]; then echo 'could not reach hex.pm'; exit 1; fi
+    if [ "$1" = deps.get ] && [ -d deps ]; then cp mix.lock deps/fetched.lock; fi
     exit 0
     """)
 
@@ -49,6 +50,38 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
 
     {branch, 0} = System.cmd("git", ["-C", path, "branch", "--show-current"])
     assert String.trim(branch) == "lane/one"
+  end
+
+  @tag subject: "testing/FR-1109/linked-deps"
+  test "lanes on two locks made from a checkout whose deps is a link get two deps of their own",
+       ctx do
+    git!(ctx.main, ["checkout", "-q", "-b", "bump"])
+    put(ctx.main, "mix.lock", "%{bumped: true}\n")
+    commit(ctx.main, "bump")
+    git!(ctx.main, ["checkout", "-q", "main"])
+
+    shared = Path.join(ctx.tmp_dir, "shared/deps")
+    File.mkdir_p!(Path.dirname(shared))
+    File.rename!(Path.join(ctx.main, "deps"), shared)
+    File.ln_s!(shared, Path.join(ctx.main, "deps"))
+
+    two = Path.join(ctx.tmp_dir, "wt/two")
+    assert {:ok, _} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+    assert {:ok, _} = LaneNew.create(ctx.main, "two", base: "bump", dir: two, env: ctx.env)
+
+    for wt <- [ctx.wt, two] do
+      assert {:ok, %File.Stat{type: :directory}} = File.lstat(Path.join(wt, "deps"))
+      assert File.read!(Path.join(wt, "deps/dep_x/marker")) == "x"
+    end
+
+    assert File.read!(Path.join(ctx.wt, "deps/fetched.lock")) == "%{}\n"
+    assert File.read!(Path.join(two, "deps/fetched.lock")) == "%{bumped: true}\n"
+    refute File.exists?(Path.join(shared, "fetched.lock"))
+  end
+
+  defp git!(dir, args) do
+    {out, status} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true)
+    assert status == 0, out
   end
 
   @tag scenario: "testing/FR-1109/S1"
