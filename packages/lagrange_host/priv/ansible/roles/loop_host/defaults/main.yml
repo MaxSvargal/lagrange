@@ -33,6 +33,8 @@ lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
 lagrange_loop_prepush_owner: root
 # Proves a landed main and moves the mirror's green, started by the mirror's post-receive hook (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# When each account's lagrange-green-full.timer asks for a whole `mix prepush` of the tip of main (`deployment/FR-295`).
+lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2

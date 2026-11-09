@@ -4,8 +4,9 @@ defmodule Ops.DiffScope do
   and on what; a step that only matches paths declares `paths:` in
   `Ops.Gates` instead.
 
-  `precommit` runs these steps on the diff; `prepush` runs each of them
-  whole, so a trunk push still reads the whole tree.
+  `precommit` runs these steps on the diff and `prepush --since REF` on the
+  paths changed since REF; `prepush` runs each of them whole, so the
+  nightly proof of main still reads the whole tree (`deployment/FR-295`).
 
   | step              | runs when a changed path ...                         | on        |
   |-------------------|------------------------------------------------------|-----------|

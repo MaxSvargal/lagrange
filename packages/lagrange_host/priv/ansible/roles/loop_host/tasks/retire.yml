@@ -35,7 +35,7 @@
           [ -e "$f" ] && loops="$loops ${f##*/}"
         done
         on=""
-        for u in lagrange-green.path lagrange-green.service $engine $loops; do
+        for u in lagrange-green.path lagrange-green.service lagrange-green-full.timer $engine $loops; do
           systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
           on="$on $u"
           echo "retired: $u"

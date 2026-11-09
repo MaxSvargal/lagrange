@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7), and every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7), and every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given, and each account's nightly timer asks lagrange-green.path for a whole proof (deployment/FR-295/S1, S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
   import Bitwise
@@ -1146,6 +1146,83 @@ esac
       File.write!(Path.join(dir, "active"), "")
       {_, 0} = helper(dir, ["develop"])
       assert File.regular?(Path.join(store(dir, 1, "passes"), "old1"))
+    end
+  end
+
+  describe "deployment/FR-295" do
+    setup :ready
+
+    defp full_request(mirror), do: Path.join(mirror, "lagrange-green-full-request")
+
+    defp exec_start(dir, unit) do
+      "ExecStart=" <> command =
+        home(dir)
+        |> Path.join(".config/systemd/user/#{unit}")
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.find(&String.starts_with?(&1, "ExecStart="))
+
+      command
+    end
+
+    @tag scenario: "deployment/FR-295/S1"
+    test "S1 a SINCE runs the prepush since it, and none runs it whole",
+         %{tmp_dir: dir, sha: sha} do
+      since = String.duplicate("a", 40)
+
+      {_, 0} = helper(dir, ["develop", sha, since])
+      {_, 0} = helper(dir, ["develop", sha])
+
+      assert [with, without] = log_lines(dir) |> Enum.filter(&(&1 =~ "mix prepush"))
+      assert with =~ "mix prepush --since #{since} in", with
+      assert without =~ "mix prepush in", without
+    end
+
+    @tag scenario: "deployment/FR-295/S3"
+    test "S3 the converge writes the nightly timer, enables it, watches its request, and settles",
+         %{tmp_dir: dir, mirror: mirror} do
+      units = Path.join(home(dir), ".config/systemd/user")
+      timer = File.read!(Path.join(units, "lagrange-green-full.timer"))
+      path = File.read!(Path.join(units, "lagrange-green.path"))
+
+      assert timer =~ "OnCalendar=*-*-* 03:00:00", timer
+      assert timer =~ "Persistent=true", timer
+      assert timer =~ "WantedBy=timers.target", timer
+      assert path =~ "PathChanged=#{request(mirror)}", path
+      assert path =~ "PathChanged=#{full_request(mirror)}", path
+
+      assert File.read_link!(Path.join(units, "timers.target.wants/lagrange-green-full.timer")) ==
+               "../lagrange-green-full.timer"
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    @tag scenario: "deployment/FR-295/S3"
+    test "S3 the timer service writes the request, and the green service runs once for it",
+         %{tmp_dir: dir, mirror: mirror} do
+      {_, 0} =
+        System.cmd("sh", ["-c", exec_start(dir, "lagrange-green-full.service")],
+          stderr_to_stdout: true
+        )
+
+      assert File.read!(full_request(mirror)) == "whole\n"
+
+      stub = Path.join(dir, "green-stub")
+      calls = Path.join(dir, "green-calls")
+      File.write!(stub, "#!/bin/sh\necho \"$2\" >> #{calls}\nexit 0\n")
+      File.chmod!(stub, 0o755)
+
+      command =
+        String.replace(
+          exec_start(dir, "lagrange-green.service"),
+          Path.join(dir, "bin/lagrange-green"),
+          stub
+        )
+
+      {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true)
+
+      assert File.read!(calls) == "\n"
     end
   end
 end

@@ -66,6 +66,7 @@
   ansible.builtin.set_fact:
     lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
     lagrange_acct_green_request: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/lagrange-green-request"
+    lagrange_acct_green_full_request: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/lagrange-green-full-request"
 
 - name: The mirror records a request after each push of main, and the account proves it (`deployment/FR-258`, `deployment/FR-262`)
   ansible.builtin.template:
@@ -82,28 +83,29 @@
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants]
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants, .config/systemd/user/timers.target.wants]
 
-- name: The account's green path and service units, written from the row (`deployment/FR-262`)
+- name: The account's green path and service units and the nightly whole proof's timer, written from the row (`deployment/FR-262`, `deployment/FR-295`)
   ansible.builtin.template:
-    src: "lagrange-green.{{ item }}.j2"
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/lagrange-green.{{ item }}"
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
-  loop: [path, service]
+  loop: [lagrange-green.path, lagrange-green.service, lagrange-green-full.timer, lagrange-green-full.service]
   register: lagrange_acct_green_units
 
-- name: The path unit is enabled, so a reboot brings it back
+- name: The path unit and the timer are enabled, so a reboot brings them back
   ansible.builtin.file:
-    src: ../lagrange-green.path
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-green.path"
+    src: "../{{ item }}"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item.split('.') | last }}s.target.wants/{{ item }}"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     state: link
+  loop: [lagrange-green.path, lagrange-green-full.timer]
   register: lagrange_acct_green_wants
 
-- name: The user manager reads the units and runs the path unit
+- name: The user manager reads the units and runs the path unit and the timer
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -113,6 +115,6 @@
       - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
       - sh
       - -c
-      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-green.path
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-green.path lagrange-green-full.timer
   when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed
   changed_when: true

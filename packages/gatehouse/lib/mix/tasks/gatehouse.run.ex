@@ -10,17 +10,17 @@ defmodule Mix.Tasks.Gatehouse.Run do
       mix gatehouse.run precommit --base develop   # the diff checks compare against develop
       mix gatehouse.run precommit --json   # one JSON line per step result, as each lands
 
-  `--base REF` is the ref the diff checks compare against, over `base:` in
-  `.gatehouse.exs` (`verification/FR-1005`). Each `--json` line holds the
-  step's `name`, its `status`, its `findings` (`file`, `line`, `message`,
-  read from the step's message) and the step's `fix`. A step that ended `environment` adds its `kind` (`disk`,
-  `read-only` or `docker`), and the run exits 75 (`testing/FR-1059`).
+  `--base REF` is the ref the diff checks compare against, over `base:` in `.gatehouse.exs`
+  (`verification/FR-1005`); `--since REF` scopes a gate but `precommit` by the paths changed since
+  REF (`verification/FR-1180`). Each `--json` line holds the step's `name`, its `status`, its
+  `findings` (`file`, `line`, `message`, read from the step's message) and the step's `fix`. A step
+  that ended `environment` adds its `kind` (`disk`, `read-only` or `docker`), and the run exits 75 (`testing/FR-1059`).
 
   It prints a summary and raises naming each failed or skipped step.
   """
   use Mix.Task
 
-  @switches [all: :boolean, base: :string, json: :boolean]
+  @switches [all: :boolean, base: :string, since: :string, json: :boolean]
   @at ~r/^\s*(?:\[[^\]]+\]\s+)?(?<file>[^\s:]+):(?<line>\d+)(?::\d+)?:?\s*(?<message>.*)$/
   @listed ~r/^\s*(?:\*\s+(?<file>\S+)|(?<path>\/\S+))\s*$/
   @ansi ~r/\e\[[0-9;]*m/
@@ -35,11 +35,11 @@ defmodule Mix.Tasks.Gatehouse.Run do
         Gatehouse.Gates.main(
           String.to_atom(gate),
           Gatehouse.Config.read(),
-          Keyword.take(opts, [:all, :base]) ++ printing
+          Keyword.take(opts, [:all, :base, :since]) ++ printing
         )
 
       _other ->
-        Mix.raise("usage: mix gatehouse.run GATE [--all] [--base REF] [--json]")
+        Mix.raise("usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json]")
     end
   end
 
