@@ -4,8 +4,9 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
-  for a `Gatehouse.Check`.
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules` and `:shellcheck`, plus
+  `{name, check_module}` for a `Gatehouse.Check`. `preset/2` names the steps
+  of a preset (`testing/FR-1132`).
   """
   @moduledoc tier: :public
 
@@ -14,6 +15,55 @@ defmodule Gatehouse.Steps do
   @compile_step "compile"
   @tier_ceiling "openspec/internal-framework-references.ceiling"
   @connection_ceiling "connection.ceiling"
+
+  @product_precommit [
+    :compile,
+    :"deps.unlock",
+    :format,
+    :quarantine,
+    :graph,
+    :tier,
+    :source_rules,
+    :text,
+    :readonly,
+    :registries,
+    :test_integrity,
+    :deprecations,
+    :doc_links,
+    :shellcheck
+  ]
+  @product_prepush [:connection, :sobelow, :"deps.audit", :"test.affected"]
+
+  @doc """
+  The steps the preset `name` gives `gate`. `:product`: precommit's steps,
+  prepush's adding `connection`, `sobelow`, `deps.audit` and `test.affected`,
+  and `openspec_check`'s the checks of each module of `extensions` that
+  exports `checks/0`, such as `gatehouse_openspec`'s (`testing/FR-1132`).
+  """
+  @spec preset(:product, atom(), [module()]) :: [atom() | {String.t(), module()}]
+  def preset(name, gate, extensions \\ [])
+  def preset(:product, :precommit, _extensions), do: @product_precommit
+  def preset(:product, :prepush, _extensions), do: @product_precommit ++ @product_prepush
+  def preset(:product, :openspec_check, extensions), do: extension_checks(extensions)
+  def preset(:product, _gate, _extensions), do: []
+
+  def preset(name, _gate, _extensions),
+    do: raise(ArgumentError, "gates: unknown preset #{inspect(name)}; the presets are [:product]")
+
+  defp extension_checks(extensions) do
+    for extension <- extensions,
+        Code.ensure_loaded?(extension),
+        function_exported?(extension, :checks, 0),
+        check <- extension.checks() do
+      name =
+        check
+        |> Module.split()
+        |> Enum.drop(2)
+        |> Enum.map_join(".", &Macro.underscore/1)
+
+      {name, check}
+    end
+  end
 
   @doc "The default steps of `gate`."
   def defaults(:prepush), do: defaults(:precommit) ++ [:"test.affected"]
@@ -304,6 +354,18 @@ defmodule Gatehouse.Steps do
       step({:dead_paths, Gatehouse.DeadPaths})
       | after: [],
         fix: {:edit, "the entry in the gate's configuration"}
+    }
+  end
+
+  def step(:shellcheck) do
+    %Step{
+      name: "shellcheck",
+      checks: "shell scripts pass shellcheck at warning severity (`testing/FR-1133`)",
+      command: "shellcheck -S warning -x -f gcc, on the changed scripts or every tracked one",
+      scope: "shellcheck",
+      run: fn argv -> Gatehouse.Shellcheck.run(Gatehouse.Config.root(), argv) end,
+      after: [],
+      fix: {:edit, "each file:line shellcheck printed above"}
     }
   end
 

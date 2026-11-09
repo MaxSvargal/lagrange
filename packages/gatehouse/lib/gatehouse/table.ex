@@ -123,11 +123,26 @@ defmodule Gatehouse.Table do
   defp blank_fix?({_, text}), do: String.trim(text) == ""
   defp blank_fix?(_), do: true
 
-  @doc "The gate table of the configured gates."
+  @doc "The gate table of the configured gates, then each step a `skip:` drops with its reason."
   @spec text(keyword()) :: String.t()
   def text(config \\ Config.read()) do
-    sections = config |> Gates.module() |> sections()
-    table(lists(sections, config), sections)
+    sections = config |> Gates.module() |> sections() |> with_openspec(config)
+    table(lists(sections, config), sections) <> skipped(Gates.skips(config[:gates]))
+  end
+
+  defp with_openspec(sections, config) do
+    if Gates.module(config) == nil and Gates.steps(:openspec_check, config) != [],
+      do: sections ++ [{:openspec_check, :checks, "`mix gatehouse.run openspec_check`"}],
+      else: sections
+  end
+
+  defp skipped(skips) when map_size(skips) == 0, do: ""
+
+  defp skipped(skips) do
+    "\nSkipped by `skip:`:\n\n| Step | Reason |\n|---|---|\n" <>
+      Enum.map_join(Enum.sort(skips), "\n", fn {name, reason} ->
+        "| `#{name}` | #{cell(reason)} |"
+      end) <> "\n"
   end
 
   # Where `mix gatehouse.table` writes the table: the build directory.

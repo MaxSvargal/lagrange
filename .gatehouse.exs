@@ -54,7 +54,7 @@
       "packages/*/priv/repo/splits.exs",
       "ops/test/test_helper.exs",
       "ops/lib/lanes.ex",
-      "ops/lib/tier_lanes.ex",
+      "packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex",
       "ops/tiers.exs"
     ],
     app_depth: 2,

@@ -56,15 +56,24 @@ defmodule Gatehouse.Planner do
   @doc "Reads a changed path from the repository root: `{:ok, text}`, or `{:error, _}` once it is gone."
   @spec reader() :: (String.t() -> {:ok, String.t()} | {:error, File.posix()})
   def reader do
-    root = Gatehouse.ChangedFiles.root()
+    root = Gatehouse.Config.override(:root) || Gatehouse.ChangedFiles.root()
     &File.read(Path.join(root, &1))
   end
 
-  @doc "The configured planner as a function, `Gatehouse.Planner.Whole` when none is set."
+  @doc """
+  The configured planner as a function: `planner:`, else
+  `Gatehouse.Planner.Diff` under a `gates: [preset:]`, else
+  `Gatehouse.Planner.Whole`.
+  """
   def function(config) do
-    module = Keyword.get(config, :planner, Gatehouse.Planner.Whole)
+    module = Keyword.get_lazy(config, :planner, fn -> default(config[:gates]) end)
     &module.plan/2
   end
+
+  defp default(gates) when is_list(gates),
+    do: if(gates[:preset], do: Gatehouse.Planner.Diff, else: Gatehouse.Planner.Whole)
+
+  defp default(_gates), do: Gatehouse.Planner.Whole
 end
 
 defmodule Gatehouse.Planner.Whole do

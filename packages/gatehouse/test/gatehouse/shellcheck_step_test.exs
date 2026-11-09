@@ -1,0 +1,84 @@
+defmodule Gatehouse.ShellcheckStepTest do
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.{Config, GitFixture, Result}
+
+  @moduletag :tmp_dir
+
+  @fake """
+  #!/bin/sh
+  printf '%s\\n' "$@" > "$(dirname "$0")/argv"
+  status=0
+  for arg in "$@"; do
+    case "$arg" in
+      *.sh) grep -n ' $@' "$arg" | while IFS=: read -r line _; do
+              echo "$arg:$line:4: error: Double quote array expansions to avoid re-splitting elements. [SC2068]"
+            done
+            grep -q ' $@' "$arg" && status=1 ;;
+    esac
+  done
+  exit $status
+  """
+
+  defp fake_shellcheck(dir) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    path = Path.join(bin, "shellcheck")
+    File.write!(path, @fake)
+    File.chmod!(path, 0o755)
+    path
+  end
+
+  defp shellcheck(config),
+    do: Enum.find(Gatehouse.Gates.steps(:precommit, config), &(&1.name == "shellcheck"))
+
+  @tag scenario: "testing/FR-1133/S1"
+  test "a warning in a changed script fails the step naming its file and line, and an unchanged script is not read",
+       %{tmp_dir: dir} do
+    repo = Path.join(dir, "repo")
+    File.mkdir_p!(repo)
+
+    GitFixture.repo!(repo, %{
+      ".gatehouse.exs" => "[gates: [preset: :product]]\n",
+      "scripts/run.sh" => "#!/bin/sh\necho \"$1\"\n",
+      "scripts/old.sh" => "#!/bin/sh\ncp $@ /tmp\n"
+    })
+
+    GitFixture.put!(repo, "scripts/run.sh", "#!/bin/sh\necho \"$1\"\ncp $@ /tmp\n")
+    fake = fake_shellcheck(dir)
+    config = Config.read(repo)
+
+    [result] =
+      Config.with_override(:root, repo, fn ->
+        Config.with_override(:shellcheck, fake, fn ->
+          Gatehouse.Gates.run([shellcheck(config)],
+            changed: ["scripts/run.sh", "lib/notes.ex"],
+            planner: Gatehouse.Planner.function(config)
+          )
+        end)
+      end)
+
+    assert %Result{status: :failed, message: message} = result
+    assert message =~ "scripts/run.sh:3:"
+    argv = File.read!(Path.join(dir, "bin/argv"))
+    assert argv =~ "-S\nwarning"
+    assert argv =~ "scripts/run.sh"
+    refute argv =~ "scripts/old.sh"
+  end
+
+  test "with no shellcheck and no Docker the step fails naming how to install it", %{
+    tmp_dir: dir
+  } do
+    File.write!(Path.join(dir, "a.sh"), "#!/bin/sh\n")
+
+    result =
+      Config.with_override(:shellcheck, Path.join(dir, "no-shellcheck"), fn ->
+        Config.with_override(:docker, Path.join(dir, "no-docker"), fn ->
+          Gatehouse.Shellcheck.run(dir, ["a.sh"])
+        end)
+      end)
+
+    assert {:error, message} = result
+    assert message =~ "install"
+  end
+end
