@@ -144,4 +144,28 @@ defmodule LagrangeGen.PlanTest do
 
     refute Plan.subscriptions?(Plan.new(%{}))
   end
+
+  @tag scenario: "platform/FR-240/S4"
+  test "platform/FR-240/S4 a page marked for members brings accounts" do
+    plan =
+      Plan.new(%{
+        "entities" => [%{"name" => "Note"}],
+        "pages" => [
+          %{"path" => "/", "access" => "members"},
+          %{"path" => "/about", "access" => "public"},
+          %{"path" => "/help"}
+        ]
+      })
+
+    assert Plan.members_pages(plan) == ["/"]
+    assert Plan.accounts?(plan)
+    assert Plan.with_items(plan).items == ["accounts"]
+
+    open = %{plan | pages: Enum.map(plan.pages, &Map.delete(&1, "access"))}
+    assert Plan.members_pages(open) == []
+    refute Plan.accounts?(open)
+
+    decoded = plan |> Plan.encode() |> Plan.decode!()
+    assert Plan.members_pages(decoded) == ["/"]
+  end
 end

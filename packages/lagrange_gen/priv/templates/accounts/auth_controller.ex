@@ -78,7 +78,7 @@ defmodule MyAppWeb.AuthController do
     |> put_session(:live_socket_id, live_socket_id(user))
     |> delete_session(:invitation)
     |> put_session(:organization_id, organization)
-    |> redirect(to: "/")
+    |> MyAppWeb.Members.back()
   end
 
   defp strategy, do: Info.strategy!(User, :password)
