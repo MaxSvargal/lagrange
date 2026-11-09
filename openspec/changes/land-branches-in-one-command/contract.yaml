@@ -1,0 +1,20 @@
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-249/S1
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-249/S2
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-249/S3
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-249/S4
+    test: test/land_test.exs
+    app: lagrange_ops
