@@ -1,6 +1,7 @@
 catalog:
   summary: "A contact form whose messages the owner reads at /owner/messages."
   tags: [contact, messages, leads]
+  pages: ["/contact"]
   requires: [owner_area]
 next_steps:
   - id: contact_messages
