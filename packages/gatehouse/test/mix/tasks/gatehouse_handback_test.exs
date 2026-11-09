@@ -136,7 +136,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              Handback.run(ctx.lane, command: ["test", "-f", "_build/dev/lib/x/include/x.hrl"])
   end
 
-  test "testing/FR-1173/S1 a link that leaves the lane through a linked deps/ resolves", ctx do
+  test "testing/FR-1175/S1 a link that leaves the lane through a linked deps/ resolves", ctx do
     shared = Path.join(ctx.dir, "shared/deps")
     File.mkdir_p!(Path.join(shared, "x/include"))
     File.write!(Path.join(shared, "x/include/x.hrl"), "-define(X, 1).\n")
@@ -165,7 +165,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
   end
 
-  test "testing/FR-1173/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
+  test "testing/FR-1175/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
     File.mkdir_p!(Path.join(ctx.lane, "deps/x"))
     File.write!(Path.join(ctx.lane, "deps/x/mix.exs"), "")
 

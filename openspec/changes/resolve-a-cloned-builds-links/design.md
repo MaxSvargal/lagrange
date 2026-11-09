@@ -62,11 +62,11 @@ before the copy goes, since no earlier run can hold the new name.
 
 ## Enforcement
 
-`testing/FR-1173/S1` in
+`testing/FR-1175/S1` in
 `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` and
-`testing/FR-1173/S2` in `background_gate_test.exs` under
+`testing/FR-1175/S2` in `background_gate_test.exs` under
 `packages/gatehouse_openspec/test/claude_plugin/`,
-`testing/FR-1173/S3` in the hand-back's test file, and
+`testing/FR-1175/S3` in the hand-back's test file, and
 `testing/FR-934/S3` in `ops/test/seed_builds_test.exs`, run by
 `package_tests` and the `ops` suite.
 

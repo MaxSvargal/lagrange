@@ -79,7 +79,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1173`; `testing/FR-934` adds a
+- `testing`: adds `testing/FR-1175`; `testing/FR-934` adds a
   scenario for two seedings at once.
 
 ## Impact

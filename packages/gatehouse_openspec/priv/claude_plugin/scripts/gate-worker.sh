@@ -48,7 +48,7 @@ checkout() {
 }
 
 # Mix links a dependency's priv/, include/ or src/ from _build by a relative
-# path (testing/FR-1173). Each link that dangles in the shadow is pointed at
+# path (testing/FR-1175). Each link that dangles in the shadow is pointed at
 # the absolute directory its twin in the checkout resolves to.
 relink() {
   local link twin

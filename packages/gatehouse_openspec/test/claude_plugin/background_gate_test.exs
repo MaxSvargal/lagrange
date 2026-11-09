@@ -289,7 +289,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
   end
 
-  test "testing/FR-1173/S2 the shadow's build links resolve as in the checkout", ctx do
+  test "testing/FR-1175/S2 the shadow's build links resolve as in the checkout", ctx do
     shared = Path.join(ctx.tmp_dir, "shared/deps")
     File.mkdir_p!(Path.join(shared, "x/include"))
     project = Path.join(ctx.tmp_dir, "nest/project")

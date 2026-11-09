@@ -210,7 +210,7 @@ defmodule Gatehouse.Handback do
   end
 
   # Mix links a dependency's `priv/`, `include/` or `src/` from
-  # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1173`). Each
+  # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each
   # link that dangles in the clone is pointed at the absolute path its twin
   # in the lane's build resolves to; a link that resolves in the merged
   # tree is kept.
