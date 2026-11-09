@@ -28,10 +28,21 @@ defmodule Lagrange.Loop.RolePrompt do
   @escalation "A question the files cannot answer goes into the closing note, never to a person directly."
 
   @tools %{
-    coder: "every tool the product's project settings allow",
-    planner: "every tool the product's project settings allow",
-    reviewer: "Read, Grep, Glob"
+    coder: "Read,Edit,Write,Bash,Grep,Glob,Skill,Monitor,TaskStop",
+    planner: nil,
+    reviewer: "Read,Grep,Glob"
   }
+
+  @doc "The agent CLI's `--tools` list of a role, or nil when the role takes every tool."
+  @spec tools(atom()) :: String.t() | nil
+  def tools(role), do: Map.fetch!(@tools, role)
+
+  defp tools_line(role) do
+    case tools(role) do
+      nil -> "every tool the product's project settings allow"
+      list -> String.replace(list, ",", ", ")
+    end
+  end
 
   @protocol "Follow `lagrange-lane-protocol`."
 
@@ -63,7 +74,7 @@ defmodule Lagrange.Loop.RolePrompt do
       Enum.map(Map.fetch!(@stop, p.role), &{:stop, "Stop: " <> stop(&1, p)}) ++
       [
         {:escalation, "Escalation: " <> @escalation},
-        {:tools, "Tools: " <> Map.fetch!(@tools, p.role)},
+        {:tools, "Tools: " <> tools_line(p.role)},
         {:protocol, @protocol}
       ]
   end

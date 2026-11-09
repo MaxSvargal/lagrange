@@ -8,9 +8,9 @@ defmodule Lagrange.Loop.Reviewer do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Accounts, Config, Prompt}
+  alias Lagrange.Loop.{Accounts, Config, Prompt, RolePrompt}
 
-  @tools "Read,Grep,Glob"
+  @tools RolePrompt.tools(:reviewer)
 
   @system """
   You are the reviewer of an unattended coding loop. You read; you never edit, run or commit. \

@@ -37,6 +37,7 @@ defmodule Lagrange.Loop.Runner do
     Progress,
     Prompt,
     Reviewer,
+    RolePrompt,
     Skills,
     Tasks,
     Worktree
@@ -824,6 +825,7 @@ defmodule Lagrange.Loop.Runner do
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
+      tools: RolePrompt.tools(:coder),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
       on_call: on_call
     }
