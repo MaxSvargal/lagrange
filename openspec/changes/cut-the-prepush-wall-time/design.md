@@ -36,6 +36,19 @@ the slower module rather than the sum. Each test already has its own
 global state. The edit is outside this change's tasks (proposal.md,
 Non-Goals), and an agent may not make it (`test_integrity`).
 
+MEASURED 2026-11-09, same Mac, load 4.1 to 4.3, `mix test
+test/loop_host_mirrors_test.exs test/loop_host_accounts_test.exs`,
+7 tests over `-c local` plays, runs alternated:
+
+| `ANSIBLE_PIPELINING` | Wall, two runs |
+|---|---|
+| unset | 11.56 s, 11.70 s |
+| `True` | 10.17 s, 10.87 s |
+
+About 9 % off over a local connection. ControlPersist has no effect
+there; a Molecule scenario, which goes over SSH, needs Docker and was
+not measured.
+
 Fixed waits found in the harness: `LagrangeHost.Molecule` waits for ssh with `Process.sleep(1000)` up to 30 times; the cohost `nodes.yml` retries 10 times at a 2 s delay; `backups-scenario.sh` sleeps 2 s twice around the recovery target and polls Garage at 0.5 s.
 
 Selection today: the `ops` entry of `ops/tiers.exs` keys the backups drill over `roles/**`; `Ops.TierLanes.scenarios/1` returns `nil` for `host_loop_molecule_test.exs`, whose helper takes the scenario as a variable, so the file is keyed over the whole `fallback` and both of its scenarios rerun together.
