@@ -28,6 +28,8 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
   @impl Mix.Task
   def run(args) do
+    Gatehouse.Ceiling.start()
+
     case OptionParser.parse(args, strict: @switches) do
       {opts, [gate], []} ->
         printing = if opts[:json], do: [on_result: &print/1], else: []
