@@ -36,6 +36,7 @@ defmodule Lagrange.Loop.Runner do
     Preflight,
     Progress,
     Prompt,
+    Rehearsal,
     Reviewer,
     RolePrompt,
     Skills,
@@ -331,9 +332,7 @@ defmodule Lagrange.Loop.Runner do
       if mine != [] and Enum.all?(mine, &(&1 == :converged)) do
         st = switch(st, change) |> elem(0)
 
-        check =
-          st.check.(st.worktree, st.config[:finish_gate], st.base, env: env(st, change, nil))
-
+        check = graded(st, st.worktree, change)
         record(st, nil, change, "finish_gate", check_data(check))
         shape = shape(st, change)
 
@@ -431,9 +430,7 @@ defmodule Lagrange.Loop.Runner do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 
-    grade = fn wt ->
-      st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
-    end
+    grade = fn wt -> graded(st, wt, change) end
 
     case Land.land(st.root, st.worktree, branch, base, subject: change, grade: grade) do
       {:ok, m} ->
@@ -465,6 +462,42 @@ defmodule Lagrange.Loop.Runner do
             Enum.join(detail.files, ", "),
           "checkout:#{change}"
         )
+    end
+  end
+
+  defp graded(st, wt, change, rehearse? \\ true) do
+    check = st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
+
+    cond do
+      mine == [] -> check
+      rest != [] -> %{check | findings: rest}
+      rehearse? -> rehearse(st, wt, change, check)
+      true -> check
+    end
+  end
+
+  defp rehearse(st, wt, change, check) do
+    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
+
+    case Rehearsal.run(wt, change, opts) do
+      {:ok, :converged, _path} ->
+        {:ok, sha} = Worktree.commit(wt, "#{change}: rehearsal")
+        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => sha})
+        graded(st, wt, change, false)
+
+      {:error, text} ->
+        record(st, nil, change, "rehearsed", %{"outcome" => text})
+
+        finding = %{
+          step: "rehearsal",
+          file: nil,
+          line: nil,
+          message: "the rehearsal of #{change} did not converge: " <> text,
+          fix: nil
+        }
+
+        %{check | findings: [finding]}
     end
   end
 
