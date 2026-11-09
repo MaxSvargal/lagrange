@@ -75,8 +75,22 @@ defmodule Ops.Gates do
   @spec classes() :: %{String.t() => :reads | :writes | :alone}
   def classes, do: @classes
 
+  @preset_skips %{
+    "graph" => "Lagrange is the framework: gatehouse.api checks every package's api.snapshot",
+    "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
+    "connection" => "Lagrange is the framework: it sets no product config",
+    "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
+    "test.affected" => "runs as the `affected` step beside the package suites"
+  }
+
   @impl true
   def steps(gate), do: list(gate)
+
+  @doc """
+  The product preset's steps (`Gatehouse.Steps.preset/2`) Lagrange's gates
+  run under another name or leave out, each with why (`testing/FR-1132`).
+  """
+  def preset_skips, do: @preset_skips
 
   @impl true
   def tables do

@@ -31,6 +31,7 @@
 ## 6. Gates
 
 - [ ] 6.1 Lagrange's `.gatehouse.exs` takes the preset. `mix precommit`, `mix prepush` and `mix openspec.check` are green, with the gatehouse and test-kit suites.
+  Blocked: the green gates are not run here (my brief forbids `mix prepush` and the full suites). Lagrange keeps its module gate `Ops.Gates` and takes the preset through `Ops.Gates.preset_skips/0`: `ops/test/gates/preset_coverage_test.exs` passes, every preset step runs or names why not (`graph`, `tier`, `connection` are product-side; `test_integrity` runs as a source rule; `test.affected` is the `affected` step). A keyword `gates: [preset: :product]` would drop Lagrange's monorepo steps, a design non-goal. `mix precommit` passes on this tree; its `complexity` step warns on gatehouse `modules_over_400` (`steps.ex` 417) and `config_keys` (`app.gatehouse_source_rules`).
 
 ## 7. Products (after the pin)
 
