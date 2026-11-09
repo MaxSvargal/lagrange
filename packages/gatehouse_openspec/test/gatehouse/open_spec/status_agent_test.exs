@@ -66,3 +66,61 @@ defmodule Gatehouse.OpenSpec.StatusAgentTest do
     )
   end
 end
+
+defmodule Gatehouse.OpenSpec.StatusAgentBornTest do
+  # protects: an agent's diff never adds a change born past draft (verification/FR-1009)
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.{Status, Tree}
+
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: root} do
+    config(root, [])
+    change(root, "old")
+    git_init(root)
+    commit(root, "base")
+    git(root, ~w(checkout -q -b lane))
+    :ok
+  end
+
+  defp born(root, status) do
+    put(root, "openspec/changes/new/.openspec.yaml", "status: #{status}\n")
+    commit(root, "a lane adds a change")
+  end
+
+  defp findings(root, actor), do: Status.approval_findings(Tree.load(root), actor, "main")
+
+  for status <- ~w(in-progress approved) do
+    test "an agent adding a change born #{status} is refused; a person or the runner passes",
+         %{tmp_dir: root} do
+      born(root, unquote(status))
+
+      assert [finding] = findings(root, :agent)
+      assert finding.file == "openspec/changes/new/.openspec.yaml"
+      assert finding.message =~ "new: an agent's diff adds a change born `#{unquote(status)}`"
+      assert finding.message =~ "mix gatehouse.openspec.approve"
+
+      assert findings(root, :person) == []
+      assert findings(root, :runner) == []
+    end
+  end
+
+  test "an agent adding a change born draft passes", %{tmp_dir: root} do
+    born(root, "draft")
+    assert findings(root, :agent) == []
+  end
+
+  test "an uncommitted born change is the agent's diff too", %{tmp_dir: root} do
+    put(root, "openspec/changes/new/.openspec.yaml", "status: in-progress\n")
+    assert [_] = findings(root, :agent)
+  end
+
+  test "an agent moving an existing draft to in-progress passes", %{tmp_dir: root} do
+    put(root, "openspec/changes/old/.openspec.yaml", "status: in-progress\n")
+    commit(root, "a lane starts work")
+    assert findings(root, :agent) == []
+  end
+end
