@@ -21,7 +21,9 @@
 
 ## 4. Rehearsal
 
-- [ ] 4.1 Write `coding-loop/FR-246/S1` and `S2` first in `ops/test/gates/loop_rehearsal_test.exs` on a scratch repository; both red on `main`. Then add the `loop.rehearsal` step to `Ops.Gates` by design D6. Verify S1, S2 and `mix gates.check` pass. Oracle: comparing the base's tree hash instead of the committed one passes the first case of S2; matching only `runner.ex` passes a diff under `agent/`.
+- [x] 4.1 Write `coding-loop/FR-246/S1` and `S2` first in `ops/test/gates/loop_rehearsal_test.exs` on a scratch repository; both red on `main`. Then add the `loop.rehearsal` step to `Ops.Gates` by design D6. Verify S1, S2 and `mix gates.check` pass. Oracle: comparing the base's tree hash instead of the committed one passes the first case of S2; matching only `runner.ex` passes a diff under `agent/`.
+  Fault-injection: ops/lib/loop_rehearsal.ex -- `"#{tree}:#{@lib}"` became `"main:#{@lib}"` in `tree/1` (the base tree); `rest in @accounting or String.starts_with?(rest, "agent/")` became `rest == "runner.ex"` in `accounting?/1`
+  Caught-by: ops/test/gates/loop_rehearsal_test.exs -- "a rehearsal of another tree fails, one of this tree passes, other diffs need none"; "a diff under agent/ needs a rehearsal too"
 - [x] 4.2 Write `coding-loop/FR-246/S3` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_test.exs`, tagged `integration_cli`; red on `main`. Then add `rehearse` to `Mix.Tasks.Lagrange.Loop` by design D6. Run `mix lagrange.loop rehearse tell-a-stopped-task-from-an-overflow` attended with the cheapest model, and commit its `rehearsal.txt` with the task. Verify S3 passes under `mix test --include integration_cli`, and quote the file's status lines in the hand-back. Oracle: a rehearsal that runs the scripted agent writes no CLI version and fails S3.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex -- `{out, 0} -> {:ok, out |> String.split() |> hd()}` became `{_out, 0} -> {:ok, "scripted"}` in `version/1`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/rehearse_test.exs -- "a rehearsal runs one real turn and records its status lines"
