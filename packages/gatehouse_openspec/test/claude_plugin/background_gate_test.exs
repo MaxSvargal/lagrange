@@ -33,6 +33,12 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
         fi ;;
       "gatehouse.run precommit --json"|precommit)
         sleep "${STUB_SLEEP:-0}"
+        for link in _build/*/lib/*/*; do
+          if [ -L "$link" ] && [ ! -e "$link" ]; then
+            printf '{"name":"compile","status":"failed","findings":[{"file":"%s","line":null,"message":"dangles"}],"fix":""}\\n' "$link"
+            exit 1
+          fi
+        done
         if [ -f lib/bad.ex ]; then
           echo '{"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":null,"message":"not formatted"}],"fix":"run mix format"}'
           exit 1
@@ -45,6 +51,12 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     File.chmod!(Path.join(bin, "mix"), 0o755)
 
     project = Path.join(dir, "project")
+    project!(project)
+
+    {:ok, bin: bin, log: log, project: project}
+  end
+
+  defp project!(project) do
     File.mkdir_p!(Path.join(project, "lib"))
     File.mkdir_p!(Path.join(project, "locked"))
     File.write!(Path.join(project, ".gatehouse.exs"), ~s([readonly: ["locked/**"]]\n))
@@ -55,8 +67,6 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     git!(project, ["config", "user.email", "t@t"])
     git!(project, ["add", "-A"])
     git!(project, ["commit", "-qm", "base"])
-
-    {:ok, bin: bin, log: log, project: project}
   end
 
   defp git!(dir, args) do
@@ -276,6 +286,36 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
                env: env(ctx, [])
              )
 
+    assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
+  end
+
+  test "testing/FR-1173/S2 the shadow's build links resolve as in the checkout", ctx do
+    shared = Path.join(ctx.tmp_dir, "shared/deps")
+    File.mkdir_p!(Path.join(shared, "x/include"))
+    project = Path.join(ctx.tmp_dir, "nest/project")
+    project!(project)
+    ctx = %{ctx | project: project}
+    File.write!(Path.join(project, ".gitignore"), "_build/\ndeps\n")
+    File.ln_s!(shared, Path.join(project, "deps"))
+    lib = Path.join(project, "_build/test/lib")
+    File.mkdir_p!(Path.join(lib, "x"))
+    File.mkdir_p!(Path.join(lib, "y"))
+
+    # Mix's two forms: through the real path of a linked `deps/`, and into
+    # the checkout's own `deps/`.
+    File.ln_s!("../../../../../../shared/deps/x/include", Path.join(lib, "x/include"))
+    File.ln_s!("../../../../deps/x/include", Path.join(lib, "y/include"))
+
+    assert {:ok, _} = agent_commit(ctx, "lib/b.ex", "b")
+    assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
+
+    # A shadow kept from an earlier commit is repaired too.
+    shadow = Path.wildcard(Path.join(ctx.tmp_dir, "gatehouse-shadow-*/_build/test/lib/x"))
+    for dir <- shadow, do: File.rm!(Path.join(dir, "include"))
+    for dir <- shadow, do: File.ln_s!("../../../../gone", Path.join(dir, "include"))
+    assert [_] = shadow
+
+    assert {:ok, _} = agent_commit(ctx, "lib/c.ex", "c")
     assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
   end
 end

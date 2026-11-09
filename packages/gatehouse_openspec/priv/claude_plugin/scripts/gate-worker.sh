@@ -33,7 +33,7 @@ trap 'rm -rf "$lock"' EXIT
 
 checkout() {
   if [ -d "$shadow/.git" ] || [ -f "$shadow/.git" ]; then
-    git -C "$shadow" checkout -q --detach -f "$1" && git -C "$shadow" clean -fdq
+    git -C "$shadow" checkout -q --detach -f "$1" && git -C "$shadow" clean -fdq || return 1
   else
     rm -rf "$shadow"
     git -C "$dir" worktree prune
@@ -44,6 +44,19 @@ checkout() {
         cp -R "$dir/_build" "$shadow/_build"
     fi
   fi
+  relink
+}
+
+# Mix links a dependency's priv/, include/ or src/ from _build by a relative
+# path (testing/FR-1173). Each link that dangles in the shadow is pointed at
+# the absolute directory its twin in the checkout resolves to.
+relink() {
+  local link twin
+  for link in "$shadow"/_build/*/lib/*/*; do
+    [ -L "$link" ] && [ ! -e "$link" ] || continue
+    twin=$(cd -P "$dir/${link#"$shadow"/}" 2>/dev/null && pwd) || continue
+    rm -f "$link" && ln -s "$twin" "$link"
+  done
 }
 
 judge() {

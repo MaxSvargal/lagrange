@@ -388,6 +388,8 @@
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
     "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
+    "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
+      "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1173`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/slot_rpc_test.exs" =>
