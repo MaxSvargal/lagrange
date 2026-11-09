@@ -23,6 +23,11 @@ defmodule Ops.LandTest do
     if [ "$1" = openspec.check ] && [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main refs/heads/side
     fi
+    if [ "$1" = openspec.check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
+      g="git --git-dir=#{dir}/origin.git"
+      new=$($g commit-tree -p refs/heads/main -m again 'refs/heads/main^{tree}')
+      $g update-ref refs/heads/main "$new"
+    fi
     exit 0
     """)
 
@@ -92,8 +97,8 @@ defmodule Ops.LandTest do
   end
 
   @tag scenario: "coding-loop/FR-249/S3"
-  test "origin/main moving during the gates stops the landing before a push", ctx do
-    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "1"} | &1])
+  test "origin/main moving in every round stops the landing before a push", ctx do
+    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_KEEP_MOVING", "1"} | &1])
 
     assert {{:error, message}, _} = land(%{ctx | opts: moved}, ["lane/one", "lane/two"])
     assert message =~ "origin/main moved"
@@ -115,6 +120,62 @@ defmodule Ops.LandTest do
     assert message =~ "merging lane/clash failed"
     assert message =~ "commit --no-edit"
     refute File.exists?(ctx.log) and File.read!(ctx.log) =~ "land-clash orchestrator precommit"
+  end
+
+  @tag scenario: "coding-loop/FR-251/S1"
+  test "a main that moved before the run is in the tree before the gates", ctx do
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one", "lane/two"])
+    git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
+
+    assert {{:ok, push}, _} = land(ctx, ["lane/one", "lane/two"])
+
+    assert push =~ "push origin HEAD:main"
+    assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
+
+    assert gates(ctx) == ["precommit", "precommit", "openspec.check"]
+  end
+
+  @tag scenario: "coding-loop/FR-251/S2"
+  test "a main that moved during the gates is merged and the gates rerun", ctx do
+    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "1"} | &1])
+
+    assert {{:ok, push}, _} = land(%{ctx | opts: moved}, ["lane/one", "lane/two"])
+
+    assert push =~ "push origin HEAD:main"
+    assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
+
+    assert gates(ctx) == List.duplicate(["precommit", "openspec.check"], 2) |> List.flatten()
+  end
+
+  @tag scenario: "coding-loop/FR-251/S4"
+  test "a conflicting main is aborted with its paths before any gate", ctx do
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
+
+    put(ctx.main, "one.txt", "other")
+    commit(ctx.main, "other")
+    git(ctx.main, ["push", "-q", "origin", "main"])
+    before = gates(ctx)
+
+    assert {{:error, message}, _} = land(ctx, ["lane/one"])
+    assert message =~ "origin/main"
+    assert message =~ "one.txt"
+    assert message =~ "merge --no-edit origin/main"
+
+    refute File.exists?(
+             Path.join(git(ctx.wt, ["rev-parse", "--git-dir"]) |> String.trim(), "MERGE_HEAD")
+           )
+
+    assert gates(ctx) == before
+  end
+
+  defp gates(ctx) do
+    ctx.log
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
+    |> Enum.filter(&(&1 in ["precommit", "openspec.check"]))
   end
 
   defp land(ctx, branches, opts \\ []) do

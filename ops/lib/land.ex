@@ -3,8 +3,9 @@ defmodule Ops.Land do
   The orchestrator's landing of branches up to the push
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
-  `mix precommit`, `mix openspec.check`, then `origin/main` fetched and
-  checked to be an ancestor of the tree. It returns the push command and
+  `origin/main` merged in, `mix precommit`, `mix openspec.check`, then
+  `origin/main` fetched again: when it moved, it is merged and the gates
+  rerun once (`coding-loop/FR-251`). It returns the push command and
   never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
@@ -12,6 +13,7 @@ defmodule Ops.Land do
   alias Gatehouse.OpenSpec.LaneNew
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
+  @rounds 2
   @keepalive ~s(GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200")
 
   @doc """
@@ -31,11 +33,39 @@ defmodule Ops.Land do
          :ok <- known(root, branches),
          :ok <- tree(root, name, dir, env),
          :ok <- merge(dir, branches, env),
+         :ok <- gated(mix, dir, env, @rounds) do
+      {:ok, "#{@keepalive} git -C #{dir} push origin HEAD:main"}
+    end
+  end
+
+  defp gated(mix, dir, env, rounds) do
+    with :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
+         :ok <- main(dir, env),
          :ok <- gate(mix, dir, "precommit", env),
          :ok <- gate(mix, dir, "openspec.check", env),
-         :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
-         :ok <- ancestor(dir, env) do
-      {:ok, "#{@keepalive} git -C #{dir} push origin HEAD:main"}
+         :ok <- git(dir, ["fetch", "origin"], env, "fetch origin") do
+      case ancestor(dir, env) do
+        :moved when rounds > 1 -> gated(mix, dir, env, rounds - 1)
+        :moved -> {:error, moved(dir)}
+        other -> other
+      end
+    end
+  end
+
+  defp main(dir, env) do
+    case cmd(dir, ["merge", "--no-edit", "origin/main"], env) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        {paths, _} = cmd(dir, ["diff", "--name-only", "--diff-filter=U"], env)
+        cmd(dir, ["merge", "--abort"], env)
+
+        {:error,
+         "merging origin/main failed in #{dir}; aborted. Conflicts:\n" <>
+           "#{String.trim(paths)}\n#{String.trim(out)}\n" <>
+           "fix: `git -C #{dir} merge --no-edit origin/main`, resolve, " <>
+           "`git -C #{dir} commit --no-edit`, then run this command again"}
     end
   end
 
@@ -111,13 +141,16 @@ defmodule Ops.Land do
         :ok
 
       {_, 1} ->
-        {:error,
-         "origin/main moved past this tree's base.\n" <>
-           "fix: `git -C #{dir} merge --no-edit origin/main`, then run this command again"}
+        :moved
 
       {out, _} ->
         {:error, "could not compare origin/main with #{dir}:\n" <> String.trim(out)}
     end
+  end
+
+  defp moved(dir) do
+    "origin/main moved past this tree's base.\n" <>
+      "fix: `git -C #{dir} merge --no-edit origin/main`, then run this command again"
   end
 
   defp git(dir, args, env, step) do
