@@ -33,6 +33,9 @@ defmodule Lagrange.Loop.Progress do
 
   def line("overflow", d), do: "  task #{d["task"]} overflowed: #{d["outcome"]}"
 
+  def line("stopped", d),
+    do: "  task #{d["task"]} stopped short at #{d["peak"]} of a soft share of #{d["soft"]}"
+
   def line("verdict", %{"verdict" => "waiting"} = d),
     do: "  task #{d["task"]} parked, ask: #{cut(d["ask"], @ask)}"
 

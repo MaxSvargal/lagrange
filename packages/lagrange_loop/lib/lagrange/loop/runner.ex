@@ -930,7 +930,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
-    overflow = overflow(turn, figures, note)
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
     cond do
@@ -967,6 +968,9 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
+      overflow == nil and note != nil and partial?(note) ->
+        stopped(st, run, task, figures, note, soft)
+
       overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, overflow, note, check)
 
@@ -999,10 +1003,10 @@ defmodule Lagrange.Loop.Runner do
 
   defp partial?(note), do: note["partial"] == true
 
-  defp overflow(turn, figures, note) do
+  defp overflow(turn, figures, note, soft) do
     cond do
       turn.halted -> "hard"
-      note && partial?(note) -> "soft"
+      note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
       true -> nil
     end
@@ -1265,6 +1269,33 @@ defmodule Lagrange.Loop.Runner do
         )
     end
   end
+
+  defp stopped(st, run, task, figures, note, soft) do
+    {:ok, ref} = keep(st, run, task)
+
+    record(st, run, task.change, "stopped", %{
+      "task" => task.id,
+      "peak" => figures.peak,
+      "soft" => soft,
+      "ref" => ref,
+      "note" => note
+    })
+
+    reason =
+      ["blocked", "not_done", "next"]
+      |> Enum.find_value(fn key -> first_line(note[key]) end)
+
+    park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+  end
+
+  defp first_line(text) when is_binary(text) do
+    case text |> String.split("\n", parts: 2) |> hd() |> String.trim() do
+      "" -> nil
+      line -> String.slice(line, 0, 200)
+    end
+  end
+
+  defp first_line(_text), do: nil
 
   defp park_kept(st, run, task, ask, ref) do
     record(st, run, task.change, "verdict", %{
