@@ -6,9 +6,8 @@ See proposal.md for the motivation. This section records what exists.
 the background after a trunk push lands (`speed-up-the-dev-loop` Decision 6,
 `testing/FR-295`). It waits for the remote's `main` to be the pushed head
 for at most ten minutes, takes a heavy-run hold and writes `tmp/canary/<sha>.log`
-and a ledger row. `report-what-the-canary-and-molecule-keys-miss` adds a push
-record (`gates/FR-004`) and the periodic Molecule run (`gates/FR-005`),
-which reports and never blocks.
+and a ledger row. The canary is a gate step in `ops/lib/gates.ex`. No run
+checks the recorded passes with no keys.
 
 **What a pass is.** The store records a pass under a key over the test's
 closure (`testing/FR-003`), and `prepush` runs only files whose key has no
@@ -126,11 +125,12 @@ prepush. A file that fails alone is a real failure.
 
 ### 5. The Molecule backstop is one of the files, not a second run
 
-`gates/FR-005` runs the Molecule files with no keys on a cadence. The full
-suite runs all files with no keys on every head, so for a covered head the
-cadence is redundant. `gates/FR-013` keeps `gates/FR-005` for a head the full
-suite did not cover, which is the case when the server is down. The code of
-`gates/FR-005` is kept and its trigger reads the full-run note first.
+The full suite runs every file with no keys on every head, so a separate
+Molecule run on a cadence would repeat it. The withdrawn
+`report-what-the-canary-and-molecule-keys-miss` proposed one; its
+contradicted-pass rule is `gates/FR-013` here, made red. A head the full
+suite did not cover, as when the server is down, is reported by
+`gates/FR-011` after 24 hours with the command that produces a note.
 
 ### 6. The failure text is one table row
 
@@ -144,8 +144,7 @@ friction ledger (`Gatehouse.Refusal.friction/1`) counts it. A second key,
 | Candidate | Use |
 |---|---|
 | `Ops.Canary` (after-push wait, hold, ledger row, log) | adopted as the model; `Ops.FullRun` reuses its landing wait and its heavy-run hold and does not call it |
-| `gates/FR-004` push record | adopted to know a head was pushed; the full run reads `origin/main` instead of the record, since the server has no push record |
-| `gates/FR-005` Molecule full run | adopted and widened by `gates/FR-013` |
+| `report-what-the-canary-and-molecule-keys-miss` (withdrawn draft) | its contradicted-pass rule adopted as `gates/FR-013`; its push record not adopted, the full run reads `origin/main` |
 | `Gatehouse.Tests.Lanes` and `mix gatehouse.lanes` | adopted as the way to run every lane; the full run points `store:` at an empty directory, so no pass is read, and copies none back |
 | `Gatehouse.HeavyRun.hold/2` | adopted |
 | `testing/FR-1006` rerun-alone classification (`spend-fewer-heavy-runs`) | adopted for `warned` |

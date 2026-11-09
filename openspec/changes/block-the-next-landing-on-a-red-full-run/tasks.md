@@ -16,7 +16,7 @@
 
 ## 4. The Molecule fold and the hook (`gates/FR-013`)
 
-- [ ] 4.1 Write `gates/FR-013/S1` to `S4` first, then make the full run include the Molecule files and treat a contradicted pass as red with its pass removed, and make `gates/FR-005`'s trigger read the full-run note first. Done when `ops/test/full_run_molecule_test.exs` grades S1 to S4 green and the tests of `gates/FR-005/S1` to `S6` still pass. Needs `report-what-the-canary-and-molecule-keys-miss` landed.
+- [ ] 4.1 Write `gates/FR-013/S1`, `S2` and `S4` first, then make the full run include the tagged Molecule files of every `{:scenario, fallback}` tier and treat a contradicted pass as red with its pass removed from the store. Done when `ops/test/full_run_molecule_test.exs` grades S1, S2 and S4 green. Oracle: a run that reports a contradicted pass but keeps it in the store passes S1's status check and fails its store check.
 - [ ] 4.2 Add `docs/agents/gates.md` lines for the full run, the block, `--fixes` and the clear command. Done when `rg -n "main_red" docs/agents/gates.md` finds them and `mix docs.rules` passes.
 - [ ] 4.3 (attended) Write `patches/pre-push.patch` that makes a manual push to `main` call `mix gatehouse.main_red status --check` and refuse a red head with the refusal of `gates/FR-012`, and leave it for a person to apply, as `speed-up-the-dev-loop` did for its hook. Done when the patch applies cleanly to `.githooks/pre-push` in a scratch copy and a fixture push to a red fixture remote is refused.
   {no-behavior: a patch for a protected path; the check it calls is task 3.1}
