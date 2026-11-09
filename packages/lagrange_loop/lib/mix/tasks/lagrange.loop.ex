@@ -30,6 +30,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
+      mix lagrange.loop rehearse CHANGE [--model NAME]  # one real turn on a scratch repo, as CHANGE's rehearsal.txt
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -160,10 +161,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["record_turn", transcript, name] ->
         record_turn(transcript, name)
 
+      ["rehearse", change] ->
+        with_repo(fn -> rehearse(change, opts, profile) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
         )
+    end
+  end
+
+  defp rehearse(change, opts, profile) do
+    rehearsal =
+      [model: opts[:model], profile: profile, progress: &say/1] ++
+        if(cli = opts[:agent_cli], do: [executable: cli], else: [])
+
+    case Lagrange.Loop.Rehearsal.run(File.cwd!(), change, rehearsal) do
+      {:ok, :converged, path} -> Mix.shell().info(File.read!(path) <> "\nwrote #{path}")
+      {:error, text} -> Mix.raise(text)
     end
   end
 
