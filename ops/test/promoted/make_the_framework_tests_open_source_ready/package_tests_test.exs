@@ -6,6 +6,8 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
   framework package's test tree may hold, read by `Ops.PackageTests` and `Gatehouse.Tests.SuiteChecks`.
   """
   use ExUnit.Case, async: true
+
+  @moduletag closure: :tree
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @moduletag slow: "scans every package tree in the repository"

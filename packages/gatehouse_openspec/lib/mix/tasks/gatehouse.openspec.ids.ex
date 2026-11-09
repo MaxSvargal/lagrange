@@ -26,10 +26,18 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Ids do
         Mix.shell().info("id collisions: 0")
 
       found ->
+        fixes = Enum.map(found, &fix_key/1)
+
+        Gatehouse.Friction.record(
+          Gatehouse.Config.root(),
+          "ids",
+          Enum.map(fixes, &Gatehouse.Refusal.friction/1)
+        )
+
         Mix.raise(
           "id collisions: #{length(found)}\n" <>
             Enum.map_join(found, "\n", &("  " <> Ids.describe(&1))) <>
-            "\n" <> Gatehouse.Refusal.lines(Enum.map(found, &fix_key/1))
+            "\n" <> Gatehouse.Refusal.lines(fixes)
         )
     end
   end

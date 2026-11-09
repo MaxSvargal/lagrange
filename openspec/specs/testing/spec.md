@@ -2734,11 +2734,14 @@ lock that serializes test-role setup SHALL be `lagrange_test_roles`.
 ### Requirement: `testing/FR-935` — heavy runs on one machine take turns
 
 A full run of the test lanes, a push gate, a Molecule scenario and a test's image build SHALL run
-one at a time across every worktree on the machine, the second waiting and printing who holds the
-lock. Inside a run, its container scenarios and image builds SHALL take turns with each other, so
-the Docker VM's peak is the largest of them and not their sum, while its lanes still run side by
-side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
-moment that process dies, with nothing left for anyone to kill or clean up.
+across every worktree on the machine no more than `GATEHOUSE_HEAVY_RUNS` at a time (default 1;
+an unset value, a non-integer or a value below 1 is 1), the next waiting and printing who holds
+the lock. Inside a run, its container scenarios and image builds SHALL take turns with each
+other, so the Docker VM's peak is the largest of them and not their sum, while its lanes still
+run side by side. The lock SHALL be held only by the process doing the work, and the kernel SHALL
+free it the moment that process dies, with nothing left for anyone to kill or clean up. A light
+run, `mix test`, `mix test.affected` without `--gate` and `mix precommit` among them, SHALL start
+and finish while a heavy run holds the machine and SHALL NOT wait on one.
 
 #### Scenario: a second test while one runs {#testing/FR-935/S1}
 - **WHEN** a caller holds the lock and a second caller asks for it
@@ -2767,6 +2770,14 @@ moment that process dies, with nothing left for anyone to kill or clean up.
 #### Scenario: a Molecule scenario takes a turn and a stub does not {#testing/FR-935/S7}
 - **WHEN** `LagrangeHost.Molecule.run/4` runs while another run holds the lock
 - **THEN** with a fake `docker` on the path it calls nothing until the lock frees, and with a stub `:runner` it does not wait
+
+#### Scenario: a light run waits on no heavy run {#testing/FR-935/S19}
+- **WHEN** a heavy run holds the machine and a test suite starts, and a `mix precommit` runs
+- **THEN** the suite starts at once and every step of the precommit runs, each without waiting
+
+#### Scenario: the count of heavy runs is configurable {#testing/FR-935/S20}
+- **WHEN** `GATEHOUSE_HEAVY_RUNS` is 2 and three heavy runs ask for the lock, and again with the variable unset, 0 or not an integer and two ask
+- **THEN** the first two of the three run side by side, the third waits until one is out, a child of the second holder is inside its run, and with the variable unset, 0 or not an integer the second waits for the first
 
 ### Requirement: `testing/FR-934` — a seeded build is finished and whole
 
@@ -3009,3 +3020,114 @@ drawn page SHALL fail its check.
 - **GIVEN** a screen declaring `archive` and the `:screen` kind registered
 - **WHEN** the suite runs
 - **THEN** a check keyed `surface:screen:<key>/archive` passes for an allowed actor and finds no control for a refused one
+
+### Requirement: `testing/FR-1052` - the package surface step reuses what an unchanged file told it
+
+`package_surface` SHALL derive each file's facts in one parse and one
+walk, keep them in the gate's content-keyed source cache, and read them
+back for a file whose content and scanning module are unchanged. Its
+findings SHALL be the findings it reports without the cache.
+
+#### Scenario: a second run parses nothing {#testing/FR-1052/S1}
+- **GIVEN** a fixture repository of two packages, one naming the other's export, after one `package_surface` run
+- **WHEN** the step runs again with no file changed
+- **THEN** no file is parsed and the findings equal the first run's
+
+#### Scenario: an edited file is read again {#testing/FR-1052/S2}
+- **GIVEN** the fixture of S1 after one run
+- **WHEN** the consumer file stops naming the export and the step runs again
+- **THEN** only that file is parsed and the export is reported unused
+
+### Requirement: `testing/FR-1054` - the boundary step reports a violation without a forced recompile
+
+`boundary.packages` SHALL report every Boundary violation of a package
+whose build is current, without recompiling the package's unchanged
+modules, and SHALL report the same violations as a forced recompile.
+
+#### Scenario: a violation in an unchanged module {#testing/FR-1054/S1}
+- **GIVEN** a fixture package compiled once, with a module that calls another boundary's private module
+- **WHEN** `boundary.packages` runs with no source changed since that compile
+- **THEN** it fails naming the module and the call, and no module of the package is recompiled
+
+#### Scenario: no build yet {#testing/FR-1054/S2}
+- **GIVEN** the fixture package of S1 with no `_build`
+- **WHEN** `boundary.packages` runs
+- **THEN** it compiles the package and fails naming the same module and call
+
+### Requirement: `testing/FR-1111` - a pass proven in another checkout is imported when its tree is this one's
+
+`mix gatehouse.passed.import <gate> <commit> --from <ssh-target>:<checkout-path>` SHALL read the remote `_build/<gate>.passed` and SHALL append a row for `commit` to the local `_build/<gate>.passed`, with a fourth column `from:<ssh-target>`, only when the remote row's tree equals the local tree of `commit` and the local tree has no tracked change at that commit. It SHALL otherwise exit 1 naming the reason (no row for the commit, a tree mismatch, a dirty tree, or the failed ssh read) and write nothing. `mix gatehouse.passed` SHALL accept a row of three or four columns alike, and its refusal SHALL name the import.
+
+#### Scenario: a remote pass of this tree {#testing/FR-1111/S1}
+- **GIVEN** a clean checkout at commit C and a remote record holding `prepush`, C and C's tree
+- **WHEN** the import runs
+- **THEN** the local record holds that row with `from:<target>` and `mix gatehouse.passed prepush C` exits 0; a remote with no row for C, or an ssh failure, exits 1 and writes nothing
+
+#### Scenario: a tree mismatch {#testing/FR-1111/S2}
+- **GIVEN** a remote row for C whose tree differs from C's local tree
+- **WHEN** the import runs
+- **THEN** it exits 1 naming the mismatch and the local record holds no row for C
+
+#### Scenario: a dirty local tree {#testing/FR-1111/S3}
+- **GIVEN** a tracked file changed since C
+- **WHEN** the import runs
+- **THEN** it exits 1 before reading the remote and writes nothing
+
+#### Scenario: old records {#testing/FR-1111/S4}
+- **GIVEN** a local record row of three columns, and another of four
+- **WHEN** `mix gatehouse.passed` asks about C
+- **THEN** both are accepted
+
+### Requirement: `testing/FR-1112` - a push to main runs the process check, then precommit, and reads no prepush record
+
+The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push that updates or deletes any ref under `refs/heads/` or `refs/tags/`, and SHALL run nothing and exit 0 for a push of only other refs. For a push that updates `refs/heads/main` or `refs/heads/master` to a commit, it SHALL then run `mix precommit`, which returns at once on a tree that already passed (`testing/FR-1113`). It SHALL NOT run `mix gatehouse.passed` or `mix prepush`. Its exit status SHALL be that of the first command that fails.
+
+#### Scenario: a push to main runs openspec.check, then precommit {#testing/FR-1112/S1}
+- **GIVEN** a repository whose head has no recorded prepush pass
+- **WHEN** the hook receives a push of that head to `refs/heads/main`
+- **THEN** `mix openspec.check` runs, then `mix precommit`, no `gatehouse.passed` or `prepush` runs, and the hook exits 0
+
+#### Scenario: a failed check refuses the push {#testing/FR-1112/S2}
+- **GIVEN** `mix openspec.check` exits 1
+- **WHEN** the hook receives a push to `refs/heads/main` or to another branch
+- **THEN** the hook exits 1, and `mix precommit` does not run
+
+#### Scenario: other pushes and deletions skip precommit; a red precommit refuses main {#testing/FR-1112/S3}
+- **GIVEN** `mix openspec.check` passes
+- **WHEN** the hook receives a push to another branch, or a deletion of `main`, or a push to `main` while `mix precommit` exits 1
+- **THEN** the first two run no `mix precommit` and exit 0, and the third exits 1
+
+#### Scenario: a push of only claim refs runs no check {#testing/FR-1112/S4}
+- **GIVEN** `mix openspec.check` would exit 1
+- **WHEN** the hook receives a push of only `refs/ids/testing/FR-1` or `refs/claims/x`
+- **THEN** no `mix` command runs and the hook exits 0, while a push of a tag in the same repository runs `mix openspec.check`
+
+### Requirement: `testing/FR-1119` - precommit runs the whole-tree guards a diff can break
+
+`mix precommit` SHALL run every `ops/test` file that declares `@moduletag closure: :tree` when the diff touches a source the tree key covers and the file's key holds no recorded pass, SHALL record the pass it gets, and SHALL run none of them otherwise. A whole-tree guard that reads the package trees SHALL declare the tag.
+
+#### Scenario: a package edit selects the guards {#testing/FR-1119/S1}
+- **GIVEN** a recorded pass for each `closure: :tree` file in `ops/test`
+- **WHEN** a file under `packages/*/lib` changes
+- **THEN** the guards named `package_tests_test.exs` and `package_names_its_dependencies_test.exs` have no recorded pass and the step selects them
+
+#### Scenario: an unchanged tree runs none {#testing/FR-1119/S2}
+- **GIVEN** every `closure: :tree` file in `ops/test` has a recorded pass under its current key
+- **WHEN** `mix precommit` runs
+- **THEN** the step selects no file
+
+#### Scenario: the step is scoped to the sources {#testing/FR-1119/S3}
+- **GIVEN** a diff touching only `docs/`
+- **WHEN** `mix precommit` plans its steps
+- **THEN** `tree_guards` is unaffected by the diff, and it is affected by a diff touching `packages/lagrange_engine/lib`
+
+### Requirement: `testing/FR-1053` - a no-op compile rewrites no build file
+
+A `mix compile` at the repository root with no source, configuration
+or dependency changed since the last compile SHALL write no file under
+`_build/` and SHALL consolidate no protocol.
+
+#### Scenario: twice in a row {#testing/FR-1053/S1}
+- **GIVEN** a workspace compiled once in the test environment
+- **WHEN** `MIX_ENV=test mix compile --verbose` runs again
+- **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run, except `compile.boundary_view_v2` files whose bytes are unchanged

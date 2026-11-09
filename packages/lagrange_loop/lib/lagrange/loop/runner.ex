@@ -11,15 +11,38 @@ defmodule Lagrange.Loop.Runner do
 
   Options: `:base`, `:from` (a loop id or its prefix), `:model`, `:agent`
   (an `Lagrange.Loop.Agent`, default `Lagrange.Loop.Agent.Cli`),
-  `:agent_opts`, `:check` (`fn dir, gate, base -> check end`, default
-  `Lagrange.Loop.Gate.check/3`), `:worktrees` (where worktrees go),
+  `:agent_opts`, `:check` (`fn dir, gate, base, opts -> check end`, opts
+  holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
   `:prepare` (default true), `:preflight` (options of
-  `Lagrange.Loop.Preflight.run/2`, or `false`) and `:env` (the
-  environment the coder inherits, for the preflight).
+  `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
+  environment the coder inherits, for the preflight) and `:profile`
+  (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
+  checkout, `coding-loop/FR-140`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Batch, Config, Gate, Git, Handoff, Preflight, Prompt, Tasks, Worktree}
+  alias Lagrange.Loop.{
+    Accounts,
+    Batch,
+    Config,
+    Finish,
+    Gate,
+    Git,
+    Handoff,
+    HostProfile,
+    Inbox,
+    Land,
+    PlanRun,
+    Preflight,
+    Progress,
+    Prompt,
+    Reviewer,
+    RolePrompt,
+    Skills,
+    Tasks,
+    Worktree
+  }
+
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
@@ -40,10 +63,12 @@ defmodule Lagrange.Loop.Runner do
   def run(root, changes, opts \\ []) do
     root = Path.expand(root)
 
-    with {:ok, config} <- config(root),
+    with {:ok, profile} <- profile(root, opts),
+         {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
+      opts = Keyword.put(opts, :profile, profile)
       base = opts[:base] || Gatehouse.Base.ref(root)
-      check = Keyword.get(opts, :check, &Gate.check/3)
+      check = Keyword.get(opts, :check, &Gate.check/4)
 
       reasons =
         case Keyword.get(opts, :preflight, []) do
@@ -60,7 +85,7 @@ defmodule Lagrange.Loop.Runner do
                 env: opts[:env] || System.get_env()
               },
               Keyword.put_new(preflight, :finish, fn dir ->
-                check.(dir, config[:finish_gate], base)
+                check.(dir, config[:finish_gate], base, env: [])
               end)
             )
         end
@@ -68,15 +93,35 @@ defmodule Lagrange.Loop.Runner do
       if reasons == [] do
         start(root, changes, base, config, coder, check, opts)
       else
-        refuse(root, changes, base, reasons)
+        refuse(root, changes, base, reasons, opts)
       end
     else
-      {:refused, reasons} -> refuse(root, changes, opts[:base], reasons)
+      {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
     end
   end
 
-  defp config(root) do
-    config = Config.load(root)
+  defp profile(root, opts) do
+    case opts[:profile] do
+      nil ->
+        case HostProfile.load(root) do
+          {:ok, profile} -> {:ok, exported(profile)}
+          {:error, reason} -> {:refused, [reason]}
+        end
+
+      profile ->
+        {:ok, exported(profile)}
+    end
+  end
+
+  # `DOCKER_HOST` is the profile's before any process starts, so the coder, the gates and
+  # git all reach the account's own engine (`coding-loop/FR-140`).
+  defp exported(profile) do
+    :ok = HostProfile.export(profile)
+    profile
+  end
+
+  defp config(root, profile) do
+    config = HostProfile.on_host(profile, Config.load(root))
 
     if config[:tier] == :delegated_cli,
       do: {:ok, config},
@@ -101,25 +146,40 @@ defmodule Lagrange.Loop.Runner do
          ]}
   end
 
-  defp refuse(root, changes, base, reasons) do
-    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+  defp refuse(root, changes, base, reasons, opts) do
+    loop =
+      opts[:loop] ||
+        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     Ash.update!(loop, %{outcome: :refused}, action: :finish)
     {:refused, reasons}
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
-    loop = Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+    mode = Keyword.get(opts, :mode, :code)
+
+    loop =
+      opts[:loop] ||
+        Ash.create!(
+          Loop,
+          %{
+            repo_root: root,
+            changes: changes,
+            base: base,
+            kind: Atom.to_string(mode),
+            owner: System.pid()
+          },
+          action: :start
+        )
+
     run = String.slice(loop.id, 0, 8)
 
     worktree =
-      Path.join(
-        opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop"),
-        run
-      )
+      Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
 
     from = from(root, opts[:from], changes)
-    branches = Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    branches = Map.new(changes, &{&1, branch(mode, &1, run)})
     [first | rest] = changes
 
     :ok =
@@ -130,41 +190,81 @@ defmodule Lagrange.Loop.Runner do
     Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || base)))
     loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
 
+    depends =
+      Map.new(changes, fn c ->
+        {c, Enum.filter(Map.get(opts[:depends] || %{}, c, []), &(&1 in changes))}
+      end)
+
     st = %{
       loop: loop,
       root: root,
       run: run,
+      mode: mode,
       worktree: worktree,
       base: base,
       config: config,
       coder: coder,
-      check: check,
+      profile: opts[:profile],
+      check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
+      depends: depends,
+      held: MapSet.new(),
       change: first,
       radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
+      streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
       session: nil,
       last_check: nil,
       last_note: nil,
-      soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}")
+      notes: List.wrap(Keyword.get(opts, :notes, [])),
+      prior: if(mode == :plan, do: PlanRun.prior(root, first)),
+      soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
+      land: Keyword.get(opts, :land, true),
+      review: Keyword.get(opts, :review, []),
+      progress: opts[:progress]
     }
 
     record(st, nil, nil, "loop_started", %{
       "worktree" => worktree,
       "base" => base,
-      "branches" => branches
+      "branches" => branches,
+      "mode" => Atom.to_string(mode)
     })
 
-    tasks = Enum.flat_map(changes, &Tasks.open(worktree, &1))
-    {st, outcomes} = run_tasks(st, tasks, [])
-    {st, outcomes} = finish(st, changes, outcomes)
+    {tasks, skipped} =
+      if mode == :plan,
+        do: {[PlanRun.task(worktree, first)], []},
+        else: pick(worktree, changes)
+
+    {st, done} = skip(st, skipped)
+    {st, done} = run_tasks(st, tasks, done)
+    {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
+    clean(st)
+    outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
+
+  defp clean(%{landed: [_ | _] = landed} = st) do
+    if Enum.all?(Map.keys(st.branches), &(&1 in landed)),
+      do: _ = Git.run(st.root, ["worktree", "remove", "--force", st.worktree])
+
+    removed =
+      for c <- landed,
+          match?({:ok, _}, Git.run(st.root, ["branch", "-D", st.branches[c]])),
+          do: st.branches[c]
+
+    record(st, nil, nil, "cleaned", %{"branches" => removed})
+  end
+
+  defp clean(_st), do: :ok
+
+  defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
+  defp branch(_mode, change, run), do: Worktree.branch(change, run)
 
   defp from(_root, nil, _changes), do: %{}
 
@@ -181,26 +281,261 @@ defmodule Lagrange.Loop.Runner do
     Map.new(changes, &{&1, Worktree.branch(&1, run)})
   end
 
-  defp run_tasks(st, [], outcomes), do: {st, Enum.reverse(outcomes)}
-
-  defp run_tasks(st, [task | rest], outcomes) do
-    {st, outcome} = run_task(st, task)
-
-    if outcome in [:refused, :failed],
-      do: {st, Enum.reverse([outcome | outcomes])},
-      else: run_tasks(st, rest, [outcome | outcomes])
+  defp pick(worktree, changes) do
+    picks = Enum.map(changes, &Tasks.pick(worktree, &1))
+    {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
   end
 
-  defp finish(st, changes, outcomes) do
-    if outcomes != [] and Enum.all?(outcomes, &(&1 == :converged)) do
-      Enum.reduce(changes, {st, outcomes}, fn change, {st, outcomes} ->
+  defp skip(st, skipped) do
+    for {task, reason} <- skipped,
+        do: record(st, nil, task.change, "skipped", %{"task" => task.id, "reason" => reason})
+
+    changes = skipped |> Enum.map(fn {task, _} -> task.change end) |> Enum.uniq()
+    {%{st | held: Enum.into(changes, st.held)}, Enum.map(changes, &{&1, :waiting})}
+  end
+
+  defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
+
+  defp run_tasks(st, [task | rest], done) do
+    case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
+      nil ->
+        {st, outcome} = run_task(st, task)
+        done = [{task.change, outcome} | done]
+
+        st =
+          if outcome in [:waiting, :stalled],
+            do: %{st | held: MapSet.put(st.held, task.change)},
+            else: st
+
+        if outcome in [:refused, :failed],
+          do: {st, Enum.reverse(done)},
+          else: run_tasks(st, rest, done)
+
+      parked ->
+        unless MapSet.member?(st.held, task.change),
+          do:
+            record(st, nil, task.change, "held", %{
+              "task" => task.id,
+              "reason" => "waits on #{parked}, whose task parked"
+            })
+
+        st = %{st | held: MapSet.put(st.held, task.change)}
+        run_tasks(st, rest, [{task.change, :waiting} | done])
+    end
+  end
+
+  defp finish(st, changes, done) do
+    Enum.reduce(changes, {st, done}, fn change, {st, done} ->
+      mine = for {^change, outcome} <- done, do: outcome
+
+      if mine != [] and Enum.all?(mine, &(&1 == :converged)) do
         st = switch(st, change) |> elem(0)
-        check = st.check.(st.worktree, st.config[:finish_gate], st.base)
+
+        check =
+          st.check.(st.worktree, st.config[:finish_gate], st.base, env: env(st, change, nil))
+
         record(st, nil, change, "finish_gate", check_data(check))
-        if check.passed, do: {st, outcomes}, else: {st, outcomes ++ [:waiting]}
+        shape = shape(st, change)
+
+        cond do
+          not (check.passed and shape) ->
+            {st, done ++ [{change, :waiting}]}
+
+          st.land and st.mode == :code ->
+            {st, outcome} = settle(st, change, %{repairs: 0, rounds: 0})
+            if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+
+          true ->
+            {st, done}
+        end
+      else
+        {st, done}
+      end
+    end)
+  end
+
+  defp settle(st, change, k) do
+    case Finish.commands(st.worktree, st.config, st.radius[change]) do
+      [] ->
+        review(st, change, k)
+
+      findings ->
+        record(st, nil, change, "finish_commands", %{
+          "findings" => Enum.map(findings, & &1.message)
+        })
+
+        fix(st, change, :finish, findings, k, &settle/3)
+    end
+  end
+
+  defp review(st, change, k) do
+    ctx =
+      Map.merge(
+        %{
+          config: st.config,
+          radius: st.radius[change],
+          agent: st.agent,
+          agent_opts: st.agent_opts,
+          limit_notify: limit_notify(st, change),
+          pool: Accounts.pool(st.profile)
+        },
+        Map.new(st.review)
+      )
+
+    v = Reviewer.review(st.worktree, Finish.prompt(st.worktree, change, st.base), ctx)
+    Enum.each(v[:denials] || [], &record(st, nil, change, "tool_denied", &1))
+    blocking = Enum.filter(v.findings, & &1.blocking)
+
+    record(st, nil, change, "reviewed", %{
+      "verdict" => Atom.to_string(v.verdict),
+      "findings" => Enum.map(v.findings, &Finish.place/1),
+      "blocking" => length(blocking),
+      "session" => v.session,
+      "model" => v.model,
+      "round" => k.rounds + 1
+    })
+
+    cond do
+      v.verdict == :pass ->
+        archive(st, change, k)
+
+      v.verdict == :unknown ->
+        park(st, change, "the reviewer answered unknown twice, in two sessions", "review:unknown")
+
+      k.rounds + 1 >= st.config[:review_rounds] ->
+        park(
+          st,
+          change,
+          "the reviewer still blocks after #{k.rounds + 1} rounds: " <>
+            Enum.map_join(blocking, "; ", &Finish.place/1),
+          "review:#{k.rounds + 1}"
+        )
+
+      true ->
+        fix(st, change, :review, blocking, k, &review/3)
+    end
+  end
+
+  defp archive(st, change, k) do
+    case Finish.archive(st.worktree, change) do
+      {:ok, sha} ->
+        record(st, nil, change, "archived", %{"commit" => sha})
+        land(st, change, k)
+
+      {:error, findings} ->
+        fix(st, change, :archive, findings, k, &archive/3)
+    end
+  end
+
+  defp land(st, change, k) do
+    branch = st.branches[change]
+    base = Land.branch_of(st.root, st.base)
+
+    grade = fn wt ->
+      st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    end
+
+    case Land.land(st.root, st.worktree, branch, base, subject: change, grade: grade) do
+      {:ok, m} ->
+        tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
+        pushed = push(st, base)
+        record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
+        {Map.update(st, :landed, [change], &[change | &1]), :converged}
+
+      {:error, :conflict, detail} ->
+        old = Git.run!(st.root, ["rev-parse", "refs/heads/" <> base])
+        findings = Finish.conflict(st.worktree, old)
+        record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
+
+        if findings == [] do
+          park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
+        else
+          fix(st, change, :conflict, findings, k, &land/3)
+        end
+
+      {:error, :gate, findings} ->
+        record(st, nil, change, "land_red", %{"findings" => Enum.map(findings, &Finish.place/1)})
+        fix(st, change, :gate, findings, k, &land/3)
+
+      {:error, :checkout, detail} ->
+        park(
+          st,
+          change,
+          "the base's checkout #{detail.checkout} has uncommitted files that block the landing: " <>
+            Enum.join(detail.files, ", "),
+          "checkout:#{change}"
+        )
+    end
+  end
+
+  defp push(st, base) do
+    if st.config[:push] == true do
+      match?({:ok, _}, Git.run(st.root, ["push", "origin", base], env: Git.runner_env()))
+    else
+      false
+    end
+  end
+
+  defp fix(st, change, kind, findings, k, next) do
+    limit = st.config[:finish_repairs]
+
+    if kind != :review and k.repairs >= limit do
+      _ = Git.run(st.worktree, ["merge", "--abort"])
+
+      park(
+        st,
+        change,
+        "the finish could not repair #{kind} in #{limit} run(s): " <>
+          Enum.map_join(findings, "; ", &Finish.place/1),
+        "finish:#{kind}"
+      )
+    else
+      n = k.repairs + k.rounds + 1
+      task = Finish.repair_task(change, kind, findings, n)
+
+      record(st, nil, change, "finish_repair", %{
+        "kind" => Atom.to_string(kind),
+        "task" => task.id
+      })
+
+      {st, outcome} = run_task(%{st | session: nil}, task)
+      k = if kind == :review, do: %{k | rounds: k.rounds + 1}, else: %{k | repairs: k.repairs + 1}
+      if outcome == :converged, do: next.(st, change, k), else: {st, outcome}
+    end
+  end
+
+  defp park(st, change, reason, key) do
+    record(st, nil, change, "finish_parked", %{"reason" => reason})
+
+    Inbox.open(st.root, %{
+      kind: "question",
+      addressee: "person",
+      change: change,
+      reason: reason,
+      evidence: "openspec/changes/#{change}",
+      key: "finish:#{change}:#{key}"
+    })
+
+    {st, :waiting}
+  end
+
+  defp shape(st, change) do
+    commands = st.config[:finish][:shape] || []
+
+    if commands != [] and Enum.any?(st.loop.locks || [], &String.starts_with?(&1, "shape:")) do
+      Enum.all?(commands, fn cmd ->
+        {out, status} = System.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
+
+        record(st, nil, change, "finish_shape", %{
+          "command" => cmd,
+          "status" => status,
+          "output" => String.slice(out, -2000, 2000)
+        })
+
+        status == 0
       end)
     else
-      {st, outcomes}
+      true
     end
   end
 
@@ -208,7 +543,12 @@ defmodule Lagrange.Loop.Runner do
     {st, switched} = switch(st, task.change)
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
-    {st, mode} = session_for(st, task, entry)
+
+    {st, mode} =
+      if Map.get(st, :mode) == :plan,
+        do: plan_session(st, task, entry),
+        else: session_for(st, task, entry)
+
     radius = st.radius[task.change]
 
     run =
@@ -231,9 +571,11 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "task_started", %{
       "task" => task.id,
+      "title" => Progress.cut(task.text, 120),
       "estimate" => task.estimate,
       "session" => if(mode == :same, do: st.session.id),
-      "peak" => st.session.peak
+      "peak" => st.session.peak,
+      "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
     ctx = context(st, task, start_check, skill, switched)
@@ -260,9 +602,20 @@ defmodule Lagrange.Loop.Runner do
   defp switch(st, change) do
     from = st.branches[st.change]
     to = st.branches[change]
+    cut_from_dependency(st, change, to)
     :ok = Worktree.switch(st.worktree, to)
     files = Worktree.differing(st.worktree, from, to)
     {%{st | change: change, last_check: nil}, %{change: change, branch: to, files: files}}
+  end
+
+  defp cut_from_dependency(st, change, to) do
+    with [_ | _] = deps <- st.depends[change] || [],
+         dep = st.branches[List.last(deps)],
+         {:ok, _} <- Git.run(st.worktree, ["merge-base", "--is-ancestor", to, dep]),
+         false <- Git.commit(st.worktree, to) == Git.commit(st.worktree, dep) do
+      Git.run!(st.worktree, ["branch", "-f", to, dep])
+      record(st, nil, change, "branch_cut", %{"branch" => to, "from" => dep})
+    end
   end
 
   defp start_check(st, task) do
@@ -274,19 +627,20 @@ defmodule Lagrange.Loop.Runner do
         {st, check}
 
       _ ->
-        check = run_check(st)
+        check = run_check(st, task)
         record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
         {%{st | last_check: check}, check}
     end
   end
 
-  defp run_check(st) do
-    check = st.check.(st.worktree, st.config[:gate], st.base)
+  defp run_check(st, task) do
+    check = st.check.(st.worktree, st.config[:gate], st.base, env: env(st, task.change, task.id))
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
   end
 
   defp coder_entry(st, change) do
-    entry = Config.model(st.config, :coder, st.radius[change])
+    role = if Map.get(st, :mode) == :plan, do: :planner, else: :coder
+    entry = Config.model(st.config, role, st.radius[change])
 
     case st.coder do
       nil -> entry
@@ -333,17 +687,60 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp plan_session(st, task, entry) do
+    prior = st[:prior]
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    batch = Batch.new(task, entry[:model], :line)
+
+    if prior && prior.session && prior.peak < soft do
+      record(st, nil, task.change, "planner_resumed", %{
+        "session" => prior.session,
+        "peak" => prior.peak
+      })
+
+      session = %{
+        id: prior.session,
+        model: entry,
+        batch: batch,
+        peak: prior.peak,
+        sizes: [],
+        ended: nil
+      }
+
+      {%{st | session: session}, :same}
+    else
+      session = %{id: nil, model: entry, batch: batch, peak: 0, sizes: [], ended: nil}
+      {%{st | session: session, last_note: (prior && prior.note) || st.last_note}, :new}
+    end
+  end
+
   defp mean(%{sizes: []}), do: nil
   defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
 
-  defp skill(st, run, task) do
-    name = st.config[:skills][:code]
+  # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
+  defp session_skills(st, task) do
+    Skills.records(st.worktree, [skill_name(st, task), "lagrange-lane-protocol"])
+  end
 
-    if File.regular?(Path.join([st.worktree, ".claude", "skills", name, "SKILL.md"])) do
-      name
-    else
-      record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
-      nil
+  defp skill_name(st, task) do
+    key =
+      if Map.get(st, :mode) == :plan, do: PlanRun.skill_key(st.worktree, task.change), else: :code
+
+    st.config[:skills][key]
+  end
+
+  defp skill(_st, _run, %{repair: _}), do: nil
+
+  defp skill(st, run, task) do
+    name = skill_name(st, task)
+
+    case Skills.find(st.worktree, name) do
+      {:ok, invoked} ->
+        invoked
+
+      :error ->
+        record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
+        nil
     end
   end
 
@@ -353,17 +750,19 @@ defmodule Lagrange.Loop.Runner do
     %{
       task: task,
       skill: skill,
-      fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], peak),
+      fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: check.findings,
       handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
-      switch: switched
+      switch: switched,
+      notes: Map.get(st, :notes, [])
     }
   end
 
   defp attempt(st, run, task, a) do
     before = Worktree.snapshot_tree(st.worktree)
     File.rm(st.soft)
+    progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case turn(st, a) do
       {:error, reason} ->
@@ -378,7 +777,7 @@ defmodule Lagrange.Loop.Runner do
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
         a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-        check = run_check(st)
+        check = run_check(st, task)
         st = %{st | last_check: check}
 
         record(
@@ -418,20 +817,85 @@ defmodule Lagrange.Loop.Runner do
       end
     end
 
-    st.agent.turn(
-      %{
-        prompt: a.prompt,
-        system: Prompt.system(),
-        settings: Prompt.settings(),
-        cwd: st.worktree,
-        model: entry,
-        resume: a.resume,
-        schema: Prompt.note_schema(),
-        env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
-        on_call: on_call
-      },
-      st.agent_opts
+    request = %{
+      prompt: a.prompt,
+      system: Prompt.system(),
+      settings: Prompt.settings(),
+      cwd: st.worktree,
+      model: entry,
+      resume: a.resume,
+      schema: Prompt.note_schema(),
+      tools: RolePrompt.tools(:coder),
+      env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
+      on_call: on_call
+    }
+
+    lanes = st.config[:lanes]
+
+    Accounts.turn(request, &st.agent.turn(&1, st.agent_opts),
+      pool: Accounts.pool(st.profile),
+      machine: {HostProfile.turns_dir(st.profile), lanes},
+      waiting: fn ->
+        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
+      end,
+      limit_wait: st.config[:limit_wait],
+      notify: limit_notify(st, st.change)
     )
+  end
+
+  defp limit_notify(st, change) do
+    fn
+      {:waiting, at} ->
+        record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
+
+      {:held, account, kind, until, _text} ->
+        at = DateTime.to_iso8601(until)
+        reason = "#{kind} refused on #{account}; coder turns resume at #{at}"
+        record(st, nil, change, "limit_hold", %{"kind" => Atom.to_string(kind), "until" => at})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: reason,
+          key: "limit:#{account}:#{at}"
+        })
+
+      {:not_signed_in, name, until} ->
+        at = DateTime.to_iso8601(until)
+        record(st, nil, change, "limit_hold", %{"kind" => "not_signed_in", "until" => at})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason:
+            "the agent CLI account #{name} is not signed in; its turns move to the " <>
+              "other accounts until #{at}",
+          key: "signin:#{name}:#{at}"
+        })
+
+      {:none_signed_in, names, text} ->
+        record(st, nil, change, "limit_hold", %{"kind" => "none_signed_in"})
+
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: text,
+          key: "signin-none:#{Enum.join(names, ",")}"
+        })
+
+      {:fault, text} ->
+        Inbox.open(st.root, %{
+          kind: "notice",
+          addressee: "orchestrator",
+          change: change,
+          reason: "usage limit refusal repeated past its reset: #{text}",
+          key: "limit-fault:#{change}:#{System.unique_integer([:positive])}"
+        })
+    end
   end
 
   defp record_turn(st, run, task, a, turn, figures) do
@@ -453,6 +917,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_read" => figures.cache_read,
       "output" => figures.output,
       "turn_peak" => figures.peak,
+      "start_context" => figures.start_context,
       "peak" => st.session.peak,
       "budget" => st.config[:session_tokens],
       "cost_usd" => figures.cost_usd,
@@ -468,7 +933,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
-    overflow = overflow(turn, figures, note)
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
     cond do
@@ -485,6 +951,15 @@ defmodule Lagrange.Loop.Runner do
 
         {%{st | session: nil}, :refused}
 
+      kind = Map.get(check, :environment) ->
+        park(
+          st,
+          run,
+          task,
+          "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer",
+          %{"environment" => to_string(kind)}
+        )
+
       scr != [] ->
         file = hd(scr)
 
@@ -495,6 +970,9 @@ defmodule Lagrange.Loop.Runner do
           "change request filed: #{file}; answer with mix lagrange.loop answer",
           %{"scr" => file}
         )
+
+      overflow == nil and note != nil and partial?(note) ->
+        stopped(st, run, task, figures, note, soft)
 
       overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, overflow, note, check)
@@ -528,10 +1006,10 @@ defmodule Lagrange.Loop.Runner do
 
   defp partial?(note), do: note["partial"] == true
 
-  defp overflow(turn, figures, note) do
+  defp overflow(turn, figures, note, soft) do
     cond do
       turn.halted -> "hard"
-      note && partial?(note) -> "soft"
+      note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
       true -> nil
     end
@@ -567,11 +1045,11 @@ defmodule Lagrange.Loop.Runner do
 
   defp repair(st, run, task, a, turn, findings) do
     record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
-    fixed = Prompt.fixed(st.worktree, st.config[:session_tokens], st.session.peak)
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
 
     attempt(st, run, task, %{
       a
-      | prompt: Prompt.repair(fixed, findings, turn.text),
+      | prompt: Prompt.repair(fields, findings, turn.text),
         resume: st.session.id,
         repairs: a.repairs + 1
     })
@@ -592,7 +1070,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     st = %{st | session: session}
-    ctx = %{a.ctx | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0)}
+    ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
     prompt = Prompt.restart(ctx, %{findings: findings, files: files, failing: check.failing})
     attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
   end
@@ -633,8 +1111,25 @@ defmodule Lagrange.Loop.Runner do
   defp ref(run, task), do: "refs/loop/#{String.slice(run.id, 0, 8)}/#{task.id}"
 
   defp close(st, run, task, a, note, overflow) do
-    :ok = Tasks.tick(st.worktree, task.change, task.id)
-    {:ok, sha} = Worktree.commit(st.worktree, "#{task.change}: task #{task.id}")
+    plan? = Map.get(st, :mode) == :plan
+    unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
+
+    {:ok, sha} =
+      cond do
+        plan? -> Worktree.commit(st.worktree, "#{task.change}: plan")
+        task[:repair] -> Worktree.commit(st.worktree, "#{task.change}: repair #{task[:repair]}")
+        true -> Worktree.commit_task(st.worktree, task.change, task.id)
+      end
+
+    if plan?,
+      do:
+        record(st, run, task.change, "plan_closed", %{
+          "session" => st.session.id,
+          "peak" => st.session.peak,
+          "note" => note,
+          "commit" => sha
+        })
+
     size = st.session.peak - a.start_peak
     tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
 
@@ -680,7 +1175,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp overflowed(st, run, task, a, kind, note, check) do
     {:ok, ref} = keep(st, run, task)
-    stable = stable(st, task, note, ref)
+    blocked = blocked(note)
+    stable = if blocked, do: nil, else: stable(st, task, note, ref)
     rest = note && note["rest_tokens"]
     handoff = div(byte_size(a.ctx.handoff), 4)
     room = round(st.config[:soft_share] * st.config[:session_tokens]) - handoff
@@ -688,13 +1184,18 @@ defmodule Lagrange.Loop.Runner do
 
     {outcome, reason} =
       cond do
+        blocked ->
+          {"blocked", blocked}
+
         is_integer(rest) and rest <= room and kept_ok ->
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        not is_integer(rest) or rest > room ->
-          {"split",
-           "the rest's estimate #{inspect(rest)} does not fit #{room} tokens of a new session"}
+        not is_integer(rest) ->
+          {"choose", "no estimate of the rest"}
+
+        rest > room ->
+          {"split", "the rest's estimate #{rest} does not fit #{room} tokens of a new session"}
 
         true ->
           {"choose",
@@ -721,6 +1222,9 @@ defmodule Lagrange.Loop.Runner do
       if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
 
     case outcome do
+      "blocked" ->
+        park_kept(st, run, task, "blocked: task #{task.id}: #{blocked}", ref)
+
       "continue" ->
         :ok = Worktree.restore(st.worktree, ref)
         entry = st.session.model
@@ -738,7 +1242,7 @@ defmodule Lagrange.Loop.Runner do
 
         ctx = %{
           a.ctx
-          | fixed: Prompt.fixed(st.worktree, st.config[:session_tokens], 0),
+          | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0),
             handoff:
               Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note)
         }
@@ -771,6 +1275,33 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp stopped(st, run, task, figures, note, soft) do
+    {:ok, ref} = keep(st, run, task)
+
+    record(st, run, task.change, "stopped", %{
+      "task" => task.id,
+      "peak" => figures.peak,
+      "soft" => soft,
+      "ref" => ref,
+      "note" => note
+    })
+
+    reason =
+      ["blocked", "not_done", "next"]
+      |> Enum.find_value(fn key -> first_line(note[key]) end)
+
+    park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+  end
+
+  defp first_line(text) when is_binary(text) do
+    case text |> String.split("\n", parts: 2) |> hd() |> String.trim() do
+      "" -> nil
+      line -> String.slice(line, 0, 200)
+    end
+  end
+
+  defp first_line(_text), do: nil
+
   defp park_kept(st, run, task, ask, ref) do
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
@@ -783,13 +1314,24 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
+  defp blocked(%{"blocked" => text}) when is_binary(text) do
+    case String.trim(text) do
+      "" -> nil
+      text -> text
+    end
+  end
+
+  defp blocked(_note), do: nil
+
   defp stable(_st, _task, nil, _ref), do: nil
 
   defp stable(st, task, note, ref) do
-    case note["stable_files"] do
+    progress = "openspec/changes/#{task.change}/tasks.md"
+
+    case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
       [_ | _] = files ->
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
-             %{passed: true} <- run_check(st) do
+             %{passed: true} <- run_check(st, task) do
           k = subtasks(st.worktree, task) + 1
           id = "#{task.id}.#{k}"
           :ok = add_subtask(st.worktree, task, id, files)
@@ -822,9 +1364,11 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp add_subtask(worktree, task, id, files) do
+    task_id = task.id
     path = Tasks.file(worktree, task.change)
     lines = path |> File.read!() |> String.split("\n")
-    {before, after_} = Enum.split(lines, task.line)
+    at = Enum.find_index(lines, &match?(%{id: ^task_id}, Gatehouse.OpenSpec.Tasks.line(&1)))
+    {before, after_} = Enum.split(lines, (at || task.line - 1) + 1)
     {continued, rest} = Enum.split_while(after_, &String.match?(&1, ~r/^\s+\S/))
     line = "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
     File.write!(path, Enum.join(before ++ continued ++ [line] ++ rest, "\n"))
@@ -848,6 +1392,12 @@ defmodule Lagrange.Loop.Runner do
 
   @doc false
   def record(st, run, change, kind, data) do
+    data =
+      case kind in ["closed", "verdict"] && get_in(st, [:streams, change]) do
+        stream when is_binary(stream) -> Map.put(data, "stream", stream)
+        _ -> data
+      end
+
     Ash.create!(
       Event,
       %{
@@ -861,6 +1411,94 @@ defmodule Lagrange.Loop.Runner do
       },
       action: :record
     )
+    |> tap(fn _ -> envelope(st, change, kind, data) end)
+    |> tap(fn _ -> progress(st, Progress.line(kind, data)) end)
+  end
+
+  defp progress(%{progress: sink}, line) when is_function(sink, 1) and is_binary(line),
+    do: sink.(line)
+
+  defp progress(_st, _line), do: :ok
+
+  # The shared event envelope (`verification/FR-1127`) of a turn, repair,
+  # verdict and outcome: figures and keys only, its context declared as
+  # the `GATEHOUSE_*` variables the loop's gates get, under actor `loop`.
+  @envelope %{
+    "turn" => "loop_turn",
+    "repair" => "loop_repair",
+    "verdict" => "loop_verdict",
+    "closed" => "loop_outcome",
+    "loop_ended" => "loop_outcome"
+  }
+
+  defp envelope(st, change, kind, data) do
+    with name when is_binary(name) <- @envelope[kind] do
+      vars = env(st, change, data["task"], data["model"], data["effort"])
+      env = Map.new([{"GATEHOUSE_ACTOR", "loop"} | vars])
+
+      case Gatehouse.Events.append(Map.get(st, :worktree) || st.root, name, figures(kind, data),
+             source: "loop",
+             env: env
+           ) do
+        :ok -> :ok
+        {:error, line} -> IO.puts(:stderr, "loop: #{line}")
+      end
+    end
+  end
+
+  defp figures("turn", d),
+    do: %{
+      "role" => d["role"],
+      "input" => d["input"],
+      "cache_write" => d["cache_creation"],
+      "cache_read" => d["cache_read"],
+      "output" => d["output"],
+      "usd" => d["cost_usd"],
+      "wall_ms" => d["wall_ms"],
+      "tool_calls" => d["tool_calls"],
+      "new_session" => d["new_session"]
+    }
+
+  defp figures("repair", d), do: %{"round" => d["round"]}
+  defp figures("verdict", d), do: %{"verdict" => d["verdict"]}
+
+  defp figures("closed", d),
+    do: %{
+      "scope" => "task",
+      "outcome" => "converged",
+      "input" => d["input"],
+      "cache_write" => d["cache_creation"],
+      "cache_read" => d["cache_read"],
+      "output" => d["output"],
+      "usd" => d["cost_usd"],
+      "wall_ms" => d["wall_ms"],
+      "first_pass" => d["first_pass"],
+      "repairs" => d["repairs"],
+      "restarted" => d["restarted"]
+    }
+
+  defp figures("loop_ended", d),
+    do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
+
+  # The `GATEHOUSE_*` context of a gate run or event for `change` and
+  # `task`: the lane is the change's branch, model and effort the
+  # session's unless given.
+  defp env(st, change, task, model \\ nil, effort \\ nil) do
+    entry = (Map.get(st, :session) || %{})[:model] || []
+
+    [
+      {"LANE", change && Map.get(st, :branches, %{})[change]},
+      {"CHANGE", change},
+      {"TASK", task},
+      {"MODEL", model || entry[:model]},
+      {"EFFORT", effort || entry[:effort]}
+    ]
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Enum.map(fn {key, value} -> {"GATEHOUSE_" <> key, to_string(value)} end)
+  end
+
+  defp answer_profile(root, opts) do
+    with {:refused, [reason]} <- profile(root, opts), do: {:error, reason}
   end
 
   @doc """
@@ -877,9 +1515,10 @@ defmodule Lagrange.Loop.Runner do
     root = Path.expand(root)
 
     with {:ok, run} <- parked(root, prefix),
-         {:ok, rewrite} <- rewrite_reason(run, text) do
+         {:ok, rewrite} <- rewrite_reason(run, text),
+         {:ok, profile} <- answer_profile(root, opts) do
       loop = Ash.get!(Loop, run.loop_id)
-      config = Config.load(root)
+      config = HostProfile.on_host(profile, Config.load(root))
       worktree = loop.worktree
       :ok = Worktree.switch(worktree, run.branch)
       if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
@@ -897,7 +1536,8 @@ defmodule Lagrange.Loop.Runner do
         base: loop.base,
         config: config,
         coder: nil,
-        check: Keyword.get(opts, :check, &Gate.check/3),
+        profile: profile,
+        check: Keyword.get(opts, :check, &Gate.check/4),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},
@@ -924,7 +1564,7 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
-      fixed = Prompt.fixed(worktree, config[:session_tokens], 0)
+      fixed = Prompt.fields(worktree, task, config, entry, 0)
       {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
 
       ctx = %{

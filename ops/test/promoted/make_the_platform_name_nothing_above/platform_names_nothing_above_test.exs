@@ -7,6 +7,8 @@ defmodule Axonn.Promoted.MakeThePlatformNameNothingAbove.PlatformNamesNothingAbo
   """
   use ExUnit.Case, async: true
 
+  @moduletag closure: :tree
+
   @platform ~w(Accounts Assets Billing Mailer Metering Operators Passkeys
                Storage Tenancy Lagrange)
   @above ~w(Engine ModelAccess Tracing Deliverables Observability)

@@ -1,0 +1,99 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-200/S1
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S2
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S3
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S4
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S5
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S6
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S7
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S8
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-200/S9
+    test: test/lagrange/loop/dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-201/S1
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S2
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S3
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S4
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S5
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S6
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S7
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S8
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-201/S9
+    test: test/claude_plugin_dispatch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S1
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S2
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S3
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S4
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S5
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-202/S6
+    test: test/gatehouse/open_spec/dispatch_ingest_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-203/S1
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-203/S2
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-203/S3
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-203/S4
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-203/S5
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-203/S6
+    test: test/lagrange/loop/route_dispatch_test.exs
+    app: lagrange_loop

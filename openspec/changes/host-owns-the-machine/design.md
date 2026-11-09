@@ -136,7 +136,11 @@ An extension declares its edge part in its `roles.exs`, beside its roles and var
 edge: %{
   site: "edge/sandboxes.caddy.j2",
   env: "edge/sandboxes.env.j2",
-  settings: %{"base_domain" => :host_name, "tls_issuer" => {:one_of, ~w(acme internal)}},
+  settings: %{
+    "base_domain" => :host_name,
+    "tls_issuer" => {:one_of, ~w(acme internal)},
+    "tls_issuer_lifetime" => :duration
+  },
   required: ["base_domain"],
   exclusive: true,
   catch_all: true,
@@ -155,7 +159,7 @@ Each field has one job.
 
 - `site` renders top-level site blocks to `/etc/caddy/sites/<tenant>-<extension>.caddy`. `handle` renders routes the row's own site includes.
 - `env` renders lines into `/etc/caddy/caddy.env` for the global options that read the environment. The fragments themselves hold literal values.
-- `settings` names each value the part reads from the row and its type. Machine values stay in the host row under `edge`, keyed by extension. `mix lagrange.host.playbook` checks them when it writes `allocation.yml`. It refuses an extension the row does not name, a setting the part does not declare, a value of the wrong type and a required setting left out, names the row and the setting, and writes nothing. A row key no requirement declares is refused the same way. No type takes Caddy text. `:host_name` is a DNS name, and `{:one_of, words}` is one of the words.
+- `settings` names each value the part reads from the row and its type. Machine values stay in the host row under `edge`, keyed by extension. `mix lagrange.host.playbook` checks them when it writes `allocation.yml`. It refuses an extension the row does not name, a setting the part does not declare, a value of the wrong type and a required setting left out, names the row and the setting, and writes nothing. A row key no requirement declares is refused the same way. No type takes Caddy text. `:host_name` is a DNS name, `:duration` is digits and one of `ms`, `s`, `m`, `h`, `d`, and `{:one_of, words}` is one of the words. `tls_issuer_lifetime` carries the issuer option Axonn's live Caddyfile passes in `$AXONN_TLS_ISSUER_OPTIONS` (`lifetime 7d` on dev, nothing in production).
 - `exclusive` holds the part to one row per machine. A second row naming it is refused before anything is written, naming both rows and the extension. `mix host.converge` runs the same check, so a hand-edited `allocation.yml` meets it too.
 - `catch_all` marks a site that serves every host name, and it requires `exclusive`. Its row renders no site of its own, because the catch-all serves the row's domains, and the row's handles go inside the catch-all instead. Its file is the last import, so every named site precedes it. Caddy sorts a site without a host after named ones as well, and step 0's `caddy adapt` shows the catch-all as the last route of its server.
 - `runtime_routes` names the server the part's release writes at runtime through the admin socket. It requires `exclusive`, so a machine has one runtime writer at most. The next section holds its rules.

@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-09
+status: approved
+level: process
+depends_on: [prepare-a-worktree-once-per-lock]
+blast_radius: contained
+autonomy: attended
+stream: gates

@@ -42,6 +42,29 @@ defmodule Gatehouse.Tests.Store do
   def skipped_dir(store), do: beside(store, "skipped")
 
   @doc """
+  Records that `part` (`"plain"` or `"global"`) of the test file at `path`
+  failed in its last run, beside `store` (`testing/FR-1073`). The record is
+  by path, not by key: the fix changes the key. One file per part, so the
+  two lanes of a split file never overwrite each other.
+  """
+  def record_failure(store, path, part), do: record(failed_dir(store), failure(path, part))
+
+  @doc "Removes the failure record of `part` of `path`, after that part passed."
+  def clear_failure(store, path, part) do
+    File.rm(Path.join(failed_dir(store), failure(path, part)))
+    :ok
+  end
+
+  @doc "Whether any part of the test file at `path` failed in its last run."
+  def failed?(store, path),
+    do: Enum.any?(~w(plain global), &passed?(failed_dir(store), failure(path, &1)))
+
+  defp failed_dir(store), do: beside(store, "failed")
+
+  defp failure(path, part),
+    do: Base.encode16(:crypto.hash(:sha256, path), case: :lower) <> "." <> part
+
+  @doc """
   Records `test`'s wall time under `tier` (`:machine_global`, `:lane` or
   `:plain`), keeping its last #{@samples}, one file per test and tier beside
   `store`, so lanes finishing together never overwrite each other.

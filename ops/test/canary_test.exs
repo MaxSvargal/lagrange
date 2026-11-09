@@ -94,6 +94,8 @@ defmodule Ops.CanaryTest do
   end
   """
 
+  @hook %{".githooks/pre-push" => "nohup mix lagrange.canary --after-push \"$head\" &\n"}
+
   defp repo(dir, files) do
     for {path, text} <- files do
       File.mkdir_p!(Path.dirname(Path.join(dir, path)))
@@ -190,7 +192,7 @@ defmodule Ops.CanaryTest do
     assert report =~ "marker"
   end
 
-  @tag scenario: "testing/FR-923/S1"
+  @tag subject: "testing/FR-923/S1"
   test "a product whose precommit fails warns and names the product's failed step", %{
     tmp_dir: tmp
   } do
@@ -200,7 +202,7 @@ defmodule Ops.CanaryTest do
              {:warned, "fail fixture precommit: openspec.ash.sync (lagrange #{commit})"}
   end
 
-  @tag scenario: "testing/FR-295/S3"
+  @tag subject: "testing/FR-295/S3"
   test "a product's suite runs and is reported when its precommit fails", %{tmp_dir: tmp} do
     {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite)
 
@@ -223,7 +225,8 @@ defmodule Ops.CanaryTest do
 
   @tag scenario: "testing/FR-295/S4"
   test "a blocking product that fails fails the step", %{tmp_dir: tmp} do
-    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite, blocking: true)
+    files = Map.put(@hook, "marker", "here")
+    {lagrange, commit} = lagrange(tmp, files, @failing_suite, blocking: true)
 
     assert Ops.Canary.report(lagrange, nil) ==
              {:error,
@@ -312,5 +315,177 @@ defmodule Ops.CanaryTest do
 
     assert [%{"status" => "ok", "product" => "fixture"}] =
              results |> JSON.encode!() |> JSON.decode!()
+  end
+
+  @tag scenario: "testing/FR-295/S5"
+  test "with no blocking product the step builds nothing and says the products run after the push",
+       %{tmp_dir: tmp} do
+    {lagrange, _commit} = lagrange(tmp, Map.put(@hook, "marker", "here"), @failing_suite)
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+
+    assert_received {:mix_shell, :info,
+                     ["canary: no blocking product, the rest run after the push"]}
+
+    refute File.exists?(Path.join(lagrange, "tmp/canary/fixture"))
+    assert Ops.Canary.stamp(lagrange) == ""
+  end
+
+  @tag subject: "testing/FR-295/S5"
+  test "while the pre-push hook starts no run after the push, the step builds every product",
+       %{tmp_dir: tmp} do
+    {lagrange, commit} = lagrange(tmp, %{"marker" => "here"}, @failing_suite)
+
+    assert {:warned, "fail fixture precommit: openspec.ash.sync, test (lagrange " <> rest} =
+             Ops.Canary.report(lagrange, nil)
+
+    assert rest == commit <> ")"
+  end
+
+  defp git!(dir, args), do: {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+
+  # A fixture Lagrange checkout whose pre-push hook starts the run after the
+  # push, with a bare `origin` whose `main` is the checkout's head.
+  defp pushed(tmp, files, mix) do
+    {lagrange, commit} = lagrange(tmp, Map.merge(@hook, files), mix)
+    origin = Path.join(tmp, "origin.git")
+    git!(tmp, ["init", "--quiet", "--bare", origin])
+    git!(lagrange, ["remote", "add", "origin", origin])
+    git!(lagrange, ["push", "--quiet", "origin", "main"])
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: lagrange)
+    {lagrange, commit, String.trim(sha)}
+  end
+
+  defp at_once(_label, fun), do: fun.()
+
+  defp ledger_rows(lagrange) do
+    lagrange
+    |> Path.join(".git/gatehouse/ledger.tsv")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.map(&String.split(&1, "\t"))
+  end
+
+  @tag scenario: "testing/FR-295/S1"
+  test "after the push lands, a product the commit breaks is reported with its step and the commit",
+       %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{}, @mix)
+
+    assert {:warned, "fail fixture compile (lagrange " <> rest} =
+             Ops.Canary.after_push(lagrange, sha, hold: &at_once/2)
+
+    assert rest == commit <> ")"
+    assert_received {:mix_shell, :info, ["canary: fail fixture compile (lagrange " <> _]}
+    assert {out, 0} = System.cmd("git", ["ls-remote", "origin", "refs/heads/main"], cd: lagrange)
+    assert out =~ sha
+  end
+
+  @tag scenario: "testing/FR-295/S2"
+  test "after the push lands, healthy products print one ok line each", %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{"marker" => "here"}, @mix)
+
+    assert Ops.Canary.after_push(lagrange, sha, hold: &at_once/2) == :ok
+    assert_received {:mix_shell, :info, ["canary: ok fixture test (lagrange " <> rest]}
+    assert rest == commit <> ")"
+    assert [[_time, "canary", "canary", "ok", _seconds, ^commit]] = ledger_rows(lagrange)
+  end
+
+  @tag scenario: "testing/FR-295/S3"
+  test "after the push lands, a failed precommit and a failed suite are both named with their tails",
+       %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{"marker" => "here"}, @failing_suite)
+
+    assert Ops.Canary.after_push(lagrange, sha, hold: &at_once/2) ==
+             {:warned, "fail fixture precommit: openspec.ash.sync, test (lagrange #{commit})"}
+
+    assert_received {:mix_shell, :info, ["canary: fail fixture " <> report]}
+    assert report =~ "precommit: openspec.ash.sync:\n"
+    assert report =~ "1 test, 1 failure: Fixture.SessionTest"
+  end
+
+  @tag scenario: "testing/FR-923/S1"
+  test "a product's precommit failing after the push writes a warned canary row naming the step",
+       %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{"marker" => "here"}, @failing_precommit)
+
+    assert {:warned, _} = Ops.Canary.after_push(lagrange, sha, hold: &at_once/2)
+
+    assert [[_time, "canary", "canary", "warned", _seconds, ^commit, found]] =
+             ledger_rows(lagrange)
+
+    assert found == "fail fixture precommit: openspec.ash.sync (lagrange #{commit})"
+  end
+
+  @tag scenario: "testing/FR-295/S6"
+  test "the run waits for the remote's main to become the pushed commit, then builds",
+       %{tmp_dir: tmp} do
+    {lagrange, _commit, _sha} = pushed(tmp, %{"marker" => "here"}, @mix)
+    File.write!(Path.join(lagrange, "later"), "")
+    git!(lagrange, ["add", "-A"])
+    git!(lagrange, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "later"])
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: lagrange)
+    sha = String.trim(sha)
+
+    test = self()
+
+    hold = fn _label, fun ->
+      send(test, :landed)
+      fun.()
+    end
+
+    run = Task.async(fn -> Ops.Canary.after_push(lagrange, sha, every_ms: 50, hold: hold) end)
+
+    refute_receive :landed, 500
+    refute File.exists?(Path.join(lagrange, "tmp/canary/fixture"))
+    git!(lagrange, ["push", "--quiet", "origin", "main"])
+
+    assert_receive :landed, 30_000
+    assert Task.await(run, :infinity) == :ok
+    assert File.exists?(Path.join(lagrange, "tmp/canary/fixture"))
+  end
+
+  @tag subject: "testing/FR-295/S6"
+  test "a push that never lands builds nothing and says so", %{tmp_dir: tmp} do
+    {lagrange, _commit, _sha} = pushed(tmp, %{"marker" => "here"}, @mix)
+    File.write!(Path.join(lagrange, "later"), "")
+    git!(lagrange, ["add", "-A"])
+    git!(lagrange, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "later"])
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: lagrange)
+    sha = String.trim(sha)
+
+    assert Ops.Canary.after_push(lagrange, sha, wait_ms: 200, every_ms: 50, hold: &at_once/2) ==
+             :not_landed
+
+    assert_received {:mix_shell, :info, ["canary: " <> said]}
+    assert said == "#{sha} did not land, nothing run"
+    refute File.exists?(Path.join(lagrange, "tmp/canary"))
+    refute File.exists?(Path.join(lagrange, ".git/gatehouse/ledger.tsv"))
+  end
+
+  @tag scenario: "testing/FR-295/S7"
+  test "a push gate in another worktree prints the last landed commit's failed canary first",
+       %{tmp_dir: tmp} do
+    {lagrange, commit, sha} = pushed(tmp, %{"marker" => "here"}, @failing_precommit)
+    other = Path.join(tmp, "other")
+    git!(lagrange, ["worktree", "add", "--quiet", "--detach", other])
+
+    Ops.Canary.print_last(other)
+    refute_received {:mix_shell, :info, _}
+
+    assert {:warned, _} = Ops.Canary.after_push(lagrange, sha, hold: &at_once/2)
+    flush_shell()
+    Ops.Canary.print_last(other)
+
+    assert_received {:mix_shell, :info, ["canary after the push: warned at " <> line]}
+    assert line =~ ~r/^#{commit} \(\S+\): fail fixture precommit: openspec\.ash\.sync /
+    assert line =~ "(lagrange #{commit})"
+  end
+
+  defp flush_shell do
+    receive do
+      {:mix_shell, _, _} -> flush_shell()
+    after
+      0 -> :ok
+    end
   end
 end

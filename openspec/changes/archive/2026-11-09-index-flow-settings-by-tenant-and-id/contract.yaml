@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-604/S1
+    test: test/lagrange/engine/flow_settings_index_test.exs
+    app: lagrange_engine

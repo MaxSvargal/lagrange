@@ -37,8 +37,8 @@ defmodule LagrangeHost.HostDeployTest do
 
   describe "deployment/FR-098/S3: the default push builds without the framework origin" do
     @deploy Path.join(LagrangeHost.priv(), "bin/deploy.sh")
-    @host_half "#!/bin/sh\necho \"host half $*\"\n"
-    @ssh "#!/bin/sh\nexec sh -c \"$2\"\n"
+    @host_half "#!/bin/sh\necho \"host half $*\"\necho \"steps [$LAGRANGE_DEPLOY_STEPS]\"\n"
+    @ssh "#!/bin/sh\nexec env -u LAGRANGE_DEPLOY_STEPS sh -c \"$2\"\n"
     @sudo """
     #!/bin/sh
     [ "$1" = -n ] && shift
@@ -99,6 +99,79 @@ defmodule LagrangeHost.HostDeployTest do
     end
   end
 
+  describe "deployment/FR-267: the push converges the runtime roles before it sends anything" do
+    setup %{tmp_dir: dir} do
+      product = Path.join(dir, "product")
+      mix_project!(product, "")
+      host_half(product)
+      commit!(product)
+
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(Path.join(bin, "mix"), """
+      #!/bin/sh
+      echo "mix $*"
+      [ "$1" = host.converge ] && exit "${CONVERGE_STATUS:-0}"
+      exit 0
+      """)
+
+      File.chmod!(Path.join(bin, "mix"), 0o755)
+      {:ok, product: product}
+    end
+
+    @tag scenario: "deployment/FR-267/S2"
+    test "the runtime roles converge on the named host before the push", ctx do
+      tags = [{"LAGRANGE_PUSH_TAGS", "runtime"}, {"LAGRANGE_HOST", "box"}]
+      {out, status} = push(ctx.tmp_dir, ctx.product, tags)
+
+      assert status == 0, out
+      assert out =~ "mix host.converge --host box -- --tags runtime"
+      [before_push, _] = String.split(out, "deploy: sending")
+      assert before_push =~ "mix host.converge"
+    end
+
+    @tag scenario: ["deployment/FR-267/S2", "deployment/FR-077/S2"]
+    test "a failed converge stops the deploy before anything is sent", ctx do
+      tags = [
+        {"CONVERGE_STATUS", "2"},
+        {"LAGRANGE_PUSH_TAGS", "runtime"},
+        {"LAGRANGE_HOST", "box"}
+      ]
+
+      {out, status} = push(ctx.tmp_dir, ctx.product, tags)
+
+      assert status == 1
+      assert out =~ "the host roles did not converge"
+      refute out =~ "deploy: sending"
+      refute File.exists?(Path.join(ctx.tmp_dir, "build"))
+    end
+
+    @tag scenario: "deployment/FR-267/S3"
+    test "the push tags a product names converge in place of runtime", ctx do
+      tags = [{"LAGRANGE_PUSH_TAGS", "browser,toolchain"}, {"LAGRANGE_HOST", "box"}]
+      {out, 0} = push(ctx.tmp_dir, ctx.product, tags)
+
+      assert out =~ "mix host.converge --host box -- --tags browser,toolchain"
+      refute out =~ "--tags runtime"
+    end
+  end
+
+  describe "deployment/FR-273: the push hands the deploy steps to the host half" do
+    @tag scenario: "deployment/FR-273/S1"
+    test "the steps reach the host half whole, quotes and newlines kept", %{tmp_dir: dir} do
+      product = Path.join(dir, "product")
+      mix_project!(product, "")
+      host_half(product)
+      commit!(product)
+      steps = "before_cutover /opt/shop/build/it's.sh\nbefore_cutover /opt/shop/build/b.sh"
+
+      {out, 0} = push(dir, product, [{"LAGRANGE_DEPLOY_STEPS", steps}])
+
+      assert out =~ "steps [#{steps}]"
+    end
+  end
+
   defp mix_project!(dir, deps) do
     File.mkdir_p!(dir)
 
@@ -117,7 +190,7 @@ defmodule LagrangeHost.HostDeployTest do
     File.chmod!(script, 0o755)
   end
 
-  defp push(dir, product) do
+  defp push(dir, product, extra \\ []) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -137,7 +210,7 @@ defmodule LagrangeHost.HostDeployTest do
           {"LAGRANGE_PRODUCT_ROOT", product},
           {"LAGRANGE_BUILD_DIR", Path.join(dir, "build")},
           {"LAGRANGE_ACCOUNTS_ENV", accounts}
-        ]
+        ] ++ extra
 
     System.cmd("bash", [@deploy, "--push", "op@host"],
       cd: product,

@@ -1,0 +1,118 @@
+# The account's own clone of the mirror that `lagrange-prepush` checks out and proves, and the
+# settings it reads (`deployment/FR-256`). The clone is the account's, apart from its loop checkout.
+- name: Where the prepush clone and the run logs are
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_path: "{{ lagrange_loop_prepush_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_acct_prepush_repo }}"
+    lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+    lagrange_acct_passes: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.passes"
+
+- name: Where each seat's prepush clone is, the first at the base path and the others suffixed with their number
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_seat_paths: "{{ [lagrange_acct_prepush_path] + (range(2, (lagrange_loop_prepush_seats | int) + 1) | map('string') | map('regex_replace', '^', lagrange_acct_prepush_path ~ '-') | list) }}"
+
+- name: The directories above the clone and the logs, created as the account
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: "{{ [lagrange_acct_prepush_path | dirname, lagrange_acct_logs] | unique }}"
+
+- name: The recorded-pass directory every seat clone of every account links its stores to (`deployment/FR-263`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_passes }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+
+- name: The helper's settings, written from the row
+  ansible.builtin.template:
+    src: prepush.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/prepush.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
+- name: A missing prepush clone, one per seat, is made from the mirror, as the account, when the mirror holds a branch
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git', item] }}"
+    creates: "{{ item }}/.git"
+  loop: "{{ lagrange_acct_prepush_seat_paths }}"
+  when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
+
+- name: Each prepush checkout's server remote points at the mirror, for shared requirement-id claims
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        path=$1; mirror=$2
+        cur=$(git -C "$path" remote get-url server 2>/dev/null) || { git -C "$path" remote add server "$mirror" && echo added; exit; }
+        [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
+      - sh
+      - "{{ item }}"
+      - "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
+  loop: "{{ lagrange_acct_prepush_seat_paths }}"
+  register: lagrange_prepush_server
+  changed_when: lagrange_prepush_server.stdout | trim != ''
+  when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
+
+- name: Where the mirror is and the request its hook writes
+  ansible.builtin.set_fact:
+    lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
+    lagrange_acct_green_request: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/lagrange-green-request"
+
+- name: The mirror records a request after each push of main, and the account proves it (`deployment/FR-258`, `deployment/FR-262`)
+  ansible.builtin.template:
+    src: post-receive.j2
+    dest: "{{ lagrange_acct_mirror }}/hooks/post-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0755"
+
+- name: The account's user unit directories
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants]
+
+- name: The account's green path and service units, written from the row (`deployment/FR-262`)
+  ansible.builtin.template:
+    src: "lagrange-green.{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/lagrange-green.{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [path, service]
+  register: lagrange_acct_green_units
+
+- name: The path unit is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-green.path
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-green.path"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_green_wants
+
+- name: The user manager reads the units and runs the path unit
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-green.path
+  when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed
+  changed_when: true

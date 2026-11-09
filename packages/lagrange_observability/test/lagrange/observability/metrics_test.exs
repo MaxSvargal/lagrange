@@ -26,10 +26,7 @@ defmodule Lagrange.Observability.MetricsTest do
   end
 
   defp undeclared do
-    declared =
-      Enum.flat_map(Catalog.entries(), &Catalog.events/1) ++
-        Catalog.events() ++ Catalog.hand_written() ++ Telemetry.library_events()
-
+    declared = Catalog.events() ++ Catalog.derived_events() ++ Telemetry.library_events()
     for %{event_name: event} <- Telemetry.metrics(), event not in declared, do: event
   end
 

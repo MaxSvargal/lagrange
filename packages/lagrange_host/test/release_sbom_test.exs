@@ -48,4 +48,46 @@ defmodule LagrangeHost.ReleaseSbomTest do
     assert MapSet.size(names) > 1
     assert MapSet.subset?(MapSet.new(Map.keys(locked), &to_string/1), names)
   end
+
+  @tag timeout: 300_000
+  test "an umbrella's bom.json is written although its root has dependencies of its own",
+       %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule Umbrella.MixProject do
+      use Mix.Project
+
+      def project do
+        [apps_path: "apps", deps_path: #{inspect(Path.join(@workspace, "deps"))},
+         deps: [{:jason, "~> 1.0"}]]
+      end
+    end
+    """)
+
+    app = Path.join([dir, "apps", "demo"])
+    File.mkdir_p!(app)
+
+    File.write!(Path.join(app, "mix.exs"), """
+    defmodule Demo.MixProject do
+      use Mix.Project
+
+      def project do
+        [app: :demo, version: "0.1.0", build_path: "../../_build", lockfile: "../../mix.lock",
+         deps_path: #{inspect(Path.join(@workspace, "deps"))},
+         deps: [{:sbom, "~> 0.12", runtime: false}]]
+      end
+    end
+    """)
+
+    File.cp!(Path.join(@workspace, "mix.lock"), Path.join(dir, "mix.lock"))
+    File.write!(Path.join(dir, "none.env"), "")
+    run("mix", ["deps.unlock", "--unused"], dir)
+    run("mix", ["compile"], dir)
+    rel = Path.join(dir, "rel")
+    File.mkdir_p!(rel)
+
+    out = run("bash", [@release, "sbom", rel], dir)
+
+    refute out =~ "could not be written"
+    assert rel |> Path.join("bom.json") |> File.exists?()
+  end
 end

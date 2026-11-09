@@ -1,0 +1,31 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1132/S1
+    test: test/gatehouse/preset_test.exs
+    app: gatehouse
+  - id: testing/FR-1132/S2
+    test: test/gatehouse/preset_test.exs
+    app: gatehouse
+  - id: testing/FR-1133/S1
+    test: test/gatehouse/shellcheck_step_test.exs
+    app: gatehouse
+  - id: testing/FR-1134/S1
+    test: test/gatehouse/planner/diff_test.exs
+    app: gatehouse
+  - id: testing/FR-1135/S1
+    test: test/lagrange_test_kit/lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1136/S1
+    test: test/lagrange_test_kit/source_rules_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1136/S2
+    test: test/lagrange_test_kit/source_rules_no_product_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1137/S1
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse

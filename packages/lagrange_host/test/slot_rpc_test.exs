@@ -1,5 +1,5 @@
 defmodule LagrangeHost.SlotRpcTest do
-  @moduledoc "`deployment/FR-086/S3`: an operator's `bin/<product> rpc` beside a slot started on its rendered files."
+  @moduledoc "`deployment/FR-086/S3`, `deployment/FR-272`: `bin/<product> rpc` beside a slot started on its rendered files."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -7,6 +7,13 @@ defmodule LagrangeHost.SlotRpcTest do
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @templates Path.join(LagrangeHost.package_roles(), "platform/templates")
   @defaults "@" <> Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+  @health Path.join(LagrangeHost.priv(), "bin/host-health.sh")
+
+  @observability """
+  defmodule Lagrange.Observability do
+    def firing_alerts!("", authorize?: false), do: [%{rule: "disk_full", fired_at: "then"}]
+  end
+  """
 
   @tag subject: "deployment/FR-086/S3"
   test "rpc runs beside the slot node and skips the wait its peer costs the node", %{
@@ -52,7 +59,68 @@ defmodule LagrangeHost.SlotRpcTest do
     assert out =~ ~s({:"#{product}_a@127.0.0.1", [:"#{product}_b@127.0.0.1"]})
   end
 
-  defp build_release(dir) do
+  @tag scenario: "deployment/FR-272/S1"
+  test "the cutover's health check answers beside a slot whose environment pins the node's port",
+       %{tmp_dir: dir} do
+    bin = build_release(dir, @observability)
+    product = "demo#{System.unique_integer([:positive])}"
+    dist = free_port()
+    pin = "-kernel inet_dist_listen_min #{dist} inet_dist_listen_max #{dist}"
+
+    env =
+      slot_env(dir, product, dist)
+      |> Map.merge(%{"RELEASE_DISTRIBUTION" => "name", "ERL_FLAGS" => pin})
+
+    server =
+      Port.open({:spawn_executable, bin}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        args: ["start"],
+        env: Enum.map(env, fn {k, v} -> {~c"#{k}", ~c"#{v}"} end)
+      ])
+
+    {:os_pid, pid} = Port.info(server, :os_pid)
+    on_exit(fn -> System.cmd("kill", ["-9", "#{pid}"], stderr_to_stdout: true) end)
+    await_started(server, "")
+
+    root = bin |> Path.dirname() |> Path.dirname()
+    deployed = Path.join(dir, "deployed")
+    File.mkdir_p!(deployed)
+    File.ln_s!(root, Path.join(deployed, "slot-a"))
+    File.ln_s!(root, Path.join(deployed, "current"))
+
+    slot = for {k, v} <- env, do: ~s(#{k}="#{v}"\n)
+    File.write!(Path.join(dir, "etc/slot-a.env"), slot)
+    File.write!(Path.join(dir, "accounts.env"), "LAGRANGE_SERVE_USER=serve\n")
+    stubs = Path.join(dir, "stubs")
+    File.mkdir_p!(stubs)
+    stub(stubs, "systemctl", "#!/bin/sh\nexit 0\n")
+    stub(stubs, "as", "#!/bin/sh\n[ \"$1\" = -n ] && shift\nshift 2\nexec \"$@\"\n")
+
+    assert {out, 0} =
+             System.cmd(@health, ["alerts"],
+               env: [
+                 {"PATH", stubs <> ":" <> System.get_env("PATH")},
+                 {"LAGRANGE_PRODUCT", "demo"},
+                 {"LAGRANGE_DEPLOYED", deployed},
+                 {"LAGRANGE_SLOT_ENV", Path.join(dir, "etc")},
+                 {"LAGRANGE_ENV_FILE", Path.join(dir, "absent.env")},
+                 {"LAGRANGE_ACCOUNTS_ENV", Path.join(dir, "accounts.env")},
+                 {"LAGRANGE_AS_PATH", Path.join(stubs, "as")}
+               ],
+               stderr_to_stdout: true
+             )
+
+    assert out == "disk_full fired then\n"
+  end
+
+  defp stub(dir, name, body) do
+    File.write!(Path.join(dir, name), body)
+    File.chmod!(Path.join(dir, name), 0o755)
+  end
+
+  defp build_release(dir, extra \\ nil) do
     project = Path.join(dir, "demo")
     File.mkdir_p!(project)
 
@@ -65,6 +133,8 @@ defmodule LagrangeHost.SlotRpcTest do
     """)
 
     File.mkdir_p!(Path.join(project, "lib"))
+
+    if extra, do: File.write!(Path.join(project, "lib/extra.ex"), extra)
 
     File.write!(Path.join(project, "lib/demo.ex"), """
     defmodule Demo do

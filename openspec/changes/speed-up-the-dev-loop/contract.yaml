@@ -83,12 +83,6 @@ scenarios:
   - id: testing/FR-1072/S5
     test: test/tier_inputs_test.exs
     app: ops
-  - id: testing/FR-935/S8
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
-  - id: testing/FR-935/S9
-    test: test/gatehouse/heavy_run_test.exs
-    app: gatehouse
   - id: testing/FR-901/S5
     test: test/gatehouse/budget_test.exs
     app: gatehouse

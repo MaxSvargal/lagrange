@@ -61,7 +61,10 @@ defmodule LagrangeHost.HostReportTest do
 
     fn exe, args, _opts ->
       send(test, {:remote, exe, args})
-      {output, status}
+
+      if List.last(args) =~ "host-health.sh",
+        do: {~s({"sandboxes":{"failed":0,"stuck":0},"alerts":[]}\n), 0},
+        else: {output, status}
     end
   end
 
@@ -82,7 +85,8 @@ defmodule LagrangeHost.HostReportTest do
       out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, ["--dry-run"], deps) end)
       script = Path.join(LagrangeHost.priv(), "bin/deploy.sh")
 
-      assert out =~ "env LAGRANGE_PRODUCT=demo #{script} --push max@10.0.0.1"
+      assert out =~
+               ~r"env LAGRANGE_PRODUCT=demo [^\n]*#{Regex.escape(script)} --push max@10.0.0.1"
 
       assert out =~
                "ssh max@10.0.0.1 'sudo -n env LAGRANGE_PRODUCT=demo " <>
@@ -91,6 +95,38 @@ defmodule LagrangeHost.HostReportTest do
       rollback = capture_io(fn -> task(root, Mix.Tasks.Host.Rollback, ["--dry-run"], deps) end)
       assert rollback =~ "env LAGRANGE_PRODUCT=demo /opt/demo/build/deps/lagrange"
       refute_received {:remote, _, _}
+    end
+  end
+
+  describe "deployment/FR-267: host.deploy names the tags the push converges" do
+    @tag scenario: "deployment/FR-267/S2"
+    test "a product that names no push tags converges runtime", %{tmp_dir: root} do
+      product(root)
+      File.rm!(Path.join(root, "ops/host/deploy.sh"))
+      deps = [runner: recording("", 0), state: root]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, ["--dry-run"], deps) end)
+
+      assert out =~ "LAGRANGE_PUSH_TAGS=runtime LAGRANGE_HOST=box "
+    end
+
+    @tag scenario: "deployment/FR-267/S3"
+    test "a product's push tags replace runtime", %{tmp_dir: root} do
+      product(root)
+      File.rm!(Path.join(root, "ops/host/deploy.sh"))
+
+      write(
+        root,
+        "ops/host.exs",
+        inspect(%{release: "demo", settle: 0, push_tags: ~w(browser toolchain)})
+      )
+
+      deps = [runner: recording("", 0), state: root]
+
+      out = capture_io(fn -> task(root, Mix.Tasks.Host.Deploy, ["--dry-run"], deps) end)
+
+      assert out =~ "LAGRANGE_PUSH_TAGS=browser,toolchain LAGRANGE_HOST=box "
+      refute out =~ "runtime"
     end
   end
 
@@ -274,7 +310,14 @@ defmodule LagrangeHost.HostReportTest do
       items = out |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
 
       assert Enum.map(items, &{&1["status"], &1["item"]}) ==
-               [{"ok", "cutover"}, {"fail", "logs"}, {"fail", "release"}, {"warn", "redeploy"}]
+               [
+                 {"ok", "cutover"},
+                 {"fail", "logs"},
+                 {"ok", "sandboxes"},
+                 {"ok", "alerts"},
+                 {"fail", "release"},
+                 {"warn", "redeploy"}
+               ]
 
       assert Enum.find(items, &(&1["item"] == "release"))["next"] == "mix host.status"
       assert error.mix == 3

@@ -4,10 +4,12 @@ defmodule Gatehouse.Verdicts do
   per gate verdict, keyed by the tree hash it judged, appended to
   `gatehouse/verdicts.jsonl` under the checkout's common git directory, which
   every worktree shares and nothing commits. A row holds `tree`, `gate`
-  (`precommit` or `handback`), `status` (`ok` or `failed`), `commit`, `at`
-  and `failed`, each failed step with its first finding. The last row of a
-  tree and gate is its verdict, so a rebase or an amend that keeps the tree
-  keeps it.
+  (`precommit`, `handback` or `openspec.check`), `status` (`ok` or
+  `failed`), `commit`, `at` and `failed`, each failed step with its first
+  finding; an `openspec.check` row adds `base`, the fork commit it read
+  the diff from, `actor` and `source`, the check build
+  (`testing/FR-1172`). The last row of a tree and gate is its verdict,
+  so a rebase or an amend that keeps the tree keeps it.
   """
   @moduledoc tier: :public
 

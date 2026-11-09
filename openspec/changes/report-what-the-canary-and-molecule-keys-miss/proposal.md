@@ -69,20 +69,20 @@ modification of its text or an SCR against it.
 
 ## Risks and decided questions
 
-- **Q1. What N and what period for the full run?** Recommended,
-  pending the orchestrator: every 10th landing or 24 hours, whichever
+- **Q1. What N and what period for the full run?** Decided by the
+  orchestrator, 2026-11-06: every 10th landing or 24 hours, whichever
   first. The day bound governs on a quiet day and the count on a busy
   one, so at most a day's or ten landings' changes pass between full
-  checks, whichever is less. The full run's length
-  is not measured; task 1.3 measures it and sets N so a busy day's full
-  runs stay under one hour of heavy-run time.
+  checks, whichever is less. The full run's length is not measured; task
+  1.3 measures it and sets N so a busy day's full runs stay under one
+  hour of heavy-run time.
 - **Q2. Should the absent canary write the canary's own ledger row?**
-  Recommended, pending the orchestrator: no. Only the gate's `canary`
+  Decided by the orchestrator, 2026-11-06: no. Only the gate's `canary`
   step row says `warned`, so a canary started later by the offered
   command still writes the head's row and the next gate prints the real
   result.
-- **Q3. Which head is "landed"?** Recommended, pending the
-  orchestrator: the newest push record whose head
+- **Q3. Which head is "landed"?** Decided by the orchestrator,
+  2026-11-06: the newest push record whose head
   `refs/remotes/origin/main` contains, so a push that never landed is
   never reported as missing a canary.
 - Risk: a flaky Molecule scenario reads as a contradicted pass. Removing
@@ -109,9 +109,12 @@ None.
 - `.githooks/pre-push`: writes the push record before starting the
   background run. A protected path: the edit goes through the person's
   approval.
-- `ops/lib/canary.ex`, `ops/lib/mix/tasks/lagrange.canary.ex`: the push
-  record, the three-way report, and the full run after the canary.
-- `ops/lib/mix/tasks/lagrange.molecule_full.ex`: new.
+- `lagrange_ops`: `ops/lib/canary.ex` and
+  `ops/lib/mix/tasks/lagrange.canary.ex` gain the push record, the
+  three-way report, and the full run after the canary;
+  `ops/lib/mix/tasks/lagrange.molecule_full.ex` is new. The tests
+  `ops/test/canary_absent_test.exs` and `ops/test/molecule_full_test.exs`
+  run in this app.
 - `packages/gatehouse`: removing one pass from a tier's store, if the
   store has no such call yet.
 - `docs/agents/gates.md`: the two new lines a prepush can print.

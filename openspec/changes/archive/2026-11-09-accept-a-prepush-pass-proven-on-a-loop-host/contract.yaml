@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1111/S1
+    test: test/gatehouse/pass_import_test.exs
+    app: gatehouse
+  - id: testing/FR-1111/S2
+    test: test/gatehouse/pass_import_test.exs
+    app: gatehouse
+  - id: testing/FR-1111/S3
+    test: test/gatehouse/pass_import_test.exs
+    app: gatehouse
+  - id: testing/FR-1111/S4
+    test: test/gatehouse/pass_import_test.exs
+    app: gatehouse

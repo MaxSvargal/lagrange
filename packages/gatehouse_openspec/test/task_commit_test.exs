@@ -104,10 +104,20 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert {:error, "nothing is staged" <> _} = TaskCommit.commit(root, @change, "2.1", [])
   end
 
-  test "the subject cuts the task's first line to 72 characters" do
-    text = String.duplicate("word ", 20)
+  @tag scenario: "coding-loop/FR-237/S1"
+  test "the subject holds the task's first sentence cut at a word boundary" do
+    long = "Prove the test kit under rootless, after 3.5. As each account starts it runs more"
 
-    assert TaskCommit.message("c", %{id: "1.1", text: text}, []) ==
-             "c 1.1: #{text |> String.slice(0, 72) |> String.trim_trailing()}\n\nChange: c\nTask: 1.1\n"
+    assert TaskCommit.message("c", %{id: "3.6", text: long}, []) ==
+             "c 3.6: Prove the test kit under rootless, after 3.5\n\nChange: c\nTask: 3.6\n"
+
+    text = "Prove the test kit under rootless mode with every account that starts a lane"
+    subject = "c 1.1: " <> "Prove the test kit under rootless mode with every"
+
+    assert TaskCommit.message("c", %{id: "1.1", text: text}, [])
+           |> String.starts_with?(subject <> "\n")
+
+    assert TaskCommit.message("c", %{id: "1.1", text: String.duplicate("x", 80)}, []) ==
+             "c 1.1: #{String.duplicate("x", 50)}\n\nChange: c\nTask: 1.1\n"
   end
 end

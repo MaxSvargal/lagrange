@@ -1,0 +1,78 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-019/S1
+    test: test/gatehouse/tests/keep_going_test.exs
+    app: gatehouse
+  - id: gates/FR-019/S2
+    test: test/gatehouse/tests/keep_going_test.exs
+    app: gatehouse
+  - id: gates/FR-019/S3
+    test: test/gatehouse/tests/keep_going_test.exs
+    app: gatehouse
+  - id: gates/FR-019/S4
+    test: test/gatehouse/tests/keep_going_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S1
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S2
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S3
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S4
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S5
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-020/S6
+    test: test/gatehouse/failure_report_test.exs
+    app: gatehouse
+  - id: gates/FR-021/S1
+    test: test/gatehouse/tests/repeat_variants_test.exs
+    app: gatehouse
+  - id: gates/FR-021/S2
+    test: test/gatehouse/tests/repeat_variants_test.exs
+    app: gatehouse
+  - id: gates/FR-021/S3
+    test: test/gatehouse/tests/repeat_variants_test.exs
+    app: gatehouse
+  - id: gates/FR-022/S1
+    test: test/gatehouse/failure_report_flake_test.exs
+    app: gatehouse
+  - id: gates/FR-022/S2
+    test: test/gatehouse/failure_report_flake_test.exs
+    app: gatehouse
+  - id: gates/FR-022/S3
+    test: test/gatehouse/failure_report_flake_test.exs
+    app: gatehouse
+  - id: gates/FR-022/S4
+    test: test/gatehouse/failure_report_flake_test.exs
+    app: gatehouse
+  - id: gates/FR-022/S5
+    test: test/gatehouse/failure_report_flake_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-220/S1
+    test: test/lagrange/loop/gate_report_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-220/S2
+    test: test/lagrange/loop/gate_report_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-220/S3
+    test: test/lagrange/loop/gate_report_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-220/S4
+    test: test/lagrange/loop/gate_report_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-220/S5
+    test: test/lagrange/loop/gate_report_test.exs
+    app: lagrange_loop

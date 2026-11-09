@@ -37,8 +37,7 @@ defmodule LagrangeHost.EnvVariablesTaskTest do
         - ansible.builtin.include_tasks: #{@task}
     """)
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       [
         "--from",
         "ansible-core==#{ansible_core()}",

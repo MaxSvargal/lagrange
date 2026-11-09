@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-006/S1
+    test: test/gatehouse/sobelow_scope_test.exs
+    app: gatehouse
+  - id: gates/FR-006/S2
+    test: test/gatehouse/sobelow_scope_test.exs
+    app: gatehouse
+  - id: gates/FR-006/S3
+    test: test/gatehouse/sobelow_scope_test.exs
+    app: gatehouse
+  - id: gates/FR-006/S4
+    test: test/gatehouse/sobelow_scope_test.exs
+    app: gatehouse
+  - id: gates/FR-006/S5
+    test: test/gatehouse/sobelow_scope_test.exs
+    app: gatehouse
+  - id: gates/FR-006/S6
+    test: test/gates/sobelow_lists_test.exs
+    app: lagrange_ops
+  - id: verification/FR-066/S1
+    test: test/lagrange_gen/generated_app_gates_test.exs
+    app: lagrange_gen
+  - id: verification/FR-066/S2
+    test: test/lagrange_gen/generated_app_gates_test.exs
+    app: lagrange_gen
+  - id: verification/FR-066/S3
+    test: test/lagrange_gen/generated_app_gates_test.exs
+    app: lagrange_gen

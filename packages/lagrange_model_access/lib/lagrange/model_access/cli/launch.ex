@@ -479,7 +479,8 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   The cgroup base under which each invocation gets its own scope.
 
   This is the whole of descendant reaping: without a cgroup the wrapper
-  signals only the immediate child, orphaning the harness's tool subprocesses.
+  signals its child's process group, and a tool subprocess that leaves that
+  group (`setsid`, a daemon) is orphaned.
 
   Returns `nil` where no usable cgroup v2 exists, probed with
   `ExSandbox.Capability.check(:resource_limits)` rather than inferred from the
@@ -586,7 +587,8 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   The guarantees this backend does not provide on this host.
 
   The static `Backend.unmet/1` table, plus `:cancellation` where the host has
-  no cgroups (backgrounded tool subprocesses survive a cancel) and
+  no cgroups (a tool subprocess that leaves the child's process group
+  survives a cancel) and
   `:host_toolchain` where no safe toolchain is reachable.
   """
   @spec unmet_guarantees() :: [{atom(), Backend.guarantee()}]
@@ -643,10 +645,12 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
       level: :not_provided,
       note:
         "descendant reaping requires cgroups and this host has none " <>
-          "(`cleanup_all_children()` is guarded by `if (cgroup_path)`, " <>
-          "muontrap.c:1168-1171). The immediate child is reaped, but processes " <>
-          "the harness backgrounded survive cancellation, so the harness's own " <>
-          "SIGTERM teardown is load-bearing rather than a backstop (FR-011, R18)"
+          "(`cleanup_all_children()` runs only with a cgroup path, muontrap.c). " <>
+          "The wrapper signals its child's process group, so the child and " <>
+          "everything it left in that group are reaped, but a process that " <>
+          "started a session or group of its own (`setsid`, a daemon) survives " <>
+          "cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
+          "rather than a backstop (FR-011, R18)"
     }
   end
 

@@ -21,92 +21,8 @@ violation.
 ## Which gate runs what
 
 `Ops.Gates` (`ops/lib/gates.ex`) names each step's prerequisites, scope and
-fix. `mix gates.check --write` generates the table below; `mix gates.check`
-fails on a difference or a step with no fix.
-
-<!-- gates:start -->
-`mix precommit`:
-
-| Step | Checks | Scope | Needs | Guards | Fix |
-|---|---|---|---|---|---|
-| `compile` | compiles with warnings as errors | whole |  |  | edit the file and line the compiler above |
-| `deps.unlock` | no unused entry in mix.lock | whole |  |  | run `mix deps.unlock --unused`; `mix fix` runs it |
-| `format` | the formatter would change nothing | diff |  |  | run `mix format`; `mix fix` runs it |
-| `source_rules` | the rules about source text (`testing/FR-026`) | diff | `compile` | security | edit each file:line above, or permit it in its rule |
-| `text` | no Cyrillic outside the allowlist (`verification/FR-1040`) | whole |  |  | edit each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry |
-| `readonly` | an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`) | whole |  | security | edit nothing under the path above: undo the change, and ask a person to make it if it is needed |
-| `prompt_names` | every mix task and path a shipped prompt names exists (report) (`platform/FR-213`) | whole |  |  | edit each file:line above: name a task or path that exists; only a person adds a `prompt_names: [allow:]` entry |
-| `doc_links` | every relative link and anchor in the agent docs resolves (`verification/FR-1081`) | diff |  |  | edit each file:line above: retarget the link, or drop the sentence |
-| `task_ledger` | an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`) | whole |  | security | edit the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite |
-| `shellcheck` | shell scripts pass shellcheck at warning severity | diff |  |  | edit each file:line shellcheck printed above |
-| `ansible_lint` | the Ansible tree passes ansible-lint, production profile | diff |  |  | edit each file:line above |
-| `package_tests` | a framework package's tests stay standalone, keyed and unhurried; overflow is reported (`testing/FR-006` to `FR-010`) | diff |  |  | edit each file:line above; a reported ceiling overflow needs no edit |
-| `quarantine` | quarantine tags are owned and dated; the cap is reported (`testing/FR-050`) | whole |  |  | edit fix the test above, drop its tag |
-| `codemap` | the codemap's table matches the packages and contexts (`testing/FR-301`) | diff |  |  | run `mix gatehouse.codemap --write`; `mix fix` runs it |
-| `gate_answers` | test gate answers are declared, via the kit (`testing/FR-034`) | diff |  |  | edit each file:line above: a declared action, `refuses: true` or answer/3 |
-| `test_put_env` | a test declares its config and OS env, never `put_env` (`testing/FR-039`, `FR-049`) | diff |  |  | edit each file:line above: a `config:` tag or with_config/2; an `env:` tag or with_env/1 |
-| `boundary.packages` | each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`) | diff | `compile` |  | edit the module above: put it in a boundary, or give the project an exemption row |
-| `package_surface` | stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`) | diff |  |  | edit the export, option or read above: use, hide or delete it |
-| `complexity` | each package's size, config reads and lone behaviours under their ceilings; overflow is reported | diff |  |  | edit the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows |
-| `deprecations` | deprecations past their removal date, or with none, are reported (`testing/FR-300`) | diff |  |  | edit remove the deprecated function above, or give its message a removal date |
-| `registries` | every declared queue, config key, env var and test subject is used, and every used one declared | diff |  |  | edit the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows |
-| `rule_tests` | tests enforcing a declaration rule from outside are reported (`testing/FR-085`) | diff |  |  | edit the rule above: move it into its DSL's verifier, or its row in ops/baselines/rule_tests.tsv |
-| `signal_listeners` | no inline signal listener runs in the commit of an emitter in another domain (`platform/FR-122`) | diff | `compile` |  | edit each listener above: deliver it with AshOban.Signals, or make the operation a Reactor |
-| `pubsub_check` | no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`) | diff | `compile` |  | edit each module above: fold the topic in a live view, or listen to a signal with AshOban.Signals |
-| `described_actions` | every public action of a package resource has a `description` | diff | `compile` |  | edit each action above: give it a `description` |
-| `gettext` | a package's committed gettext catalogue is what a fresh extract and merge writes | diff |  |  | edit each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext |
-| `ash_codegen` | touched projects' snapshots and migrations match their resources (`platform/FR-047`) | diff | `compile` |  | edit the resource above, or run `mix ash.codegen <name>` with the project's domains and paths |
-| `dead_paths` | Every path and glob a gate's configuration names matches a file | whole |  |  | edit the entry in the gate's configuration |
-
-`mix prepush`:
-
-A step not listed is in an earlier table, run whole.
-
-| Step | Checks | Scope | Needs | Guards | Fix |
-|---|---|---|---|---|---|
-| `packages compile alone` | kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`) | whole |  |  | edit the package file and line the compiler above |
-| `layers` | wrong-way layer refs past the ceiling fail; new compile-time edges reported (`platform/FR-025`, `FR-046`, `FR-064`) | whole | `compile` |  | edit the reference above: name a lower layer's public module |
-| `deprecations` | deprecations more than 30 days past their removal date fail (`testing/FR-300`) | whole |  |  | edit remove the deprecated function above, or give its message a removal date |
-| `openspec.check` | every OpenSpec and docs process check | whole | `compile` |  | edit what the Fix: line under each failing check above names |
-| `sobelow` | security findings at medium confidence or above | whole |  | security | edit the finding above; a reviewed false positive gets a row with a reason in its project's .sobelow-skips.tsv |
-| `deps.audit` | no retired package or advisory in a tracked mix.lock outside deps.accepted | whole |  | security | edit run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason |
-| `affected` | unpassed tests, graders and due tiers (`testing/FR-003`) | whole | all above | isolation | edit the failing test in the lane log above |
-| `package_repeat` | a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`) | whole | all above |  | edit the test above: rerun it with the seed shown and remove the order it depends on |
-| `test.quarantine` | the quarantined tests (report) | whole | all above |  | edit the failing test in the lane log above |
-| `canary` | the products build at this Lagrange commit (report; `LAGRANGE_CANARY=0` skips) (`testing/FR-295`); a removed package a product names refuses (`testing/FR-1043`) | whole | `compile` |  | edit the product printed above: file its fix with the Lagrange commit it names; on a refusal, drop the removed package from the product first |
-
-`mix openspec.check`:
-
-| Check | Fix |
-|---|---|
-| change shape | edit each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/ |
-| openspec validate | edit the change file and line `openspec validate --all` printed above |
-| openspec.ids.check | edit the colliding id printed above in the open change; `mix openspec.id.next` gives a free one |
-| openspec.status.check | edit each change printed above: its status in tasks.md must match its ticked tasks |
-| proposed contract | edit each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios |
-| ticked without a contract | edit each change printed above: approve its proposed contract |
-| contract test location | edit each contract test printed above: move it to the path it names |
-| pending graders | edit each grader printed above: name an unticked task of its change in `pending:`, or drop the tag |
-| scenario links | edit each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a baseline row |
-| spec bytes | edit each spec printed above only if you want it shorter; `mix gatehouse.openspec.bytes --write` lowers rows |
-| archive index | run `mix gatehouse.openspec.archive_index --write` |
-| archive binaries | edit each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it |
-| obligation lock | edit each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it |
-| spec refs | edit each ref printed above: point it at the module or file that exists now, or drop it; an intended absence takes a baseline row |
-| cited ids | edit each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows |
-| cited ids lowered | run `mix gatehouse.openspec.cited --write` |
-| archived scenarios promoted | edit each finding above: `mix fix` for a rename, else restore the scenario |
-| gates.check | run `mix gates.check --write` |
-| docs.rules | edit each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)` |
-| bookkeeping.attributes | edit `.gitattributes`: give each file printed above the `merge=bookkeeping` attribute |
-| bookkeeping.debt | edit each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]` |
-
-`mix gatehouse.run live`:
-
-| Step | Checks | Scope | Needs | Guards | Fix |
-|---|---|---|---|---|---|
-| `test.live` | the tests that call the real agent CLI | whole |  |  | edit the failing test in the lane log above |
-<!-- gates:end -->
+fix. `mix gatehouse.brief --gates` prints the table of every step, generated
+from them; `mix gates.check` fails on a step with no fix.
 
 ### Commit
 
@@ -118,15 +34,18 @@ A step not listed is in an earlier table, run whole.
   printing the ones that need a person; raising a ceiling never is one.
   `--dry-run` prints the commands.
   (unenforced)
-- **Steps marked `diff` are scoped to the diff** (`Ops.DiffScope` for one that
-  reads content or narrows its argv; `verification/FR-069`), whole when it
-  cannot be read; how `prepush` skips a passed step: Gatehouse's usage rules.
+- **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
+  `verification/FR-069`), whole when it cannot be read; how `prepush`
+  skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`):
-  one `mix format` over the staged Elixir files whose working copy equals
-  the staged copy, staged again. A partly staged file is refused, not
-  formatted, with the commands that format and stage it.
+- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
+  Gatehouse's usage rules).
+- **A `precommit` of a tree that already passed runs nothing**
+  (`testing/FR-1113`): the verdict record holds a green `precommit` for the
+  working-tree hash, so `mix precommit` prints `precommit: passed on tree
+  <short>, nothing to rerun` and exits 0. `--all` or `--base` always runs.
+  (check: packages/gatehouse/lib/gatehouse/gates.ex)
 - **`test` is not in `precommit`**: it made commits wait.
 - **Every step is a check, never a mutation**: `mix format` or `mix
   deps.unlock --unused` as a step never fails. (unenforced)
@@ -135,16 +54,20 @@ A step not listed is in an earlier table, run whole.
 
 ### Ratchets
 
-- **A ceiling only reports** (`testing/FR-059`): an overflow prints a
-  `reported:` finding and the step exits 0. Rules (a
-  source read, a framework subject, a forbidden domain edge) still block.
+- **A limit only reports** (`testing/FR-059`), to the diff that touched
+  it; `mix gatehouse.limits` lists every row. Rules (a source read, a
+  framework subject, a forbidden domain edge) still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`): the `bookkeeping` driver in Gatehouse's usage rules.
 
 ### Push
 
-- **`mix openspec.check` runs once per push**: `pre-push` runs it for a
-  branch other than `main` (or `master`), `prepush` for `main`, and `verify`.
+- **`mix openspec.check --all` runs once per push**: `pre-push` on every
+  branch, `main` included, `prepush`, and `verify`. Without `--all` it
+  returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
+  A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
+  returns at once on a tree that already passed (`testing/FR-1113`).
+  `pre-push` reads no `prepush` pass.
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -155,24 +78,61 @@ A step not listed is in an earlier table, run whole.
   Linux, naming skips.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
+- **`mix lagrange.land BRANCH... [--name NAME]` lands up to the push**
+  (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made by
+  `mix gatehouse.lane.new`, each branch merged with `git merge --no-edit` as
+  the orchestrator, `mix precommit`, `mix openspec.check`, and `origin/main`
+  fetched and checked to be an ancestor. It prints the push command and
+  never pushes; the first red step stops it with its fix, and a second run
+  reuses the tree. (check: ops/test/land_test.exs)
+- **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
+  main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
+  tree, and it pushes again, at most three times; a conflict aborts the
+  rebase and names the files.
 - **A push to `main` needs ssh keepalives**, or it dies silently with exit
   141 during `prepush`: `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **A push to `main` reads a recorded pass** (`testing/FR-940`): `mix
-  prepush` that passes on a clean tree appends `prepush<TAB>commit<TAB>tree`
-  to `_build/prepush.passed`, and `pre-push` runs `mix gatehouse.passed
-  prepush <sha>` for each pushed trunk head, refusing one with no row and
-  naming `mix prepush`. Run `mix prepush`, then push; the push runs no suite.
+- **`main` is proved after it lands** (`deployment/FR-258`): the loop
+  host's mirror starts `lagrange-prepush main <sha>` after each push of
+  `main`; a pass moves `refs/heads/green` to the sha, forward only, and a
+  failure writes the log path to `lagrange-green-failed` in the mirror,
+  which `mix lagrange.loop status` shows as `Red main:` (`coding-loop/FR-238`).
+  The server loops' Lagrange checkouts follow `green`: the repository row's
+  `branch` is `green`. `mix gatehouse.passed.import prepush <commit> --from
+  <ssh-target>:<checkout-path>` still records a loop host's pass locally
+  (`testing/FR-1111`)
+  (check: packages/gatehouse/test/gatehouse/pass_import_test.exs).
+
+### Environment
+
+- **A step the machine failed ends `environment`, not `failed`**: a full
+  disk, a read-only file system or Docker down, shown by a signature in the
+  step's message and confirmed by a probe. The run exits 75, keeps no
+  verdict, catch or memory row for it, and a `prepush` below its disk floor
+  starts no step (`GATEHOUSE_DISK_FLOOR`, MB). `mix gatehouse.disk` asks the
+  floor's question; `mix gatehouse.lanes.prune` frees space.
+  (check: packages/gatehouse/test/gatehouse/environment_test.exs)
 
 ### Lanes
 
-- **The suites run side by side** (`Ops.Lanes`, its env pins), each lane its
+- **The suites run side by side** (`Ops.Lanes`), each lane its
   own `test` alias, directory, log, Postgres container and `TMPDIR`, ports
-  hashed from `MIX_TEST_PARTITION`; a red lane's failed tests rerun alone.
+  hashed from `MIX_TEST_PARTITION`.
 - **Every Lagrange lane is `:single`**; a product's table may split one
   (Gatehouse's usage rules).
+- **`mix openspec.id.next` reserves the ids it prints** for the branch
+  (`verification/FR-1105`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_reservation_test.exs)
+- **`mix openspec.id.next` also claims each id on the shared remote** as
+  `refs/ids/<id>` (`id_remote:`, `server` by default), so clones see each
+  other; `--claim ID` claims one written by hand (`verification/FR-1158`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/id_remote_test.exs)
+- **`unreserved ids`**: a requirement id the branch adds and nobody reserved
+  fails an agent with the `--claim` command; it is advisory for a person or
+  a clone with no remote (`verification/FR-1160`).
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/unreserved_ids_test.exs)
 
 ### Loop
 

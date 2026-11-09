@@ -12,4 +12,7 @@
 
 ## 3. Map
 
-- [ ] 3.1 Add `LagrangeHost.Molecule.reaches/3` and `mix host.scenarios affected RANGE`; verify `testing/FR-1005/S1` to `S3` with a fixture tree and a two-commit range; oracle: a role added to `converge.yml` by `include_role` only is still reached.
+- [x] 3.1 Add `LagrangeHost.Molecule.reaches/3` and `mix host.scenarios affected RANGE`; verify `testing/FR-1005/S1` to `S3` with a fixture tree and a two-commit range; oracle: a role added to `converge.yml` by `include_role` only is still reached.
+  As built: `LagrangeHost.Molecule.Reach` reads every YAML file of the scenario's folder, since `cohost` converges through `steps/*.yml` playbooks and not through `converge.yml`. A reached role's tasks, handlers and `meta/main.yml` are read the same way. A role included as `"{{ item }}"` over `lagrange_role_parts.KIND` reaches the parts a `roles.exs` registers for KIND, as `confinement` and `databases` include them. Any other templated name, as `default`'s `LAGRANGE_ROLE`, or an unreadable file reaches every role. A file in a scenario's own folder names that scenario alone. With no `ops/host.exs`, only the packages' scenarios count, so a lane in the Lagrange checkout can run it.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/molecule/reach.ex -- replaced the `meta/main.{yml,yaml}` wildcard in `role_files/1` with `[]`, so a role's dependencies are not read
+  Caught-by: packages/lagrange_host/test/host_scenarios_affected_test.exs -- "testing/FR-1005/S2 a role listed in meta/main.yml names the scenario of the depending role"

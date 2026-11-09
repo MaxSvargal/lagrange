@@ -1,0 +1,122 @@
+defmodule Lagrange.Loop.Finish do
+  @moduledoc """
+  The steps of a converged change's finish that need no agent
+  (`coding-loop/FR-020`): the radius's `finish:` commands, the reviewer's
+  prompt (`coding-loop/FR-019`), the archive and lock commit, and the
+  repair task that carries findings back to a coder.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Git
+
+  @diff_bytes 60_000
+
+  @doc """
+  Runs the `finish:` commands `config` names for `radius` in `worktree`.
+  One finding per failed command, with its tail of output.
+  """
+  @spec commands(Path.t(), keyword(), atom()) :: [map()]
+  def commands(worktree, config, radius) do
+    for cmd <- List.wrap((config[:finish] || [])[radius]),
+        {out, status} = System.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true),
+        status != 0 do
+      finding(
+        "finish: [#{radius}:] `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000)
+      )
+    end
+  end
+
+  @doc "The reviewer's prompt for `change` in `worktree`, with the diff against `base`."
+  @spec prompt(Path.t(), String.t(), String.t()) :: String.t()
+  def prompt(worktree, change, base) do
+    dir = "openspec/changes/#{change}"
+    diff = Git.run!(worktree, ["diff", base <> "...HEAD"])
+
+    diff =
+      if byte_size(diff) > @diff_bytes,
+        do: binary_part(diff, 0, @diff_bytes) <> "\n[diff cut at #{@diff_bytes} bytes]",
+        else: diff
+
+    """
+    Review the finished change #{change} in #{worktree}.
+    What was approved: #{dir}/proposal.md, #{dir}/tasks.md, #{dir}/specs/ and the change's contract, if it has one.
+    Block only on what the change gets wrong against them: a scenario not met, behaviour nobody approved, a test that does not test what it names. Skip style; the gates own it.
+    Name each finding with its file and line.
+
+    The diff against the base:
+
+    #{diff}
+    """
+  end
+
+  @doc """
+  Archives `change` in `worktree` with `openspec archive` and rewrites the
+  obligation lock when `openspec: [lock:]` is set, in one runner commit.
+  `{:ok, sha}` or `{:error, findings}`.
+  """
+  @spec archive(Path.t(), String.t()) :: {:ok, String.t()} | {:error, [map()]}
+  def archive(worktree, change) do
+    case System.cmd("openspec", ["archive", change, "--yes"],
+           cd: worktree,
+           stderr_to_stdout: true,
+           env: Git.runner_env()
+         ) do
+      {_, 0} ->
+        if Gatehouse.OpenSpec.settings(worktree)[:lock],
+          do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
+
+        Git.run!(worktree, ["add", "-A"])
+        Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env())
+        {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+
+      {out, status} ->
+        _ = Git.run(worktree, ["checkout", "-q", "--", "."])
+        _ = Git.run(worktree, ["clean", "-fdq"])
+        {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
+    end
+  end
+
+  @doc """
+  Leaves the base's conflicting hunks in `worktree` as a merge of `old` in
+  progress, for a repair coder to resolve. The conflicted files' findings.
+  """
+  @spec conflict(Path.t(), String.t()) :: [map()]
+  def conflict(worktree, old) do
+    _ = Git.run(worktree, ["merge", "--no-commit", "--no-ff", old], env: Git.runner_env())
+
+    for file <-
+          String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
+            trim: true
+          ) do
+      %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    end
+  end
+
+  @doc "A synthetic task that hands `findings` of `kind` to a fresh coder of `change`."
+  @spec repair_task(String.t(), atom(), [map()], non_neg_integer()) :: map()
+  def repair_task(change, kind, findings, n) do
+    %{
+      id: "finish-#{n}",
+      change: change,
+      text:
+        "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
+          Enum.map_join(findings, "\n", &("- " <> place(&1))),
+      estimate: nil,
+      line: nil,
+      paths: [],
+      apps: [],
+      repair: kind
+    }
+  end
+
+  @doc "A finding's file, line and message on one line."
+  @spec place(map()) :: String.t()
+  def place(f) do
+    at = Enum.join(Enum.reject([f[:file], f[:line]], &is_nil/1), ":")
+    fix = if f[:fix], do: " (fix: #{f[:fix]})", else: ""
+    if at == "", do: f.message <> fix, else: "#{at} #{f.message}#{fix}"
+  end
+
+  defp finding(message),
+    do: %{step: "finish", file: nil, line: nil, message: message, fix: nil, blocking: true}
+end

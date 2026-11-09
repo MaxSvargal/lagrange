@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Agent do
           model: keyword(),
           resume: String.t() | nil,
           schema: map(),
-          env: [{String.t(), String.t()}],
+          env: [{String.t(), String.t() | false}],
           on_call: (non_neg_integer() -> :cont | :halt)
         }
 

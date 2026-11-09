@@ -68,6 +68,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginScopedTestsTest do
 
   defp stamp(ctx), do: File.read!(Path.join(ctx.checkout, "_build/gatehouse_prepared"))
 
+  @tag scenario: "verification/FR-1051/S1"
   test "verification/FR-1051/S1 a recorded deps path", ctx do
     deps = Path.join(ctx.shared, "deps")
     prepare(ctx, [{"MIX_DEPS_PATH", deps}])
@@ -75,6 +76,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginScopedTestsTest do
     assert edit(ctx) == "test deps=#{deps} build=unset"
   end
 
+  @tag scenario: "verification/FR-1051/S2"
   test "verification/FR-1051/S2 no stamp", ctx do
     assert edit(ctx, [{"MIX_DEPS_PATH", "/tmp/d"}]) == "test deps=/tmp/d build=unset"
   end

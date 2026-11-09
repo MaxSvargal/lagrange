@@ -34,8 +34,8 @@ defmodule Gatehouse.HeavyRunDiskTest do
   defp prepush(context, probe) do
     script = """
     Application.ensure_all_started(:mix)
-    Application.put_env(:gatehouse, :docker_free_bytes, #{probe})
-    Application.put_env(:gatehouse, :root, #{inspect(context.dir)})
+    Gatehouse.Config.put_override(:docker_free_bytes, #{probe})
+    Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
     #{@gate}
     Gatehouse.Gates.main(:prepush, gates: Gate)
     """

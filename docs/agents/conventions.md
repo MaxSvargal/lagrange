@@ -67,8 +67,8 @@ The clarification budget and the Non-Goals rule are in `config.yaml`'s `rules.pr
 ### Write the SHALL in the body, not only in the header
 
 `openspec validate --strict` warns when a requirement's RFC-2119 keyword
-appears only in its `### Requirement:` header. Put a `SHALL` or `MUST`
-sentence in the body too. (check: openspec validate)
+appears only in its `### Requirement:` header. The body must say `SHALL` or
+`MUST` too. (check: openspec validate)
 
 ⚠️ Eleven archived requirements lack the keyword and stand, so `openspec
 validate` gates on ERROR; a new delta that trips the warning is a defect.
@@ -165,7 +165,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   | `hosting-routing` | `Lagrange.Hosting.Routing` | DomainRegistration, ProjectLabel, CrawlerFile, AuthorizationRecord: labels, the certificate gate and the proxy route set |
 
   Domain-less capabilities are prose-primary, graded by their scenarios
-  alone (Axonn's `mix openspec.ash.sync` sees only `ash_domains`): `deployment`,
+  alone (`mix gatehouse.openspec.ash_sync` sees only `ash_domains`): `deployment`,
   `admin-console` (`packages/lagrange_admin_kit`), `web-shell` and `agents`
   (`Lagrange.Deliverables`).
 
@@ -219,8 +219,8 @@ A product's web app is no shared home: web code two apps share goes to a package
   the DSL carries its own prose. Write it on the action, not as prose in the
   spec (Principle III). Never hand-edit an `<!-- ash-derived:start -->`
   region: change the resource and re-sync. (check: described_actions)
-- Consult usage rules before using a dependency's API. Never assume framework
-  behavior from memory. (unenforced)
+- Never use a dependency's API from memory: read its usage rules first.
+  (unenforced)
 - Load `ash-framework` before touching a resource, action, policy or
   migration; `phoenix-framework` before LiveView, HEEx, components,
   controllers or forms. They hold the upstream usage rules.
@@ -292,8 +292,6 @@ The workarounds:
 
 ## Gates
 
-The tiers, each step's place and the ratchets: [`gates.md`](gates.md). A
-`*.ceiling` or `ops/baselines/*.tsv` row is a measured number; an overflow
-only reports (`testing/FR-059`). Lower a falling row with the `--write` task
-`.gatehouse.exs` names; a raise needs no trailer.
+The tiers, each step's place and the ratchets: [`gates.md`](gates.md). Every
+limit row, its band and owner: `mix gatehouse.limits` (`testing/FR-059`).
 

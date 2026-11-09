@@ -119,9 +119,9 @@ defmodule Gatehouse.SourceCache do
     :ok
   end
 
-  @doc "The cache directory: `:gatehouse, :cache_dir`, else `gatehouse_cache` beside the build's env directories."
+  @doc "The cache directory: the `:cache_dir` override, else `gatehouse_cache` beside the build's env directories."
   def store do
-    Application.get_env(:gatehouse, :cache_dir) ||
+    Gatehouse.Config.override(:cache_dir) ||
       Path.join(Path.dirname(Mix.Project.build_path()), "gatehouse_cache")
   end
 

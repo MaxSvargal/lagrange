@@ -106,8 +106,9 @@ defmodule Gatehouse.Memory do
     units = for {"unit:" <> _ = name, mb} <- last(root), into: %{}, do: {name, mb}
 
     steps =
-      for %Result{peak: peak, step: %{name: name}} <- results,
+      for %Result{peak: peak, step: %{name: name}, status: status} <- results,
           peak > 0,
+          status != :environment,
           into: %{},
           do: {name, Capped.mb(peak)}
 
@@ -120,8 +121,14 @@ defmodule Gatehouse.Memory do
 
   defp write_last(root, rows) do
     path = Path.join(root, @last)
-    File.mkdir_p!(Path.dirname(path))
-    File.write!(path, render(rows))
+
+    with :ok <- File.mkdir_p(Path.dirname(path)),
+         :ok <- File.write(path, render(rows)) do
+      :ok
+    else
+      {:error, reason} ->
+        Mix.shell().error("memory peaks not written: #{:file.format_error(reason)}")
+    end
   end
 
   @doc "The last run's rows under `root`."

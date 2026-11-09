@@ -83,10 +83,10 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert first.id =~ ~r/\A[0-9a-f]{8}\z/
 
     [decoded] =
-      root |> items() |> PersonQueue.render(:json) |> JSON.decode!() |> Map.fetch!("items")
+      root |> items() |> PersonQueue.Render.render(:json) |> JSON.decode!() |> Map.fetch!("items")
 
     assert Map.keys(decoded) |> Enum.sort() ==
-             ~w(anchor command covers due id reason recommendation type)
+             ~w(anchor blast_radius branches command covers due id reason recommendation type)
 
     assert decoded["id"] == first.id
 
@@ -106,8 +106,39 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.reason == "SCR-001: a requirement cannot be met"
     assert item.recommendation == "accept the proposed text."
     assert item.due == "2027-02-05"
-    assert item.command =~ "Decision: accepted as recommended"
-    assert item.command =~ "openspec/changes/a/scr/001-x.md"
+    assert item.command == "mix gatehouse.needs_person --accept openspec/changes/a/scr/001-x.md"
+  end
+
+  @tag scenario: "verification/FR-1121/S5"
+  test "answering an SCR through the queue sets its status and writes the decision", %{
+    tmp_dir: root
+  } do
+    setup_root(root)
+    path = "openspec/changes/a/scr/001-x.md"
+
+    change(root, "a", %{
+      "scr/001-x.md" => String.replace(@scr, "met\n\n", "met\n\nStatus: proposed\n\n")
+    })
+
+    commit(root, "tree")
+
+    assert [item] = items(root)
+    assert item.command == "mix gatehouse.needs_person --accept #{path}"
+
+    ["mix", "gatehouse.needs_person" | args] = String.split(item.command)
+    Mix.Tasks.Gatehouse.NeedsPerson.output(root, args, today: @today)
+    text = File.read!(Path.join(root, path))
+
+    assert Gatehouse.OpenSpec.ScrStatus.status(text) == {:ok, "accepted"}
+
+    assert Gatehouse.OpenSpec.ScrStatus.decision(text) == %{
+             "By" => "person",
+             "Date" => Date.to_iso8601(@today),
+             "Rationale" => "as recommended"
+           }
+
+    assert Gatehouse.OpenSpec.ScrStatus.problems(text) == []
+    assert items(root) == []
   end
 
   @tag scenario: "verification/FR-1066/S2"
@@ -231,5 +262,50 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert item.due == "2027-01-18"
     assert item.reason == "2 debt rows of @p end 2027-01-18..2027-01-30"
     assert items(root, within: 30) == []
+  end
+
+  @tag scenario: "verification/FR-1118/S5"
+  test "a ticked task keeps its person file's item open until the file is done", %{
+    tmp_dir: root
+  } do
+    setup_root(root)
+
+    action = """
+    Recommended: rotate it before the release
+    Blast-radius: coupled
+    Command: ops/rotate-deploy-key
+
+    # Rotate the deploy key
+    """
+
+    change(root, "a", %{
+      "tasks.md" => """
+      ## 1. Work
+
+      - [x] 1.1 Rotate the deploy key on the host
+        {person: person/003-rotate-key.md}
+      """,
+      "person/003-rotate-key.md" => action
+    })
+
+    commit(root, "tree")
+
+    assert [item] = items(root)
+    assert item.type == "external-action"
+    assert item.anchor == "openspec/changes/a/person/003-rotate-key.md"
+    assert item.command == "ops/rotate-deploy-key"
+    assert item.recommendation == "rotate it before the release"
+    assert item.reason == "Rotate the deploy key on the host"
+
+    put(root, "openspec/changes/a/person/003-rotate-key.md", action <> "\nDone: owner\n")
+    assert [_still_open] = items(root)
+
+    put(
+      root,
+      "openspec/changes/a/person/003-rotate-key.md",
+      action <> "\nDone: 2026-11-07 owner\n"
+    )
+
+    assert items(root) == []
   end
 end

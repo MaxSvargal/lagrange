@@ -1,0 +1,25 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-274/S1
+    test: test/deploy_steps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-274/S2
+    test: test/deploy_steps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-275/S1
+    test: test/host_run_test.exs
+    app: lagrange_host
+  - id: deployment/FR-275/S2
+    test: test/host_run_test.exs
+    app: lagrange_host
+  - id: deployment/FR-276/S1
+    test: test/host_names_no_package_test.exs
+    app: lagrange_host
+  - id: deployment/FR-276/S2
+    test: test/host_names_no_package_test.exs
+    app: lagrange_host

@@ -1,0 +1,97 @@
+defmodule Lagrange.Loop.ProgressTest do
+  # protects: a loop run prints one short line per phase as the runner records it, and prints nothing when no sink is given (coding-loop/FR-236)
+  use Lagrange.Loop.Case, async: false
+
+  alias Lagrange.Loop.Progress
+
+  @long "Build the lot with a title that runs far past sixty characters so the line has to cut it short"
+
+  defp collect(root, steps) do
+    me = self()
+    result = run_loop(root, ["c"], steps, progress: &send(me, {:line, &1}))
+    {result, drain([])}
+  end
+
+  defp drain(acc) do
+    receive do
+      {:line, line} -> drain([line | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-236/S1"
+  test "a converging run prints a line per phase, the title cut", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 #{@long}"])}})
+
+    {{{:ok, :converged, _}, _}, lines} =
+      collect(root, [%{write: %{"lib/a.ex" => "RED"}}, %{write: %{"lib/a.ex" => "a"}}])
+
+    assert "task 1.1: #{Progress.cut(@long, 60)}" in lines
+    assert String.length(Progress.cut(@long, 60)) == 60
+    assert "  coder session started" in lines
+    assert Enum.any?(lines, &(&1 =~ ~r/^  coder turn ended: \d+ tokens$/))
+    assert "  check failed: 1 findings (format)" in lines
+    assert "  check passed" in lines
+    assert Enum.any?(lines, &(&1 =~ ~r/^  task 1.1 ticked, commit [0-9a-f]{8}$/))
+    assert List.last(lines) == "loop ended: converged, exit 0"
+  end
+
+  @tag scenario: "coding-loop/FR-236/S2"
+  test "a parked task prints its ask and the loop's exit", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot", "1.2 Then"])}},
+        config: "[session_tokens: 220_000, soft_share: 0.8]"
+      )
+
+    note = %{
+      "partial" => true,
+      "done" => "none",
+      "not_done" => "all",
+      "learned" => "x",
+      "fragile" => "x",
+      "next" => "x",
+      "stable_files" => [],
+      "blocked" => "change x has not landed"
+    }
+
+    {{{:ok, :waiting, _}, _}, lines} =
+      collect(root, [
+        %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 180_000, 181_000], soft_note: note},
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    assert "  task 1.1 overflowed: blocked" in lines
+    assert "  task 1.1 parked, ask: blocked: task 1.1: change x has not landed" in lines
+    assert List.last(lines) == "loop ended: waiting, exit 10"
+  end
+
+  @tag scenario: "coding-loop/FR-236/S3"
+  test "without a sink the runner prints nothing", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert {{:ok, :converged, _}, _} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
+      end)
+
+    assert output == ""
+  end
+
+  @tag scenario: "coding-loop/FR-237/S2"
+  test "the loop's task commit subject names the change, the task and a short sentence",
+       %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => %{
+          tasks:
+            tasks(["1.1 Prove the kit under rootless, after 3.5. As each account starts it runs"])
+        }
+      })
+
+    {{:ok, :converged, loop}, _} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
+
+    assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") ==
+             ["c 1.1: Prove the kit under rootless, after 3.5"]
+  end
+end

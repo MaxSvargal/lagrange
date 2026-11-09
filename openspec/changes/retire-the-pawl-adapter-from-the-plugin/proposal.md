@@ -67,4 +67,7 @@ None.
   Cost: one file removed.
 - Axonn, Reelsberry: no copy of the template found in their gate
   configuration by this change; if one exists, the same one-file
-  removal. Cost: none or one file.
+  removal.
+  Cost: none or one file.
+  Escape hatch: a product that still runs pawl keeps its own copy of
+  the template, which this change does not touch.

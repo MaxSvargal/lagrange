@@ -123,6 +123,10 @@ defmodule Lagrange.Storage.Repository do
     {"GIT_CONFIG_SYSTEM", "/dev/null"},
     {"GIT_CONFIG_NOSYSTEM", "1"},
     {"GIT_TERMINAL_PROMPT", "0"},
+    # git's messages are read by the code (`Session`'s denied-path rule), so they stay English
+    # whatever locale the host runs in.
+    {"LC_ALL", "C"},
+    {"LANGUAGE", nil},
     {"GIT_DIR", nil},
     {"GIT_WORK_TREE", nil},
     {"GIT_INDEX_FILE", nil}

@@ -1,0 +1,18 @@
+cli: 2.1.280
+model: haiku
+tree: 7cacaf9a8e95ad2eb828e3284867503efb6eaf67
+outcome: converged
+status:
+  Runs:
+    loop 4c1244f7 rehearsal: converged
+      run 6bf9f134 rehearsal 1.1: converged
+  Per change (per closed task):
+    rehearsal (loop 4c1244f7): 1 closed, 129470 tokens (input 33, cache-creation 10627, cache-read 117688, output 1122), $0.0387, 13135 ms, ramp-up 30782
+  Coder sessions:
+    56f2f0bd-5766-463c-b879-f64ddfd8ea50: 1 closed ["1.1"], ramp-up 30782 re-read, cache-read 92%, 129470 tokens per closed task, start 30775, peak 32809, budget 220000, 187191 left
+  Last 1 closed tasks:
+    first check passed: 100%; repair rounds per task: 0.00; restarts: 0 ran, 0 converged
+    one-task sessions: 1, 129470 tokens and 30782 ramp-up per closed task, first-pass 100%
+    multi-task sessions: 0, n/a tokens and n/a ramp-up per closed task, first-pass n/a
+    tier coder contained haiku: $0.0387 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
+  Overflows:

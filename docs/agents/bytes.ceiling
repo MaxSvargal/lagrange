@@ -1,19 +1,13 @@
-# Bytes per agent doc; docs.rules reports a doc over its row or with none.
-# `mix docs.rules --write` lowers rows.
-CLAUDE.md 4238
-docs/agents/baseline-and-collisions.md 5320
-docs/agents/codemap.md 5165
-docs/agents/conventions.md 16457
-docs/agents/domain.md 3768
-docs/agents/gates.md 14740
-docs/agents/issue-tracker.md 3654
-docs/agents/measurements.md 3326
-docs/agents/skills.md 7264
-docs/agents/testing-evidence.md 9292
-docs/agents/testing-fixtures.md 8438
-docs/agents/testing-practices.md 5571
-docs/agents/testing-pipelines.md 11605
-docs/agents/testing-runs.md 7264
-docs/agents/testing-tiers.md 3546
-docs/agents/testing.md 7111
-docs/agents/triage-labels.md 3161
+# Bytes per agent doc, a glob row a pool; docs.rules reports a doc over its row, and fails a hot one the diff touched.
+# `mix docs.rules --write` lowers a row only past two bands; a raise ends `# change: <id>`. `mix gatehouse.limits` lists every row.
+CLAUDE.md 4750  # change: budget-the-ratchets-with-headroom
+docs/agents/baseline-and-collisions.md 5852  # change: budget-the-ratchets-with-headroom
+docs/agents/codemap.md 5682  # change: budget-the-ratchets-with-headroom
+docs/agents/conventions.md 16420  # change: budget-the-ratchets-with-headroom
+docs/agents/domain.md 4280  # change: budget-the-ratchets-with-headroom
+docs/agents/gates.md 14733  # change: budget-the-ratchets-with-headroom
+docs/agents/issue-tracker.md 3614  # change: budget-the-ratchets-with-headroom
+docs/agents/measurements.md 2676  # change: budget-the-ratchets-with-headroom
+docs/agents/skills.md 7263  # change: budget-the-ratchets-with-headroom
+docs/agents/testing*.md 58110
+docs/agents/triage-labels.md 3673  # change: budget-the-ratchets-with-headroom

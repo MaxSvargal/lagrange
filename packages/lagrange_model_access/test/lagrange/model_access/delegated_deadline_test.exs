@@ -14,8 +14,8 @@ defmodule Lagrange.ModelAccess.DelegatedDeadlineTest do
       ack sent     -> all 200812 bytes arrive, exit status 0
 
   10240 is `DEFAULT_STDIO_WINDOW` (`muontrap.c:102`). `child_wait_loop()` only
-  polls the output fds while `stdio_bytes_avail > 0` (`muontrap.c:844,850`) and
-  `process_acks()` is the only thing that restores credit (`muontrap.c:736`).
+  polls the output fds while `stdio_bytes_avail > 0` (`muontrap.c:850,856`) and
+  `process_acks()` is the only thing that restores credit (`muontrap.c:742`).
 
   So a stalled reader in *this* module and an unresponsive harness produce the
   identical observable, and a clock-only deadline resolves it in the worse
@@ -97,7 +97,7 @@ defmodule Lagrange.ModelAccess.DelegatedDeadlineTest do
              A deadline that expired while this module held the wrapper's ENTIRE
              flow-control window unacknowledged is a defect here, not an unresponsive
              harness -- the wrapper stopped polling because we never acked
-             (muontrap.c:844,850).
+             (muontrap.c:850,856).
 
              Recording it as :unresponsive sends an operator to investigate a harness
              that was working correctly, and hides a platform bug behind a plausible

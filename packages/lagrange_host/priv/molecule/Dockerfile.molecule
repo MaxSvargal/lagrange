@@ -1,7 +1,8 @@
 # A systemd Ubuntu 24.04 host with sshd that stands in for the Lima VM of ops/ansible/molecule.
-# docker build -f packages/lagrange_host/priv/molecule/Dockerfile.molecule --build-arg PUBKEY="$(cat key.pub)" -t lagrange-molecule-host docker
 # mix host.rehearse SCENARIO runs it as a container of its own, on a port Docker picks.
-FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
+# LagrangeHost.Molecule.Image builds each stage under a tag that carries a digest of this file,
+# packages.list and the ssh key: `bare` for a role's smoke scenario, `pkgs` for the others.
+FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS bare
 ARG PUBKEY
 RUN apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv openssh-server sudo python3 ca-certificates curl gnupg iproute2 dbus tzdata >/dev/null \
@@ -14,3 +15,9 @@ RUN apt-get update -qq \
  && systemctl enable ssh
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
+
+FROM bare AS pkgs
+COPY packages.list /tmp/packages.list
+RUN apt-get update -qq \
+ && grep -v '^#' /tmp/packages.list | DEBIAN_FRONTEND=noninteractive xargs --no-run-if-empty apt-get install -y -qq >/dev/null \
+ && rm -rf /var/lib/apt/lists/* /tmp/packages.list

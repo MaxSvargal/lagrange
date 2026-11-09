@@ -22,7 +22,7 @@ property of the artifact. A version restated in a second place can disagree with
 the first, and the disagreement is invisible until the artifact refuses to start
 on the target.
 
-Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](../../changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
+Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-migrate-from-a-release-not-a-mix-task/specs/deployment/spec.md).
 
 #### Scenario: no second statement of a pinned version exists {#deployment/FR-004/S1}
 
@@ -48,7 +48,7 @@ accepts a build, and refuses every sandbox. The installer is the only component
 positioned to catch that, because it is the only one that knows what it just
 tried to do.
 
-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
 
@@ -78,7 +78,7 @@ Anything whose correct value depends on *where the artifact runs* MUST be read
 in `config/runtime.exs`, and a required one MUST make the node refuse to boot
 when absent rather than fall back to a default.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 | Key | Site | Baked value |
 |---|---|---|
@@ -142,7 +142,7 @@ is answering. The ordering MUST be enforced by the service manager, not by the
 order an operator types commands. Stopping, starting or restarting a platform
 release during a deploy MUST NOT stop or restart the edge.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 The gate is `LagrangeWeb.InternalEndpoint`, bound to a loopback address by
 `config/config.exs`, with `LagrangeWeb.InternalEndpoint.Guard` refusing to boot on
@@ -264,7 +264,7 @@ rule, and the named rules MUST be exactly SSH, `:80` and `:443`. The firewall
 MUST be in place *before* the egress graders run, and those graders' passing
 after it is the evidence that it did not break confinement.
 
-Evidence: [2026-10-08-stand-up-the-production-host](../../changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
+Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
 
 #### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
 
@@ -290,7 +290,7 @@ replaces `pasta` and `/dev/net/tun`, which the host no longer needs. The
 evidence is the sentence `ExSandbox.Hardening.tier/0` produces, which is
 recorded into each sandbox's own state.
 
-Evidence: [2026-10-23-run-ci-through-the-gates](../../changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
+Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
 
 #### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
 
@@ -367,8 +367,6 @@ compressed swap. Under pressure inside the sandbox slice, an always-running
 environment's sandbox MUST be reclaimed after on-demand ones. The sandbox
 slice's share MUST be derived in the same budget, and provisioning MUST NOT
 lower a running slice's limits below what its sandboxes use.
-
-Evidence: .
 
 #### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
 
@@ -544,7 +542,7 @@ changes that commit does not hold.
 A pipeline that tests one tree and builds another is not a gate, it is two
 unrelated jobs that happen to run in order.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: the running node names the commit that was tested {#deployment/FR-020/S1}
 
@@ -580,7 +578,7 @@ weakness in it. What makes it safe to run on a production host is that the
 production host's secrets are not reachable from where it runs, and this is a
 property to be tested rather than arranged and believed.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: pipeline code cannot read the platform's secrets {#deployment/FR-021/S1}
 
@@ -655,7 +653,7 @@ same place the pipeline's untrusted code runs.
 The pipeline MUST read Elixir, OTP and Node versions from the repository's
 single pin, and MUST NOT restate any of them.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: changing the pin changes what the pipeline builds under {#deployment/FR-024/S1}
 
@@ -676,7 +674,7 @@ already reported. The deployment is not the restart; it is the restart plus the
 proof, and without the second half the first half is an outage with a green
 checkmark above it.
 
-Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](../../changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
+Evidence: [2026-10-20-build-the-platform-on-the-box-it-runs-on](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-20-build-the-platform-on-the-box-it-runs-on/specs/deployment/spec.md).
 
 #### Scenario: a release that does not answer is rolled back {#deployment/FR-026/S1}
 
@@ -1652,3 +1650,250 @@ The host SHALL count the open descriptors of the main process of each active uni
 #### Scenario: the alert warns before the probe fails {#deployment/FR-213/S4}
 - **WHEN** a named unit's count climbs past half its limit, then past 80%, then falls back
 - **THEN** the alert sends one warning, one critical escalation and one resolution, and ignores a record older than three minutes
+
+### Requirement: `deployment/FR-235` - any product checks its migrations against the serving release
+
+`lagrange_kernel` SHALL ship `mix lagrange.migrations.check`, which
+applies the rules of `deployment/FR-072` and `deployment/FR-090` to each
+migration added since `--base` (default: the merge base with `main`), or
+to the paths it is given. It SHALL find migrations under
+`priv/repo/migrations` of each app of the Mix project unless `--paths`
+names others. The migration classifier SHALL live in `lagrange_kernel`,
+and the task's code SHALL name no product.
+
+#### Scenario: a product's unmarked drop {#deployment/FR-235/S1}
+- **GIVEN** a fixture project `shop` whose new migration under `priv/repo/migrations` removes a column and is not marked `@contraction true`
+- **WHEN** the task runs
+- **THEN** it fails naming the migration and the operation
+
+#### Scenario: a marked contraction with its move passes {#deployment/FR-235/S2}
+- **WHEN** the same migration declares `@contraction true` and `@moves [Shop.Moves.CopyNotes]`
+- **THEN** the task passes
+
+#### Scenario: an old migration is not read {#deployment/FR-235/S3}
+- **GIVEN** a migration that drops a column and exists at the base
+- **WHEN** the task runs with no paths
+- **THEN** it passes
+
+### Requirement: `deployment/FR-253` - a clean loop checkout follows its mirror and a failed setup is recorded
+
+For each repository an account's row names, when the account's checkout exists, its `origin` is
+the mirror, it is on the row's `branch`, `git status --porcelain` prints nothing and the mirror's
+branch is strictly ahead of it, the play SHALL fetch and run `git merge --ff-only` as the account
+before it reads the setup state. In any other state the play SHALL leave the checkout as it is and
+print a `warning:` naming the account, the checkout and the reason: detached `HEAD`, another
+branch, a dirty worktree, ahead of the mirror, or diverged. The play SHALL NOT reset, clean or
+check out a checkout, and under check mode SHALL NOT fetch or merge. A `mix lagrange.loop setup`
+that exits non-zero SHALL NOT fail the play: the play SHALL print a `warning:` naming the account,
+the repository and the last lines of its error, SHALL write no stamp, and SHALL go on with every
+other account and repository, so the next converge runs the setup again. `mix host.probe --loop`
+SHALL report a clone whose setup stamp is missing, or differs from the digests of the clone's
+`mix.lock` and host profile, as a `warn` row.
+
+#### Scenario: a clean checkout behind the mirror fast-forwards {#deployment/FR-253/S1}
+- **GIVEN** `dev1`'s clean checkout on `develop`, one commit behind the mirror's `develop`
+- **WHEN** the loop play converges
+- **THEN** the checkout's `HEAD` is the mirror's `develop`, the play prints no `warning:`, and a second converge changes nothing
+
+#### Scenario: any other checkout stays and is named {#deployment/FR-253/S2}
+- **GIVEN** a checkout behind the mirror that holds an uncommitted file, or is on another branch, or is on a detached `HEAD`, or has a local commit the mirror lacks, or is ahead of the mirror
+- **WHEN** the loop play converges
+- **THEN** its `HEAD`, branch and files are unchanged and the play prints a `warning:` naming `dev1`, the checkout and the reason
+
+#### Scenario: check mode moves nothing {#deployment/FR-253/S3}
+- **GIVEN** `dev1`'s clean checkout behind the mirror
+- **WHEN** the loop play runs with `--check`
+- **THEN** the checkout's `HEAD` and its remote-tracking refs are unchanged
+
+#### Scenario: a failed setup is recorded and rerun {#deployment/FR-253/S4}
+- **GIVEN** `dev1`'s `mix lagrange.loop setup` exits 1 printing an error
+- **WHEN** the loop play converges, and then converges again with a working setup
+- **THEN** the first converge exits 0 with a `warning:` naming `dev1`, the repository and the error and leaves no stamp, and the second runs the setup again and writes the stamp
+
+#### Scenario: the probe names a stale setup {#deployment/FR-253/S5}
+- **GIVEN** a clone with no stamp, and another whose stamp differs from the digests of its `mix.lock` and host profile
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** it prints a `warn` row for each clone, and an `ok` row once the stamp equals the digests
+
+### Requirement: `deployment/FR-255` - a loop checkout's own plugins are installed for its account and the probe names a missing skill
+
+For each repository an account's row names, when the account's checkout holds
+`.claude-plugin/marketplace.json`, the play SHALL, as the account, add the checkout as a
+marketplace unless the account already knows it at that path, and SHALL install each plugin
+the checkout's `.claude/settings.json` enables from that marketplace that is not installed.
+When the marketplace was known at another path, the play SHALL point it at the checkout and
+update the installed plugins, and SHALL update an installed plugin whose recorded commit differs from the checkout's `HEAD`. The task SHALL report changed only when it ran a command, and
+under check mode SHALL run none. A command that fails SHALL NOT fail the play: the play SHALL
+print a `warning:` naming the account, the repository and the error. `mix host.probe --loop`
+SHALL print a `skill:<repository>` row per repository, `fail` when `lagrange-lane-protocol`
+is neither under the checkout's `.claude/skills/` nor in an installed plugin the checkout's
+settings enable, and `ok` otherwise.
+
+#### Scenario: the checkout becomes the marketplace and its plugin is installed {#deployment/FR-255/S1}
+- **GIVEN** `dev1`'s checkout holds a marketplace and settings enabling one of its plugins, and the account knows no marketplace
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the first adds the marketplace at the checkout and installs the plugin and reports changed, and the second runs no plugin command and reports no change; a checkout with no marketplace runs none, and `--check` runs none
+
+#### Scenario: a moved checkout re-points the marketplace {#deployment/FR-255/S2}
+- **GIVEN** `dev1` knows the marketplace at another path with the plugin installed
+- **WHEN** the loop play converges
+- **THEN** the marketplace points at the checkout and the plugin is updated, not installed again
+
+#### Scenario: a failed plugin command is named {#deployment/FR-255/S3}
+- **GIVEN** `claude plugin marketplace add` exits 1 for `dev1`
+- **WHEN** the loop play converges
+- **THEN** it exits 0 with a `warning:` naming `dev1`, the repository and the error, and the setup still runs
+
+#### Scenario: the probe fails an account whose skill does not resolve {#deployment/FR-255/S4}
+- **GIVEN** one account whose enabled plugin is installed and holds the skill, and another whose enabled plugin is not installed
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** it prints an `ok` `skill:` row for the first and a `fail` row naming the next converge for the second
+
+### Requirement: `deployment/FR-256` - a loop account starts and awaits a prepush run with one command
+
+For each account whose row works in a repository marked `prepush: true`, the loop_host play SHALL install `/usr/local/bin/lagrange-prepush`, write the account's `~/.config/lagrange/prepush.env` from the row, the role's variables and the account's uid, and clone the repository's mirror to the account's prepush directory when it is missing. `lagrange-prepush BRANCH [SHA]`, run by the account, SHALL start the transient user unit `lagrange-prepush-<shortsha>` and return at once, printing the unit, the log path and the exit path. The unit SHALL fetch the branch, check out the sha detached, clean the clone except `deps` and `_build`, run `mix deps.get` and `mix prepush`, write the output to `prepush-<shortsha>.log` and the chain's status to `prepush-<shortsha>.exit`. A start while a `lagrange-prepush-*` unit of the account is active SHALL be refused naming that unit. `lagrange-prepush --wait SHORTSHA` SHALL block until the exit file exists, print the log's failing lines when the code is not 0, and exit with that code.
+
+#### Scenario: the converge prepares the account {#deployment/FR-256/S1}
+- **GIVEN** a repository row marked `prepush: true` that `dev1` works in, and a mirror holding a branch
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the helper is installed, `dev1`'s settings file names its clone, logs, engine socket and `lagrange-as`, the clone exists, and the second converge reports no change; an account without such a repository gets no settings file
+
+#### Scenario: a start returns at once with the paths and the unit runs the chain {#deployment/FR-256/S2}
+- **GIVEN** the converged account and a branch on the mirror
+- **WHEN** `lagrange-prepush BRANCH` runs
+- **THEN** it prints the unit `lagrange-prepush-<shortsha>`, the log and the exit path, the unit was started with the clone as its working directory and the engine socket in its environment, and the log shows the fetch, the detached checkout of the branch's sha, `mix deps.get` and `mix prepush` in that order, and the exit file holds 0
+
+#### Scenario: a second concurrent run is refused {#deployment/FR-256/S3}
+- **GIVEN** a `lagrange-prepush-*` unit of the account is active
+- **WHEN** `lagrange-prepush BRANCH` runs
+- **THEN** it exits non-zero naming the active unit and starts nothing
+
+#### Scenario: wait returns the recorded code and names the failing lines {#deployment/FR-256/S4}
+- **GIVEN** a run whose `mix prepush` fails
+- **WHEN** `lagrange-prepush --wait SHORTSHA` runs
+- **THEN** it exits with the recorded code and prints the log's failing lines, and for a passing run exits 0
+
+### Requirement: `deployment/FR-257` - the loop host proves a push with two heavy runs allowed
+
+The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config/lagrange/prepush.env` from `lagrange_loop_heavy_runs` (default 2), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_HEAVY_RUNS` set to that value, or to 1 when the file holds none (`testing/FR-935`).
+
+#### Scenario: the unit carries the heavy count {#deployment/FR-257/S1}
+- **WHEN** the play converges a repository marked `prepush` and `lagrange-prepush` starts a unit
+- **THEN** the settings hold `PREPUSH_HEAVY_RUNS=2` and the unit's `mix prepush` runs with `GATEHOUSE_HEAVY_RUNS=2`
+
+### Requirement: `deployment/FR-258` - the loop host proves each landed main and moves green forward on a pass
+
+For the repository marked `prepush: true`, the loop_host play SHALL install `/usr/local/bin/lagrange-green` and a `post-receive` hook on its mirror. The hook SHALL, for each push of `refs/heads/main` that is not a deletion, start `lagrange-green <mirror> <sha> <lagrange-prepush>` in the background as the prepush account, and SHALL start nothing for another ref. `lagrange-green` SHALL run `lagrange-prepush main <sha>` and wait for it. On a pass it SHALL set `refs/heads/green` to the sha when `green` is absent or an ancestor of the sha, and remove `lagrange-green-failed` from the mirror. On a failure, a refused start, or a `green` that is not an ancestor, it SHALL leave `green` and write `<sha><TAB><log path or reason>` to `lagrange-green-failed`. A loop's checkout of the repository follows the branch its row names; the loops of Lagrange name `green`. A repository not marked `prepush: true` SHALL get no hook.
+
+#### Scenario: the converge installs the helper and the hook {#deployment/FR-258/S1}
+- **GIVEN** a repository row marked `prepush: true` that `dev1` works in
+- **WHEN** the loop play converges, and then converges again
+- **THEN** `lagrange-green` and the mirror's `post-receive` hook exist and the hook names `refs/heads/main` and `dev1`, the second converge reports no change, and a repository not marked gets no hook
+
+#### Scenario: a push of main is proved and green follows a pass {#deployment/FR-258/S2}
+- **GIVEN** the converged mirror with no `green`
+- **WHEN** `main` is pushed to the mirror, and separately another branch is pushed
+- **THEN** the push of `main` starts one prepush run that passes and creates `green` at the sha, with no marker, and the other branch starts none
+
+#### Scenario: a failed proof leaves green and names the log {#deployment/FR-258/S3}
+- **GIVEN** `mix prepush` fails
+- **WHEN** `main` is pushed to the mirror
+- **THEN** `green` is unchanged and `lagrange-green-failed` holds the sha and the run's log path; a later pass removes the marker
+
+#### Scenario: green moves forward only {#deployment/FR-258/S4}
+- **GIVEN** `green` is an ancestor of the pushed sha, or is not
+- **WHEN** the proof passes
+- **THEN** `green` moves to the sha in the first case, and in the second stays and the marker says it is not an ancestor
+
+### Requirement: `deployment/FR-259` - a loop account runs one prepush per seat
+
+The `loop_host` play SHALL make `lagrange_loop_prepush_seats` (default 2) prepush clones per account, `~/prepush/<repo>` and `~/prepush/<repo>-N` from 2, each with the `server` remote, and write the count to `PREPUSH_SEATS`. `lagrange-prepush BRANCH [SHA]` SHALL run in the first seat without an active unit and record the seat, and with every seat busy SHALL refuse, name the running units and start nothing.
+
+#### Scenario: the converge makes a clone per seat {#deployment/FR-259/S1}
+- **WHEN** the play converges a repository marked `prepush` with two seats, twice
+- **THEN** both clones exist with the `server` remote at the mirror, no third exists, and the second converge changes nothing
+
+#### Scenario: a second run takes the second seat {#deployment/FR-259/S2}
+- **WHEN** a unit is active in seat 1 and `lagrange-prepush` starts another branch
+- **THEN** its unit runs in the second clone, the seat file says 2, and the first clone is untouched
+
+### Requirement: `deployment/FR-261` - a prepush run can be cancelled
+
+`lagrange-prepush --cancel SHORTSHA` SHALL stop an active unit and write exit code 130 to its exit file unless the unit wrote one, so `--wait` returns 130. A unit that is not active SHALL be refused.
+
+#### Scenario: cancel stops the unit and wait returns {#deployment/FR-261/S1}
+- **WHEN** a unit is active and `--cancel` names it, then `--wait` names it
+- **THEN** the unit is stopped, the exit file holds 130 and `--wait` exits 130
+
+### Requirement: `deployment/FR-263` - every seat clone of a repository shares one recorded-pass store
+
+For the repository marked `prepush: true`, the `loop_host` play SHALL create `<lagrange_loop_mirror_root>/<repo>.passes` as a directory owned by `lagrange_loop_mirror_owner`, group `lagrange_loop_group`, mode 2775, write its path to `PREPUSH_PASSES` in each prepush account's settings, and change nothing on a second converge. Before it starts a run, `lagrange-prepush` SHALL make `.git/lagrange-test-passes`, `-skipped`, `-failed`, `-durations` and `-steady` of the chosen seat clone symlinks to the same-named entries under `PREPUSH_PASSES`, creating them; a real directory found there SHALL be merged into the shared one, keeping files the shared one holds, and replaced by the link. The helper and the unit it starts SHALL run with umask 002.
+
+#### Scenario: the converge makes the shared directory {#deployment/FR-263/S1}
+- **GIVEN** a prepush repository and an account with two seats
+- **WHEN** the loop host converges, twice
+- **THEN** `<repo>.passes` exists with mode 2775 and `PREPUSH_PASSES` names it; the second converge changes nothing
+
+#### Scenario: two seats keep one store {#deployment/FR-263/S2}
+- **GIVEN** a converged host and runs started in seats 1 and 2
+- **WHEN** a pass is recorded through seat 1's `.git/lagrange-test-passes`
+- **THEN** both seats' stores are symlinks to the shared directory and seat 2 sees the pass
+
+#### Scenario: an existing store is merged {#deployment/FR-263/S3}
+- **GIVEN** a seat clone with a real pass directory and a shared directory holding other passes
+- **WHEN** a run starts in that seat
+- **THEN** the shared directory holds both sets, the seat's store is a symlink, and a second run changes nothing
+
+### Requirement: `deployment/FR-262` - the mirror hook records a request and the prepush account proves it
+
+For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the prepush account a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. A running proof SHALL never be cancelled by `lagrange-green`; it runs to its end and a pass moves `green` to the sha it proved. When a proof ends, `lagrange-green` SHALL read the mirror's `main` and, when that tip is not the sha just proved and has no verdict, prove it next and skip every sha between, without waiting for another request; this holds after a failed proof too, which writes its marker first. After taking the mirror lock, `lagrange-green` SHALL exit 0 without proving when `green` equals or descends from the sha, or `lagrange-green-failed` names the same sha; a different sha SHALL still be proved.
+
+#### Scenario: a push by another user writes the request and starts nothing {#deployment/FR-262/S1}
+- **GIVEN** the converged mirror and a pusher who is not the prepush account
+- **WHEN** `main` is pushed, and separately another branch
+- **THEN** `lagrange-green-request` holds the sha, is group-writable, and no proof process starts, no `green` moves and no marker is written; the other branch writes no request
+
+#### Scenario: a request that cannot be written is recorded {#deployment/FR-262/S2}
+- **GIVEN** the move of the request into place fails
+- **WHEN** `main` is pushed
+- **THEN** the push succeeds, no request or temporary file remains, and `lagrange-green-failed` holds the sha and the reason
+
+#### Scenario: the converge installs and enables the units {#deployment/FR-262/S3}
+- **GIVEN** a repository row marked `prepush: true` that `dev1` works in
+- **WHEN** the loop play converges, and then converges again
+- **THEN** `lagrange-green.path` watches the mirror's request, `lagrange-green.service` is a oneshot naming the helper, the mirror and the prepush helper, the path unit is linked into `paths.target.wants`, and the second converge reports no change
+
+#### Scenario: a push during a running proof is proven after it {#deployment/FR-262/S4}
+- **GIVEN** `lagrange-green.service` is running a proof
+- **WHEN** a push of `main` rewrites the request to a new sha before the proof ends
+- **THEN** the service proves the new sha before it exits, and exits when the request equals the sha it last proved
+
+#### Scenario: a start refused for busy seats waits and starts again {#deployment/FR-262/S5}
+- **GIVEN** every seat of the prepush account is busy with a running proof
+- **WHEN** `lagrange-green` starts a proof and the start is refused for busy seats
+- **THEN** it waits for the running proof, starts again, moves `green` to the tip and writes no marker; a refusal for any other reason writes the marker and waits for nothing
+
+#### Scenario: a main that moves during a running proof {#deployment/FR-262/S6}
+- **GIVEN** `lagrange-green` is waiting on a proof of a main sha
+- **WHEN** the mirror's `main` becomes a descendant of that sha before the proof ends
+- **THEN** the proof is not cancelled, and when it passes `green` moves to that sha
+
+#### Scenario: a sha with a verdict is not proved again {#deployment/FR-262/S7}
+- **GIVEN** another account's run already failed a main sha, or moved `green` to or past it
+- **WHEN** this account's `lagrange-green` takes the lock for the same sha
+- **THEN** it starts no proof, leaves the marker and `green` as they are and exits 0; a newer sha is proved
+
+#### Scenario: after a proof the newest main is proved and the shas between are not {#deployment/FR-262/S8}
+- **GIVEN** `main` moved from A through B to C during the proof of A, and C has no verdict
+- **WHEN** the proof of A ends
+- **THEN** `lagrange-green` proves C in the same run, never proves B, and `green` ends at C
+
+#### Scenario: green moves although main moves faster than a proof {#deployment/FR-262/S9}
+- **GIVEN** `main` moves to a new sha before every proof ends, and the proofs are slow
+- **WHEN** `lagrange-green` proves for several proofs in a row
+- **THEN** `green` moves after each proof and no proof is cancelled
+
+#### Scenario: a failed proof is followed by the newest main {#deployment/FR-262/S10}
+- **GIVEN** `main` moved during a proof that then fails, and the new tip has no verdict
+- **WHEN** the proof ends
+- **THEN** the marker names the failed sha and `lagrange-green` proves the new tip in the same run without another push; when `main` is still the failed sha it proves nothing more and exits 1

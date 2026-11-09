@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-09
+status: approved
+level: process
+depends_on: [slim-the-docker-tier, report-what-the-canary-and-molecule-keys-miss]
+blast_radius: coupled
+autonomy: attended
+stream: gates

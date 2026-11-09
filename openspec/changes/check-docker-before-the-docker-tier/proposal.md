@@ -61,6 +61,11 @@ None.
 
 ## Consumers
 
-- Axonn, Reelsberry, RESHER: a broken Docker VM ends their gate with
-  exit 75 and the fix line instead of a page of container failures.
+- Axonn: its `.gatehouse.exs` shares the `:integration_docker` tag,
+  so a broken Docker VM ends its gate with exit 75 and the fix line
+  instead of a page of container failures.
   Cost: none in code; 67 ms per gate run with a due Docker lane.
+- Reelsberry, RESHER: the same through their pin.
+  Cost: as for Axonn.
+  Escape hatch: none needed; the check runs only when Docker is
+  installed and a Docker lane is due, and its fix is a restart.

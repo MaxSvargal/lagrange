@@ -1,0 +1,7 @@
+## 1. The restart
+
+- [ ] 1.1 Write `deployment/FR-284/S1` to `S4` first in `packages/lagrange_host/test/loop_host_unit_restart_test.exs`, red while the role never restarts an active unit. Then add the restart and its warning to `roles/loop_host/tasks/repo.yml` by design D1 and D2. Verify S1 to S4 and `loop_host_checkouts_test.exs`. Oracle: a moved checkout or a setup that ran restarts an active unit once and a second converge does not; a stopped unit is enabled and not restarted; a failed restart is a `warning:` and exits 0.
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic}

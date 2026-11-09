@@ -1,0 +1,9 @@
+# Written by the loop_host role (deployment/FR-262); a hand edit is restored.
+[Unit]
+Description=A push of main to {{ lagrange_acct_prepush_repo }} asks for a green proof
+
+[Path]
+PathChanged={{ lagrange_acct_green_request }}
+
+[Install]
+WantedBy=paths.target

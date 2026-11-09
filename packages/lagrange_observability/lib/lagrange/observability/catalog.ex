@@ -70,20 +70,17 @@ defmodule Lagrange.Observability.Catalog do
   def events(%{kind: :health, prefix: prefix}), do: [prefix]
 
   @doc """
-  The events this package and the kernel emit under fixed names, for the
-  `telemetry_declared` source rule (`testing/FR-1048`). It reads no runtime
-  config, so the rule gives one answer in every env: the derived families
-  come from `entries/0` and `events/1`, a product's own events from its
-  `Telemetry` module's `events/0`.
+  The events the platform itself declares: every hand-written one and the
+  verification event. Reads no product configuration.
   """
   @spec events() :: [[atom()]]
   def events do
-    [
-      Lagrange.Verification.Runtime.event(),
-      [:lagrange, :health, :swept],
-      [:lagrange, :observability, :reporter]
-    ]
+    Enum.uniq([Lagrange.Verification.Runtime.event() | hand_written()])
   end
+
+  @doc "The events of every declaration of the running product."
+  @spec derived_events() :: [[atom()]]
+  def derived_events, do: Enum.flat_map(entries(), &events/1)
 
   @doc """
   The hand-written events: each `config :lagrange_observability, :telemetry_modules` module's

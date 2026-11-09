@@ -43,8 +43,7 @@ defmodule LagrangeHost.EscrowSettingsTest do
   defp playbook(dir) do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ~w(--from ansible-core==#{core} ansible-playbook -v -i localhost, -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,

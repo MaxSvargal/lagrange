@@ -6,3 +6,13 @@ lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is def
 # Who installs what a tenant shares: the host its inventory names, or the owner-form host owner.
 lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
 lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_tenant | bool else 'lagrange-as' }}"
+# The loop host's accounts read a tool over a non-interactive SSH command,
+# which reads no shell file, so the executables of the pinned installs are
+# linked into a directory on the default PATH (design D3). Off for a product.
+lagrange_toolchain_link: false
+lagrange_toolchain_link_dir: /usr/local/bin
+lagrange_toolchain_link_accounts: []
+# The Hex archive the gates' install test scaffolds a project with, per account
+# (`deployment/FR-248`); the loop play lists its accounts. Empty takes the newest.
+lagrange_toolchain_phx_new_accounts: []
+lagrange_phx_new_version: ""

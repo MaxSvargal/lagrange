@@ -4,7 +4,21 @@ version: 1
 
 requires: []
 
-resources: []
+resources:
+  - module: Lagrange.Engine.Run
+    domain: Lagrange.Engine
+    operation: modified
+    actions:
+      - name: request
+        operation: modified
+        type: create
+  - module: Lagrange.Engine.Gate
+    domain: Lagrange.Engine
+    operation: modified
+    actions:
+      - name: answer
+        operation: modified
+        type: update
 
 scenarios:
   - id: engine/FR-574/S1
@@ -15,6 +29,12 @@ scenarios:
     app: lagrange_engine
   - id: engine/FR-574/S3
     test: test/lagrange/product/upgrade/engine_entry_test.exs
+    app: lagrange_kernel
+  - id: engine/FR-574/S4
+    test: test/lagrange/engine/refusal_reason_test.exs
+    app: lagrange_engine
+  - id: engine/FR-574/S5
+    test: test/lagrange/product/upgrade/run_internals_test.exs
     app: lagrange_kernel
   - id: engine/FR-575/S1
     test: test/lagrange/engine/domain_surface_test.exs

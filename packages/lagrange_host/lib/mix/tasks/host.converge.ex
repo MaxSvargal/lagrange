@@ -25,7 +25,7 @@ defmodule Mix.Tasks.Host.Converge do
   limits the run to one inventory host, and the plan names each play of the playbook. An
   inventory whose tenants claim one port twice is refused before anything runs, and so is a
   generated playbook whose `allocation.yml` is missing or differs from `lagrange_tenants`
-  (`deployment/FR-228/S5`). Every other argument, and every argument after
+  (`deployment/FR-228/S5`), and a row the edge parts refuse (`deployment/FR-236`). Every other argument, and every argument after
   `--`, goes to `ansible-playbook`.
 
   To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
@@ -56,9 +56,16 @@ defmodule Mix.Tasks.Host.Converge do
     config = LagrangeHost.load(root)
     limit = limit(config, root, opts[:host])
 
-    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root),
-         :ok <- LagrangeHost.Inventory.port_overlap(rows, LagrangeHost.Inventory.reserved_ports()),
-         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows) do
+    dirs = Keyword.get_lazy(deps, :dirs, &LagrangeHost.Playbook.package_dirs/0)
+
+    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root, dirs),
+         {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
+         claims =
+           LagrangeHost.Inventory.reserved_ports() ++
+             LagrangeHost.Edge.contract_ports(rows, parts),
+         :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
+         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows),
+         :ok <- LagrangeHost.LoopPins.check(config, root) do
       :ok
     else
       {:error, message} -> Mix.raise("host.converge: #{message}")
@@ -110,6 +117,28 @@ defmodule Mix.Tasks.Host.Converge do
       end
 
     Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+    if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
+  end
+
+  # A converged loop host ends with the probe of `mix host.probe --loop` in warning mode
+  # (`deployment/FR-251`, design D8): its rows print after the converge's own, and none of them,
+  # a signed-out agent CLI included, fails the converge.
+  defp probe_loop(config, root, opts, deps) do
+    rows =
+      try do
+        LagrangeHost.LoopProbe.items(
+          config,
+          root,
+          [host: opts[:host]],
+          Keyword.take(deps, [:remote_runner])
+          |> Enum.map(fn {_, runner} -> {:runner, runner} end)
+        )
+      rescue
+        error in Mix.Error ->
+          [Report.item("warn", "probe", "the loop probe did not run: #{error.message}")]
+      end
+
+    Report.print(rows, opts)
   end
 
   defp plays(config, root) do

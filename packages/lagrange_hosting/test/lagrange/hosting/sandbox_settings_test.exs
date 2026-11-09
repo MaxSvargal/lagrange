@@ -93,6 +93,14 @@ defmodule Lagrange.Hosting.SandboxSettingsTest do
     assert config[:lagrange_hosting][:sandbox_mechanisms] == %{docker: :docker}
   end
 
+  test "a docker host ignores a live gateway socket", ctx do
+    with_env(LAGRANGE_SANDBOX_GATEWAY_SOCKET: ctx.socket, LAGRANGE_SANDBOX_MECHANISMS: "docker")
+
+    config = Runtime.config(Product, :dev)
+
+    refute Keyword.has_key?(config[:ex_sandbox], :gateway_client)
+  end
+
   test "with nothing named the beam mechanism gets no bind and no environment" do
     with_env(
       LAGRANGE_SANDBOX_TOOLCHAIN: nil,

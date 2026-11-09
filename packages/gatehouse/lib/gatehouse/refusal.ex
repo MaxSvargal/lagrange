@@ -34,6 +34,13 @@ defmodule Gatehouse.Refusal do
     end
   end
 
+  @doc """
+  The friction ledger's row for `key`: the key and its fix line without the
+  `fix: ` label (`verification/FR-1106`).
+  """
+  @spec friction(String.t()) :: Gatehouse.Friction.refusal()
+  def friction(key), do: {key, String.replace_prefix(fix(key), "fix: ", "")}
+
   @doc "The `fix:` lines of `keys`, once each and in order, one per line."
   @spec lines([String.t()]) :: String.t()
   def lines(keys), do: keys |> Enum.uniq() |> Enum.map_join("\n", &fix/1)

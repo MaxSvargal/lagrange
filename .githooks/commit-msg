@@ -18,10 +18,19 @@ githooks="$(git rev-parse --show-toplevel)/packages/gatehouse/priv/githooks"
 # what is left to refuse needs judgment.
 "$githooks/commit-msg-repair" "$MSG_FILE"
 
+# verification/FR-1106: each refusal is one friction ledger row, its key and
+# its fix line; never the message. The helper prints nothing and exits 0.
+refused() {
+  if [ -x "$githooks/friction-record" ]; then
+    "$githooks/friction-record" commit-msg "commit-msg:${1#commit_msg.}" \
+      "$("$githooks/fix-line" "$1" | sed 's/^fix: //')"
+  fi
+}
+
 fail=0
 keys=""
 # say KEY TEXT: a refusal; KEY is its row in gatehouse's priv/refusal_fixes.tsv.
-say() { printf '  commit-msg  %s\n' "$2" >&2; fail=1; keys="$keys $1"; }
+say() { refused "$1"; printf '  commit-msg  %s\n' "$2" >&2; fail=1; keys="$keys $1"; }
 
 # verification/FR-1102: a refusal ends with the `fix:` line of each key.
 refuse() {
@@ -51,7 +60,11 @@ len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
 [ "$len" -gt 72 ] && say commit_msg.subject_long "subject is $len characters; the limit is 72, the target 50"
 
 # verification/FR-1041: the `text: [cyrillic:]` rule of .gatehouse.exs.
-"$githooks/commit-msg-text" "$body_file" || { fail=1; keys="$keys commit_msg.cyrillic"; }
+"$githooks/commit-msg-text" "$body_file" || {
+  refused commit_msg.cyrillic
+  fail=1
+  keys="$keys commit_msg.cyrillic"
+}
 
 case $subject in
   *.) say commit_msg.subject_period "subject ends in a period; it is a title, not a sentence" ;;

@@ -1,0 +1,254 @@
+defmodule Lagrange.Loop.Accounts do
+  @moduledoc """
+  The pool of agent CLI accounts every loop reading one host profile
+  spreads its turns over (`coding-loop/FR-240`). A turn takes its machine
+  slot and an account slot together, on the unheld account with the
+  fewest running turns, or the account holding the session it resumes,
+  and runs with that account's `CLAUDE_CONFIG_DIR`, or with none for the
+  default sign-in. An account naming a Unix `user` is that user's default
+  sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
+  sessions it holds are the ones its slots directory records. With no
+  `accounts` in the profile the pool is the process's own account and the
+  turn's environment is left alone.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{HostProfile, LimitHold, TurnSlots}
+  alias Lagrange.Loop.Agent.Cli
+
+  require Logger
+
+  @poll 250
+  @pick_takeover 10
+  @unset ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]
+
+  @type account :: %{
+          name: String.t(),
+          dir: Path.t(),
+          user: String.t() | nil,
+          turns: pos_integer() | nil,
+          slots: Path.t() | nil,
+          env: [{String.t(), String.t() | false}],
+          login: String.t() | nil
+        }
+
+  @doc "The accounts of `profile`, or the process's own account when it names none."
+  @spec pool(HostProfile.t() | nil) :: [account()]
+  def pool(%HostProfile{accounts: [_ | _] = accounts, root: root}) do
+    Enum.map(accounts, fn a ->
+      %{
+        name: a.name,
+        dir: dir(a),
+        user: Map.get(a, :user),
+        turns: a.turns,
+        slots: Path.join([root, "accounts", a.name]),
+        env: [{"CLAUDE_CONFIG_DIR", a.dir || false} | Enum.map(@unset, &{&1, false})],
+        login: login(a)
+      }
+    end)
+  end
+
+  def pool(_profile),
+    do: [
+      %{
+        name: "default",
+        dir: LimitHold.account(),
+        user: nil,
+        turns: nil,
+        slots: nil,
+        env: [],
+        login: nil
+      }
+    ]
+
+  @doc """
+  Runs `run` with `request` on an account of `opts[:pool]` under the limit
+  holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`,
+  `:notify` (told `{:waiting, until}`, `{:held, account, kind, until,
+  text}`, `{:not_signed_in, name, until}` once the turn ran on another
+  account, `{:none_signed_in, names, text}` when no account it may use is
+  signed in, and `{:fault, text}`),
+  `:machine` (`{dir, lanes}` for the machine slot, or `nil`) and
+  `:waiting`, called once when a turn waits for a slot.
+  """
+  @spec turn(map(), (map() -> term()), keyword()) :: term()
+  def turn(request, run, opts) do
+    LimitHold.guard(
+      fn -> attempt(request, run, opts) end,
+      opts[:limit_wait],
+      opts[:notify]
+    )
+  end
+
+  defp attempt(request, run, opts, refused \\ []) do
+    candidates = candidates(opts[:pool], request.resume)
+
+    case take(candidates, opts, false, false) do
+      :signed_out ->
+        signed_out(candidates, opts)
+
+      {account, slots} ->
+        result =
+          try do
+            request = %{request | env: request.env ++ account.env}
+            request = if account.user, do: Map.put(request, :as, account.user), else: request
+            run.(request) |> tap(&record(account, &1))
+          after
+            Enum.each(slots, &File.rm/1)
+          end
+
+        if result == {:error, Cli.not_signed_in()} and account.slots != nil do
+          until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
+          LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+          attempt(request, run, opts, refused ++ [{account.name, until}])
+        else
+          Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
+
+          {account.dir, result}
+        end
+    end
+  end
+
+  defp signed_out([first | _] = candidates, opts) do
+    names = Enum.map(candidates, & &1.name)
+
+    text =
+      "agent CLI not signed in on any account the turn may use (#{Enum.join(names, ", ")}); " <>
+        "sign one in as the loop's user: " <> Enum.map_join(candidates, "; ", & &1.login)
+
+    opts[:notify].({:none_signed_in, names, text})
+    {first.dir, {:error, text}}
+  end
+
+  defp candidates([_] = pool, _resume), do: pool
+  defp candidates(pool, nil), do: pool
+
+  defp candidates(pool, session) do
+    case Enum.filter(pool, &holds?(&1, session)) do
+      [] -> pool
+      [account | _] -> [account]
+    end
+  end
+
+  defp holds?(%{user: nil, dir: dir}, session),
+    do: Path.wildcard(Path.join([dir, "projects", "*", session <> ".jsonl"])) != []
+
+  defp holds?(%{slots: slots}, session), do: File.exists?(Path.join([slots, "sessions", session]))
+
+  defp record(%{user: user, slots: slots}, {:ok, %{session_id: id}})
+       when is_binary(user) and is_binary(id) do
+    sessions = Path.join(slots, "sessions")
+    File.mkdir_p!(sessions)
+    File.touch!(Path.join(sessions, id))
+  end
+
+  defp record(_account, _result), do: :ok
+
+  defp dir(%{user: user}) when is_binary(user), do: "~#{user}/.claude"
+  defp dir(a), do: a.dir || Path.join(System.user_home!(), ".claude")
+
+  defp login(%{user: user}) when is_binary(user), do: "sudo -u #{user} -i claude /login"
+  defp login(%{dir: nil}), do: "claude /login"
+  defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
+
+  defp take(candidates, opts, held?, waited?) do
+    holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
+
+    case for({a, nil} <- holds, do: a) do
+      [] ->
+        if Enum.all?(candidates, &(&1.slots && LimitHold.signed_out?(&1.dir))),
+          do: :signed_out,
+          else: wait(candidates, holds, opts, held?, waited?)
+
+      free ->
+        case slots(free, opts[:machine]) do
+          nil ->
+            unless waited?, do: opts[:waiting].()
+            Process.sleep(@poll)
+            take(candidates, opts, held?, true)
+
+          taken ->
+            taken
+        end
+    end
+  end
+
+  defp wait(candidates, holds, opts, held?, waited?) do
+    at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
+    unless held?, do: opts[:notify].({:waiting, at})
+    Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
+    take(candidates, opts, true, waited?)
+  end
+
+  defp slots(free, machine) do
+    case machine_slot(machine) do
+      nil ->
+        nil
+
+      own ->
+        case account_slot(free) do
+          nil ->
+            Enum.each(own, &File.rm/1)
+            nil
+
+          {account, slot} ->
+            {account, own ++ slot}
+        end
+    end
+  end
+
+  defp machine_slot(nil), do: []
+  defp machine_slot({_dir, nil}), do: []
+
+  defp machine_slot({dir, lanes}) do
+    case TurnSlots.take(dir, lanes) do
+      nil -> nil
+      slot -> [slot]
+    end
+  end
+
+  defp account_slot([%{slots: nil} = account | _]), do: {account, []}
+
+  defp account_slot([%{slots: slots} | _] = free) do
+    mutex = pick_lock(Path.join(Path.dirname(slots), ".pick"))
+
+    try do
+      pick(free)
+    after
+      File.rm(mutex)
+    end
+  end
+
+  defp pick_lock(dir) do
+    case TurnSlots.take(dir, 1) do
+      nil ->
+        takeover(Path.join(dir, "slot-0"))
+        Process.sleep(10)
+        pick_lock(dir)
+
+      slot ->
+        slot
+    end
+  end
+
+  defp takeover(lock) do
+    with {:ok, %{mtime: mtime}} <- File.stat(lock, time: :posix),
+         true <- System.os_time(:second) - mtime > @pick_takeover do
+      Logger.warning("taking over #{lock}: held for more than #{@pick_takeover} s")
+      File.rm(lock)
+    end
+  end
+
+  defp pick(free) do
+    free
+    |> Enum.map(&{&1, TurnSlots.count(&1.slots)})
+    |> Enum.filter(fn {a, n} -> is_nil(a.turns) or n < a.turns end)
+    |> Enum.sort_by(&elem(&1, 1))
+    |> Enum.find_value(fn {a, _} ->
+      case TurnSlots.take(a.slots, a.turns) do
+        nil -> nil
+        slot -> {a, [slot]}
+      end
+    end)
+  end
+end

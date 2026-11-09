@@ -69,6 +69,25 @@ defmodule Ops.SeedBuildsTest do
     assert File.ls!(build) == ["lib"]
   end
 
+  @tag scenario: "testing/FR-934/S3"
+  test "two steps that seed one package at once both return, and it holds the dependency whole",
+       %{tmp_dir: root} do
+    package(root, "packages/a", [{:jason, "~> 1.0"}])
+    package(root, "packages/b", [{:jason, "~> 1.0"}])
+    beam(root, "packages/a", "jason")
+    ebin = Path.join(root, "packages/a/_build/test/lib/jason/ebin")
+    for n <- 1..400, do: File.write!(Path.join(ebin, "m#{n}.beam"), "")
+
+    seeders =
+      for _ <- 1..4,
+          do: Task.async(fn -> Ops.Lanes.seed_builds(root, ["packages/a", "packages/b"]) end)
+
+    assert Enum.map(seeders, &Task.await(&1, 60_000)) == [:ok, :ok, :ok, :ok]
+    assert seeded(root, "packages/b", "jason") == "packages/a"
+    assert length(File.ls!(Path.join(root, "packages/b/_build/test/lib/jason/ebin"))) == 402
+    assert File.ls!(Path.join(root, "packages/b/_build/test")) == ["lib"]
+  end
+
   test "a package compiles a shared Hex dependency once, never one it configures or a path one",
        %{tmp_dir: root} do
     package(root, "packages/a", [{:jason, "~> 1.0"}, {:lagrange_kernel, path: "../k"}])
@@ -269,6 +288,23 @@ defmodule Ops.SeedBuildsTest do
     assert :ok = Ops.Lanes.prepare_deps(wt, mix)
 
     refute File.exists?(log)
+  end
+
+  @tag subject: "testing/FR-1045/linked-deps"
+  test "a worktree whose deps links to the main checkout's fetches into a clone of its own",
+       %{tmp_dir: root} do
+    {main, wt} = linked_worktree(root, @lock)
+    {mix, _log} = mix_stub(root)
+    versions!(main, %{"ash" => "3.5.0", "jason" => "1.4.4", "oban" => "2.19.0"})
+    File.ln_s!(Path.join(main, "deps"), Path.join(wt, "deps"))
+    File.mkdir_p!(Path.join(wt, "_build"))
+    File.write!(Path.join(wt, "_build/gatehouse_prepared"), stamp(wt))
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(Path.join(wt, "deps"))
+    assert {version(wt, "jason"), version(wt, "oban")} == {"1.4.4", "2.20.1"}
+    assert version(main, "oban") == "2.19.0"
   end
 
   @tag subject: "testing/FR-1045/failed-fetch"

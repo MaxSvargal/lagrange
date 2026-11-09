@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-235/S1
+    test: test/lagrange/loop/skip_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-235/S2
+    test: test/lagrange/loop/skip_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-235/S3
+    test: test/lagrange/loop/skip_test.exs
+    app: lagrange_loop

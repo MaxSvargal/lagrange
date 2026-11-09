@@ -6,6 +6,7 @@ defmodule Lagrange.Loop.Worktree do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.TaskCommit
   alias Lagrange.Loop.Git
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
@@ -59,6 +60,18 @@ defmodule Lagrange.Loop.Worktree do
            Git.run(path, ["commit", "-q", "--allow-empty", "-m", message], env: Git.runner_env()) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
+  end
+
+  @doc """
+  Commits every change in the worktree as `task` of `change` through
+  `Gatehouse.OpenSpec.TaskCommit` (`coding-loop/FR-145`), the one task
+  commit shape a lane writes too, under the runner's environment.
+  """
+  @spec commit_task(Path.t(), String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  def commit_task(path, change, task) do
+    with {:ok, _} <- Git.run(path, ["add", "-A"]),
+         {:ok, sha} <- TaskCommit.commit(path, change, task, [], env: Git.runner_env()),
+         do: {:ok, sha}
   end
 
   @doc """

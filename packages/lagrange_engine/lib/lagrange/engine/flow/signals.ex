@@ -15,8 +15,9 @@ defmodule Lagrange.Engine.Flow.Signals do
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
   alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.StageProducts
 
-  @doc "Sends `name` to the run the caller's scope can read. See `Lagrange.Engine.signal/4`."
+  @doc "Sends `name` to the run the caller's scope can read. See `Lagrange.Engine.Flow.signal/4`."
   @spec send(String.t(), atom() | String.t(), map(), keyword()) :: :ok | {:error, term()}
   def send(run_id, name, payload, opts) do
     with {:ok, run} <- Engine.get_run(run_id, opts), do: deliver(run.id, name, payload)
@@ -115,7 +116,7 @@ defmodule Lagrange.Engine.Flow.Signals do
     |> Ash.Query.select([:id])
     |> Ash.read_one!(authorize?: false)
     |> case do
-      %Stage{} = stage -> Engine.stage_product(stage, :output)
+      %Stage{} = stage -> StageProducts.get(stage, :output)
       nil -> nil
     end
   end

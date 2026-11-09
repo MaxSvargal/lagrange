@@ -10,6 +10,8 @@ defmodule Lagrange.Product.UpgradeRetargetNoticeTest do
 
   import Igniter.Test, only: [test_project: 1]
 
+  alias Mix.Tasks.LagrangeKernel.Upgrade, as: KernelUpgrade
+
   @request """
   defmodule Test.Request do
     alias Lagrange.Engine
@@ -44,9 +46,11 @@ defmodule Lagrange.Product.UpgradeRetargetNoticeTest do
   """
 
   defp upgrade(files) do
+    step = for {"2917ace1", _, _} = step <- KernelUpgrade.steps(nil, "old", "new"), do: step
+
     [files: files]
     |> test_project()
-    |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+    |> Lagrange.Product.Upgrade.run("old", "new", step)
   end
 
   # As Igniter prints them: it keeps the newest first.

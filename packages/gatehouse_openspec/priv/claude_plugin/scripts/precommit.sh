@@ -21,6 +21,20 @@ command=$(jq -r '.tool_input.command // ""' <<<"$input")
 roots=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")" | gated_roots)
 [ -n "$roots" ] || exit 0
 
+# verification/FR-1106: a blocked commit is one friction ledger row, written
+# by gatehouse's helper beside this plugin or in the project; never the command.
+friction() {
+  local helper
+  for helper in "$here/../../../../gatehouse/priv/githooks/friction-record" \
+    "$dir/deps/gatehouse/priv/githooks/friction-record" \
+    "$dir/packages/gatehouse/priv/githooks/friction-record"; do
+    if [ -x "$helper" ]; then
+      (cd "$dir" && "$helper" plugin:precommit "plugin:precommit:$1" "$2")
+      return 0
+    fi
+  done
+}
+
 parent=HEAD
 grep -Eq '(^|[[:space:]])--amend([[:space:]]|$)' <<<"$command" && parent=HEAD^
 
@@ -37,12 +51,14 @@ grade() {
         (.failed[] | "  \(.step): \(.finding)"),
         "Fix the findings and run `git commit --amend`, which replaces the red commit."
       ' <<<"$verdict" >&2
+      friction red-verdict "fix the red commit's findings and run \`git commit --amend\`"
       return 2
     fi
   fi
 
   for step in readonly test_integrity; do
     if ! output=$(cd "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
+      friction "$step" "fix the failed step above; \`mix fix\` runs the mechanical ones"
       printf '%s\n' "$output" >&2
       return 2
     fi

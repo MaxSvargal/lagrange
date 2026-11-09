@@ -350,6 +350,37 @@ defmodule Lagrange.Engine.Test.Flows.Signals do
   end
 end
 
+defmodule Lagrange.Engine.Test.Flows.Approval do
+  @moduledoc "A step, then a wait for `:approved`, then a step (`engine/FR-574`)."
+  use Lagrange.Engine.Flow
+
+  alias Lagrange.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_approval)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:approval_draft,
+      run: B.Mark,
+      label: "Drafting for approval",
+      description: "The step before the run waits for approval."
+    )
+
+    wait(:await_approval,
+      on: {:signal, :approved},
+      label: "Waiting for approval",
+      description: "Holds the run until someone approves it."
+    )
+
+    step(:approval_release,
+      run: B.Echo,
+      label: "Publishing",
+      description: "Hands back what the approval carried."
+    )
+  end
+end
+
 defmodule Lagrange.Engine.Test.Flows.Checkpoint do
   @moduledoc "A recorded step, then one that retries once (`agents/FR-466`)."
   use Lagrange.Engine.Flow

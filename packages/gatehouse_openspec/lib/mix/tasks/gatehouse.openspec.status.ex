@@ -48,6 +48,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
         Mix.shell().info("openspec status: #{length(rows)} changes, all stated")
 
       _ ->
+        Gatehouse.Friction.record(root, "status", Enum.map(fixes, &Gatehouse.Refusal.friction/1))
+
         Mix.raise("""
         #{length(lines)} findings over #{length(rows)} changes' status and operator markers:
         #{Enum.join(lines, "\n")}

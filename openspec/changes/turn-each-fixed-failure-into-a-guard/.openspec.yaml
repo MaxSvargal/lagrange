@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-07
+status: approved
+level: process
+depends_on: [learn-from-each-incident, hand-back-a-lane-after-a-trial-merge, report-cost-speed-and-quality-each-week, report-every-failure-in-one-run]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

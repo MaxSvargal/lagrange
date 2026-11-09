@@ -58,7 +58,44 @@ defmodule LagrangeHost.HostDeclarationTest do
         do: name
       )
 
-  defp converge(root, argv) do
+  @hosting_part """
+  %{
+    edge: %{
+      site: "edge/sandboxes.caddy.j2",
+      handle: "edge/handle.caddy.j2",
+      env: "edge/sandboxes.env.j2",
+      settings: %{
+        "base_domain" => :host_name,
+        "tls_issuer" => {:one_of, ~w(acme internal)},
+        "tls_issuer_lifetime" => :duration
+      },
+      required: ["base_domain"],
+      exclusive: true,
+      catch_all: true,
+      runtime_routes: %{server: "srv0"},
+      globals: ~w(on_demand_tls.ask admin),
+      contract: %{"ask_port" => 4009, "slot_offsets" => %{"ask" => 1}}
+    }
+  }
+  """
+
+  defp package(root, name, manifest) do
+    dir = Path.join([root, "packages", name, "priv/ansible/roles"])
+    File.mkdir_p!(dir)
+    File.write!(Path.join(dir, "roles.exs"), manifest)
+    dir
+  end
+
+  defp edge_derive(root, dirs),
+    do:
+      LagrangeHost.Playbook.derive(
+        LagrangeHost.load(root),
+        root,
+        [],
+        [LagrangeHost.package_roles() | dirs]
+      )
+
+  defp converge(root, argv, dirs \\ []) do
     test = self()
 
     runner = fn exe, args, _opts ->
@@ -66,7 +103,12 @@ defmodule LagrangeHost.HostDeclarationTest do
       {"", 0}
     end
 
-    File.cd!(root, fn -> Mix.Tasks.Host.Converge.run(argv, runner: runner) end)
+    File.cd!(root, fn ->
+      Mix.Tasks.Host.Converge.run(argv,
+        runner: runner,
+        dirs: [LagrangeHost.package_roles() | dirs]
+      )
+    end)
   end
 
   describe "the declaration's kind" do
@@ -163,7 +205,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
     @tag subject: "deployment/FR-227/S2"
     test "each generated playbook passes ansible-playbook's syntax check", %{tmp_dir: root} do
-      for fixture <- ~w(host shop demo) do
+      for fixture <- ~w(host shop demo loop_host) do
         dir = generate(copy(fixture, Path.join(root, fixture)))
         config = LagrangeHost.load(dir)
         LagrangeHost.Tools.ensure_dir(config, dir, LagrangeHost.ansible_dir())
@@ -188,6 +230,165 @@ defmodule LagrangeHost.HostDeclarationTest do
         for play <- not_want, do: refute(out =~ play, fixture)
         assert_received {:ran, "uvx", _args}
       end
+    end
+  end
+
+  describe "deployment/FR-247/S2 and S3" do
+    @describetag scenario: "deployment/FR-247/S2"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    @tag subject: "deployment/FR-247/S3"
+    test "a loop host declares no release", %{tmp_dir: root} do
+      copy("loop_host", root)
+      assert %{kind: :loop_host, release: nil} = LagrangeHost.load(root)
+      assert {:ok, [:loop]} = LagrangeHost.Inventory.plays(LagrangeHost.load(root), root)
+
+      put(root, "ops/host.exs", inspect(%{kind: :loop_host, release: "demo"}))
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ Path.join(root, "ops/host.exs")
+      assert error.message =~ "a loop host has no `release`"
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "a credential in a row is refused before anything runs, and its value is never shown",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_group: loopers
+      lagrange_loop_owner: {name: dev1, token: abc}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      """)
+
+      out =
+        capture_io(:stderr, fn ->
+          error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+          assert error.message =~ "dev1" and error.message =~ "token"
+          refute error.message =~ "abc"
+        end)
+
+      refute out =~ "abc"
+      refute_received {:ran, _exe, _args}
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "the budget key weekly_tokens is not a credential, a name that holds one is", %{
+      tmp_dir: root
+    } do
+      copy("loop_host", root)
+      assert %{kind: :loop_host} = LagrangeHost.load(root)
+
+      for key <- ~w(password api_key SECRET_name passphrase github_token) do
+        put(root, @loop_rows, """
+        lagrange_loop_owner: {name: dev2, #{key}: x}
+        """)
+
+        error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+        assert error.message =~ "dev2" and error.message =~ key
+      end
+    end
+
+    @tag subject: "deployment/FR-247/S2"
+    test "a repository row is checked too, and a loop host that lists tenants is refused",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop, secret: x}
+      """)
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "lagrange" and error.message =~ "secret"
+
+      put(root, @loop_rows, "lagrange_tenants:\n  - {name: shop, index: 1}\n")
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "a loop host serves no tenant"
+    end
+  end
+
+  describe "deployment/FR-264/S2" do
+    @describetag scenario: "deployment/FR-264/S2"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    test "the old list of loop accounts is refused naming the owner and the Claude account rows, and nothing runs",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_group: loopers
+      lagrange_loop_accounts:
+        - {name: dev1}
+        - {name: dev2}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      """)
+
+      error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+      assert error.message =~ "lagrange_loop_owner"
+      assert error.message =~ "lagrange_loop_claude_accounts"
+      refute_received {:ran, _exe, _args}
+    end
+
+    test "the owner row's repos and watch are refused naming where each belongs", %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      for {key, where} <- [
+            {"repos: [lagrange]", "every repository"},
+            {"watch: true", "repository row"}
+          ] do
+        put(root, @loop_rows, """
+        lagrange_loop_owner: {name: dev1, #{key}}
+        lagrange_loop_repos:
+          - {name: lagrange, branch: develop}
+        """)
+
+        error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+        assert error.message =~ "dev1" and error.message =~ where
+      end
+    end
+
+    test "a Claude account row is checked for credentials too", %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_claude_accounts:
+        - {name: dev2, oauth_token: x}
+      """)
+
+      error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
+      assert error.message =~ "dev2" and error.message =~ "oauth_token"
+      refute error.message =~ ": x"
+    end
+  end
+
+  describe "deployment/FR-264/S4" do
+    @describetag scenario: "deployment/FR-264/S4"
+
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    test "a Claude account row with both user and dir is refused naming the row, and nothing runs",
+         %{tmp_dir: root} do
+      copy("loop_host", root)
+
+      put(root, @loop_rows, """
+      lagrange_loop_owner: {name: dev1}
+      lagrange_loop_repos:
+        - {name: lagrange, branch: develop}
+      lagrange_loop_claude_accounts:
+        - {name: dev2, user: dev2, dir: /srv/claude/dev2}
+      """)
+
+      error = assert_raise ArgumentError, fn -> converge(root, ["--dry-run"]) end
+      assert error.message =~ "dev2"
+      assert error.message =~ "`user`" and error.message =~ "`dir`"
+      refute_received {:ran, _exe, _args}
     end
   end
 
@@ -243,6 +444,160 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert_raise ArgumentError, ~r/writes nothing: shop and shop2 both set index 1/, fn ->
         derive(root)
       end
+    end
+  end
+
+  describe "deployment/FR-237/S4" do
+    @describetag scenario: "deployment/FR-237/S4"
+
+    test "an edge part reads with each field, by its package's name", %{tmp_dir: root} do
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      assert {:ok, %{"lagrange_hosting" => part}} = LagrangeHost.Edge.parts([dir])
+
+      assert Map.keys(part) |> Enum.sort() ==
+               ~w(catch_all contract env exclusive globals handle required runtime_routes settings site)a
+
+      assert part.settings["tls_issuer"] == {:one_of, ["acme", "internal"]}
+      assert part.runtime_routes == %{server: "srv0"}
+    end
+
+    @tag subject: "deployment/FR-237/S4"
+    test "runtime routes or a catch-all on a part that is not exclusive writes nothing", %{
+      tmp_dir: root
+    } do
+      copy("host", root)
+
+      for field <- ["runtime_routes: %{server: \"srv0\"}", "catch_all: true"] do
+        dir = package(root, "lagrange_widgets", "%{edge: %{site: \"edge/w.j2\", #{field}}}")
+
+        assert {:error, message} = LagrangeHost.Edge.parts([dir])
+        assert message =~ "lagrange_widgets's edge part declares catch_all or runtime_routes"
+
+        error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+        assert error.message =~ "lagrange.host.playbook writes nothing: lagrange_widgets"
+      end
+    end
+
+    test "a field outside the part's ten, or a setting of no type, is refused naming the extension",
+         %{tmp_dir: root} do
+      dir = package(root, "lagrange_widgets", "%{edge: %{caddy: \"respond 200\"}}")
+
+      assert {:error, "lagrange_widgets's edge part sets caddy;" <> _} =
+               LagrangeHost.Edge.parts([dir])
+
+      dir = package(root, "lagrange_widgets", "%{edge: %{settings: %{\"snippet\" => :text}}}")
+      assert {:error, message} = LagrangeHost.Edge.parts([dir])
+      assert message =~ "lagrange_widgets's edge setting snippet has the type :text"
+    end
+
+    test "the parts' runtime fields reach extensions.yml", %{tmp_dir: root} do
+      copy("host", root)
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      put(
+        root,
+        @tenants,
+        "lagrange_host_name: box\nlagrange_tenants:\n  - {name: demo, index: 0, domains: [demo.example], " <>
+          "extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: demo.example}}}\n"
+      )
+
+      vars =
+        YamlElixir.read_from_string!(edge_derive(root, [dir])["group_vars/all/extensions.yml"])
+
+      part = vars["lagrange_edge_parts"]["lagrange_hosting"]
+      assert part["site"] == "edge/sandboxes.caddy.j2" and part["catch_all"] == true
+      assert part["contract"]["ask_port"] == 4009
+      refute Map.has_key?(part, "settings")
+    end
+  end
+
+  describe "deployment/FR-236/S2" do
+    @describetag scenario: "deployment/FR-236/S2"
+
+    @tag subject: "deployment/FR-236/S2"
+    test "two rows on an exclusive part write nothing and stop the converge, naming both", %{
+      tmp_dir: root
+    } do
+      generate(copy("host", root))
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      put(root, @tenants, """
+      lagrange_host_name: box
+      lagrange_tenants:
+        - {name: demo, index: 0, extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: demo.example}}}
+        - {name: shop, index: 1, extensions: [lagrange_hosting], edge: {lagrange_hosting: {base_domain: shop.example}}}
+      """)
+
+      error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+      assert error.message =~ "writes nothing: demo and shop both name lagrange_hosting"
+
+      error = assert_raise Mix.Error, fn -> converge(root, [], [dir]) end
+      assert error.message =~ "host.converge: demo and shop both name lagrange_hosting"
+      refute_received {:ran, _, _}
+    end
+  end
+
+  describe "deployment/FR-236/S3" do
+    @describetag scenario: "deployment/FR-236/S3"
+
+    @tag subject: "deployment/FR-236/S3"
+    test "a setting outside its type, undeclared or left out writes nothing, naming it", %{
+      tmp_dir: root
+    } do
+      copy("host", root)
+      dir = package(root, "lagrange_hosting", @hosting_part)
+
+      for {edge, want} <- [
+            {~s({lagrange_hosting: {base_domain: "demo.example { respond 200 }"}}),
+             ~s(demo's edge sets lagrange_hosting.base_domain to "demo.example { respond 200 }", which is not a host_name)},
+            {"{lagrange_hosting: {base_domain: demo.example, tls_issuer: zerossl}}",
+             "demo's edge sets lagrange_hosting.tls_issuer to \"zerossl\", which is not one_of acme, internal"},
+            {~s({lagrange_hosting: {base_domain: demo.example, tls_issuer_lifetime: "7d { respond 200 }"}}),
+             ~s(demo's edge sets lagrange_hosting.tls_issuer_lifetime to "7d { respond 200 }", which is not a duration)},
+            {"{lagrange_hosting: {base_domain: demo.example, colour: red}}",
+             "demo's edge sets lagrange_hosting.colour, which lagrange_hosting does not declare"},
+            {"{lagrange_hosting: {tls_issuer: acme}}",
+             "demo's edge leaves out lagrange_hosting.base_domain, which lagrange_hosting requires (a host_name"},
+            {"{lagrange_storage: {bucket: x}}",
+             "demo's edge sets lagrange_storage, which its extensions do not name"}
+          ] do
+        put(
+          root,
+          @tenants,
+          "lagrange_host_name: box\nlagrange_tenants:\n  - {name: demo, index: 0, " <>
+            "extensions: [lagrange_hosting], edge: #{edge}}\n"
+        )
+
+        error = assert_raise ArgumentError, fn -> edge_derive(root, [dir]) end
+        assert error.message =~ "lagrange.host.playbook writes nothing: " <> want
+      end
+    end
+  end
+
+  describe "deployment/FR-236/S6" do
+    @describetag scenario: "deployment/FR-236/S6"
+
+    @tag subject: "deployment/FR-236/S6"
+    test "a row key no requirement declares writes nothing and stops the converge", %{
+      tmp_dir: root
+    } do
+      generate(copy("host", root))
+
+      put(
+        root,
+        @tenants,
+        "lagrange_host_name: box\nlagrange_tenants:\n  - {name: shop, index: 1, caddy_snippet: \"respond 200\"}\n"
+      )
+
+      error = assert_raise ArgumentError, fn -> derive(root) end
+
+      assert error.message =~
+               "writes nothing: shop sets caddy_snippet, which no requirement declares"
+
+      error = assert_raise Mix.Error, fn -> converge(root, []) end
+      assert error.message =~ "host.converge: shop sets caddy_snippet"
+      refute_received {:ran, _, _}
     end
   end
 end

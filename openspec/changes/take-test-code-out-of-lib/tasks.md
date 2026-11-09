@@ -1,7 +1,7 @@
 ## 1. Prove
 
 - [x] 1.1 List the 70 files with callers, including Axonn's `router.ex:184`, `dev/mix_tasks` and `ops/lib`; verify by a table saved here; oracle: no production caller is left unmarked.
-  `files.tsv`, written by `move.sh`: 73 files (hosting has 5, not 2). Five rows name a non-test file, none a runtime caller: `plan.ex` and `steps.ex` name a module in prose, `extension.ex` names the suite modules inside its own `Mix.env() == :test` branch, `platform_suite.ex` calls `PoolSize` only when a suite starts and carries `no_warn_undefined`, `upgrade/connection.ex` spells it as a string. Axonn's `router.ex:184`, `dev/mix_tasks` and `ops/lib` are not in this repository; task 3.2 checks them.
+  `files.tsv`, written by `evidence/move.sh`: 73 files (hosting has 5, not 2). Five rows name a non-test file, none a runtime caller: `plan.ex` and `steps.ex` name a module in prose, `extension.ex` names the suite modules inside its own `Mix.env() == :test` branch, `platform_suite.ex` calls `PoolSize` only when a suite starts and carries `no_warn_undefined`, `upgrade/connection.ex` spells it as a string. Axonn's `router.ex:184`, `dev/mix_tasks` and `ops/lib` are not in this repository; task 3.2 checks them.
 - [ ] 1.2 Move `test_git_template.ex` from storage to `test_kit/`, then run Reelsberry's test build at a path dep and its release build; verify `testing/FR-928/S3`.
   The move is done and storage's suite passes (213 tests). Open: the Reelsberry test build at a path dep, its release build and `ops/test/test_kit_build_test.exs` need a product checkout and a release build, which this lane does not run.
 
@@ -10,7 +10,7 @@
 - [x] 2.1 Teach tier, surface, references and `kit_surface.ex` the second path, and add the listing; verify `testing/FR-928/S2`.
   `References` takes a path and needed no change. `Api.listings/1` adds `test_kit.snapshot`; a row that moves between a package's two listings is moved, not dropped. The `tests`, `registries`, `openspec` and `package_surface` globs follow too.
 - [x] 2.2 Move resource, hosting and kernel files; verify `mix test` in each, plus `mix gatehouse.api`.
-  `move.sh` moves every wrapped file of the six packages in one run. Resource 57, hosting 489, kernel 878 passed (one kernel timing test timed out under load and passed on rerun); `mix gatehouse.api` reports every snapshot matching.
+  `evidence/move.sh` moves every wrapped file of the six packages in one run. Resource 57, hosting 489, kernel 878 passed (one kernel timing test timed out under load and passed on rerun); `mix gatehouse.api` reports every snapshot matching.
 - [x] 2.3 Move `test_kit_web`'s 9 files; verify `mix test` there.
   22 passed.
 - [x] 2.4 Move engine's kit core and port fake; verify the engine suite.

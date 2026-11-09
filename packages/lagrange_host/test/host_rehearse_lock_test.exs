@@ -7,7 +7,7 @@ defmodule LagrangeHost.HostRehearseLockTest do
 
   @prelude """
   Application.ensure_all_started(:mix)
-  Application.put_env(:gatehouse, :docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
   """
 
   setup %{tmp_dir: root} do
@@ -37,6 +37,7 @@ defmodule LagrangeHost.HostRehearseLockTest do
       {~c"GATEHOUSE_HEAVY_PORT", to_charlist(port)},
       {~c"XDG_STATE_HOME", to_charlist(root)},
       {~c"GATEHOUSE_HEAVY_RUN", false},
+      {~c"GATEHOUSE_HEAVY_RUNS", false},
       {~c"PATH", to_charlist(bin <> ":" <> System.get_env("PATH"))}
     ]
 

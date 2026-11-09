@@ -3,7 +3,9 @@
 # a `git commit`, each checkout it committed in (verification/FR-1050) that
 # holds a .gatehouse.exs has the commit queued for gate-worker.sh, started
 # detached, and the hook returns at once. A commit whose tree holds a verdict
-# already is not queued again. When the coding loop drives the session
+# already is not queued again; a green `mix precommit` of the same tree, with
+# no tracked file edited since, is that verdict and is named (testing/FR-1113).
+# When the coding loop drives the session
 # (GATEHOUSE_LOOP set) nothing starts: the loop runs the gate as each task's
 # check.
 set -u
@@ -23,7 +25,7 @@ queue() {
   commit=$(git -C "$dir" rev-parse -q --verify HEAD) || return 0
   tree=$(git -C "$dir" rev-parse "HEAD^{tree}") || return 0
   record=$(verdict_record "$dir") || return 0
-  [ -z "$(last_verdict "$record" "$tree" precommit)" ] || return 0
+  ! verdict_stands "$dir" "$record" "$tree" || return 0
 
   queue=$(dirname "$record")/background
   mkdir -p "$queue"

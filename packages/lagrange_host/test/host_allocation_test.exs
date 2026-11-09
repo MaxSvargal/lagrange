@@ -161,4 +161,14 @@ defmodule LagrangeHost.HostAllocationTest do
       assert message =~ "demo and shop both set index 1"
     end
   end
+
+  describe "deployment/FR-237/S6" do
+    @describetag scenario: "deployment/FR-237/S6"
+
+    @tag subject: "deployment/FR-237/S6"
+    test "a tenant name with a hyphen is refused naming the row" do
+      assert {:error, message} = Allocation.rows([tenant("demo", 0), tenant("demo-two", 1)])
+      assert message =~ "demo-two holds a -, and a tenant name holds none"
+    end
+  end
 end

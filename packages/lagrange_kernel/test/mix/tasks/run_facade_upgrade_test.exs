@@ -5,6 +5,8 @@ defmodule Mix.Tasks.RunFacadeUpgradeTest do
 
   import Igniter.Test, only: [test_project: 1]
 
+  alias Mix.Tasks.LagrangeKernel.Upgrade, as: KernelUpgrade
+
   @caller """
   defmodule Test.Request do
     alias Lagrange.Engine
@@ -24,9 +26,11 @@ defmodule Mix.Tasks.RunFacadeUpgradeTest do
   """
 
   defp upgrade do
+    step = for {"2917ace1", _, _} = step <- KernelUpgrade.steps(nil, "old", "new"), do: step
+
     [files: %{"lib/test/request.ex" => @caller}]
     |> test_project()
-    |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+    |> Lagrange.Product.Upgrade.run("old", "new", step)
   end
 
   @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/moves-run-signals-to-the-facade"

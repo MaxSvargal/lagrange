@@ -74,6 +74,7 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
 
   defp check(ctx, opts \\ []), do: HooksCheck.run(ctx.root, [config_dir: ctx.config] ++ opts)
 
+  @tag scenario: "verification/FR-1052/S1"
   test "verification/FR-1052/S1 the plugin's own hooks pass the corpus", ctx do
     assert {:ok, report} = check(ctx)
 
@@ -85,6 +86,7 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
     for input <- report.inputs, do: assert(text =~ input)
   end
 
+  @tag scenario: "verification/FR-1052/S2"
   test "verification/FR-1052/S2 a hook that reads command text", ctx do
     refuser = script!(Path.join(ctx.root, ".claude/refuse.sh"), @refuser)
     json!(Path.join(ctx.root, ".claude/settings.json"), %{hooks: bash_hook(refuser)})

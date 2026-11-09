@@ -88,6 +88,7 @@ defmodule LagrangeHost.HostLogsTest do
       state = Path.join(root, "state")
       File.mkdir_p!(state)
       File.write!(Path.join(state, "rehearse_ed25519"), "k")
+      File.write!(Path.join(state, "rehearse_ed25519.pub"), "ssh-ed25519 AAA\n")
       log = :ets.new(:log, [:public, :bag])
 
       runner = fn exe, args, _opts ->
@@ -115,6 +116,7 @@ defmodule LagrangeHost.HostLogsTest do
       state = Path.join(root, "state")
       File.mkdir_p!(state)
       File.write!(Path.join(state, "rehearse_ed25519"), "k")
+      File.write!(Path.join(state, "rehearse_ed25519.pub"), "ssh-ed25519 AAA\n")
       log = :ets.new(:log, [:public, :ordered_set])
 
       runner = fn exe, args, _opts ->

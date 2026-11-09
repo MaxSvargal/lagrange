@@ -2,12 +2,15 @@ defmodule Gatehouse.HeavyRunTest do
   # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
+  # protects: testing/FR-935, heavy runs on the machine take turns, a light run waits on none;
+  # coding-loop/FR-169, each wait for the lock is recorded with its length
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @prelude """
   Application.ensure_all_started(:mix)
-  Application.put_env(:gatehouse, :docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
   """
 
   @table """
@@ -27,30 +30,21 @@ defmodule Gatehouse.HeavyRunTest do
   """
 
   setup %{tmp_dir: dir} do
-    port = free_port()
+    port = Gatehouse.Ports.free_block(4) + 2
+    # Its own repository, ignoring every file as the outer one ignores
+    # `tmp/`, so the events a run records stay in the test.
+    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
 
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
-      {"GATEHOUSE_HEAVY_RUN", nil}
+      {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HEAVY_RUNS", nil},
+      {"GATEHOUSE_TEST_PASSES", nil}
     ]
 
     {:ok, port: port, env: env, dir: dir}
-  end
-
-  defp free_port do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
-
-    case :gen_tcp.listen(port + 1, ip: {127, 0, 0, 1}) do
-      {:ok, next} ->
-        :gen_tcp.close(next)
-        port
-
-      {:error, _} ->
-        free_port()
-    end
   end
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
@@ -98,10 +92,10 @@ defmodule Gatehouse.HeavyRunTest do
     end)
   end
 
-  defp run(context, script) do
+  defp run(context, script, env \\ []) do
     System.cmd("elixir", code_path() ++ ["-e", @prelude <> script],
       cd: context.dir,
-      env: context.env,
+      env: context.env ++ env,
       stderr_to_stdout: true
     )
   end
@@ -150,7 +144,7 @@ defmodule Gatehouse.HeavyRunTest do
 
   defp fake_lane(dir) do
     script = Path.join(dir, "fake.sh")
-    File.write!(script, "#!/bin/sh\necho ran >> lane-ran\n")
+    File.write!(script, "#!/bin/sh\nmkdir -p tmp\necho ran >> tmp/lane-ran\n")
     File.chmod!(script, 0o755)
   end
 
@@ -357,11 +351,11 @@ defmodule Gatehouse.HeavyRunTest do
           """)
 
         refute_in(lanes, 2_500)
-        refute File.exists?(Path.join(context.dir, "lane-ran"))
+        refute File.exists?(Path.join(context.dir, "tmp/lane-ran"))
 
         release(first)
         assert_in(lanes)
-        assert File.read!(Path.join(context.dir, "lane-ran")) == "ran\n"
+        assert File.read!(Path.join(context.dir, "tmp/lane-ran")) == "ran\n"
       end
     end
 
@@ -379,16 +373,17 @@ defmodule Gatehouse.HeavyRunTest do
         Gatehouse.Tests.Lanes.main(["--set", "fake"], opts)
         """)
 
-      assert File.read!(Path.join(context.dir, "lane-ran")) == "ran\n"
+      assert File.read!(Path.join(context.dir, "tmp/lane-ran")) == "ran\n"
       release(first)
     end
 
     @tag subject: "testing/FR-935/S6"
-    test "testing/FR-935/S6 mix prepush waits and a run of another gate does not", context do
+    test "testing/FR-935/S6 mix prepush waits and a run of another gate takes no lock",
+         context do
       main = fn gate ->
         """
         #{@gate}
-        Application.put_env(:gatehouse, :root, #{inspect(context.dir)})
+        Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
         Gatehouse.Gates.main(#{inspect(gate)}, gates: Gate)
         IO.puts("in")
         """
@@ -413,7 +408,8 @@ defmodule Gatehouse.HeavyRunTest do
     test "testing/FR-935/S6 mix gatehouse.heavy marks its children and exits with their status",
          context do
       heavy = fn command ->
-        "Mix.Tasks.Gatehouse.Heavy.run(#{inspect(["--" | command])})"
+        "Gatehouse.Config.put_override(:root, #{inspect(context.dir)})\n" <>
+          "Mix.Tasks.Gatehouse.Heavy.run(#{inspect(["--" | command])})"
       end
 
       script = ~s(test -n "$GATEHOUSE_HEAVY_RUN" && echo marked)
@@ -437,11 +433,156 @@ defmodule Gatehouse.HeavyRunTest do
       assert_in(first)
 
       heavy =
-        beam(context, ~s|Mix.Tasks.Gatehouse.Heavy.run(["--", "/bin/sh", "-c", "echo in"])|)
+        beam(context, """
+        Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
+        Mix.Tasks.Gatehouse.Heavy.run(["--", "/bin/sh", "-c", "echo in"])
+        """)
 
       refute_in(heavy, 2_500)
       release(first)
       assert_in(heavy)
     end
+  end
+
+  describe "coding-loop/FR-169/S1" do
+    @tag subject: "coding-loop/FR-169/S1"
+    test "a contended and a free heavy-run lock", context do
+      # The test's clock moves only when the waiter would sleep, and the
+      # fixture holder lets go once it reads 4,000 ms.
+      {output, 0} =
+        run(context, """
+        {:ok, holder} = :gen_tcp.listen(#{context.port}, ip: {127, 0, 0, 1})
+        {:ok, clock} = Agent.start_link(fn -> 0 end)
+        now = fn -> Agent.get(clock, & &1) end
+
+        sleep = fn ms ->
+          Agent.update(clock, &(&1 + ms))
+          if now.() >= 4_000, do: :gen_tcp.close(holder)
+        end
+
+        seams = [root: #{inspect(context.dir)}, clock: now, sleep: sleep]
+        Gatehouse.HeavyRun.hold("second run", fn -> :ok end, seams)
+        Gatehouse.HeavyRun.hold("third run", fn -> :ok end, seams)
+        IO.puts("both ran")
+        """)
+
+      assert output =~ "both ran"
+
+      waits =
+        for event <- Gatehouse.Events.read(context.dir, kind: "wait", with_test: true),
+            do: {event["data"]["on"], event["data"]["ms"], event["data"]["holder"]}
+
+      assert waits == [{"heavy_run", 4_000, "second_run"}, {"heavy_run", 0, "third_run"}]
+    end
+  end
+
+  @light """
+  Gatehouse.Tests.Recorder.attach()
+  IO.puts("in")
+  IO.gets("")
+  """
+
+  @precommit """
+  defmodule Gate do
+    def steps(_gate) do
+      [
+        %Gatehouse.Step{name: "one", run: fn _ -> IO.puts("one in") end, fix: {:edit, "x"}},
+        %Gatehouse.Step{name: "two", run: fn _ -> File.write!("two", "") end, fix: {:edit, "x"}}
+      ]
+    end
+  end
+
+  Gatehouse.Config.put_override(:root, File.cwd!())
+  Gatehouse.Gates.main(:precommit, gates: Gate)
+  """
+
+  describe "testing/FR-935/S19" do
+    @describetag scenario: "testing/FR-935/S19"
+
+    test "a light run starts and a precommit finishes while a heavy run holds the machine",
+         context do
+      heavy = holder(context, "mix prepush")
+      assert_in(heavy)
+
+      light = beam(context, @light)
+      assert_in(light, 10_000)
+      release(light)
+
+      gate = beam(context, @precommit)
+      heard(gate, "one in")
+      heard(gate, "two  ")
+      assert File.exists?(Path.join(context.dir, "two"))
+
+      release(heavy)
+    end
+  end
+
+  describe "testing/FR-935/S20" do
+    @describetag scenario: "testing/FR-935/S20"
+
+    test "GATEHOUSE_HEAVY_RUNS=2 lets two heavy runs in and makes a third wait", context do
+      env = [{"GATEHOUSE_HEAVY_RUNS", "2"}]
+      first = beam(context, held("first"), env)
+      assert_in(first)
+      second = beam(context, held("second"), env)
+      assert_in(second)
+
+      third = beam(context, held("third"), env)
+      refute_in(third, 2_500)
+
+      release(first)
+      assert_in(third)
+      release(second)
+      release(third)
+    end
+
+    test "a child of the second holder is inside its run and a turn waits for the other turn",
+         context do
+      env = [{"GATEHOUSE_HEAVY_RUNS", "2"}]
+      first = beam(context, held("first"), env)
+      assert_in(first)
+      second = beam(context, held("second"), env)
+      assert_in(second)
+
+      record = Path.join(context.dir, "gatehouse/heavy-#{context.port - 2}")
+      %{"token" => token} = record |> File.read!() |> JSON.decode!()
+      inside = env ++ [{"GATEHOUSE_HEAVY_RUN", token}]
+
+      child = beam(context, ~s|Gatehouse.HeavyRun.hold("child", fn -> IO.puts("in") end)|, inside)
+      assert_in(child, 10_000)
+
+      turn = fn -> beam(context, held("turn", "turn"), inside) end
+      one = turn.()
+      assert_in(one)
+      two = turn.()
+      refute_in(two, 2_000)
+      release(one)
+      assert_in(two)
+      release(two)
+      release(first)
+      release(second)
+    end
+
+    test "an unset or invalid count is one heavy run", context do
+      for value <- [nil, "0", "x", "-1"] do
+        env = [{"GATEHOUSE_HEAVY_RUNS", value}]
+        first = beam(context, held("first"), env)
+        assert_in(first)
+        second = beam(context, held("second"), env)
+        refute_in(second, 1_500)
+        release(first)
+        assert_in(second)
+        release(second)
+      end
+    end
+  end
+
+  defp held(label, call \\ "hold") do
+    """
+    Gatehouse.HeavyRun.#{call}(#{inspect(label)}, fn ->
+      IO.puts("in")
+      IO.gets("")
+    end)
+    """
   end
 end

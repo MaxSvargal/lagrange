@@ -1,5 +1,7 @@
 # SCR-001: design D7 leaves the home of `lagrange_hosting` to a decision on 2027-02-05
 
+Status: proposed
+
 Recommended: keep `lagrange_hosting` in Lagrange until a second consumer needs it elsewhere.
 Due: 2027-02-05
 

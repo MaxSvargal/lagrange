@@ -13,7 +13,7 @@ defmodule Lagrange.Hosting.Publish.Migrate do
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting.Deployment.Transitions
   alias Lagrange.Hosting.PendingContraction
-  alias Lagrange.Hosting.Publish.MigrationClassifier
+  alias Lagrange.Platform.MigrationClassifier
   alias Lagrange.Hosting.Publish.Phases
   alias Lagrange.Hosting.Publish.Redaction
   alias Lagrange.Hosting.StoreSnapshots

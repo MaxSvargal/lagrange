@@ -27,6 +27,7 @@ ENVS = ["{{ lagrange_backup_rclone_env }}", "{{ lagrange_backup_restic_env }}"]
 HOOK = os.environ.get("LAGRANGE_DRILL_HOOK_SQL", "")
 MIN_FREE = int(os.environ.get("LAGRANGE_DRILL_MIN_FREE_BYTES", "0"))
 STATS_FLUSH_SECONDS = int(os.environ.get("LAGRANGE_DRILL_STATS_FLUSH_SECONDS", "11"))
+ARCHIVE_WAIT_SECONDS = int(os.environ.get("LAGRANGE_DRILL_ARCHIVE_WAIT_SECONDS", "300"))
 SYNC_AGE_SECONDS = 65 * 60
 
 
@@ -97,6 +98,18 @@ def ledger_sum(host, port, db, table, cutoff):
     return psql(host, port, db, f"select md5(coalesce(string_agg(r, '|' order by r), '')) from (select t::text r from {table} t {where}) x")[0][0]
 
 
+def wait_archived(name, port, stamp, lsn):
+    segment = psql(SOCKET, port, "postgres", f"select pg_walfile_name('{lsn}')")[0][0]
+    deadline = time.time() + ARCHIVE_WAIT_SECONDS
+    while True:
+        last = psql(SOCKET, port, "postgres", "select coalesce(last_archived_wal, '') from pg_stat_archiver")[0][0]
+        if re.fullmatch(r"[0-9A-F]{24}", last) and last >= segment:
+            return
+        if time.time() >= deadline:
+            raise Failed(f"{name}: WAL segment {segment} holding restore point drill-{stamp} was not archived within {ARCHIVE_WAIT_SECONDS} seconds (last archived: {last or 'none'})")
+        time.sleep(1)
+
+
 def capture(stamp, cutoff):
     out = {}
     for name, port in CLUSTERS.items():
@@ -112,8 +125,9 @@ def capture(stamp, cutoff):
             }
         cluster_roles = roles(SOCKET, port)
         point_at = time.time()
-        psql(SOCKET, port, "postgres", f"select pg_create_restore_point('drill-{stamp}')")
+        lsn = psql(SOCKET, port, "postgres", f"select pg_create_restore_point('drill-{stamp}')")[0][0]
         psql(SOCKET, port, "postgres", "select pg_switch_wal()")
+        wait_archived(name, port, stamp, lsn)
         time.sleep(STATS_FLUSH_SECONDS)
         for db in dbs:
             after = counters(SOCKET, port, db)

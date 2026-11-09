@@ -5,7 +5,7 @@ defmodule LagrangeWeb.Auth.MethodGate do
   by invitation only (`accounts/FR-059`). The actions behind the routes
   refuse on their own; this keeps the routes from saying the method exists.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
 
   alias Lagrange.Accounts.SignIn
 

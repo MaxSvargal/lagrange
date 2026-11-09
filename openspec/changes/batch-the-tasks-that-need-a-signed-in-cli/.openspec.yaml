@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: process
 depends_on: [list-the-persons-decisions-from-the-repository]
 blast_radius: contained

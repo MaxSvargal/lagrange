@@ -1,0 +1,96 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-247/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-247/S2
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-247/S3
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-248/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-248/S2
+    test: test/host_loop_pins_test.exs
+    app: lagrange_host
+  - id: deployment/FR-248/S3
+    test: test/host_loop_pins_test.exs
+    app: lagrange_host
+  - id: deployment/FR-249/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-249/S2
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-249/S3
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-249/S4
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-250/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-250/S2
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-250/S3
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-250/S4
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S1
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S2
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S3
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S4
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-251/S5
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-252/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-252/S2
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-252/S3
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: testing/FR-1106/S1
+    test: test/gatehouse/step_tools_test.exs
+    app: gatehouse
+  - id: testing/FR-1106/S2
+    test: test/gatehouse/step_tools_test.exs
+    app: gatehouse
+  - id: testing/FR-1106/S3
+    test: test/gatehouse/step_tools_test.exs
+    app: gatehouse
+  - id: testing/FR-1106/S4
+    test: test/gatehouse/step_tools_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-219/S1
+    test: test/lagrange/loop/detach_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-219/S2
+    test: test/lagrange/loop/detach_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-219/S3
+    test: test/lagrange/loop/detach_start_test.exs
+    app: lagrange_loop

@@ -6,22 +6,16 @@
 #
 #   build SHA            as <product>-ci, in a checkout of SHA: assemble the
 #                        release, with its own ops/ansible, into releases/SHA
-#                        and print its digest; build the locked ex_sandbox's
-#                        gateway release when the gateway root has none; record
-#                        each one's gateway wire versions in its GATEWAY_WIRE
+#                        and print its digest
 #   activate SHA DIGEST  as <product>-deploy: seal releases/SHA into deployed/SHA,
 #                        refuse a copy whose digest differs, probe a sandbox
 #                        launch, run setup from it in the idle slot, start the
 #                        idle slot and switch to it once it answers its health
-#                        check; the serving slot drains only after that.
-#                        While the gateway unit runs, a release that shares
-#                        no wire version with the running gateway switches
-#                        nothing: the gateway step goes first
+#                        check; the serving slot drains only after that
 #     --no-start         first install: seal, link slot a and current, start nothing
 #     --in-place         restart <product>.service on the new release instead of
 #                        switching slots; on failure restore the previous release
-#   rollback             as <product>-deploy: the same switch toward previous,
-#                        under the same wire check
+#   rollback             as <product>-deploy: the same switch toward previous
 #   internal-port        print the serving slot's internal endpoint port
 #   prune                remove releases nothing points at, oldest first
 #   digest DIR           print the content digest of a release directory
@@ -71,9 +65,6 @@ SLOT_ENV="${LAGRANGE_SLOT_ENV:-/etc/$PRODUCT}"
 HEALTH_WINDOW="${LAGRANGE_HEALTH_WINDOW:-120}"
 EDGE_SETTLE="${LAGRANGE_EDGE_SETTLE:-2}"
 EDGE_ASK="${LAGRANGE_EDGE_ASK:-$(setting EDGE_ASK)}"
-
-# shellcheck source=packages/lagrange_host/priv/bin/gateway.sh
-. "$(dirname -- "${BASH_SOURCE[0]}")/gateway.sh"
 
 say() { printf 'release: %s\n' "$*" >&2; }
 die() {
@@ -173,58 +164,6 @@ in_build_slice() {
 	grep -qF "/$PRODUCT-build.slice/" "${LAGRANGE_SELF_CGROUP:-/proc/self/cgroup}"
 }
 
-build_gateway() {
-	local id work
-	id="$(gateway_id .)" || return 0
-	[ ! -x "$GATEWAY_ROOT/$id/bin/ex_sandbox_gateway" ] || return 0
-	if [ ! -w "$GATEWAY_ROOT" ]; then
-		say "$GATEWAY_ROOT is not writable; gateway release $id not built (converge the host with --tags gateway)"
-		return 0
-	fi
-	work="$(mktemp -d)"
-	cp -a deps/ex_sandbox/. "$work/"
-	rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
-	(cd "$work" && mix deps.get --only prod >&2 && mix release ex_sandbox_gateway --overwrite --path "$GATEWAY_ROOT/.$id.tmp" >&2)
-	rm -rf -- "$work"
-	if ! smoke_gateway "$GATEWAY_ROOT/.$id.tmp"; then
-		rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
-		say "gateway release $id cannot start a sandbox node; not installed"
-		return 0
-	fi
-	if ! record_wire "$GATEWAY_ROOT/.$id.tmp" versions; then
-		rm -rf -- "$GATEWAY_ROOT/.$id.tmp"
-		say "gateway release $id names no wire versions it can be read for; not installed"
-		return 0
-	fi
-	mv -- "$GATEWAY_ROOT/.$id.tmp" "$GATEWAY_ROOT/$id"
-	say "gateway release $id built"
-}
-
-smoke_gateway() {
-	local rel="$1" erts
-	erts="$(echo "$rel"/erts-*)"
-	"$rel/bin/ex_sandbox_gateway" eval ':crypto.strong_rand_bytes(1)' >&2 &&
-		ROOTDIR="$rel" BINDIR="$erts/bin" EMU=beam PROGNAME=erl \
-			"$erts/bin/erlexec" -noshell -eval 'halt().' >&2
-}
-
-# GATEWAY_WIRE: the versions REL's ex_sandbox names through Protocol.FUN/0, read from its
-# ebin, since a product release's eval would run its runtime config (deployment/FR-222).
-# A release without ex_sandbox, or one whose Protocol lacks FUN, records nothing.
-record_wire() {
-	local rel="$1" fun="$2" ebin versions
-	ebin="$(find "$rel/lib" -maxdepth 2 -type d -path '*/ex_sandbox-[0-9]*/ebin' 2>/dev/null | head -n 1)"
-	[ -n "$ebin" ] || return 0
-	versions="$(elixir -pa "$ebin" -e '
-		[fun] = System.argv()
-		protocol = ExSandbox.Gateway.Protocol
-		fun = String.to_atom(fun)
-		if Code.ensure_loaded?(protocol) and function_exported?(protocol, fun, 0),
-			do: protocol |> apply(fun, []) |> List.wrap() |> Enum.join(" ") |> IO.puts()
-	' "$fun")" || return 1
-	[ -z "$versions" ] || printf '%s\n' "$versions" >"$rel/GATEWAY_WIRE"
-}
-
 write_sbom() {
 	local rel="$1" recurse=()
 	grep -q apps_path mix.exs && recurse=(--recurse)
@@ -232,7 +171,8 @@ write_sbom() {
 		say "the product does not depend on sbom; $rel has no bom.json"
 		return 0
 	fi
-	mix sbom.cyclonedx ${recurse[@]+"${recurse[@]}"} --force --no-enhance-metadata --no-vulnerabilities --output "$rel/bom.json" >&2 ||
+	mix "do" eval 'Enum.each([:inets, :ssl, :ssh], &Mix.ensure_application!/1)' + \
+		sbom.cyclonedx ${recurse[@]+"${recurse[@]}"} --force --no-enhance-metadata --no-vulnerabilities --output "$rel/bom.json" >&2 ||
 		say "the SBOM could not be written; $rel has no bom.json"
 }
 
@@ -269,7 +209,6 @@ cmd_build() {
 	export MIX_ENV=prod LAGRANGE_RELEASE_COMMIT="$sha"
 	if [ "$(cat "$staged/COMMIT" 2>/dev/null)" = "$sha" ]; then
 		say "$sha is already built at $staged"
-		build_gateway
 		tree_digest "$staged"
 		return
 	fi
@@ -283,7 +222,6 @@ cmd_build() {
 	mix release "$RELEASE_NAME" --overwrite --path "$tmp" >&2
 
 	[ -x "$tmp/bin/$RELEASE_NAME" ] || die "the release assembled no executable"
-	record_wire "$tmp" client_version || die "the release's gateway wire version cannot be read from its ex_sandbox"
 	write_sbom "$tmp"
 	mkdir -p "$tmp/ops"
 	cp -a ops/ansible ops/host "$tmp/ops/"
@@ -295,7 +233,6 @@ cmd_build() {
 
 	rm -rf -- "$staged"
 	mv -- "$tmp" "$staged"
-	build_gateway
 	cmd_prune_staged
 	tree_digest "$staged"
 }
@@ -405,13 +342,6 @@ mark_deploy() {
 	else
 		say "WARNING: cannot write the deploy marker $MARKER, so the host's alerts are not held during this deploy"
 	fi
-}
-
-gateway_serves() {
-	local rel="$1" why
-	active "$GATEWAY_UNIT" || return 0
-	why="$(gateway_compatible "$rel" "$GATEWAY_ROOT/current")" ||
-		die "$(basename -- "$rel") $why ($(link_target "$GATEWAY_ROOT/current")); nothing is switched; run the gateway step (mix host.gateway) first"
 }
 
 probe_sandbox() {
@@ -540,7 +470,6 @@ cmd_activate() {
 		;;
 	esac
 	seal "${1:-}" "${2:-}"
-	[ "$mode" = no-start ] || gateway_serves "$DEPLOYED/$1"
 
 	case "$mode" in
 	no-start)
@@ -561,7 +490,6 @@ cmd_rollback() {
 	prev="$(link_target "$PREVIOUS")"
 	[ -n "$prev" ] || die "no previous release recorded"
 	[ -d "$DEPLOYED/$prev" ] || die "the previous release $prev is gone"
-	gateway_serves "$DEPLOYED/$prev"
 	switch_to "$prev" rollback
 	say "rolled back to $prev"
 }

@@ -105,3 +105,17 @@ last_verdict() {
   jq -cnR --arg tree "$tree" --arg gate "$gate" \
     '[inputs | fromjson? // empty | select(.tree == $tree and .gate == $gate)] | last // empty' "$record"
 }
+
+# Whether `tree` holds a verdict the commit gate need not earn again: a red
+# one, or a green one while no tracked file of $1 differs from the index
+# (testing/FR-1113). Prints `precommit: passed on tree <short>` for a green one.
+verdict_stands() {
+  local dir=$1 record=$2 tree=$3 verdict
+  verdict=$(last_verdict "$record" "$tree" precommit)
+  [ -n "$verdict" ] || return 1
+  if [ "$(jq -r '.status' <<<"$verdict")" = ok ]; then
+    git -C "$dir" diff --quiet 2>/dev/null || return 1
+    printf 'precommit: passed on tree %s\n' "${tree:0:12}"
+  fi
+  return 0
+}

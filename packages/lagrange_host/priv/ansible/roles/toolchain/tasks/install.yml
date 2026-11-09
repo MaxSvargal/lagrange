@@ -1,0 +1,24 @@
+- name: Where each pinned tool is installed, asked of mise
+  ansible.builtin.include_tasks: where.yml
+
+- name: The pinned toolchain is installed
+  ansible.builtin.command:
+    cmd: mise install {{ item }}@{{ lagrange_toolchain_pins[item] }}
+  environment:
+    MISE_DATA_DIR: "{{ lagrange_mise_data }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ lagrange_mise_config }}"
+    MISE_YES: "1"
+  loop: "{{ (lagrange_toolchain_tools | reject('match', '^npm:') | list) + (lagrange_toolchain_tools | select('match', '^npm:') | list) }}"
+  changed_when: true
+  when: lagrange_toolchain_home[item] == '-'
+
+- name: Where each pinned tool is installed now, asked again after the installs
+  ansible.builtin.include_tasks: where.yml
+
+- name: Read-back, mise holds every pinned tool
+  ansible.builtin.assert:
+    that: lagrange_toolchain_home[item] != '-'
+    fail_msg: mise has no {{ item }}@{{ lagrange_toolchain_pins[item] }} after its install
+    quiet: true
+  loop: "{{ lagrange_toolchain_tools }}"
+  when: not ansible_check_mode

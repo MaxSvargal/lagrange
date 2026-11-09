@@ -7,10 +7,10 @@ defmodule Ops.Gates.StaticIndependenceTest do
   @failing ["deps.audit", "sobelow"]
 
   @tag subject: "testing/FR-939/S1"
-  test "two static failures in one prepush run are both reported and no test stage starts" do
+  test "two static failures in one prepush run are both reported and no stage that waits on them starts" do
     test = self()
     steps = Ops.Gates.list(:prepush)
-    stages = for s <- steps, Enum.any?(s.needs, &(&1 != "compile")), do: s.name
+    stages = for s <- steps, not s.suites, Enum.any?(s.needs, &(&1 != "compile")), do: s.name
 
     steps =
       for step <- steps do
@@ -19,7 +19,7 @@ defmodule Ops.Gates.StaticIndependenceTest do
           if step.name in @failing, do: {:error, "#{step.name} failed on purpose"}, else: :ok
         end
 
-        %{step | run: run, inputs: nil}
+        %{step | run: run, inputs: nil, slot: nil}
       end
 
     results = Gates.run(steps)
@@ -35,6 +35,7 @@ defmodule Ops.Gates.StaticIndependenceTest do
     end
 
     assert stages != []
+    assert %Result{status: :ok} = by_name["affected"]
 
     for name <- stages do
       assert %Result{status: :blocked} = by_name[name]

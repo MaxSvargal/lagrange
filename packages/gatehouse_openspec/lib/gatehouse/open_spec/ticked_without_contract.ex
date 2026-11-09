@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.TickedWithoutContract do
   @moduledoc """
   A task is ticked only in a change whose contract is approved
-  (`verification/FR-1114`): a change that is not `skip_specs: true`, has a
+  (`verification/FR-1142`): a change that is not `skip_specs: true`, has a
   task ticked in its `tasks.md` and holds no `contract.yaml` fails, naming
   the change, the first ticked task and, when one waits there, the proposed
   contract that `mix gatehouse.openspec.approve` would move into place

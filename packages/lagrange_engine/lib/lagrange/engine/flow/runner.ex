@@ -33,6 +33,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.RunEvent
   alias Lagrange.Engine.Run.Changes.RecordActor
   alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.StageProducts
   alias Lagrange.Engine.Steps
   alias Lagrange.Engine.Workers.StageWorker
   alias Lagrange.Resource.Span
@@ -333,13 +334,13 @@ defmodule Lagrange.Engine.Flow.Runner do
     key = key(ctx, step)
 
     if key == stale.key do
-      [stale] = Engine.load_stage_products([stale])
+      [stale] = StageProducts.load([stale])
 
       transact(fn ->
         stage =
           record!(ctx, step, %{
             input: stale.input || %{},
-            output: Engine.stage_product(stale, :output),
+            output: StageProducts.get(stale, :output),
             key: key,
             reused_from_stage_id: stale.id,
             started_at: Clock.now()
@@ -827,7 +828,7 @@ defmodule Lagrange.Engine.Flow.Runner do
 
     outcome =
       try do
-        step.compensate.compensate(Engine.stage_product(stage, :output), context)
+        step.compensate.compensate(StageProducts.get(stage, :output), context)
       rescue
         error -> {:retry, Exception.message(error)}
       end
@@ -964,8 +965,8 @@ defmodule Lagrange.Engine.Flow.Runner do
           results =
             children
             |> Enum.reject(&(standings[&1.id] == :skipped))
-            |> Engine.load_stage_products()
-            |> Enum.map(&Engine.stage_product(&1, :output))
+            |> StageProducts.load()
+            |> Enum.map(&StageProducts.get(&1, :output))
 
           stage =
             Engine.settle_step!(
@@ -1338,7 +1339,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     |> Ash.Query.select([:id, :role, :step_kind])
     |> Ash.read!(authorize?: false)
     |> then(fn stages ->
-      outputs = stages |> Enum.map(& &1.id) |> Engine.stage_products_of(:output)
+      outputs = stages |> Enum.map(& &1.id) |> StageProducts.of(:output)
 
       Map.new(stages, &{current_name(module, &1.role), result_of(&1.step_kind, outputs[&1.id])})
     end)

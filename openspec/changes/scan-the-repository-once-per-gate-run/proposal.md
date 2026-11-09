@@ -56,5 +56,10 @@ None.
 
 ## Consumers
 
+- Lagrange: `packages/gatehouse/lib/gatehouse/source_rules.ex` lists the
+  files once per gate run.
 - Axonn, Reelsberry, RESHER: no edit. Their gate runs start fewer `git`
-  processes. Cost: none.
+  processes.
+
+Cost: none for a consumer.
+Escape hatch: none needed; each check reports what it reported before.

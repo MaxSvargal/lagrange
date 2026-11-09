@@ -189,14 +189,15 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
   @shipped Path.expand("../../../../gatehouse/priv/githooks", __DIR__)
 
   # Every key the code passes to `Gatehouse.Refusal`, and every key a
-  # shipped hook passes to `fix-line`, has a row.
+  # shipped hook passes to `fix-line`, has a row. `ids.tsv`, the file the
+  # id reservation keeps (`verification/FR-1105`), is a name, not a key.
   test "every refusal key in the code has a row" do
     lib = Path.wildcard(Path.expand("../../../lib/**/*.ex", __DIR__))
     hooks = Path.wildcard(Path.join(@shipped, "*"))
 
     used =
       Enum.flat_map(lib, fn file ->
-        Regex.scan(~r/"((?:approve|status|ids)\.[a-z_]+)"/, File.read!(file),
+        Regex.scan(~r/"((?:approve|status|ids)\.(?!tsv")[a-z_]+)"/, File.read!(file),
           capture: :all_but_first
         )
       end) ++

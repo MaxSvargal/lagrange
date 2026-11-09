@@ -8,11 +8,18 @@ defmodule Mix.Tasks.Host.Probe do
   (`deployment/FR-219`), and the descriptor headroom of each active unit an extension names,
   failing when one holds 80% of its soft limit or more (`deployment/FR-213`).
 
+  With `--loop` it instead reads, as the loop owner over SSH, what a loop
+  run would miss (`deployment/FR-251`): the pinned tools, `inotifywait` and the inotify
+  floor, `bwrap`, the loop database, each mirror and clone, the rootless Docker engine with
+  `buildx`, `socat`, the `phx_new` archive, a test server named by the host, and the agent CLI
+  sign-in of each Claude account. It prints one row per item and fails when one row fails.
+
   With `--capabilities` it instead prints each sandbox capability as the serving account
   sees it, with the hardening tier, and fails when a gating one is missing
   (`deployment/FR-233/S2`).
 
       mix host.probe [--host NAME] [--capabilities]
+      mix host.probe --loop [--host NAME] [--json]
   """
   use Mix.Task
 
@@ -25,7 +32,14 @@ defmodule Mix.Tasks.Host.Probe do
   @doc false
   def run(argv, deps) do
     {opts, _, _} =
-      OptionParser.parse(argv, strict: [host: :string, json: :boolean, capabilities: :boolean])
+      OptionParser.parse(argv,
+        strict: [
+          host: :string,
+          json: :boolean,
+          capabilities: :boolean,
+          loop: :boolean
+        ]
+      )
 
     root = File.cwd!()
     config = LagrangeHost.load(root)
@@ -33,9 +47,11 @@ defmodule Mix.Tasks.Host.Probe do
     streamed = Report.stream(opts)
 
     items =
-      if opts[:capabilities],
-        do: [capabilities(config, &remote.(&1, streamed))],
-        else: launch(config, remote, streamed)
+      cond do
+        opts[:loop] -> LagrangeHost.LoopProbe.items(config, root, opts, deps)
+        opts[:capabilities] -> [capabilities(config, &remote.(&1, streamed))]
+        true -> launch(config, remote, streamed)
+      end
 
     Report.finish("host.probe", items, opts)
   end

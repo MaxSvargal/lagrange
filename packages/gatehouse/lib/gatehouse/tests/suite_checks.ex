@@ -226,10 +226,15 @@ defmodule Gatehouse.Tests.SuiteChecks do
     }
   end
 
-  @doc "Every finding for the package at `dir`: each check and its ceiling."
-  def report(dir) do
+  @doc """
+  Every finding for the package at `dir`: each check and, when the run's
+  diff touched the package (`touched?`, see `Gatehouse.Touched`), its
+  ceiling (`verification/FR-1092`).
+  """
+  def report(dir, touched? \\ true) do
     checks = for check <- @checks, finding <- findings(dir, check), do: {check, finding}
-    checks ++ for finding <- over(dir, counts(dir)), do: {:ceiling, finding}
+    over = if touched?, do: over(dir, counts(dir)), else: []
+    checks ++ for finding <- over, do: {:ceiling, finding}
   end
 
   # -- the repeat check ------------------------------------------------------

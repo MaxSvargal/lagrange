@@ -1,17 +1,36 @@
 defmodule LagrangeHost.HostEdgeTest do
-  @moduledoc "`deployment/FR-229`, `deployment/FR-203/S2`: the host renders each tenant's site and Caddy's environment from the allocation."
+  @moduledoc "`deployment/FR-229`, `deployment/FR-236`, `deployment/FR-203/S2`: the host renders each tenant's site, the extensions' edge parts and Caddy's environment from the allocation."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @templates Path.join(LagrangeHost.package_roles(), "platform/templates")
+  @hosting Path.expand("../../lagrange_hosting/priv/ansible/roles", __DIR__)
+  @storage Path.expand("../../lagrange_storage/priv/ansible/roles", __DIR__)
+  @roles_path [LagrangeHost.package_roles(), @hosting, @storage]
+  @machine """
+  {
+  \tadmin unix//run/caddy-admin/admin.sock|0660
+  \tpersist_config off
+  \tmetrics {
+  \t\tper_host
+  \t}
+  \ton_demand_tls {
+  \t\task {$LAGRANGE_ASK_ENDPOINT}
+  \t}
+  \tservers localhost:4009 {
+  \t\tname ask
+  \t}
+  }
+  """
 
   @demo %{
     "name" => "demo",
     "index" => 0,
     "domains" => ["demo.example"],
-    "extensions" => ["lagrange_hosting", "lagrange_model_access"]
+    "extensions" => ["lagrange_hosting", "lagrange_model_access"],
+    "edge" => %{"lagrange_hosting" => %{"base_domain" => "demo.example"}}
   }
   @shop %{"name" => "shop", "index" => 1, "domains" => ["shop.example", "www.shop.example"]}
 
@@ -20,13 +39,24 @@ defmodule LagrangeHost.HostEdgeTest do
     rows
   end
 
+  defp parts do
+    {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+    LagrangeHost.Edge.runtime(parts)
+  end
+
   defp render(root, template, vars) do
     dest = Path.join(root, Path.basename(template, ".j2"))
+
+    vars =
+      Map.merge(
+        %{"lagrange_edge_parts" => parts(), "lagrange_edge_roles_path" => @roles_path},
+        vars
+      )
 
     {out, status} =
       System.cmd(
         LagrangeHost.priv() <> "/bin/render.sh",
-        [Path.join(@templates, template), dest, JSON.encode!(vars)],
+        [Path.expand(template, @templates), dest, JSON.encode!(vars)],
         env: [{"LAGRANGE_PRODUCT", nil}],
         stderr_to_stdout: true
       )
@@ -51,15 +81,19 @@ defmodule LagrangeHost.HostEdgeTest do
     bin <> ":" <> System.get_env("PATH")
   end
 
-  defp sites(root, tenants, caddy_exit) do
-    File.write!(Path.join(root, "Caddyfile.src"), "{\n}\n")
+  defp sites(root, tenants, caddy_exit, machine \\ @machine, owner \\ %{}) do
+    File.write!(Path.join(root, "Caddyfile.src"), machine)
 
-    vars = %{
-      "lagrange_host_allocation" => rows!(tenants),
-      "lagrange_caddy_sites" => Path.join(root, "sites"),
-      "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
-      "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
-    }
+    vars =
+      Map.merge(
+        %{
+          "lagrange_edge_parts" => parts(),
+          "lagrange_caddy_sites" => Path.join(root, "sites"),
+          "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
+          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
+        },
+        if(tenants, do: %{"lagrange_host_allocation" => rows!(tenants)}, else: owner)
+      )
 
     tasks = [
       %{
@@ -78,8 +112,7 @@ defmodule LagrangeHost.HostEdgeTest do
 
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
-    System.cmd(
-      "uvx",
+    LagrangeHost.LocalPlay.cmd(
       ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
         ["-c", "local", "play.yml", "--check", "--diff"],
       cd: root,
@@ -87,38 +120,39 @@ defmodule LagrangeHost.HostEdgeTest do
       env: [
         {"ANSIBLE_NOCOLOR", "1"},
         {"PYTHONDONTWRITEBYTECODE", "1"},
-        {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+        {"ANSIBLE_ROLES_PATH", Enum.join(@roles_path, ":")},
         {"LAGRANGE_PRODUCT", nil},
         {"PATH", caddy_stub(root, caddy_exit)}
       ]
     )
   end
 
+  defp slots_options(serving) do
+    """
+    \t\t\tlb_policy first
+    \t\t\tlb_try_duration 30s
+    \t\t\tlb_try_interval 250ms
+    \t\t\thealth_uri #{serving}
+    \t\t\thealth_interval 1s
+    \t\t\thealth_timeout 1s
+    """
+  end
+
   describe "deployment/FR-229/S1" do
     @describetag scenario: "deployment/FR-229/S1"
 
     @tag subject: "deployment/FR-229/S1"
-    test "index 1's site names both domains, both slots, the serving path and the store", %{
+    test "index 1's site names both domains, both slots and the serving path, and no store", %{
       tmp_dir: root
     } do
       [_demo, shop] = rows!([@demo, @shop])
 
-      site = render(root, "tenant-site.caddy.j2", %{"item" => shop})
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => shop})
 
       assert site == """
              # Managed by Ansible (role platform), from shop's row.
              shop.example, www.shop.example {
              \tencode zstd gzip
-
-             \t# A browser's direct upload: the URL was signed for the store's own
-             \t# address, so the Host goes up as the upstream's, and only a PUT passes.
-             \thandle_path /store/* {
-             \t\t@not_put not method PUT
-             \t\trespond @not_put 405
-             \t\treverse_proxy 127.0.0.1:9000 {
-             \t\t\theader_up Host {upstream_hostport}
-             \t\t}
-             \t}
 
              \thandle {
              \t\treverse_proxy 127.0.0.1:4200 127.0.0.1:4300 {
@@ -130,6 +164,7 @@ defmodule LagrangeHost.HostEdgeTest do
              }
              """
 
+      refute site =~ "/store/"
       refute site =~ "{$"
     end
 
@@ -137,7 +172,7 @@ defmodule LagrangeHost.HostEdgeTest do
     test "a row's serving path is the health check's", %{tmp_dir: root} do
       [shop] = rows!([Map.put(@shop, "serving_path", "/_shop/serving")])
 
-      assert render(root, "tenant-site.caddy.j2", %{"item" => shop}) =~
+      assert render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => shop}) =~
                "\t\t\thealth_uri /_shop/serving\n"
     end
 
@@ -145,17 +180,48 @@ defmodule LagrangeHost.HostEdgeTest do
     test "the host's Caddyfile imports each tenant's site, validated as rendered", %{
       tmp_dir: root
     } do
-      {out, status} = sites(root, [@demo, @shop], 0)
+      {out, status} =
+        sites(root, [Map.delete(@demo, "extensions") |> Map.delete("edge"), @shop], 0)
+
       assert status == 0, out
 
-      assert out =~ ~r/changed: \[localhost\] => \(item=shop\)/
+      assert out =~ ~r/changed: \[localhost\] => \(item=shop.caddy\)/
       assert out =~ "+import #{root}/sites/demo.caddy\n+import #{root}/sites/shop.caddy\n"
       assert out =~ "+\t\treverse_proxy 127.0.0.1:4200 127.0.0.1:4300 {\n"
 
       calls = File.read!(Path.join(root, "caddy.calls"))
       assert calls =~ "caddy validate --adapter caddyfile --config -\n"
-      assert calls =~ "demo.example {\n"
+
+      assert calls =~
+               "\t\tname ask\n\t}\n}\n# Managed by Ansible (role platform), from demo's row.\ndemo.example {\n"
+
       assert calls =~ "shop.example, www.shop.example {\n"
+    end
+  end
+
+  describe "deployment/FR-094/S1" do
+    @describetag scenario: "deployment/FR-094/S1"
+
+    @tag subject: "deployment/FR-094/S1"
+    test "an owner's converge keeps importing its guest's site, and refuses a guest with none", %{
+      tmp_dir: root
+    } do
+      File.mkdir_p!(Path.join(root, "sites"))
+      File.write!(Path.join(root, "sites/shop.caddy"), "shop.example {\n\trespond 200\n}\n")
+      guests = %{"lagrange_host_guests" => [%{"name" => "shop"}]}
+
+      {out, status} = sites(root, nil, 0, @machine, guests)
+
+      assert status == 0, out
+      assert out =~ "\n+}\n+import #{root}/sites/shop.caddy\n\nchanged: "
+
+      guests = %{"lagrange_host_guests" => [%{"name" => "shop"}, %{"name" => "next"}]}
+      {out, status} = sites(root, nil, 0, @machine, guests)
+
+      assert status != 0, out
+      assert out =~ "next is a guest with no site at #{root}/sites/next.caddy"
+      refute out =~ "reload reached"
+      refute File.exists?(Path.join(root, "Caddyfile"))
     end
   end
 
@@ -169,32 +235,63 @@ defmodule LagrangeHost.HostEdgeTest do
       {out, status} = sites(root, [Map.put(@shop, "domains", ["shop.example:notaport"])], 1)
 
       assert status != 0, out
-      assert out =~ ~r/failed: \[localhost\] \(item=shop\)/
       assert out =~ "refused by the stub"
       refute out =~ "reload reached"
       refute File.exists?(Path.join(root, "sites"))
-      assert File.read!(Path.join(root, "caddy.calls")) =~ "shop.example:notaport {\n"
     end
+
+    @tag subject: "deployment/FR-229/S2"
+    test "a site file Caddy refuses names its tenant before any file lands", %{tmp_dir: root} do
+      bin = Path.join(root, "bin")
+      File.mkdir_p!(bin)
+      {out, status} = sites(root, [Map.put(@shop, "domains", ["shop.example:notaport"])], 0)
+      assert status == 0, out
+
+      File.write!(Path.join(bin, "caddy"), """
+      #!/bin/sh
+      echo "caddy $*" >> "#{root}/caddy.calls"
+      [ "$1" = adapt ] && exit 0
+      echo "Error: refused by the stub" >&2
+      exit 1
+      """)
+
+      File.rm_rf!(Path.join(root, "sites"))
+      {out, status} = rerun(root)
+      assert status != 0, out
+      assert out =~ ~r/failed: \[localhost\] \(item=shop.caddy\)/
+      refute out =~ "reload reached"
+      refute File.exists?(Path.join(root, "sites"))
+    end
+  end
+
+  defp rerun(root) do
+    [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+    LagrangeHost.LocalPlay.cmd(
+      ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
+        ["-c", "local", "play.yml", "--check", "--diff"],
+      cd: root,
+      stderr_to_stdout: true,
+      env: [
+        {"ANSIBLE_NOCOLOR", "1"},
+        {"PYTHONDONTWRITEBYTECODE", "1"},
+        {"ANSIBLE_ROLES_PATH", Enum.join(@roles_path, ":")},
+        {"LAGRANGE_PRODUCT", nil},
+        {"PATH", Path.join(root, "bin") <> ":" <> System.get_env("PATH")}
+      ]
+    )
   end
 
   describe "deployment/FR-229/S3" do
     @describetag scenario: "deployment/FR-229/S3"
 
-    @tag subject: "deployment/FR-229/S3"
-    test "the hosting tenant's slots are the ask and platform upstreams", %{tmp_dir: root} do
+    @tag subject: ["deployment/FR-229/S3", "deployment/FR-236/S1"]
+    test "the hosting tenant's part renders the ask endpoint into caddy.env", %{tmp_dir: root} do
       vars = %{"lagrange_host_allocation" => rows!([@demo, @shop])}
 
       assert render(root, "caddy.env.j2", vars) == """
              # Managed by Ansible (role platform). Not in the repository.
              LAGRANGE_ASK_ENDPOINT=http://127.0.0.1:4009/internal/tls/authorize
-             LAGRANGE_ASK_UPSTREAM="127.0.0.1:4001 127.0.0.1:4101"
-             LAGRANGE_TLS_ISSUER=acme
-             LAGRANGE_BASE_DOMAIN=demo.example
-             LAGRANGE_PLATFORM_UPSTREAM="127.0.0.1:4000 127.0.0.1:4100"
-             LAGRANGE_FRAME_UPSTREAM="127.0.0.1:4002 127.0.0.1:4102"
-             LAGRANGE_GALLERY_UPSTREAM="127.0.0.1:4004 127.0.0.1:4104"
-             LAGRANGE_ADMIN_UPSTREAM="127.0.0.1:4005 127.0.0.1:4105"
-             LAGRANGE_OBJECTS_UPSTREAM=127.0.0.1:9000
              """
     end
 
@@ -202,11 +299,217 @@ defmodule LagrangeHost.HostEdgeTest do
     test "no row naming the hosting extension renders no ask variables", %{tmp_dir: root} do
       vars = %{"lagrange_host_allocation" => rows!([Map.delete(@demo, "extensions"), @shop])}
 
+      assert render(root, "caddy.env.j2", vars) ==
+               "# Managed by Ansible (role platform). Not in the repository.\n"
+    end
+  end
+
+  describe "deployment/FR-230/S4" do
+    @describetag scenario: "deployment/FR-230/S4"
+
+    @tag subject: "deployment/FR-230/S4"
+    test "an owner's machine renders the upstreams its own Caddyfile reads", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_default_slot_table" => %{
+          "a" => %{"port_base" => 4000},
+          "b" => %{"port_base" => 4100}
+        },
+        "lagrange_slot_ready_ask" => "/ready",
+        "lagrange_env_existing" => %{},
+        "lagrange_phx_host_default" => "owner.example"
+      }
+
       assert render(root, "caddy.env.j2", vars) == """
              # Managed by Ansible (role platform). Not in the repository.
+             LAGRANGE_ASK_ENDPOINT=http://127.0.0.1:4009/internal/tls/authorize
+             LAGRANGE_ASK_UPSTREAM="127.0.0.1:4001 127.0.0.1:4101"
              LAGRANGE_TLS_ISSUER=acme
+             LAGRANGE_BASE_DOMAIN=owner.example
+             LAGRANGE_PLATFORM_UPSTREAM="127.0.0.1:4000 127.0.0.1:4100"
+             LAGRANGE_FRAME_UPSTREAM="127.0.0.1:4002 127.0.0.1:4102"
+             LAGRANGE_GALLERY_UPSTREAM="127.0.0.1:4004 127.0.0.1:4104"
+             LAGRANGE_ADMIN_UPSTREAM="127.0.0.1:4005 127.0.0.1:4105"
              LAGRANGE_OBJECTS_UPSTREAM=127.0.0.1:9000
              """
+    end
+  end
+
+  describe "deployment/FR-236/S5" do
+    @describetag scenario: "deployment/FR-236/S5"
+
+    @tag subject: "deployment/FR-236/S5"
+    test "the upload route is in the site of the row naming lagrange_storage only", %{
+      tmp_dir: root
+    } do
+      [demo, shop] =
+        rows!([
+          Map.drop(@demo, ["extensions", "edge"]),
+          Map.put(@shop, "extensions", ["lagrange_storage"])
+        ])
+
+      assert render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => shop}) =~ """
+             \tencode zstd gzip
+
+             \t# A browser's direct upload: the URL was signed for the store's own
+             \t# address, so the Host goes up as the upstream's, and only a PUT passes.
+             \thandle_path /store/* {
+             \t\t@not_put not method PUT
+             \t\trespond @not_put 405
+             \t\treverse_proxy 127.0.0.1:9000 {
+             \t\t\theader_up Host {upstream_hostport}
+             \t\t}
+             \t}
+
+             \thandle {
+             """
+
+      refute render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => demo}) =~ "/store/"
+    end
+  end
+
+  describe "deployment/FR-236/S1" do
+    @describetag scenario: "deployment/FR-236/S1"
+
+    @tag subject: "deployment/FR-236/S1"
+    test "the hosting part renders demo's ask site and catch-all from its slots and base domain",
+         %{tmp_dir: root} do
+      [demo, _shop] =
+        rows!([Map.update!(@demo, "extensions", &(&1 ++ ["lagrange_storage"])), @shop])
+
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => demo
+        })
+
+      serving = slots_options("/_lagrange/serving")
+
+      assert site =~
+               "http://127.0.0.1:4009 {\n\tbind localhost\n\treverse_proxy 127.0.0.1:4001 127.0.0.1:4101 {\n"
+
+      assert site =~ "https:// {\n\ttls {\n\t\ton_demand\n\t\tissuer acme\n\t}\n"
+
+      assert site =~
+               ~s|\t@frame expression {host}.matches("^frames-[0-9a-f]{32}[.]") && {host}.endsWith(".demo.example")\n| <>
+                 "\thandle @frame {\n\t\treverse_proxy 127.0.0.1:4002 127.0.0.1:4102 {\n" <>
+                 serving
+
+      assert site =~
+               "\t@gallery host gallery.demo.example\n\thandle @gallery {\n\t\treverse_proxy 127.0.0.1:4004 127.0.0.1:4104 {\n"
+
+      assert site =~
+               "\t@admin host admin.demo.example\n\thandle @admin {\n\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n"
+
+      assert site =~ "\thandle_path /_demo/assets/* {\n\t\treverse_proxy 127.0.0.1:9000\n\t}\n"
+
+      assert site =~
+               ~r"handle_path /store/\* \{.*\n\thandle \{\n\t\treverse_proxy 127.0.0.1:4000 127.0.0.1:4100 \{\n"s
+
+      refute site =~ "{$"
+    end
+
+    @tag subject: "deployment/FR-236/S1"
+    test "the hosting part carries the issuer's lifetime a row sets into the catch-all", %{
+      tmp_dir: root
+    } do
+      edge = %{"base_domain" => "demo.example", "tls_issuer" => "internal"}
+
+      lifetime =
+        put_in(@demo, ["edge", "lagrange_hosting"], Map.put(edge, "tls_issuer_lifetime", "7d"))
+
+      {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+
+      assert LagrangeHost.Edge.check([lifetime], parts) == :ok
+
+      [demo, _shop] = rows!([lifetime, @shop])
+
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => demo
+        })
+
+      assert site =~
+               "\ttls {\n\t\ton_demand\n\t\tissuer internal {\n\t\t\tlifetime 7d\n\t\t}\n\t}\n"
+
+      [plain, _shop] = rows!([put_in(@demo, ["edge", "lagrange_hosting"], edge), @shop])
+
+      site =
+        render(root, Path.join(@hosting, "../edge/sandboxes.caddy.j2"), %{
+          "lagrange_edge_row" => plain
+        })
+
+      assert site =~ "\ttls {\n\t\ton_demand\n\t\tissuer internal\n\t}\n"
+    end
+
+    @tag subject: ["deployment/FR-236/S1", "deployment/FR-236/S4"]
+    test "demo renders the catch-all and no site of its own, imported after shop's", %{
+      tmp_dir: root
+    } do
+      {out, status} = sites(root, [@demo, @shop], 0)
+      assert status == 0, out
+
+      assert out =~
+               "+import #{root}/sites/shop.caddy\n+import #{root}/sites/demo-lagrange_hosting.caddy\n"
+
+      refute out =~ "sites/demo.caddy"
+      assert out =~ ~r/changed: \[localhost\] => \(item=demo-lagrange_hosting.caddy\)/
+
+      [_, shop_site] =
+        Regex.run(~r/item=shop.caddy\).*?\n(.*?)(?:changed|ok): /s, out)
+
+      refute shop_site =~ "frames-"
+      refute shop_site =~ "4009"
+    end
+  end
+
+  describe "deployment/FR-236/S6" do
+    @describetag scenario: "deployment/FR-236/S6"
+
+    @tag subject: "deployment/FR-236/S6"
+    test "a machine Caddyfile defining a site stops the converge naming the file", %{
+      tmp_dir: root
+    } do
+      {out, status} = sites(root, [@shop], 0, @machine <> "\nshop.example {\n\trespond 200\n}\n")
+
+      assert status != 0, out
+      assert out =~ "#{root}/Caddyfile.src defines shop.example after its global options"
+      refute File.exists?(Path.join(root, "sites"))
+      refute out =~ "reload reached"
+    end
+
+    @tag subject: "deployment/FR-236/S6"
+    test "the ask port is the hosting row's claim, and a second claim on it names both" do
+      {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+      rows = rows!([@demo, Map.put(@shop, "extensions", ["edge_probe"])])
+      reserved = LagrangeHost.Inventory.reserved_ports()
+
+      assert LagrangeHost.Inventory.port_overlap(
+               rows,
+               reserved ++ LagrangeHost.Edge.contract_ports(rows, parts)
+             ) == :ok
+
+      probe = Map.put(parts, "edge_probe", %{exclusive: true, contract: %{"ask_port" => 4009}})
+
+      assert LagrangeHost.Inventory.port_overlap(
+               rows,
+               reserved ++ LagrangeHost.Edge.contract_ports(rows, probe)
+             ) ==
+               {:error,
+                "demo's lagrange_hosting ask_port and shop's edge_probe ask_port both claim port 4009"}
+    end
+
+    @tag subject: "deployment/FR-236/S6"
+    test "a machine Caddyfile missing a part's global option names it", %{tmp_dir: root} do
+      machine = "{\n\tadmin off\n\tpersist_config off\n}\n"
+      {out, status} = sites(root, [@demo, @shop], 0, machine)
+
+      assert status != 0, out
+      assert out =~ "Caddyfile.src sets no on_demand_tls.ask, servers.ask, metrics.per_host"
+      refute File.exists?(Path.join(root, "sites"))
+
+      # The host adapts the machine file alone, read on the controller and
+      # fed on stdin: its path on the controller is not a path on the host.
+      assert File.read!(Path.join(root, "caddy.calls")) =~
+               "caddy adapt --adapter caddyfile --config /dev/stdin\n" <> machine <> "\n"
     end
   end
 end

@@ -23,6 +23,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(stub, """
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
+    ps -o pgid= -p $$ >> "#{dir}/pgids"
     if [ "$1" = "${STUB_HOLD_STEP:-compile}" ] && [ -n "${STUB_HOLD:-}" ]; then
       # Opened read-write and bounded, so a hook that waits on the step ends.
       exec 3<>"$STUB_HOLD"
@@ -84,12 +85,37 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     path
   end
 
-  # A pipe opened read-write never blocks its opener, so neither call can hang the test.
-  defp send_line(fifo, line),
-    do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; echo "$1" >&3), fifo, line])
+  # A pipe drops what it holds once its last open end closes, so a line sent
+  # before the stub opens the pipe would be lost and the stub would wait out
+  # its bound. The test holds the pipe open until it ends; `Port.command/2`
+  # sends a line through it, and the port's close ends `cat`. `cat` is not
+  # exec'd: bash keeps its stdout to the port, whose EOF would close the port.
+  defp hold_open!(fifo) do
+    bash = System.find_executable("bash")
 
+    Port.open({:spawn_executable, bash}, [
+      :binary,
+      args: ["-c", ~s(exec 3<>"$0"; cat >&3), fifo]
+    ])
+  end
+
+  # A pipe opened read-write never blocks its opener, so the read cannot hang the test.
   defp receive_line(fifo),
     do: System.cmd("bash", ["-c", ~s(exec 3<>"$0"; read -t 30 -r line <&3 && echo "$line"), fifo])
+
+  # A port's child leads its own process group and the hook's background step
+  # stays in it, so ending the groups the stub saw ends whatever the hook left
+  # running, however the test ended. `Gatehouse.Signal` never ends a group
+  # below 2 or the BEAM's own.
+  defp end_groups(dir) do
+    case File.read(Path.join(dir, "pgids")) do
+      {:ok, text} ->
+        for group <- Enum.uniq(String.split(text)), do: Gatehouse.Signal.group(group, "TERM")
+
+      {:error, _} ->
+        []
+    end
+  end
 
   defp context(""), do: nil
   defp context(out), do: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
@@ -111,6 +137,22 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     refute File.exists?(Path.join(ctx.main, "deps"))
     assert git(ctx.main, ["status", "--porcelain"]) == ""
+  end
+
+  @tag subject: "testing/FR-1003/linked-deps"
+  test "a worktree whose deps links to a shared directory is prepared in a clone of its own",
+       ctx do
+    shared = Path.join(ctx.tmp_dir, "shared")
+    File.mkdir_p!(Path.join(shared, "dep_old"))
+    File.ln_s!(shared, Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    deps = Path.join(ctx.worktree, "deps")
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(deps)
+    assert File.ls!(deps) |> Enum.sort() == ["dep_a", "dep_old"]
+    assert File.ls!(shared) == ["dep_old"]
   end
 
   @tag scenario: "testing/FR-1003/S2"
@@ -143,7 +185,9 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @tag scenario: "testing/FR-1003/S4"
   test "testing/FR-1003/S4 a slow preparation ends the hook within the wait and finishes behind it",
        ctx do
+    on_exit(fn -> end_groups(ctx.tmp_dir) end)
     hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    holder = hold_open!(hold)
 
     # `mix compile` is held and the wait outlasts the stubbed `mix deps.get`, so the wait ends inside the compile.
     env = [{"GATEHOUSE_PREPARE_WAIT", "10"}, {"STUB_HOLD", hold}]
@@ -158,7 +202,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     # The stamp is a pipe, so the read below waits for the background step's write.
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
-    send_line(hold, "go")
+    Port.command(holder, "go\n")
     assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end

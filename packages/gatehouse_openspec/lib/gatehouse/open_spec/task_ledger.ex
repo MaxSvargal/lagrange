@@ -10,16 +10,20 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A finding is a task the base holds and the working tree lost, a task
   whose line changed, or a task the diff ticks without a note starting
   with each line `openspec: [tick_requires: [...]]` names. Notes may grow
-  freely. A change moved under `changes/archive/` is read at its new path.
-  An agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
+  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`).
+  A change moved under `changes/archive/` is read at its new path. An
+  agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
   On the base it ends `skipped`.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.{Actor, Base, Config}
+  alias Gatehouse.OpenSpec.Scr
 
   @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
+  @opt_out ~r/\{no-behavior:[^}]*[^}\s][^}]*\}/
+  @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
 
   @doc "The `task_ledger` gate step over the project root."
   @spec step() :: Gatehouse.Step.t()
@@ -48,9 +52,11 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base) do
       setting = fn key -> Keyword.get_lazy(opts, key, fn -> setting(root, key) end) end
+      actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
       prefix = Path.split(setting.(:openspec_root)) ++ ["changes"]
-      findings = findings(root, base, changes, prefix, setting.(:tick_requires))
-      Actor.outcome("task_ledger", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
+      sanctioned = Scr.sanctioned(root, base, Path.join(prefix), actor)
+      findings = findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
+      Actor.outcome("task_ledger", findings, actor)
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
@@ -60,7 +66,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
   defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
 
-  defp findings(root, base, changes, prefix, requires) do
+  defp findings(root, base, changes, prefix, rules) do
     placed =
       for {kind, path} <- changes,
           place = place(path, prefix),
@@ -70,7 +76,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     archived = for {:added, path, {:archived, dir}} <- placed, do: {dir, path}
 
     for {kind, path, {:live, name}} <- placed,
-        finding <- judge(root, base, {kind, path, name}, archived, requires),
+        finding <- judge(root, base, {kind, path, name}, archived, rules),
         do: finding
   end
 
@@ -82,7 +88,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end
   end
 
-  defp judge(root, base, {kind, path, name}, archived, requires) do
+  defp judge(root, base, {kind, path, name}, archived, {requires, sanctioned}) do
     held =
       case Base.show(root, base, path) do
         {:ok, text} -> parse(text)
@@ -95,6 +101,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     kept =
       for task <- held,
+          not rewrite_sanctioned?(task, Map.get(found, task.key), path, sanctioned),
           message <- kept(task, Map.get(found, task.key), name, base),
           do: "#{path}: #{message}"
 
@@ -102,11 +109,65 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       for task <- now,
           task.ticked?,
           not MapSet.member?(ticked, task.key),
-          line <- requires,
-          not Enum.any?(task.notes, &String.starts_with?(&1, line)),
-          do: "#{path}: task #{label(task)} is ticked without a `#{line}` line"
+          message <- missing(task, requires, root),
+          do: "#{path}: #{message}"
 
     kept ++ evidenced
+  end
+
+  @doc """
+  The ticked tasks of a `tasks.md` `body` that lack a note starting with
+  each line of `requires`, or whose note does not read
+  `<path>[:<line>] -- <what>` with a path under `root`, one message each.
+  A task line holding `{no-behavior: <reason>}` needs no note
+  (`verification/FR-1074`).
+  """
+  @spec unnoted(String.t(), [String.t()], Path.t()) :: [String.t()]
+  def unnoted(body, requires, root) when is_binary(body),
+    do:
+      for(
+        task <- parse(body),
+        task.ticked?,
+        message <- missing(task, requires, root),
+        do: message
+      )
+
+  defp missing(_task, [], _root), do: []
+
+  defp missing(task, requires, root) do
+    cond do
+      Regex.match?(@opt_out, task.text) ->
+        []
+
+      String.contains?(task.text, "{no-behavior:") ->
+        [
+          "task #{label(task)} has a `{no-behavior:}` marker with no reason, or one that does not close on its line"
+        ]
+
+      true ->
+        for line <- requires, message <- note_for(task, line, root), do: message
+    end
+  end
+
+  defp note_for(task, line, root) do
+    case for(note <- task.notes, String.starts_with?(note, line), do: note) do
+      [] ->
+        ["task #{label(task)} is ticked without a `#{line}` line"]
+
+      notes ->
+        if Enum.any?(notes, &shaped?(String.replace_prefix(&1, line, ""), root)),
+          do: [],
+          else: [
+            "task #{label(task)} has a `#{line}` note that does not read `<path>[:<line>] -- <what>` with a path in the working tree: #{inspect(hd(notes))}"
+          ]
+    end
+  end
+
+  defp shaped?(rest, root) do
+    case Regex.named_captures(@note, String.trim(rest)) do
+      %{"path" => path} -> File.exists?(Path.join(root, path))
+      nil -> false
+    end
   end
 
   defp current(root, :deleted, _path, name, archived) do
@@ -117,6 +178,12 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   end
 
   defp current(root, _kind, path, _name, _archived), do: File.read!(Path.join(root, path))
+
+  # Only a changed text: a lost task stays a finding whatever covers it.
+  defp rewrite_sanctioned?(_task, nil, _path, _sanctioned), do: false
+
+  defp rewrite_sanctioned?(task, _now, path, sanctioned),
+    do: MapSet.member?(sanctioned, "#{path}##{task.key}")
 
   defp kept(task, nil, name, base),
     do: ["change #{name} lost task #{label(task)} since #{base}"]

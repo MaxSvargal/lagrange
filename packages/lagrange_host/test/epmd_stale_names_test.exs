@@ -138,8 +138,7 @@ defmodule LagrangeHost.EpmdStaleNamesTest do
     """)
 
     {out, status} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{core}", "ansible-playbook", "-i", "localhost,"] ++
           ["-e", "@vars.json", "play.yml" | args],
         cd: ctx.dir,

@@ -87,8 +87,7 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
     [_, version] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     {out, status} =
-      System.cmd(
-        "uvx",
+      LagrangeHost.LocalPlay.cmd(
         ["--from", "ansible-core==#{version}", "ansible-playbook", "-i", "localhost,"] ++
           ["-c", "local", "--check", "play.yml"],
         cd: dir,

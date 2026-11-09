@@ -43,6 +43,10 @@ same text under new ids. `:orchestrator` may run it without a person,
 which is the point of D2's narrow check; `:runner` may by rule as
 today; `:agent` stays refused.
 
+`verification/FR-1031/S2` of the hand-back change stays as written there
+and is MODIFIED here (SCR-001, accepted): an approved id taken renumbers
+through D1 instead of failing.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.Approve` and `ProposedContract` do the move and

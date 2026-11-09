@@ -8,9 +8,9 @@ defmodule Gatehouse.OpenSpec.MixTasksTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
-    Application.put_env(:gatehouse, :root, root)
+    Gatehouse.Config.put_override(:root, root)
     Mix.shell(Mix.Shell.IO)
-    on_exit(fn -> Application.delete_env(:gatehouse, :root) end)
+    on_exit(fn -> Gatehouse.Config.delete_override(:root) end)
 
     config(root, [])
 

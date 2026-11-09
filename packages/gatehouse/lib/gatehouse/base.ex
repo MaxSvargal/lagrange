@@ -5,7 +5,9 @@ defmodule Gatehouse.Base do
   `.gatehouse.exs`, else `main`. A check compares the working tree, plus
   the files git does not track and does not ignore, with the commit where
   HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
-  after that are not the work's.
+  after that are not the work's. When `REF@{upstream}` exists and contains
+  REF, the commit is where HEAD left the upstream instead, so commits that
+  landed upstream while REF stayed behind are not the work's either.
 
   When the checkout is on the base branch, or a detached HEAD is the base
   commit, a diff against the base is only what is staged, and the checks
@@ -20,25 +22,13 @@ defmodule Gatehouse.Base do
   @doc "The base ref for the project at `root`."
   @spec ref(Path.t()) :: String.t()
   def ref(root \\ Config.root()),
-    do: Application.get_env(:gatehouse, :base) || Config.get(:base, nil, root) || "main"
+    do: Config.override(:base) || Config.get(:base, nil, root) || "main"
 
   @doc "Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes nothing."
   @spec with_ref(String.t() | nil, (-> result)) :: result when result: term()
   def with_ref(nil, fun), do: fun.()
 
-  def with_ref(ref, fun) do
-    previous = Application.fetch_env(:gatehouse, :base)
-    Application.put_env(:gatehouse, :base, ref)
-
-    try do
-      fun.()
-    after
-      case previous do
-        {:ok, value} -> Application.put_env(:gatehouse, :base, value)
-        :error -> Application.delete_env(:gatehouse, :base)
-      end
-    end
-  end
+  def with_ref(ref, fun), do: Config.with_override(:base, ref, fun)
 
   @doc """
   Why a diff check at `root` does not look, or `nil` when it does: `root`
@@ -132,13 +122,22 @@ defmodule Gatehouse.Base do
   @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def fork(root, ref) do
     with {:ok, _sha} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
-         {:ok, fork} <- git(root, ["merge-base", ref, "HEAD"]) do
+         {:ok, fork} <- git(root, ["merge-base", compare_ref(root, ref), "HEAD"]) do
       {:ok, fork}
     else
       {:error, _} ->
         {:error,
          "the base #{ref} is no commit HEAD shares here; name it with `base:` in " <>
            ".gatehouse.exs or `mix gatehouse.run GATE --base REF`"}
+    end
+  end
+
+  defp compare_ref(root, ref) do
+    with {:ok, upstream} <- git(root, ["rev-parse", "--verify", "-q", ref <> "@{upstream}"]),
+         {:ok, _} <- git(root, ["merge-base", "--is-ancestor", ref, upstream]) do
+      upstream
+    else
+      _no_upstream_ahead -> ref
     end
   end
 

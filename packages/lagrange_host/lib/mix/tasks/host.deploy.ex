@@ -4,10 +4,16 @@ defmodule Mix.Tasks.Host.Deploy do
   @moduledoc """
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
-  After the cutover it reads the journal of the product's units and the sandbox gateway for
+  Lagrange's converges the roles tagged `runtime`, or the `push_tags` of `ops/host.exs`, on
+  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy.
+  After the cutover it reads the journal of the product's units and those the registered
+  roles manifests declare for
   the `settle` seconds of `ops/host.exs` (`deployment/FR-221`), and each warning or error
   line no row of `ops/host_accepted_logs.tsv` accepts fails the deploy. A row of that table
   with no reason refuses the deploy before the push.
+  At the end of that window it asks the serving release for the sandbox records failed by
+  a host cause, those starting past the start's hold and the firing operator alerts
+  (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy.
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
@@ -17,6 +23,8 @@ defmodule Mix.Tasks.Host.Deploy do
 
   `--dry-run` prints the push, the remote deploy and the status command, and runs none.
   `--json` prints the status items as JSON lines; a failing one names its next command.
+  The `digest` item names the content digest the build printed, the one
+  `release.sh activate` checks and a staging tag records.
 
   A failed cutover exits 1. A good cutover whose later check fails exits 3 and warns not to
   deploy again, since that moves `previous` off the release a rollback needs. `--no-start`
@@ -56,7 +64,15 @@ defmodule Mix.Tasks.Host.Deploy do
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
     sha = String.trim(sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
-    {script, env} = LagrangeHost.deploy_script(config, root)
+    {script, env} = LagrangeHost.workstation_script(config, root, "deploy.sh")
+
+    tags = if config.push_tags == [], do: ["runtime"], else: config.push_tags
+
+    env =
+      env ++
+        [{"LAGRANGE_PUSH_TAGS", Enum.join(tags, ",")}, {"LAGRANGE_HOST", host.name}] ++
+        LagrangeHost.steps_env(config, root)
+
     args = ["--push", host.ssh] ++ no_start
 
     if opts[:dry_run] do
@@ -90,18 +106,29 @@ defmodule Mix.Tasks.Host.Deploy do
     case {LagrangeHost.Deploy.tee(script, args, log, cd: root, env: env, device: device),
           opts[:no_start]} do
       {0, true} ->
-        Report.finish("host.deploy", Report.status(config, root, opts[:host], deps), opts)
+        Report.finish(
+          "host.deploy",
+          digest(log) ++ Report.status(config, root, opts[:host], deps),
+          opts
+        )
 
       {0, _} ->
         from = DateTime.utc_now()
         status = Report.status(config, root, opts[:host], deps)
-        after_cutover(sha, settled(config, root, opts, deps, from) ++ status, opts)
+        logs = settled(config, root, opts, deps, from)
+
+        after_cutover(
+          sha,
+          digest(log) ++ logs ++ health(config, root, opts, deps) ++ status,
+          opts
+        )
 
       {status, true} ->
-        failed("deploy", "deploy.sh exited #{status}; output in #{log}", opts)
+        failed(log, "deploy", "deploy.sh exited #{status}; output in #{log}", opts)
 
       {status, _} ->
         failed(
+          log,
           "cutover",
           "the cutover failed: deploy.sh exited #{status}; output in #{log}",
           opts
@@ -114,7 +141,7 @@ defmodule Mix.Tasks.Host.Deploy do
     wait = DateTime.diff(to, DateTime.utc_now(), :millisecond)
     if wait > 0, do: Process.sleep(wait)
 
-    argv = LagrangeHost.Logs.window(LagrangeHost.Logs.units(config), from, to)
+    argv = LagrangeHost.Logs.window(LagrangeHost.Logs.units(config, root), from, to)
 
     case LagrangeHost.Remote.read(config, root, opts[:host], argv, Keyword.put(deps, :into, "")) do
       {:ok, output, 0} ->
@@ -123,6 +150,25 @@ defmodule Mix.Tasks.Host.Deploy do
 
       {:ok, _output, status} ->
         [Report.item("fail", "logs", "journalctl exited #{status}", "mix host.logs")]
+
+      {:error, message} ->
+        Mix.raise("host.deploy: #{message}")
+    end
+  end
+
+  defp health(config, root, opts, deps) do
+    argv = LagrangeHost.Health.command(config)
+
+    case LagrangeHost.Remote.read(config, root, opts[:host], argv, Keyword.put(deps, :into, "")) do
+      {:ok, output, _status} ->
+        {:ok, host} = LagrangeHost.Inventory.resolve(config, root, opts[:host])
+
+        LagrangeHost.Health.items(output, fn list ->
+          {exe, args} =
+            LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.Health.command(config, list))
+
+          Enum.join([exe | args], " ")
+        end)
 
       {:error, message} ->
         Mix.raise("host.deploy: #{message}")
@@ -146,8 +192,24 @@ defmodule Mix.Tasks.Host.Deploy do
     end
   end
 
-  defp failed(item, detail, opts) do
-    Report.finish("host.deploy", [Report.item("fail", item, detail, "mix host.status")], opts)
+  defp failed(log, item, detail, opts) do
+    Report.finish(
+      "host.deploy",
+      digest(log) ++ [Report.item("fail", item, detail, "mix host.status")],
+      opts
+    )
+  end
+
+  # The content digest the build printed as `digest: VALUE` in the deploy's own
+  # output; never `host.status`, which names the release serving, the previous
+  # one after a failed cutover.
+  defp digest(log) do
+    with {:ok, output} <- File.read(log),
+         [_ | _] = found <- Regex.scan(~r/^digest: (\S+)$/m, output) do
+      [Report.item("ok", "digest", found |> List.last() |> List.last())]
+    else
+      _none -> []
+    end
   end
 
   defp after_cutover(sha, items, opts) do

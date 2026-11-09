@@ -1110,3 +1110,124 @@ same run SHALL find nothing pending and change nothing.
 - **GIVEN** the failed run of S1
 - **WHEN** a user who is not a member of the run's tenant calls the compensation
 - **THEN** it is refused and no compensation ran
+
+### Requirement: `engine/FR-597` - the coverage task reaches the formatter
+
+`mix lagrange.engine.test.coverage --pipeline <module>` SHALL run the test
+suite with `Lagrange.Engine.Test.CoverageFormatter` and pass each named
+pipeline to it through the variable the formatter reads, so the output
+holds each named pipeline's unreached declarations (`engine/FR-448`).
+
+#### Scenario: a named pipeline is reported {#engine/FR-597/S1}
+- **WHEN** the task runs with `--pipeline` naming the echo pipeline over a suite that runs no echo test
+- **THEN** the output names the echo pipeline with its stage `say` among the unreached
+
+### Requirement: `engine/FR-598` - an operator prints one run's events from a terminal
+
+`mix lagrange.engine.run.trace <run_id>` SHALL print the run's row and
+every event of the run in insertion order, each event whole. With
+`--list` it SHALL print the most recent runs with their id, pipeline,
+state and age. It SHALL start the engine's repo and nothing else, so no
+parked run resumes.
+
+#### Scenario: a run's events in order {#engine/FR-598/S1}
+- **GIVEN** a run with three events
+- **WHEN** the trace runs for its id
+- **THEN** it prints the run's state and the three events in insertion order with their payloads
+
+#### Scenario: the repo alone starts {#engine/FR-598/S2}
+- **GIVEN** a parked run whose job is due
+- **WHEN** the trace runs
+- **THEN** the job is still available afterwards and the run is still parked
+
+### Requirement: `engine/FR-599` - a run's timeline merges the product's spans
+
+`mix lagrange.engine.run.timeline [<run_id>]` SHALL print a waterfall of
+the run, or of the latest run with no id, in milliseconds from the run's
+start: a row per stage attempt, gate and job of the run, and a row per
+span that each module in `config :lagrange_engine,
+Lagrange.Engine.Timeline, sources:` returns from its `spans/1` callback.
+
+#### Scenario: a product's span joins the waterfall {#engine/FR-599/S1}
+- **GIVEN** a run with two stage attempts and a configured source returning one span named `render` inside the second
+- **WHEN** the timeline runs for the run
+- **THEN** it prints three rows, `render` starting after the second attempt's start
+
+#### Scenario: no sources {#engine/FR-599/S2}
+- **WHEN** no sources are configured
+- **THEN** it prints the engine's rows alone
+
+### Requirement: `engine/FR-552` — a flow declares the settings a tenant may set, and a tenant row is checked against them
+
+A flow MAY declare a `settings` section of typed keys, each with a default,
+and of choices, each naming its allowed values and a default. A step
+SHALL read the resolved values from its context, so a `branch` step's
+`when:` function picks a coded variant from a choice. A choice without a
+default SHALL fail compilation naming the flow and the choice. A tenant's settings row
+for a flow SHALL be written only through an Ash action, under the
+product's policy, and SHALL be refused with an error per key when a key
+is unknown, a value has the wrong type, or a choice value is not allowed.
+A refused write SHALL leave the previous row in force.
+
+#### Scenario: a company sets a two-level approval over a threshold {#engine/FR-552/S1}
+- **GIVEN** a flow declaring a decimal `threshold` with default 0 and a choice `route` among `:single` and `:two_level`, default `:single`
+- **WHEN** a manager of company A writes `threshold: 50000, route: :two_level`
+- **THEN** the row is stored as version 1 for company A, and company B still resolves the defaults
+
+#### Scenario: an unknown key is refused by name {#engine/FR-552/S2}
+- **WHEN** a write sets `treshold: 50000`
+- **THEN** it is refused with an error naming `treshold`, and the stored row is unchanged
+
+### Requirement: `engine/FR-553` — a run keeps the settings it started with
+
+At admission a run SHALL resolve each declared setting as `code default <
+tenant row` and SHALL store the resolved values with the row version on
+the run. Every step of that run SHALL read the stored values, not the
+current row. A run admitted before a row changes SHALL finish with the
+values it stored. `Lagrange.Engine.Flow.status/2` SHALL return the stored
+settings and the version.
+
+#### Scenario: an edit mid-run changes only new runs {#engine/FR-553/S1}
+- **GIVEN** a run admitted under `route: :single`, paused on its first ask
+- **WHEN** the company changes the row to `route: :two_level` and the ask is answered
+- **THEN** the paused run takes the `:single` branch, and a run admitted after the edit takes `:two_level`
+
+#### Scenario: the run shows which settings it ran with {#engine/FR-553/S2}
+- **WHEN** `Flow.status/2` reads a run admitted under version 3
+- **THEN** it answers the resolved values and `settings_version: 3`
+
+### Requirement: `engine/FR-604` - a tenant's flow settings are found by tenant and id
+
+The table of `Lagrange.Engine.FlowSettings` SHALL have an index on
+`(tenant_id, id)`, so a read of a tenant's settings by id does not scan
+the table.
+
+#### Scenario: the index exists {#engine/FR-604/S1}
+- **GIVEN** the migrated engine database
+- **WHEN** the indexes of `engine_flow_settings` are listed
+- **THEN** one is keyed on `(tenant_id, id)`
+
+### Requirement: `engine/FR-605` - a change to injected role code names the replay keys it moves
+
+`mix precommit` SHALL fail an agent's diff, and report a person's, that
+changes a `quote` inside a `defmacro` of a module under
+`packages/lagrange_engine/lib` while `packages/lagrange_engine/CHANGELOG.md`
+gains no line naming replay keys. Each finding SHALL name the file, the
+module, and the line to add: "Replay keys move for roles that use X;
+re-record with `mix fix --golden`". A change outside a `quote`, and one that
+changes only formatting or comments inside it, SHALL pass.
+
+#### Scenario: injected code changed {#engine/FR-605/S1}
+- **GIVEN** a diff that changes a `quote` in a `__using__` of the engine and no CHANGELOG line naming replay keys
+- **WHEN** `mix precommit` runs
+- **THEN** it fails an agent and reports a person, naming the file, the module and the CHANGELOG line
+
+#### Scenario: the CHANGELOG names it {#engine/FR-605/S2}
+- **GIVEN** the same diff and an added CHANGELOG line naming replay keys
+- **WHEN** the step runs
+- **THEN** it reports nothing
+
+#### Scenario: nothing injected changed {#engine/FR-605/S3}
+- **GIVEN** a diff that changes a function outside any `quote`, or only the formatting or comments inside one
+- **WHEN** the step runs
+- **THEN** it reports nothing

@@ -54,7 +54,8 @@ defmodule LagrangeHosting.MixProject do
 
   defp given(_env), do: []
 
-  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/fakes", "test/support"]
+  defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp lockfile do
@@ -85,10 +86,7 @@ defmodule LagrangeHosting.MixProject do
       {:ash_state_machine, "~> 0.2"},
       {:ash_oban, "~> 0.10"},
       {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
-      {:ex_sandbox,
-       github: "FoundryStack/ex_sandbox",
-       ref: "56441aff58cf900dbacc8b3cf135bab902f28c37",
-       override: true},
+      {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.12.1", override: true},
       {:oban, "~> 2.19"},
       {:postgrex, ">= 0.0.0"},
       {:phoenix_pubsub, "~> 2.1"},

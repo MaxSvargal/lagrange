@@ -199,6 +199,15 @@ defmodule Lagrange.Hosting.Beam.Placement do
       change(set_attribute(:released_at, &DateTime.utc_now/0))
     end
 
+    update :renew do
+      description(
+        "Extends a placement's lease; a run-backed placement not renewed is released (`sandbox/FR-307`)."
+      )
+
+      accept([])
+      change(set_attribute(:updated_at, &DateTime.utc_now/0))
+    end
+
     update :resize do
       description("Records the larger memory a running sandbox now reserves (`sandbox/FR-288`).")
       accept([:memory_mb])

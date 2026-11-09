@@ -2,8 +2,9 @@ defmodule Mix.Tasks.Host.Graders do
   use Boundary, classify_to: LagrangeHost
   @shortdoc "Runs the production-host graders on the host"
   @moduledoc """
-  Pushes this checkout to the host and runs the product's `ops/host/graders.sh` there, which
-  runs the `production-host` graders as the build account. The arguments go to `graders.sh`.
+  Pushes this checkout to the host and runs the product's `ops/host/graders.sh` there, or
+  Lagrange's when the product ships none (`deployment/FR-267`), which runs the
+  `production-host` graders as the build account. The arguments go to `graders.sh`.
 
       mix host.graders [--host NAME] [--json] [CHANGE_ID | --file CONTRACT [--only TAG | --root]]
 
@@ -13,7 +14,10 @@ defmodule Mix.Tasks.Host.Graders do
   use Mix.Task
 
   @impl Mix.Task
-  def run(argv) do
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  def run(argv, deps) do
     {opts, rest, _} =
       OptionParser.parse(argv,
         strict: [host: :string, file: :keep, only: :string, root: :boolean, json: :boolean]
@@ -33,11 +37,15 @@ defmodule Mix.Tasks.Host.Graders do
     flags = if opts[:root], do: ["--root"], else: []
     args = ["--push", host.ssh] ++ List.flatten(files) ++ only ++ flags ++ rest
 
+    {script, env} = LagrangeHost.workstation_script(config, root, "graders.sh")
+    runner = Keyword.get(deps, :runner, &System.cmd/3)
+
     item =
-      case System.cmd(Path.join(root, "ops/host/graders.sh"), args,
+      case runner.(script, args,
              into: LagrangeHost.Report.stream(opts),
              stderr_to_stdout: true,
-             cd: root
+             cd: root,
+             env: env
            ) do
         {_, 0} ->
           LagrangeHost.Report.item("ok", "graders", "every grader passed")

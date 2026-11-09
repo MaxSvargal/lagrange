@@ -23,6 +23,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   change it would approve or leave and why, writes and commits nothing,
   and exits non-zero when one would not be approved.
 
+  Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
+  `verification/FR-1106`).
+
       mix gatehouse.openspec.approve CHANGE...
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
@@ -80,6 +83,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
         :ok
 
       _ ->
+        record(Enum.map(fixes, &Gatehouse.Refusal.friction/1))
+
         Mix.raise("""
         openspec approve: #{length(refused)} #{if check?, do: "would not be approved", else: "not approved"}:
         #{Enum.map_join(refused, "\n", fn {id, why} -> "  #{id}  #{why}" end)}
@@ -88,7 +93,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
     end
   end
 
-  # verification/FR-1102: a refusal ends with its `fix:` line.
-  defp refuse(why, key),
-    do: Mix.raise("openspec approve: " <> why <> "\n" <> Gatehouse.Refusal.fix(key))
+  # verification/FR-1102: a refusal ends with its `fix:` line, and
+  # verification/FR-1106: it appends a friction row with the same key.
+  defp refuse(why, key) do
+    record([Gatehouse.Refusal.friction(key)])
+    Mix.raise("openspec approve: " <> why <> "\n" <> Gatehouse.Refusal.fix(key))
+  end
+
+  defp record(refusals),
+    do: Gatehouse.Friction.record(Gatehouse.Config.root(), "approve", refusals)
 end

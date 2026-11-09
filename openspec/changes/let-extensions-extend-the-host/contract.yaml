@@ -1,0 +1,40 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-277/S1
+    test: test/cutover_sudoers_test.exs
+    app: lagrange_host
+  - id: deployment/FR-277/S2
+    test: test/playbook_test.exs
+    app: lagrange_host
+  - id: deployment/FR-278/S1
+    test: test/inventory_defaults_test.exs
+    app: lagrange_host
+  - id: deployment/FR-278/S2
+    test: test/inventory_defaults_test.exs
+    app: lagrange_host
+  - id: deployment/FR-279/S1
+    test: test/release_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-279/S2
+    test: test/release_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-280/S1
+    test: test/playbook_test.exs
+    app: lagrange_host
+  - id: deployment/FR-280/S2
+    test: test/playbook_test.exs
+    app: lagrange_host
+  - id: deployment/FR-281/S1
+    test: test/host_lint_test.exs
+    app: lagrange_host
+  - id: deployment/FR-282/S1
+    test: test/services_up_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-283/S1
+    test: test/host_env_example_test.exs
+    app: lagrange_host

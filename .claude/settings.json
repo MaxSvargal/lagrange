@@ -5,7 +5,8 @@
     }
   },
   "enabledPlugins": {
-    "gatehouse-openspec@gatehouse": true
+    "gatehouse-openspec@gatehouse": true,
+    "elixir@elixir": false
   },
   "hooks": {
     "PreToolUse": [

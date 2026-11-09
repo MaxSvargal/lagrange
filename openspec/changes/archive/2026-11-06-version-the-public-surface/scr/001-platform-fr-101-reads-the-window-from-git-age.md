@@ -3,7 +3,6 @@
 Recommended: the window opens at the later of the 30-day git age and the row's `Removed after` date.
 
 Status: accepted
-Decision: accepted, the later of the two (owner, 2026-11-06); see `## Decision`.
 
 ## Trigger
 
@@ -43,7 +42,9 @@ Capabilities affected: platform
 
 ## Decision
 
-Decided 2026-11-06: accepted (owner, 2026-11-06). The window opens at
+By: owner
+Date: 2026-11-06
+Rationale: Decided 2026-11-06: accepted (owner, 2026-11-06). The window opens at
 the later of 30 days of deprecation and the row's `Removed after` date,
 when it names one. Applied to this change's `specs/platform/spec.md`:
 `platform/FR-101` is still ADDED by this change, so its text is amended

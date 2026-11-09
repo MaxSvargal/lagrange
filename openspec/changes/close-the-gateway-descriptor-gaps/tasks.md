@@ -55,5 +55,5 @@
 ## 8. Release
 
 - [ ] 8.1 Wait for the soak to end, no earlier than 2026-11-05 00:33 UTC, then deploy Axonn on the release that carries groups 1 to 6 and `deployment/FR-213`. Verify with `mix host.deploy`'s exit status and `mix host.probe`.
-- [ ] 8.2 Run the product's `ops/host/deploy.sh --gateway` to restart the gateway on the new release. Verify that the gateway unit's invocation id changed and that its probe sandbox started (`deployment/FR-091` S2).
+- [ ] 8.2 Restart the gateway on the new release with the gateway step of the Lagrange pin the product deployed: `mix host.gateway` when that pin carries `encapsulate-the-sandbox-libraries` task 4.1, and the product's `ops/host/deploy.sh --gateway` before that. Verify that the gateway unit's invocation id changed and that its probe sandbox started (`deployment/FR-091` S2), and record which step ran.
 - [ ] 8.3 Read the gateway's open descriptor count each minute for an hour from `deployment/FR-213`'s reader (`deployment/FR-214` S5). Done when this task records the first and last readings and the forwards open at the end, and the last exceeds the first by no more than those forwards.

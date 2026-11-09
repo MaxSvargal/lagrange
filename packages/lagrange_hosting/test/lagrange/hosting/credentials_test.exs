@@ -103,7 +103,7 @@ defmodule Lagrange.Hosting.CredentialsTest do
                )
 
       assert status != 0
-      refute output =~ "ran"
+      refute output =~ ~r/^ran$/m
     end
   end
 end

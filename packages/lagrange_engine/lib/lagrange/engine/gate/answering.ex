@@ -8,7 +8,7 @@ defmodule Lagrange.Engine.Gate.Answering do
   use Ash.Resource.ManualUpdate
 
   alias Lagrange.Engine.Gates
-  alias Lagrange.Engine.Run.Request.Refused
+  alias Lagrange.Engine.Port.AgentRuns.Refused
 
   @impl true
   def update(changeset, _opts, context) do
@@ -20,7 +20,7 @@ defmodule Lagrange.Engine.Gate.Answering do
          {:ok, gate} <- Lagrange.Engine.get_gate(gate.id, scope: scope) do
       {:ok, Ash.Resource.put_metadata(gate, :run, run)}
     else
-      {:error, reason} -> {:error, Refused.exception(reason: reason)}
+      {:error, reason} -> {:error, Refused.run_not_started(reason)}
     end
   end
 

@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-605/S1
+    test: test/replay_keys_test.exs
+    app: lagrange_ops
+  - id: engine/FR-605/S2
+    test: test/replay_keys_test.exs
+    app: lagrange_ops
+  - id: engine/FR-605/S3
+    test: test/replay_keys_test.exs
+    app: lagrange_ops

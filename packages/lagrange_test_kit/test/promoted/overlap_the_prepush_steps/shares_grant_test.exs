@@ -30,6 +30,20 @@ defmodule Lagrange.Promoted.OverlapThePrepushSteps.SharesGrantTest do
   defp granted(pid), do: assert_receive({:granted, ^pid}, 1_000)
   defp waiting(pid), do: refute_receive({:granted, ^pid}, 150)
 
+  defp queued(shares, n, tries \\ 100) do
+    cond do
+      :queue.len(:sys.get_state(shares).queue) == n ->
+        :ok
+
+      tries == 0 ->
+        flunk("the queue never held #{n} claims")
+
+      true ->
+        Process.sleep(10)
+        queued(shares, n, tries - 1)
+    end
+  end
+
   describe "testing/FR-027/S8" do
     @describetag scenario: "testing/FR-027/S8"
 
@@ -57,7 +71,13 @@ defmodule Lagrange.Promoted.OverlapThePrepushSteps.SharesGrantTest do
       exclusive = holder(shares, a: :exclusive)
       waiting(exclusive)
 
-      later = for _ <- 1..3, do: holder(shares, [:a])
+      later =
+        for i <- 1..3 do
+          pid = holder(shares, [:a])
+          queued(shares, 1 + i)
+          pid
+        end
+
       Enum.each(later, &waiting/1)
 
       send(unit, :release)

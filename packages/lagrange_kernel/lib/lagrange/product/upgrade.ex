@@ -76,6 +76,12 @@ if Code.ensure_loaded?(Igniter) do
           {true, {{:., dot, [_module, ^function]}, meta, args}} ->
             Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
 
+          {true, {:|>, pipe, [left, {{:., dot, [_module, ^function]}, meta, args}]}} ->
+            Zipper.replace(
+              zipper,
+              {:|>, pipe, [left, {{:., dot, [new_module, new_function]}, meta, args}]}
+            )
+
           _other ->
             zipper
         end
@@ -102,6 +108,201 @@ if Code.ensure_loaded?(Igniter) do
           )
       end
     end
+
+    # Rewrites every other reference to `module`, aliased or written in full, into
+    # `replacement`, the expression naming its public home, and adds one notice
+    # per reference naming its file and line (`engine/FR-574`). With no
+    # replacement it only adds the notices. A product's `alias module` line goes
+    # once nothing in its file names the module. Run it after the module's
+    # `rename_call/4`s.
+    @doc false
+    @spec retarget_module(Igniter.t(), module(), Macro.t() | nil) :: Igniter.t()
+    def retarget_module(igniter, module, replacement \\ nil) do
+      igniter = include_sources(igniter)
+      short = module |> Module.split() |> List.last()
+      reference? = &module_reference?(&1, module)
+      directive? = &alias_directive?(&1.node, module)
+
+      files =
+        for source <- Rewrite.sources(igniter.rewrite),
+            path = Rewrite.Source.get(source, :path),
+            String.ends_with?(path, [".ex", ".exs"]),
+            String.contains?(Rewrite.Source.get(source, :content), short),
+            do: {path, source |> call_lines(reference?) |> Enum.uniq() |> Enum.sort()}
+
+      for {path, _lines} <- files, reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            zipper =
+              zipper
+              |> Zipper.traverse(
+                &if(replacement && reference?.(&1), do: Zipper.replace(&1, replacement), else: &1)
+              )
+              |> Zipper.top()
+
+            if Zipper.find(zipper, &named_by_alias?(&1, short)),
+              do: {:ok, zipper},
+              else:
+                {:ok,
+                 zipper |> Igniter.Code.Common.remove_all_matches(directive?) |> Zipper.top()}
+          end)
+      end
+      |> notice_references(files, module, replacement)
+    end
+
+    defp notice_references(igniter, files, module, replacement) do
+      named =
+        if replacement,
+          do: "names #{inspect(module)}; now #{Macro.to_string(replacement)}",
+          else: "names #{inspect(module)}, which a product may not name: call its public home"
+
+      for {path, lines} <- files, line <- lines, reduce: igniter do
+        igniter -> Igniter.add_notice(igniter, "#{path}:#{line} #{named}")
+      end
+    end
+
+    # Renames `field` to `new_field` in each `%module{}` pattern, aliased or
+    # written in full, and in the map patterns of the function heads of a
+    # `defimpl` for `module`, with one notice per site naming its file and line
+    # (`engine/FR-574`). Run it before `retarget_module/3` moves `module`.
+    @doc false
+    @spec rename_struct_field(Igniter.t(), module(), atom(), atom()) :: Igniter.t()
+    def rename_struct_field(igniter, module, field, new_field) do
+      igniter = include_sources(igniter)
+      short = module |> Module.split() |> List.last()
+      rename = &rename_field(&1, module, field, new_field)
+
+      files =
+        for source <- Rewrite.sources(igniter.rewrite),
+            path = Rewrite.Source.get(source, :path),
+            String.ends_with?(path, [".ex", ".exs"]),
+            String.contains?(Rewrite.Source.get(source, :content), short),
+            lines = field_lines(source, rename),
+            lines != [],
+            do: {path, lines}
+
+      for {path, lines} <- files, reduce: igniter do
+        igniter ->
+          igniter
+          |> Igniter.update_elixir_file(path, fn zipper ->
+            {:ok, Zipper.traverse(zipper, &(rename.(&1) || &1))}
+          end)
+          |> then(fn igniter ->
+            for line <- lines, reduce: igniter do
+              igniter ->
+                Igniter.add_notice(
+                  igniter,
+                  "#{path}:#{line} reads `#{new_field}` of the struct in place of " <>
+                    "#{inspect(module)}'s `#{field}`"
+                )
+            end
+          end)
+      end
+    end
+
+    defp field_lines(source, rename) do
+      {_zipper, lines} =
+        source
+        |> Rewrite.Source.get(:quoted)
+        |> Zipper.zip()
+        |> Zipper.traverse([], fn zipper, lines ->
+          if rename.(zipper), do: {zipper, [line(zipper.node) | lines]}, else: {zipper, lines}
+        end)
+
+      lines |> Enum.uniq() |> Enum.sort()
+    end
+
+    defp rename_field(%Zipper{node: {:%, meta, [_name, map]}} = zipper, module, field, new_field) do
+      renamed = rename_key(map, field, new_field)
+
+      if renamed != map and names?(Zipper.down(zipper), module),
+        do:
+          Zipper.replace(zipper, {:%, meta, [zipper |> Zipper.down() |> Zipper.node(), renamed]})
+    end
+
+    defp rename_field(
+           %Zipper{node: {:defimpl, meta, [protocol, opts | body]}} = zipper,
+           module,
+           field,
+           new_field
+         ) do
+      renamed =
+        Macro.prewalk(body, fn
+          {:def, def_meta, [head | rest]} ->
+            {:def, def_meta, [Macro.prewalk(head, &rename_key(&1, field, new_field)) | rest]}
+
+          node ->
+            node
+        end)
+
+      if renamed != body and implements_for?(zipper, module),
+        do: Zipper.replace(zipper, {:defimpl, meta, [protocol, opts | renamed]})
+    end
+
+    defp rename_field(_zipper, _module, _field, _new_field), do: nil
+
+    defp implements_for?(zipper, module) do
+      case Zipper.find(zipper, &match?({{:__block__, _, [:for]}, _}, &1)) do
+        nil -> false
+        option -> option |> Zipper.down() |> Zipper.right() |> names?(module)
+      end
+    end
+
+    defp rename_key({:%{}, meta, pairs}, field, new_field) do
+      {:%{}, meta,
+       Enum.map(pairs, fn
+         {{:__block__, key_meta, [^field]}, value} -> {{:__block__, key_meta, [new_field]}, value}
+         pair -> pair
+       end)}
+    end
+
+    defp rename_key(node, _field, _new_field), do: node
+
+    defp module_reference?(%Zipper{node: {:__aliases__, _, parts}} = zipper, module) do
+      parent = Zipper.up(zipper)
+
+      Enum.all?(parts, &is_atom/1) and not match?(%Zipper{node: {:alias, _, _}}, parent) and
+        names?(zipper, module)
+    end
+
+    defp module_reference?(_zipper, _module), do: false
+
+    # Igniter reads no alias inside a function head, so a reference there is
+    # expanded in the env of the definition around it.
+    defp names?(%Zipper{node: {:__aliases__, _, parts}} = zipper, module) do
+      Igniter.Code.Common.nodes_equal?(zipper, module) or
+        with %Zipper{} = definition <- definition(zipper),
+             {:ok, env} <- Igniter.Code.Common.current_env(definition),
+             {:alias, ^module} <- Macro.Env.expand_alias(env, [], parts) do
+          true
+        else
+          _ -> false
+        end
+    end
+
+    defp names?(zipper, module), do: Igniter.Code.Common.nodes_equal?(zipper, module)
+
+    defp definition(nil), do: nil
+
+    defp definition(%Zipper{node: {kind, _, _}} = zipper)
+         when kind in [:def, :defp, :defmacro, :defmacrop],
+         do: zipper
+
+    defp definition(zipper), do: zipper |> Zipper.up() |> definition()
+
+    defp named_by_alias?({:alias, _, _}, _short), do: false
+
+    defp named_by_alias?({:__aliases__, _, [head | _]}, short) when is_atom(head),
+      do: Atom.to_string(head) == short
+
+    defp named_by_alias?(_node, _short), do: false
+
+    defp alias_directive?({:alias, _, [{:__aliases__, _, parts}]}, module),
+      do:
+        Enum.all?(parts, &is_atom/1) and
+          Enum.map(parts, &Atom.to_string/1) == Module.split(module)
+
+    defp alias_directive?(_node, _module), do: false
 
     # Adds one notice per call of `module.function/arity` in the product's Elixir
     # sources, naming its file and line, the call, and `answer`: what the caller

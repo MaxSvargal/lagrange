@@ -17,6 +17,7 @@ defmodule Gatehouse.OpenSpec do
     sources: [],
     unlinked: nil,
     bytes: nil,
+    spec_cap: nil,
     design_bytes: nil,
     lock: nil,
     refs: nil,
@@ -35,7 +36,14 @@ defmodule Gatehouse.OpenSpec do
     milestones: [],
     freeze: [],
     tick_requires: [],
-    ash_verify: []
+    consumer_roots: [],
+    change_files: [],
+    ash_sync: [],
+    archive_ready: [],
+    ash_verify: [],
+    metrics_targets: "metrics.tsv",
+    scr_statuses: %{},
+    id_remote: "server"
   ]
 
   @impl true
@@ -48,6 +56,9 @@ defmodule Gatehouse.OpenSpec do
   def paths,
     do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
 
+  @impl Gatehouse.Config.Section
+  def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
+
   @doc """
   The `openspec:` section under `root` with its defaults filled in. Keys:
 
@@ -57,8 +68,10 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
-  * `bytes` -- the byte ceiling of each living `spec.md`; `design_bytes`
-    -- the limit, in bytes, of each open change's `design.md`.
+  * `spec_cap` -- the one size, in bytes, every living `spec.md` is
+    reported over (`verification/FR-071`); `bytes` -- the per-spec rows
+    read while no cap is set; `design_bytes` -- the limit, in bytes, of
+    each open change's `design.md`.
   * `lock` -- the obligation lock of the living requirements.
   * `refs` -- the baseline of backticked names a living spec may leave unresolved.
   * `cited` -- the ceiling, per namespace, of requirement ids the source
@@ -84,9 +97,26 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `consumer_roots` -- directories, relative to the root, a platform
+    draft's first consumer path may sit under (`verification/FR-058`).
+  * `change_files` -- `extensions:`, `dirs:` and `names:` an open change may
+    hold beyond the defaults (`verification/FR-1070`).
+  * `ash_sync` -- `capabilities:`, a map of Ash domain to capability, and
+    `ceiling:`, the file holding the undescribed-action count
+    (`verification/FR-1069`).
+  * `archive_ready` -- `verify:`, the Mix task `--verify` runs
+    (`verification/FR-1073`).
   * `ash_verify` -- how `mix gatehouse.openspec.ash_verify` reads the product
     (`verification/FR-1077`), its keys listed at
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
+  * `id_remote` -- the git remote that holds the id claims, `refs/ids/*`
+    (`verification/FR-1158`), `"server"` by default; `nil`, none.
+  * `metrics_targets` -- the file, relative to the root, holding the
+    weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
+    default.
+  * `scr_statuses` -- a map from a product's own word on an SCR's
+    `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
+    (`verification/FR-1121`); `%{}`, the four words only.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -115,8 +145,11 @@ defmodule Gatehouse.OpenSpec do
   def checks do
     [
       Gatehouse.OpenSpec.ChangeShape,
+      Gatehouse.OpenSpec.ChangeFiles,
+      Gatehouse.OpenSpec.Consumers,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
+      Gatehouse.OpenSpec.UnreservedIds,
       Gatehouse.OpenSpec.Freeze,
       Gatehouse.OpenSpec.Status,
       Gatehouse.OpenSpec.ProposedContract,
@@ -126,6 +159,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,
       Gatehouse.OpenSpec.DesignBytes,
+      Gatehouse.OpenSpec.RaiseDecided,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
       Gatehouse.OpenSpec.ObligationLock,
@@ -133,7 +167,9 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.CitedIds,
       Gatehouse.OpenSpec.CitedIds.Lowered,
       Gatehouse.OpenSpec.ArchivedScenarios,
-      Gatehouse.OpenSpec.GraderRefs
+      Gatehouse.OpenSpec.GraderRefs,
+      Gatehouse.OpenSpec.PersonFiles,
+      Gatehouse.OpenSpec.ScrStatus
     ]
   end
 end

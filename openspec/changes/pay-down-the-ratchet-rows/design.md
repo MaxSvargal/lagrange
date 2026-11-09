@@ -191,6 +191,24 @@ in the package. When its date comes, the owner either re-dates it or the
 debt check learns a row class for edges a DSL requires. That choice is
 left to the owner of `give-every-ratchet-an-owner-and-an-end`.
 
+### D10. A facade is named, not referenced (decided in 3.2)
+
+`@moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router` is
+evaluated in the module body, so the alias is a compile-time reference,
+and every module naming the router as its facade recompiled with it. Ten
+of web_kit's new edges were only that. The facade is now written as a
+string, `facade: "LagrangeWeb.Shell.Router"`, which
+`Gatehouse.Graph.References.facades/1` reads as the same module, as the
+kernel's `ActorPersister` writes `@resource` (3.1). An alias still
+reads; the older facades already recorded as rows are left to fall when
+their package is next paid down.
+
+Rechecked on 2026-11-06 for 2.3: the `routing` and `sandbox` rows cite
+`lagrange_hosting` modules that `specify-the-core-before-more-tooling`
+lists in `residue/hosting.md` as behaviour with no requirement. Their
+ids are paid when each residue group's change states them, so 2.3 waits
+for those changes, not for a re-cite here.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes` (`reset/1`, `write/1`, `round_up/1`).

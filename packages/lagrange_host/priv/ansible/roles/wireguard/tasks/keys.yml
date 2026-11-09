@@ -6,7 +6,7 @@
 
 - name: WireGuard tools are installed
   ansible.builtin.apt:
-    name: wireguard-tools
+    name: "{{ lagrange_wireguard_packages }}"
     state: present
     update_cache: true
     cache_valid_time: 3600

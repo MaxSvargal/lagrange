@@ -50,6 +50,7 @@ defmodule Gatehouse.SourceRules.Telemetry do
     env = if Code.ensure_loaded?(Mix), do: Mix.env(), else: :dev
 
     for ebin <- Path.wildcard(Path.join(root, "_build/#{env}/lib/*/ebin")),
+        live?(ebin),
         do: Code.prepend_path(ebin)
 
     results = Enum.map(seam(config, "telemetry_declared"), &events(&1, config))
@@ -77,6 +78,16 @@ defmodule Gatehouse.SourceRules.Telemetry do
     else
       {:error,
        %{file: "_build", line: nil, message: "#{inspect(module)} is not compiled; compile first"}}
+    end
+  end
+
+  defp live?(ebin) do
+    if Code.ensure_loaded?(Mix.Project) and Mix.Project.get() do
+      app = ebin |> Path.dirname() |> Path.basename()
+      apps = [Mix.Project.config()[:app] | Map.keys(Mix.Project.deps_paths())]
+      Enum.any?(apps, &(to_string(&1) == app))
+    else
+      true
     end
   end
 

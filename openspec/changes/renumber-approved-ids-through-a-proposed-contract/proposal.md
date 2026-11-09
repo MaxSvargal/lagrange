@@ -31,9 +31,9 @@ offers no lawful path instead.
   renames in the change's spec headings. The orchestrator may run it;
   the status stays as it was; anything beyond the id map is refused
   with the first differing line.
-- An SCR against `verification/FR-1031/S2` replaces "fails ... and
-  renumbers nothing" with "renumbers through the proposed contract and
-  queues an ids-only approval".
+- `verification/FR-1031` is MODIFIED (SCR-001, accepted): S2 replaces
+  "fails ... and renumbers nothing" with "renumbers through the
+  proposed contract and queues an ids-only approval".
 
 ## Non-Goals
 
@@ -52,7 +52,8 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1111` and `verification/FR-1112`.
+- `verification`: adds `verification/FR-1111` and `verification/FR-1112`;
+  modifies `verification/FR-1031` (S2 defers to FR-1111).
 
 ## Impact
 

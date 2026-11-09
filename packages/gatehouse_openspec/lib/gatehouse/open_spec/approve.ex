@@ -27,10 +27,8 @@ defmodule Gatehouse.OpenSpec.Approve do
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
   commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
   change in order (`verification/FR-1102`), or `{:error, reason}` when
-  the actor may not approve this way; nothing
-  is written then. Its only caller is `mix gatehouse.openspec.approve` until the
-  runner's plan approval calls it, so it carries `@doc false` under the
-  package surface rule (`testing/FR-305`).
+  the actor may not approve this way; nothing is written then. Its callers
+  are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
 
@@ -44,7 +42,7 @@ defmodule Gatehouse.OpenSpec.Approve do
           commit: String.t() | nil
         }
 
-  @doc false
+  @doc "Approves the changes `names` in `root`; the module documentation lists the options."
   @spec approve(Path.t(), [String.t()], keyword()) :: {:ok, result()} | {:error, String.t()}
   def approve(root, names, opts \\ []) do
     by = Keyword.get(opts, :by, :person)

@@ -1,0 +1,13 @@
+- name: Converge the loop cluster of a host holding an older major
+  hosts: all
+  become: true
+  gather_facts: true
+  gather_subset: [min]
+  vars_files: [loop.yml]
+  pre_tasks:
+    - name: The service pins
+      ansible.builtin.import_tasks: pins.yml
+  tasks:
+    - name: The loop cluster
+      ansible.builtin.include_role:
+        name: databases

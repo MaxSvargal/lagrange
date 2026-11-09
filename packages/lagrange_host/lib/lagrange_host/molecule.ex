@@ -2,18 +2,20 @@ defmodule LagrangeHost.Molecule do
   @moduledoc """
   Runs a Molecule scenario against a systemd container, as `host.rehearse SCENARIO`
   (`deployment/FR-079`). The scenario is the product's `ops/ansible/molecule/NAME`, this
-  package's, or that of another package keeping roles (`deployment/FR-095`); the image is
-  built from the package's `Dockerfile.molecule` when missing.
+  package's, or that of another package keeping roles (`deployment/FR-095`). A scenario marked
+  `smoke: true` in its `molecule.yml` starts from the bare image, every other one from the image
+  with the roles' packages baked in (`LagrangeHost.Molecule.Image`, `testing/FR-1090`).
   """
 
-  @image "lagrange-molecule-host"
   @user "lima"
   @heavy_run Gatehouse.HeavyRun
+
+  alias LagrangeHost.Molecule.{Image, Reach}
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
   @doc "The directory holding scenario `name`: the product's first, then this package's, then the others'."
-  @spec scenario(LagrangeHost.config(), Path.t(), String.t()) ::
+  @spec scenario(LagrangeHost.config() | nil, Path.t(), String.t()) ::
           {:ok, Path.t()} | :error
   def scenario(config, root, name) do
     config
@@ -26,7 +28,7 @@ defmodule LagrangeHost.Molecule do
   end
 
   @doc "The scenarios the product and the packages keep, by name."
-  @spec scenarios(LagrangeHost.config(), Path.t()) :: [String.t()]
+  @spec scenarios(LagrangeHost.config() | nil, Path.t()) :: [String.t()]
   def scenarios(config, root) do
     config
     |> homes(root)
@@ -38,8 +40,154 @@ defmodule LagrangeHost.Molecule do
   end
 
   @doc """
+  The role directories scenario `name` converges, as `converge.yml` and the rest of the scenario's
+  folder name them under `roles:`, `include_role` and `import_role`, and as the reached roles' tasks
+  and `meta/main.yml` dependencies do (`testing/FR-1005`). A scenario that names a role by a template
+  reaches every role. Raises when no scenario has the name.
+  """
+  @spec reaches(LagrangeHost.config() | nil, Path.t(), String.t()) :: [Path.t()]
+  def reaches(config, root, name) do
+    {:ok, home} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
+    Reach.roles(Path.join([home, "molecule", name]), role_roots(config, root))
+  end
+
+  @doc """
+  The scenarios whose converged roles hold a file that `git diff --name-only RANGE` lists in the
+  checkout at `root`, by name (`testing/FR-1005`). A file under the Ansible tree outside every role
+  and every scenario folder names every scenario, and a file of a scenario's own folder names that
+  scenario alone. With no config, as in the Lagrange checkout, only the packages' scenarios and
+  roles count.
+  """
+  @spec affected(LagrangeHost.config() | nil, Path.t(), String.t()) :: [String.t()]
+  def affected(config, root, range) do
+    case System.cmd("git", ["diff", "--name-only", range], cd: root, stderr_to_stdout: true) do
+      {out, 0} -> affected_by(config, root, String.split(out, "\n", trim: true))
+      {out, status} -> raise ArgumentError, "git diff #{range} exited #{status}: #{out}"
+    end
+  end
+
+  @doc false
+  @spec affected_by(LagrangeHost.config() | nil, Path.t(), [Path.t()]) :: [String.t()]
+  def affected_by(config, root, files) do
+    names = scenarios(config, root)
+    homes = config |> homes(root) |> Enum.map(&real/1)
+    role_roots = config |> role_roots(root) |> Enum.map(&real/1)
+
+    reached =
+      Map.new(names, fn name ->
+        {name, config |> reaches(root, name) |> Enum.map(&real/1) |> MapSet.new()}
+      end)
+
+    kinds =
+      files |> Enum.map(&real(Path.expand(&1, root))) |> Enum.map(&kind(&1, homes, role_roots))
+
+    Enum.filter(names, fn name ->
+      Enum.any?(kinds, fn
+        :all -> true
+        {:scenario, other} -> other == name
+        {:role, dir} -> MapSet.member?(reached[name], dir)
+        :none -> false
+      end)
+    end)
+  end
+
+  @doc """
+  The globs, from the checkout `root`, of the files that can change the outcome of scenario `name`
+  beyond its test file's closure: the scenario's folder, each role it reaches, the Ansible files under
+  no role, and the harness it runs in (`testing/FR-1072`). `:error` when no package keeps the scenario.
+  """
+  @spec inputs(Path.t(), String.t()) :: {:ok, [String.t()]} | :error
+  def inputs(root, name) do
+    homes =
+      for manifest <- package_manifests(root), do: manifest |> Path.dirname() |> Path.dirname()
+
+    roots = Enum.map(homes, &Path.join(&1, "roles"))
+
+    case Enum.find(homes, &File.dir?(Path.join([&1, "molecule", name]))) do
+      nil ->
+        :error
+
+      home ->
+        roles = Reach.roles(Path.join([home, "molecule", name]), roots)
+
+        paths =
+          [Path.join([home, "molecule", name, "**"])] ++
+            Enum.map(roles, &Path.join(&1, "**")) ++
+            [Path.join([home, "roles", "*"])] ++ outside_roles(home) ++ harness(root)
+
+        {:ok, Enum.map(paths, &Path.relative_to(&1, root))}
+    end
+  end
+
+  @harness ~w(packages/lagrange_host/priv/molecule/Dockerfile.molecule
+              packages/lagrange_host/priv/bin/** ops/ansible/tools.pin services.env)
+
+  defp harness(root), do: Enum.map(@harness, &Path.join(root, &1))
+
+  # The files and directories of an Ansible tree that are neither a role nor a scenario.
+  defp outside_roles(home) do
+    for entry <- File.ls!(home), entry not in ["roles", "molecule"] do
+      path = Path.join(home, entry)
+      if File.dir?(path), do: Path.join(path, "**"), else: path
+    end
+  end
+
+  # The kernel's package first, as `LagrangeHost.Playbook.package_dirs/0` orders them.
+  defp package_manifests(root) do
+    kernel = "packages/lagrange_host"
+
+    root
+    |> Path.join("packages/*/priv/ansible/roles/roles.exs")
+    |> Path.wildcard()
+    |> Enum.sort_by(&{not String.contains?(&1, kernel <> "/"), &1})
+  end
+
+  defp kind(path, homes, role_roots) do
+    in_roots = Enum.find_value(role_roots, &under(path, &1))
+    in_home = Enum.find_value(homes, &under(path, &1))
+
+    case {in_roots, in_home} do
+      {{root, [role, _ | _]}, _} -> {:role, Path.join(root, role)}
+      {{_root, _file_or_role}, _} -> :all
+      {nil, {_home, ["molecule", name | _]}} -> {:scenario, name}
+      {nil, {_home, _}} -> :all
+      {nil, nil} -> :none
+    end
+  end
+
+  defp under(path, dir) do
+    case Path.relative_to(path, dir) do
+      ^path -> nil
+      rel -> {dir, Path.split(rel)}
+    end
+  end
+
+  # `path` with its symlinks resolved, as far as it exists.
+  defp real(path), do: path |> Path.expand() |> Path.split() |> resolve("/", 0)
+
+  defp resolve([], acc, _depth), do: acc
+  defp resolve(["/" | rest], _acc, depth), do: resolve(rest, "/", depth)
+
+  defp resolve([part | rest], acc, depth) do
+    path = Path.join(acc, part)
+
+    case depth < 32 && File.read_link(path) do
+      {:ok, target} ->
+        linked = target |> Path.expand(acc) |> Path.split() |> resolve("/", depth + 1)
+        resolve(rest, linked, depth)
+
+      _no_link ->
+        resolve(rest, path, depth)
+    end
+  end
+
+  defp role_roots(nil, _root), do: LagrangeHost.Playbook.package_dirs()
+  defp role_roots(config, root), do: config |> LagrangeHost.roles_path(root) |> String.split(":")
+
+  @doc """
   Runs `name` and returns `:ok` or `{:error, step, output}`. `opts`: `:runner` (default
-  `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks).
+  `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks),
+  `:image_dir` (default: `LagrangeHost.Molecule.Image.dir/0`).
   Each run has a container of its own and removes only that one (`deployment/FR-098/S4`).
   A real run waits its turn on the machine, where Gatehouse is loaded (`testing/FR-935`).
   """
@@ -69,8 +217,9 @@ defmodule LagrangeHost.Molecule do
 
     try do
       with :ok <- step(runner, "key", "ssh-keygen", keygen(key), key, state),
-           :ok <- image(runner, key),
-           :ok <- step(runner, "container", "docker", container(container, opts[:port]), [], []),
+           {:ok, image} <- image(runner, opts, key, Path.join([project, "molecule", name])),
+           :ok <-
+             step(runner, "container", "docker", container(container, opts[:port], image), [], []),
            {:ok, port} <- port(runner, container, opts[:port]),
            :ok <- wait(runner, key, port),
            :ok <- collections(runner, config, root, project),
@@ -81,6 +230,8 @@ defmodule LagrangeHost.Molecule do
       runner.("docker", ["rm", "-f", "-v", container], stderr_to_stdout: true)
     end
   end
+
+  defp homes(nil, _root), do: Enum.map(LagrangeHost.Playbook.package_dirs(), &Path.dirname/1)
 
   defp homes(config, root),
     do: [
@@ -112,22 +263,16 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  defp image(runner, key) do
-    case runner.("docker", ["image", "inspect", @image], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
+  defp image(runner, opts, key, scenario) do
+    stage = if smoke?(scenario), do: :bare, else: :pkgs
+    Image.ensure(runner, Keyword.get_lazy(opts, :image_dir, &Image.dir/0), key, stage)
+  end
 
-      _ ->
-        dockerfile = Path.join(LagrangeHost.priv(), "molecule/Dockerfile.molecule")
-        pub = File.read!(key <> ".pub") |> String.trim()
-
-        args = ["build", "-f", dockerfile, "--build-arg", "PUBKEY=" <> pub, "-t", @image, "."]
-
-        case runner.("docker", args, cd: Path.dirname(dockerfile), stderr_to_stdout: true) do
-          {_, 0} -> :ok
-          {out, _} -> {:error, "image", out}
-        end
-    end
+  defp smoke?(scenario) do
+    match?(
+      {:ok, %{"smoke" => true}},
+      YamlElixir.read_from_file(Path.join(scenario, "molecule.yml"))
+    )
   end
 
   defp port(_runner, _container, port) when is_integer(port), do: {:ok, port}
@@ -145,7 +290,7 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  defp container(name, port) do
+  defp container(name, port, image) do
     [
       "run",
       "-d",
@@ -163,7 +308,7 @@ defmodule LagrangeHost.Molecule do
       "/run/lock",
       "-p",
       "127.0.0.1:#{port}:22",
-      @image
+      image
     ]
   end
 
@@ -229,7 +374,9 @@ defmodule LagrangeHost.Molecule do
       {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(config, root)},
       {"LAGRANGE_HOST_ANSIBLE", LagrangeHost.Playbook.dir(config, root)},
       {"LAGRANGE_REPO_ROOT", root},
-      {"LAGRANGE_PRODUCT", config.release}
+      {"LAGRANGE_PRODUCT", config.release},
+      {"ANSIBLE_PIPELINING", "True"},
+      {"ANSIBLE_SSH_ARGS", "-oControlMaster=auto -oControlPersist=30m -oControlPath=/tmp/lgm-%C"}
     ]
 
     case runner.("uvx", args, cd: project, env: env, stderr_to_stdout: true) do

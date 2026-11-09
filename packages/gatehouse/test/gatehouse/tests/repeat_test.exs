@@ -1,7 +1,9 @@
 defmodule Gatehouse.Tests.RepeatTest do
-  use ExUnit.Case, async: true
+  # protects: the seed-repeat's selection and reports, and its `seed_repeat` flake event written before the step fails (testing/FR-009, testing/FR-1083)
+  # Sync: node_global -- the seed-repeat scenario replaces the node's lane slot pool.
+  use ExUnit.Case, async: false
 
-  alias Gatehouse.Tests.{Repeat, SuiteChecks}
+  alias Gatehouse.Tests.{Lanes, Repeat, SuiteChecks}
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Gatehouse.Tests.Repeat.selection/4"
@@ -127,5 +129,68 @@ defmodule Gatehouse.Tests.RepeatTest do
              ~r/^  packages\/broken: seed \d+ ran no tests after [\d.]+ min; its output ended:/
 
     assert report =~ "undefined function g/0"
+  end
+
+  # A fake `mix` whose one test fails in the odd-numbered of the seeded
+  # runs, so it fails under two of four seeds whatever the seeds drawn.
+  defp odd_seed_mix!(root) do
+    mix = Path.join(root, "bin/mix")
+    File.mkdir_p!(Path.dirname(mix))
+
+    File.write!(mix, """
+    #!/bin/sh
+    [ "$1" = compile ] && exit 0
+    if [ $((MIX_TEST_PARTITION % 2)) = 1 ]; then
+      printf '\\n  1) test fails under odd seeds (SeedTest)\\n     test/seed_test.exs:4\\n     Assertion failed\\n\\n1 test, 1 failure\\n'
+    else
+      echo "1 test, 0 failures"
+    fi
+    """)
+
+    File.chmod!(mix, 0o755)
+    mix
+  end
+
+  defmodule Pinned do
+    @moduledoc false
+    def at_once, do: 4
+    def cases, do: 2
+  end
+
+  @tag :tmp_dir
+  @tag subject: "testing/FR-1083/S2"
+  test "the seed-repeat", %{tmp_dir: root} do
+    Gatehouse.GitFixture.repo!(root, %{"pkg/mix.exs" => "", "pkg/test/seed_test.exs" => ""})
+    mix = odd_seed_mix!(root)
+
+    if old = Process.whereis(:gatehouse_lane_slots) do
+      ref = Process.monitor(old)
+      Process.exit(old, :kill)
+      assert_receive {:DOWN, ^ref, :process, _, _}
+    end
+
+    Process.register(Lanes.slot_pool(units: 4, free: fn -> nil end), :gatehouse_lane_slots)
+
+    on_exit(fn ->
+      if pool = Process.whereis(:gatehouse_lane_slots), do: Process.exit(pool, :kill)
+    end)
+
+    assert_raise Mix.Error, ~r/fails under odd seeds/, fn ->
+      Repeat.packages(root, ["pkg"], 4, base: "no-such-ref", table: Pinned, mix: mix)
+    end
+
+    name_hash =
+      :crypto.hash(:sha256, "test fails under odd seeds")
+      |> Base.encode16(case: :lower)
+      |> binary_part(0, 12)
+
+    assert [%{"source" => "seed_repeat", "data" => data}] =
+             Gatehouse.Events.read(root, with_test: true, kind: "flake")
+
+    assert data == %{
+             "test" => "pkg/test/seed_test.exs:" <> name_hash,
+             "seeds_failed" => 2,
+             "seeds_run" => 4
+           }
   end
 end

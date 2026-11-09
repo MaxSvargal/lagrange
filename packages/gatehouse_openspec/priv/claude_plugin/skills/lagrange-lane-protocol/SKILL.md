@@ -41,8 +41,8 @@ where they say more, follow them too.
   through `mix gatehouse.openspec.task_commit CHANGE TASK`. It writes
   the one commit shape the runner writes (subject, `Change:` and
   `Task:` trailers). Stage your files and the tick in `tasks.md` first.
-  Add trailers only with `--trailer`, and only `Test-Rewrite:`,
-  `Ratchet-Raise:` or `Co-Authored-By:`.
+  Add trailers only with `--trailer`, and only `Test-Rewrite:`
+  or `Co-Authored-By:`.
 - Until that command exists in the product, commit with
   `git -C <wt> commit` and the same shape by hand:
   `references/handback.md`, "Task commit shape".
@@ -94,6 +94,18 @@ where they say more, follow them too.
 - A change whose proposed contract lists an app names it in its
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
+
+## Requirement ids
+
+- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
+  new requirement id**, and use the ids it prints. Never pick one by
+  hand, never count on from the highest id you can see: other lanes
+  and clones hold ids you cannot see. Add `--count N` for several.
+- It reserves what it prints, so do not run it twice for one id.
+  `--peek` only looks and reserves nothing.
+- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
+  --claim ID`** reserves it for your branch, here and on the shared
+  remote, or names the branch that holds it and the next free id.
 
 ## Budget
 

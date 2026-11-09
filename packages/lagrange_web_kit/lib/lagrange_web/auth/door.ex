@@ -4,7 +4,7 @@ defmodule LagrangeWeb.Auth.Door do
   when the router mounts one, otherwise the panel the product's home draws
   from `/?identity=`. The route table says which.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
 
   import Phoenix.Controller, only: [put_flash: 3, redirect: 2]
 

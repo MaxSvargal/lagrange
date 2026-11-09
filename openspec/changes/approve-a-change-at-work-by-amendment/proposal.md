@@ -41,7 +41,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: one requirement is added, `verification/FR-1114` (a
+- `verification`: one requirement is added, `verification/FR-1142` (a
   ticked task needs an approved contract).
 
 ## Impact

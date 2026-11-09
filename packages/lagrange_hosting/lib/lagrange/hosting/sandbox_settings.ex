@@ -24,12 +24,18 @@ defmodule Lagrange.Hosting.SandboxSettings do
   def mechanisms("docker"), do: %{docker: :docker}
   def mechanisms(_other), do: %{}
 
-  @doc "The gateway socket path when it is a socket on this host, else `nil`, so a stale name registers no client."
+  @doc """
+  The gateway socket path when it is a socket on this host, else `nil`, so a
+  stale name registers no client. A `docker` host runs no `:elixir` stack, so
+  it ignores the socket.
+  """
   @spec socket(String.t()) :: String.t() | nil
   def socket(path) do
-    case File.lstat(path) do
-      {:ok, %File.Stat{type: :other}} -> path
-      _not_a_socket -> nil
+    with false <- Lagrange.Env.get("LAGRANGE_SANDBOX_MECHANISMS") == "docker",
+         {:ok, %File.Stat{type: :other}} <- File.lstat(path) do
+      path
+    else
+      _no_client -> nil
     end
   end
 

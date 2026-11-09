@@ -3,8 +3,8 @@ defmodule Gatehouse.Handback do
   The end of a lane (`testing/FR-1034`). It refuses a checkout with
   uncommitted or untracked work, naming the paths. Otherwise it merges the
   base into a throwaway worktree of the lane's head, renumbers the lane's
-  draft ids the base took (`verification/FR-1031`, through
-  `Gatehouse.OpenSpec.Renumber` when it is loaded), runs the whole-tree
+  draft ids the base took (`verification/FR-1031`, through the `handback/3`
+  of each extension `.gatehouse.exs` names), runs the whole-tree
   checks there with the lane's `deps/` and a clone of its `_build/`, records
   the verdict under the merged tree's hash in `Gatehouse.Verdicts` and
   removes the throwaway worktree. The lane's own worktree is left as it was,
@@ -17,7 +17,6 @@ defmodule Gatehouse.Handback do
 
   alias Gatehouse.{Base, Config, Verdicts}
 
-  @renumber Gatehouse.OpenSpec.Renumber
   @tail 40
 
   @doc """
@@ -127,26 +126,36 @@ defmodule Gatehouse.Handback do
   end
 
   defp renumber(opts, dir, root, base) do
-    case Keyword.fetch(opts, :renumber) do
-      {:ok, fun} ->
-        fun.(dir, root, base)
+    hooks =
+      case Keyword.fetch(opts, :renumber) do
+        {:ok, fun} -> [fun]
+        :error -> extension_hooks(root)
+      end
 
-      :error ->
-        if Code.ensure_loaded?(@renumber),
-          do: apply(@renumber, :run, [dir, root, base]),
-          else: :ok
-    end
+    Enum.reduce_while(hooks, :ok, fn hook, :ok ->
+      case hook.(dir, root, base) do
+        :ok -> {:cont, :ok}
+        other -> {:halt, other}
+      end
+    end)
+  end
+
+  defp extension_hooks(root) do
+    for extension <- Config.get(:extensions, [], root),
+        function_exported?(extension, :handback, 3),
+        do: &extension.handback/3
   end
 
   defp check(root, dir, verdict, opts) do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
     if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
-    if File.dir?(deps), do: relink(Path.join(dir, "_build"), Path.join(dir, "deps"), deps)
+    if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
+    if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
 
     env =
-      [{"MIX_DEPS_PATH", if(File.dir?(deps), do: deps)}] ++
-        for name <- ~w(MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS), do: {name, nil}
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {name, nil}
 
     [command | args] = Keyword.get_lazy(opts, :command, &command/0)
     {out, status} = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
@@ -204,16 +213,21 @@ defmodule Gatehouse.Handback do
     end
   end
 
-  # Mix links a dependency's `priv/` or `include/` from `_build/<env>/lib/<app>`
-  # by a path relative to the build, into `deps/`. The throwaway worktree has
-  # no `deps/`, so each such link in the clone is pointed at the lane's own.
-  defp relink(build, local_deps, deps) do
-    for link <- Path.wildcard(Path.join(build, "*/lib/*/*")),
-        {:ok, target} <- [:file.read_link(link)],
-        expanded = Path.expand(to_string(target), Path.dirname(link)),
-        String.starts_with?(expanded, local_deps <> "/") do
+  # Mix links a dependency's `priv/`, `include/` or `src/` from
+  # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each
+  # link that dangles in the clone is pointed at the absolute path its twin
+  # in the lane's build resolves to; a link that resolves in the merged
+  # tree is kept.
+  defp relink(build, clone) do
+    for link <- Path.wildcard(Path.join(clone, "*/lib/*/*")),
+        match?({:ok, _}, :file.read_link(link)),
+        not File.exists?(link),
+        twin = Path.join(build, Path.relative_to(link, clone)),
+        {:ok, target} <- [:file.read_link(twin)],
+        resolved = Path.expand(to_string(target), Path.dirname(twin)),
+        File.exists?(resolved) do
       File.rm!(link)
-      File.ln_s!(Path.join(deps, Path.relative_to(expanded, local_deps)), link)
+      File.ln_s!(resolved, link)
     end
   end
 

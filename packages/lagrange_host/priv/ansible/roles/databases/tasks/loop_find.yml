@@ -1,0 +1,52 @@
+# The loop host's one cluster is the one listening on `lagrange_loop_db_port`,
+# whatever its name, so a hand-made `18/main` is adopted with no rename
+# (`deployment/FR-249`). A port nobody listens on gets `<pinned major>/loop`.
+- name: The clusters this host runs, read once
+  ansible.builtin.command: pg_lsclusters -h
+  register: lagrange_loop_lsclusters
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The host's memory, which sizes a cluster this converge creates
+  ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+  register: lagrange_loop_meminfo
+  changed_when: false
+  check_mode: false
+  when: lagrange_total_mb is not defined
+
+- name: The memory as the budget input
+  ansible.builtin.set_fact:
+    lagrange_total_mb: "{{ lagrange_loop_meminfo.stdout }}"
+  when: lagrange_total_mb is not defined
+
+- name: The loop cluster by port, the major it runs, and the clusters left over from older majors
+  ansible.builtin.set_fact:
+    lagrange_pg_version: "{{ lagrange_postgres_version.split('.')[0] }}"
+    lagrange_loop_found: >-
+      {{ lagrange_loop_lsclusters.stdout_lines | map('split') | selectattr('2', 'equalto', (lagrange_loop_db_port | default(5432)) | string) | list | first | default([]) }}
+    lagrange_loop_others: >-
+      {{ lagrange_loop_lsclusters.stdout_lines | map('split') | rejectattr('2', 'equalto', (lagrange_loop_db_port | default(5432)) | string) | list }}
+
+- name: The loop cluster is not on a newer major than the pin
+  ansible.builtin.assert:
+    that: lagrange_loop_found | length == 0 or (lagrange_loop_found[0] | int) <= (lagrange_pg_version | int)
+    fail_msg: >-
+      the cluster on port {{ lagrange_loop_db_port | default(5432) }} is {{ lagrange_loop_found[0] | default('') }}/{{ lagrange_loop_found[1] | default('') }},
+      newer than LAGRANGE_POSTGRES_VERSION {{ lagrange_postgres_version }}; raise the pin or move that cluster
+    quiet: true
+
+# A cluster this converge did not make keeps the settings its owner gave it, so
+# it is not restarted to apply the platform's sizing; one it creates or
+# upgrades is sized once.
+- name: The one cluster row the databases role converges
+  ansible.builtin.set_fact:
+    lagrange_db_clusters:
+      - name: "{{ lagrange_loop_found[1] if lagrange_loop_found | length > 0 else 'loop' }}"
+        port: "{{ lagrange_loop_db_port | default(5432) }}"
+        role: loop
+        shared_mb: "{{ [128, (lagrange_total_mb | int * 0.15) | int] | max }}"
+        cache_mb: "{{ [256, (lagrange_total_mb | int * 0.4) | int] | max }}"
+        work_mb: 8
+        max_conn: 60
+        sized: "{{ lagrange_loop_found | length == 0 or (lagrange_loop_found[0] | int) < (lagrange_pg_version | int) }}"

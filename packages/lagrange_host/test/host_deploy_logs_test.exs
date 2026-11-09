@@ -39,9 +39,11 @@ defmodule LagrangeHost.HostDeployLogsTest do
 
   defp host(journal) do
     fn _exe, [_target, command], _opts ->
-      if command =~ "journalctl",
-        do: {File.read!(Path.join(@fixtures, journal)), 0},
-        else: {"ok release demo abc\n", 0}
+      cond do
+        command =~ "journalctl" -> {File.read!(Path.join(@fixtures, journal)), 0}
+        command =~ "host-health.sh" -> {~s({"sandboxes":{"failed":0,"stuck":0},"alerts":[]}\n), 0}
+        true -> {"ok release demo abc\n", 0}
+      end
     end
   end
 

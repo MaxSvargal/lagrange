@@ -26,7 +26,7 @@ Moved tasks keep their names, so aliases change only where they name a path. Any
 
 ### D3. Deploy hooks are product files at fixed points
 
-`host.deploy` runs `ops/host/hooks/<point>.sh` when present, at `before_release`, `after_release` and `converge`, and passes declared options. Axonn's `--gateway`, checkout, `lagrange-pin.sh` and role converge become hooks. Rejected: templating the script per product, which hides what runs. Task 3.1 proves this on Axonn's diff of +67/-193.
+`host.deploy` runs `ops/host/hooks/<point>.sh` when present, at `before_release`, `after_release` and `converge`, and passes declared options. Axonn's checkout, `lagrange-pin.sh` and role converge become hooks. Axonn's `--gateway` is not a hook: `deployment/FR-091` keeps the gateway out of a deploy, and `encapsulate-the-sandbox-libraries` lifts it as `mix host.gateway`, deleting Axonn's branch in its task 5.1. Rejected: templating the script per product, which hides what runs. Task 3.1 proves this on Axonn's diff without the `--gateway` branch.
 
 ### D4. Enforcement
 

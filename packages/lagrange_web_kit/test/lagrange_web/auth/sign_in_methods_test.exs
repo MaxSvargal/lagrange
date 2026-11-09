@@ -13,6 +13,22 @@ defmodule LagrangeWeb.Auth.SignInMethodsTest.PasswordOnly do
   end
 end
 
+defmodule LagrangeWeb.Auth.SignInMethodsTest.PasskeyOnly do
+  @moduledoc "A product offering only passkeys."
+  use Lagrange.Product
+
+  identity do
+    name("Passkey only")
+    currency(:usd)
+  end
+
+  sign_in do
+    methods([:passkey])
+  end
+end
+
+# Defined before the test module: ExUnit starts an async module as soon as it
+# is compiled, so a product defined after it may not exist yet when a test names it.
 defmodule LagrangeWeb.Auth.SignInMethodsTest do
   @moduledoc "A product lists its sign-in methods, and the rest are off (`accounts/FR-059`)."
   # protects: a sign-in method or a registration the product left out still starting a session
@@ -141,19 +157,5 @@ defmodule LagrangeWeb.Auth.SignInMethodsTest do
     assert refused_as_off?(password_sign_in(user, password))
     assert unknown_path?(:post, "/auth/user/password/sign_in")
     assert unknown_path?(:get, "/reset")
-  end
-end
-
-defmodule LagrangeWeb.Auth.SignInMethodsTest.PasskeyOnly do
-  @moduledoc "A product offering only passkeys."
-  use Lagrange.Product
-
-  identity do
-    name("Passkey only")
-    currency(:usd)
-  end
-
-  sign_in do
-    methods([:passkey])
   end
 end

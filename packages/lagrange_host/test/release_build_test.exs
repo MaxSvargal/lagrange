@@ -33,7 +33,6 @@ defmodule LagrangeHost.ReleaseBuildTest do
     put(Path.join(product, "mise.toml"), "")
     put(Path.join(product, "services.env"), "LAGRANGE_SHOP=1\n")
     put(Path.join(dir, "none.env"), "")
-    ebin = if opts[:ex_sandbox], do: ex_sandbox(dir, product), else: ""
 
     stubs = Path.join(dir, "stubs")
     put(Path.join(stubs, "git"), "#!/bin/sh\necho #{@sha}\n", 0o755)
@@ -43,10 +42,7 @@ defmodule LagrangeHost.ReleaseBuildTest do
       """
       #!/bin/sh
       [ "$1" = release ] || { [ "$1" = help ] && exit 1; exit 0; }
-      mkdir -p "$5/bin" "$5/erts-0/bin" "$5/lib/ex_sandbox-1.10.0"
-      printf '#!/bin/sh\\n' >"$5/erts-0/bin/erlexec"
-      chmod +x "$5/erts-0/bin/erlexec"
-      [ -z "#{ebin}" ] || cp -R "#{ebin}" "$5/lib/ex_sandbox-1.10.0/ebin"
+      mkdir -p "$5/bin"
       printf '#!/bin/sh\\n' >"$5/bin/$2"
       chmod +x "$5/bin/$2"
       printf %s "$LAGRANGE_RELEASE_COMMIT" >"$5/COMMIT"
@@ -65,53 +61,12 @@ defmodule LagrangeHost.ReleaseBuildTest do
           {"LAGRANGE_ROOT", Path.join(dir, "opt")},
           {"LAGRANGE_RELEASE", "demo"},
           {"LAGRANGE_PRODUCT_ENV", Path.join(dir, "none.env")},
-          {"LAGRANGE_CGROUP_ROOT", Path.join(dir, "cgroup")},
-          {"LAGRANGE_GATEWAY_ROOT", Path.join(dir, "gateway")}
+          {"LAGRANGE_CGROUP_ROOT", Path.join(dir, "cgroup")}
         ]
       )
 
     assert status == 0, out
     Path.join([dir, "opt/releases", @sha])
-  end
-
-  defp ex_sandbox(dir, product) do
-    put(Path.join(product, "deps/ex_sandbox/mix.exs"), ~s(  @version "1.10.0"\n))
-
-    put(
-      Path.join(product, "mix.lock"),
-      ~s(  "ex_sandbox": {:git, "/srv/git/ex_sandbox.git", "56441aff58cf900dbacc8b3cf135bab902f28c37", []},\n)
-    )
-
-    File.mkdir_p!(Path.join(dir, "gateway"))
-    src = Path.join(dir, "protocol.ex")
-    ebin = Path.join(dir, "ebin")
-    File.mkdir_p!(ebin)
-
-    File.write!(src, """
-    defmodule ExSandbox.Gateway.Protocol do
-      def client_version, do: 3
-      def versions, do: [3, 2]
-    end
-    """)
-
-    {_, 0} = System.cmd("elixirc", ["-o", ebin, src], stderr_to_stdout: true)
-    ebin
-  end
-
-  describe "deployment/FR-222: the build records the wire versions" do
-    test "the release records its client's version and the gateway the versions it speaks",
-         %{tmp_dir: dir} do
-      release = build(dir, ex_sandbox: true)
-
-      assert File.read!(Path.join(release, "GATEWAY_WIRE")) == "3\n"
-
-      assert File.read!(Path.join(dir, "gateway/1.10.0-56441aff58cf/GATEWAY_WIRE")) ==
-               "3 2\n"
-    end
-
-    test "a release without ex_sandbox records nothing", %{tmp_dir: dir} do
-      refute File.exists?(Path.join(build(dir), "GATEWAY_WIRE"))
-    end
   end
 
   @tag scenario: "deployment/FR-083/S4"

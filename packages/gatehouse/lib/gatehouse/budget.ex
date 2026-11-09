@@ -13,19 +13,30 @@ defmodule Gatehouse.Budget do
   @db_pool 2
   @db_cost 512 * @mb
   @quiet "+sbwt none +sbwtdcpu none +sbwtdio none"
-  @fallback %{"lane" => 2 * @gb, "compile" => 2 * @gb, "sobelow" => 1 * @gb, "step" => 1 * @gb}
+  @fallback %{
+    "lane" => 2 * @gb,
+    "compile" => 2 * @gb,
+    "sobelow" => 1 * @gb,
+    "step" => 1 * @gb,
+    "disk:lane" => 256 * @mb
+  }
 
   @type inputs :: %{
           cpus: pos_integer(),
           idle: float() | nil,
           total: non_neg_integer() | nil,
           available: non_neg_integer() | nil,
+          disk: non_neg_integer() | nil,
           docker: %{memory: non_neg_integer(), cpus: pos_integer()} | nil,
           db_connections: pos_integer() | nil
         }
   @type plan :: %{units: pos_integer(), cases: pos_integer(), reason: String.t()}
 
-  @doc "This machine's inputs: schedulers, the idle share of the CPU, free memory, the Docker VM and the test DB's connections."
+  defp disk do
+    with {bytes, _volume} <- Gatehouse.Disk.reading(Gatehouse.Config.root()), do: bytes
+  end
+
+  @doc "This machine's inputs: schedulers, the idle share of the CPU, free memory, free disk, the Docker VM and the test DB's connections."
   @spec inputs(keyword()) :: inputs()
   def inputs(opts \\ []) do
     %{
@@ -33,6 +44,7 @@ defmodule Gatehouse.Budget do
       idle: idle(),
       total: total(),
       available: available(),
+      disk: disk(),
       docker: docker(),
       db_connections: Keyword.get(opts, :db_connections)
     }
@@ -41,8 +53,9 @@ defmodule Gatehouse.Budget do
   @doc """
   The plan for `inputs`: `units` the smallest of the CPU bound (a case and
   a half per idle scheduler, at least #{@min_cases} cases a unit), the memory
-  bound (`available` less `:reserve`, over `:cost` a unit), the Docker VM's
-  memory bound and the DB bound (`db_connections` over #{@db_pool} a case),
+  bound (`available` less `:reserve`, over `:cost` a unit), the disk bound
+  (`disk` less `:disk_floor`, over `:disk_cost` a lane's build), the Docker
+  VM's memory bound and the DB bound (`db_connections` over #{@db_pool} a case),
   and `:want`; `cases` the case total spread over the units, two at
   least. `:units` pins the units and `:total` the case total.
   """
@@ -59,6 +72,7 @@ defmodule Gatehouse.Budget do
         inputs.available &&
           {"mem-bound", div(max(inputs.available - reserve, 0), cost),
            "#{gb(inputs.available)} free - #{gb(reserve)} reserve / #{gb(cost)} per lane"},
+        disk_bound(inputs, opts),
         inputs.docker &&
           {"docker-bound", div(inputs.docker.memory, @db_cost),
            "Docker VM #{gb(inputs.docker.memory)} / #{gb(@db_cost)} per lane"},
@@ -80,6 +94,22 @@ defmodule Gatehouse.Budget do
       reason: "lanes #{units} (#{why}), cases #{cases} each of #{total_cases}#{pinned}"
     }
   end
+
+  defp disk_bound(%{disk: disk} = inputs, opts) when is_integer(disk) do
+    floor =
+      Keyword.get_lazy(opts, :disk_floor, fn ->
+        Gatehouse.Disk.floor(:prepush, Gatehouse.Config.root())
+      end)
+
+    cost = Keyword.get_lazy(opts, :disk_cost, fn -> cost("disk:lane") end)
+
+    if floor > 0 do
+      {"disk-bound", div(max(inputs.disk - floor, 0), cost),
+       "#{gb(inputs.disk)} free - #{gb(floor)} floor / #{gb(cost)} per lane"}
+    end
+  end
+
+  defp disk_bound(_inputs, _opts), do: nil
 
   defp total_cases(inputs) do
     cpu = max(div(idle_cpus(inputs) * 3, 2), @min_cases)

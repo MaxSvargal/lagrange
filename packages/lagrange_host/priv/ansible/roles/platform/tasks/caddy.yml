@@ -61,14 +61,26 @@
     - lagrange_caddy_installed is changed
     - not lagrange_host_cohosted | bool
 
-- name: Each serving account reaches the admin socket through the caddy group
+- name: The caddy group's members before the grant
+  ansible.builtin.getent:
+    database: group
+    key: caddy
+
+- name: A tenant account that writes no runtime routes leaves the caddy group
+  ansible.builtin.command:
+    argv: [gpasswd, --delete, "{{ item }}", caddy]
+  loop: >-
+    {{ ansible_facts.getent_group.caddy[2] | split(',')
+       | select('in', lagrange_host_allocation | default([]) | map(attribute='name') | list)
+       | reject('in', lagrange_caddy_writers) | list }}
+  changed_when: true
+
+- name: Each runtime-routes writer reaches the admin socket through the caddy group
   ansible.builtin.user:
-    name: "{{ item.name }}"
+    name: "{{ item }}"
     groups: caddy
     append: true
-  loop: "{{ lagrange_host_products }}"
-  loop_control:
-    label: "{{ item.name }}"
+  loop: "{{ lagrange_caddy_writers }}"
 
 - name: The Caddyfile and each product's site file
   ansible.builtin.import_tasks: caddy_sites.yml
@@ -173,6 +185,9 @@
     path: "{{ lagrange_caddy_autosave }}"
     state: absent
 
+- name: The edge read-back, which the drift timer runs too
+  ansible.builtin.import_tasks: caddy_drift.yml
+
 - name: Listeners on Caddy's default TCP admin port
   ansible.builtin.command: ss -tlnH 'sport = :2019'
   register: lagrange_caddy_admin_port
@@ -190,9 +205,9 @@
     database: group
     key: caddy
 
-- name: Read-back, the caddy group grants the admin socket to the serving accounts and nothing else
+- name: Read-back, the caddy group grants the admin socket to the runtime-routes writers and nothing else
   ansible.builtin.assert:
-    that: (ansible_facts.getent_group.caddy[2] | split(',') | reject('equalto', '') | reject('in', lagrange_host_products | map(attribute='name')) | list | length) == 0
+    that: (ansible_facts.getent_group.caddy[2] | split(',') | reject('equalto', '') | reject('in', lagrange_caddy_writers) | list | length) == 0
     fail_msg: "the caddy group holds members this role did not grant: {{ ansible_facts.getent_group.caddy[2] }}"
     quiet: true
 

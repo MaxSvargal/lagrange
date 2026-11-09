@@ -1,0 +1,22 @@
+- name: Where mise keeps each pinned tool
+  ansible.builtin.command: mise where {{ item }}@{{ lagrange_toolchain_pins[item] }}
+  environment:
+    MISE_DATA_DIR: "{{ lagrange_mise_data }}"
+    MISE_GLOBAL_CONFIG_FILE: "{{ lagrange_mise_config }}"
+  loop: "{{ lagrange_toolchain_tools }}"
+  register: lagrange_toolchain_where
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# A dash for a tool mise does not have. The path is mise's own answer, so a
+# tool whose backend names its directory otherwise (npm:, ubi:, a plugin)
+# is found where mise put it.
+- name: The place of each tool by name
+  ansible.builtin.set_fact:
+    lagrange_toolchain_home: >-
+      {%- set home = {} -%}
+      {%- for r in lagrange_toolchain_where.results -%}
+      {%- set _ = home.update({r.item: (r.stdout | trim) if r.rc == 0 and (r.stdout | trim) | length > 0 else '-'}) -%}
+      {%- endfor -%}
+      {{ home }}

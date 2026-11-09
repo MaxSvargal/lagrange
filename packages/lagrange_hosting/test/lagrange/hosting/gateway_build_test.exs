@@ -1,0 +1,98 @@
+defmodule Lagrange.Hosting.GatewayBuildTest do
+  @moduledoc """
+  The after_build step records the wire versions of the built release and of the gateway
+  release it builds (`deployment/FR-222`, `deployment/FR-274`).
+  """
+  use ExUnit.Case, async: true
+
+  @moduletag :tmp_dir
+
+  @step Path.expand("../../../priv/bin/gateway-build.sh", __DIR__)
+  @protocol Path.expand("../../fixtures/gateway_wire_protocol.txt", __DIR__)
+
+  defp put(path, body, mode \\ 0o644) do
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+    File.chmod!(path, mode)
+  end
+
+  defp ebin(dir) do
+    src = Path.join(dir, "protocol.ex")
+    ebin = Path.join(dir, "ebin")
+    File.mkdir_p!(ebin)
+    File.cp!(@protocol, src)
+
+    {_, 0} = System.cmd("elixirc", ["-o", ebin, src], stderr_to_stdout: true)
+    ebin
+  end
+
+  defp build(dir, opts \\ []) do
+    checkout = Path.join(dir, "checkout")
+    release = Path.join(dir, "opt/releases/" <> String.duplicate("c", 40))
+    gateway = Path.join(dir, "gateway")
+    File.mkdir_p!(checkout)
+    File.mkdir_p!(release)
+    File.mkdir_p!(gateway)
+    ebin = if opts[:ex_sandbox], do: ebin(dir), else: ""
+
+    if opts[:ex_sandbox] do
+      put(Path.join(checkout, "deps/ex_sandbox/mix.exs"), ~s(  @version "1.10.0"\n))
+
+      put(
+        Path.join(checkout, "mix.lock"),
+        ~s(  "ex_sandbox": {:git, "/srv/git/ex_sandbox.git", "56441aff58cf900dbacc8b3cf135bab902f28c37", []},\n)
+      )
+
+      File.mkdir_p!(Path.join(release, "lib/ex_sandbox-1.10.0"))
+      File.cp_r!(ebin, Path.join(release, "lib/ex_sandbox-1.10.0/ebin"))
+    end
+
+    stubs = Path.join(dir, "stubs")
+
+    put(
+      Path.join(stubs, "mix"),
+      """
+      #!/bin/sh
+      [ "$1" = release ] || exit 0
+      mkdir -p "$5/bin" "$5/erts-0/bin" "$5/lib/ex_sandbox-1.10.0"
+      printf '#!/bin/sh\\n' >"$5/erts-0/bin/erlexec"
+      chmod +x "$5/erts-0/bin/erlexec"
+      cp -R "#{ebin}" "$5/lib/ex_sandbox-1.10.0/ebin"
+      printf '#!/bin/sh\\n' >"$5/bin/$2"
+      chmod +x "$5/bin/$2"
+      """,
+      0o755
+    )
+
+    {out, status} =
+      System.cmd(@step, [],
+        cd: checkout,
+        stderr_to_stdout: true,
+        env: [
+          {"PATH", stubs <> ":" <> System.get_env("PATH")},
+          {"LAGRANGE_PRODUCT", "demo"},
+          {"LAGRANGE_RELEASE_DIR", release},
+          {"LAGRANGE_GATEWAY_ROOT", gateway}
+        ]
+      )
+
+    assert status == 0, out
+    {release, gateway}
+  end
+
+  @tag scenario: "deployment/FR-274/S1"
+  test "the release records its client's version and the gateway the versions it speaks",
+       %{tmp_dir: dir} do
+    {release, gateway} = build(dir, ex_sandbox: true)
+
+    assert File.read!(Path.join(release, "GATEWAY_WIRE")) == "3\n"
+    assert File.read!(Path.join(gateway, "1.10.0-56441aff58cf/GATEWAY_WIRE")) == "3 2\n"
+  end
+
+  test "a release without ex_sandbox records nothing and builds no gateway", %{tmp_dir: dir} do
+    {release, gateway} = build(dir)
+
+    refute File.exists?(Path.join(release, "GATEWAY_WIRE"))
+    assert File.ls!(gateway) == []
+  end
+end

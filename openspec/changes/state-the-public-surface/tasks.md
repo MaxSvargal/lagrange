@@ -32,3 +32,9 @@
   Not run: `mix prepush`, which the lane's brief forbids; `mix precommit` passes. See design.md, What task 4.1 built.
 - [ ] 4.2 Reset both products' ceilings to measured counts through the upgrader; verify `mix gatehouse.tier` in each; oracle: Axonn's count is near the audited 375, and a large gap gets explained before landing.
   Deferred: edits the Axonn and Reelsberry ceilings, which this lane may not touch. Measured after 4.1 (design.md, What task 4.1 built): Axonn `13b01a9ef` names 262 against its ceiling of 167, Reelsberry `d44c8ec` 5 against 0.
+
+## 5. Axonn's re-pin
+
+- [x] 5.1 Tag `LagrangeWeb`, `LagrangeAdminWeb` and `Lagrange.Hosting.Routing.Allocate` `tier: :public` and regenerate the API snapshots with `mix gatehouse.api --write`; verify `mix gatehouse.tier --surface` lists the three and the web_kit, admin_kit and hosting snapshots hold them.
+  {no-behavior: three tags and the snapshots `gatehouse.api --write` produced; `LagrangeWeb.Journey.RunHost` already reads public and sits in the test_kit_web `test_kit.snapshot`}
+- [ ] 5.2 Confirm the products' internal-reference count falls by the number of references to `LagrangeWeb`, `LagrangeAdminWeb`, `Lagrange.Hosting.Routing.Allocate` and `LagrangeWeb.Journey.RunHost`. Verify: `mix gatehouse.tier --surface` lists all four and the count before and after is recorded. {no-behavior: a recorded count}

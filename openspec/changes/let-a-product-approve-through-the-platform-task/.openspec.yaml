@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-06
+status: draft
+level: platform
+depends_on: [keep-people-on-the-specs-and-agents-on-the-code, remove-the-places-agents-get-stuck]
+blast_radius: coupled
+autonomy: attended
+stream: gates

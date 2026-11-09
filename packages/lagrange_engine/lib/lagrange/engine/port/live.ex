@@ -49,7 +49,7 @@ defmodule Lagrange.Engine.Port.Live do
 
   defp refusal(%{errors: errors} = error) do
     Enum.find_value(errors, error, fn
-      %Lagrange.Engine.Run.Request.Refused{reason: reason} -> reason
+      %Lagrange.Engine.Port.AgentRuns.Refused{detail: detail} -> detail
       _other -> nil
     end)
   end
