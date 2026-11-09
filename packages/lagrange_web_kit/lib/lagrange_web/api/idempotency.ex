@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Api.Idempotency do
   @moduledoc """
-  `Idempotency-Key` on a v1 mutation (`api/FR-003`). The first request
+  `Idempotency-Key` on a v1 mutation. The first request
   with a key runs and its answer is kept; the same key with the same
   method, path and body replays that answer with `Idempotent-Replayed:
   true`; the same key with another request is a 422 naming the header. A

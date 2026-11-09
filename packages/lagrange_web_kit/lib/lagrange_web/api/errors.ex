@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Api.Errors do
   @moduledoc """
   JSON:API error documents for the routes and plugs AshJsonApi does not
-  render (`api/FR-006`). Each error carries `status`, `code`, `title` and
+  render. Each error carries `status`, `code`, `title` and
   `detail`, and `source` when a part of the request is at fault.
   """
   @moduledoc tier: :public

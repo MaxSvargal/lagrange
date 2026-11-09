@@ -23,8 +23,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   | not running, `:always_running`, otherwise | `503` fault page, nothing started |
   | `:failed`, drifted | enqueue one repair, the same `503` |
   | `:failed`, not drifted | `503` fault page, nothing started, logged at debug |
-  | `:running`, the edge's dial failed, nothing built | `503` not-published-yet page, `noindex`, nothing queued (`sandbox/FR-286`) |
-  | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued (`routing/FR-058`) |
+  | `:running`, the edge's dial failed, nothing built | `503` not-published-yet page, `noindex`, nothing queued |
+  | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
   | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
 
   Nothing here waits for the sandbox: the start runs as
@@ -212,7 +212,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   # `state` is the mechanism's report, so `:running` with no mark from the
-  # edge means a missing route: the reconciler owns it (`routing/FR-1000`).
+  # edge means a missing route: the reconciler owns it.
   defp route_missing(conn, host) do
     Logger.warning(
       "cold start: #{host} reached the platform while its sandbox is running, " <>

@@ -18,7 +18,9 @@
 
 - [x] 4.1 Add the kernel's `:mailer` boot check. Verify `platform/FR-226/S1`. Oracle: the check returns `:ok` with the key unset. Done: `mailer_boot_check_test.exs` passes.
 - [x] 4.2 Ship `priv/config/dotenv.exs` and add the `import_config` line to `lagrange_kernel.install`. Verify `platform/FR-227/S1` in a fixture worktree. Oracle: without the gitdir fallback, the worktree prints `false`. Done: `dotenv_test.exs` passes; Wiring admits a `priv/` import found through `deps_paths`.
-- [ ] 4.3 Add the `LAGRANGE_HTTP_BIND`, sandbox password, maintenance database and `SANDBOX_CREDENTIAL_KEY` rows, then each row of Axonn's `environment.ex` that names a framework variable to its owning extension. Add `config_keys_cover_reads_test.exs`. Verify `platform/FR-228/S1` and `S2`. Oracle: deleting the hosting password row fails S2.
+- [x] 4.3 Add the `LAGRANGE_HTTP_BIND`, sandbox password, maintenance database and `SANDBOX_CREDENTIAL_KEY` rows, then each row of Axonn's `environment.ex` that names a framework variable to its owning extension. Add `config_keys_cover_reads_test.exs`. Verify `platform/FR-228/S1` and `S2`. Oracle (SCR-001): deleting hosting's `LAGRANGE_SANDBOX_TOOLCHAIN` row fails S2, naming `sandbox_settings.ex:77`. Done: `http_bind_test.exs` and `config_keys_cover_reads_test.exs` pass.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex -- renamed the `LAGRANGE_SANDBOX_TOOLCHAIN` row's variable
+  Caught-by: packages/lagrange_kernel/test/lagrange/config_keys_cover_reads_test.exs -- "the runtime packages read only variables an extension's config_keys declares"
 
 ## 5. Moved behaviour
 

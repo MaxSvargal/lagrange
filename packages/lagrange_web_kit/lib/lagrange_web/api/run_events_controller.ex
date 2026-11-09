@@ -1,7 +1,6 @@
 defmodule LagrangeWeb.Api.RunEventsController do
   @moduledoc """
-  `GET /api/v1/runs/:id/events`: the run's events as server-sent events
-  (`api/FR-004`). It subscribes before reading history after
+  `GET /api/v1/runs/:id/events`: the run's events as server-sent events. It subscribes before reading history after
   `Last-Event-ID`, so no event falls between the two, and the subscription
   drops any sequence number already sent. The stream closes once the run is
   finished; a comment every 15 seconds keeps proxies from closing it first.

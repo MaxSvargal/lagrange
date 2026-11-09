@@ -2,7 +2,7 @@ defmodule LagrangeWeb.Api.Bearer do
   @moduledoc """
   Authenticates `Authorization: Bearer <secret>` and builds the scope the
   token's member would have in Studio, narrowed by the token's grants in
-  `scope.context.api_grants` (`api/FR-002`). A missing, revoked or expired
+  `scope.context.api_grants`. A missing, revoked or expired
   token, or one whose member has left the organization, is a 401 before any
   action runs. `public:` lists the `{method, path_info}` pairs served
   without a token, such as the OpenAPI document.

@@ -2,7 +2,7 @@ defmodule LagrangeWeb.Api.Router do
   @moduledoc """
   The v1 JSON:API routes AshJsonApi derives from the exposed actions, and
   the OpenAPI document describing them with the routes `LagrangeWeb.Extension`
-  mounts itself (`api/FR-001`).
+  mounts itself.
   """
   @moduledoc tier: :public
   use AshJsonApi.Router,

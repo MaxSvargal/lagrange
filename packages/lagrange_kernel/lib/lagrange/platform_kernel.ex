@@ -112,6 +112,45 @@ defmodule Lagrange.Platform.Kernel do
            variable: "LAGRANGE_TOKEN_SIGNING_SECRET",
            former: ["TOKEN_SIGNING_SECRET", "<APP>_TOKEN_SIGNING_SECRET"],
            required_in: [:prod]
+         ],
+         confirmation_link_on_screen: [
+           type: :boolean,
+           variable: "LAGRANGE_CONFIRMATION_LINK_ON_SCREEN",
+           former: ["<APP>_CONFIRMATION_LINK_ON_SCREEN"],
+           parse: &(&1 == "true")
+         ],
+         operator_password_auth?: [
+           type: :boolean,
+           variable: "LAGRANGE_ADMIN_PASSWORD_AUTH",
+           former: ["<APP>_ADMIN_PASSWORD_AUTH"],
+           parse: &(&1 == "true")
+         ]
+       ]},
+      {:lagrange_kernel, Lagrange.Accounts.Notification.Telegram,
+       [
+         bot_username: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_TELEGRAM_BOT_USERNAME",
+           former: ["TELEGRAM_BOT_USERNAME"]
+         ],
+         webhook_secret: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_TELEGRAM_WEBHOOK_SECRET",
+           former: ["TELEGRAM_WEBHOOK_SECRET"]
+         ],
+         operator_chat_id: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_OPERATOR_TELEGRAM_CHAT_ID",
+           former: ["<APP>_OPERATOR_TELEGRAM_CHAT_ID"]
+         ]
+       ]},
+      {:lagrange_kernel, Lagrange.Platform.Drain,
+       [
+         start_paused: [
+           type: :boolean,
+           variable: "LAGRANGE_JOBS_START_PAUSED",
+           former: ["<APP>_JOBS_START_PAUSED"],
+           parse: &(&1 == "1")
          ]
        ]},
       {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
@@ -175,6 +214,12 @@ defmodule Lagrange.Platform.Kernel do
            secret_key_base: [type: :string, variable: "SECRET_KEY_BASE", required_in: [:prod]],
            url: [type: :keyword_list, variable: "PHX_HOST", parse: &public_url/1],
            http: [type: :keyword_list, variable: "PORT", parse: &listen/1],
+           http: [
+             type: :keyword_list,
+             variable: "LAGRANGE_HTTP_BIND",
+             former: ["<APP>_HTTP_BIND"],
+             parse: &bind/1
+           ],
            server: [type: :boolean, variable: "PHX_SERVER", parse: fn _set -> true end]
          ]}
       ]
@@ -186,4 +231,14 @@ defmodule Lagrange.Platform.Kernel do
   defp ip_family(value), do: if(value in ~w(true 1), do: [:inet6], else: [])
   defp public_url(host), do: [host: host, port: 443, scheme: "https"]
   defp listen(port), do: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: String.to_integer(port)]
+
+  defp bind(address) do
+    case :inet.parse_address(String.to_charlist(String.trim(address))) do
+      {:ok, ip} ->
+        [ip: ip]
+
+      {:error, :einval} ->
+        raise ArgumentError, "LAGRANGE_HTTP_BIND is not an IP address: #{address}"
+    end
+  end
 end

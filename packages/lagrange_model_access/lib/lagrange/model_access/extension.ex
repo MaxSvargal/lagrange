@@ -56,7 +56,24 @@ defmodule Lagrange.ModelAccess.Extension do
       {:lagrange_model_access, Lagrange.ModelAccess.Api,
        [api_key: [type: :string, variable: "ANTHROPIC_API_KEY"]]},
       {:lagrange_model_access, Lagrange.ModelAccess.Images.Gemini,
-       [api_key: [type: :string, variable: "GEMINI_API_KEY"]]}
+       [api_key: [type: :string, variable: "GEMINI_API_KEY"]]},
+      {:lagrange_model_access, Lagrange.ModelAccess.Transcription.OpenAI,
+       [
+         api_key: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AI_OPENAI_KEY",
+           former: ["<APP>_AI_OPENAI_KEY"]
+         ]
+       ]},
+      {:lagrange_engine, Lagrange.Engine.Roles.Model,
+       [
+         delegated_driver: [
+           type: {:or, [:atom, nil]},
+           variable: "LAGRANGE_DELEGATED_DRIVER",
+           former: ["<APP>_DELEGATED_DRIVER"],
+           parse: &if(&1 == "cli", do: Lagrange.ModelAccess.Cli)
+         ]
+       ]}
     ]
 
   @impl Lagrange.Extension

@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Api.OpenApi do
   @moduledoc """
   Adds the routes AshJsonApi does not derive, the run event stream and the
-  gate answer, to the v1 OpenAPI document (`api/FR-001`).
+  gate answer, to the v1 OpenAPI document.
   """
   @moduledoc tier: :public
   alias OpenApiSpex.{MediaType, Operation, Parameter, PathItem, RequestBody, Response, Schema}

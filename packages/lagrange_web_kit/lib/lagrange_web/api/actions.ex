@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Api.Actions do
   @moduledoc """
-  The forward target for the AshJsonApi routes (`api/FR-006`). An attribute
+  The forward target for the AshJsonApi routes. An attribute
   the route's action does not take is dropped before the action runs and
   named in the answer's `meta.ignored`; every 404 is the same error, so a
   foreign resource reads exactly as a missing one.

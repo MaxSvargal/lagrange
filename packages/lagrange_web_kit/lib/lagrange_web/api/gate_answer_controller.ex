@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Api.GateAnswerController do
   @moduledoc """
   `POST /api/v1/gates/:id/:action` answers an open gate through
-  `Gate.:answer` (`api/FR-005`). `decide` takes `decision`; any other
+  `Gate.:answer`. `decide` takes `decision`; any other
   action is one the gate declares and takes `inputs`. A value that is not
   an object is a 422 pointing at it, and the gate stays open.
   """

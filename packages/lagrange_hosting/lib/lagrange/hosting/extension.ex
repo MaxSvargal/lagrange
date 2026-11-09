@@ -164,9 +164,212 @@ defmodule Lagrange.Hosting.Extension do
            type: :string,
            variable: "LAGRANGE_TENANT_DB_USERNAME",
            former: ["<APP>_SANDBOX_DB_USERNAME"]
+         ],
+         password: [
+           type: :string,
+           variable: "LAGRANGE_SANDBOX_DB_PASSWORD",
+           former: ["<APP>_SANDBOX_DB_PASSWORD"],
+           required_in: [:prod]
+         ],
+         maintenance_database: [type: :string, default: "postgres"]
+       ]},
+      {:ash_sandbox, AshSandbox.EncryptedSecret,
+       [key: [type: :string, variable: "SANDBOX_CREDENTIAL_KEY", required_in: [:prod]]]}
+    ] ++ deployment_rows()
+  end
+
+  defp deployment_rows do
+    [
+      {:lagrange_hosting, nil,
+       [
+         blueprint_secret_defaults: [
+           type: :map,
+           variable: "LAGRANGE_DEMO_STRIPE_SECRET_KEY",
+           former: ["<APP>_DEMO_STRIPE_SECRET_KEY"],
+           parse: &%{"STRIPE_SECRET_KEY" => &1}
+         ]
+       ]},
+      {:lagrange_hosting, Routing,
+       [
+         base_domain: [
+           type: :string,
+           variable: "LAGRANGE_BASE_DOMAIN",
+           former: ["<APP>_BASE_DOMAIN"]
+         ],
+         platform_origins: [
+           type: {:list, :string},
+           variable: "LAGRANGE_PLATFORM_ORIGINS",
+           former: ["PLATFORM_ORIGINS"],
+           parse: &origins/1
+         ]
+       ]},
+      {:lagrange_hosting, Routing.CaddyClient,
+       [
+         admin_socket: [
+           type: :string,
+           variable: "LAGRANGE_CADDY_ADMIN_SOCKET",
+           former: ["<APP>_CADDY_ADMIN_SOCKET"]
+         ],
+         platform_upstreams: [
+           type: {:list, :string},
+           variable: "LAGRANGE_PLATFORM_UPSTREAM",
+           former: ["<APP>_PLATFORM_UPSTREAM"],
+           parse: &String.split/1
+         ]
+       ]},
+      {:lagrange_hosting, Routing.CaddyReconciler,
+       [
+         enabled: [
+           type: :boolean,
+           variable: "LAGRANGE_CADDY_RECONCILER",
+           former: ["<APP>_CADDY_RECONCILER"],
+           parse: &if(&1 in ~w(0 false), do: false)
+         ]
+       ]},
+      {:lagrange_hosting, Routing.RouteSource,
+       [
+         sandbox_host: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_SANDBOX_HOST_FROM_PROXY",
+           former: ["<APP>_SANDBOX_HOST_FROM_PROXY"]
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.StripeConnect,
+       [
+         client_id: [
+           type: :string,
+           variable: "LAGRANGE_STRIPE_CONNECT_CLIENT_ID",
+           former: ["<APP>_STRIPE_CONNECT_CLIENT_ID"]
+         ],
+         secret_key: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_STRIPE_CONNECT_SECRET_KEY",
+           former: ["<APP>_STRIPE_CONNECT_SECRET_KEY"]
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.ReapStorage,
+       [
+         reclaim?: [
+           type: :boolean,
+           variable: "LAGRANGE_SANDBOX_REAP_RECLAIM",
+           former: ["<APP>_SANDBOX_REAP_RECLAIM"],
+           parse: &(&1 == "true"),
+           default: false
+         ],
+         grace_seconds: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_REAP_GRACE_SECONDS",
+           former: ["<APP>_SANDBOX_REAP_GRACE_SECONDS"],
+           parse: &String.to_integer/1,
+           default: 604_800
+         ],
+         retention_days: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_REAP_RETENTION_DAYS",
+           former: ["<APP>_SANDBOX_REAP_RETENTION_DAYS"],
+           parse: &String.to_integer/1,
+           default: 30
+         ]
+       ]},
+      {:lagrange_hosting, Workers.IdleSandboxSweepWorker,
+       [
+         enabled?: [
+           type: :boolean,
+           variable: "LAGRANGE_IDLE_STOP_ENABLED",
+           former: ["<APP>_IDLE_STOP_ENABLED"],
+           not_in: [:test],
+           parse: &(&1 == "true")
+         ]
+       ]},
+      {:lagrange_hosting, Workers.RequestActivityScrapeWorker,
+       [
+         interval_seconds: [
+           type: :pos_integer,
+           variable: "LAGRANGE_REQUEST_SCRAPE_INTERVAL_SECONDS",
+           former: ["<APP>_REQUEST_SCRAPE_INTERVAL_SECONDS"],
+           parse: &String.to_integer/1
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.StoreSnapshot,
+       [
+         root: [
+           type: :string,
+           variable: "LAGRANGE_SNAPSHOT_ROOT",
+           former: ["<APP>_SNAPSHOT_ROOT"]
+         ],
+         depth: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SNAPSHOT_DEPTH",
+           former: ["<APP>_SNAPSHOT_DEPTH"],
+           parse: &String.to_integer/1
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.DataStore,
+       [
+         pg_bin_dir: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_PG_BIN_DIR",
+           former: ["<APP>_PG_BIN_DIR"]
+         ],
+         dump_host: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_SNAPSHOT_DB_HOST",
+           former: ["<APP>_SNAPSHOT_DB_HOST"]
+         ],
+         dump_port: [
+           type: {:or, [:pos_integer, nil]},
+           variable: "LAGRANGE_SNAPSHOT_DB_PORT",
+           former: ["<APP>_SNAPSHOT_DB_PORT"],
+           parse: &String.to_integer/1
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.AiGateway,
+       [
+         anthropic_key: [
+           type: :string,
+           variable: "LAGRANGE_AI_ANTHROPIC_KEY",
+           former: ["<APP>_AI_ANTHROPIC_KEY"]
+         ],
+         openai_key: [
+           type: :string,
+           variable: "LAGRANGE_AI_OPENAI_KEY",
+           former: ["<APP>_AI_OPENAI_KEY"]
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.AiToken,
+       [
+         gateway_url: [
+           type: :string,
+           variable: "LAGRANGE_AI_GATEWAY_URL",
+           former: ["<APP>_AI_GATEWAY_URL"]
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.FullstackImage,
+       [
+         rebuild: [
+           type: :boolean,
+           variable: "LAGRANGE_SANDBOX_IMAGE_REBUILD",
+           former: ["<APP>_SANDBOX_IMAGE_REBUILD"],
+           parse: &(&1 in ~w(1 true))
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.ReencryptCredentials,
+       [
+         previous_key: [
+           type: :string,
+           variable: "LAGRANGE_SANDBOX_CREDENTIAL_KEY_PREVIOUS",
+           former: ["SANDBOX_CREDENTIAL_KEY_PREVIOUS"]
          ]
        ]}
     ]
+  end
+
+  defp origins(list) do
+    list
+    |> String.split(",")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
   end
 
   @impl Lagrange.Extension

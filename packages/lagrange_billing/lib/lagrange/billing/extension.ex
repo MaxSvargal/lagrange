@@ -53,6 +53,47 @@ defmodule Lagrange.Billing.Extension do
   def migrations_path, do: Application.app_dir(:lagrange_billing, "priv/repo/migrations")
 
   @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_billing, Lagrange.Billing,
+       [
+         rates: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_BILLING_RATES",
+           former: ["<APP>_BILLING_RATES"]
+         ]
+       ]},
+      {:lagrange_payments, :ameriabank,
+       [
+         mode: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_MODE",
+           former: ["AMERIABANK_MODE"],
+           not_in: [:test]
+         ],
+         bindings: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_BINDINGS",
+           former: ["AMERIABANK_BINDINGS"],
+           not_in: [:test]
+         ],
+         language: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_LANGUAGE",
+           former: ["AMERIABANK_LANGUAGE"],
+           not_in: [:test]
+         ],
+         currencies: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_AMERIABANK_CURRENCIES",
+           former: ["AMERIABANK_CURRENCIES"],
+           not_in: [:test]
+         ]
+       ]}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def boot_checks do
     Lagrange.Config.moved_key_checks(:lagrange_billing,
       moved_billing: Lagrange.Billing,

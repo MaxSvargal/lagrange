@@ -12,8 +12,7 @@ end
 
 defmodule LagrangeWeb.Api.Refusal do
   @moduledoc """
-  The machine-readable code for an engine refusal a client receives
-  (`api/FR-006`): the refusal's tag, such as `thread_not_open`.
+  The machine-readable code for an engine refusal a client receives: the refusal's tag, such as `thread_not_open`.
   """
   @moduledoc tier: :public
 

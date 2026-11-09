@@ -2,7 +2,7 @@ defmodule LagrangeWeb.Api.RateLimit do
   @moduledoc """
   Counts v1 API requests per token against
   `Lagrange.Metering.Bounds.api_requests_per_minute/0`; the request past it is
-  a 429 with `Retry-After` in seconds (`api/FR-008`). Runs after
+  a 429 with `Retry-After` in seconds. Runs after
   `LagrangeWeb.Api.Bearer`.
   """
   @moduledoc tier: :public

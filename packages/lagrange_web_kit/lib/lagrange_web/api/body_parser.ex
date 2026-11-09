@@ -1,7 +1,7 @@
 defmodule LagrangeWeb.Api.BodyParser do
   @moduledoc """
   `Plug.Parsers` for the endpoint, answering a v1 API body that does not
-  parse with a JSON:API 400 naming the parser's complaint (`api/FR-006`).
+  parse with a JSON:API 400 naming the parser's complaint.
   Every other path keeps `Plug.Parsers`' own behaviour.
   """
   @moduledoc tier: :public
