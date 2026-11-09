@@ -227,7 +227,8 @@ defmodule Lagrange.Platform.Release do
   @spec setup_steps(module() | nil, [step()]) :: {:ok, [step()]} | {:error, String.t()}
   def setup_steps(product, kernel \\ kernel_steps()) do
     declared =
-      for extension <- own_last(product), step <- Lagrange.Extension.get(extension, :setup_steps) do
+      for extension <- own_last(product),
+          step <- Lagrange.Extension.get(extension, :setup_steps) do
         {extension, step}
       end
 
@@ -288,9 +289,11 @@ defmodule Lagrange.Platform.Release do
   end
 
   @doc false
-  @spec rename_workers(module(), %{String.t() => module()}) :: {:ok, String.t()} | {:error, term()}
+  @spec rename_workers(module(), %{String.t() => module()}) ::
+          {:ok, String.t()} | {:error, term()}
   def rename_workers(repo, renames) do
-    {former, current} = renames |> Enum.map(fn {from, to} -> {from, inspect(to)} end) |> Enum.unzip()
+    {former, current} =
+      renames |> Enum.map(fn {from, to} -> {from, inspect(to)} end) |> Enum.unzip()
 
     sql = """
     UPDATE oban_jobs AS j SET worker = r.current
@@ -351,7 +354,9 @@ defmodule Lagrange.Platform.Release do
   @doc false
   @spec unknown_operator(String.t()) :: String.t()
   def unknown_operator(name) do
-    lines = Enum.map_join(operator_commands(), "\n", fn {n, _, summary} -> "  #{n} -- #{summary}" end)
+    lines =
+      Enum.map_join(operator_commands(), "\n", fn {n, _, summary} -> "  #{n} -- #{summary}" end)
+
     "no operator command #{inspect(name)}; the commands are:\n#{lines}"
   end
 

@@ -76,20 +76,28 @@ defmodule Lagrange.Hosting.Extension do
   @impl Lagrange.Extension
   def routes do
     quote do
-      forward "/gateway/v1", Lagrange.Hosting.Web.AiGateway
+      forward("/gateway/v1", Lagrange.Hosting.Web.AiGateway)
     end
   end
 
   @impl Lagrange.Extension
   def internal_routes do
     quote do
-      get "/internal/tls/authorize", Lagrange.Hosting.Web.TlsAuthorize, []
-      get "/internal/release", Lagrange.Hosting.Web.Release, []
+      get("/internal/tls/authorize", Lagrange.Hosting.Web.TlsAuthorize, [])
+      get("/internal/release", Lagrange.Hosting.Web.Release, [])
     end
   end
 
   @impl Lagrange.Extension
   def endpoint_plugs, do: [{Lagrange.Hosting.Web.ColdStart, []}]
+
+  @impl Lagrange.Extension
+  def operator_commands do
+    [
+      {"db.provisioner", {Lagrange.Hosting.Provisioner, :run},
+       "creates or reasserts the sandbox provisioning role and template1's vector"}
+    ]
+  end
 
   @impl Lagrange.Extension
   def config_keys do

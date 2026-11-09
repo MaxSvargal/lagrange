@@ -35,6 +35,25 @@ defmodule Lagrange.Platform.Kernel do
   def provides, do: [:metering]
 
   @impl Lagrange.Extension
+  def operator_commands do
+    commands = Lagrange.Operators.Commands
+
+    [
+      {"operators.create", {commands, :create},
+       "creates an operator and prints its enrollment link"},
+      {"operators.enable", {commands, :enable},
+       "re-enables an operator with a new enrollment link"},
+      {"operators.disable", {commands, :disable}, "disables an operator and revokes its tokens"},
+      {"operators.grant_agent_configuration", {commands, :grant_agent_configuration},
+       "lets an operator publish agent profiles, tier bindings and plan caps"},
+      {"operators.revoke_agent_configuration", {commands, :revoke_agent_configuration},
+       "takes the agent-configuration permission away from an operator"},
+      {"telegram.register", {Lagrange.Accounts.Notification.Telegram, :register},
+       "points the Telegram bot's updates at this release's webhook"}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def config_keys do
     [
       {:lagrange_kernel, nil,

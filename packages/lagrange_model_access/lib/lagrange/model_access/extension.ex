@@ -12,7 +12,10 @@ defmodule Lagrange.ModelAccess.Extension do
       {"seed_plan_caps",
        fn ->
          {:ok, report} =
-           Lagrange.Platform.Release.with_repo([:ash, :ecto_sql], &Lagrange.ModelAccess.Seed.run/0)
+           Lagrange.Platform.Release.with_repo(
+             [:ash, :ecto_sql],
+             &Lagrange.ModelAccess.Seed.run/0
+           )
 
          {:ok,
           "created: #{fmt(report.created)}; kept: #{fmt(report.kept)}; " <>

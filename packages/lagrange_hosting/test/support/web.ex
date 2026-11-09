@@ -36,7 +36,8 @@ end
 
 defmodule Lagrange.Hosting.Test.ErrorJSON do
   @moduledoc "The test endpoint's error body."
-  def render(template, _assigns), do: %{error: Phoenix.Controller.status_message_from_template(template)}
+  def render(template, _assigns),
+    do: %{error: Phoenix.Controller.status_message_from_template(template)}
 end
 
 defmodule Lagrange.Hosting.Test.Endpoint do
@@ -46,10 +47,11 @@ defmodule Lagrange.Hosting.Test.Endpoint do
 
   lagrange_endpoint_plugs(product: Lagrange.Hosting.Test.WebProduct)
 
-  plug Plug.Parsers,
+  plug(Plug.Parsers,
     parsers: [:json],
     pass: ["*/*"],
     json_decoder: Jason
+  )
 
-  plug Lagrange.Hosting.Test.Router
+  plug(Lagrange.Hosting.Test.Router)
 end

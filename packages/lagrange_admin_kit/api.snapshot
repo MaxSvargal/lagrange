@@ -128,6 +128,7 @@ module LagrangeAdminWeb.CoreComponents
 module LagrangeAdminWeb.CustomerOrigins
 module LagrangeAdminWeb.ErrorHTML
 module LagrangeAdminWeb.ErrorJSON
+module LagrangeAdminWeb.Extension
 module LagrangeAdminWeb.Filters.OneOf
 module LagrangeAdminWeb.Format
 module LagrangeAdminWeb.ItemAction

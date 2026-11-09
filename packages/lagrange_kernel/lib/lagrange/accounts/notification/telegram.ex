@@ -77,6 +77,31 @@ defmodule Lagrange.Accounts.Notification.Telegram do
     with {:ok, _response} <- call("setWebhook", body), do: :ok
   end
 
+  @doc """
+  Points the bot's updates at `/webhooks/telegram` on the identity host, the
+  `telegram.register` operator command. Idempotent: Telegram keeps one
+  webhook per bot.
+  """
+  @spec register() :: {:ok, String.t()} | {:error, String.t()}
+  def register do
+    {:ok, _apps} = Application.ensure_all_started(:req)
+    url = IdentityUrl.absolute("/webhooks/telegram")
+
+    cond do
+      not available?() ->
+        {:error, "telegram -- no bot token: set TELEGRAM_BOT_TOKEN"}
+
+      webhook_secret() in [nil, ""] ->
+        {:error, "telegram -- no webhook secret: set LAGRANGE_TELEGRAM_WEBHOOK_SECRET"}
+
+      true ->
+        case set_webhook(url) do
+          :ok -> {:ok, "telegram -- webhook: #{url}"}
+          {:error, error} -> {:error, "telegram -- failed: #{inspect(error)}"}
+        end
+    end
+  end
+
   defp keyboard(nil), do: %{}
 
   defp keyboard(%{label: label, path: path}),

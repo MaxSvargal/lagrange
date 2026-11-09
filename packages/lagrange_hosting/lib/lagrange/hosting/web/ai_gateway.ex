@@ -11,8 +11,8 @@ defmodule Lagrange.Hosting.Web.AiGateway do
 
   alias Lagrange.Hosting.AiGateway
 
-  plug :match
-  plug :dispatch
+  plug(:match)
+  plug(:dispatch)
 
   post "/chat" do
     chat(conn, conn.body_params)

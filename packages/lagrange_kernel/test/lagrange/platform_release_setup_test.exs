@@ -1,6 +1,6 @@
 defmodule Lagrange.Platform.ReleaseSetupTest do
   @moduledoc "`Lagrange.Platform.Release.setup_steps/2`: the kernel's steps, then each registered extension's (`platform/FR-224`)."
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
   import LagrangeTestKit.Config, only: [with_config: 2]
