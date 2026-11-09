@@ -26,7 +26,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     end
     """)
 
-    File.write!(Path.join(main, ".gitignore"), "_build/\ndeps/\n")
+    File.write!(Path.join(main, ".gitignore"), "_build/\ndeps\n")
     File.write!(Path.join(main, "lib/a.ex"), a_source(["gone", "kept"]))
     git!(main, ["init", "-q", "-b", "main"])
     git!(main, ["config", "user.name", "t"])
@@ -134,6 +134,43 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
 
     assert {:ok, _verdict} =
              Handback.run(ctx.lane, command: ["test", "-f", "_build/dev/lib/x/include/x.hrl"])
+  end
+
+  test "testing/FR-1175/S1 a link that leaves the lane through a linked deps/ resolves", ctx do
+    shared = Path.join(ctx.dir, "shared/deps")
+    File.mkdir_p!(Path.join(shared, "x/include"))
+    File.write!(Path.join(shared, "x/include/x.hrl"), "-define(X, 1).\n")
+    File.ln_s!(shared, Path.join(ctx.lane, "deps"))
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/x"))
+    File.mkdir_p!(Path.join(ctx.lane, "_build/dev/lib/fixture"))
+
+    # Mix writes the link through the real path of the linked `deps/`.
+    File.ln_s!(
+      "../../../../../shared/deps/x/include",
+      Path.join(ctx.lane, "_build/dev/lib/x/include")
+    )
+
+    # A path dependency's link stays on the merged tree's `priv/`.
+    File.ln_s!("../../../../priv", Path.join(ctx.lane, "_build/dev/lib/fixture/priv"))
+    File.mkdir_p!(Path.join(ctx.lane, "priv"))
+    File.write!(Path.join(ctx.lane, "priv/lane.txt"), "lane\n")
+    record!(ctx.lane, "add lane priv")
+    File.mkdir_p!(Path.join(ctx.main, "priv"))
+    File.write!(Path.join(ctx.main, "priv/base.txt"), "base\n")
+    record!(ctx.main, "add priv")
+
+    checks =
+      "test -f _build/dev/lib/x/include/x.hrl && test -f _build/dev/lib/fixture/priv/base.txt"
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
+  end
+
+  test "testing/FR-1175/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
+    File.mkdir_p!(Path.join(ctx.lane, "deps/x"))
+    File.write!(Path.join(ctx.lane, "deps/x/mix.exs"), "")
+
+    assert {:ok, _verdict} =
+             Handback.run(ctx.lane, command: ["sh", "-c", "test -f deps/x/mix.exs"])
   end
 
   test "the task's entry raises on a refusal and prints a pass", ctx do

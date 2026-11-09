@@ -69,6 +69,25 @@ defmodule Ops.SeedBuildsTest do
     assert File.ls!(build) == ["lib"]
   end
 
+  @tag scenario: "testing/FR-934/S3"
+  test "two steps that seed one package at once both return, and it holds the dependency whole",
+       %{tmp_dir: root} do
+    package(root, "packages/a", [{:jason, "~> 1.0"}])
+    package(root, "packages/b", [{:jason, "~> 1.0"}])
+    beam(root, "packages/a", "jason")
+    ebin = Path.join(root, "packages/a/_build/test/lib/jason/ebin")
+    for n <- 1..400, do: File.write!(Path.join(ebin, "m#{n}.beam"), "")
+
+    seeders =
+      for _ <- 1..4,
+          do: Task.async(fn -> Ops.Lanes.seed_builds(root, ["packages/a", "packages/b"]) end)
+
+    assert Enum.map(seeders, &Task.await(&1, 60_000)) == [:ok, :ok, :ok, :ok]
+    assert seeded(root, "packages/b", "jason") == "packages/a"
+    assert length(File.ls!(Path.join(root, "packages/b/_build/test/lib/jason/ebin"))) == 402
+    assert File.ls!(Path.join(root, "packages/b/_build/test")) == ["lib"]
+  end
+
   test "a package compiles a shared Hex dependency once, never one it configures or a path one",
        %{tmp_dir: root} do
     package(root, "packages/a", [{:jason, "~> 1.0"}, {:lagrange_kernel, path: "../k"}])
