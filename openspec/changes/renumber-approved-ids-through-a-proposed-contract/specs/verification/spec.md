@@ -5,9 +5,11 @@
 When a lane's draft change holds a requirement id that the merged base
 also holds for different text, the trial merge SHALL move the lane's id
 to the next free id of its namespace in every file of that change and in
-the lane's tests and contract draft, in one commit. An id of an approved
-or archived change SHALL NOT be renumbered; the trial merge SHALL fail
-naming it.
+the lane's tests and contract draft, in one commit. An id of an
+archived change SHALL NOT be renumbered; the trial merge SHALL fail
+naming it. A contested id of an approved or in-progress change SHALL be
+renumbered by `verification/FR-1111`: `contract.yaml` stays unchanged and
+one ids-only approve item is queued, instead of failing.
 
 #### Scenario: a draft id taken on the base {#verification/FR-1031/S1}
 - **GIVEN** a lane whose draft change adds `platform/FR-200` while the base has since added `platform/FR-200` in another change, and the next free id is `platform/FR-201`
