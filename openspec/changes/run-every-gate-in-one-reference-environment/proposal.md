@@ -53,16 +53,13 @@ stop being an input.
   Docker for the current user (naming the group when the socket refuses)
   and the ports the gate binds, lists every problem at once as "missing
   X, install with Y", and ends `environment` before any step starts.
-- **The reference machine's verdict is the record for `main`**
-  (`gates/FR-017`). A machine that sets `GATEHOUSE_REFERENCE=1` runs the
-  full run of `gates/FR-010` from a clone of the head in an empty
-  directory, with a test server of its own and no recorded pass, after
-  the doctor, and stamps the note `reference`. A `prepush` pass anywhere
-  else is recorded `advisory`; the push stays allowed.
-- **A nightly run covers everything once a day** (`gates/FR-018`). The
-  same runner starts a reference run at the newest head of `main` once
-  per UTC day, running every step and every package, seed-repeat
-  included, and keeping going.
+- **The daily run of every package is the trunk's keyless full run**
+  (`gates/FR-018`). `block-the-next-landing-on-a-red-full-run` owns that
+  run (`gates/FR-010`) and starts it after each push of `main`; a
+  reference machine adds no nightly run of its own. The verdict for
+  `main` is the loop host's: its `prepush` after each push moves `green`
+  (`deployment/FR-258`, `docs/agents/gates.md`), so no `reference` or
+  `advisory` stamp is needed.
 
 ## Already Covered, Not Repeated
 
@@ -83,12 +80,11 @@ stop being an input.
   before a Docker lane starts. The doctor calls the same probe and adds
   only the group diagnosis and the other checks.
 - `block-the-next-landing-on-a-red-full-run` owns the post-push full run,
-  its note and the block (`gates/FR-010`, `FR-011`). This change fixes
-  where that run starts from and what stamps its note; it adds no second
-  runner.
+  its note and the block (`gates/FR-010`, `FR-011`). This change adds no
+  second runner and no stamp.
 - `speed-up-the-dev-loop`, `spend-fewer-heavy-runs`, `slim-the-docker-tier`
-  and `share-the-machine-between-heavy-runs-and-agents` make runs cheaper
-  and fairer. None says which machine's answer counts.
+  and the heavy-run seats of `testing/FR-935` make runs cheaper and
+  fairer. None says which machine's answer counts.
 - `route-each-task-to-the-platforms-command` (`lane/task-routing`)
   gives `verification/FR-1157`: a diff that adds a source rule is judged
   on the whole tree. `gates/FR-015` relies on it and restates nothing.
@@ -106,14 +102,13 @@ None.
 ### Modified Capabilities
 
 - `testing`: adds `testing/FR-1107`.
-- `gates`: adds `gates/FR-015` to `gates/FR-018`. `gates` is created by
+- `gates`: adds `gates/FR-015`, `FR-016` and `FR-018`. `gates` is created by
   `split-the-testing-capability`; ids were allocated 2026-11-07 above the
   highest id any local branch holds.
 
 ## Non-Goals
 
-- Making a Mac run slower or refusing it. A Mac verdict is advisory and a
-  push from it is allowed.
+- Making a Mac run slower or refusing it. A push from a Mac is allowed.
 - Provisioning the reference machine. `converge-a-loop-host-in-one-command`
   does; this change reads its marker.
 - Adding Docker to the `docker` group. That group is root-equivalent; the
@@ -143,9 +138,7 @@ None.
   `ObjectStore.plan/3`, `Database.open/3`, `Bucket.connection/2`.
 - `packages/gatehouse`: `Gatehouse.Doctor`, `mix gatehouse.doctor`,
   `Gatehouse.SourceRules.AmbientServices`, the lane and repeat
-  environments, the `advisory` stamp in the prepush record.
-- `packages/lagrange_loop` and `ops`: the nightly trigger and the
-  reference stamp in the runner of `gates/FR-010` (`Ops.FullRun`).
+  environments.
 - `packages/lagrange_loop/config/config.exs`,
   `packages/lagrange_resource/config/config.exs`: the host reads leave.
 - `ops/lib/gates.ex` and `.gatehouse.exs`: the `doctor` step and the rule

@@ -15,7 +15,8 @@ Related changes, and what each leaves to this one:
   suites; D4 below drops that and reuses D5a's `sshd` `SetEnv` and
   `environment.d` mechanism for `GATEHOUSE_REFERENCE`. Task 5.1 reconciles.
 - `block-the-next-landing-on-a-red-full-run` (`gates/FR-010`, `FR-011`) owns
-  the post-push run and the block. D4 and D5 add a stamp and a trigger.
+  the post-push run and the block, and is the one owner of the keyless
+  full run; `gates/FR-018` points at it and adds no runner.
 - `check-docker-before-the-docker-tier` owns the Docker probe; the doctor
   calls it.
 - `keep-lanes-from-filling-the-disk` owns the free-disk floor and the
@@ -44,7 +45,7 @@ cost of the fresh template as `MEASURED` rows in
 | Docker answers | `check-docker-before-the-docker-tier` | the group diagnosis |
 | Free disk | `keep-lanes-from-filling-the-disk` floor probe | called, not copied |
 | Heavy-run lock port | `Gatehouse.HeavyRun` (`GATEHOUSE_HEAVY_PORT`) | a free-port check on it |
-| Full run, note, push of the ref | `Ops.FullRun`, `mix lagrange.full_run`, `gates/FR-010` | `reference` and `advisory` stamps, a fresh clone, the nightly trigger |
+| Full run, note, push of the ref | `Ops.FullRun`, `mix lagrange.full_run`, `gates/FR-010` | nothing; `gates/FR-018` names it as the daily run |
 | Exporting a variable to a loop account | D5a of the converge change | `GATEHOUSE_REFERENCE` as one more variable |
 
 Candidates looked at and not taken: a devcontainer or Nix shell for the
@@ -105,23 +106,20 @@ reviewer reads.
 mechanism D5a of the converge change defines (`sshd` `SetEnv` for
 non-interactive commands, `environment.d` for the user manager), and by the
 loop runner from `reference: true` in the host profile, so that a unit started
-with no session still has it. The stamp is one field in the note that
-`gates/FR-010` writes, so a reader that ignores it still reads a valid note.
-The unstamped-note rule keeps every note written before this change valid.
+with no session still has it. It turns on the doctor of `gates/FR-016` and
+the keep-going of `report-every-failure-in-one-run`; it stamps no note.
 Alternative: decide by hostname or by `GATEHOUSE_LOOP`; rejected, a second loop
 host or a test fixture would then be "the reference" without saying so.
 
-### D5. A reference run clones; the nightly run is a trigger, not a scheduler
+### D5. No nightly run and no stamp
 
-`Ops.FullRun` today builds an environment from an allowlist and runs in a
-detached worktree. The reference run keeps the allowlist and replaces the
-worktree with `git clone --no-hardlinks` of the local mirror into an empty
-directory under the run's temp root, removed at the end, so no `_build`, `deps`
-or database is shared with an earlier run. The nightly run is one more
-condition in the loop that already polls for a new head after a push: no
-`reference` note dated today (UTC) and a head newer than the last one. The
-state is the notes, so a restart cannot start two runs, and the run lock of
-`gates/FR-010` keeps a long run from being doubled. No timer file, no cron.
+The keyless full run of `gates/FR-010` runs after each push of `main`, and
+the loop host's `prepush` after each push moves `green` (`deployment/FR-258`).
+Together they cover every package of each head with no recorded pass, so a
+nightly reference run would repeat them, and a `reference` or `advisory`
+stamp would decide nothing `green` does not. `gates/FR-018` names the full
+run as the daily run and forbids a second one. Alternative: keep the stamp
+and the nightly trigger; rejected, two owners of one keyless run.
 
 ### D6. The doctor is a list of checks, each returning zero or more problems
 
@@ -141,14 +139,15 @@ run; the `docker` group line is printed and never run.
   first time (`verification/FR-1157`).
 - Machine: `gates/FR-016` is a gate step on a reference or loop machine; a
   problem is an `environment` end, not a code failure.
-- Record: `gates/FR-017` and `FR-018` are read by `gates/FR-011`'s block, so a
-  Mac note cannot clear a red head.
+- Record: the verdict for `main` is the loop host's `prepush`, which moves
+  `green` (`deployment/FR-258`); the keyless run and its block are
+  `gates/FR-010` and `FR-011`.
 
 ## Risks / Trade-offs
 
 - A fresh template per run costs the migrations' time on every gate run,
   including a Mac. The run shares it across its lanes; task 6.1 measures it.
-- A reference machine that is down means no `reference` note and no clear of a
+- A loop host that is down means no full-run note and no clear of a
   red head; `gates/FR-011` already says an unreadable note does not block, and a
   person can clear (`mix gatehouse.main_red clear`).
 - A broad `*_URL` match flags a legitimate fixture; the reasoned permit is the
