@@ -34,7 +34,12 @@ defmodule LagrangeAdminKit.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  def application, do: [extra_applications: [:logger]]
+  def application do
+    [
+      extra_applications: [:logger],
+      env: [lagrange_extensions: [default: [LagrangeAdminWeb.Extension]]]
+    ]
+  end
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

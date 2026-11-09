@@ -29,7 +29,6 @@ defmodule LagrangeWeb.Auth.IdleSessionTest do
 
   setup do
     with_config(:lagrange_kernel, product: AuthorityProduct)
-    start_supervised!({LagrangeWeb.Auth.Throttle.Counter, clean_period: :timer.minutes(1)})
 
     tenant = Generators.Tenancy.active_tenant()
     {member, password} = Generators.Accounts.confirmed_user()
