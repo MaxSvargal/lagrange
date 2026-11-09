@@ -5,7 +5,8 @@ into `$TMPDIR/gatehouse-handback-N` and re-pointed only links that
 expand into the throwaway tree's `deps/`. `gate-worker.sh`
 (`testing/FR-1033`) clones `_build/` into `$TMPDIR/gatehouse-shadow-K`
 once per checkout and re-pointed nothing. Both set `MIX_DEPS_PATH` to
-the checkout's `deps/`.
+the checkout's `deps/` for the
+checks.
 
 Mix writes a dependency link relative to the link. When `deps` is a
 symlink, the relative path goes through its real path and leaves the
@@ -39,15 +40,41 @@ A shadow persists across commits, and existing shadows hold dangling
 links today. Re-pointing after every checkout repairs them on their
 next commit; the cost is one `lstat` per entry.
 
+### D4. The throwaway tree gets a `deps` link, not an env
+
+`ops` and `gatehouse` hold six readers of `<root>/deps`, among them
+`packages compile alone` and the seeding of package builds. A link
+from the throwaway tree's `deps` to the lane's `deps/` serves every
+one of them. Setting `MIX_DEPS_PATH` for the checks served only the
+root project's `mix`, so the hand-back drops it and clears any value
+the caller set.
+
+### D5. A partial copy's name is unique in the VM
+
+`gettext` runs off the chain, beside `boundary.packages`, and both
+seed the same packages through `Ops.Lanes.seed_builds/2` in one VM.
+The partial copy took its name from the OS pid and the dependency, so
+one seeding removed or renamed the other's half-written copy. A number
+from `System.unique_integer/1` in the name keeps them apart; the
+rename that lands second fails on the existing target and its copy is
+removed, as for any copy that fails. The removal of a stale partial
+before the copy goes, since no earlier run can hold the new name.
+
 ## Enforcement
 
 `testing/FR-1173/S1` in
 `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` and
 `testing/FR-1173/S2` in `background_gate_test.exs` under
-`packages/gatehouse_openspec/test/claude_plugin/`, run by
-`package_tests`.
+`packages/gatehouse_openspec/test/claude_plugin/`,
+`testing/FR-1173/S3` in the hand-back's test file, and
+`testing/FR-934/S3` in `ops/test/seed_builds_test.exs`, run by
+`package_tests` and the `ops` suite.
 
 ## Risks
 
 - A link whose twin also dangles stays dangling; the gate then fails as
   it would in the checkout, which is the verdict the lane should see.
+- A `/deps/` ignore line does not match a link, so the throwaway
+  tree of a lane whose git ignores only that form lists `deps` as
+  untracked. This lane's `info/exclude` holds `/deps`, which does;
+  a gate step that refuses untracked files would fail there.

@@ -35,6 +35,19 @@ error in a lone run, and passed once its links were re-pointed. The
 failure follows the recompile; it needs no race on the shared
 `deps/`.
 
+Two more faults showed once the links resolved. MEASURED 2026-11-09:
+the hand-back of this lane failed `packages compile alone` on
+`lagrange_engine`. The step runs with `MIX_DEPS_PATH` set to `deps/`
+under the tree's root, and the throwaway tree has no `deps/`; the same
+compile with that path missing prints "Unchecked dependencies". Five
+other readers of `<root>/deps` in `ops` and `gatehouse` would miss it
+the same way. The same run failed `gettext` with "could not remove
+files ... `.seeding-76195-postgrex`: file already exists". The
+`gettext` step runs beside `boundary.packages`, both seed one
+package's build in one VM, and `Ops.Lanes` names its partial copy by
+the OS pid alone, so the two seedings remove each other's copy. Four
+tasks seeding one package at once failed this way in 3 of 4 runs.
+
 ## What Changes
 
 - The hand-back and the worker re-point each link under the clone's
@@ -44,6 +57,10 @@ failure follows the recompile; it needs no race on the shared
   dependency's `priv/` into the merged sources, is kept.
 - The worker re-points on every commit it judges, so a shadow kept
   from before this change is repaired on its next run.
+- The hand-back links the throwaway tree's `deps` to the lane's
+  `deps/`, in place of setting `MIX_DEPS_PATH` for the checks.
+- A seeding names its partial copy by the OS pid and a number unique
+  in the VM, so two seedings at once never share it.
 
 ## Non-Goals
 
@@ -62,12 +79,14 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1173`.
+- `testing`: adds `testing/FR-1173`; `testing/FR-934` adds a
+  scenario for two seedings at once.
 
 ## Impact
 
 - `gatehouse`: `Gatehouse.Handback`'s link repair.
 - `gatehouse_openspec`: the plugin's `gate-worker.sh`.
+- `ops`: `Ops.Lanes`' partial copy name.
 
 ## Consumers
 

@@ -165,6 +165,14 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
   end
 
+  test "testing/FR-1173/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
+    File.mkdir_p!(Path.join(ctx.lane, "deps/x"))
+    File.write!(Path.join(ctx.lane, "deps/x/mix.exs"), "")
+
+    assert {:ok, _verdict} =
+             Handback.run(ctx.lane, command: ["sh", "-c", "test -f deps/x/mix.exs"])
+  end
+
   test "the task's entry raises on a refusal and prints a pass", ctx do
     File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["kept"]))
 

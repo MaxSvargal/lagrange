@@ -147,10 +147,11 @@ defmodule Gatehouse.Handback do
     build = Path.join(root, "_build")
     if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
     if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
+    if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
 
     env =
-      [{"MIX_DEPS_PATH", if(File.dir?(deps), do: deps)}] ++
-        for name <- ~w(MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS), do: {name, nil}
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {name, nil}
 
     [command | args] = Keyword.get_lazy(opts, :command, &command/0)
     {out, status} = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)

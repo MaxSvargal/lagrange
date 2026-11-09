@@ -13,3 +13,9 @@ scenarios:
   - id: testing/FR-1173/S2
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec
+  - id: testing/FR-1173/S3
+    test: test/mix/tasks/gatehouse_handback_test.exs
+    app: gatehouse
+  - id: testing/FR-934/S3
+    test: test/seed_builds_test.exs
+    app: ops
