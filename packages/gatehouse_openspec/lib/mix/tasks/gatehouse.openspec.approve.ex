@@ -18,6 +18,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `contract.yaml` (`verification/FR-1103`); without it an in-progress
   change is refused.
 
+  Each approved change is read against the tree before its first turn
+  (`verification/FR-1178`): a line `ready: CHANGE TASK: LEVEL: MESSAGE` names
+  each Mix task its Verify text names that the tree does not define, each
+  wait on an open change, each open dependency and each missing estimate;
+  none of them refuses the approval.
+
   `--check` is the dry run a spec lane runs before it hands a change
   back: it decides as the approval would, for any actor, names each
   change it would approve or leave and why, writes and commits nothing,
@@ -73,9 +79,16 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
     end
   end
 
-  defp report(%{approved: approved, refused: refused, fixes: fixes, commit: commit}, check?) do
+  defp report(
+         %{approved: approved, refused: refused, fixes: fixes, commit: commit, ready: ready},
+         check?
+       ) do
     verb = if check?, do: "would approve", else: "approved"
     for id <- approved, do: Mix.shell().info("#{verb} #{id}")
+
+    for finding <- ready,
+        do: Mix.shell().info("ready: " <> Gatehouse.OpenSpec.Ready.describe(finding))
+
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
 
     case refused do

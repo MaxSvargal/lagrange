@@ -26,19 +26,29 @@ defmodule Gatehouse.OpenSpec.Approve do
   actor, writes nothing and commits nothing, so `approved:` names what
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
   commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
-  change in order (`verification/FR-1102`), or `{:error, reason}` when
+  change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
+  findings of each approved change (`verification/FR-1178`), or `{:error, reason}` when
   the actor may not approve this way; nothing is written then. Its callers
   are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Escalation, Metadata, ProposedContract, Status, Tree, Validity}
+  alias Gatehouse.OpenSpec.{
+    Escalation,
+    Metadata,
+    ProposedContract,
+    Ready,
+    Status,
+    Tree,
+    Validity
+  }
 
   @type by :: :person | :orchestrator | {:rule, String.t()}
   @type result :: %{
           approved: [String.t()],
           refused: [{String.t(), String.t()}],
           fixes: [String.t()],
+          ready: [Ready.finding()],
           commit: String.t() | nil
         }
 
@@ -77,6 +87,7 @@ defmodule Gatehouse.OpenSpec.Approve do
          approved: Enum.map(approved, & &1.id),
          refused: for({name, {_key, why}} <- refused, do: {name, why}),
          fixes: for({_name, {key, _why}} <- refused, do: key),
+         ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
          commit: commit
        }}
     end
