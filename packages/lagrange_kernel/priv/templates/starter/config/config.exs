@@ -1,4 +1,5 @@
 import Config
+import_config Path.join(Mix.Project.deps_paths()[:lagrange_kernel], "priv/config/dotenv.exs")
 
 config :ash, default_string_length_count: :codepoints
 config :ash_oban, pro?: false
