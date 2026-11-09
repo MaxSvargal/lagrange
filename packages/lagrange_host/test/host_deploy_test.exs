@@ -148,7 +148,7 @@ defmodule LagrangeHost.HostDeployTest do
     end
 
     @tag scenario: "deployment/FR-267/S3"
-    test "the product's push tags converge in place of runtime", ctx do
+    test "the push tags a product names converge in place of runtime", ctx do
       tags = [{"LAGRANGE_PUSH_TAGS", "browser,toolchain"}, {"LAGRANGE_HOST", "box"}]
       {out, 0} = push(ctx.tmp_dir, ctx.product, tags)
 
