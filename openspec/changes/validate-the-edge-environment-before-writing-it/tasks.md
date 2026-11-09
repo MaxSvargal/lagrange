@@ -1,6 +1,8 @@
 ## 1. Validation
 
-- [ ] 1.1 Add `validate:` to the `caddy.env` and Caddyfile templates. Verify `deployment/FR-291/S1` in `test/edge_validate_test.exs`. Oracle: without either `validate:` S1 fails.
+- [x] 1.1 Add `validate:` to the `caddy.env` and Caddyfile templates. Verify `deployment/FR-291/S1` in `test/edge_validate_test.exs`. Oracle: without either `validate:` S1 fails.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/caddy.yml -- the `validate:` line was deleted
+  Caught-by: packages/lagrange_host/test/edge_validate_test.exs -- "the edge environment and the Caddyfile are validated as candidates"
 - [ ] 1.2 Converge staging; verify `changed=0` on the second run.
 
 ## 2. Gates
