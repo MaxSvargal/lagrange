@@ -28,4 +28,11 @@ defmodule LagrangeWebKit.CSP do
 
     if port == URI.default_port(scheme), do: "#{ws}://#{host}", else: "#{ws}://#{host}:#{port}"
   end
+
+  @doc """
+  The `script-src` source that lets an inline script with exactly this text
+  run: `'sha256-<base64>'`.
+  """
+  @spec hash(String.t()) :: String.t()
+  def hash(script), do: "'sha256-#{Base.encode64(:crypto.hash(:sha256, script))}'"
 end

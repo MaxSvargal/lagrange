@@ -26,6 +26,48 @@
 - `Chat.chat/1` takes `transcript_reading?`, and the transcript is drawn
   `aria-busy` while its conversation is still being read, so a product's
   copy of the old transcript can stay up until the turns land.
+- Every pipeline `shell_pipelines/1` defines reports a content security
+  policy through `LagrangeWeb.Plugs.ContentSecurityPolicy`, unless the
+  endpoint set one ahead of the router (`web-shell/FR-434`). It goes out
+  as `content-security-policy-report-only`: no page breaks, and the
+  browser's console names each source the policy would refuse.
+  Scripts load from the endpoint's own and static origins and by the
+  hash of the root layout's inline scripts; nothing else inline runs. A
+  product adds what its pages load in
+  `shell_pipelines(csp: {module, function, args})`, whose function
+  answers `[{directive, sources}]` on each request; the sources are
+  added to the default's. `LagrangeWebKit.CSP.hash/1` gives an
+  inline script's source, and the script must render as exactly that text
+  (`phx-no-format`, or one string rendered raw). Axonn's Metrika counter,
+  for example:
+
+  ```elixir
+  def script_sources,
+    do: ["https://mc.yandex.ru", "https://yastatic.net", LagrangeWebKit.CSP.hash(@counter)]
+  ```
+
+  Once its console stays clean, the product names
+  `shell_pipelines(enforce_csp: true)` (or the plug's `enforce: true` in
+  a pipeline of its own), and the policy is sent as
+  `content-security-policy` and refuses what it reported. What each
+  product adds before it enforces, found by running its browser suite
+  against this change:
+
+  - Axonn: `script-src` the counter (above); `img-src` `blob:` (upload
+    previews) and `https://mc.yandex.ru`; `connect-src` the origin of
+    `Lagrange.Storage.Objects`' `browser_endpoint` (or `endpoint`), where
+    uploads go, and `https://mc.yandex.ru`; `frame-src` the frame
+    endpoint's `scheme://*.<base_domain>[:port]`, the gallery's origin,
+    `blob:` and `https://mc.yandex.ru` (and `'self'` where its probe
+    routes are compiled in). The kit's toggles keep their inline
+    `onclick`, so also `'unsafe-hashes'` and the hashes of the two
+    handler texts in `script-src`.
+  - Reelsberry: nothing for the shell's pages. Its own `:site` layout
+    takes the policy only if the product plugs it there, and then needs
+    its theme script's hash.
+  - A form that posts to the product and is redirected to another
+    origin needs that origin in `form-action`. Neither product has one:
+    their off-origin redirects answer a `GET`.
 
 ### Breaking
 

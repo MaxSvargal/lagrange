@@ -67,6 +67,7 @@ defmodule LagrangeWeb.Auth.BoundSessionsTest do
     next =
       build_conn(:get, "/organizations")
       |> Plug.Test.init_test_session(%{"user_token" => token, "tenant_id" => tenant.id})
+      |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
       |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
       |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
 
