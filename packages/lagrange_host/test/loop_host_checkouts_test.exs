@@ -55,18 +55,16 @@ tail -n +2 "$turn"
     "visudo" => ~S|#!/bin/sh
 echo "visudo $*" >> "$STUB_LOG"
 |,
-    "setfacl" => ~S"""
-    #!/bin/sh
-    echo "setfacl $*" >> "$STUB_LOG"
-    g=${2#g:}
-    echo "${g%%:*}" > "$STUB_HOMES/acl$(printf %s "$3" | tr / _)"
-    """,
-    "getfacl" => ~S"""
-    #!/bin/sh
-    f="$STUB_HOMES/acl$(printf %s "$2" | tr / _)"
-    [ -e "$f" ] && echo "group:$(cat "$f"):--x"
-    exit 0
-    """,
+    "setfacl" => ~S'#!/bin/sh
+echo "setfacl $*" >> "$STUB_LOG"
+g=${2#g:}
+echo "${g%%:*}" > "$STUB_HOMES/acl$(printf %s "$3" | tr / _)"
+',
+    "getfacl" => ~S'#!/bin/sh
+f="$STUB_HOMES/acl$(printf %s "$2" | tr / _)"
+[ -e "$f" ] && echo "group:$(cat "$f"):--x"
+exit 0
+',
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
 if [ -e "$STUB_BUS_DOWN.$STUB_USER" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
