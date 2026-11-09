@@ -61,6 +61,10 @@ die() {
 	printf 'deploy: %s\n' "$*" >&2
 	exit 1
 }
+sq() {
+	local q="'"
+	printf "'%s'" "${1//$q/$q\\$q$q}"
+}
 
 host_bin() {
 	local dir
@@ -95,6 +99,7 @@ if [ -n "$PUSH_TARGET" ]; then
 	[ -z "$changed" ] || die "the checkout has changes HEAD does not hold; commit or remove them first:
 $changed"
 	sha="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+	build="$(sq "$BUILD_DIR")"
 	# The framework's origin can be private, so a git pin travels with the push and is
 	# seeded at the locked revision; mix deps.get then finds it and fetches nothing.
 	read -r FRAMEWORK_URL FRAMEWORK_REV <<<"$(sed -n 's/^ *"lagrange": {:git, "\([^"]*\)", "\([0-9a-f]\{40\}\)".*/\1 \2/p' "$REPO_ROOT/mix.lock" 2>/dev/null)" || true
@@ -103,11 +108,11 @@ $changed"
 	if [ -n "$FRAMEWORK_REV" ]; then
 		[ "$(git -C "$FRAMEWORK" rev-parse HEAD 2>/dev/null)" = "$FRAMEWORK_REV" ] ||
 			die "$FRAMEWORK is not at $FRAMEWORK_REV, the lagrange revision mix.lock pins; run mix deps.get"
-		seed="as_build mkdir -p $BUILD_DIR/deps/lagrange
-[ -d $BUILD_DIR/deps/lagrange/.git ] || as_build git -C $BUILD_DIR/deps/lagrange init -q
-as_build git -C $BUILD_DIR/deps/lagrange config remote.origin.url $FRAMEWORK_URL
-as_build git -C $BUILD_DIR/deps/lagrange fetch -q \"\$bundle\" HEAD
-as_build git -C $BUILD_DIR/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV"
+		seed="as_build mkdir -p $build/deps/lagrange
+[ -d $build/deps/lagrange/.git ] || as_build git -C $build/deps/lagrange init -q
+as_build git -C $build/deps/lagrange config remote.origin.url $(sq "$FRAMEWORK_URL")
+as_build git -C $build/deps/lagrange fetch -q \"\$bundle\" HEAD
+as_build git -C $build/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV"
 	fi
 	if [ -n "${LAGRANGE_PUSH_TAGS:-}" ]; then
 		say "converging $LAGRANGE_PUSH_TAGS on ${LAGRANGE_HOST:-every host}"
@@ -119,31 +124,30 @@ bundle=\$(mktemp)
 trap 'rm -f \"\$bundle\"' EXIT
 cat >\"\$bundle\"
 chmod 0644 \"\$bundle\"
-. $LAGRANGE_ACCOUNTS_ENV
+. $(sq "$LAGRANGE_ACCOUNTS_ENV")
 AS=\"\${LAGRANGE_AS:-/usr/local/bin/lagrange-as}\"
 as_build() { sudo -n \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" \"\$@\"; }"
 	steps=""
-	q="'"
-	[ -z "${LAGRANGE_DEPLOY_STEPS:-}" ] || steps="LAGRANGE_DEPLOY_STEPS=$q${LAGRANGE_DEPLOY_STEPS//$q/$q\\$q$q}$q"
+	[ -z "${LAGRANGE_DEPLOY_STEPS:-}" ] || steps="LAGRANGE_DEPLOY_STEPS=$(sq "$LAGRANGE_DEPLOY_STEPS")"
 	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
 
 	# shellcheck disable=SC2029
 	git -C "$REPO_ROOT" bundle create - HEAD | ssh "$PUSH_TARGET" "$prelude
-sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $BUILD_DIR
-[ -d $BUILD_DIR/.git ] || as_build git -C $BUILD_DIR init -q
-as_build git -C $BUILD_DIR fetch -q \"\$bundle\" HEAD
-as_build git -C $BUILD_DIR checkout -q --force --detach $sha
-as_build git -C $BUILD_DIR clean -q -ffd"
+sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $build
+[ -d $build/.git ] || as_build git -C $build init -q
+as_build git -C $build fetch -q \"\$bundle\" HEAD
+as_build git -C $build checkout -q --force --detach $sha
+as_build git -C $build clean -q -ffd"
 
 	[ -z "$seed" ] || say "sending lagrange $FRAMEWORK_REV to $PUSH_TARGET:$BUILD_DIR/deps/lagrange"
 	# shellcheck disable=SC2029
 	if [ -n "$seed" ]; then git -C "$FRAMEWORK" bundle create - HEAD; fi | ssh "$PUSH_TARGET" "$prelude
 $seed
-cd $BUILD_DIR && sudo -n \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
-for dir in $BUILD_DIR/deps/lagrange/packages/lagrange_host/priv/bin $BUILD_DIR/packages/lagrange_host/priv/bin; do
+cd $build && sudo -n \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
+for dir in $build/deps/lagrange/packages/lagrange_host/priv/bin $build/packages/lagrange_host/priv/bin; do
 	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT $steps \"\$dir/deploy.sh\" --host $sha $NO_START
 done
-echo 'deploy: $BUILD_DIR holds no lagrange_host after mix deps.get' >&2
+echo deploy: $build holds no lagrange_host after mix deps.get >&2
 exit 1"
 	exit 0
 fi
