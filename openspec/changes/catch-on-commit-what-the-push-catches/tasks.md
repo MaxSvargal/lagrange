@@ -30,4 +30,6 @@
 - [x] 6.2 Write `verification/FR-1173/S1` and `S2` first in `ops/test/package_test_loads_test.exs`, then let `Ops.DiffScope` run `boundary.packages` on a package's `test/` and make `Ops.Gates.Runs.boundary_packages/2` load the test files of the packages it is given with `mix test --warnings-as-errors --dry-run`; verify S1, S2, `ops/test/boundary_packages_test.exs` and `ops/test/diff_scope_test.exs`; oracle: a step that only compiles `lib/` passes S1's `~S|a\|b|`.
   Fault-injection: ops/lib/gates/runs.ex -- `test_loads/4` returns `[]` for every `dirs`
   Caught-by: ops/test/package_test_loads_test.exs -- "a warning in a test file fails the step naming the package, and no test runs"
-- [ ] 6.3 Write `verification/FR-1174/S1` first in `ops/test/lane_sh_test.exs`, then put a `sh` that is dash first on the `PATH` of `Ops.Lanes`' lane environment where dash exists; verify S1 and that `packages/lagrange_host/test/host_deploy_test.exs` fails under that `PATH` with 8e17ed697 reversed; oracle: an unchanged `PATH` prints the bash version on macOS.
+- [x] 6.3 Write `verification/FR-1174/S1` first in `ops/test/lane_sh_test.exs`, then put a `sh` that is dash first on the `PATH` of `Ops.Lanes`' lane environment where dash exists; verify S1 and that `packages/lagrange_host/test/host_deploy_test.exs` fails under that `PATH` with 8e17ed697 reversed; oracle: an unchanged `PATH` prints the bash version on macOS.
+  Fault-injection: ops/lib/lanes.ex -- `lane_env/0` without `dash_sh/0`
+  Caught-by: ops/test/lane_sh_test.exs -- "a bash-only script under the lane's sh"
