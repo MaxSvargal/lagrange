@@ -17,7 +17,7 @@ Depends on: `make-the-gates-agree` for the generated-file table (`testing/FR-100
 ## What Changes
 
 - **The id allocator reads unlanded lanes.** `mix openspec.id.next` takes ids declared on each local and remote `lane/*` branch that `main` does not hold, as well as the checkout's own (`testing/FR-1023`).
-- **`mix lagrange.lanes` reports drift.** One row per unlanded lane gives its age, its ahead and behind counts against `main`, its conflicting paths and the OpenSpec changes only it holds. A lane older than a day is flagged. Lanes `main` already holds are counted, with the delete command printed and not run (`testing/FR-1026`).
+- **`mix gatehouse.branches` reports drift.** One row per unlanded lane gives its age, its ahead and behind counts against `main`, its conflicting paths and the OpenSpec changes only it holds. A lane older than a day is flagged. Lanes `main` already holds are counted, with the delete command printed and not run (`testing/FR-1026`).
 
 - **`mix lagrange.land` lands lanes one at a time.** Each lane starts from a landing worktree reset to the remote `main`, so a rerun after a crash starts clean. A conflict in a registered generated file is rewritten by its writer, and any other conflict refuses that lane alone. A failing lane does not stop the lanes after it (`testing/FR-1027`).
 - **The landing runs the push gate itself, under the machine's lock.** No preflight list exists. The landing runs `mix prepush` in the landing worktree inside `Gatehouse.HeavyRun.hold/2`, ending at the first failed step or test partition, and pushes only what passed. The hook then finds every step passed on that tree (`testing/FR-1028`).
@@ -37,7 +37,6 @@ None.
 
 - `gatehouse`: `Gatehouse.Branches` (new), reading unlanded lane tips through `git for-each-ref`, `git rev-list` and `git merge-tree`; `mix gatehouse.branches`.
 - `gatehouse_openspec`: `Gatehouse.OpenSpec.IdNext.declared/3` greps each unlanded lane tip too.
-- Root `mix.exs`: the alias `"lagrange.lanes": ["gatehouse.branches"]`, beside `openspec.id.next` (`mix.exs:74`).
 - `.gatehouse.exs`: `branches: [lanes: "lane/*", trunk: "main", stale_after_hours: 24, landing: "../landing"]`.
 - `gatehouse`: `Gatehouse.Land` and `mix gatehouse.land`, aliased `lagrange.land`; a fail-fast mode for `Gatehouse.Gates.run/2` and the `affected` step's partitions.
 - The scratch `land.sh` goes once the command lands. It was never tracked.
