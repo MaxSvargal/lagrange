@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-296/S1
+    test: test/host_plays_test.exs
+    app: lagrange_host
+  - id: deployment/FR-296/S2
+    test: test/host_plays_test.exs
+    app: lagrange_host
+  - id: deployment/FR-296/S3
+    test: test/apparmor_foreign_test.exs
+    app: lagrange_host
+  - id: deployment/FR-297/S1
+    test: test/host_declaration_test.exs
+    app: lagrange_host
+  - id: deployment/FR-297/S2
+    test: test/host_declaration_test.exs
+    app: lagrange_host

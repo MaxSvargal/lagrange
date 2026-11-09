@@ -1,0 +1,14 @@
+## 1. A loop host with tenants
+
+- [ ] 1.1 Write `deployment/FR-297/S1` and `S2` first in `packages/lagrange_host/test/host_declaration_test.exs` over a fixture loop declaration with one tenant row; red while the tenant row is refused as a whole. Then check the loop group against each listed tenant's three account names beside the loop rows check, before any command, by design D4. Verify S1, S2 and the existing `deployment/FR-264` declaration tests. Fault-injection: compare the group with the tenant name only, not `-ci` and `-deploy` / Caught-by: S1 extended with `lagrange_loop_group: demo-deploy`. Fault-injection: run the check after the dry-run prints the command / Caught-by: S1's "no `ansible-playbook` command".
+- [ ] 1.2 Write `deployment/FR-296/S1` and `S2` first in `packages/lagrange_host/test/host_plays_test.exs`; red with the `lagrange_tenants` refusal. Then return `[:host, :loop]` from `LagrangeHost.Inventory.plays/2` for a loop host with tenants and keep refusing `lagrange_host`, by design D1. Verify S1, S2 and every `deployment/FR-247` and `deployment/FR-227` test. Fault-injection: return `[:loop, :host]` / Caught-by: S1's play order. Fault-injection: accept `lagrange_host` on a loop host / Caught-by: S2.
+- [ ] 1.3 Write `deployment/FR-296/S3` first in `packages/lagrange_host/test/apparmor_foreign_test.exs`; red while only `<lagrange_product>-bwrap` is kept. Then keep each listed tenant's `<tenant>-bwrap` in `apparmor_foreign.yml`, passed from the loop play's inclusion in `loop_host/tasks/main.yml`, by design D2. Verify S3 and the existing foreign-profile tests. Fault-injection: keep every file ending in `-bwrap` / Caught-by: S3's `other-bwrap`. Fault-injection: pass the tenants from the host play only / Caught-by: S3.
+
+## 2. The dev server and RESHER
+
+- [ ] 2.1 (attended, `{person: machine}`) In the dev server's host repository, after Q1 is answered and 1.1 to 1.3 land: rename `lagrange_loop_group` to `loopers`, run `mix host.converge --check`, review the mirror group change with the person, converge, and check that `dev1` and `dev2` still push to `/srv/git/resher.git`. {no-behavior: a recorded run on a real host; the logic is graded by 1.1}
+- [ ] 2.2 (attended, `{person: machine}`) After RESHER's 151 makes it a Lagrange product: add the `resher` tenant row and the dev server under the `platform` group, settle Q3, converge with `--check` and then for real, and check that `/etc/resher/secrets` holds generated values and the repository holds none. Then RESHER's own inventory names the dev server and its loop config sets `staging: [host: "dev-server"]`. {no-behavior: a recorded run on a real host; the deploy is graded by `coding-loop/FR-045` and `FR-046`}
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate host-a-second-product-with-its-own-loop-and-deploy --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-10
+status: draft
+level: platform
+depends_on: [converge-a-loop-host-in-one-command, host-owns-the-machine, spread-turns-over-one-loops-accounts]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
