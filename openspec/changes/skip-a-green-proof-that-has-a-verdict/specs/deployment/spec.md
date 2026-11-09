@@ -29,7 +29,7 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **WHEN** `lagrange-green` starts a proof and the start is refused for busy seats
 - **THEN** it waits for the running proof, starts again, moves `green` to the tip and writes no marker; a refusal for any other reason writes the marker and waits for nothing
 
-#### Scenario: a newer main cancels the running green proof {#deployment/FR-262/S6}
+#### Scenario: a main that moves during a running proof {#deployment/FR-262/S6}
 - **GIVEN** `lagrange-green` is waiting on a proof of a main sha
 - **WHEN** the mirror's `main` becomes a strict descendant of that sha
 - **THEN** the proof is cancelled, no marker is written and `lagrange-green` exits 0; a `main` unchanged until the end proves as before, and a `main` moved to a non-descendant does not cancel
