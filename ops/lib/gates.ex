@@ -35,6 +35,7 @@ defmodule Ops.Gates do
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
+    "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
     "package_tests" => :reads,
@@ -470,6 +471,14 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
+      ),
+      step(
+        "loop.rehearsal",
+        "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
+        command: "Ops.LoopRehearsal.run/1",
+        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        paths: ["packages/lagrange_loop/lib/**"],
+        fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
       step("shellcheck", "shell scripts pass shellcheck at warning severity",
         command: "ops/scripts/shellcheck.sh",

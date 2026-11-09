@@ -64,12 +64,19 @@ defmodule Lagrange.Loop.Agent.Stream do
     result = result(events) || %{}
     sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
 
+    output =
+      case result["usage"] do
+        %{"output_tokens" => n} when is_integer(n) -> n
+        _ -> sum.(:output)
+      end
+
     %{
       calls: length(calls),
       input: sum.(:input),
       cache_creation: sum.(:cache_creation),
       cache_read: sum.(:cache_read),
-      output: sum.(:output),
+      output: output,
+      start_context: Enum.find_value(calls, & &1.context),
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
       tool_calls: calls |> Enum.map(&length(&1.tools)) |> Enum.sum(),
