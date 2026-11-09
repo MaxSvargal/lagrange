@@ -130,6 +130,31 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
     end
   end
 
+  describe "the application has a writable temporary directory" do
+    @tag :tmp_dir
+    @tag subject: "Lagrange.Hosting.MaterializedApp/sandbox-tmp-gives-tmpdir-in-home"
+    test "a sandbox with no /tmp exports TMPDIR under HOME and creates it", %{tmp_dir: home} do
+      no_tmp = String.replace(MaterializedApp.tmpdir(), "/tmp", "/nonexistent-tmp")
+
+      {out, 0} =
+        System.cmd("sh", ["-c", ~s(#{no_tmp}\necho "$TMPDIR")],
+          env: [{"HOME", home}, {"TMPDIR", nil}]
+        )
+
+      assert String.trim(out) == Path.join(home, ".tmp")
+      assert File.dir?(Path.join(home, ".tmp"))
+    end
+
+    @tag subject: "Lagrange.Hosting.MaterializedApp/both-scripts-set-tmpdir"
+    test "both start scripts set it before mix runs" do
+      for script <- [MaterializedApp.start_script(), MaterializedApp.slot_script("a", 4001)] do
+        {at, _} = :binary.match(script, MaterializedApp.tmpdir())
+        {mix, _} = :binary.match(script, "deps.get")
+        assert at < mix
+      end
+    end
+  end
+
   @lock """
   %{
     "decimal": {:hex, :decimal, "2.3.0", "3ad6255aa77b4a3c4f818171b12d237500e63525c2fd056699967a3e7ea20f62", [:mix], [], "hexpm", "a4d66355cb29cb47c3cf30e71329e58361cfcb37c34235ef3bf1d7bf3773aeac"},
