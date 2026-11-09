@@ -302,7 +302,7 @@ defmodule LagrangeGen do
     Writes the Ash `resource` from `contents`, or, when the application
     already defines it, adds each of `parts` it lacks, so an item extends the
     application's own resource instead of skipping it. A part is
-    `{:attribute | :calculation | :identity | :action, name, code}`.
+    `{:attribute | :calculation | :identity | :action | :preparation, name, code}`.
     """
     @spec ensure_resource(Igniter.t(), module(), String.t(), [{atom(), atom(), String.t()}]) ::
             Igniter.t()
@@ -329,6 +329,16 @@ defmodule LagrangeGen do
 
     defp add_part(igniter, resource, :action, name, code),
       do: Ash.Resource.Igniter.add_new_action(igniter, resource, name, code)
+
+    defp add_part(igniter, resource, :preparation, _name, code) do
+      if contains?(
+           igniter,
+           module_path(igniter, resource),
+           String.replace_prefix(code, "prepare ", "")
+         ),
+         do: igniter,
+         else: Ash.Resource.Igniter.add_block(igniter, resource, :preparations, code)
+    end
 
     @doc """
     Writes `module` once, where Igniter keeps such a module, so a later run

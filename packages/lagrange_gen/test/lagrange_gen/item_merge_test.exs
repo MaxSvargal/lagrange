@@ -44,7 +44,19 @@ defmodule LagrangeGen.ItemMergeTest do
         do: assert(product =~ action)
 
     assert product =~ ~r/accept\(?\[:slug, :name, :description, :price, :currency/
-    assert product =~ ~r/prepare\(?build\(load: \[:price_cents\]\)/
+    assert product =~ ~r/preparations do\s+prepare\(?build\(load: \[:price_cents\]\)/
+  end
+
+  test "every read of a decimal-priced Product carries its cents, once however often cart runs" do
+    product =
+      [files: %{"lib/test/content/product.ex" => @product}]
+      |> test_project()
+      |> Igniter.compose_task("lagrange_gen.gen.cart", [])
+      |> apply_igniter!()
+      |> Igniter.compose_task("lagrange_gen.gen.cart", [])
+      |> source(Test.Content.Product)
+
+    assert [_once] = Regex.scan(~r/load: \[:price_cents\]/, product)
   end
 
   test "cart writes its own Product when the application has none" do

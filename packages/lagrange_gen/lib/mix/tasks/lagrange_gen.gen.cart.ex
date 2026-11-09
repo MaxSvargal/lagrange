@@ -108,7 +108,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
              calculate :price_cents, :integer, expr(fragment("round(coalesce(?, 0) * 100)::integer", price)) do
                public? true
              end
-             """}
+             """},
+            {:preparation, :price_cents, "prepare build(load: [:price_cents])"}
           ],
           else: [
             {:attribute, :price_cents,
@@ -133,10 +134,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     defp actions(decimal?) do
-      {price, load} =
-        if decimal?,
-          do: {:price, "\n  prepare build(load: [:price_cents])"},
-          else: {:price_cents, ""}
+      price = if decimal?, do: :price, else: :price_cents
 
       [
         add: """
@@ -148,21 +146,21 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         """,
         listed: """
         read :listed do
-          prepare build(sort: [position: :asc, name: :asc])#{load}
+          prepare build(sort: [position: :asc, name: :asc])
         end
         """,
         by_slug: """
         read :by_slug do
           get? true
           argument :slug, :string, allow_nil?: false
-          filter expr(slug == ^arg(:slug))#{load}
+          filter expr(slug == ^arg(:slug))
         end
         """,
         by_ids: """
         read :by_ids do
           argument :ids, {:array, :uuid}, allow_nil?: false
           filter expr(id in ^arg(:ids))
-          prepare build(sort: [position: :asc, name: :asc])#{load}
+          prepare build(sort: [position: :asc, name: :asc])
         end
         """
       ]
