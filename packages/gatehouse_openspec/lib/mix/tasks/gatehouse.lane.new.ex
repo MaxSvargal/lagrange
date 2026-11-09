@@ -8,25 +8,26 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   once-per-lock preparation and installs the githooks, then prints the path
   (`testing/FR-1109`). It refuses an existing branch or directory. With
   `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`).
+  `--branch` names the branch in place of `lane/NAME`.
 
-      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--change CHANGE]
+      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE]
   """
   use Mix.Task
+
+  @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--dir PATH] " <>
+           "[--branch BRANCH] [--change CHANGE]"
 
   @impl Mix.Task
   def run(argv) do
     {opts, args, _} =
-      OptionParser.parse(argv, strict: [base: :string, dir: :string, change: :string])
+      OptionParser.parse(argv,
+        strict: [base: :string, dir: :string, branch: :string, change: :string]
+      )
 
     name =
       case args do
-        [name] ->
-          name
-
-        _ ->
-          Mix.raise(
-            "usage: mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--change CHANGE]"
-          )
+        [name] -> name
+        _ -> Mix.raise(@usage)
       end
 
     case Gatehouse.OpenSpec.LaneNew.create(Gatehouse.Config.root(), name, opts) do
