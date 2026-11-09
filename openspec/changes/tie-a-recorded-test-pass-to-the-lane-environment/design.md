@@ -1,0 +1,61 @@
+## Context
+
+See proposal.md, Why, for what the key holds today and where passes
+live. The passes are shared by every checkout of the repository, so
+one environment's pass reaches all the others.
+
+## Decisions
+
+### D1. The fingerprint is one global entry
+
+`Closure.build/2` already adds `.gatehouse.exs tests:` to `globals`
+and `hashes`. Add `.environment` the same way, so every test's closure
+holds it and `digest/2` is unchanged. No store layout change.
+
+### D2. What the fingerprint holds
+
+A sha256 over these lines:
+
+- the OTP release and ERTS version (`:erlang.system_info(:otp_release)`,
+  `:version`) and `System.version/0`;
+- the OS family and architecture
+  (`:os.type/0`, `:erlang.system_info(:system_architecture)`);
+- the `sh` that PATH resolves to in the test's env: the real path of
+  `System.find_executable("sh")` after symlinks, and its content hash.
+  A symlink to `/bin/dash` and `/bin/dash` give the same line; bash
+  and dash differ.
+
+Not held: other variables, the user, the working directory, tool
+versions beyond Elixir and OTP.
+
+### D3. The env is the child's
+
+Keys are planned by one process and recorded by another with a
+different PATH (`dash_sh/0`). `keys_in/3` and `build/2` take
+`env:`, a PATH-bearing keyword list defaulting to `System.get_env/0`.
+`Affected.selection/3` takes the lane env, and a lane built by
+`ops/lib/lanes.ex` passes the env it will run with. A plan that runs
+tests in several envs keys each lane for its own env.
+
+### D4. Alternatives not taken
+
+- Store passes under an environment directory: the same effect with
+  a layout change, and prune and import (`PassImport`) need updating.
+- Run every lane under dash on a Mac: hides the bug, and a bash-only
+  failure on the server stays possible.
+
+## Risks
+
+Every machine class re-records once. A Mac and the server have
+different fingerprints for good, so a pass proven on the server no
+longer excuses a Mac run, and `PassImport` of a gate pass is
+unchanged because it copies gate records, not test passes.
+
+## Open Questions
+
+1. Is the `sh` content hash worth its cost against only the real
+   path and `--version`? Recommend the content hash: it is one file.
+2. Should `bash` be in the fingerprint too, since tests shell out to
+   it by name? Recommend no until a failure shows it.
+3. Should the planner refuse to key a lane whose env it cannot see?
+   Recommend fall back to the planner's own env and print a line.
