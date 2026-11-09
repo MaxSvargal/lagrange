@@ -33,8 +33,25 @@ defmodule Ops.Canary do
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
   @after_push "mix lagrange.canary --after-push"
 
-  @doc "The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`."
-  def products(root), do: root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
+  @doc """
+  The products `root`'s `ops/canary.exs` names, each `[git: source, ref: ref]` and an optional `blocking: true`.
+  A product the loop host mirrors, a bare `<product>.git` under `mirrors` (`LAGRANGE_CANARY_MIRRORS`),
+  is fetched from the mirror, since the host holds no credentials for the declared address.
+  """
+  def products(root, mirrors \\ System.get_env("LAGRANGE_CANARY_MIRRORS")) do
+    root
+    |> Path.join("ops/canary.exs")
+    |> Code.eval_file()
+    |> elem(0)
+    |> Map.new(fn {product, source} -> {product, mirrored(product, source, mirrors)} end)
+  end
+
+  defp mirrored(_product, source, mirrors) when mirrors in [nil, ""], do: source
+
+  defp mirrored(product, source, mirrors) do
+    mirror = Path.join(mirrors, "#{product}.git")
+    if File.dir?(mirror), do: Keyword.put(source, :git, mirror), else: source
+  end
 
   @doc """
   The products the push gate builds: the blocking ones when `root`'s
