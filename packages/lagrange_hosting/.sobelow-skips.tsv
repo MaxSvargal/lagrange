@@ -1,0 +1,2 @@
+check	file	line_text	reason
+XSS.SendResp	lib/lagrange/hosting/web/cold_start.ex	|> send_resp(status, body)	The body is page/3 over this module's fixed titles and paragraphs and the operator's retry_after_seconds; no request or sandbox text reaches it.

@@ -22,7 +22,7 @@ defmodule LagrangeWeb.Api.GateAnswerController do
          {:ok, decision} <- declared(gate, action, decision, scope),
          {:ok, gate} <- Engine.answer_gate(gate, decision, scope: scope) do
       conn
-      |> put_resp_content_type(Errors.media_type(), nil)
+      |> put_resp_content_type("application/vnd.api+json", nil)
       |> send_resp(200, JSON.encode!(document(gate)))
     else
       {:refuse, status, errors} -> Errors.send_errors(conn, status, errors)
