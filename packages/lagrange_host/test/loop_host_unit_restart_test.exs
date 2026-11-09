@@ -219,10 +219,12 @@ done
     end
 
     test "a quiet converge touches nothing", %{tmp_dir: dir} do
+      reloads = count(dir, ~r/daemon-reload/)
+
       {out, 0} = converge(dir, @owner)
 
       assert restarts(dir) == 0, out
-      assert count(dir, ~r/daemon-reload/) == 1, out
+      assert count(dir, ~r/daemon-reload/) == reloads, out
     end
 
     test "a check run restarts nothing", %{tmp_dir: dir} do
