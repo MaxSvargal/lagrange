@@ -15,7 +15,7 @@ defmodule Ops.DiffScope do
   | `test_put_env`    | is a `*_test.exs` under `packages/*/test`, or an `.ex` under `packages/*/test/support`; a changed check module runs it whole | those files |
   | `ash_codegen`     | is under a migration-owning project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `shellcheck`      | is a `.sh` that still exists, or is the script | those files |
-  | `boundary.packages` | is a package's `lib/` file or `mix.exs`; the exemption file or the coverage check runs it whole | those packages |
+  | `boundary.packages` | is a package's `lib/` or `test/` file or `mix.exs`; the exemption file or the coverage check runs it whole | those packages |
   | `doc_links`       | is a doc `docs: [links:]` (else `Ops.DocLinks`) globs; any changed path that is gone runs it whole | those docs |
 
   Changed paths come from `Gatehouse.Gates.changed/0`: what differs from
@@ -41,7 +41,7 @@ defmodule Ops.DiffScope do
   @package_test ~r{\A(packages/[^/]+)/(?:test/|test\.ceiling\z)}
   @package_tests_tool ~r{\Aops/(?:lib/package_tests\.ex|lib/framework_vocabulary\.ex|baselines/framework_vocabulary\.tsv)\z}
 
-  @boundary_package ~r{\A(packages/[^/]+)/(?:lib/|mix\.exs\z)}
+  @boundary_package ~r{\A(packages/[^/]+)/(?:lib/|test/|mix\.exs\z)}
   @boundary_whole ~r{\A(?:ops/baselines/boundary_exemptions\.tsv|packages/gatehouse/lib/gatehouse/boundary_coverage\.ex)\z}
 
   @codegen_source ~r{\A(packages/(?:lagrange_kernel|lagrange_billing|lagrange_storage|lagrange_model_access|lagrange_engine|lagrange_observability))/(?:lib/|priv/resource_snapshots/|priv/repo/migrations/)}
