@@ -6,7 +6,9 @@ defmodule Lagrange.Loop.Agent.Cli do
   settings layer beside them (`--settings`), one fixed system prompt per
   role, the closing note's schema (`--json-schema`), and
   `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` in its environment. The
-  prompt goes on stdin. Option `:executable` names the CLI (default `claude`).
+  prompt goes on stdin. Option `:executable` names the CLI (default `claude`);
+  a first program not on `PATH` ends the turn as `missing/1`
+  (`coding-loop/FR-250`).
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
@@ -33,7 +35,15 @@ defmodule Lagrange.Loop.Agent.Cli do
   def turn(request, opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
     session = request.resume || uuid()
+    [program | argv] = command(request, executable, session, opts)
 
+    case System.find_executable(program) do
+      nil -> {:error, missing(program)}
+      path -> start(request, session, [path | argv])
+    end
+  end
+
+  defp start(request, session, command) do
     prompt_file =
       Path.join(System.tmp_dir!(), "loop-prompt-#{System.unique_integer([:positive])}")
 
@@ -52,7 +62,7 @@ defmodule Lagrange.Loop.Agent.Cli do
            [
              "-c",
              ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT")
-             | command(request, executable, session, opts)
+             | command
            ]}
         ])
 
@@ -81,6 +91,13 @@ defmodule Lagrange.Loop.Agent.Cli do
   @doc "The harness fault a turn returns when the agent CLI is not signed in."
   @spec not_signed_in() :: String.t()
   def not_signed_in, do: @not_signed_in
+
+  @doc "The harness fault a turn returns when `program` is not an executable on `PATH`."
+  @spec missing(String.t()) :: String.t()
+  def missing(program),
+    do:
+      "agent CLI not found: #{program} is not an executable on PATH; " <>
+        "pass --agent-cli PATH or run from a login shell"
 
   @doc "The argv of one turn, the prompt aside: the same for every session of a role but for the session flag."
   @spec args(Lagrange.Loop.Agent.request(), String.t()) :: [String.t()]
