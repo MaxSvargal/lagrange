@@ -115,6 +115,8 @@ Considered: pointing the template at `_build/test` again. Rejected, because shar
 
 `Gatehouse.Budget` planned one unit under load, and the plain lanes ran one at a time. A task measures one package's lanes at `GATEHOUSE_TEST_LANES=1` and `2` beside a prepush and records the decision here. No requirement moves until the numbers show a saving.
 
+The measurement was dropped on 2026-11-10 (task 5.1): `mix prepush` moved to the loop host, so a lane no longer shares the Mac with a prepush. The budget stays as it is.
+
 ### 6. The canary runs after the push lands
 
 The `canary` step of `mix prepush` keeps only the products `ops/canary.exs` marks `blocking: true`. With none, it prints `canary: no blocking product, the rest run after the push` and passes. A blocking product must stay in the push, since a run after it cannot refuse it.
@@ -170,7 +172,7 @@ The per-run budget of `testing/FR-901` still sizes a run's units and cases. The 
 
 A lane's process gets `GATEHOUSE_MACHINE_SLOT` naming its port, and a runner started under it takes no slot: the runner's own tests start lane runs inside a lane, and with every slot held they would wait on the lane that runs them.
 
-The gain is unmeasured. Task 9.2 measures Axonn's two partitions side by side with and without the cap, and records wall time and peak load here.
+The gain is unmeasured. Task 9.2, which would have measured Axonn's two partitions side by side on one Mac, was dropped on 2026-11-10: heavy runs moved to the loop host.
 
 Considered: one machine-wide budget server. Rejected, because a server outlives its owner, and ports do not.
 
@@ -258,5 +260,5 @@ Of the new groups, the canary lands first, since it saves the most for the least
 
 - Why the `931fcb4a` landing ran no suite step. The landing script is outside this repository, and the answer changes when the cost is paid, not whether it is paid.
 - The 400 s first template build was given, not seen in `land-131554.log`. Task 4.1 measures it on `lane/template-race` before the seed lands.
-- The gain of the hold and of the machine cap. The 87 load and the 20 processes are observed, and the wall time they cost is not. Tasks 8.3 and 9.2 measure it.
+- The gain of the hold and of the machine cap. The 87 load and the 20 processes are observed, and the wall time they cost is not. Tasks 8.3 and 9.2 were dropped on 2026-11-10: the hold is gone and heavy runs moved to the loop host.
 - How many minutes risk-first saves to the first failure. The baseline is one run, and task 10.6 reads the next red landings.
