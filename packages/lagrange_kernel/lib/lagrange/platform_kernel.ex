@@ -53,6 +53,36 @@ defmodule Lagrange.Platform.Kernel do
     ]
   end
 
+  @env Mix.env()
+
+  @impl Lagrange.Extension
+  def boot_checks, do: [mailer: fn -> mailer(@env) end]
+
+  @doc false
+  @spec mailer(atom()) :: :ok | {:warn | :error, String.t()}
+  def mailer(env) do
+    credential = Lagrange.Mailer.UnisenderGo.Credential
+    adapter = Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Mailer, [])[:adapter]
+
+    problem =
+      cond do
+        adapter in [nil, Swoosh.Adapters.Local] ->
+          "no production mail adapter: set `config :lagrange_kernel, Lagrange.Mailer, adapter:`"
+
+        adapter == Lagrange.Mailer.UnisenderGo and credential.key() == :error ->
+          "#{credential.key_variable()} is unset; #{inspect(adapter)} cannot send mail"
+
+        true ->
+          nil
+      end
+
+    cond do
+      problem == nil -> :ok
+      env == :prod -> {:error, problem}
+      true -> {:warn, problem}
+    end
+  end
+
   @impl Lagrange.Extension
   def config_keys do
     [
