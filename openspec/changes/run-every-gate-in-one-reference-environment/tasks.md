@@ -18,14 +18,13 @@
 
 ## 4. The record
 
-- [ ] 4.1 Write `gates/FR-017/S1` to `S4` first in `ops/test/reference_run_test.exs` over a fixture mirror; red while the run uses a worktree and stamps nothing. Then add the stamp to the note of `Ops.FullRun`, the fresh `git clone` of design D5, the `advisory` stamp and prepush record on a machine without the marker, and make the block of `gates/FR-011` skip an `advisory` note and treat an unstamped note as `reference`. Verify S1 to S4 and `gates/FR-010/S1` to `S5`, `gates/FR-011` scenarios. Fault-injection plan: read `advisory` notes in the block; S3 fails. Oracle: comparing stamps by string prefix passes S3 and treats an unstamped note as advisory, which the unstamped-note case in S1 must catch.
-  Blocked: waits for `block-the-next-landing-on-a-red-full-run` to land.
-- [ ] 4.2 Write `gates/FR-018/S1` to `S3` first in `ops/test/nightly_run_test.exs` with a fake clock and note store; red with no trigger. Then add the nightly condition to the loop runner's poll by design D5 (every package, the repeat check, keep-going). Verify S1 to S3. Fault-injection plan: key the condition by wall-clock hour instead of the note's date; S3 fails when the run crosses midnight. Oracle: a timer file passes S1 and S2 and starts a second run after a restart, which S3's restart step must catch.
+- [ ] 4.1 Write `gates/FR-018/S2` in `ops/test/nightly_run_test.exs` over the loop runner's poll with a fake clock and note store: with `GATEHOUSE_REFERENCE=1`, a UTC day change and no new head of `main` start no run, and a new head starts only the run of `gates/FR-010`. Verify S2 and `gates/FR-010/S3`. Fault-injection plan: add a trigger keyed on the date; S2 fails. Oracle: a test that checks only the count of runs passes a nightly run that replaces the post-push one, so the case also asserts the run's head.
+  Blocked: waits for `block-the-next-landing-on-a-red-full-run` task 2.2.
 
 ## 5. The host
 
 - [ ] 5.1 Reconcile with `converge-a-loop-host-in-one-command`: when it lands, open an SCR from `openspec/templates/scr.md` on `deployment/FR-252` and its design D5a to drop the `LAGRANGE_TEST_DATABASE_URL` export and the account `CREATEDB` it gave for the suites, and to add `GATEHOUSE_REFERENCE` to the exported variables and `reference: true` to the host profile. Verify the SCR names both requirement ids. {no-behavior: a change request; the host change grades it}
-- [ ] 5.2 Add `reference: true` to the profile of the server loop host and read it in the loop runner so a unit with no session sets `GATEHOUSE_REFERENCE=1`. Verify a unit started with `env -i` runs the doctor. Fault-injection plan: read the variable from the interactive shell only; the unit's run has no stamp. Oracle: a login-shell check passes and misses the unit, so the check starts the runner as the user manager does.
+- [ ] 5.2 Add `reference: true` to the profile of the server loop host and read it in the loop runner so a unit with no session sets `GATEHOUSE_REFERENCE=1`. Verify a unit started with `env -i` runs the doctor. Fault-injection plan: read the variable from the interactive shell only; the unit's run skips the doctor. Oracle: a login-shell check passes and misses the unit, so the check starts the runner as the user manager does.
   Blocked: waits for 5.1.
 
 ## 6. Gates

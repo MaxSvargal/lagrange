@@ -24,10 +24,10 @@
 
 ## 4. Lanes
 
-- [ ] 4.1 Write `coding-loop/FR-167/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`; red until `lane.start` prints the entry. Then make `lane.start` print one line per class and write `.gatehouse/lane.json`, and `lane.report` read it, by design D5. Verify S1 and S2. Oracle: S2's report names M1 though the settings now say M2; a report that reads the current settings instead of `lane.json` names M2 and fails S2.
+- [ ] 4.1 Write `coding-loop/FR-167/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`; red until `lane.new` prints the entry. Then make `lane.new` print one line per class and write `.gatehouse/lane.json`, and `lane.report` read it, by design D5. Verify S1 and S2. Oracle: S2's report names M1 though the settings now say M2; a report that reads the current settings instead of `lane.json` names M2 and fails S2.
   Fault-injection: the report reads the current settings instead of `lane.json`.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`.
-- [ ] 4.2 Write `coding-loop/FR-167/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`; red on `main`. Then rewrite the model line of `lagrange-orchestrator/references/lanes.md` to take the model from `lane.start` and start one lane per class. Verify S3 and the `prompt_names` step. Oracle: the test fails on the current text, which names the radius only.
+- [ ] 4.2 Write `coding-loop/FR-167/S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`; red on `main`. Then rewrite the model line of `lagrange-orchestrator/references/lanes.md` to take the model from `lane.new` and start one lane per class. Verify S3 and the `prompt_names` step. Oracle: the test fails on the current text, which names the radius only.
   Fault-injection: the reference keeps "the model the settings pin for the change's blast radius".
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/lane_class_test.exs`.
 

@@ -120,19 +120,17 @@ names the `--fixes` flag and the clear command, in the shape of
 - **WHEN** the report is printed
 - **THEN** it holds `cd packages/x && mix test test/y_test.exs` for that file
 
-### Requirement: `gates/FR-013` - the full suite replaces the warn-only Molecule run, and a contradicted pass is red
+### Requirement: `gates/FR-013` - the full suite is the Molecule backstop, and a contradicted pass is red
 
-The full suite of `gates/FR-010` SHALL include every Molecule file that
-`gates/FR-005` runs. A file whose current key holds a recorded pass and
+The full suite of `gates/FR-010` SHALL include every tagged Molecule file
+of every package whose tier declares `{:scenario, fallback}`
+(`testing/FR-1072`). A file whose current key holds a recorded pass and
 which fails in the full suite SHALL make the status `red`, SHALL be named
-with its key's inputs, and its pass SHALL be removed from the store. A
-Molecule file that fails with no recorded pass SHALL make the status `red`
-and be named as a failure. For a head the full suite has a result for,
-the cadence of `gates/FR-005` (the tenth head, the day, and the 48-hour
-warning) and its sentence that the run does not fail a push SHALL NOT
-apply; `gates/FR-005` SHALL still run for a head the full suite has no
-result for. A `green` full suite SHALL be recorded as the evidence that
-the keyed passes of its head held.
+with its key's inputs, and its pass SHALL be removed from the store, so
+the next gate runs the file. A Molecule file that fails with no recorded
+pass SHALL make the status `red` and be named as a failure. A `green`
+full suite SHALL be recorded as the evidence that the keyed passes of its
+head held.
 
 #### Scenario: a contradicted pass is red {#gates/FR-013/S1}
 - **GIVEN** a Molecule file recorded passing under its current key and a fake run in which it fails
@@ -143,11 +141,6 @@ the keyed passes of its head held.
 - **GIVEN** a Molecule file with no recorded pass that fails
 - **WHEN** the full suite runs
 - **THEN** the status is `red` and the file is named as a failure
-
-#### Scenario: a covered head skips the old cadence {#gates/FR-013/S3}
-- **GIVEN** a head with a full-suite note and a Molecule full run last recorded 25 hours ago
-- **WHEN** `mix prepush` checks whether the old full run is due
-- **THEN** it reports nothing, and for a head with no full-suite note it reports as `gates/FR-005` says
 
 #### Scenario: a green run is evidence {#gates/FR-013/S4}
 - **GIVEN** a `green` full suite at a head

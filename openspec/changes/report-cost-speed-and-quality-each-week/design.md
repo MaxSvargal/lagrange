@@ -118,7 +118,7 @@ change's from the commit that set it `approved` to the landing that
 ticked its last task in the window. Rationale: the lane figure is what
 the orchestrator controls (lane size, model, waits); the change figure
 is what the person feels, approval to delivery. The first-commit
-fallback keeps lanes started before `lane.start` existed measurable,
+fallback keeps lanes started before `lane.new` wrote `lane.json` measurable,
 and undercounts them only by the time before that commit, as the
 hand-measured baseline does.
 

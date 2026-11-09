@@ -15,8 +15,7 @@ differs SHALL be removed and taken. When a live lander holds the lock,
 `run` SHALL print its pid and the queue's length and exit 0 at once. The
 lander SHALL land the entries first in, first out, one at a time, by the
 steps of `coding-loop/FR-032` and `lagrange-reviewer/references/landing.md`,
-waiting for the heavy-run lock of `testing/FR-935` in its `landing` class
-for the finish gate, until the queue is empty, and then release the lock. An
+waiting for the heavy-run lock of `testing/FR-935` for the finish gate, until the queue is empty, and then release the lock. An
 entry that lands SHALL leave the queue with its merge sha in the land
 log; an entry whose step fails SHALL leave the queue as returned, with
 the step and its first finding written to the lane's report
@@ -53,52 +52,6 @@ SHALL land through the same queue.
 - **GIVEN** the loop runner with a finished change and a lane entry queued before it
 - **WHEN** the runner lands the change
 - **THEN** the change's branch is enqueued after the lane's entry and lands after it
-
-### Requirement: `coding-loop/FR-156` - the lander keeps the base in step with its remote and pushes only when the person said so
-
-When `land: [remote: NAME]` is set, the lander SHALL run `git fetch NAME
-BASE` before each landing. When the local base is an ancestor of the
-remote's, it SHALL fast-forward the local base by a compare-and-swap of
-its ref. When neither is an ancestor of the other, it SHALL land nothing
-more, set the queue's state to `diverged` with the commits ahead, the
-commits behind and the merge-base, print them, and keep every entry
-until `mix gatehouse.land resume` runs and finds them no longer diverged.
-After a landing, it SHALL push the base to the remote only when the
-person's configuration holds `land: [push: true]`, by `git push NAME
-BASE` without `--force` and without `--no-verify`. A refused push SHALL
-set the state to `push-refused` with git's message, keep the landed merge
-on the local base, and land nothing more until `resume`. With no remote
-set, the lander SHALL neither fetch nor push.
-
-#### Scenario: behind only {#coding-loop/FR-156/S1}
-- **GIVEN** a fixture remote one commit ahead of the local base, and one queued entry
-- **WHEN** the lander runs with `land: [remote: "origin"]`
-- **THEN** the local base first equals the remote's head, then gains the entry's merge, and nothing is pushed
-
-#### Scenario: diverged {#coding-loop/FR-156/S2}
-- **GIVEN** a remote and a local base that each hold one commit the other lacks, and two queued entries
-- **WHEN** the lander runs
-- **THEN** it lands nothing, the status prints `diverged`, 1 ahead, 1 behind and the merge-base sha, and both entries stay queued
-
-#### Scenario: resume after a fix {#coding-loop/FR-156/S3}
-- **GIVEN** the state of S2, after which a person merges the remote into the local base
-- **WHEN** `mix gatehouse.land resume` runs
-- **THEN** the state clears and both entries land
-
-#### Scenario: no push unless asked {#coding-loop/FR-156/S4}
-- **GIVEN** a remote and no `push:` key
-- **WHEN** the lander lands one entry
-- **THEN** the remote's base is unchanged, and a `git` shim records no `push` call
-
-#### Scenario: push when asked, never forced {#coding-loop/FR-156/S5}
-- **GIVEN** `land: [remote: "origin", push: true]` and a `git` shim recording argument lists
-- **WHEN** the lander lands one entry
-- **THEN** the remote's base equals the merge, and the recorded push holds neither `--force` nor `--no-verify`
-
-#### Scenario: a refused push {#coding-loop/FR-156/S6}
-- **GIVEN** `push: true` and a remote whose hook refuses every push, and two queued entries
-- **WHEN** the lander runs
-- **THEN** the first merge stays on the local base, the status prints `push-refused` with the remote's message, and the second entry stays queued
 
 ### Requirement: `coding-loop/FR-157` - a change whose tasks are all done is archived as it lands
 

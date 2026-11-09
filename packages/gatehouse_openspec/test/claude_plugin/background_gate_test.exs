@@ -150,6 +150,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   end
 
   @tag timeout: 120_000
+  @tag scenario: "testing/FR-1033/S1"
   test "testing/FR-1033/S1 a commit returns at once and its verdict lands later", ctx do
     assert {:ok, elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_SLEEP", "30"}])
     assert elapsed < 5_000, "the commit took #{elapsed} ms"
@@ -163,6 +164,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     refute dir == ctx.project
   end
 
+  @tag scenario: "testing/FR-1033/S2"
   test "testing/FR-1033/S2 a commit over a red verdict is refused naming it, the step and the file",
        ctx do
     assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
@@ -183,6 +185,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert {_, 0} = hook(ctx, "precommit.sh", "git commit --amend --no-edit", [])
   end
 
+  @tag scenario: "testing/FR-1033/S3"
   test "testing/FR-1033/S3 a readonly guard runs first, as the agent", ctx do
     head = git!(ctx.project, ["rev-parse", "HEAD"])
 
@@ -194,6 +197,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert gate_runs(ctx) == []
   end
 
+  @tag scenario: "testing/FR-1033/S4"
   test "testing/FR-1033/S4 under the coding loop the commit is made and no gate starts", ctx do
     head = git!(ctx.project, ["rev-parse", "HEAD"])
     assert {:ok, _} = agent_commit(ctx, "lib/b.ex", "b", [{"GATEHOUSE_LOOP", "1"}])

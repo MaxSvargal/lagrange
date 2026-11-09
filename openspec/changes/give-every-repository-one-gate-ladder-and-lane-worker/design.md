@@ -4,11 +4,10 @@
 a product's preset, `testing/FR-1032`); Lagrange and Axonn call it for
 `precommit` and `prepush`. `docs/agents/gates.md` names tiers T0 to T4
 and nightly and weekly rows, but only two of them are commands.
-`gates/FR-003` (`land-every-lane-through-one-queue`, on
-`lane/agent-throughput`) records a landing verdict so `prepush` can skip
-the suite on a landed tree; `gates/FR-004` and `FR-005` (the canary and
-Molecule drafts in the same worktree) add a periodic backstop. They are
-named here in prose and added to `depends_on` at their trial merges.
+The record of `testing/FR-1033` keys a gate's verdict by the tree hash, so
+`prepush` can skip the suite on a tree that already passed. The keyless full
+run of `gates/FR-010` (`block-the-next-landing-on-a-red-full-run`) is the one
+backstop for a key that missed an input; `nightly` reads its note.
 
 The skills install (`coding-loop/FR-128` to `FR-131`) copies skills and
 records what it wrote; the lane protocol skill (`coding-loop/FR-147`)
@@ -40,7 +39,7 @@ which would leave two ways to start the same steps.
 The lander's full run on the merged tree (`coding-loop/FR-032` and the
 landing queue) becomes `gatehouse.run land`, so a person runs the same
 command to reproduce a refusal, and its verdict feeds the `prepush` fast
-path by `gates/FR-003` unchanged.
+path of `testing/FR-1033` unchanged.
 
 ### D3 - Wall time is one ledger row per run
 
@@ -80,8 +79,9 @@ judging prose.
 - `gatehouse.run` and `Ops.Gates`: run the new rungs; steps gain `rungs:`.
 - `Gatehouse.Preset` (`testing/FR-1032`): carries the default assignment.
 - `Gatehouse.Catches`: writes the `total` row; its columns are unchanged.
-- `gates/FR-003` (on `lane/agent-throughput`): the recorded verdict the
-  `land` rung writes and `prepush` reads.
+- `testing/FR-1033`: the recorded verdict the `land` rung writes and
+  `prepush` reads.
+- `gates/FR-010`: the keyless full run `nightly` takes as its suite.
 - The canary step: runs `mix gatehouse.ladder --check` in each product.
 - `Gatehouse.OpenSpec.SkillsInstall` (`coding-loop/FR-128` to `FR-130`):
   renders and records the agent file, and reports drift and hand edits.
