@@ -15,7 +15,7 @@ gates. [`mix prepush`](gates.md#push) runs the full suite.
 --full`, `mix prepush`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test` or `mix
-precommit`, takes no seat and waits on none. A dead holder frees its seat, so
+precommit`, takes no seat and waits on no seat. A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
 COMMAND`, never a process that only sleeps on the port. Inside a run, its
 container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
@@ -23,6 +23,17 @@ Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
 one when neither is set (`testing/FR-1094`). Container tests stay out of a
 plain `mix test` and `mix test.affected` (`testing/FR-936`).
 (check: ops/test/tier_lanes_test.exs)
+
+**Gate commands take a gate slot before they compile** (`testing/FR-1181`).
+`mix precommit`, `mix test.affected`, the lane sets and `mix openspec.check`
+take any slot of the machine's pool; `mix prepush`, `mix test.lanes` and `mix
+gatehouse.handback` take all but the last, so a light run always has one. The
+pool is `GATEHOUSE_GATE_SLOTS`, else the larger of 1 and the smaller of the
+schedulers over 4 and the free GiB over 6. A slot is a loopback port from 46947
+down; a waiter prints each holder's label, pid and directory once and waits.
+A command started inside a holder or a heavy run takes none. A plain `mix test`
+in a package takes none.
+(check: packages/gatehouse/test/gatehouse/gate_slot_test.exs)
 
 ## What reruns
 

@@ -1,0 +1,31 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1181/S1
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S2
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S3
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S4
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S5
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S6
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S7
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1181/S8
+    test: test/gate_slot_aliases_test.exs
+    app: ops

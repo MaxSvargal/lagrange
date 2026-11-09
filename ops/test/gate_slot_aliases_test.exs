@@ -1,0 +1,44 @@
+defmodule Ops.GateSlotAliasesTest do
+  @moduledoc "The root `mix.exs` wraps its gate commands in a gate slot (`testing/FR-1181`)."
+  use ExUnit.Case, async: true
+
+  @mix_exs Path.expand("../../mix.exs", __DIR__)
+  @light ~w(precommit test.affected test.contracts test.tiers test.live openspec.check)
+  @heavy ~w(prepush test.lanes gatehouse.handback)
+
+  defp aliases do
+    {:ok, ast} = @mix_exs |> File.read!() |> Code.string_to_quoted()
+
+    {_, rows} =
+      Macro.prewalk(ast, nil, fn
+        {:defp, _, [{:aliases, _, _}, [do: body]]} = node, nil -> {node, body}
+        node, rows -> {node, rows}
+      end)
+
+    {rows, _} = Code.eval_quoted(Macro.prewalk(rows, &plain/1))
+    Map.new(rows, fn {name, row} -> {to_string(name), row} end)
+  end
+
+  defp plain({:++, _, [rows, _]}), do: rows
+  defp plain({:&, _, _}), do: :function
+  defp plain({{:., _, [{:__aliases__, _, [:GateSlot]}, :alias]}, _, args}), do: {:slot, args}
+  defp plain(node), do: node
+
+  describe "testing/FR-1181/S8" do
+    @tag subject: "testing/FR-1181/S8"
+    test "testing/FR-1181/S8 the gate commands take a slot, the heavy ones as heavy" do
+      rows = aliases()
+
+      for name <- @light do
+        assert {:slot, [_command]} = rows[name], "#{name} takes no light gate slot"
+      end
+
+      for name <- @heavy do
+        assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
+      end
+
+      assert {:slot, ["gatehouse.run precommit"]} = rows["precommit"]
+      assert {:slot, ["gatehouse.lanes --set contracts"]} = rows["test.contracts"]
+    end
+  end
+end
