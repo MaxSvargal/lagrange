@@ -14,4 +14,4 @@
     force: true
   when:
     - not lagrange_host_tenant | bool
-    - "'axonn' not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
+    - "('/usr/local/bin/axonn-status' | basename).split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
