@@ -12,4 +12,6 @@
     dest: /usr/local/bin/axonn-status
     state: link
     force: true
-  when: not lagrange_host_tenant | bool
+  when:
+    - not lagrange_host_tenant | bool
+    - "'axonn' not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"
