@@ -143,6 +143,8 @@ defmodule Lagrange.Engine.Roles.Base do
       and settles on `{:missing, key}`: a reply read and refused is not asked
       about again. For a schema role (`agents/FR-281`) it runs only when the
       result carried no structured output.
+    * `launch:` -- options for every attempt's model call, as `completion/5`'s
+      (default: none).
 
   Both callbacks are handed the role's own prompt rather than the previous
   re-ask, so a later attempt does not read a note twice.
@@ -163,7 +165,7 @@ defmodule Lagrange.Engine.Roles.Base do
     Reask.bounded(
       prompt,
       bound,
-      &completion(context, phase, &1, contract),
+      &completion(context, phase, &1, contract, Keyword.get(opts, :launch, [])),
       &again(context, phase, prompt, &1, check, reask)
     )
   end
@@ -239,11 +241,13 @@ defmodule Lagrange.Engine.Roles.Base do
   is a plan that was read and refused, and a plan that came back short belongs
   to the role's `self_check/3`: asking until the model says something
   acceptable is how a check becomes a formality.
+
+  `launch` options reach the model call, as `completion/5`'s do.
   """
-  @spec planned(Context.t(), String.t(), OutputContract.t(), pos_integer()) ::
+  @spec planned(Context.t(), String.t(), OutputContract.t(), pos_integer(), keyword()) ::
           {:ok, map()} | {:refused, term()} | {:error, term()}
-  def planned(%Context{} = context, prompt, %OutputContract{} = contract, bound) do
-    case ask(context, :plan, prompt, contract, bound: bound) do
+  def planned(%Context{} = context, prompt, %OutputContract{} = contract, bound, launch \\ []) do
+    case ask(context, :plan, prompt, contract, bound: bound, launch: launch) do
       {:unreadable, reason, _text} -> {:error, reason}
       settled -> settled
     end

@@ -58,6 +58,9 @@ end
   `{:error, cause, detail}` with a declared cause atom, never free text.
 - `use Lagrange.Engine.Roles.Base, role: name` supplies the order the three
   run in.
+- `Lagrange.Engine.Roles.Base.planned/5` asks for the plan with launch
+  options for the model call, such as `tools:` and `disallowed_tools:` that
+  keep a plan call to reading.
 
 ## Invariants (`Lagrange.Engine.Invariant`)
 
