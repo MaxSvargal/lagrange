@@ -304,6 +304,36 @@ defmodule LagrangeHost.HostEdgeTest do
     end
   end
 
+  describe "deployment/FR-230/S4" do
+    @describetag scenario: "deployment/FR-230/S4"
+
+    @tag subject: "deployment/FR-230/S4"
+    test "an owner's machine renders the upstreams its own Caddyfile reads", %{tmp_dir: root} do
+      vars = %{
+        "lagrange_default_slot_table" => %{
+          "a" => %{"port_base" => 4000},
+          "b" => %{"port_base" => 4100}
+        },
+        "lagrange_slot_ready_ask" => "/ready",
+        "lagrange_env_existing" => %{},
+        "lagrange_phx_host_default" => "owner.example"
+      }
+
+      assert render(root, "caddy.env.j2", vars) == """
+             # Managed by Ansible (role platform). Not in the repository.
+             LAGRANGE_ASK_ENDPOINT=http://127.0.0.1:4009/internal/tls/authorize
+             LAGRANGE_ASK_UPSTREAM="127.0.0.1:4001 127.0.0.1:4101"
+             LAGRANGE_TLS_ISSUER=acme
+             LAGRANGE_BASE_DOMAIN=owner.example
+             LAGRANGE_PLATFORM_UPSTREAM="127.0.0.1:4000 127.0.0.1:4100"
+             LAGRANGE_FRAME_UPSTREAM="127.0.0.1:4002 127.0.0.1:4102"
+             LAGRANGE_GALLERY_UPSTREAM="127.0.0.1:4004 127.0.0.1:4104"
+             LAGRANGE_ADMIN_UPSTREAM="127.0.0.1:4005 127.0.0.1:4105"
+             LAGRANGE_OBJECTS_UPSTREAM=127.0.0.1:9000
+             """
+    end
+  end
+
   describe "deployment/FR-236/S5" do
     @describetag scenario: "deployment/FR-236/S5"
 
