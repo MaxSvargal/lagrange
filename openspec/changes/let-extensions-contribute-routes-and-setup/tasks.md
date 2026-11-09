@@ -1,6 +1,6 @@
 ## 1. Callbacks
 
-- [ ] 1.1 Add the optional `internal_routes/0`, `endpoint_plugs/0`, `setup_steps/0`, `operator_commands/0`, `rehearsal_rewrites/0` and `renamed_workers/0` to `Lagrange.Extension`, with empty defaults in `@empty`. Verify by compiling every package unchanged. Oracle: a missing default makes `mix compile --warnings-as-errors` fail in billing.
+- [x] 1.1 Add the optional `internal_routes/0`, `endpoint_plugs/0`, `setup_steps/0`, `operator_commands/0`, `rehearsal_rewrites/0` and `renamed_workers/0` to `Lagrange.Extension`, with empty defaults in `@empty`. Verify by compiling every package unchanged. Oracle: a missing default makes `mix compile --warnings-as-errors` fail in billing. Done: resource and billing compile clean.
 
 ## 2. Web
 
