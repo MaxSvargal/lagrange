@@ -5,13 +5,3 @@
     owner: root
     group: root
     mode: "0755"
-
-- name: The helper's old name, for one pin
-  ansible.builtin.file:
-    src: "{{ lagrange_toolchain_as }}"
-    dest: /usr/local/bin/axonn-as
-    state: link
-    force: true
-  when:
-    - not lagrange_host_tenant | bool
-    - "('/usr/local/bin/axonn-as' | basename).split('-')[0] not in ([lagrange_product] + (lagrange_host_products | default([]) | map(attribute='name') | list) + (lagrange_host_guests | default([]) | map(attribute='name') | list))"

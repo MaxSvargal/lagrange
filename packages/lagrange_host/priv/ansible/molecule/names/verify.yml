@@ -14,31 +14,6 @@
           - lagrange_verify_enabled.stdout_lines | map('split') | map('first') | sort == ['lagrange-drift.timer', 'shop-drift.timer']
         fail_msg: "enabled: {{ lagrange_verify_enabled.stdout_lines }}"
 
-    - name: The old unit files
-      ansible.builtin.stat:
-        path: "/etc/systemd/system/{{ item }}"
-      loop: [axonn-drift.service, axonn-drift.timer]
-      register: lagrange_verify_old_units
-
-    - name: The old unit files are gone
-      ansible.builtin.assert:
-        that: lagrange_verify_old_units.results | selectattr('stat.exists') | list | length == 0
-
-    - name: The old script names
-      ansible.builtin.stat:
-        path: "/usr/local/bin/axonn-{{ item }}"
-      loop: [as, status]
-      register: lagrange_verify_links
-
-    - name: Each old script name links to its new one
-      ansible.builtin.assert:
-        that:
-          - item.stat.islnk
-          - item.stat.lnk_source == '/usr/local/bin/lagrange-' ~ item.item
-      loop: "{{ lagrange_verify_links.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-
     - name: The guest's helper and reader
       ansible.builtin.stat:
         path: "/usr/local/bin/shop-{{ item }}"

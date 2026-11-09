@@ -4,7 +4,7 @@ Four package files name the old product units and links (`/usr/local/bin/axonn-a
 
 ## What Changes
 
-- **The cleanup moves to the product.** Axonn gets a product role that removes its pre-rename links and units once and writes a marker under its state directory; with the marker present it does nothing. A product may name itself.
+- **No product needs a cleanup.** On an Axonn host the `axonn-*` names are the tenant play's live per-product units, so nothing there is left to retire, and staging was already converged past the rename.
 - **The package forgets the old names.** The old-name tasks in `toolchain/tasks/as.yml`, `platform/tasks/status_reader.yml` and `drift/tasks/host.yml`, the `names` scenario's old-unit steps and `legacy_names_test.exs` are deleted, and their five `old_names` window rows fall.
 
 ## Capabilities
@@ -15,12 +15,12 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: package roles name no product's old units.
+- `deployment`: package roles name no product's old units; FR-093/S3 checks an owner beside a guest instead of a rename from old names.
 
 ## Impact
 
-- `lagrange_host`: three task files lose their old-name tasks; `molecule/names` loses its old-unit prepare and verify steps; `test/legacy_names_test.exs` is deleted; `ops/baselines/old_names.tsv` loses five rows.
-- Axonn: a `retire_old_names` role in `ops/ansible/roles`, declared in its `roles.exs`.
+- `lagrange_host`: three task files lose their old-name tasks; `molecule/names` loses its prepare step and its old-unit checks; `test/legacy_names_test.exs` is deleted; `ops/baselines/old_names.tsv` loses five rows.
+- Axonn: none.
 
 ## Non-Goals
 
@@ -29,4 +29,4 @@ None.
 
 ## Consumers
 
-- Axonn staging is already clean; the role writes its marker on the next converge. A host not yet converged since the rename gets the cleanup from the product.
+- Axonn staging is already clean. The loop host 130.17.17.61 was not checked (no ssh access); a stray `axonn-drift.timer` there would stay until removed by hand.
