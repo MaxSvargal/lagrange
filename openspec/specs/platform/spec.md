@@ -1939,9 +1939,15 @@ An app rendered from `LagrangeGen.Base`, on either render, SHALL compile
 `assets/css/app.css` with the Tailwind CLI to `priv/static/assets/app.css`,
 the path its root layout links. In development a watcher SHALL recompile
 it when a source changes, and live reload SHALL pick up the result. The
-app's `assets.deploy` alias SHALL compile it minified, so a publish, which
-runs that alias, serves a compiled stylesheet. The app SHALL NOT need the
-Tailwind browser build to style a page.
+app's `assets.deploy` alias SHALL compile it minified and, for a live app,
+SHALL bundle its script minified, so a publish, which runs that alias,
+serves a compiled stylesheet. The app SHALL NOT need the Tailwind browser
+build to style a page. A publish SHALL run `assets.deploy` as its own step
+after the candidate compiles, and a failed asset build SHALL fail the
+publish while the serving version keeps serving. A publish's smoke SHALL
+fetch every same-origin stylesheet and script that its first route's page
+links, and SHALL fail, naming the path, when one answers other than 200 or
+has an empty body.
 
 #### Scenario: the compiled stylesheet is the linked one {#platform/FR-106/S1}
 - **WHEN** the base is rendered for `plain` and for `live`
@@ -1957,6 +1963,15 @@ Tailwind browser build to style a page.
 - **WHEN** the base's `config/dev.exs` is read
 - **THEN** the endpoint's watchers run the `tailwind` profile with `--watch`
 - **AND** live reload watches `priv/static/assets/` stylesheets
+
+#### Scenario: smoke asks for the assets the page links {#platform/FR-106/S4}
+- **GIVEN** a candidate whose `/` links `/assets/app.css` and `/assets/js/app.js`
+- **WHEN** `/assets/app.css` answers 404 or has an empty body
+- **THEN** smoke fails with the path named, and the candidate does not take traffic
+
+#### Scenario: a failed asset build fails the publish {#platform/FR-106/S5}
+- **WHEN** the candidate's `mix assets.deploy` exits non-zero
+- **THEN** the publish fails at the asset step with the CLI's output, and the serving version keeps serving
 
 ### Requirement: `platform/FR-104` — a migration's rollback runs on a real database
 
@@ -2232,3 +2247,99 @@ lines in JavaScript and TypeScript. Lagrange's precommit SHALL run it.
 #### Scenario: a rule for the application passes {#platform/FR-217/S3}
 - **WHEN** every comment under the root states a rule for the generated application
 - **THEN** the task passes
+
+### Requirement: `platform/FR-234` - the probe's row for another owner carries nothing of the probe's own
+
+When the probe makes a row of another visitor, account or organization
+to aim an update or delete at, that row SHALL carry none of the probe's
+own ownership values: not its `visitor_id`, `user_id`,
+`organization_id`, nor a `sample_of` naming one of its rows. An
+operation that refuses another owner's row SHALL produce no finding for
+that check.
+
+#### Scenario: a visitor row that follows the account {#platform/FR-234/S1}
+- **GIVEN** an application with accounts and a visitor-scoped resource whose rows follow the account, with one row of the probe's signed-in visitor
+- **WHEN** the probe makes another visitor's row of it
+- **THEN** the row's `visitor_id` and `user_id` differ from the probe's, and its `sample_of` is empty
+
+#### Scenario: a correct update is not a finding {#platform/FR-234/S2}
+- **GIVEN** the resource of S1 and an update operation whose policy admits only the row's own visitor or account
+- **WHEN** the probe reports that operation
+- **THEN** no finding names another visitor or another account
+
+#### Scenario: a real leak is still found {#platform/FR-234/S3}
+- **GIVEN** the resource of S1 and an update operation with no ownership check
+- **WHEN** the probe reports that operation
+- **THEN** one finding names another visitor's row as changed
+
+### Requirement: `platform/FR-235` - a signed-in probe has a visitor row of its own to change
+
+When the probe signs in to an application with accounts and a
+visitor-scoped resource has no row of the probe's visitor, the probe
+SHALL make one before it looks for that resource's update or delete
+form.
+
+#### Scenario: an empty visitor resource with accounts {#platform/FR-235/S1}
+- **GIVEN** an application with accounts and a visitor-scoped resource with no rows
+- **WHEN** the probe reports its update operation
+- **THEN** the report shows the update submitted on the probe's own row, and no finding says the form was not found
+
+### Requirement: `platform/FR-236` - a relation is aimed only at a row its owner may not read
+
+When the probe fills a form's relation control with another owner's row
+and expects a refusal, it SHALL use only a row the probe's signed-in
+owner may not read. A related row the owner may read SHALL NOT be
+reported as a cross-owner write. When every other owner's row is
+readable, the probe SHALL report the relation as not probed, with that
+reason.
+
+#### Scenario: an order on another seller's public item {#platform/FR-236/S1}
+- **GIVEN** an order form with an item control, and items anyone may read, one of them another account's
+- **WHEN** the probe reports the order operation
+- **THEN** no finding names the other account's item, and the report says the item relation was not probed because every other owner's row is readable
+
+#### Scenario: a private item is still tried {#platform/FR-236/S2}
+- **GIVEN** the order form of S1, and items only their own account may read
+- **WHEN** the probe reports the order operation
+- **THEN** the probe submits the order with another account's item and expects a refusal
+
+### Requirement: `platform/FR-237` - the account claim and the role matrix follow the plan
+
+When the generator wires accounts into an application, the claim SHALL
+name exactly the plan's entities that follow their visitor into an
+account, and the role matrix SHALL hold exactly the plan's roles and
+organization-scoped operations, whenever the file is still what the
+generator wrote. A file a person edited SHALL be kept as they left it,
+and the generator SHALL name it and what the plan now wants.
+
+#### Scenario: an entity rescoped to its organization leaves the claim {#platform/FR-237/S1}
+- **GIVEN** an application whose unedited claim names `Task`, and a plan that now scopes `Task` to the organization
+- **WHEN** the accounts wiring is applied
+- **THEN** the claim names no `Task`
+
+#### Scenario: a new role reaches the matrix {#platform/FR-237/S2}
+- **GIVEN** an application with organizations and an unedited role matrix, and a plan that adds the role `viewer`
+- **WHEN** the accounts wiring is applied
+- **THEN** the matrix holds `viewer` with the plan's operations
+
+#### Scenario: an edited claim is kept {#platform/FR-237/S3}
+- **GIVEN** an application whose claim a person edited, and a plan that changes which entities follow the account
+- **WHEN** the accounts wiring is applied
+- **THEN** the claim is byte for byte as the person left it, and a notice names its path and the plan's entities
+
+### Requirement: `platform/FR-238` - applying a plan rewires accounts
+
+When `mix lagrange_gen.gen.plan` applies a plan with accounts, it SHALL
+apply the account wiring again from that plan, and its report SHALL list
+every file the wiring changed. A plan that changes no scope or role
+SHALL change no account file.
+
+#### Scenario: an entity moved to its organization is neither seeded nor claimed {#platform/FR-238/S1}
+- **GIVEN** a generated application with accounts whose `Task` follows the account
+- **WHEN** `mix lagrange_gen.gen.plan` applies a plan that scopes `Task` to the organization
+- **THEN** the claim names no `Task`, the design seeds create no task, and both files are in the task's list of changed files
+
+#### Scenario: an unchanged plan changes no account file {#platform/FR-238/S2}
+- **GIVEN** the application of S1
+- **WHEN** `mix lagrange_gen.gen.plan` applies its own plan again
+- **THEN** no file under `lib/<app>/accounts/` changes

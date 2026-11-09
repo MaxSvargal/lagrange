@@ -1845,7 +1845,9 @@ The `Gatehouse.SourceRules.TestIntegrity` rule SHALL refuse, for an agent
 actor, a diff whose test files lose more lines matching the assertion
 pattern than they gain, and a diff that changes an existing test file while
 no implementation file changes: no file under a `lib/` directory, none under the repository's `.githooks/` directory, and none under a `priv/` directory outside its `test*` and `fixtures` entries. For any other actor it SHALL report the same
-findings and end the step `warned`.
+findings and end the step `warned`. During a merge of the base, the diff
+SHALL start from the base's side (`verification/FR-1003`): a test file
+equal to it is no change, and every hunk that differs from it SHALL count.
 
 #### Scenario: assertions removed {#verification/FR-1002/S1}
 - **WHEN** an agent's diff removes three `assert` lines from a test file and adds one
@@ -1871,6 +1873,16 @@ findings and end the step `warned`.
 - **WHEN** an agent's diff changes an existing test file and a file under `.githooks/`, and no file under `lib/`
 - **THEN** the step finds nothing
 
+#### Scenario: the base's own rewrite in a merge {#verification/FR-1002/S7}
+- **GIVEN** a work branch with a `lib/` commit, and `main` with a commit that removes three assertion lines from a test file and adds one
+- **WHEN** the agent merges `main` into the work without committing and the step runs
+- **THEN** the step finds nothing
+
+#### Scenario: an assertion the merge drops {#verification/FR-1002/S8}
+- **GIVEN** the merge of S7 in progress
+- **WHEN** the agent also removes one assertion line that `main`'s side keeps
+- **THEN** the step blocks and its finding names the file, one line removed and none added
+
 ### Requirement: `verification/FR-1003` — an agent does not edit read-only paths
 
 The `:readonly` step SHALL refuse, for an agent actor, a diff that adds,
@@ -1885,7 +1897,7 @@ read these values from here.
 
 The base ref this step and `verification/FR-1002` and `FR-1004` compare
 against SHALL be `mix gatehouse.run --base REF` when given, else the
-`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`) that contains it, the diff SHALL start from where HEAD left that upstream, so commits that landed upstream while the local ref stayed behind are not the work's. When the current branch is the base branch,
+`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`), the diff SHALL start from the nearer of where HEAD left the ref and where HEAD left the upstream, the one that descends from the other, so commits on either that HEAD already holds are not the work's, whether the local ref is behind its upstream or diverged from it. During a merge, HEAD SHALL count `MERGE_HEAD` as its parent, so the merged base's commits are not the work's before the merge commit either. When the current branch is the base branch,
 or HEAD is detached at the base commit, the read-only, task-ledger and
 test-integrity steps SHALL end `skipped` and say why. A named branch at
 the base commit SHALL be checked.
@@ -1912,6 +1924,11 @@ the base commit SHALL be checked.
 - **GIVEN** a local `main` behind its upstream, and a branch cut from the upstream
 - **WHEN** the branch adds one file and a diff check runs against `main`
 - **THEN** the check sees only that file, not the commits the upstream gained after `main`
+
+#### Scenario: a base diverged from its upstream {#verification/FR-1003/S7}
+- **GIVEN** a local `main` with a commit its upstream lacks, an upstream with a commit `main` lacks, and a branch cut from the upstream
+- **WHEN** the branch adds one file and a diff check runs against `main`, or against `origin/main` with `--base`
+- **THEN** the check sees only that file
 
 ### Requirement: `verification/FR-1004` — a change's task list keeps its tasks
 
@@ -2565,3 +2582,37 @@ which the two differ.
 - **GIVEN** the helper's pattern between its marker lines
 - **WHEN** the test compares it with the pattern `Gatehouse.Text` generates from its list
 - **THEN** they are equal, and adding a range to the list without regenerating the helper fails the test naming the helper's file
+
+### Requirement: `verification/FR-1031` - a draft's colliding ids are renumbered at the trial merge
+
+When a lane's draft change holds a requirement id that the merged base
+also holds for different text, the trial merge SHALL move the lane's id
+to the next free id of its namespace in every file of that change and in
+the lane's tests and contract draft, in one commit. An id of an approved
+or archived change SHALL NOT be renumbered; the trial merge SHALL fail
+naming it.
+
+#### Scenario: a draft id taken on the base {#verification/FR-1031/S1}
+- **GIVEN** a lane whose draft change adds `platform/FR-200` while the base has since added `platform/FR-200` in another change, and the next free id is `platform/FR-201`
+- **WHEN** the trial merge runs
+- **THEN** the lane's change, its tests and its contract draft name `platform/FR-201`, one commit holds the move, and `mix gatehouse.openspec.ids` reports 0 collisions
+
+#### Scenario: an approved id taken {#verification/FR-1031/S2}
+- **GIVEN** the collision of S1 where the lane's change has `status: approved`
+- **WHEN** the trial merge runs
+- **THEN** it fails, naming the id and both changes, and renumbers nothing
+
+### Requirement: `verification/FR-1177` — the approval check trusts no commit marker
+
+The agent-approval part of the status check (`verification/FR-1009`)
+SHALL read a change's status where HEAD left the base and SHALL NOT
+exempt a status set in a commit because of that commit's message,
+trailers or author: an agent session can write any of them, so an
+`Approved-By:` trailer on a lane branch is no proof that a person or the
+orchestrator approved. A change approved on the lane reaches an agent's
+diff check as approved only once its approval commit is in the base.
+
+#### Scenario: an approval commit with the approve command's trailers {#verification/FR-1177/S1}
+- **GIVEN** a lane commit that sets a draft change to `approved` with the message trailers `mix gatehouse.openspec.approve` writes (`Approved-By: orchestrator`, `Approval-Rule:`, `Person:`)
+- **WHEN** the status check runs for an agent against `main`
+- **THEN** it names the change as an agent's diff setting `status: approved`
