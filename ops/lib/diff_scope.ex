@@ -18,8 +18,8 @@ defmodule Ops.DiffScope do
   | `boundary.packages` | is a package's `lib/` file or `mix.exs`; the exemption file or the coverage check runs it whole | those packages |
   | `doc_links`       | is a doc `docs: [links:]` (else `Ops.DocLinks`) globs; any changed path that is gone runs it whole | those docs |
 
-  Changed paths come from `Gatehouse.ChangedFiles.list/1` against `HEAD`
-  (staged and unstaged work).
+  Changed paths come from `Gatehouse.Gates.changed/0`: what differs from
+  where HEAD left the base, committed or not (`verification/FR-1172`).
   """
 
   @behaviour Gatehouse.Planner

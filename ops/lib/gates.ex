@@ -672,8 +672,11 @@ defmodule Ops.Gates do
         command: "host.image_packages --check",
         paths: [
           "packages/*/priv/ansible/roles/*/defaults/main.yml",
+          "packages/*/priv/ansible/roles/roles.exs",
           "packages/lagrange_host/priv/molecule/**",
-          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex"
+          "packages/lagrange_host/lib/lagrange_host/molecule/image.ex",
+          "packages/lagrange_host/lib/lagrange_host/playbook.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.image_packages.ex"
         ],
         needs: [@compile_step],
         run: task("host.image_packages", ["--check"]),

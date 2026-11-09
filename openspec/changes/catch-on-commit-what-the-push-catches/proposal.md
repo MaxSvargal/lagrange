@@ -32,6 +32,12 @@ suite nobody runs before a commit, so a lane's commit is green and
   orchestrator mode joins its reasons after "it", and the contract
   reasons start with "its", so the person reads "it its proposed
   contract names the app ...".
+- **Three reds of 2026-11-09 reached the server only.** A test file's
+  compile warning failed prepush's `--warnings-as-errors`, which no
+  precommit step compiles; a fixture passed under macOS's bash `sh`
+  and failed under the server's dash; and `image_packages` read the
+  diff against `HEAD`, so on a committed change it said "unaffected"
+  while prepush failed it.
 
 ## What Changes
 
@@ -46,6 +52,13 @@ suite nobody runs before a commit, so a lane's commit is green and
 - `verification/FR-061` leaves Lagrange's living spec; it is Axonn's.
 - Each refusal reason reads as a clause after "it"
   (`verification/FR-1049`).
+- `precommit` scopes its steps by the diff from the fork with the base
+  (`verification/FR-1172`), and `image_packages` lists every input.
+- `boundary.packages` runs on a package's `test/` too and loads the
+  changed packages' test files with warnings as errors
+  (`verification/FR-1173`).
+- The gates' test lanes find `sh` as dash where dash exists
+  (`verification/FR-1174`).
 
 ## Non-Goals
 
@@ -63,7 +76,8 @@ None.
 ### Modified Capabilities
 
 - `verification`: adds `verification/FR-1046` to `verification/FR-1049`
-  and removes `verification/FR-061`.
+  and `verification/FR-1172` to `verification/FR-1174`, and removes
+  `verification/FR-061`.
 
 ## Impact
 
@@ -73,7 +87,11 @@ None.
   `Gatehouse.OpenSpec.Contract`, and `Gatehouse.OpenSpec.Escalation`'s
   reason text.
 - `lagrange_ops`: the `package_tests` step in `Ops.Gates.Runs` runs
-  `Ops.PackageTests.findings/3` for each of its checks.
+  `Ops.PackageTests.findings/3` for each of its checks;
+  `Ops.Gates.Runs.boundary_packages/2` loads test files,
+  `Ops.DiffScope` scopes it on `test/`, `Ops.Lanes` puts dash first,
+  and the `image_packages` step lists its inputs.
+- `gatehouse`: `Gatehouse.Gates.changed/0` reads the fork diff.
 - `openspec/specs/verification/spec.md` at archive: `verification/FR-061`
   removed, `openspec/specs/obligations.lock` rewritten in the archive
   commit.
