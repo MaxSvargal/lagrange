@@ -65,4 +65,44 @@ defmodule Lagrange.Loop.StoppedShortTest do
     assert [%{data: %{"kind" => "soft", "outcome" => "continue"}}] = events(loop, "overflow")
     assert events(loop, "stopped") == []
   end
+
+  @tag scenario: "coding-loop/FR-243/S1"
+  test "a soft overflow without an estimate parks for a choice", %{dir: dir} do
+    root = root!(dir)
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          calls: [100_000, 180_000, 181_000],
+          soft_note: partial(%{"not_done" => "the other half"})
+        },
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    assert [%{data: %{"outcome" => "choose"}}] = events(loop, "overflow")
+    [run | _] = runs(loop)
+
+    assert run.ask ==
+             "overflow: choose continue, split or rewrite for task 1.1 (no estimate of the rest)"
+  end
+
+  @tag scenario: "coding-loop/FR-243/S2"
+  test "an estimate that does not fit still splits", %{dir: dir} do
+    root = root!(dir)
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          calls: [100_000, 180_000, 181_000],
+          soft_note: partial(%{"not_done" => "the other half", "rest_tokens" => 300_000})
+        },
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    assert [%{data: %{"outcome" => "split"}}] = events(loop, "overflow")
+    [run | _] = runs(loop)
+    assert run.ask =~ ~r/^overflow: split the rest of task 1\.1/
+  end
 end

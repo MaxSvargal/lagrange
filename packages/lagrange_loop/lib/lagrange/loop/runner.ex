@@ -1188,9 +1188,11 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        not is_integer(rest) or rest > room ->
-          {"split",
-           "the rest's estimate #{inspect(rest)} does not fit #{room} tokens of a new session"}
+        not is_integer(rest) ->
+          {"choose", "no estimate of the rest"}
+
+        rest > room ->
+          {"split", "the rest's estimate #{rest} does not fit #{room} tokens of a new session"}
 
         true ->
           {"choose",
