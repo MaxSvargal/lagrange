@@ -20,6 +20,35 @@ MEASURED 2026-11-09, server prepush of `fef32648`, 2577 s in all:
 | `sobelow` | 75 to 524 s; every project on every prepush, no skip |
 | failed server prepush runs | about 10 of 22, failing in `affected`, reported after 1500 to 3200 s |
 
+MEASURED 2026-11-09, the owner's Mac (14 cores, other lanes running),
+`mix test --warnings-as-errors test/loop_host_checkouts_test.exs
+test/loop_host_prepush_test.exs` in `packages/lagrange_host` at
+`a1962e3d8`, 79 tests, all passing:
+
+| Modules | Wall | Load average, start to end |
+|---|---|---|
+| both `async: false` (`main`) | 1228.9 s (1227.7 s sync) | 18.4 to 45.5 |
+| both `async: true` (`person-test-edits.patch`) | 640.5 s (638.0 s async) | 41.7 to 16.9 |
+
+The two modules then run beside each other, so the pair costs about
+the slower module rather than the sum. Each test already has its own
+`tmp_dir`, stubs on its own `PATH` and its own env; no test sets
+global state. The edit is outside this change's tasks (proposal.md,
+Non-Goals), and an agent may not make it (`test_integrity`).
+
+MEASURED 2026-11-09, same Mac, load 4.1 to 4.3, `mix test
+test/loop_host_mirrors_test.exs test/loop_host_accounts_test.exs`,
+7 tests over `-c local` plays, runs alternated:
+
+| `ANSIBLE_PIPELINING` | Wall, two runs |
+|---|---|
+| unset | 11.56 s, 11.70 s |
+| `True` | 10.17 s, 10.87 s |
+
+About 9 % off over a local connection. ControlPersist has no effect
+there; a Molecule scenario, which goes over SSH, needs Docker and was
+not measured.
+
 Fixed waits found in the harness: `LagrangeHost.Molecule` waits for ssh with `Process.sleep(1000)` up to 30 times; the cohost `nodes.yml` retries 10 times at a 2 s delay; `backups-scenario.sh` sleeps 2 s twice around the recovery target and polls Garage at 0.5 s.
 
 Selection today: the `ops` entry of `ops/tiers.exs` keys the backups drill over `roles/**`; `Ops.TierLanes.scenarios/1` returns `nil` for `host_loop_molecule_test.exs`, whose helper takes the scenario as a variable, so the file is keyed over the whole `fallback` and both of its scenarios rerun together.

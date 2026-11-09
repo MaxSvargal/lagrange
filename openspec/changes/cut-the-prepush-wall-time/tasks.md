@@ -47,6 +47,7 @@ Needs `slim-the-docker-tier` task 3.2 (`LagrangeHost.MovedChecks`).
 - [ ] 8.1 Write `testing/FR-1126/S1` to `S3` first in `packages/lagrange_host/test/molecule_wait_test.exs`, S1 and S2 over a fake `ssh` that answers after a set time, S3 as a scan of the harness files (`LagrangeHost.Molecule` `@harness`, the scenario folders, `backups-scenario.sh`) for fixed sleeps and constant-delay retries with an allowlist; red on `main` at the `Process.sleep(1000)` wait and the `sleep 2` lines. Then replace each wait by design D7. Done when S1 to S3 pass. Oracle: with ssh ready after 150 ms the wait returns before 400 ms; a wait that sleeps a fixed second fails it.
   Fault-injection: the pause stops growing at 25 ms, and then one `sleep 2` returns to the script.
   Caught-by: `packages/lagrange_host/test/molecule_wait_test.exs`.
+  Needs a Docker run: S3 makes it edit `ansible/molecule/backups/verify.yml`, `ansible/molecule/cohost/nodes.yml`, `ansible/molecule/cohost/converge.yml` and `molecule/backups-scenario.sh` under `packages/lagrange_host/priv`, which only a heavy run checks.
 
 ## 9. Stage times and retry classification (`testing/FR-1127`, `testing/FR-1128`)
 
@@ -64,6 +65,7 @@ Needs `slim-the-docker-tier` task 3.2 (`LagrangeHost.MovedChecks`).
 - [ ] 10.1 Write `testing/FR-1129/S1` to `S3` first in `packages/lagrange_host/test/molecule_ansible_settings_test.exs` over a fake `molecule` that records its environment and the environment of a nested fake `ansible-playbook`, and a fixture play with `gather_facts: false` reading `ansible_facts`; red on `main`. Then set the connection and fact cache env in `LagrangeHost.Molecule.run/4` and add the facts preflight check by design D10. Done when S1 to S3 pass. Oracle: the nested call's recorded environment holds pipelining, the control path and the cache directory under the scenario's ephemeral directory; the fixture play fails preflight naming the fact.
   Fault-injection: the env is set on the outer call only, and then the cache directory is shared across scenarios.
   Caught-by: `packages/lagrange_host/test/molecule_ansible_settings_test.exs`.
+  Needs 12.1 for the fact cache, S2 and S3: the cache keeps facts a task sets (`getent_*`, `services`) across stages and nested runs, and under `gathering: smart` a `gather_facts: true` does not refresh it, so only the from-scratch run catches a stale read. S1, pipelining and ControlPersist, is in `LagrangeHost.Molecule`; its control path is `/tmp/lgm-%C`, one socket per host, port and user that goes with its master, since macOS caps a socket path at 104 bytes and the module is at its 400-line ceiling.
 
 ## 11. Non-durable scratch clusters (`testing/FR-1130`)
 
