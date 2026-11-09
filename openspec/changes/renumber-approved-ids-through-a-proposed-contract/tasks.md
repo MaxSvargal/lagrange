@@ -1,6 +1,7 @@
 ## 1. Renumber through the proposed contract
 
 - [ ] 1.1 After `hand-back-a-lane-after-a-trial-merge` 2.3 lands, write `verification/FR-1111/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` over fixture trees; S1 is red while `verification/FR-1031/S2` fails the trial merge. Then renumber approved and in-progress changes by design D1. Verify S1, S2 and `verification/FR-1031/S1`. Fault-injection plan: write the renamed rows to `contract.yaml` as well; S1's byte-for-byte assertion fails. Oracle: a renumbering that skips the queue item passes the file assertions, so S1 asserts the queue item.
+- [ ] 1.2 Together with 1.1, before its implementation, rewrite the test of `verification/FR-1031/S2` in `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` (written by `hand-back-a-lane-after-a-trial-merge` 2.3 to assert the failure) to the outcome of this change's MODIFIED `verification/FR-1031`: the trial merge renumbers by `verification/FR-1111`, leaves `contract.yaml` unchanged and queues one ids-only approve item. Verify `verification/FR-1031/S2` is red while the trial merge fails on an approved id and green after 1.1. Fault-injection plan: restore the failing branch for approved ids; the rewritten S2 fails. Oracle: a renumbering that passes without the queue item fails S2's queue assertion.
 
 ## 2. Ids-only approval
 

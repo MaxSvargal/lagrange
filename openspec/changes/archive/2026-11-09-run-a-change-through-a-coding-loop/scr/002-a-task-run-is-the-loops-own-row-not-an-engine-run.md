@@ -1,6 +1,6 @@
 # SCR-002: a task's run is the loop's own row, not an engine run
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -94,3 +94,15 @@ Capabilities affected: coding-loop
 - Keep runs in files under the git directory. Rejected by the design:
   `status`, `log` and `answer` are separate processes acting on the same
   rows, and a file store needs a lock between them.
+
+## Decision
+
+By: orchestrator
+Date: 2026-11-09
+Rationale: Accepted as proposed under perm 1 of
+~/.claude/standing-permissions.md: no behaviour change. The text
+narrows to the code: `Lagrange.Loop.Store.TaskRun` holds a task's run
+and `Lagrange.Loop.Agent.Cli` launches the CLI with
+`--setting-sources project` and `--output-format stream-json`.
+Applied to `specs/coding-loop/spec.md` (`coding-loop/FR-002` and
+`coding-loop/FR-007`); no contract or task changes.
