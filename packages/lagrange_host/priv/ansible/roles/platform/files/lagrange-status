@@ -26,6 +26,7 @@ ROOT = setting("ROOT", f"/opt/{PRODUCT}")
 STATE = setting("STATE", f"/var/lib/{PRODUCT}")
 FREE_PERCENT = int(setting("STATUS_FREE_PERCENT", "15"))
 DRIFT_HOURS = int(setting("STATUS_DRIFT_HOURS", "26"))
+DRIFT_TREE = setting("DRIFT_TREE", os.path.join(ROOT, "build"))
 GATEWAY_UNIT = setting("GATEWAY_UNIT", "{{ lagrange_gateway_unit }}")
 VOLUMES = {
     "root": "/",
@@ -96,6 +97,10 @@ def drift():
         return [("warn", "drift", "no readable drift summary")]
     age = (datetime.now(timezone.utc) - checked).total_seconds() / 3600
     findings = int(summary.get("changed", 0)) + int(summary.get("failed", 0))
+    _, head = run("git", "-c", "safe.directory=*", "-C", DRIFT_TREE, "rev-parse", "HEAD")
+    head = head.strip()
+    if summary.get("tree") and head and summary["tree"] != head:
+        return [("warn", "drift", f"checked {summary['tree'][:9]}, tree at {head[:9]}; a check is pending")]
     if age > DRIFT_HOURS:
         return [("fail", "drift", f"summary is {age:.0f}h old")]
     if findings:

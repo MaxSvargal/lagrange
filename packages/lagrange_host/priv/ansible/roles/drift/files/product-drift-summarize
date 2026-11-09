@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,12 +44,30 @@ def diff_text(host):
     )
 
 
-def summary(result, tree_error=None):
+def tree_commit(tree):
+    proc = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", tree, "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    )
+    return proc.stdout.strip() or None
+
+
+def lagrange_ref(tree):
+    try:
+        with open(os.path.join(tree, "mix.lock")) as handle:
+            found = re.search(r'"lagrange":\s*\{:git,\s*"[^"]*",\s*"([0-9a-f]+)"', handle.read())
+    except OSError:
+        return None
+    return found and found.group(1)
+
+
+def summary(result, tree_error=None, tree=None):
     found = findings(result)
     if tree_error:
         found.append({"role": "", "task": "ansible-playbook", "status": "failed", "diff": "", "msg": tree_error})
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "tree": tree and tree_commit(tree),
+        "lagrange": tree and lagrange_ref(tree),
         "changed": sum(1 for f in found if f["status"] == "changed"),
         "failed": sum(1 for f in found if f["status"] == "failed"),
         "findings": found,
@@ -88,7 +107,7 @@ def run(tree, playbook):
 def main():
     tree, playbook, out = sys.argv[1:4]
     result, error = (json.load(open(sys.argv[4])), None) if len(sys.argv) > 4 else run(tree, playbook)
-    body = json.dumps(summary(result, error), indent=2)
+    body = json.dumps(summary(result, error, tree), indent=2)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out))
     with os.fdopen(fd, "w") as handle:
         handle.write(body)

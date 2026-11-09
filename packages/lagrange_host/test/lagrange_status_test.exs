@@ -104,6 +104,19 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert out =~ "ok backup:restore-drill"
     end
 
+    @tag scenario: "deployment/FR-289/S2"
+    test "a summary of an older tree is a pending check, not a failure", ctx do
+      File.write!(
+        Path.join(ctx.state, "drift.json"),
+        ~s({"checked_at": "2020-01-01T00:00:00+00:00", "changed": 2, "failed": 3, "tree": "#{String.duplicate("c", 40)}"})
+      )
+
+      stub(ctx.bin, "git", "echo #{String.duplicate("d", 40)}")
+
+      assert {out, 0} = status(ctx)
+      assert out =~ "warn drift checked ccccccccc, tree at ddddddddd; a check is pending"
+    end
+
     test "a stale drift summary, a failed unit and a full volume each fail", ctx do
       File.write!(
         Path.join(ctx.state, "drift.json"),
