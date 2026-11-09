@@ -48,3 +48,12 @@ Capabilities affected: testing
 - An upstream Boundary change that skips the write when the view is unchanged. Worth filing; the scenario would stay red until a release, and the timing win is already here.
 - Drop or condition the `:boundary` compiler in the path packages. Rejected by D2: it loses `boundary.packages`.
 - Restore the file's old modification time after the compile. Rejected: it hides a real write instead of stating it.
+
+## Decision
+
+By: orchestrator
+Date: 2026-11-09
+Rationale: Accepted as proposed under perm 1 of
+~/.claude/standing-permissions.md: the text narrows to the tests,
+which already assert the exception and the unchanged bytes. Applied
+to `specs/testing/spec.md` (`testing/FR-1053/S1`).

@@ -32,8 +32,10 @@ branch.
 ### Requirement: `coding-loop/FR-002` — each open task is one run, and a coder session runs a batch of them
 
 The loop SHALL take a change's tasks in `tasks.md` order and start one
-engine run for each task that is not ticked and waits on no one. A coder
-session SHALL run the tasks of one batch (`coding-loop/FR-051`), one
+run of its own for each task that is not ticked and waits on no one: a
+row of the loop's database, keyed by repository root and change, whose
+state moves through `ash_state_machine` and whose events `log` prints.
+A coder session SHALL run the tasks of one batch (`coding-loop/FR-051`), one
 task run after another. The coder SHALL run the product's own skill for
 its role, the one `loop: [skills: [code:]]` names (default
 `openspec-apply-change`): the session's first prompt SHALL invoke that
@@ -151,10 +153,11 @@ verdict SHALL be a run event that `mix lagrange.loop log` prints.
 
 ### Requirement: `coding-loop/FR-007` — the coder runs through the agent CLI on the loop's machine
 
-The loop SHALL run the coder through the `:delegated_cli` tier on the
-machine the loop runs on, with the worktree as the working directory and
-the product's project settings loaded, and SHALL refuse to start on any
-other tier. Every agent session the loop starts SHALL have
+The loop SHALL run the coder through the agent CLI on the machine the
+loop runs on, launched by the loop with the worktree as the working
+directory, `--setting-sources project` and `--output-format
+stream-json`, and SHALL refuse to start when `loop: [tier:]` names any
+tier but `:delegated_cli`. Every agent session the loop starts SHALL have
 `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` set in its environment, and
 every commit the runner makes SHALL be made with `GATEHOUSE_LOOP` set,
 so the background commit gate of `testing/FR-1033` does not start while
