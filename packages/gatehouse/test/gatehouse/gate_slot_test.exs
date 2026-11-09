@@ -1,0 +1,298 @@
+defmodule Gatehouse.GateSlotTest do
+  # Sync: each test holds loopback ports it found by closing probes.
+  use ExUnit.Case, async: false
+
+  # protects: testing/FR-1181, gate runs on one machine take a slot from one pool
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 120_000
+
+  @source Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
+  @slots 4
+  @gib 1024 * 1024 * 1024
+
+  setup %{tmp_dir: dir} do
+    first = Gatehouse.Ports.free_block(@slots)
+
+    env = [
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + @slots - 1 + 100)},
+      {"XDG_STATE_HOME", dir},
+      {"GATEHOUSE_GATE_SLOT", nil},
+      {"GATEHOUSE_GATE_SLOTS", "1"},
+      {"GATEHOUSE_HEAVY_RUN", nil}
+    ]
+
+    {:ok, env: env, dir: dir}
+  end
+
+  defp start(context, executable, args, env, dir \\ nil) do
+    port =
+      Port.open({:spawn_executable, System.find_executable(executable)}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:line, 4096},
+        {:args, args},
+        {:cd, dir || context.dir},
+        {:env, charlists(context.env ++ env)}
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true) end)
+    %{port: port, pid: pid}
+  end
+
+  defp script(context, body, env \\ []) do
+    start(context, "elixir", ["-e", "Code.require_file(#{inspect(@source)})\n" <> body], env)
+  end
+
+  defp holder(context, label, opts \\ [], env \\ []) do
+    script(
+      context,
+      """
+      Gatehouse.GateSlot.hold(#{inspect(label)}, fn ->
+        IO.puts("token: " <> System.get_env("GATEHOUSE_GATE_SLOT", ""))
+        IO.puts("in")
+        IO.gets("")
+      end, #{inspect(opts)})
+      """,
+      env
+    )
+  end
+
+  defp charlists(env) do
+    Enum.map(env, fn
+      {name, nil} -> {to_charlist(name), false}
+      {name, value} -> {to_charlist(name), to_charlist(value)}
+    end)
+  end
+
+  defp release(%{port: port}), do: Port.command(port, "\n")
+
+  defp assert_in(%{port: port}, timeout \\ 30_000),
+    do: assert_receive({^port, {:data, {:eol, "in"}}}, timeout)
+
+  defp refute_in(%{port: port}, wait), do: refute_receive({^port, {:data, {:eol, "in"}}}, wait)
+
+  defp heard(%{port: port} = beam, text, timeout \\ 30_000) do
+    receive do
+      {^port, {:data, {:eol, line}}} ->
+        if line =~ text, do: line, else: heard(beam, text, timeout)
+
+      {^port, {:exit_status, status}} ->
+        flunk("exited #{status} before saying #{text}")
+    after
+      timeout -> flunk("nothing said #{text}")
+    end
+  end
+
+  defp exited(%{port: port}) do
+    assert_receive {^port, {:exit_status, status}}, 30_000
+    status
+  end
+
+  describe "testing/FR-1181/S1" do
+    @tag subject: "testing/FR-1181/S1"
+    test "testing/FR-1181/S1 a free slot runs at once and a raise frees it", context do
+      raiser = script(context, ~s|Gatehouse.GateSlot.hold("a", fn -> raise "boom" end)|)
+      assert exited(raiser) != 0
+
+      second = holder(context, "b")
+      assert_in(second)
+      release(second)
+      assert exited(second) == 0
+      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) == []
+    end
+  end
+
+  describe "testing/FR-1181/S2" do
+    @tag subject: "testing/FR-1181/S2"
+    test "testing/FR-1181/S2 a waiter prints one line naming each holder, then runs", context do
+      first = holder(context, "mix precommit")
+      assert_in(first)
+
+      waiter = holder(context, "mix test.affected")
+      line = heard(waiter, "waits")
+
+      assert line =~ "gate slot: mix test.affected waits, all 1 held: mix precommit"
+      assert line =~ "pid #{first.pid}"
+      assert line =~ context.dir
+      refute_in(waiter, 1_500)
+      refute_received {_, {:data, {:eol, "gate slot:" <> _}}}
+
+      release(first)
+      assert_in(waiter)
+      release(waiter)
+    end
+  end
+
+  describe "testing/FR-1181/S3" do
+    @tag subject: "testing/FR-1181/S3"
+    test "testing/FR-1181/S3 a holder killed with SIGKILL frees its slot at once", context do
+      first = holder(context, "first")
+      assert_in(first)
+      waiter = holder(context, "second")
+      heard(waiter, "waits")
+
+      System.cmd("kill", ["-9", to_string(first.pid)])
+      assert_in(waiter, 5_000)
+      release(waiter)
+    end
+  end
+
+  describe "testing/FR-1181/S4" do
+    @tag subject: "testing/FR-1181/S4"
+    test "testing/FR-1181/S4 a holder's child and a heavy run's process take no slot",
+         context do
+      inner =
+        ~s|Code.require_file(#{inspect(@source)}); Gatehouse.GateSlot.hold("inner", fn -> IO.puts("inner ran") end)|
+
+      parent =
+        script(context, """
+        Gatehouse.GateSlot.hold("outer", fn ->
+          {out, 0} = System.cmd("elixir", ["-e", #{inspect(inner)}], stderr_to_stdout: true)
+          IO.write(out)
+          IO.puts("in")
+          IO.gets("")
+        end)
+        """)
+
+      assert heard(parent, "inner ran") == "inner ran"
+      assert_in(parent)
+
+      heavy = holder(context, "inside a heavy run", [], [{"GATEHOUSE_HEAVY_RUN", "seat"}])
+      assert_in(heavy, 10_000)
+      release(heavy)
+      release(parent)
+    end
+
+    @tag subject: "testing/FR-1181/S4"
+    test "testing/FR-1181/S4 a process its dead holder started waits like any other", context do
+      dead = holder(context, "dead")
+      token = heard(dead, "token: ") |> String.replace_prefix("token: ", "")
+      assert_in(dead)
+      System.cmd("kill", ["-9", to_string(dead.pid)])
+
+      other = holder(context, "other")
+      assert_in(other)
+
+      orphan = holder(context, "orphan", [], [{"GATEHOUSE_GATE_SLOT", token}])
+      heard(orphan, "waits")
+      refute_in(orphan, 1_000)
+
+      release(other)
+      assert_in(orphan)
+      release(orphan)
+    end
+  end
+
+  describe "testing/FR-1181/S5" do
+    @tag subject: "testing/FR-1181/S5"
+    test "testing/FR-1181/S5 GATEHOUSE_GATE_SLOTS=2 lets two in and makes a third wait",
+         context do
+      env = [{"GATEHOUSE_GATE_SLOTS", "2"}]
+      first = holder(context, "first", [], env)
+      second = holder(context, "second", [], env)
+      assert_in(first)
+      assert_in(second)
+
+      third = holder(context, "third", [], env)
+      assert heard(third, "waits") =~ "all 2 held"
+      refute_in(third, 1_000)
+
+      release(first)
+      assert_in(third)
+      release(second)
+      release(third)
+    end
+
+    @tag subject: "testing/FR-1181/S5"
+    test "testing/FR-1181/S5 unset, 0 or not an integer derive the pool from cores and memory",
+         context do
+      derived = [
+        {14, 17 * @gib, 2},
+        {14, 40 * @gib, 3},
+        {64, 100 * @gib, 16},
+        {2, 100 * @gib, 1},
+        {14, 1 * @gib, 1},
+        {16, nil, 4}
+      ]
+
+      cases =
+        for setting <- [nil, "0", "two"],
+            {cores, free, want} <- derived,
+            do: {cores, free, setting, want}
+
+      counts =
+        script(context, """
+        for {cores, free, setting, want} <- #{inspect(cases ++ [{2, 0, "5", 5}])} do
+          IO.puts("count \#{inspect({cores, free, setting})} \#{Gatehouse.GateSlot.count(cores, free, setting)} want \#{want}")
+        end
+        IO.puts("counted")
+        """)
+
+      lines = Enum.map(1..(length(cases) + 1), fn _ -> heard(counts, "count {") end)
+      assert heard(counts, "counted")
+
+      for line <- lines do
+        [_, got, want] = Regex.run(~r/ (\d+) want (\d+)$/, line)
+        assert got == want, line
+      end
+    end
+  end
+
+  describe "testing/FR-1181/S6" do
+    @tag subject: "testing/FR-1181/S6"
+    test "testing/FR-1181/S6 a heavy command leaves one slot to light ones", context do
+      env = [{"GATEHOUSE_GATE_SLOTS", "2"}]
+      first = holder(context, "mix prepush", [heavy: true], env)
+      assert_in(first)
+
+      second = holder(context, "mix gatehouse.handback", [heavy: true], env)
+      assert heard(second, "waits") =~ "all 1 held: mix prepush"
+
+      light = holder(context, "mix precommit", [], env)
+      assert_in(light)
+      refute_in(second, 500)
+
+      release(first)
+      assert_in(second)
+      release(second)
+      release(light)
+    end
+  end
+
+  describe "testing/FR-1181/S7" do
+    @tag subject: "testing/FR-1181/S7"
+    test "testing/FR-1181/S7 an alias waits for its slot before it compiles", context do
+      project = Path.join(context.dir, "scratch")
+      File.mkdir_p!(Path.join(project, "lib"))
+      File.write!(Path.join(project, "lib/scratch.ex"), "defmodule Scratch do\nend\n")
+
+      File.write!(Path.join(project, "mix.exs"), """
+      Code.require_file(#{inspect(@source)})
+
+      defmodule Scratch.MixProject do
+        use Mix.Project
+
+        def project do
+          [app: :scratch, version: "0.1.0", aliases: [build: Gatehouse.GateSlot.alias("compile")]]
+        end
+      end
+      """)
+
+      first = holder(context, "first")
+      assert_in(first)
+
+      env = [{"MIX_ENV", "dev"}, {"MIX_DEPS_PATH", nil}, {"MIX_BUILD_PATH", nil}]
+      build = start(context, "mix", ["build"], env, project)
+      assert heard(build, "waits") =~ "gate slot: mix compile waits"
+      refute_receive {_, {:data, {:eol, "Compil" <> _}}}, 1_500
+      refute File.exists?(Path.join(project, "_build"))
+
+      release(first)
+      assert exited(build) == 0
+      assert File.exists?(Path.join(project, "_build/dev/lib/scratch/ebin/Elixir.Scratch.beam"))
+    end
+  end
+end
