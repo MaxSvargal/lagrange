@@ -62,9 +62,15 @@ defmodule Gatehouse.StepRun do
     module = Gates.module(config)
 
     cond do
-      module && function_exported?(module, :tables, 0) -> Enum.map(module.tables(), &elem(&1, 0))
-      is_list(config[:gates]) -> Keyword.keys(config[:gates])
-      true -> [:precommit, :prepush]
+      module && function_exported?(module, :tables, 0) ->
+        Enum.map(module.tables(), &elem(&1, 0))
+
+      is_list(config[:gates]) ->
+        Enum.uniq([:precommit, :prepush, :openspec_check | Keyword.keys(config[:gates])]) --
+          [:preset, :skip]
+
+      true ->
+        [:precommit, :prepush]
     end
   end
 
