@@ -229,20 +229,7 @@ defmodule LagrangeApp.Probe do
          Map.merge(broken, failed)}
       end)
 
-    missed =
-      for path <- probe.pages -- @leaves, not MapSet.member?(reached, path) do
-        missed_by = Enum.sort(for {from, hrefs} <- links, path not in hrefs, do: from)
-        followed = Enum.join(missed_by, ", ")
-
-        %{
-          "check" => "navigation",
-          "page" => path,
-          "missed_by" => missed_by,
-          "tried" => %{"element" => "every link on #{followed}", "event" => "follow"},
-          "said" =>
-            "no link on #{followed} leads to #{path}, so a visitor starting at / cannot reach it"
-        }
-      end
+    missed = missed(probe, starts, reached, links)
 
     dead =
       for {from, hrefs} <- Enum.sort(links), href <- hrefs, said = broken[href] do
@@ -256,6 +243,31 @@ defmodule LagrangeApp.Probe do
       end
 
     missed ++ dead
+  end
+
+  defp missed(probe, starts, reached, links) do
+    for path <- probe.pages -- @leaves,
+        not MapSet.member?(reached, path),
+        not refused?(probe, starts, path) do
+      missed_by = Enum.sort(for {from, hrefs} <- links, path not in hrefs, do: from)
+      followed = Enum.join(missed_by, ", ")
+
+      %{
+        "check" => "navigation",
+        "page" => path,
+        "missed_by" => missed_by,
+        "tried" => %{"element" => "every link on #{followed}", "event" => "follow"},
+        "said" =>
+          "no link on #{followed} leads to #{path}, so a visitor starting at / cannot reach it"
+      }
+    end
+  end
+
+  defp refused?(probe, starts, path) do
+    Enum.all?(
+      starts,
+      &match?({:ok, %{status: status}} when status in [401, 403], visit(probe, &1, path))
+    )
   end
 
   defp walk(_probe, _start, [], found), do: found
