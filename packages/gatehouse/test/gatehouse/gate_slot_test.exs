@@ -241,6 +241,29 @@ defmodule Gatehouse.GateSlotTest do
     end
   end
 
+  describe "testing/FR-1181/S5 macOS memory" do
+    @tag subject: "testing/FR-1181/S5"
+    test "testing/FR-1181/S5 macOS counts free, inactive, speculative and purgeable pages",
+         context do
+      out = """
+      Mach Virtual Memory Statistics: (page size of 16384 bytes)
+      Pages free:                                   100000.
+      Pages active:                                 789346.
+      Pages inactive:                               200000.
+      Pages speculative:                             30000.
+      Pages wired down:                             300076.
+      Pages purgeable:                                4000.
+      """
+
+      reading =
+        script(context, """
+        IO.puts("bytes \#{Gatehouse.GateSlot.vm_stat_bytes(#{inspect(out)})}")
+        """)
+
+      assert heard(reading, "bytes ") == "bytes #{(100_000 + 200_000 + 30_000 + 4_000) * 16_384}"
+    end
+  end
+
   describe "testing/FR-1181/S6" do
     @tag subject: "testing/FR-1181/S6"
     test "testing/FR-1181/S6 a heavy command leaves one slot to light ones", context do

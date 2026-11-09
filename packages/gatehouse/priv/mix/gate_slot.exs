@@ -173,9 +173,16 @@ defmodule Gatehouse.GateSlot do
   defp vm_stat do
     with path when is_binary(path) <- System.find_executable("vm_stat"),
          {out, 0} <- System.cmd(path, []),
-         [_, size] <- Regex.run(~r/page size of (\d+) bytes/, out) do
+         do: vm_stat_bytes(out),
+         else: (_ -> nil)
+  end
+
+  @doc "Bytes macOS can hand out: free, inactive, speculative and purgeable pages in `vm_stat` output."
+  @spec vm_stat_bytes(String.t()) :: non_neg_integer() | nil
+  def vm_stat_bytes(out) do
+    with [_, size] <- Regex.run(~r/page size of (\d+) bytes/, out) do
       pages =
-        for name <- ["Pages free", "Pages inactive", "Pages speculative"],
+        for name <- ["Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"],
             [_, n] <- [Regex.run(~r/#{name}:\s+(\d+)/, out)],
             do: String.to_integer(n)
 

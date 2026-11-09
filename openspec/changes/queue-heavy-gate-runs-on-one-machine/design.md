@@ -51,8 +51,8 @@ cannot work never blocks a person's run).
 
 `GATEHOUSE_GATE_SLOTS` when it is a positive integer; otherwise
 `max(1, min(schedulers / 4, free_bytes / 6 GiB))`, with free memory read
-as `Gatehouse.Budget.available/0` reads it (macOS free, inactive and
-speculative pages; Linux `MemAvailable`), and the schedulers alone when it
+as available memory (macOS free, inactive, speculative and purgeable
+pages from `vm_stat`; Linux `MemAvailable`), and the schedulers alone when it
 is unknown. It is read again on every look for a slot, so a pool shrinks
 while memory is short and grows back.
 
@@ -111,8 +111,9 @@ nothing while it fetches and merges. The lane sets become alias rows
   Wrapping each package's `test` alias is a follow-up if it thrashes.
 - A product on an older gatehouse, or one that has not wrapped its
   aliases, takes no slot and is not counted.
-- Free memory on macOS counts inactive pages, which the kernel may not give
-  back at once; the pool can be one too large under file-cache pressure.
+- Free memory on macOS counts inactive and purgeable pages, which the
+  kernel may not give back at once, and purgeable pages may already be among
+  the inactive ones; the pool can be one too large under file-cache pressure.
 
 ## Measurement
 
