@@ -1,11 +1,13 @@
 # protects: coding-loop/FR-019 a reviewer on another model judges the finished change and its findings go back to a coder
 # protects: coding-loop/FR-020 the runner archives a passed change and lands it, repairing a conflict or a failed finish command
 # protects: coding-loop/FR-032 a branch lands as one merge commit through a compare-and-swap of the base
-# protects: coding-loop/FR-026 the runner removes the worktree and branch it made once the change lands
+# protects: coding-loop/FR-005 a blocked finish repair waits on a person and the answer resumes it
+# protects: coding-loop/FR-026the runner removes the worktree and branch it made once the change lands
 defmodule Lagrange.Loop.FinishTest do
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.Land
+  alias Lagrange.Loop.{Land, Runner}
+  alias Lagrange.Loop.Store.TaskRun
   alias Lagrange.Loop.Test.ScriptedAgent
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
@@ -180,6 +182,45 @@ defmodule Lagrange.Loop.FinishTest do
     assert ScriptedAgent.requests(review) == []
     refute archived?(root)
     assert git!(root, ["rev-parse", "main"]) == head
+  end
+
+  test "coding-loop/FR-005/S3 a blocked finish repair waits on a person and takes the answer",
+       %{dir: dir} do
+    config =
+      "[models: [coder: \"opus\", fallback: \"sonnet\"], finish: [critical: [\"echo mutants survived; exit 3\"]]]"
+
+    root = fixture(dir, radius: "critical", config: config)
+
+    blocked = %{
+      "partial" => true,
+      "done" => "nothing yet",
+      "learned" => "nothing",
+      "fragile" => "nothing",
+      "next" => "kill the mutants",
+      "blocked" => "the mutants need a decision"
+    }
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], edits(1) ++ [%{note: blocked}, %{write: %{"lib/fix.ex" => "ok"}}],
+        review: [verdict("pass")]
+      )
+
+    [_task, repair] = runs(loop)
+    assert {repair.task, repair.state} == {"finish-1", :waiting}
+    assert repair.ask == "blocked: task finish-1: the mutants need a decision"
+
+    assert {:ok, :converged} =
+             Runner.answer(root, String.slice(repair.id, 0, 8), "kill them",
+               agent: ScriptedAgent,
+               agent_opts: [script: script],
+               check: fn d, _g, _b, _o -> check(d) end
+             )
+
+    [_, first, answer] = ScriptedAgent.requests(script)
+    assert answer.resume == first.session
+    assert answer.prompt =~ "kill them"
+    assert Ash.get!(TaskRun, repair.id).state == :converged
+    assert File.read!(Path.join(loop.worktree, "lib/fix.ex")) == "ok"
   end
 
   test "coding-loop/FR-032/S1 a base that moves before the swap is rebased on and graded again",
