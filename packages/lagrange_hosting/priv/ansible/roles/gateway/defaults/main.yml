@@ -1,5 +1,5 @@
-lagrange_gateway_account: "{{ lagrange_accounts.gateway.name }}"
-lagrange_gateway_home: "{{ lagrange_accounts.gateway.home }}"
+lagrange_gateway_account: "{{ (lagrange_accounts.gateway | default({})).name | default(lagrange_product ~ '-gw') }}"
+lagrange_gateway_home: "{{ (lagrange_accounts.gateway | default({})).home | default('/var/lib/' ~ lagrange_gateway_account) }}"
 lagrange_gateway_subid_start: 200000
 lagrange_gateway_subid_count: 65536
 

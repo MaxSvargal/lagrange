@@ -1,0 +1,34 @@
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: lagrange-lima
+provisioner:
+  name: ansible
+  options:
+    skip-tags: proc_hidepid,apparmor_bwrap
+  config_options:
+    defaults:
+      roles_path: ${LAGRANGE_ROLES_PATH}
+    privilege_escalation:
+      become: true
+      become_method: sudo
+  inventory:
+    links:
+      hosts: hosts.yml
+      group_vars: ../../group_vars/
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - destroy
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

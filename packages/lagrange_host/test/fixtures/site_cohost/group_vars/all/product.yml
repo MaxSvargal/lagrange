@@ -1,0 +1,2 @@
+lagrange_release_name: demo
+lagrange_release_env_template: "{{ playbook_dir }}/templates/env.j2"

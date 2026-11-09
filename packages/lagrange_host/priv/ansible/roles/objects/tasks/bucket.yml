@@ -63,6 +63,27 @@
   when: lagrange_garage_perms is changed
   changed_when: true
 
+- name: Whether the host's backup key exists
+  ansible.builtin.command: "{{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} key info {{ lagrange_objects_backup_key_name }}"
+  register: lagrange_garage_backup_key
+  when: lagrange_garage_bucket is changed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The host's backups read a bucket created after their grants
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -e
+      garage() { {{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} "$@"; }
+      garage bucket allow --read {{ lagrange_objects_bucket }} --key {{ lagrange_objects_backup_key_name }}
+      garage bucket deny --write --owner {{ lagrange_objects_bucket }} --key {{ lagrange_objects_backup_key_name }}
+  when:
+    - lagrange_garage_bucket is changed
+    - lagrange_garage_backup_key.rc | default(1) == 0
+  changed_when: true
+
 - name: The bucket rules
   ansible.builtin.import_tasks: bucket_rules.yml
 

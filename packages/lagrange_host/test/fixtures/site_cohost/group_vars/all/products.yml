@@ -1,0 +1,7 @@
+lagrange_host_guests:
+  - name: shop
+    slots:
+      a: {port_base: 4200, dist_port: 4570}
+      b: {port_base: 4300, dist_port: 4670}
+    epmd_port: 4371
+    subid_start: 265536

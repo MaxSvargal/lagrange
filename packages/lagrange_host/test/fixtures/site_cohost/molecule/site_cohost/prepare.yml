@@ -1,0 +1,34 @@
+- name: The guest's own converge has left its site on the machine
+  hosts: platform
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The guest's site directory
+      ansible.builtin.file:
+        path: /etc/caddy/sites
+        state: directory
+        mode: "0755"
+
+    - name: The guest's site
+      ansible.builtin.copy:
+        src: shop.caddy
+        dest: /etc/caddy/sites/shop.caddy
+        mode: "0644"
+
+    - name: The owner's release directory, as a first deploy leaves it
+      ansible.builtin.file:
+        path: /opt/demo/releases/rel1/bin
+        state: directory
+        mode: "0755"
+
+    - name: A release the owner serves
+      ansible.builtin.copy:
+        content: "#!/bin/sh\n"
+        dest: /opt/demo/releases/rel1/bin/demo
+        mode: "0755"
+
+    - name: The serving link, which the first converge moves under the deployed directory
+      ansible.builtin.file:
+        src: /opt/demo/releases/rel1
+        dest: /opt/demo/current
+        state: link

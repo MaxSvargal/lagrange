@@ -42,3 +42,13 @@ lagrange_confinement_machine_oom_dropins:
 lagrange_pg_clusters:
   - {name: platform, memory_high: "{{ lagrange_platform_memory_high_mb }}", memory_max: "{{ lagrange_platform_memory_max_mb }}"}
   - {name: tenants, memory_high: "{{ lagrange_tenants_memory_high_mb }}", memory_max: "{{ lagrange_tenants_memory_max_mb }}"}
+lagrange_platform_low_mb: "{{ (lagrange_total_mb | int) // 8 }}"
+lagrange_platform_db_low_mb: "{{ (lagrange_total_mb | int) // 8 }}"
+lagrange_sandboxes_high_mb: "{{ (lagrange_total_mb | int) * 9 // 16 }}"
+lagrange_sandboxes_max_mb: "{{ (lagrange_total_mb | int) * 21 // 32 }}"
+lagrange_sandbox_floor_mb: 256
+lagrange_sandbox_always_running_per_gateway: 4
+lagrange_sandboxes_low_mb: "{{ lagrange_sandbox_floor_mb | int * lagrange_sandbox_always_running_per_gateway | int }}"
+lagrange_platform_memory_max_mb: "{{ (lagrange_total_mb | int) // 2 }}"
+lagrange_tenants_memory_max_mb: "{{ (lagrange_total_mb | int) * 3 // 8 }}"
+lagrange_swap_max_mb: "{{ (lagrange_total_mb | int) // 8 }}"

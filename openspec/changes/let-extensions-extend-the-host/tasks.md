@@ -10,8 +10,15 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 
 ## 2. Inventory defaults
 
-- [ ] 2.1 Move the budget, slot, toolchain, memory, Postgres-version, wireguard and restart defaults into role defaults (design D3), and default `lagrange_accounts.gateway` in hosting's `gateway` role. Verify `deployment/FR-278/S1` and `S2` in `inventory_defaults_test.exs`. Oracle: deleting the `databases` defaults fails S1 on an undefined `lagrange_tenant_max_connections`.
-- [ ] 2.2 Fall back to the package's `tools.pin` in `LagrangeHost.ansible_core/2`. Verify with a fixture product with no pin. Oracle: the raise returns without the fallback.
+- [x] 2.1 Move the budget, slot, toolchain, memory, Postgres-version, wireguard and restart defaults into role defaults (design D3), and default the gateway account in hosting's `gateway` role. Verify `deployment/FR-278/S1` and `S2` in `inventory_defaults_test.exs` and `gateway_account_default_test.exs`; the `site_cohost` scenario converges on these defaults with no budget, slot or toolchain file in its inventory.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/host_context/defaults/main.yml -- slot `b` port_base 4100 to 4101
+  Caught-by: packages/lagrange_host/test/inventory_defaults_test.exs -- "an inventory naming only the product gets the slots, paths and budget"
+- [x] 2.2 Fall back to the package's `tools.pin` in `LagrangeHost.ansible_core/2`. Verified by "a product with no pin file runs the package's Ansible" in `lagrange_host_test.exs`.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host.ex -- `ansible_core/2` reads only the product's pin
+  Caught-by: packages/lagrange_host/test/lagrange_host_test.exs -- "a product with no pin file runs the package's Ansible"
+- [x] 2.3 Generate the framework's own secrets (`SECRET_KEY_BASE`, `RELEASE_COOKIE`, `PLATFORM_DB_PASSWORD`, the Garage RPC secret and object keys) from a list the roles that read them declare, so a product's `lagrange_generated_secrets` holds only its own. Verify with the `site_cohost` scenario after its fixture drops `secrets.yml`. Oracle: the scenario fails on Garage's RPC secret when the objects role declares none.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/accounts/defaults/main.yml -- dropped the GARAGE_RPC_SECRET row from lagrange_framework_secrets
+  Caught-by: packages/lagrange_host/test/generated_secrets_refusal_test.exs -- "a product whose table names none of the framework secrets still gets them"
 
 ## 3. Release-env fragments
 
