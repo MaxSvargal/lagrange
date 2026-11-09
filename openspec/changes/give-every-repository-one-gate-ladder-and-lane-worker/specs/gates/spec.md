@@ -32,13 +32,13 @@ scope, its step count, its budget and its last measured wall time, or
 `precommit` SHALL run its steps on the staged diff and run only the
 tests the diff touches. `prepush` SHALL run on the affected projects and
 SHALL pass without running a test when the tree's verdict is recorded
-(`gates/FR-003`). `land` SHALL run every step and the whole suite once
-on the merged tree of a landing entry, and SHALL record its verdict
-under that tree's hash, so a later `prepush` of the same tree takes the
-fast path. `nightly` SHALL run every `land` step plus the canary over
-the products, the mutation step and the periodic backstop of
-`gates/FR-005`, and SHALL write its rows to the catch ledger under the
-gate name `nightly`.
+in the record of `testing/FR-1033`. `land` SHALL run every step and the
+whole suite once on the merged tree of a landing entry, and SHALL record
+its verdict under that tree's hash, so a later `prepush` of the same tree
+takes the fast path. `nightly` SHALL run every `land` step plus the canary
+over the products and the mutation step, SHALL take the keyless full run
+of `gates/FR-010` as its keyless suite and not run one of its own, and
+SHALL write its rows to the catch ledger under the gate name `nightly`.
 
 #### Scenario: precommit stays on the diff {#gates/FR-007/S1}
 - **GIVEN** a fixture repository with two packages and a staged edit in one

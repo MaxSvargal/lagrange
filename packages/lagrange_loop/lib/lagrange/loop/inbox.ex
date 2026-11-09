@@ -145,9 +145,8 @@ defmodule Lagrange.Loop.Inbox do
   def withdraw(root, tree) do
     for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
         run.state == :waiting,
-        task <- Tasks.open(tree, run.change),
-        task.id == run.task,
-        reason = Tasks.skip_reason(tree, task) do
+        {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
+        task.id == run.task do
       Ash.create!(
         Event,
         %{

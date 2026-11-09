@@ -8,12 +8,11 @@ those keys further. Every such saving is only as good as the check that
 catches a key that missed an input, and today that check is a person
 noticing.
 
-- **The backstop warns and covers one tier.** `gates/FR-005`
-  (`report-what-the-canary-and-molecule-keys-miss`) runs the Molecule files
-  with no keys on every tenth trunk head or once a day and reports a
-  contradicted pass as `warned`. It runs nothing else, and "Neither the full
-  run nor its report SHALL fail a push". A plain test whose key missed a
-  file stays green until a person runs it.
+- **No run checks the keys.** Nothing runs the suite with no recorded
+  pass after a landing. A test whose key missed a file, Molecule or plain,
+  stays green until a person runs it. The withdrawn draft
+  `report-what-the-canary-and-molecule-keys-miss` proposed a warn-only
+  Molecule run for this; this change is the one owner of that backstop.
 - **A warning does not stop the next landing.** A red base is read by
   whoever pushes next, if they read it. The lane that lands on top of a red
   head inherits a failure it did not cause and cannot tell from its own.
@@ -46,10 +45,15 @@ noticing.
   and the report print the last green head, the red head, the commits
   between them with their lane merges, and the failing files with their
   first failure line, and the command that reproduces the first.
-- **The Molecule backstop folds in (`gates/FR-013`).** The full suite
-  includes every Molecule file. A pass it contradicts is red, it is removed
-  from the store, and `gates/FR-005`'s cadence and its warn-only rule stop
-  applying to a head the full suite covers.
+- **The Molecule backstop is part of it (`gates/FR-013`).** The full suite
+  includes every tagged Molecule file. A pass it contradicts is red and is
+  removed from the store. No second, periodic Molecule run exists.
+- **The heavy tier runs from scratch in it (`testing/FR-1131`).** The
+  full run covers every `integration_docker` file, the container drills
+  too, with every shortcut of `slim-the-docker-tier` off: no image cache
+  or baked layer, clusters created at run time, no fact cache, the host
+  converge's SSH settings and every dropped replay. It is where each
+  shortcut meets the real thing.
 
 ## Non-Goals
 
@@ -74,9 +78,8 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: adds `gates/FR-010` to `gates/FR-013`. Its `gates/FR-005`, a draft
-  of `report-what-the-canary-and-molecule-keys-miss`, is widened by
-  `gates/FR-013`; neither draft edits the other's text.
+- `gates`: adds `gates/FR-010` to `gates/FR-013`.
+- `testing`: adds `testing/FR-1131`.
 
 ## Impact
 

@@ -9,6 +9,7 @@ defmodule Ops.LandTest do
   import ExUnit.CaptureIO
 
   # protects: coding-loop/FR-249
+  # protects: coding-loop/FR-256
 
   @moduletag :tmp_dir
 
@@ -21,12 +22,15 @@ defmodule Ops.LandTest do
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
     if [ "$1" = openspec.check ] && [ -n "${STUB_MOVE:-}" ]; then
-      git --git-dir="#{dir}/origin.git" update-ref refs/heads/main refs/heads/side
+      git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
     fi
     if [ "$1" = openspec.check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
       g="git --git-dir=#{dir}/origin.git"
       new=$($g commit-tree -p refs/heads/main -m again 'refs/heads/main^{tree}')
       $g update-ref refs/heads/main "$new"
+    fi
+    if [ "$1" = deps.get ] && [ -n "${STUB_FAIL_DEPS:-}" ] && grep -q githooks "#{dir}/mix.log"; then
+      echo "deps.get is red"; exit 1
     fi
     exit 0
     """)
@@ -54,6 +58,15 @@ defmodule Ops.LandTest do
     put(main, "side.txt", "side")
     commit(main, "side")
     git(main, ["push", "-q", "origin", "side"])
+    git(main, ["switch", "-q", "-c", "locked", "main"])
+    put(main, "mix.lock", "%{locked: 1}\n")
+    commit(main, "locked")
+    git(main, ["push", "-q", "origin", "locked"])
+
+    git(main, ["switch", "-q", "-c", "lane/lock", "main"])
+    put(main, "mix.lock", "%{lane: 1}\n")
+    commit(main, "lane lock")
+
     git(main, ["switch", "-q", "main"])
 
     env = [{"PATH", Path.dirname(stub) <> ":" <> System.get_env("PATH")} | identity()]
@@ -147,7 +160,7 @@ defmodule Ops.LandTest do
 
   @tag scenario: "coding-loop/FR-251/S2"
   test "a main that moved during the gates is merged and the gates rerun", ctx do
-    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "1"} | &1])
+    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "side"} | &1])
 
     assert {{:ok, push}, _} = land(%{ctx | opts: moved}, ["lane/one", "lane/two"])
 
@@ -179,12 +192,120 @@ defmodule Ops.LandTest do
     assert gates(ctx) == before
   end
 
+  @tag scenario: "coding-loop/FR-255/S1"
+  test "a branch that moved mix.lock gets deps before the gates", ctx do
+    assert {{:ok, _push}, _} = land(ctx, ["lane/lock"], name: "lock")
+
+    assert steps(ctx) == ["deps.get", "precommit", "openspec.check"]
+  end
+
+  @tag scenario: "coding-loop/FR-255/S2"
+  test "a main that moved mix.lock before the run gets deps before the gates", ctx do
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
+    git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/locked"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
+
+    assert steps(ctx) == ["precommit", "deps.get", "precommit", "openspec.check"]
+  end
+
+  @tag scenario: "coding-loop/FR-255/S3"
+  test "a main that moved mix.lock during the gates gets deps before the rerun", ctx do
+    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "locked"} | &1])
+
+    assert {{:ok, _push}, _} = land(%{ctx | opts: moved}, ["lane/one"])
+
+    assert steps(ctx) ==
+             ["precommit", "openspec.check", "deps.get", "precommit", "openspec.check"]
+  end
+
+  @tag scenario: "coding-loop/FR-255/S4"
+  test "a moved main that leaves mix.lock alone runs no deps", ctx do
+    git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
+
+    assert steps(ctx) == ["precommit", "openspec.check"]
+  end
+
+  @tag scenario: "coding-loop/FR-255/S5"
+  test "a failing deps.get stops the landing with its fix before any gate", ctx do
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL_DEPS", "1"} | &1])
+
+    assert {{:error, message}, _} = land(%{ctx | opts: red}, ["lane/lock"], name: "lock")
+    assert message =~ "`mix deps.get` failed in #{Path.join(Path.dirname(ctx.wt), "land-lock")}"
+    assert message =~ "fix:"
+    assert steps(ctx) == ["deps.get"]
+  end
+
+  defp steps(ctx) do
+    ctx.log
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
+    |> Enum.drop_while(&(&1 != "gatehouse.githooks"))
+    |> Enum.drop(1)
+  end
+
   defp gates(ctx) do
     ctx.log
     |> File.read!()
     |> String.split("\n", trim: true)
     |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
     |> Enum.filter(&(&1 in ["precommit", "openspec.check"]))
+  end
+
+  @tag scenario: "coding-loop/FR-256/S1"
+  test "ship: a red land pushes nothing and writes no log row", ctx do
+    before = rev(ctx.origin, "main")
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    assert {{:error, message}, _} = ship(%{ctx | opts: red}, ["lane/one"], log: log)
+    assert message =~ "`mix precommit` failed"
+    assert rev(ctx.origin, "main") == before
+    refute File.exists?(log)
+  end
+
+  @tag scenario: "coding-loop/FR-256/S2"
+  test "ship: a green land is pushed, confirmed and logged", ctx do
+    before = String.trim(rev(ctx.origin, "main"))
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    assert {{:ok, sha}, _} = ship(ctx, ["lane/one", "lane/two"], log: log)
+
+    assert String.trim(rev(ctx.origin, "main")) == sha
+    assert String.trim(git(ctx.wt, ["rev-parse", "HEAD"])) == sha
+
+    assert [row] = log |> File.read!() |> String.split("\n", trim: true)
+    fields = String.split(row, "\t")
+    assert length(fields) == 7
+    assert Enum.at(fields, 3) == "push main " <> sha
+    assert Enum.at(fields, 4) =~ "lane/one lane/two"
+    assert List.last(fields) =~ "git diff --binary #{sha} #{before}"
+  end
+
+  @tag scenario: "coding-loop/FR-256/S3"
+  test "ship: main moving after the land stops before the push", ctx do
+    side = String.trim(rev(ctx.origin, "side"))
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    land = fn root, branches, opts ->
+      result = Ops.Land.run(root, branches, opts)
+      git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
+      result
+    end
+
+    assert {{:error, message}, _} = ship(ctx, ["lane/one"], log: log, land: land)
+    assert message =~ "origin/main moved"
+    assert message =~ "fix:"
+    assert String.trim(rev(ctx.origin, "main")) == side
+    refute File.exists?(log)
+  end
+
+  defp ship(ctx, branches, opts) do
+    with_io(fn -> Ops.Ship.run(ctx.main, branches, opts ++ ctx.opts) end)
   end
 
   defp land(ctx, branches, opts \\ []) do

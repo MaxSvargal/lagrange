@@ -34,11 +34,11 @@ Read for D5 to D9:
 
 ### D3. The report reads, and prints commands
 
-`mix gatehouse.branches`, aliased `mix lagrange.lanes`, prints one row per unlanded lane: ref, age in hours, ahead, behind, conflicting paths from `merge-tree --name-only`, and the change directories under `openspec/changes/` that the lane holds and `main` lacks. A lane past `stale_after_hours` is marked `stale`. Landed lanes are a count and a printed `git branch -d` list. The command exits 0, since drift is a fact for a person to act on and blocks no commit. The conflict count reads only the path list after the tree id, so a merge driver's own lines do not count.
+`mix gatehouse.branches` prints one row per unlanded lane: ref, age in hours, ahead, behind, conflicting paths from `merge-tree --name-only`, and the change directories under `openspec/changes/` that the lane holds and `main` lacks. A lane past `stale_after_hours` is marked `stale`. Landed lanes are a count and a printed `git branch -d` list. The command exits 0, since drift is a fact for a person to act on and blocks no commit. The conflict count reads only the path list after the tree id, so a merge driver's own lines do not count.
 
 ### D4. The name
 
-The task asks for `mix lagrange.lanes`. `gatehouse.lanes` already means test shards, so the module and the Gatehouse task say `branches`, and only the root alias says `lanes`. `remove-confusing-names` can settle the alias. Alternative: name the task `gatehouse.lanes.report`. Rejected, because it would make one word name two things inside Gatehouse.
+The command is `mix gatehouse.branches`, with no root alias. `gatehouse.lanes` already means test shards, and `mix lagrange.lanes` is the worktree table of `ship-a-lane-in-one-command` (`coding-loop/FR-258`), so this report names branches, and its output points to `mix lagrange.lanes` for worktrees. Alternative: name the task `gatehouse.lanes.report`. Rejected, because it would make one word name two things inside Gatehouse.
 
 ### D5. The landing worktree resets to a known state
 
@@ -102,4 +102,4 @@ Land in Lagrange. Products take it through their pin. Rollback is a revert.
 
 ## Open Questions
 
-- Whether the aliases stay `lagrange.lanes` and `lagrange.land` or follow `remove-confusing-names`. They change no behaviour.
+- Whether the alias `lagrange.land` stays or follows `remove-confusing-names`. They change no behaviour.

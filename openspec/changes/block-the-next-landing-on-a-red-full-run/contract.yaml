@@ -58,9 +58,12 @@ scenarios:
   - id: gates/FR-013/S2
     test: test/full_run_molecule_test.exs
     app: ops
-  - id: gates/FR-013/S3
+  - id: gates/FR-013/S4
     test: test/full_run_molecule_test.exs
     app: ops
-  - id: gates/FR-013/S4
+  - id: testing/FR-1131/S1
+    test: test/full_run_molecule_test.exs
+    app: ops
+  - id: testing/FR-1131/S2
     test: test/full_run_molecule_test.exs
     app: ops

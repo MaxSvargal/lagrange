@@ -18,8 +18,9 @@ Related changes, and what each leaves to this one:
   event and finds the owner the tag needs.
 - `name-the-load-flakes-and-fix-them-at-their-causes` (`testing/FR-1047`):
   `mix gatehouse.flake` on demand. D3 is the scheduled form on a reference run.
-- `run-every-gate-in-one-reference-environment` (`gates/FR-017`, `FR-018`):
-  the marker and the nightly run that use D1 and D3.
+- `run-every-gate-in-one-reference-environment` (`GATEHOUSE_REFERENCE`):
+  the marker that turns on D1 and D3. Its `gates/FR-018` names the keyless
+  full run of `gates/FR-010` as the daily run and adds no nightly run.
 - `turn-each-fixed-failure-into-a-guard` (same series): reads the kept
   reports of D2 as its history of failure classes.
 

@@ -141,10 +141,28 @@ defmodule Lagrange.Loop.Status do
         complete: Enum.all?(recent, &(&1.data["complete"] != false))
       },
       overflows: Enum.map(overflows, & &1.data),
+      arms: arms(closed),
       skipped: skipped(events),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
+  end
+
+  defp arms(closed) do
+    closed
+    |> Enum.filter(& &1.data["arm"])
+    |> Enum.group_by(& &1.data["arm"])
+    |> Enum.sort_by(&elem(&1, 0), :desc)
+    |> Enum.map(fn {arm, done} ->
+      %{
+        arm: arm,
+        closed: length(done),
+        tokens: round(mean(Enum.map(done, & &1.data["tokens"]))),
+        cost: Float.round(mean(Enum.map(done, & &1.data["cost_usd"])), 4),
+        first_pass: share(done, & &1.data["first_pass"]),
+        repairs: mean(Enum.map(done, & &1.data["repairs"]))
+      }
+    end)
   end
 
   defp skipped(events) do
@@ -387,6 +405,7 @@ defmodule Lagrange.Loop.Status do
         Enum.map(m.recent.tiers, fn t ->
           "  tier #{t.role} #{t.radius} #{t.model}: $#{t.cost_per_task} per closed task, first-pass #{pct(t.first_pass)}, repair rounds #{fmt(t.repairs)}, reviewer findings #{fmt(t.reviewer_findings)}"
         end) ++
+        arm_lines(m.arms) ++
         ["", "Overflows:"] ++
         Enum.map(m.overflows, fn o ->
           "  #{o["task"]}: #{o["kind"]}, estimate #{o["estimate"] || "none"}, actual #{o["size"]}, #{o["outcome"]}"
@@ -400,6 +419,21 @@ defmodule Lagrange.Loop.Status do
         )
 
     Enum.join(lines, "\n") <> "\n"
+  end
+
+  defp arm_lines([]), do: []
+
+  defp arm_lines(arms) do
+    small = for a <- arms, a.closed < 10, do: "arm #{a.arm} has #{a.closed} closed tasks"
+
+    ["", "Batch arms (closed tasks per arm):"] ++
+      Enum.map(arms, fn a ->
+        "  #{a.arm}: #{a.closed} closed, #{a.tokens} tokens and $#{a.cost} per closed task, first-pass #{pct(a.first_pass)}, repair rounds #{fmt(a.repairs)}"
+      end) ++
+      if(small == [],
+        do: [],
+        else: ["  #{Enum.join(small, "; ")}: the comparison is not yet meaningful below 10"]
+      )
   end
 
   defp fmt(nil), do: "n/a"

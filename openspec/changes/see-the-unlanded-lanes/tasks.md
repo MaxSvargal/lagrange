@@ -5,8 +5,8 @@
 
 ## 2. The drift report
 
-- [ ] 2.1 Add `mix gatehouse.branches` and the root alias `lagrange.lanes`; verify `testing/FR-1026/S1` to `S5` over the scratch repository; oracle: `git status` and every ref are unchanged after a run.
-- [ ] 2.2 Run `mix lagrange.lanes` in Lagrange and compare its `lane/gates` row with `git rev-list --left-right --count` and `git merge-tree --name-only`; verify the counts match.
+- [ ] 2.1 Add `mix gatehouse.branches`, whose output names `mix lagrange.lanes` for worktrees; verify `testing/FR-1026/S1` to `S5` over the scratch repository; oracle: `git status` and every ref are unchanged after a run.
+- [ ] 2.2 Run `mix gatehouse.branches` in Lagrange and compare its `lane/gates` row with `git rev-list --left-right --count` and `git merge-tree --name-only`; verify the counts match.
 
 ## 3. Landing
 

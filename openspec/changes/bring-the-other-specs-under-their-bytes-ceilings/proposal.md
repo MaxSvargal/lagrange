@@ -54,10 +54,6 @@ Open changes keep touching them: 1 on `accounts`, 10 on `engine`, 3 on
   each source row is lowered by `mix gatehouse.openspec.bytes --write`.
   `coding-loop`, which the archive of `install-the-skills-into-claude-
   code-and-cursor` creates, gets one too.
-- **The superseded draft is retired.** `split-the-gates-out-of-the-
-  testing-capability` asks the person to choose between splitting and
-  raising the row, a choice the owner has made; the second draft of the
-  same split adds nothing to `split-the-testing-capability`.
 
 ## Non-Goals
 

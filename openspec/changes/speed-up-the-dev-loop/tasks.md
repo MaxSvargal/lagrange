@@ -24,7 +24,7 @@ Starts after `lane/template-race` lands on `main`.
 
 ## 5. Lane budget (decision only)
 
-- [ ] 5.1 With the orchestrator's go-ahead and no other heavy run on the machine, run `mix test.lanes --full` over one fixed package at `GATEHOUSE_TEST_LANES=1` and `2` beside one concurrent prepush, and record both wall times, any lane failure, and the decision in design.md Decision 5. Done when design.md names the units chosen and why. A change to the budget is its own change.
+- 5.1 Dropped 2026-11-10: it measured lanes beside a prepush on the same Mac, and `mix prepush` now runs on the loop host after each push of `main` (`deployment/FR-258`). No requirement waited on it (design.md Decision 5).
 
 ## 6. Canary after the push (`testing/FR-295`, `testing/FR-923`)
 
@@ -62,7 +62,7 @@ Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.
 - [x] 8.2 Call `yield/1` before each step of a gate that is not itself heavy, and honor `GATEHOUSE_HEAVY_YIELD=0`. Done when `heavy_run_test.exs` grades `testing/FR-935/S9` green; oracle: with the variable set the step does not wait. `Gatehouse.Gates.run/2` takes a `before_step:` callback, which `main/3` sets for every gate but `prepush`; a step the diff leaves unaffected does not wait. The S6 test of another gate now runs with the yield off, to show it takes no lock.
   Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- dropped the `ctx.before_step.(step)` call in `plan_step/2`, so the next step starts while a heavy run holds the machine
   Caught-by: packages/gatehouse/test/gatehouse/heavy_run_test.exs -- "testing/FR-935/S9 a precommit finishes its step and waits before the next"
-- [ ] 8.3 With the orchestrator's go-ahead, read the load average and one package's `mix precommit` wall time beside a prepush, with and without the hold, and record both in design.md Decision 8. Needs a heavy run.
+- 8.3 Dropped 2026-11-10: the hold it measured is gone; `let-light-gate-runs-pass-a-heavy-run` deleted `yield/1` and a light run no longer waits (design.md Decision 8, SCR-002).
 
 ## 9. One machine cap on test processes (`testing/FR-901`)
 
@@ -71,7 +71,7 @@ The gain is unmeasured. Task 9.2 measures it.
 - [x] 9.1 Make each lane take one of `System.schedulers_online/0` loopback ports beside the heavy-run ports before it starts, and honor `GATEHOUSE_MACHINE_SLOTS`. Done when `packages/gatehouse/test/gatehouse/budget_test.exs` grades `testing/FR-901/S5` and `S6` green with fake lanes on test ports; oracle: on `main` the S5 runners start 6 lanes at once. `Gatehouse.HeavyRun.slot/2` takes the first free port after the two heavy-run ports, and marks the lane's process with `GATEHOUSE_MACHINE_SLOT`, so a lane run inside a lane takes no second slot and cannot deadlock on its parent.
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- made `slot/2` treat every caller as seated (`System.get_env(@seat_env) || "none"`), so no lane takes a port
   Caught-by: packages/gatehouse/test/gatehouse/budget_test.exs -- "two runners of 3 lanes on 4 slots run at most 4 lanes at once"
-- [ ] 9.2 With the orchestrator's go-ahead and no other heavy run, run Axonn's product and platform partitions side by side with the cap and with `GATEHOUSE_MACHINE_SLOTS` set high. Record both wall times and peak loads, and the decision, in design.md Decision 9. Done when design.md holds the numbers. Needs a heavy run.
+- 9.2 Dropped 2026-11-10: it measured Axonn's two partitions side by side on one Mac. The cap stays as built; the server gate's figures are `slim-the-docker-tier` task 17.2's (design.md Decision 9).
 
 ## 10. Likely failures first (`testing/FR-1073`, `testing/FR-1074`, `testing/FR-1075`)
 
@@ -101,6 +101,6 @@ The gain is unmeasured. Task 9.2 measures it.
 
 ## 12. Slow spots measured on 2026-11-07 and 2026-11-08
 
-- [ ] 12.1 Break the `affected` run of 2243 s (MEASURED 2026-11-07) down by lane and tier from the pass store and the gate ledger, and record the largest three. Verify: the table is in `docs/agents/measurements.md` with `MEASURED <date>`. {no-behavior: a recorded measurement}
+- 12.1 Dropped 2026-11-10: superseded by the breakdown of the 2577 s server prepush of `fef32648` (MEASURED 2026-11-09) in `slim-the-docker-tier` design.md, "The rest of the prepush wall", which its task 17.2 records in `docs/agents/measurements.md`.
 - [ ] 12.2 Find why Axonn's `version_agent_prompts_test.exs` took 1339 s (MEASURED 2026-11-08), by running it with the per-test timings, and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run.
 - [ ] 12.3 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step, or record why not. Verify: the before and after figures are in `docs/agents/measurements.md`.

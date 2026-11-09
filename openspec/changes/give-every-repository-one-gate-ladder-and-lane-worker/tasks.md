@@ -8,7 +8,7 @@
 
 ## 2. Scope per rung
 
-- [ ] 2.1 Write `gates/FR-007/S1` to `S3` first in `packages/gatehouse/test/gatehouse/ladder_scope_test.exs`; red until `land` records its verdict and `nightly` writes its rows. Then record `land`'s verdict under the tree hash by design D2 and write `nightly` rows under its own gate name. Verify S1 to S3. Oracle: S2 passes with no test run and names `land`; recording the verdict under the head sha instead of the tree hash misses a rebased head with the same tree and fails S2.
+- [ ] 2.1 Write `gates/FR-007/S1` to `S3` first in `packages/gatehouse/test/gatehouse/ladder_scope_test.exs`; red until `land` records its verdict and `nightly` writes its rows. Then record `land`'s verdict under the tree hash in the record of `testing/FR-1033` by design D2, make `nightly` read the note of `gates/FR-010` for its keyless suite, and write `nightly` rows under its own gate name. Verify S1 to S3. Oracle: S2 passes with no test run and names `land`; recording the verdict under the head sha instead of the tree hash misses a rebased head with the same tree and fails S2.
   Fault-injection: the verdict is keyed by commit sha, and then `nightly` rows are written under `prepush`.
   Caught-by: `packages/gatehouse/test/gatehouse/ladder_scope_test.exs`.
 

@@ -15,12 +15,7 @@
   {no-behavior: one sentence of a skill reference; no logic}
 - [ ] 3.2 In the archive commit, write each new capability's Purpose and `bytes.ceiling` row at its size rounded up, lower the source rows with `mix gatehouse.openspec.bytes --write`, and add the `coding-loop` row at its size after the changes that define it have archived. Verify `mix gatehouse.openspec.bytes` reports no spec over its row and none without one. Oracle: an archive without a row leaves a spec with none, which the command reports.
 
-## 4. Retire the duplicate
+## 4. Gates
 
-- [ ] 4.1 Remove `openspec/changes/split-the-gates-out-of-the-testing-capability/`; its name in `list-the-persons-decisions-from-the-repository` and `move-the-openspec-process-tasks-into-gatehouse-openspec` is already replaced with `split-the-testing-capability`. Verify `git grep split-the-gates-out-of-the-testing-capability` finds nothing, and `mix gatehouse.openspec.status` states every change. Oracle: a name left in one file is found by the grep.
-  {no-behavior: removing a draft and renaming it in two others; no logic}
-
-## 5. Gates
-
-- [ ] 5.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`.
+- [ ] 4.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`.
   {no-behavior: gate runs; no logic}

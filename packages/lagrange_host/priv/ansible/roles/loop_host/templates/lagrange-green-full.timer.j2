@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-295); a hand edit is restored.
+[Unit]
+Description=Ask for a whole proof of the main of {{ lagrange_acct_prepush_repo }}
+
+[Timer]
+OnCalendar={{ lagrange_loop_green_full_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

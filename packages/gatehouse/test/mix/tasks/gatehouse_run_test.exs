@@ -70,6 +70,26 @@ defmodule Mix.Tasks.Gatehouse.RunTest do
     assert fix == "run `mix format`"
   end
 
+  @tag scenario: "verification/FR-1180/S1"
+  test "--since scopes a gate other than precommit by the paths changed since the ref",
+       %{tmp_dir: dir} do
+    repo!(dir, %{
+      ".gatehouse.exs" => "[gates: [audit: [:format]]]\n",
+      ".formatter.exs" => ~s([inputs: ["lib/**/*.ex"]]\n),
+      "notes.md" => "n\n"
+    })
+
+    Mix.Task.reenable("format")
+    base = dir |> git!(["rev-parse", "HEAD"]) |> String.trim()
+    put!(dir, "notes.md", "m\n")
+    commit!(dir, "notes")
+
+    File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Run.run(["audit", "--since", base]) end)
+
+    assert_received {:mix_shell, :info, ["since " <> _ = line]}
+    assert line =~ "1 changed paths scope the steps"
+  end
+
   test "an unknown switch names the usage" do
     assert_raise Mix.Error, ~r/usage: mix gatehouse.run GATE/, fn ->
       Mix.Tasks.Gatehouse.Run.run(["precommit", "--nope"])

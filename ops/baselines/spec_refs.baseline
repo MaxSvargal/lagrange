@@ -3,6 +3,12 @@
 # Illustrative: fixtures and examples in scenarios.
 packages/x/tmp/loop
 openspec/changes/x
+openspec/changes/x/contract.yaml
+openspec/changes/c/rehearsal.txt
+openspec/changes/CHANGE/rehearsal.txt
+openspec/changes/archive/*-CHANGE/rehearsal.txt
+lib/a.ex
+openspec/templates/scr.md
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config

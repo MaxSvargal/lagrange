@@ -3080,12 +3080,12 @@ modules, and SHALL report the same violations as a forced recompile.
 
 ### Requirement: `testing/FR-1112` - a push to main runs the process check, then precommit, and reads no prepush record
 
-The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push that updates or deletes any ref under `refs/heads/` or `refs/tags/`, and SHALL run nothing and exit 0 for a push of only other refs. For a push that updates `refs/heads/main` or `refs/heads/master` to a commit, it SHALL then run `mix precommit`, which returns at once on a tree that already passed (`testing/FR-1113`). It SHALL NOT run `mix gatehouse.passed` or `mix prepush`. Its exit status SHALL be that of the first command that fails.
+The repository's `.githooks/pre-push` SHALL run `mix openspec.check --all` for a push that updates or deletes any ref under `refs/heads/` or `refs/tags/`, and SHALL run nothing and exit 0 for a push of only other refs. For a push that updates `refs/heads/main` or `refs/heads/master` to a commit, it SHALL then run `mix precommit`, which returns at once on a tree that already passed (`testing/FR-1113`). It SHALL NOT run `mix gatehouse.passed` or `mix prepush`. Its exit status SHALL be that of the first command that fails.
 
 #### Scenario: a push to main runs openspec.check, then precommit {#testing/FR-1112/S1}
 - **GIVEN** a repository whose head has no recorded prepush pass
 - **WHEN** the hook receives a push of that head to `refs/heads/main`
-- **THEN** `mix openspec.check` runs, then `mix precommit`, no `gatehouse.passed` or `prepush` runs, and the hook exits 0
+- **THEN** `mix openspec.check --all` runs, then `mix precommit`, no `gatehouse.passed` or `prepush` runs, and the hook exits 0
 
 #### Scenario: a failed check refuses the push {#testing/FR-1112/S2}
 - **GIVEN** `mix openspec.check` exits 1
@@ -3131,3 +3131,167 @@ or dependency changed since the last compile SHALL write no file under
 - **GIVEN** a workspace compiled once in the test environment
 - **WHEN** `MIX_ENV=test mix compile --verbose` runs again
 - **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run, except `compile.boundary_view_v2` files whose bytes are unchanged
+
+### Requirement: `testing/FR-1033` - the commit gate runs beside the agent
+
+A commit in a gated checkout SHALL be made without waiting for the
+gate. The gate SHALL run on the new commit in the background and record
+a verdict keyed by the commit's tree hash, in the one record the
+hand-back and the land step also read. A further commit on top of a
+commit whose verdict is red SHALL be refused, naming the red commit, its
+failed steps and the first finding of each. The `readonly`,
+`test_integrity` and contract guards SHALL still run before the commit
+with `GATEHOUSE_ACTOR` set. When the coding loop drives the session, the
+background gate SHALL NOT start, since the loop runs the gate itself.
+
+#### Scenario: a commit returns at once {#testing/FR-1033/S1}
+- **GIVEN** a fixture checkout with the plugin's hooks and a gate whose one step sleeps 30 s
+- **WHEN** an agent runs `git commit`
+- **THEN** the commit exists within 5 s, and within 60 s a verdict for that commit is recorded as `ok`
+
+#### Scenario: committing over a red verdict {#testing/FR-1033/S2}
+- **GIVEN** the checkout of S1 whose last commit's recorded verdict failed `format` on `lib/a.ex`
+- **WHEN** the agent runs `git commit` again
+- **THEN** the hook refuses it, naming the red commit, `format` and `lib/a.ex`
+
+#### Scenario: a guard still runs first {#testing/FR-1033/S3}
+- **GIVEN** the checkout of S1 and a staged edit to a file a `readonly` row protects
+- **WHEN** the agent runs `git commit`
+- **THEN** no commit is made, the refusal names the file and `readonly`, and the step saw `GATEHOUSE_ACTOR=agent`
+
+#### Scenario: the loop drives the session {#testing/FR-1033/S4}
+- **GIVEN** the checkout of S1 with `GATEHOUSE_LOOP` set in the session's environment
+- **WHEN** the agent runs `git commit`
+- **THEN** the commit is made, and no background gate starts for it
+
+### Requirement: `testing/FR-1034` - a lane ends with a trial merge
+
+`mix gatehouse.handback` SHALL refuse a checkout with uncommitted or
+untracked work, naming the paths. Otherwise it SHALL merge the base
+branch into a throwaway worktree of the lane's head, run the whole-tree
+checks there, record the verdict under the merged tree's hash in the
+verdict record and remove the throwaway worktree.
+
+#### Scenario: uncommitted work {#testing/FR-1034/S1}
+- **GIVEN** a lane worktree with a modified tracked file `lib/a.ex`
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits non-zero, naming `lib/a.ex`, and merges nothing
+
+#### Scenario: a break only the merge shows {#testing/FR-1034/S2}
+- **GIVEN** a lane that calls a function the base has since removed, each branch green alone
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits non-zero, naming the compile error from the merged tree, and the lane's worktree is unchanged
+
+#### Scenario: a clean merge {#testing/FR-1034/S3}
+- **GIVEN** a lane whose merge with the base passes every whole-tree check
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits 0, the verdict is recorded under the merged tree's hash, and no throwaway worktree remains
+
+### Requirement: `testing/FR-1035` - a checkout runs its own agent hooks
+
+A Lagrange checkout SHALL carry agent settings that enable its own
+plugin hooks. An agent's write to a change's `contract.yaml` SHALL be
+refused with a message naming the SCR template. A session started in a
+checkout that differs from the session's project directory SHALL be told
+so at start, with the checkout's path.
+
+#### Scenario: a contract write {#testing/FR-1035/S1}
+- **GIVEN** a Lagrange checkout with its settings and an agent session
+- **WHEN** the agent writes `openspec/changes/x/contract.yaml`
+- **THEN** the write is refused, and the message names `openspec/templates/scr.md`
+
+#### Scenario: another repository's session {#testing/FR-1035/S2}
+- **GIVEN** a session whose project directory is another repository and whose working directory is a Lagrange worktree
+- **WHEN** the session starts
+- **THEN** the start context names both paths and says Lagrange's hooks are not active
+
+### Requirement: `testing/FR-1036` - a lane's brief comes from its change
+
+`mix gatehouse.brief --change <id>` SHALL print, for the contexts the
+change's tasks and impact name, what `Gatehouse.Brief` prints for one
+context, plus the doc rules whose paths those contexts hold. It SHALL
+print nothing about other contexts.
+
+#### Scenario: a one-context change {#testing/FR-1036/S1}
+- **GIVEN** a fixture change whose tasks name only `packages/lagrange_kernel/lib/lagrange/outbox.ex`
+- **WHEN** `mix gatehouse.brief --change fixture` runs
+- **THEN** it prints the outbox context's layer, exports, resources and test command, and no other context's name
+
+### Requirement: `testing/FR-1172` - a process check the tree already passed is not run again
+
+A green `mix openspec.check` SHALL append an `openspec.check` verdict,
+`status` `ok`, to the verdict record, keyed by the hash of the working
+tree it checked (`Gatehouse.Gates.tree_hash/1`) and a hash of the
+compiled modules the checks run from, and naming the commit where HEAD
+left the base (`Gatehouse.Base.fork/2`) and the actor
+(`Gatehouse.Actor.current/0`), and SHALL append none when a check
+fails or when the working tree is not that tree after the run.
+Before running a check, `mix openspec.check` SHALL print
+`openspec.check: passed on tree <short>, nothing to rerun`, run no
+check and exit 0 when the record's last `openspec.check` verdict on
+the current working-tree hash is green and names the same check
+build, fork commit and actor. With `--all`, a red verdict, no
+verdict, another check build, fork commit or actor it SHALL run every
+check over every open change, archived change and spec.
+`mix prepush` SHALL run `mix openspec.check --all`.
+
+#### Scenario: a second run on the same tree runs nothing {#testing/FR-1172/S1}
+- **GIVEN** a green `mix openspec.check` recorded on the working tree
+- **WHEN** `mix openspec.check` runs again on the same tree with no `--all`
+- **THEN** it prints `openspec.check: passed on tree <short>, nothing to rerun`, runs no check and exits 0
+
+#### Scenario: an edit, a failure or --all runs every check {#testing/FR-1172/S2}
+- **GIVEN** a green `mix openspec.check` recorded on a tree
+- **WHEN** a change's `tasks.md` is edited, or `--all` is given, or the last verdict on the tree is red or names another check build, fork commit or actor
+- **THEN** every check runs, and a run whose check fails appends no verdict
+
+#### Scenario: a broken change outside the diff still fails {#testing/FR-1172/S3}
+- **GIVEN** a branch whose diff touches one change, and another open change, untouched by the diff, that holds a file no change may hold, and a green `openspec.check` verdict recorded on the tree
+- **WHEN** `mix openspec.check --all` runs, as `mix prepush` runs it
+- **THEN** it fails naming the other change's file
+
+### Requirement: `testing/FR-1176` - a product in the Lagrange tree is built from the commit under test
+
+The canary file SHALL accept a product declared by a directory of the
+Lagrange checkout (`path:`) in place of a git source. The canary SHALL
+copy that directory as the checkout's `HEAD` holds it into the
+product's working directory under `tmp/canary/`, with no clone and no
+git credentials, commit the copy in a repository of its own, and drop
+the files the commit no longer holds while keeping the product's
+`deps` and `_build`. It SHALL build that product with the steps,
+results and `blocking:` rule of a cloned product (`testing/FR-295`),
+with `LAGRANGE_PATH` set to the checkout and `GATEHOUSE_PATH` set to
+the checkout's `packages` directory. The step's recorded input for such
+a product SHALL be the directory's tree at `HEAD`, and the removed
+package refusal (`testing/FR-1043`) SHALL read its `mix.exs` as it
+reads a cloned product's. The canary file SHALL name the in-repo
+example product `examples/gatehouse_phoenix` as blocking.
+
+#### Scenario: an in-repo product builds from the commit with no clone {#testing/FR-1176/S1}
+- **GIVEN** a checkout whose canary file declares `fixture: [path: "example"]`, and a file under `example/` that is not committed
+- **WHEN** the canary runs, then runs again after a commit deletes a file under `example/`
+- **THEN** each run prints `ok fixture test` with the Lagrange commit, the product sees `GATEHOUSE_PATH` as the checkout's `packages`, its working directory is the top of its own repository, the uncommitted file and the deleted file are absent, and `_build` stays
+
+#### Scenario: a change to an in-repo product changes the step's input {#testing/FR-1176/S2}
+- **WHEN** a commit changes a file under the product's directory
+- **THEN** the canary's stamp names the directory's new tree, not the old one
+
+#### Scenario: a removed package an in-repo product names {#testing/FR-1176/S3}
+- **GIVEN** an in-repo product whose `mix.exs` names `gatehouse_openspec`
+- **WHEN** the pushed range removes `packages/gatehouse_openspec`
+- **THEN** the canary refuses and names the product's `mix.exs` line and the package
+
+#### Scenario: the example product is a blocking canary product {#testing/FR-1176/S4}
+- **WHEN** the canary reads Lagrange's own canary file
+- **THEN** it names `example` with `examples/gatehouse_phoenix`, blocking, and that product's `mix.exs` takes its gatehouse packages from `GATEHOUSE_PATH`
+
+### Requirement: `testing/FR-1171` - the telemetry rule reads no product configuration
+
+The events that `Lagrange.Observability.Catalog.events/0` lists to the telemetry
+source rule SHALL NOT depend on the configured product, so the rule gives its
+verdict in a VM where `config :lagrange_kernel, :product` is not set.
+
+#### Scenario: no product is configured {#testing/FR-1171/S1}
+- **GIVEN** a VM where `:product` under `:lagrange_kernel` is not set
+- **WHEN** `Lagrange.Observability.Catalog.events/0` is called
+- **THEN** it returns the platform's hand-written events and the verification event, and raises nothing

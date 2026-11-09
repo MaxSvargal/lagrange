@@ -1,0 +1,26 @@
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-256/S1
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-256/S2
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-256/S3
+    test: test/land_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-257/S1
+    test: test/lane_done_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-257/S2
+    test: test/lane_done_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-258/S1
+    test: test/lane_table_test.exs
+    app: lagrange_ops

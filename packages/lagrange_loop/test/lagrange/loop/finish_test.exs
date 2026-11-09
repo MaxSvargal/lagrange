@@ -184,6 +184,7 @@ defmodule Lagrange.Loop.FinishTest do
     assert git!(root, ["rev-parse", "main"]) == head
   end
 
+  @tag scenario: "coding-loop/FR-005/S3"
   test "coding-loop/FR-005/S3 a blocked finish repair waits on a person and takes the answer",
        %{dir: dir} do
     config =

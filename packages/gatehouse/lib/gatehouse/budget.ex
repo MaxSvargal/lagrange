@@ -207,7 +207,8 @@ defmodule Gatehouse.Budget do
     end
   end
 
-  defp total do
+  @doc "This machine's RAM in bytes, or nil when it cannot be read."
+  def total do
     case :os.type() do
       {:unix, :darwin} ->
         with {out, 0} <- cmd("sysctl", ["-n", "hw.memsize"]),

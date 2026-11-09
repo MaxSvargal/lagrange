@@ -36,9 +36,9 @@ Three repositories run gates and lanes, and each runs them its own way.
   rungs with their trigger, scope, steps and budget.
 - **Each rung's scope (`gates/FR-007`).** `precommit` runs on the diff,
   `prepush` on the affected projects with the recorded-verdict fast path
-  of `gates/FR-003`, `land` the full suite once per landing entry and
-  records its verdict, `nightly` the full suite with the canary, mutation
-  and the periodic backstop of `gates/FR-005`.
+  of `testing/FR-1033`, `land` the full suite once per landing entry and
+  records its verdict, `nightly` the canary and mutation, with the
+  keyless full run of `gates/FR-010` as its suite.
 - **Budgets as ratchets (`gates/FR-008`).** `ops/baselines/ladder.tsv`
   holds each rung's budget in wall seconds with a `MEASURED` line and a
   target. Each run records its wall time in the ledger; a run over
@@ -107,10 +107,8 @@ Three repositories run gates and lanes, and each runs them its own way.
   two new ones, `commits: [trailers:]` and `lane_worker: [never_open:,
   notes:]`, so the definition is generated, never hand-written.
 - Risk: the `gates` capability is created by `split-the-testing-capability`
-  (approved, holding `gates/FR-001`); `gates/FR-003` to `FR-005` live on
-  lanes (`land-every-lane-through-one-queue`, and the canary and Molecule
-  drafts in the `agent-throughput` worktree). This change names them in
-  prose and adds each to `depends_on` at its trial merge.
+  (approved, holding `gates/FR-001`); `gates/FR-010` is
+  `block-the-next-landing-on-a-red-full-run`'s, named in `depends_on`.
 - Risk: a generated agent file that a product edits by hand. Mitigation:
   `coding-loop/FR-129` already reports and keeps such a file; the
   product's own text goes in `lane_worker: [notes:]`.

@@ -152,6 +152,11 @@ defmodule Ops.Lanes do
   without one compiles its own. A dependency a package's
   `config/` configures, and a path dependency, is never seeded: a path
   dependency's optional modules follow the package that built it.
+
+  A build Mix compiled before one of those optional dependencies joined the
+  graph is no source, and a package's own such build is dropped, so Mix
+  compiles it again: Mix itself keeps it, and a solver crux chose at compile
+  time stays missing.
   """
   def seed_builds(root, dirs) do
     optional = optional_deps(root)
@@ -176,24 +181,52 @@ defmodule Ops.Lanes do
           dep <- deps,
           graph[dep] == :hex,
           File.exists?(Path.join([lib, dep, "ebin", dep <> ".app"])),
-          key = {dep, held(optional, dep, graph)},
+          held = held(optional, dep, graph),
+          saw?(Path.join(lib, dep), held),
           reduce: %{} do
-        acc -> Map.put_new(acc, key, Path.join(lib, dep))
+        acc -> Map.put_new(acc, {dep, held}, Path.join(lib, dep))
       end
 
     for {dir, graph} <- targets,
         lib = Path.join([root, dir, "_build/test/lib"]),
         configured = configured(Path.join(root, dir)),
-        {dep, :hex} <- graph,
-        dep not in configured,
-        source = sources[{dep, held(optional, dep, graph)}],
-        target = Path.join(lib, dep),
-        source != nil and not File.exists?(target) do
-      File.mkdir_p!(lib)
-      clone(source, target)
+        {dep, :hex} <- graph do
+      held = held(optional, dep, graph)
+      target = Path.join(lib, dep)
+      unless saw?(target, held), do: drop(target)
+      source = dep not in configured && sources[{dep, held}]
+
+      if source && not File.exists?(target) do
+        File.mkdir_p!(lib)
+        clone(source, target)
+      end
     end
 
     :ok
+  end
+
+  # Whether the build compiled beside each of `held`, as its Mix manifest
+  # records in the lock it compiled with; a build with no readable manifest counts.
+  defp saw?(build, held) do
+    with {:ok, binary} <- File.read(Path.join(build, ".mix/compile.elixir")),
+         manifest when is_tuple(manifest) <- :erlang.binary_to_term(binary),
+         %{lock: lock} <- Enum.find(Tuple.to_list(manifest), &match?(%{lock: _}, &1)) do
+      held -- Enum.map(lock, &to_string(elem(&1, 0))) == []
+    else
+      _unreadable -> true
+    end
+  rescue
+    ArgumentError -> true
+  end
+
+  defp drop(build) do
+    trash =
+      Path.join(
+        Path.dirname(build),
+        "../.stale-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(build)}"
+      )
+
+    if File.rename(build, trash) == :ok, do: File.rm_rf!(trash)
   end
 
   defp optional_deps(root), do: lock_deps(root, & &1[:optional])

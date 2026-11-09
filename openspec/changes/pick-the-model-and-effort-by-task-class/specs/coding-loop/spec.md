@@ -95,19 +95,19 @@ figures. `status --json` SHALL hold the same figures under `classes`.
 
 ### Requirement: `coding-loop/FR-167` - a lane starts on its class's model and records what it ran on
 
-`mix gatehouse.lane.start` (`coding-loop/FR-151`) SHALL print, for the
-lane's tasks, the model and effort `coding-loop/FR-165` picks for each
+`mix gatehouse.lane.new NAME --change CHANGE` (`testing/FR-1109`) SHALL
+print, for the tasks of CHANGE, the model and effort `coding-loop/FR-165` picks for each
 class among them, in one line per class. The orchestrator skill's lane
 reference SHALL direct the orchestrator to start a lane's agent on the
 printed model and effort, and to start separate lanes for tasks of
 different classes. The lane report (`coding-loop/FR-153`) SHALL record,
 per ticked task, its class and the model and effort the lane ran on, read
-from `.gatehouse/lane.json` in the lane's git directory, which `lane.start`
+from `.gatehouse/lane.json` in the lane's git directory, which `lane.new`
 writes.
 
 #### Scenario: the start prints the entry {#coding-loop/FR-167/S1}
 - **GIVEN** the settings of `coding-loop/FR-165/S1` and a `coupled` change whose lane holds one `mechanical` and one `default` task
-- **WHEN** `mix gatehouse.lane.start CHANGE` runs
+- **WHEN** `mix gatehouse.lane.new L --change CHANGE` runs
 - **THEN** it prints `mechanical: M1 low` and `default: M2` with the default effort
 
 #### Scenario: the report records it {#coding-loop/FR-167/S2}
@@ -118,4 +118,4 @@ writes.
 #### Scenario: the reference says so {#coding-loop/FR-167/S3}
 - **GIVEN** the shipped `lagrange-orchestrator/references/lanes.md`
 - **WHEN** the plugin test runs
-- **THEN** it names `mix gatehouse.lane.start`'s model line as the lane's model and directs one lane per class
+- **THEN** it names `mix gatehouse.lane.new`'s model line as the lane's model and directs one lane per class

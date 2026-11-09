@@ -14,7 +14,7 @@ Two approved changes already choose models by kind of work:
   `FR-167`) gives a task a class, keeps a model and effort per class in
   `loop: [models: [classes:]]`, escalates after two failed checks, shows
   cost and outcome per class in `status`, and prints the entry for a
-  lane's tasks at `mix gatehouse.lane.start`.
+  lane's tasks at `mix gatehouse.lane.new`.
 - `route-turns-by-measured-results` (`coding-loop/FR-172` to `FR-174`)
   measures each arm (provider kind and model) per cell (role, blast
   radius, task class) by cost per accepted task, picks the arm of each

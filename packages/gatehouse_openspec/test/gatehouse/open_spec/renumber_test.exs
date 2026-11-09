@@ -105,6 +105,7 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     out |> String.split("\n", trim: true) |> Enum.sort()
   end
 
+  @tag scenario: "verification/FR-1031/S1"
   test "verification/FR-1031/S1 a draft id taken on the base moves to the next free id in one commit",
        ctx do
     collide(ctx, "draft")
@@ -152,6 +153,7 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     assert read(ctx.lane, "test/neighbors.txt") == @neighbors
   end
 
+  @tag scenario: "verification/FR-1031/S2"
   test "verification/FR-1031/S2 an approved id taken fails naming it and both changes, renumbering nothing",
        ctx do
     collide(ctx, "approved")

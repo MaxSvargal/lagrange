@@ -68,59 +68,16 @@ before a lane starts. It SHALL use the Docker probe of
 - **WHEN** the doctor runs
 - **THEN** it exits 0 and prints one line
 
-### Requirement: `gates/FR-017` - the reference machine's verdict is the record for the trunk
+### Requirement: `gates/FR-018` - the daily run of every package is the keyless full run of the trunk
 
-A machine with `GATEHOUSE_REFERENCE=1` SHALL run the full run of `gates/FR-010`
-from a fresh clone of the head in an empty directory, after the doctor of
-`gates/FR-016`, with a test server of its own (`testing/FR-1107`), with no
-recorded pass consulted and no database or build left by an earlier run, and
-SHALL stamp the note `reference`. A full run on a machine without the marker
-SHALL stamp its note `advisory`, and a `prepush` pass there SHALL be recorded
-`advisory`; the push SHALL be allowed. The landing block of `gates/FR-011`
-SHALL ignore an `advisory` note: it SHALL NOT set the block and SHALL NOT clear
-it. A note with no stamp, written before this requirement, SHALL count as
-`reference`.
-
-#### Scenario: the run starts from a fresh clone {#gates/FR-017/S1}
-- **GIVEN** a reference machine with an old checkout holding built output and migrated databases
-- **WHEN** the reference run starts
-- **THEN** it runs from a new clone in an empty directory, creates its databases empty, and the note is stamped `reference`
-
-#### Scenario: a Mac pass is advisory {#gates/FR-017/S2}
-- **GIVEN** a machine without the marker
-- **WHEN** `prepush` passes, and then `mix lagrange.full_run` runs there
-- **THEN** the prepush record says `advisory`, the push is allowed, and the full run's note is stamped `advisory`
-
-#### Scenario: an advisory note never clears the block {#gates/FR-017/S3}
-- **GIVEN** a `red` reference note on the trunk and a later `green` note stamped `advisory`
-- **WHEN** the lander reads the notes
-- **THEN** the block stays set
-
-#### Scenario: a failed doctor leaves no note {#gates/FR-017/S4}
-- **GIVEN** a reference machine whose doctor lists a problem
-- **WHEN** the reference run starts
-- **THEN** the run ends `environment`, no note is written for the head, and the problem is named
-
-### Requirement: `gates/FR-018` - a nightly reference run covers everything once a day
-
-Once per UTC day, the runner on a reference machine SHALL start a reference
-run (`gates/FR-017`) at the newest head of `main` that has no `reference`
-note from that day, running every step, every package and the repeat check of
-`testing/FR-079` for each package, with keep-going on. The note SHALL carry
-the date. A day with no new head SHALL start no run. A run that is still going
-when the next day begins SHALL finish and SHALL NOT be started twice.
-
-#### Scenario: one run per day at the newest head {#gates/FR-018/S1}
-- **GIVEN** three heads landed since the last nightly run
-- **WHEN** the UTC day changes
-- **THEN** one reference run starts at the newest head and runs every package
+The run that covers every package of `main` with no recorded pass SHALL be
+the keyless full run of `gates/FR-010`, which
+`block-the-next-landing-on-a-red-full-run` owns and starts after each push
+of `main`. A machine that sets `GATEHOUSE_REFERENCE=1` SHALL start no
+second, nightly run of its own, and a day with no new head of `main` SHALL
+start no run.
 
 #### Scenario: a quiet day starts nothing {#gates/FR-018/S2}
-- **GIVEN** no head since the last nightly note
+- **GIVEN** a machine with `GATEHOUSE_REFERENCE=1` and no head of `main` since the last full-run note
 - **WHEN** the UTC day changes
 - **THEN** no run starts
-
-#### Scenario: a long run is not doubled {#gates/FR-018/S3}
-- **GIVEN** a nightly run still going at midnight UTC
-- **WHEN** the next day begins
-- **THEN** no second run starts until it ends
