@@ -30,16 +30,19 @@ defmodule Gatehouse.OpenSpec.ChangeFiles do
     }
 
     changes = Tree.changes_dir(settings[:root])
+    open = MapSet.new(Tree.load(root, settings).entries)
 
-    for change <- Tree.load(root, settings).entries,
-        dir = Path.join(changes, change),
-        path <-
-          Gatehouse.SourceRules.files(root, [Path.join(dir, "**/*"), Path.join(dir, "**/.*")]),
-        relative = Path.relative_to(path, dir),
-        not allowed?(Path.split(relative), allowed),
+    for path <-
+          Gatehouse.SourceRules.files(root, [
+            Path.join(changes, "*/**/*"),
+            Path.join(changes, "*/**/.*")
+          ]),
+        [change | segments] = Path.split(Path.relative_to(path, changes)),
+        change in open,
+        not allowed?(segments, allowed),
         do: %Finding{
           rule: "change files",
-          file: Path.join(dir, relative),
+          file: path,
           message:
             "not a change's document, grader or evidence: a one-off script belongs in the session's scratchpad, with the command that produced a quoted number written beside it in design.md or tasks.md; graders go under contract/, outputs under evidence/"
         }
