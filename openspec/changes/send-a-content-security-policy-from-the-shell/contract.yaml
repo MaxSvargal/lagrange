@@ -20,3 +20,6 @@ scenarios:
   - id: web-shell/FR-434/S5
     test: test/lagrange_web/shell/content_security_policy_test.exs
     app: lagrange_web_kit
+  - id: web-shell/FR-434/S6
+    test: test/lagrange_web/shell/content_security_policy_test.exs
+    app: lagrange_web_kit
