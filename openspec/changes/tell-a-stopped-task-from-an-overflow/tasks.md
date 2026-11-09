@@ -15,7 +15,9 @@
 
 ## 3. Recorded turns
 
-- [ ] 3.1 Write `coding-loop/FR-245/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/record_turn_test.exs` on a synthetic transcript built in the test; all red on `main`, where the task does not exist. Then add `record_turn` to `Mix.Tasks.Lagrange.Loop` and its reader beside `Lagrange.Loop.Agent.Stream` by design D5. Verify S1, S2, S3 and `recorded_turn_test.exs` pass, and that `record_turn` on the session 14955c09 transcript writes a fixture equal to `stopped-short-6.2.jsonl` apart from the note. Oracle: keeping the first message line per id instead of the last gives the partial output count and fails S1; dropping the credential scan writes the fixture in S2.
+- [x] 3.1 Write `coding-loop/FR-245/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/record_turn_test.exs` on a synthetic transcript built in the test; all red on `main`, where the task does not exist. Then add `record_turn` to `Mix.Tasks.Lagrange.Loop` and its reader beside `Lagrange.Loop.Agent.Stream` by design D5. Verify S1, S2, S3 and `recorded_turn_test.exs` pass, and that `record_turn` on the session 14955c09 transcript writes a fixture equal to `stopped-short-6.2.jsonl` apart from the note. Oracle: keeping the first message line per id instead of the last gives the partial output count and fails S1; dropping the credential scan writes the fixture in S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/transcript.ex -- `Stream.calls(lines)` became `Stream.calls(Enum.uniq_by(lines, &get_in(&1, ["message", "id"])))` (the first line per id); `case Enum.find_value(events, &leak(...))` became `case nil` (no credential scan)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/record_turn_test.exs -- "a transcript becomes a fixture with usage, tool names and the note only"; "a credential-shaped string writes no fixture"
 
 ## 4. Rehearsal
 

@@ -29,6 +29,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
+      mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -156,9 +157,37 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["release", change] ->
         release(change, opts[:force] == true)
 
+      ["record_turn", transcript, name] ->
+        record_turn(transcript, name)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME"
+        )
+    end
+  end
+
+  defp record_turn(transcript, name) do
+    lines =
+      if(transcript == "-", do: IO.stream(:stdio, :line), else: File.stream!(transcript))
+      |> Enum.reject(&(String.trim(&1) == ""))
+      |> Enum.map(&JSON.decode!/1)
+
+    case Lagrange.Loop.Agent.Transcript.fixture(lines, System.user_home!()) do
+      {:ok, events} ->
+        dir =
+          if File.dir?("packages/lagrange_loop"),
+            do: "packages/lagrange_loop/test/fixtures/loop/turns",
+            else: "test/fixtures/loop/turns"
+
+        path = Path.join(dir, "#{name}.jsonl")
+        File.mkdir_p!(dir)
+        File.write!(path, Enum.map_join(events, &[JSON.encode!(&1), "\n"]))
+        Mix.shell().info("wrote #{path}")
+
+      {:error, field} ->
+        Mix.raise(
+          "record_turn: #{field} holds a credential-shaped string or an IPv4 address; no fixture written"
         )
     end
   end
