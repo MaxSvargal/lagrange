@@ -5,6 +5,7 @@ defmodule LagrangeHost.ReleaseEnvTaskTest do
   @moduletag :tmp_dir
   @tasks Path.expand("../priv/ansible/roles/platform/tasks/release_env.yml", __DIR__)
   @defaults Path.expand("../priv/ansible/roles/platform/defaults/main.yml", __DIR__)
+  @host_context Path.expand("../priv/ansible/roles/host_context/defaults/main.yml", __DIR__)
   @pins Path.expand("../priv/ansible/tools.pin", __DIR__)
 
   test "the censored write is rescued under the play's check-mode ignore_errors", %{tmp_dir: _} do
@@ -72,7 +73,7 @@ defmodule LagrangeHost.ReleaseEnvTaskTest do
           %{
             hosts: "localhost",
             gather_facts: false,
-            vars_files: [@defaults],
+            vars_files: [@host_context, @defaults],
             vars: %{
               "lagrange_release_name" => "shop",
               "lagrange_product_item" => %{"name" => "shop", "epmd_port" => port}

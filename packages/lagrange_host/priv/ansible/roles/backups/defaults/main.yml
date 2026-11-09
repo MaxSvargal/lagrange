@@ -1,7 +1,3 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
-lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_backups_enabled: true
 
 lagrange_backup_garage_local: true
@@ -34,7 +30,6 @@ lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690
-lagrange_restore: false
 lagrange_restore_max_connections: 20
 lagrange_backup_rehearsal_database: "{{ lagrange_product }}_prod"
 lagrange_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"

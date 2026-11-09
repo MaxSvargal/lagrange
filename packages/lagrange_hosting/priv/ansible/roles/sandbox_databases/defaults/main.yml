@@ -1,4 +1,3 @@
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
 lagrange_provisioner_role: lagrange_provisioner
 lagrange_provisioner_secret: ""
 lagrange_pgb_lookup_role: lagrange_pgbouncer_lookup

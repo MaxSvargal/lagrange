@@ -1,5 +1,2 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_agent_cli_version: "2.1.280"
-lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
 lagrange_toolchain_wrapper: /usr/local/bin/{{ lagrange_product }}-mise
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"

@@ -251,14 +251,12 @@ defmodule LagrangeHost.LagrangeAsTest do
     end
 
     @tag subject: "deployment/FR-202/S15"
-    test "a guest's helper is its own, and the old name stays the owner's", %{tmp_dir: dir} do
+    test "a guest's helper is its own, and the owner keeps the host-wide one", %{tmp_dir: dir} do
       {out, 0} = toolchain(dir, "as.yml", @guest)
       assert out =~ "AS /usr/local/bin/shop-as"
-      assert out =~ ~r/The helper's old name, for one pin\] \**\nskipping/
 
       {out, 0} = toolchain(dir, "as.yml", @owner)
       assert out =~ "AS /usr/local/bin/lagrange-as"
-      refute out =~ ~r/The helper's old name, for one pin\] \**\nskipping/
     end
 
     @tag subject: "deployment/FR-202/S15"

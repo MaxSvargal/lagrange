@@ -1,4 +1,3 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_gateway_account: "{{ lagrange_accounts.gateway.name }}"
 lagrange_gateway_home: "{{ lagrange_accounts.gateway.home }}"
 lagrange_gateway_subid_start: 200000
@@ -21,7 +20,6 @@ lagrange_gateway_forbidden:
   - {path: "/etc/{{ lagrange_product }}/secrets", what: platform secrets}
   - {path: /etc/postgresql, what: a database cluster}
   - {path: /var/lib/postgresql, what: a database cluster}
-
 
 lagrange_gateway_prewarm: {}
 

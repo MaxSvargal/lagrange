@@ -1,11 +1,7 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_toolchain_tools: [erlang, elixir, node]
 lagrange_toolchain_owner: "{{ lagrange_product }}"
 lagrange_toolchain_root: "/opt/{{ lagrange_product }}"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 # Who installs what a tenant shares: the host its inventory names, or the owner-form host owner.
-lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
-lagrange_toolchain_as: "/usr/local/bin/{{ (lagrange_product ~ '-as') if lagrange_host_tenant | bool else 'lagrange-as' }}"
 # The loop host's accounts read a tool over a non-interactive SSH command,
 # which reads no shell file, so the executables of the pinned installs are
 # linked into a directory on the default PATH (design D3). Off for a product.

@@ -1,15 +1,5 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_accounts:
-  serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
-  build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
-  cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
-lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
-lagrange_host_guests: []
 # The allocated rows, which win; until allocation.yml is generated, the rows the owner's inventory names stand in.
-lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 # The tenants this inventory's own products do not provision through their own accounts and ids.
-lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 # Every tenant's slice, so the host's converge writes one for each allocated row.
 lagrange_product_slices: "{{ lagrange_host_rows | map(attribute='name') | map('regex_replace', '$', '.slice') | list }}"
 lagrange_confinement_slices: "{{ lagrange_product_slices + [lagrange_product ~ '-sandbox.slice'] }}"
@@ -19,8 +9,6 @@ lagrange_aa_profile_files: "{{ [] if lagrange_host_tenant | bool else [lagrange_
 lagrange_bwrap_accounts: ["{{ lagrange_accounts.serve.name }}"]
 # Whether a profile file no package owns that attaches /usr/bin/bwrap is removed; only the loop play sets it.
 lagrange_aa_remove_foreign: false
-lagrange_subid_start: 200000
-lagrange_subid_count: 65536
 lagrange_sysctls:
   kernel.apparmor_restrict_unprivileged_userns: "1"
   vm.swappiness: "10"

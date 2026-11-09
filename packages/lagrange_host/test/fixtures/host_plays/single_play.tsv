@@ -115,7 +115,6 @@ roles	toolchain	Ownership returns to the toolchain owner
 roles	toolchain	The OTP release the installed erl reports
 roles	toolchain	Read-back, erl is the pinned OTP release
 roles	toolchain	The helper that runs a command as an account under the pinned toolchain
-roles	toolchain	The helper's old name, for one pin
 roles	toolchain	Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
 roles	toolchain	The wrapper that runs a command under the pinned toolchain
 roles	access	Hardening waits for the verified replacement login
@@ -386,7 +385,6 @@ roles	platform	Drop-in directories
 roles	platform	Hardening drop-ins for the edge, the pooler and the databases
 roles	platform	Apply the drop-ins
 roles	platform	The status reader
-roles	platform	The status reader's old name, for one pin
 roles	platform	The descriptor headroom reader
 roles	platform	The sandbox launch record
 roles	platform	No other web server on the box
@@ -447,9 +445,7 @@ roles	drift	Stale names reported, the run continues
 roles	drift	The summary directory, readable by the platform
 roles	drift	The summarizer
 roles	drift	What the drift units hold and whether the timers run, read once
-roles	drift	The old drift timer, stopped and disabled
-roles	drift	The old drift units removed
-roles	drift	The drift service and timer
+roles	drift	The drift service, its timer and its path unit
 roles	drift	Apply the units before enabling the timer
 roles	drift	The timer runs on schedule
 roles	drift	The installer for the pinned playbook runner

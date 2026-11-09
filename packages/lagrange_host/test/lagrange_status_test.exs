@@ -217,14 +217,12 @@ defmodule LagrangeHost.LagrangeStatusTest do
     end
 
     @tag subject: "deployment/FR-202/S15"
-    test "a guest's reader is its own, and the old name stays the owner's", %{dir: dir} do
+    test "a guest's reader is its own, and the owner keeps the host-wide one", %{dir: dir} do
       {out, 0} = status_task(dir, @guest)
       assert out =~ "READER /usr/local/bin/shop-status"
-      assert out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
 
       {out, 0} = status_task(dir, %{"lagrange_product" => "demo"})
       assert out =~ "READER /usr/local/bin/lagrange-status"
-      refute out =~ ~r/The status reader's old name, for one pin\] \**\nskipping/
     end
 
     @tag subject: "deployment/FR-202/S15"

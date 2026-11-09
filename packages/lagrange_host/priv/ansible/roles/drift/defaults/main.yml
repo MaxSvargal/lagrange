@@ -1,11 +1,4 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_accounts:
-  serve: {name: "{{ lagrange_product }}", home: "/opt/{{ lagrange_product }}"}
-  build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
-  cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 # Who installs what a tenant shares: the host its inventory names, or the owner-form host owner.
-lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
 lagrange_drift_unit: "{{ (lagrange_product ~ '-drift') if lagrange_host_tenant | bool else 'lagrange-drift' }}"
 lagrange_drift_runner: /usr/local/bin/ansible-playbook
 lagrange_drift_tree: "/opt/{{ lagrange_product }}/build"

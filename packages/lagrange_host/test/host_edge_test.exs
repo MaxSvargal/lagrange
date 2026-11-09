@@ -90,7 +90,9 @@ defmodule LagrangeHost.HostEdgeTest do
           "lagrange_edge_parts" => parts(),
           "lagrange_caddy_sites" => Path.join(root, "sites"),
           "lagrange_caddy_file" => Path.join(root, "Caddyfile"),
-          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src")
+          "lagrange_caddy_src" => Path.join(root, "Caddyfile.src"),
+          "lagrange_phx_host_default" => "demo.example",
+          "lagrange_default_slot_table" => %{"a" => %{"port_base" => 4000, "dist_port" => 4370}}
         },
         if(tenants, do: %{"lagrange_host_allocation" => rows!(tenants)}, else: owner)
       )
