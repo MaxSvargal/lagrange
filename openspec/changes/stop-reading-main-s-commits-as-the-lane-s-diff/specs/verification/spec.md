@@ -90,3 +90,20 @@ the base commit SHALL be checked.
 - **GIVEN** a local `main` with a commit its upstream lacks, an upstream with a commit `main` lacks, and a branch cut from the upstream
 - **WHEN** the branch adds one file and a diff check runs against `main`, or against `origin/main` with `--base`
 - **THEN** the check sees only that file
+
+## ADDED Requirements
+
+### Requirement: `verification/FR-1177` — the approval check trusts no commit marker
+
+The agent-approval part of the status check (`verification/FR-1009`)
+SHALL read a change's status where HEAD left the base and SHALL NOT
+exempt a status set in a commit because of that commit's message,
+trailers or author: an agent session can write any of them, so an
+`Approved-By:` trailer on a lane branch is no proof that a person or the
+orchestrator approved. A change approved on the lane reaches an agent's
+diff check as approved only once its approval commit is in the base.
+
+#### Scenario: an approval commit with the approve command's trailers {#verification/FR-1177/S1}
+- **GIVEN** a lane commit that sets a draft change to `approved` with the message trailers `mix gatehouse.openspec.approve` writes (`Approved-By: orchestrator`, `Approval-Rule:`, `Person:`)
+- **WHEN** the status check runs for an agent against `main`
+- **THEN** it names the change as an agent's diff setting `status: approved`

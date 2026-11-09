@@ -16,6 +16,11 @@ Two diff-base false positives seen on 2026-11-09 make the gates read
   changes and many files as its diff: `openspec.status.check`,
   `source_rules` and `task_ledger` go red on files the branch never
   touched.
+- **A lane carrying orchestrator approvals.** Under
+  `GATEHOUSE_ACTOR=agent`, the status check (`verification/FR-1009`)
+  names every change a lane carries that the orchestrator approved in a
+  commit on the lane (`lane/kit-harvest`: eight). It reads the status at
+  the base only, so it cannot tell that approval from an agent's.
 
 ## What Changes
 
@@ -29,6 +34,13 @@ Two diff-base false positives seen on 2026-11-09 make the gates read
   fork points: the one that descends from the other. When neither
   descends from the other, the fork from the ref stays. `--base` keeps
   naming the ref.
+- The approval check keeps reading the status at the base and trusts no
+  commit marker (`verification/FR-1177`): the `Approved-By:` trailer
+  `mix gatehouse.openspec.approve` writes is plain message text, the
+  commit-msg hook does not check it, and `GATEHOUSE_ACTOR` is an
+  environment variable a command can reset, so an agent can forge every
+  marker the approve command leaves. The lane case is a person's
+  decision (design D3).
 
 ## Capabilities
 
@@ -40,13 +52,16 @@ None.
 
 - `verification`: `verification/FR-1002` gains `S7` and `S8` (a merge of
   the base); `verification/FR-1003`'s base paragraph covers a merge in
-  progress and a diverged upstream, with `S7`.
+  progress and a diverged upstream, with `S7`; new
+  `verification/FR-1177` pins that the approval check trusts no commit
+  marker.
 
 ## Impact
 
 - `gatehouse`: `Gatehouse.Base.fork/2`, read by every diff check
   (`test_integrity`, `readonly`, `task_ledger`, `source_rules`,
   `openspec.status.check`).
+- `gatehouse_openspec`: one test of `Gatehouse.OpenSpec.Status`; no code.
 - No configuration and no product file changes.
 
 ## Non-Goals

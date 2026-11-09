@@ -19,3 +19,6 @@ scenarios:
   - id: verification/FR-1003/S6
     test: test/gatehouse/base_ref_test.exs
     app: gatehouse
+  - id: verification/FR-1177/S1
+    test: test/gatehouse/open_spec/status_agent_test.exs
+    app: gatehouse_openspec

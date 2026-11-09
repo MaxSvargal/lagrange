@@ -37,6 +37,34 @@ the diverged case. When neither descends from the other, REF's fork
 stays, as today when the upstream does not contain REF. `--base REF`
 still names REF; only the fork moves.
 
+### D3. The approval check trusts no commit marker
+
+The asked fix was to compare an agent's status with the status at the
+lane's last approval commit made by the orchestrator or a person. What
+marks such a commit today, and whether an agent session can write it:
+
+| Marker | Written by | An agent can forge it |
+|---|---|---|
+| `Approved-By:`, `Approval-Rule:`, `Person:` trailers | `Gatehouse.OpenSpec.Approve.commit/5` | yes: `git commit -m` with the same text; `.githooks/commit-msg` checks layout and language only |
+| the approve command's actor refusal | `GATEHOUSE_ACTOR` | yes: `actor-env.sh` prefixes `export GATEHOUSE_ACTOR=agent;`, and the rest of the command can reset it |
+| commit author and committer | git config | yes: one OS user, one git identity |
+| verdict and event rows under the git common dir | gate runs | yes: plain files the session can write |
+
+Every marker is forgeable, so trusting one would let an agent's own
+approval through, which `verification/FR-1009` exists to refuse. The
+check keeps reading the base only, and `verification/FR-1177/S1` pins it.
+Ways a person can end the lane case without that hole:
+
+- Approve where the agent cannot write: the approval commit lands on the
+  base first (the land flow), and the lane merges the base; D1 and D2
+  then keep it out of the lane's diff. Works today.
+- Sign approval commits with a key the session cannot use (a hardware or
+  touch-required SSH key), and have the check accept a status from a
+  commit `git verify-commit` passes against an allowed-signers file on
+  the base. A security decision, and new setup on every host.
+- Run the lane's gate as the orchestrator (`GATEHOUSE_ACTOR` unset),
+  which reports the finding instead of refusing.
+
 ## Risks / Trade-offs
 
 - [A lane merges a branch other than the base] → its commits stay the
@@ -49,6 +77,9 @@ still names REF; only the fork moves.
 - `git merge-base` with three commits: adopted for D1; it is git's own
   definition of the post-merge fork.
 - `git merge-base --is-ancestor`: adopted for D2; `fork/2` already used it.
-- `Gatehouse.GitFixture`: adopted for the tests.
+- `Gatehouse.GitFixture` and `Gatehouse.OpenSpec.TreeFixture`: adopted
+  for the tests.
+- The approve command's commit trailers as an approval proof: not
+  adopted (D3).
 - A per-file comparison with `MERGE_HEAD` inside
   `Gatehouse.SourceRules.TestIntegrity`: not adopted (D1).

@@ -11,6 +11,12 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/base.ex -- `nearer/4` asks `--is-ancestor other fork`, so the farther fork wins
   Caught-by: packages/gatehouse/test/gatehouse/base_ref_test.exs:136 -- "leaves out the upstream's commits when the ref diverged from it"
 
-## 3. Gates
+## 3. Approvals on the lane
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate stop-reading-main-s-commits-as-the-lane-s-diff --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Write `verification/FR-1177/S1` in `packages/gatehouse_openspec/test/gatehouse/open_spec/status_agent_test.exs`: a lane commit carrying the approve command's trailers still reads as the agent's approval. Green on `main`; it pins design D3 against a fix that trusts a forgeable marker. Verify S1 and the rest of `status_agent_test.exs`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex -- `approvals/3` skips a change whose last commit to its `.openspec.yaml` carries `Approved-By:`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/status_agent_test.exs:38 -- "an approval commit carrying the approve command's trailers is still the agent's"
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate stop-reading-main-s-commits-as-the-lane-s-diff --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
