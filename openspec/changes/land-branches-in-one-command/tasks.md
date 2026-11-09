@@ -6,7 +6,7 @@
 
 ## 2. Docs and skill
 
-- [ ] 2.1 Name `mix gatehouse.lane.new` and `mix lagrange.land` in `docs/agents/testing-runs.md`, `docs/agents/gates.md` and the orchestrator skill's `references/lanes.md`. Verify: `mix openspec.check` passes (doc references). {no-behavior: docs and skill text; no logic}
+- [x] 2.1 Name `mix gatehouse.lane.new` and `mix lagrange.land` in `docs/agents/testing-runs.md`, `docs/agents/gates.md` and the orchestrator skill's `references/lanes.md`. Verify: `mix openspec.check` passes (doc references). {no-behavior: docs and skill text; no logic}
 
 ## 3. Gates
 
