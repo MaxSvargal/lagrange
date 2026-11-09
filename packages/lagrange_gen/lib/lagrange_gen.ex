@@ -299,6 +299,38 @@ defmodule LagrangeGen do
     end
 
     @doc """
+    Writes the Ash `resource` from `contents`, or, when the application
+    already defines it, adds each of `parts` it lacks, so an item extends the
+    application's own resource instead of skipping it. A part is
+    `{:attribute | :calculation | :identity | :action, name, code}`.
+    """
+    @spec ensure_resource(Igniter.t(), module(), String.t(), [{atom(), atom(), String.t()}]) ::
+            Igniter.t()
+    def ensure_resource(igniter, resource, contents, parts) do
+      case Igniter.Project.Module.module_exists(igniter, resource) do
+        {false, igniter} ->
+          create_module(igniter, resource, contents)
+
+        {true, igniter} ->
+          Enum.reduce(parts, igniter, fn {kind, name, code}, igniter ->
+            add_part(igniter, resource, kind, name, code)
+          end)
+      end
+    end
+
+    defp add_part(igniter, resource, :attribute, name, code),
+      do: Ash.Resource.Igniter.add_new_attribute(igniter, resource, name, code)
+
+    defp add_part(igniter, resource, :calculation, name, code),
+      do: Ash.Resource.Igniter.add_new_calculation(igniter, resource, name, code)
+
+    defp add_part(igniter, resource, :identity, name, code),
+      do: Ash.Resource.Igniter.add_new_identity(igniter, resource, name, code)
+
+    defp add_part(igniter, resource, :action, name, code),
+      do: Ash.Resource.Igniter.add_new_action(igniter, resource, name, code)
+
+    @doc """
     Writes `module` once, where Igniter keeps such a module, so a later run
     finds it there. A module already defined anywhere is the application's.
     """

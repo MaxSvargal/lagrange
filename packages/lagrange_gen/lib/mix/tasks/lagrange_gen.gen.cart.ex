@@ -29,56 +29,156 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       domain = LagrangeGen.domain(igniter)
       resource = LagrangeGen.resource(igniter, Product)
       cart = inspect(Module.concat(prefix, Cart))
+      {decimal?, igniter} = derived_cents(igniter, resource)
 
       igniter
       |> Igniter.compose_task("lagrange_gen.gen.backend", [])
-      |> LagrangeGen.create_module(
+      |> LagrangeGen.ensure_resource(
         resource,
-        resource(app, resource, domain, LagrangeGen.repo(igniter))
+        resource(app, resource, domain, LagrangeGen.repo(igniter)),
+        parts(decimal?)
       )
       |> Ash.Domain.Igniter.add_resource_reference(domain, resource)
-      |> interface(domain, resource, :add_product, "define :add_product, action: :add")
-      |> interface(domain, resource, :list_products, "define :list_products, action: :listed")
-      |> interface(
-        domain,
-        resource,
-        :get_product,
-        "define :get_product, action: :by_slug, args: [:slug]"
-      )
-      |> interface(
-        domain,
-        resource,
-        :products_by_ids,
-        "define :products_by_ids, action: :by_ids, args: [:ids]"
-      )
+      |> interfaces(domain, resource)
       |> LagrangeGen.create_module(Module.concat(prefix, Cart), cart_module(cart, domain))
       |> LagrangeGen.create_module(Module.concat(web_module, Cart), component(web))
       |> LagrangeGen.create_module(
         Module.concat(web_module, CartController),
         controller(web, domain, cart)
       )
+      |> serve(LagrangeGen.base(igniter), web_module, web, cart)
+      |> LagrangeGen.create_module(
+        Module.concat(web_module, CartTest),
+        test(web, resource, decimal?),
+        :test
+      )
+      |> LagrangeGen.Seeds.put("products", seeds(domain, decimal?))
+    end
+
+    defp interfaces(igniter, domain, resource) do
+      [
+        add_product: "define :add_product, action: :add",
+        list_products: "define :list_products, action: :listed",
+        get_product: "define :get_product, action: :by_slug, args: [:slug]",
+        products_by_ids: "define :products_by_ids, action: :by_ids, args: [:ids]"
+      ]
+      |> Enum.reduce(igniter, fn {name, code}, igniter ->
+        interface(igniter, domain, resource, name, code)
+      end)
+    end
+
+    defp serve(igniter, :app, web_module, web, cart) do
+      igniter
       |> LagrangeGen.create_module(Module.concat(web_module, CartLive), live(web, cart))
-      |> LagrangeGen.browser_routes("CartController, :add", [
-        ~s(live "/cart", CartLive),
+      |> routes(~s(live "/cart", CartLive))
+    end
+
+    defp serve(igniter, :site, web_module, web, _cart) do
+      igniter
+      |> LagrangeGen.create_module(Module.concat(web_module, CartHTML), page(web))
+      |> routes(~s(get "/cart", CartController, :show))
+    end
+
+    defp routes(igniter, show) do
+      LagrangeGen.browser_routes(igniter, "CartController, :add", [
+        show,
         ~s(post "/cart", CartController, :add),
         ~s(post "/cart/remove", CartController, :remove)
       ])
-      |> LagrangeGen.create_module(
-        Module.concat(web_module, CartTest),
-        test(web, resource),
-        :test
-      )
-      |> LagrangeGen.Seeds.put("products", seeds(domain))
     end
 
-    defp seeds(domain) do
+    defp derived_cents(igniter, resource) do
+      with {true, igniter} <- Igniter.Project.Module.module_exists(igniter, resource),
+           {igniter, true} <- Ash.Resource.Igniter.defines_attribute(igniter, resource, :price),
+           {igniter, false} <-
+             Ash.Resource.Igniter.defines_attribute(igniter, resource, :price_cents) do
+        {true, igniter}
+      else
+        {igniter, _defined} when is_struct(igniter, Igniter) -> {false, igniter}
+        {_exists, igniter} -> {false, igniter}
+      end
+    end
+
+    defp parts(decimal?) do
+      cents =
+        if decimal?,
+          do: [
+            {:calculation, :price_cents,
+             """
+             calculate :price_cents, :integer, expr(fragment("round(coalesce(?, 0) * 100)::integer", price)) do
+               public? true
+             end
+             """}
+          ],
+          else: [
+            {:attribute, :price_cents,
+             "attribute :price_cents, :integer, allow_nil?: false, public?: true, default: 0, constraints: [min: 0]"}
+          ]
+
+      [
+        {:attribute, :slug,
+         "attribute :slug, :string, public?: true, constraints: [max_length: 200]"},
+        {:attribute, :name,
+         "attribute :name, :string, public?: true, constraints: [max_length: 200]"},
+        {:attribute, :description,
+         "attribute :description, :string, public?: true, constraints: [max_length: 2000]"},
+        {:attribute, :currency,
+         ~s(attribute :currency, :string, allow_nil?: false, public?: true, default: "usd", constraints: [max_length: 3, min_length: 3])},
+        {:attribute, :image_url,
+         "attribute :image_url, :string, public?: true, constraints: [max_length: 2000]"},
+        {:attribute, :position,
+         "attribute :position, :integer, allow_nil?: false, public?: true, default: 0"},
+        {:identity, :unique_slug, "identity :unique_slug, [:slug]"}
+      ] ++ cents ++ for({name, code} <- actions(decimal?), do: {:action, name, code})
+    end
+
+    defp actions(decimal?) do
+      {price, load} =
+        if decimal?,
+          do: {:price, "\n  prepare build(load: [:price_cents])"},
+          else: {:price_cents, ""}
+
+      [
+        add: """
+        create :add do
+          accept [:slug, :name, :description, :#{price}, :currency, :image_url, :position]
+          upsert? true
+          upsert_identity :unique_slug
+        end
+        """,
+        listed: """
+        read :listed do
+          prepare build(sort: [position: :asc, name: :asc])#{load}
+        end
+        """,
+        by_slug: """
+        read :by_slug do
+          get? true
+          argument :slug, :string, allow_nil?: false
+          filter expr(slug == ^arg(:slug))#{load}
+        end
+        """,
+        by_ids: """
+        read :by_ids do
+          argument :ids, {:array, :uuid}, allow_nil?: false
+          filter expr(id in ^arg(:ids))
+          prepare build(sort: [position: :asc, name: :asc])#{load}
+        end
+        """
+      ]
+    end
+
+    defp price(true, cents), do: ~s|price: Decimal.new("#{div(cents, 100)}.00")|
+    defp price(false, cents), do: "price_cents: #{cents}"
+
+    defp seeds(domain, decimal?) do
       """
       # Sample products for an empty catalog. Change them in the database, or
       # here before the first build.
       if #{inspect(domain)}.list_products!() == [] do
         for product <- [
-              %{slug: "sample-mug", name: "Sample mug", price_cents: 1800, position: 1},
-              %{slug: "sample-tote", name: "Sample tote bag", price_cents: 2400, position: 2}
+              %{slug: "sample-mug", name: "Sample mug", #{price(decimal?, 1800)}, position: 1},
+              %{slug: "sample-tote", name: "Sample tote bag", #{price(decimal?, 2400)}, position: 2}
             ] do
           #{inspect(domain)}.add_product!(product)
         end
@@ -110,27 +210,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         actions do
           defaults [:read]
 
-          create :add do
-            accept [:slug, :name, :description, :price_cents, :currency, :image_url, :position]
-            upsert? true
-            upsert_identity :unique_slug
-          end
-
-          read :listed do
-            prepare build(sort: [position: :asc, name: :asc])
-          end
-
-          read :by_slug do
-            get? true
-            argument :slug, :string, allow_nil?: false
-            filter expr(slug == ^arg(:slug))
-          end
-
-          read :by_ids do
-            argument :ids, {:array, :uuid}, allow_nil?: false
-            filter expr(id in ^arg(:ids))
-            prepare build(sort: [position: :asc, name: :asc])
-          end
+      #{actions(false) |> Keyword.values() |> Enum.join("\n")}
         end
 
         attributes do
@@ -267,7 +347,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           ~H\"\"\"
           <form action="/cart" method="post" class="add-to-cart">
             <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
-            <input type="hidden" name="product" value={@product.slug} />
+            <input type="hidden" name="product" value={@product.id} />
             <label>
               Quantity <input type="number" name="quantity" value="1" min="1" max="99" />
             </label>
@@ -320,9 +400,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
         alias #{cart}
 
-        def add(conn, %{"product" => slug} = params) do
-          case #{inspect(domain)}.get_product(slug) do
-            {:ok, product} ->
+        def add(conn, %{"product" => id} = params) do
+          case #{inspect(domain)}.products_by_ids([id]) do
+            {:ok, [product]} ->
               cart = Cart.add(cart(conn), product.id, Cart.quantity(params["quantity"]))
 
               conn
@@ -330,7 +410,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
               |> put_flash(:info, "\#{product.name} is in your cart.")
               |> redirect(to: "/cart")
 
-            {:error, _not_found} ->
+            _not_for_sale ->
               conn
               |> put_flash(:error, "That product is no longer for sale.")
               |> redirect(to: "/cart")
@@ -338,6 +418,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         end
 
         def add(conn, _params), do: redirect(conn, to: "/cart")
+
+        def show(conn, _params) do
+          lines = Cart.lines(cart(conn))
+
+          render(conn, :show,
+            lines: lines,
+            total_cents: Cart.total_cents(lines),
+            cart_count: Cart.count(cart(conn))
+          )
+        end
 
         def remove(conn, %{"product_id" => id}) do
           conn
@@ -350,6 +440,37 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         defp cart(conn), do: get_session(conn, :cart) || %{}
       end
       """
+    end
+
+    defp page(web) do
+      """
+      defmodule #{web}.CartHTML do
+        use #{web}, :html
+
+        def show(assigns) do
+          ~H\"\"\"
+          #{markup(web)}
+          \"\"\"
+        end
+      end
+      """
+    end
+
+    defp markup(web) do
+      """
+      <main class="cart">
+        <p :if={Phoenix.Flash.get(@flash, :info)} role="status">
+          {Phoenix.Flash.get(@flash, :info)}
+        </p>
+        <p :if={Phoenix.Flash.get(@flash, :error)} role="alert">
+          {Phoenix.Flash.get(@flash, :error)}
+        </p>
+        <h1>Your cart <#{web}.Cart.cart_count count={@cart_count} /></h1>
+        <#{web}.Cart.cart_lines lines={@lines} total_cents={@total_cents} removable />
+      </main>
+      """
+      |> String.trim_trailing()
+      |> String.replace("\n", "\n    ")
     end
 
     defp live(web, cart) do
@@ -375,23 +496,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         @impl true
         def render(assigns) do
           ~H\"\"\"
-          <main class="cart">
-            <p :if={Phoenix.Flash.get(@flash, :info)} role="status">
-              {Phoenix.Flash.get(@flash, :info)}
-            </p>
-            <p :if={Phoenix.Flash.get(@flash, :error)} role="alert">
-              {Phoenix.Flash.get(@flash, :error)}
-            </p>
-            <h1>Your cart <#{web}.Cart.cart_count count={@cart_count} /></h1>
-            <#{web}.Cart.cart_lines lines={@lines} total_cents={@total_cents} removable />
-          </main>
+          #{markup(web)}
           \"\"\"
         end
       end
       """
     end
 
-    defp test(web, resource) do
+    defp test(web, resource, decimal?) do
       """
       defmodule #{web}.CartTest do
         use #{web}.ConnCase, async: true
@@ -399,13 +511,13 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         import PhoenixTest
 
         setup do
-          %{mug: seed!(#{inspect(resource)}, %{slug: "mug", name: "Enamel Mug", price_cents: 1800})}
+          %{mug: seed!(#{inspect(resource)}, %{slug: "mug", name: "Enamel Mug", #{price(decimal?, 1800)}})}
         end
 
         test "a product added to the cart shows with its price, the total and the count",
-             %{conn: conn} do
+             %{conn: conn, mug: mug} do
           conn
-          |> post("/cart", %{"product" => "mug", "quantity" => "2"})
+          |> post("/cart", %{"product" => mug.id, "quantity" => "2"})
           |> recycle()
           |> visit("/cart")
           |> assert_has("[role=status]", text: "Enamel Mug is in your cart.")
@@ -414,10 +526,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           |> assert_has(".cart-count", text: "2")
         end
 
-        test "the cart is kept across visits and a line can be removed", %{conn: conn} do
+        test "the cart is kept across visits and a line can be removed", %{conn: conn, mug: mug} do
           conn =
             conn
-            |> post("/cart", %{"product" => "mug", "quantity" => "1"})
+            |> post("/cart", %{"product" => mug.id, "quantity" => "1"})
             |> recycle()
 
           conn
@@ -429,9 +541,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         end
 
         test "a quantity that is not a whole number from 1 to 99 adds the nearest one",
-             %{conn: conn} do
+             %{conn: conn, mug: mug} do
           conn
-          |> post("/cart", %{"product" => "mug", "quantity" => "500"})
+          |> post("/cart", %{"product" => mug.id, "quantity" => "500"})
           |> recycle()
           |> visit("/cart")
           |> assert_has(".cart-count", text: "99")

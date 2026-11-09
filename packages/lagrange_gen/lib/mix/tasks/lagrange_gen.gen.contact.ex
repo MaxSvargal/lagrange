@@ -31,11 +31,45 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
       igniter
       |> Igniter.compose_task("lagrange_gen.gen.backend", [])
-      |> LagrangeGen.create_module(
+      |> LagrangeGen.ensure_resource(
         resource,
-        resource(app, resource, domain, LagrangeGen.repo(igniter))
+        resource(app, resource, domain, LagrangeGen.repo(igniter)),
+        parts()
       )
       |> Ash.Domain.Igniter.add_resource_reference(domain, resource)
+      |> interfaces(domain, resource)
+      |> web_modules(web_module, web, domain)
+      |> Igniter.compose_task("lagrange_gen.gen.page", ["/contact", "--title", "Contact"])
+      |> LagrangeGen.insert(
+        "#{dir}/controllers/page_html/contact.html.heex",
+        "contact_form",
+        "</h1>\n",
+        "</h1>\n  <#{web}.Contact.contact_form flash={@flash} return_to=\"/contact\" />\n"
+      )
+      |> LagrangeGen.browser_routes(
+        "ContactController, :create",
+        ~s(post "/contact", ContactController, :create)
+      )
+      |> owner_messages(dir, web_module)
+      |> LagrangeGen.create_module(
+        Module.concat(web_module, ContactTest),
+        test(app, web, domain, resource),
+        :test
+      )
+    end
+
+    defp web_modules(igniter, web_module, web, domain) do
+      igniter
+      |> LagrangeGen.create_module(Module.concat(web_module, Contact), component(web, domain))
+      |> LagrangeGen.create_module(
+        Module.concat(web_module, ContactController),
+        controller(web, domain)
+      )
+      |> LagrangeGen.create_module(Module.concat(web_module, ContactHTML), messages_page(web))
+    end
+
+    defp interfaces(igniter, domain, resource) do
+      igniter
       |> Ash.Domain.Igniter.add_new_code_interface(
         domain,
         resource,
@@ -48,36 +82,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         :list_contact_messages,
         "define :list_contact_messages, action: :newest_first"
       )
-      |> LagrangeGen.create_module(Module.concat(web_module, Contact), component(web, domain))
-      |> LagrangeGen.create_module(
-        Module.concat(web_module, ContactController),
-        controller(web, domain)
-      )
-      |> LagrangeGen.create_module(Module.concat(web_module, ContactHTML), """
-      defmodule #{web}.ContactHTML do
-        use #{web}, :html
+    end
 
-        def index(assigns) do
-          ~H\"\"\"
-          <main>
-            <h1>Messages</h1>
-            <#{web}.Contact.messages />
-          </main>
-          \"\"\"
-        end
-      end
-      """)
-      |> Igniter.compose_task("lagrange_gen.gen.page", ["/contact", "--title", "Contact"])
-      |> LagrangeGen.insert(
-        "#{dir}/controllers/page_html/contact.html.heex",
-        "contact_form",
-        "</h1>\n",
-        "</h1>\n  <#{web}.Contact.contact_form flash={@flash} return_to=\"/contact\" />\n"
-      )
-      |> LagrangeGen.browser_routes(
-        "ContactController, :create",
-        ~s(post "/contact", ContactController, :create)
-      )
+    defp owner_messages(igniter, dir, web_module) do
+      igniter
       |> LagrangeGen.insert(
         dir <> "/router.ex",
         "ContactController, :index",
@@ -90,11 +98,38 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         "<ul class=\"owner-pages\">\n",
         "<ul class=\"owner-pages\">\n    <li><a href=\"/owner/messages\">Messages</a></li>\n"
       )
-      |> LagrangeGen.create_module(
-        Module.concat(web_module, ContactTest),
-        test(app, web, domain, resource),
-        :test
-      )
+    end
+
+    defp messages_page(web) do
+      """
+      defmodule #{web}.ContactHTML do
+        use #{web}, :html
+
+        def index(assigns) do
+          ~H\"\"\"
+          <main>
+            <h1>Messages</h1>
+            <#{web}.Contact.messages />
+          </main>
+          \"\"\"
+        end
+      end
+      """
+    end
+
+    defp parts do
+      [
+        {:attribute, :name,
+         "attribute :name, :string, public?: true, constraints: [max_length: 200]"},
+        {:attribute, :email,
+         "attribute :email, :string, public?: true, constraints: [max_length: 320]"},
+        {:attribute, :message,
+         "attribute :message, :string, public?: true, constraints: [max_length: 5000]"},
+        {:attribute, :inserted_at, "create_timestamp :inserted_at, public?: true"},
+        {:action, :submit, "create :submit do\n  accept [:name, :email, :message]\nend\n"},
+        {:action, :newest_first,
+         "read :newest_first do\n  prepare build(sort: [inserted_at: :desc])\nend\n"}
+      ]
     end
 
     defp resource(app, resource, domain, repo) do
