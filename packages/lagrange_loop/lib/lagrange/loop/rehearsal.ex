@@ -15,13 +15,16 @@ defmodule Lagrange.Loop.Rehearsal do
   Rehearses `change` of the checkout at `root`: `{:ok, :converged, path}`,
   or `{:error, text}`. Options: `:model` (default the cheapest of the loop's
   model table), `:executable` (the agent CLI, default `claude`),
-  `:scratch` (the scratch directory), `:profile` and `:progress`.
+  `:scratch` (the scratch directory), `:agent`, `:agent_opts` (whose
+  `:executable` wins), `:profile` and `:progress`. It writes into the
+  newest archived directory of `change` when the open one is gone.
   """
   @spec run(Path.t(), String.t(), keyword()) ::
           {:ok, :converged, Path.t()} | {:error, String.t()}
   def run(root, change, opts \\ []) do
     model = opts[:model] || cheapest(Config.load(root))
-    executable = Keyword.get(opts, :executable, "claude")
+    agent_opts = Keyword.get(opts, :agent_opts, [])
+    executable = agent_opts[:executable] || Keyword.get(opts, :executable, "claude")
 
     scratch =
       opts[:scratch] ||
@@ -37,13 +40,13 @@ defmodule Lagrange.Loop.Rehearsal do
             product,
             ["rehearsal"],
             [
-              agent_opts: [executable: executable],
+              agent_opts: Keyword.put(agent_opts, :executable, executable),
               check: &check/4,
               prepare: false,
               preflight: false,
               land: false,
               worktrees: Path.join(scratch, "worktrees")
-            ] ++ Keyword.take(opts, [:profile, :progress])
+            ] ++ Keyword.take(opts, [:agent, :profile, :progress])
           )
 
         record(root, change, result, product, version, model, tree)
@@ -53,8 +56,20 @@ defmodule Lagrange.Loop.Rehearsal do
     end
   end
 
+  @doc """
+  Whether `finding` is the `loop.rehearsal` gate step asking for a
+  rehearsal of `change` and of no other change (`coding-loop/FR-252`).
+  """
+  @spec wanted?(map(), String.t()) :: boolean()
+  def wanted?(%{step: "loop.rehearsal", message: message}, change) do
+    names = Regex.scan(~r/mix lagrange\.loop rehearse (\S+)/, message, capture: :all_but_first)
+    names != [] and Enum.all?(names, &(&1 == [change]))
+  end
+
+  def wanted?(_finding, _change), do: false
+
   defp record(root, change, {:ok, :converged, _loop}, product, version, model, tree) do
-    path = Path.join([root, "openspec", "changes", change, "rehearsal.txt"])
+    path = Path.join(dir(root, change), "rehearsal.txt")
 
     File.write!(path, """
     cli: #{version}
@@ -73,6 +88,15 @@ defmodule Lagrange.Loop.Rehearsal do
 
   defp record(_root, _change, {:refused, reasons}, _product, _version, _model, _tree),
     do: {:error, "the rehearsal refused to start: " <> Enum.join(reasons, "; ")}
+
+  defp dir(root, change) do
+    open = Path.join([root, "openspec", "changes", change])
+
+    archived =
+      Path.wildcard(Path.join([root, "openspec", "changes", "archive", "????-??-??-" <> change]))
+
+    if File.dir?(open) or archived == [], do: open, else: Enum.max(archived)
+  end
 
   defp indent(text),
     do: text |> String.split("\n", trim: true) |> Enum.map_join("\n", &("  " <> &1))
