@@ -1843,3 +1843,27 @@ For the repository marked `prepush: true`, the `loop_host` play SHALL create `<l
 - **GIVEN** a seat clone with a real pass directory and a shared directory holding other passes
 - **WHEN** a run starts in that seat
 - **THEN** the shared directory holds both sets, the seat's store is a symlink, and a second run changes nothing
+
+### Requirement: `deployment/FR-262` - the mirror hook records a request and the prepush account proves it
+
+For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the prepush account a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged.
+
+#### Scenario: a push by another user writes the request and starts nothing {#deployment/FR-262/S1}
+- **GIVEN** the converged mirror and a pusher who is not the prepush account
+- **WHEN** `main` is pushed, and separately another branch
+- **THEN** `lagrange-green-request` holds the sha, is group-writable, and no proof process starts, no `green` moves and no marker is written; the other branch writes no request
+
+#### Scenario: a request that cannot be written is recorded {#deployment/FR-262/S2}
+- **GIVEN** the move of the request into place fails
+- **WHEN** `main` is pushed
+- **THEN** the push succeeds, no request or temporary file remains, and `lagrange-green-failed` holds the sha and the reason
+
+#### Scenario: the converge installs and enables the units {#deployment/FR-262/S3}
+- **GIVEN** a repository row marked `prepush: true` that `dev1` works in
+- **WHEN** the loop play converges, and then converges again
+- **THEN** `lagrange-green.path` watches the mirror's request, `lagrange-green.service` is a oneshot naming the helper, the mirror and the prepush helper, the path unit is linked into `paths.target.wants`, and the second converge reports no change
+
+#### Scenario: a push during a running proof is proven after it {#deployment/FR-262/S4}
+- **GIVEN** `lagrange-green.service` is running a proof
+- **WHEN** a push of `main` rewrites the request to a new sha before the proof ends
+- **THEN** the service proves the new sha before it exits, and exits when the request equals the sha it last proved
