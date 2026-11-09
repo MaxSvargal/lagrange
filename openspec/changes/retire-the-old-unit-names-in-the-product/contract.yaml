@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-288/S1
+    test: test/old_unit_names_test.exs
+    app: lagrange_host
