@@ -105,6 +105,15 @@ defmodule Ops.LandTest do
     assert message =~ "git -C #{ctx.wt} merge --no-edit origin/main"
   end
 
+  @tag scenario: "coding-loop/FR-251/S3"
+  test "main moving during both gate rounds fails with the merge fix", ctx do
+    moved = Keyword.update!(ctx.opts, :env, &[{"STUB_KEEP_MOVING", "1"} | &1])
+
+    assert {{:error, message}, _} = land(%{ctx | opts: moved}, ["lane/one"])
+    assert message =~ "origin/main moved"
+    refute message =~ "push origin HEAD:main"
+  end
+
   @tag scenario: "coding-loop/FR-249/S4"
   test "an unknown branch creates nothing; a conflict names the fix", ctx do
     assert {{:error, message}, _} = land(ctx, ["lane/one", "lane/none"])
