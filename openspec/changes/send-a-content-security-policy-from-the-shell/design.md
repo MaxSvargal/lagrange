@@ -160,7 +160,7 @@ out sets its own policy on the endpoint the same day.
 
 ## Enforcement
 
-`web-shell/FR-431` by the one test file of D6, run by `mix precommit` on
+`web-shell/FR-434` by the one test file of D6, run by `mix precommit` on
 the web kit. The pipeline list is shared by the macro and the test, so a
 pipeline without the plug fails S1.
 

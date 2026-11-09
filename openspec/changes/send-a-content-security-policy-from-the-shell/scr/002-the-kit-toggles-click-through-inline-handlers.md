@@ -2,12 +2,12 @@
 
 Recommended: add task 1.4: the kit's `toggle/1` and `toggle_group_item/1` stop using an inline `onclick`, so the default stays free of `'unsafe-hashes'`.
 
-Status: open
+Status: proposed
 
 ## Trigger
 
 Signature: contradiction
-Criterion: web-shell/FR-431 (default policy) against tasks.md 3.1 (no violation with the product's entries)
+Criterion: web-shell/FR-434 (default policy) against tasks.md 3.1 (no violation with the product's entries)
 Iterations affected: 1
 Cost to date on this criterion: $0.00
 
@@ -75,7 +75,7 @@ Capabilities affected: web-shell, the kit's UI components
 - [ ] contract.yaml
 - [ ] specs/web-shell/spec.md
 - [x] tasks.md (a new 1.4, by the owner)
-- [ ] tests for web-shell/FR-431
+- [ ] tests for web-shell/FR-434
 
 ## Alternatives considered
 

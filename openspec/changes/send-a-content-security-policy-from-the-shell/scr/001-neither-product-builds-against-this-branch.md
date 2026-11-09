@@ -73,7 +73,7 @@ Capabilities affected: web-shell
 - [ ] contract.yaml
 - [ ] specs/web-shell/spec.md
 - [x] tasks.md (3.1's wording, by the owner)
-- [ ] tests for web-shell/FR-431
+- [ ] tests for web-shell/FR-434
 
 ## Alternatives considered
 

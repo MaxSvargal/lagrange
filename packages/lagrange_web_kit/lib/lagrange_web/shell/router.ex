@@ -43,7 +43,7 @@ defmodule LagrangeWeb.Shell.Router do
 
   @doc """
   Defines the pipelines, each led by `LagrangeWeb.Plugs.ContentSecurityPolicy`
-  (`web-shell/FR-431`).
+  (`web-shell/FR-434`).
 
     * `otp_app:` defaults to `:lagrange_kernel`, the app whose `ash_domains`
       hold `Lagrange.Accounts`.

@@ -31,7 +31,7 @@
 
 - Every pipeline `shell_pipelines/1` defines sends a content security
   policy through `LagrangeWeb.Plugs.ContentSecurityPolicy`, unless the
-  endpoint set one ahead of the router (`web-shell/FR-431`). Scripts load
+  endpoint set one ahead of the router (`web-shell/FR-434`). Scripts load
   from the endpoint's own and static origins and by the hash of the root
   layout's inline scripts; nothing else inline runs. A page that loads
   from another host, or renders an inline script of its own, breaks until

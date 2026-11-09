@@ -31,7 +31,7 @@ defmodule LagrangeWeb.Shell.Live.ClientScope do
   @spec boot_script() :: String.t()
   def boot_script, do: elem(boot(), 0)
 
-  @doc "The `script-src` hash of `boot_script/0` (`web-shell/FR-431`)."
+  @doc "The `script-src` hash of `boot_script/0` (`web-shell/FR-434`)."
   @spec boot_hash() :: String.t()
   def boot_hash, do: elem(boot(), 1)
 

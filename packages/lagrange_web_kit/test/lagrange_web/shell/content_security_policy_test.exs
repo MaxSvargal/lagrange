@@ -149,8 +149,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     end)
   end
 
-  describe "web-shell/FR-431/S1" do
-    @tag scenario: "web-shell/FR-431/S1"
+  describe "web-shell/FR-434/S1" do
+    @tag scenario: "web-shell/FR-434/S1"
     test "each shell pipeline alone, a halting one included, sends the default once" do
       expected = default_policy()
 
@@ -165,7 +165,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
       assert %{halted: true} = run(fn -> Router.require_member(conn(), []) end)
     end
 
-    @tag scenario: "web-shell/FR-431/S1"
+    @tag scenario: "web-shell/FR-434/S1"
     test "a static origin apart from the endpoint's is a source for what it serves" do
       static = LagrangeWeb.Shell.ContentSecurityPolicyTest.StaticEndpoint
       [policy] = conn(:get, "/", static) |> Router.browser_session([]) |> policies()
@@ -179,8 +179,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     end
   end
 
-  describe "web-shell/FR-431/S2" do
-    @tag scenario: "web-shell/FR-431/S2"
+  describe "web-shell/FR-434/S2" do
+    @tag scenario: "web-shell/FR-434/S2"
     test "every GET route mounted through a shell pipeline answers the default" do
       expected = default_policy()
       routes = shell_routes(Router)
@@ -198,8 +198,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     end
   end
 
-  describe "web-shell/FR-431/S3" do
-    @tag scenario: "web-shell/FR-431/S3"
+  describe "web-shell/FR-434/S3" do
+    @tag scenario: "web-shell/FR-434/S3"
     test "every inline script of the root layout runs by hash and nothing else inline runs" do
       [policy] = run(fn -> Router.browser(conn(), []) end) |> policies()
       script_src = directives(policy) |> Map.new() |> Map.fetch!("script-src")
@@ -212,8 +212,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     end
   end
 
-  describe "web-shell/FR-431/S4" do
-    @tag scenario: "web-shell/FR-431/S4"
+  describe "web-shell/FR-434/S4" do
+    @tag scenario: "web-shell/FR-434/S4"
     test "csp: appends a product's sources and adds a directive the default lacks" do
       default = directives(default_policy())
 
@@ -239,8 +239,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     end
   end
 
-  describe "web-shell/FR-431/S5" do
-    @tag scenario: "web-shell/FR-431/S5"
+  describe "web-shell/FR-434/S5" do
+    @tag scenario: "web-shell/FR-434/S5"
     test "an endpoint's own policy, set ahead of the router, is the only one sent" do
       start_supervised!({Endpoint, secret_key_base: String.duplicate("e", 64)})
 

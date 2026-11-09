@@ -29,7 +29,7 @@ below are the same on both:
 
 ## What Changes
 
-- **Every shell pipeline sends a default policy** (`web-shell/FR-431`).
+- **Every shell pipeline sends a default policy** (`web-shell/FR-434`).
   A new plug, `LagrangeWeb.Plugs.ContentSecurityPolicy`, is the first plug
   of every pipeline `shell_pipelines/1` defines. It sets the policy when the
   response has none yet, so Phoenix's two-directive default is no longer
@@ -57,7 +57,7 @@ None.
 ### Modified Capabilities
 
 - `web-shell`: every shell pipeline sends a content security policy
-  (`web-shell/FR-431`).
+  (`web-shell/FR-434`).
 
 ## Impact
 
@@ -70,7 +70,7 @@ None.
   `README.md` and `api.snapshot`. Its tests gain
   `test/lagrange_web/shell/content_security_policy_test.exs`.
 - `lagrange_admin_kit`: none. Its endpoint sets its policy ahead of the
-  router, which the plug keeps (`web-shell/FR-431/S5`).
+  router, which the plug keeps (`web-shell/FR-434/S5`).
 - No resource, migration or `Application` env change.
 
 ## Non-Goals
