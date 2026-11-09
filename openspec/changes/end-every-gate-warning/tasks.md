@@ -33,7 +33,7 @@
 - [ ] 4.2 After task 2.1 of `pay-down-the-warnings-main-carries` triages the 10 files, set `blocking?: true` on `Gatehouse.Tests.RuleTests` for a file not in `ops/baselines/rule_tests.tsv`. Verify a fixture file outside the baseline fails `mix gatehouse.step rule_tests`. Oracle: as 4.1.
   Fault-injection: the baseline is read as a prefix match, so a new file under a listed directory passes.
   Caught-by: `packages/gatehouse/test/gatehouse/tests/rule_tests_test.exs`.
-- [ ] 4.3 Make `spec bytes` an error once `split-the-gates-out-of-the-testing-capability` lands. Verify a fixture spec over its row fails `mix openspec.check`. Oracle: the check's exit is non-zero for the fixture and zero on this tree.
+- [ ] 4.3 Make `spec bytes` an error once `split-the-testing-capability` lands. Verify a fixture spec over its row fails `mix openspec.check`. Oracle: the check's exit is non-zero for the fixture and zero on this tree.
   Fault-injection: the check compares against the old row.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/spec_bytes_test.exs`.
 - [ ] 4.4 After 3.4, make a `package_surface` row not in `surface.baseline` fail the step. Verify a fixture module with a new dead function fails it. Oracle: as 4.1.

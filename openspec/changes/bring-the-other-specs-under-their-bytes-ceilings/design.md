@@ -84,16 +84,6 @@ is written in the same commit. `coding-loop` will grow when the other
 changes that define it archive, so its row is set at the size after the
 last of them, not at 6814 bytes.
 
-### D5. The duplicate draft goes
-
-`split-the-gates-out-of-the-testing-capability` holds SCR-001, which asks
-the person to split or to raise the `testing` row. The owner answered in
-`split-the-testing-capability` Why (2026-11-05), so the SCR is answered
-elsewhere and waits in the person's queue for nothing. Two changes name
-it as an example (`list-the-persons-decisions-from-the-repository`,
-`move-the-openspec-process-tasks-into-gatehouse-openspec`), so the
-removal edits those lines in the same commit.
-
 ## Risks / Trade-offs
 
 - Seven new capability names are seven new words every product reads in a
