@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   # deployed application answers at all, and a per-design route list belongs to
   # the generation gate that has the page set in front of it.
   @smoke_routes ["/"]
+  @assets_command "if mix help assets.deploy >/dev/null 2>&1; then mix assets.deploy; fi"
 
   # Build: move the tree the artifact names into the target workspace, then
   # ask `Probe.compiles/2` whether the application builds.
@@ -157,6 +158,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
          :ok <- prebuilt(run, run.record),
          :ok <- Schema.step(run.record, "mix deps.get", :build, in_slot(run)),
          :ok <- Probe.compiles(run.record, in_slot(run)),
+         :ok <- Schema.step(run.record, @assets_command, :assets, in_slot(run)),
          :ok <- released(run) do
       {:ok, run}
     else
@@ -189,7 +191,6 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp release_command do
     "( set -e; export MIX_ENV=prod; " <>
       "HEX_OFFLINE=1 mix deps.get --only prod || mix deps.get --only prod; " <>
-      "if mix help assets.deploy >/dev/null 2>&1; then mix assets.deploy; fi; " <>
       "mix release #{MaterializedApp.release()} --overwrite --path _release )"
   end
 
@@ -456,8 +457,9 @@ defmodule Lagrange.Hosting.Publish.Phases do
          {:ok, _sha} <- Session.publish_ref(root, @published_ref, commit),
          :ok <- Schema.step(record, "mix deps.get", :rollback, []),
          :ok <- Probe.compiles(record, []),
+         :ok <- Schema.step(record, @assets_command, :rollback, []),
          {:ok, started} <- replace_compute(record),
-         :ok <- Probe.serves(started.address, @smoke_routes, []) do
+         :ok <- served(started.address) do
       :ok
     else
       {:error, reason} ->
@@ -492,7 +494,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   @spec smoke(map()) :: {:ok, map()} | {:error, {:smoke, String.t()}}
   def smoke(%{slot: slot} = run) when is_binary(slot) do
     with {:ok, address} <- Candidate.address(run.plan.mechanism, run.record, slot),
-         :ok <- Probe.serves(address, @smoke_routes, []) do
+         :ok <- served(address) do
       {:ok, %{run | address: address}}
     else
       {:error, reason} -> {:error, {:smoke, Transitions.describe(reason)}}
@@ -502,7 +504,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   def smoke(run) do
     case Hosting.sandbox_for_environment(run.world.target.id) do
       {:ok, record} ->
-        case Probe.serves(record.address, @smoke_routes, []) do
+        case served(record.address) do
           :ok -> {:ok, %{run | record: record}}
           {:error, reason} -> {:error, {:smoke, Transitions.describe(reason)}}
         end
@@ -510,5 +512,10 @@ defmodule Lagrange.Hosting.Publish.Phases do
       {:error, reason} ->
         {:error, {:smoke, Transitions.describe(reason)}}
     end
+  end
+
+  defp served(address) do
+    with :ok <- Probe.serves(address, @smoke_routes, []),
+         do: Probe.links_served(address, hd(@smoke_routes))
   end
 end

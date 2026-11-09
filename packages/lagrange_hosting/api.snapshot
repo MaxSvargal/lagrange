@@ -190,6 +190,7 @@ fun Lagrange.Hosting.PaymentWebhook.remove_endpoints/3
 fun Lagrange.Hosting.PaymentWebhook.unset_secret/3
 fun Lagrange.Hosting.PaymentWebhook.webhook_secret_name/0
 fun Lagrange.Hosting.Probe.compiles/2
+fun Lagrange.Hosting.Probe.links_served/2
 fun Lagrange.Hosting.Probe.serves/3
 fun Lagrange.Hosting.Product.impl/0
 fun Lagrange.Hosting.Product.port?/1
