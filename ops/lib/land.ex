@@ -14,7 +14,7 @@ defmodule Ops.Land do
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @rounds 2
-  @keepalive ~s(GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200")
+  @ssh "ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200"
 
   @doc """
   Lands `branches` from checkout `root`. Options: `:name` (default the
@@ -25,8 +25,8 @@ defmodule Ops.Land do
   @spec run(Path.t(), [String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def run(root, [first | _] = branches, opts \\ []) do
     name = opts[:name] || Path.basename(first)
-    dir = Path.expand(opts[:dir] || LaneNew.default_dir(root, "land-" <> name))
-    env = [{"GATEHOUSE_ACTOR", "orchestrator"} | opts[:env] || []]
+    dir = dir(root, branches, opts)
+    env = env(opts)
     mix = opts[:mix] || "mix"
 
     with :ok <- git(root, ["fetch", "origin"], env, "fetch origin"),
@@ -34,9 +34,24 @@ defmodule Ops.Land do
          :ok <- tree(root, name, dir, env),
          :ok <- merge(dir, branches, env),
          :ok <- gated(mix, dir, env, @rounds) do
-      {:ok, "#{@keepalive} git -C #{dir} push origin HEAD:main"}
+      {:ok, ~s(GIT_SSH_COMMAND="#{@ssh}" git -C #{dir} push origin HEAD:main)}
     end
   end
+
+  @doc "The land tree `run/3` uses for these branches and options."
+  @spec dir(Path.t(), [String.t()], keyword()) :: Path.t()
+  def dir(root, [first | _], opts) do
+    name = opts[:name] || Path.basename(first)
+    Path.expand(opts[:dir] || LaneNew.default_dir(root, "land-" <> name))
+  end
+
+  @doc "The environment of every step: the orchestrator actor and `:env`."
+  @spec env(keyword()) :: [{String.t(), String.t()}]
+  def env(opts), do: [{"GATEHOUSE_ACTOR", "orchestrator"} | opts[:env] || []]
+
+  @doc "The ssh keepalives a push from a land tree carries."
+  @spec keepalive() :: {String.t(), String.t()}
+  def keepalive, do: {"GIT_SSH_COMMAND", @ssh}
 
   defp gated(mix, dir, env, rounds) do
     with :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
@@ -135,7 +150,9 @@ defmodule Ops.Land do
     end
   end
 
-  defp ancestor(dir, env) do
+  @doc "`:ok` when the fetched `origin/main` is an ancestor of `dir`'s head, `:moved` when not."
+  @spec ancestor(Path.t(), [{String.t(), String.t()}]) :: :ok | :moved | {:error, String.t()}
+  def ancestor(dir, env) do
     case cmd(dir, ["merge-base", "--is-ancestor", "origin/main", "HEAD"], env) do
       {_, 0} ->
         :ok
