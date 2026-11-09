@@ -1,72 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-151` - one command starts a lane, and running it again finishes what is missing
-
-`mix gatehouse.lane.start CHANGE [--lane N] [--ids CAPABILITY:COUNT ...]`
-SHALL bring lane N (default 1) of CHANGE to ready, in this order, doing
-each step only when its result is missing and printing each step with
-`done` or `already`: check the `handback` disk floor of
-`testing/FR-1057` and on failure exit 75 having changed nothing; create
-the branch `loop/CHANGE/lane-N` from the local base ref; add its worktree
-at `<root>/CHANGE-lane-N`, where root is `lanes: [root:]` in the gate
-configuration or else the main checkout's directory name with `-wt`
-beside it; bring the worktree's `deps/` and `_build/` from the main
-checkout by the preparation of `testing/FR-1028`, cloning copy-on-write
-where the file system allows; link `openspec/schemas` and install the
-git hooks; reserve COUNT requirement ids of each named capability for the
-branch by `verification/FR-1105`. It SHALL end by printing the worktree's
-absolute path, the branch, the base and its sha, the reserved ids and the
-command `mix gatehouse.brief --change CHANGE`, and with `--json` the same
-as one JSON object. It SHALL refuse, exit 1 and change nothing when
-CHANGE is not an open change, when the branch is checked out in another
-worktree than the lane's path, or when the lane's path holds a worktree
-on another branch, naming the path and the branch. A rerun SHALL print the
-ids the branch already holds and reserve no more for a capability that
-holds COUNT.
-
-#### Scenario: a fresh lane {#coding-loop/FR-151/S1}
-- **GIVEN** a fixture repository with an open change C, a main checkout with `deps/` and `_build/`, and enough free disk
-- **WHEN** `mix gatehouse.lane.start C --ids coding-loop:2` runs from the main checkout
-- **THEN** it exits 0, the branch `loop/C/lane-1` exists at the base's head, its worktree holds `deps/`, `_build/` and an `openspec/schemas` link, `core.hooksPath` resolves inside it, two ids are reserved for the branch, and the output names the path, branch, base, ids and brief command
-
-#### Scenario: a second run changes nothing {#coding-loop/FR-151/S2}
-- **GIVEN** the lane of S1 and a `git` and `cp` on the path that record their calls
-- **WHEN** the command of S1 runs again
-- **THEN** it exits 0, every step prints `already`, no `git worktree add`, `git branch` or `cp` call was recorded, and the reservation file lists the same two ids once
-
-#### Scenario: a start cut short is finished {#coding-loop/FR-151/S3}
-- **GIVEN** a lane whose branch and worktree exist and whose `deps/` is missing
-- **WHEN** `mix gatehouse.lane.start C` runs
-- **THEN** the branch and worktree steps print `already`, the deps step prints `done`, and the worktree holds `deps/`
-
-#### Scenario: no room {#coding-loop/FR-151/S4}
-- **GIVEN** a free-disk reading under the `handback` floor
-- **WHEN** `mix gatehouse.lane.start C` runs
-- **THEN** it exits 75 with the `environment:` line, and no branch, worktree or reservation exists for the lane
-
-#### Scenario: the branch is elsewhere {#coding-loop/FR-151/S5}
-- **GIVEN** the branch `loop/C/lane-1` checked out in a worktree at another path
-- **WHEN** `mix gatehouse.lane.start C` runs
-- **THEN** it exits 1 naming that path and the branch, and `git worktree list` is unchanged
-
-#### Scenario: a second lane of one change {#coding-loop/FR-151/S6}
-- **GIVEN** the lane of S1
-- **WHEN** `mix gatehouse.lane.start C --lane 2 --ids coding-loop:1` runs
-- **THEN** the branch `loop/C/lane-2` and its worktree exist beside lane 1, and its reserved id differs from both of lane 1's
-
 ### Requirement: `coding-loop/FR-152` - stopping a lane never removes work the base lacks
 
-`mix gatehouse.lane.stop CHANGE [--lane N]`, or `mix gatehouse.lane.stop
-PATH`, SHALL remove the lane's worktree with `git worktree remove` and
-then its branch with `git branch -d` when the worktree is clean, by the
+`mix gatehouse.lane.stop NAME`, for the lane `mix gatehouse.lane.new
+NAME` made, or `mix gatehouse.lane.stop PATH`, SHALL remove the lane's
+worktree with `git worktree remove` and then its branch with `git branch -d` when the worktree is clean, by the
 test of `testing/FR-1060`, and either the base holds the lane's work by
 that requirement's test or the branch has no commit the base lacks. It
 SHALL never pass `--force` to `git worktree remove` nor `-D` to `git
 branch`. Otherwise it SHALL exit 1, remove nothing, and name each commit
 the base lacks (sha and subject) and each unclean path. When neither the
 worktree nor the branch exists it SHALL exit 0 printing that the lane is
-already stopped. When `mix gatehouse.admit` is loaded it SHALL release the
-lane's lease (`coding-loop/FR-149`) after a removal.
+already stopped.
 
 #### Scenario: a landed lane {#coding-loop/FR-152/S1}
 - **GIVEN** a lane whose branch was merged into the base with a merge commit, and whose worktree holds only ignored files besides its tracked ones
@@ -94,7 +39,7 @@ lane's lease (`coding-loop/FR-149`) after a removal.
 - **THEN** no recorded call holds `--force` or `-D`, the dirty file remains, and the command exits 1 naming the worktree git refused
 
 #### Scenario: already stopped {#coding-loop/FR-152/S6}
-- **GIVEN** no worktree and no branch for lane 1 of C
+- **GIVEN** no worktree and no branch for the lane C
 - **WHEN** `mix gatehouse.lane.stop C` runs
 - **THEN** it exits 0 and prints that the lane is already stopped
 
@@ -147,7 +92,7 @@ keep the task and id fields with the head they were computed at.
 ### Requirement: `coding-loop/FR-154` - the orchestrator reads a lane's report and never resumes a lane only to get one
 
 The orchestrator skill's lane reference SHALL direct the orchestrator to
-start each lane with `mix gatehouse.lane.start`, to read `mix
+start each lane with `mix gatehouse.lane.new`, to read `mix
 gatehouse.lane.report PATH` when a lane's agent ends, whether its final
 message holds a hand-back or not, to resume a lane only to send it
 findings or a task, never to ask for its report, and to remove a lane
@@ -160,7 +105,7 @@ hand-back is a summary of the report, not its only copy.
 #### Scenario: the orchestrator's lane reference {#coding-loop/FR-154/S1}
 - **GIVEN** the shipped `lagrange-orchestrator/references/lanes.md` and `lagrange-reviewer/references/landing.md`
 - **WHEN** a test reads them
-- **THEN** they name `mix gatehouse.lane.start`, `mix gatehouse.lane.report` and `mix gatehouse.lane.stop`, say a lane is not resumed to obtain a report, and hold no `git worktree add` or `git worktree remove` line
+- **THEN** they name `mix gatehouse.lane.new`, `mix gatehouse.lane.report` and `mix gatehouse.lane.stop`, say a lane is not resumed to obtain a report, and hold no `git worktree add` or `git worktree remove` line
 
 #### Scenario: the lane protocol {#coding-loop/FR-154/S2}
 - **GIVEN** the shipped `lagrange-lane-protocol/SKILL.md` and `references/handback.md`
