@@ -9,6 +9,7 @@ defmodule Ops.LandTest do
   import ExUnit.CaptureIO
 
   # protects: coding-loop/FR-249
+  # protects: coding-loop/FR-256
 
   @moduletag :tmp_dir
 
@@ -253,6 +254,58 @@ defmodule Ops.LandTest do
     |> String.split("\n", trim: true)
     |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
     |> Enum.filter(&(&1 in ["precommit", "openspec.check"]))
+  end
+
+  @tag scenario: "coding-loop/FR-256/S1"
+  test "ship: a red land pushes nothing and writes no log row", ctx do
+    before = rev(ctx.origin, "main")
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    assert {{:error, message}, _} = ship(%{ctx | opts: red}, ["lane/one"], log: log)
+    assert message =~ "`mix precommit` failed"
+    assert rev(ctx.origin, "main") == before
+    refute File.exists?(log)
+  end
+
+  @tag scenario: "coding-loop/FR-256/S2"
+  test "ship: a green land is pushed, confirmed and logged", ctx do
+    before = String.trim(rev(ctx.origin, "main"))
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    assert {{:ok, sha}, _} = ship(ctx, ["lane/one", "lane/two"], log: log)
+
+    assert String.trim(rev(ctx.origin, "main")) == sha
+    assert String.trim(git(ctx.wt, ["rev-parse", "HEAD"])) == sha
+
+    assert [row] = log |> File.read!() |> String.split("\n", trim: true)
+    fields = String.split(row, "\t")
+    assert length(fields) == 7
+    assert Enum.at(fields, 3) == "push main " <> sha
+    assert Enum.at(fields, 4) =~ "lane/one lane/two"
+    assert List.last(fields) =~ "git diff --binary #{sha} #{before}"
+  end
+
+  @tag scenario: "coding-loop/FR-256/S3"
+  test "ship: main moving after the land stops before the push", ctx do
+    side = String.trim(rev(ctx.origin, "side"))
+    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+
+    land = fn root, branches, opts ->
+      result = Ops.Land.run(root, branches, opts)
+      git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
+      result
+    end
+
+    assert {{:error, message}, _} = ship(ctx, ["lane/one"], log: log, land: land)
+    assert message =~ "origin/main moved"
+    assert message =~ "fix:"
+    assert String.trim(rev(ctx.origin, "main")) == side
+    refute File.exists?(log)
+  end
+
+  defp ship(ctx, branches, opts) do
+    with_io(fn -> Ops.Ship.run(ctx.main, branches, opts ++ ctx.opts) end)
   end
 
   defp land(ctx, branches, opts \\ []) do
