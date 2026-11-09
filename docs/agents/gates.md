@@ -102,6 +102,11 @@ from them; `mix gates.check` fails on a step with no fix.
   `main`; a pass moves `refs/heads/green` to the sha, forward only, and a
   failure writes the log path to `lagrange-green-failed` in the mirror,
   which `mix lagrange.loop status` shows as `Red main:` (`coding-loop/FR-238`).
+  A proof runs `mix prepush --since <green>`, which scopes the steps by the
+  paths changed since `green` (`verification/FR-1180`); it runs whole when
+  there is no `green`, the last whole proof failed, `.gatehouse.exs` or a
+  test global changed, or the account's nightly `lagrange-green-full.timer`
+  asks (`deployment/FR-295`).
   The server loops' Lagrange checkouts follow `green`: the repository row's
   `branch` is `green`. `mix gatehouse.passed.import prepush <commit> --from
   <ssh-target>:<checkout-path>` still records a loop host's pass locally

@@ -19,15 +19,27 @@
 # main that moved during it is proved without another push (S10); the run exits 1 when the last
 # proof failed. A pass that loses the swap on green to a green moved meanwhile reads green again and
 # goes on; only a green that did not move writes the marker.
+# A proof runs `mix prepush --since GREEN` when green is an ancestor of the tip, and whole when there
+# is no green, the last whole proof failed, or MIRROR/lagrange-green-full-request asks for one; a
+# whole proof is run then even for a tip green covers, unless the tip already has a whole verdict or
+# the marker names it. Each whole proof writes SHA and `passed` or `failed LOG` to
+# MIRROR/lagrange-green-full (deployment/FR-295).
 set -uo pipefail
 
 [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR SHA PREPUSH_HELPER\n' >&2; exit 2; }
 mirror="$1" sha="$2" helper="$3"
 marker="$mirror/lagrange-green-failed"
+full="$mirror/lagrange-green-full"
+asked=""
+[ -e "$mirror/lagrange-green-full-request" ] && rm -f "$mirror/lagrange-green-full-request" && asked=1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 record() {
   printf '%s\t%s\n' "$sha" "$1" > "$marker.$$" && mv "$marker.$$" "$marker"
+}
+
+whole() {
+  printf '%s\t%s\n' "$sha" "$1" > "$full.$$" && mv "$full.$$" "$full"
 }
 
 fail() {
@@ -42,15 +54,22 @@ while :; do
   while :; do
     tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
     [ -z "$tip" ] || sha="$tip"
+    [ -n "$sha" ] || exit "$status"
     short="${sha:0:8}"
 
     current="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
-    if [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
+    [ "$(cut -f1 "$full" 2>/dev/null)" = "$sha" ] && asked=""
+    [ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit "$status"
+    if [ -z "$asked" ] && [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$sha" "$current"; then
       exit "$status"
     fi
-    [ "$(cut -f1 "$marker" 2>/dev/null)" = "$sha" ] && exit "$status"
+    since=""
+    case "$(cut -f2 "$full" 2>/dev/null)" in
+      failed*) ;;
+      *) [ -z "$asked" ] && [ -n "$current" ] && git --git-dir="$mirror" merge-base --is-ancestor "$current" "$sha" && since="$current" ;;
+    esac
 
-    started="$("$helper" main "$sha" 2>&1)" && break
+    started="$("$helper" main "$sha" ${since:+"$since"} 2>&1)" && break
     running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
     attempts=$((attempts + 1))
     if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
@@ -58,6 +77,7 @@ while :; do
     fi
     "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
   done
+  [ -n "$since" ] || asked=""
 
   outfile="$(mktemp)"
   "$helper" --wait "$short" > "$outfile" 2>&1
@@ -67,10 +87,12 @@ while :; do
   if [ "$code" -ne 0 ]; then
     log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
     record "${log:-prepush $short failed with $code}"
+    [ -n "$since" ] || whole "failed ${log:-prepush $short failed with $code}"
     status=1
     continue
   fi
   status=0
+  [ -n "$since" ] || whole passed
 
   old="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
   if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$sha"; then
