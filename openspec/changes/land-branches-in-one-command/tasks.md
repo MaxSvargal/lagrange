@@ -10,4 +10,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run both gates. Verify `mix precommit` and `mix openspec.check` each exit 0. {no-behavior: gate runs; no logic}
+  Note (2026-11-09): both exit 0; their warnings (`package_surface`, `complexity` env_vars, `deprecations`, `registries`, `spec bytes` of testing, `person files`) name no file of this change. `openspec validate land-branches-in-one-command --strict` is valid.
