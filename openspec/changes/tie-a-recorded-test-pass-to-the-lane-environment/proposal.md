@@ -29,10 +29,10 @@ The key hashes files only. From the code:
 ## What Changes
 
 - A test's key also holds an environment fingerprint, as one more
-  global entry beside `.gatehouse.exs tests:` (`testing/FR-1177`).
+  global entry beside `.gatehouse.exs tests:` (`testing/FR-1179`).
 - The fingerprint is computed from the environment the test will run
   in, not the planner's own, so a lane that runs under dash is keyed
-  as dash (`testing/FR-1178`).
+  as dash (`testing/FR-1180`).
 - Existing passes become misses once and are re-recorded.
 
 ## Non-Goals
@@ -50,7 +50,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1177` and `testing/FR-1178`.
+- `testing`: adds `testing/FR-1179` and `testing/FR-1180`.
 
 ## Impact
 

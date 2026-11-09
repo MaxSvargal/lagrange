@@ -51,11 +51,17 @@ different fingerprints for good, so a pass proven on the server no
 longer excuses a Mac run, and `PassImport` of a gate pass is
 unchanged because it copies gate records, not test passes.
 
-## Open Questions
+## Answers
 
-1. Is the `sh` content hash worth its cost against only the real
-   path and `--version`? Recommend the content hash: it is one file.
-2. Should `bash` be in the fingerprint too, since tests shell out to
-   it by name? Recommend no until a failure shows it.
-3. Should the planner refuse to key a lane whose env it cannot see?
-   Recommend fall back to the planner's own env and print a line.
+- The `sh` line holds the content hash of the resolved file.
+- `bash` stays out of the fingerprint until a failure shows it is
+  needed.
+- When the planner cannot see the lane's env, it keys the lane with
+  its own env and prints one line saying so.
+
+## Cost
+
+Landing makes every recorded pass a miss, so the whole suite runs
+once. Each machine class (Mac, dash lane, server) then records its
+own passes and pays that full run once more. The owner has accepted
+this cost.

@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1177/S1
+  - id: testing/FR-1179/S1
     test: test/gatehouse/tests/closure_test.exs
     app: gatehouse
-  - id: testing/FR-1177/S2
+  - id: testing/FR-1179/S2
     test: test/gatehouse/tests/closure_test.exs
     app: gatehouse
-  - id: testing/FR-1177/S3
+  - id: testing/FR-1179/S3
     test: test/gatehouse/tests/closure_test.exs
     app: gatehouse
-  - id: testing/FR-1178/S1
+  - id: testing/FR-1180/S1
     test: test/gatehouse/tests/affected_test.exs
     app: gatehouse
