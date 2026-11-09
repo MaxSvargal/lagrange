@@ -85,3 +85,5 @@ docs/reference/pipelines/
 openspec/specs/sandbox/spec.md
 ops/host.exs
 ops/ported_references.exs
+packages/ledger/lib/ledger/entry.ex
+lib/stock/lot.ex

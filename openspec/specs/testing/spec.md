@@ -3120,3 +3120,14 @@ The repository's `.githooks/pre-push` SHALL run `mix openspec.check` for a push 
 - **GIVEN** a diff touching only `docs/`
 - **WHEN** `mix precommit` plans its steps
 - **THEN** `tree_guards` is unaffected by the diff, and it is affected by a diff touching `packages/lagrange_engine/lib`
+
+### Requirement: `testing/FR-1053` - a no-op compile rewrites no build file
+
+A `mix compile` at the repository root with no source, configuration
+or dependency changed since the last compile SHALL write no file under
+`_build/` and SHALL consolidate no protocol.
+
+#### Scenario: twice in a row {#testing/FR-1053/S1}
+- **GIVEN** a workspace compiled once in the test environment
+- **WHEN** `MIX_ENV=test mix compile --verbose` runs again
+- **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run, except `compile.boundary_view_v2` files whose bytes are unchanged

@@ -1844,7 +1844,7 @@ streams, a `stream:` not in the list.
 The `Gatehouse.SourceRules.TestIntegrity` rule SHALL refuse, for an agent
 actor, a diff whose test files lose more lines matching the assertion
 pattern than they gain, and a diff that changes an existing test file while
-no implementation file changes: no file under a `lib/` directory, and none under a `priv/` directory outside its `test*` and `fixtures` entries. For any other actor it SHALL report the same
+no implementation file changes: no file under a `lib/` directory, none under the repository's `.githooks/` directory, and none under a `priv/` directory outside its `test*` and `fixtures` entries. For any other actor it SHALL report the same
 findings and end the step `warned`.
 
 #### Scenario: assertions removed {#verification/FR-1002/S1}
@@ -1867,6 +1867,10 @@ findings and end the step `warned`.
 - **WHEN** an agent's diff changes an existing test file and only documents and `priv/` test or fixture files
 - **THEN** the step blocks and its finding names the test file
 
+#### Scenario: a hook file changes with its test {#verification/FR-1002/S6}
+- **WHEN** an agent's diff changes an existing test file and a file under `.githooks/`, and no file under `lib/`
+- **THEN** the step finds nothing
+
 ### Requirement: `verification/FR-1003` — an agent does not edit read-only paths
 
 The `:readonly` step SHALL refuse, for an agent actor, a diff that adds,
@@ -1881,7 +1885,7 @@ read these values from here.
 
 The base ref this step and `verification/FR-1002` and `FR-1004` compare
 against SHALL be `mix gatehouse.run --base REF` when given, else the
-`base:` setting, else `main`. When the current branch is the base branch,
+`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`) that contains it, the diff SHALL start from where HEAD left that upstream, so commits that landed upstream while the local ref stayed behind are not the work's. When the current branch is the base branch,
 or HEAD is detached at the base commit, the read-only, task-ledger and
 test-integrity steps SHALL end `skipped` and say why. A named branch at
 the base commit SHALL be checked.
@@ -1903,6 +1907,11 @@ the base commit SHALL be checked.
 - **GIVEN** `base: "develop"` and the current branch `develop`
 - **WHEN** an agent stages a change to a `readonly:` file and the gate runs
 - **THEN** the read-only, task-ledger and test-integrity steps end `skipped`, each saying the branch is the base
+
+#### Scenario: a base behind its upstream {#verification/FR-1003/S6}
+- **GIVEN** a local `main` behind its upstream, and a branch cut from the upstream
+- **WHEN** the branch adds one file and a diff check runs against `main`
+- **THEN** the check sees only that file, not the commits the upstream gained after `main`
 
 ### Requirement: `verification/FR-1004` — a change's task list keeps its tasks
 
