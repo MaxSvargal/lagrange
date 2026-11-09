@@ -1,7 +1,8 @@
 defmodule Lagrange.Hosting.Probe do
   @moduledoc """
-  The two questions the platform asks of a hosted application in its sandbox:
-  does it compile, and does every route answer (`sandbox/FR-001`).
+  The questions the platform asks of a hosted application in its sandbox:
+  does it compile, does every route answer (`sandbox/FR-001`), and does it
+  serve the stylesheets and scripts its page links (`platform/FR-106`).
 
   A generation gate and a publish smoke gate both ask them, and must get the
   same answer; the gate that decides "generation is finished" is
@@ -194,6 +195,84 @@ defmodule Lagrange.Hosting.Probe do
 
       [] ->
         {:ok, status}
+    end
+  end
+
+  @doc """
+  Does every stylesheet and script the page at `route` links from this
+  address answer `200` with a body? A link to another host is not asked.
+  """
+  @spec links_served(String.t(), String.t()) :: :ok | {:error, failure()}
+  def links_served(address, route) do
+    case fetch(address, route) do
+      {:ok, 200, page} -> page |> linked() |> Enum.find_value(:ok, &unserved(address, &1))
+      {:left, _status} -> :ok
+      {:ok, status, _body} -> {:error, {:route, "#{route} answered #{status}"}}
+      {:error, reason} -> {:error, {:route, "#{route} never answered: #{inspect(reason)}"}}
+    end
+  end
+
+  defp linked(page) do
+    stylesheets =
+      for [tag] <- Regex.scan(~r/<link\b[^>]*>/i, page),
+          tag =~ ~r/\brel=["']?stylesheet\b/i,
+          [_, href] <- [Regex.run(~r/\bhref=["']([^"']+)["']/i, tag)],
+          do: href
+
+    scripts = for [_, src] <- Regex.scan(~r/<script\b[^>]*\bsrc=["']([^"']+)["']/i, page), do: src
+
+    (stylesheets ++ scripts)
+    |> Enum.filter(&String.match?(&1, ~r{^/(?!/)}))
+    |> Enum.uniq()
+  end
+
+  defp unserved(address, path) do
+    case fetch(address, path) do
+      {:ok, 200, body} when byte_size(body) > 0 ->
+        nil
+
+      {:left, _status} ->
+        nil
+
+      {:ok, 200, _empty} ->
+        {:error, {:route, "#{path}, which the page links, is empty"}}
+
+      {:ok, status, _body} ->
+        {:error, {:route, "#{path}, which the page links, answered #{status}"}}
+
+      {:error, reason} ->
+        {:error, {:route, "#{path} never answered: #{inspect(reason)}"}}
+    end
+  end
+
+  defp fetch(address, path, hops \\ 0)
+
+  defp fetch(_address, path, hops) when hops > @max_hops,
+    do: {:error, "#{path} redirected more than #{@max_hops} times"}
+
+  defp fetch(address, path, hops) do
+    origin = URI.parse("http://#{address}")
+
+    case Req.get("http://#{address}#{path}",
+           receive_timeout: @request_timeout,
+           retry: false,
+           redirect: false,
+           decode_body: false
+         ) do
+      {:ok, %Req.Response{status: status} = response} when status in 300..399 ->
+        with [location | _] <- Req.Response.get_header(response, "location"),
+             target = URI.merge(URI.parse("http://#{address}#{path}"), location),
+             true <- same_address?(target, origin) do
+          fetch(address, URI.to_string(%URI{path: target.path, query: target.query}), hops + 1)
+        else
+          _elsewhere -> {:left, status}
+        end
+
+      {:ok, %Req.Response{status: status, body: body}} ->
+        {:ok, status, body}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

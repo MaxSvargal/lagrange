@@ -137,10 +137,7 @@ defmodule LagrangeWeb.Shell.Router do
   defmacro lagrange_routes(opts \\ []) do
     opts = Keyword.validate!(opts, [:product, :layouts, :auth_overrides, except: []])
 
-    product =
-      Macro.expand(opts[:product], __CALLER__) ||
-        Lagrange.Config.get_env(:lagrange_kernel, :product)
-
+    product = product(opts, __CALLER__)
     extensions = registered(product)
 
     case opts[:except] -- @groups do
@@ -159,11 +156,59 @@ defmodule LagrangeWeb.Shell.Router do
     end
   end
 
+  @doc """
+  Mounts each registered extension's `internal_routes/0` in the router
+  `LagrangeWeb.InternalEndpoint` serves (`web-shell/FR-432`). `product:` as
+  for `lagrange_routes/1`.
+  """
+  defmacro lagrange_internal_routes(opts \\ []) do
+    contributed(:internal_routes, opts, __CALLER__)
+  end
+
+  @doc """
+  Plugs each registered extension's `endpoint_plugs/0`, in registration
+  order, where the product's endpoint calls it, before its router
+  (`web-shell/FR-433`). `product:` as for `lagrange_routes/1`.
+  """
+  defmacro lagrange_endpoint_plugs(opts \\ []) do
+    extensions = opts |> Keyword.validate!([:product]) |> product(__CALLER__) |> registered()
+
+    plugs =
+      for extension <- extensions,
+          {plug, plug_opts} <- Lagrange.Extension.get(extension, :endpoint_plugs) do
+        quote do: plug(unquote(plug), unquote(Macro.escape(plug_opts)))
+      end
+
+    quote do: (unquote_splicing(plugs))
+  end
+
+  defp contributed(callback, opts, caller) do
+    product = opts |> Keyword.validate!([:product]) |> product(caller)
+    extensions = registered(product)
+
+    quote do
+      unquote_splicing(for module <- extensions, do: quote(do: require(unquote(module))))
+
+      unquote_splicing(
+        Enum.flat_map(extensions, &List.wrap(Lagrange.Extension.get(&1, callback)))
+      )
+    end
+  end
+
+  defp product(opts, caller) do
+    Macro.expand(opts[:product], caller) || Lagrange.Config.get_env(:lagrange_kernel, :product)
+  end
+
   defp registered(nil), do: []
 
   defp registered(product) do
     Code.ensure_compiled!(product)
-    extensions = Enum.map(Lagrange.Product.Info.extensions(product) || [], & &1.module)
+
+    extensions =
+      Enum.map(Lagrange.Platform.Application.extensions(product), fn {module, _options} ->
+        module
+      end)
+
     Enum.each(extensions, &Code.ensure_compiled!/1)
     extensions
   end

@@ -1,5 +1,4 @@
 lagrange_ffmpeg_series: "6.1"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 lagrange_ffmpeg: /usr/bin/ffmpeg
 lagrange_ffprobe: /usr/bin/ffprobe
 

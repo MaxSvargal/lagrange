@@ -134,7 +134,7 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
       for {file, vars} <- defaults,
           do: refute(Map.has_key?(vars, "lagrange_host_allocation"), file)
 
-      assert [_, _, _] = for({_, %{"lagrange_host_rows" => rows}} <- defaults, do: rows)
+      assert [_] = for({_, %{"lagrange_host_rows" => rows}} <- defaults, do: rows)
     end
 
     test "each tenant the inventory's products do not own gets its three accounts, once", %{
@@ -164,7 +164,9 @@ defmodule LagrangeHost.HostTenantProvisioningTest do
           Path.join(tasks, "tenant_accounts.yml")
         )
 
-      defaults = [Path.join(@roles, "accounts/defaults/main.yml")]
+      defaults =
+        Enum.map(~w(host_context accounts), &Path.join(@roles, "#{&1}/defaults/main.yml"))
+
       out = play(root, %{}, [include], vars_files: defaults, args: ["-e", JSON.encode!(own())])
       accounts = Regex.scan(~r/"ACCOUNT ([^"]+)"/, out, capture: :all_but_first)
 

@@ -12,7 +12,7 @@ src="$1"
 dest="$2"
 shift 2
 
-extra=()
+extra=(-e "@$SCRIPT_DIR/../ansible/roles/host_context/defaults/main.yml")
 for var in "$@"; do
 	extra+=(-e "$var")
 done

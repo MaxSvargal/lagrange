@@ -1,3 +1,2 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
 lagrange_prewarm_dir: "/opt/{{ lagrange_product }}/prewarm"
 lagrange_prewarm_source: "{{ lagrange_repo_root }}/docker/sandbox-prewarm"

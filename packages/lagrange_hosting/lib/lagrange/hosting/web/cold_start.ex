@@ -1,0 +1,339 @@
+defmodule Lagrange.Hosting.Web.ColdStart do
+  @moduledoc """
+  Answers a request for a tenant hostname whose sandbox is not running.
+
+  `Lagrange.Hosting.Routing.RouteSource` gives Caddy a route only for a `:running`
+  sandbox, so a stopped sandbox's hostname falls through Caddy's catch-all to
+  here and the warm path has nothing added. Hosting's `endpoint_plugs/0`
+  puts it in the product's endpoint before `Plug.Parsers` (`web-shell/FR-433`):
+  tenant hostnames have no prefix for `host:` to match, and this never reads
+  the body. An unresolvable hostname passes through to the
+  router's not-found, keeping "unknown" distinct from "starting".
+
+  Every row reads the mechanism's report, not the registry's belief
+  (`Lagrange.Hosting.GatewayBackend` carries both as `reported` and `recorded`).
+
+  | Sandbox | Answer |
+  |---|---|
+  | hostname resolves to nothing | pass through -- the router's not-found |
+  | any state, `/robots.txt`, environment holds a crawler file | `200` with the stored text, nothing started |
+  | `:stopped`, `:on_demand` | enqueue one start, `503` + `Retry-After`, refreshing page |
+  | `:starting` / `:provisioning` | the same `503`, no second start |
+  | not running, `:always_running`, drifted or recorded `:stopped` | enqueue one repair, the same `503` |
+  | not running, `:always_running`, otherwise | `503` fault page, nothing started |
+  | `:failed`, drifted | enqueue one repair, the same `503` |
+  | `:failed`, not drifted | `503` fault page, nothing started, logged at debug |
+  | `:running`, the edge's dial failed, nothing built | `503` not-published-yet page, `noindex`, nothing queued |
+  | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
+  | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
+
+  Nothing here waits for the sandbox: the start runs as
+  `Lagrange.Hosting.Workers.ColdStartWorker`, and the page reloads to look again.
+
+  Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
+  `platform_hosts:`, more hostnames that skip the lookup, and
+  `retry_after_seconds:`.
+  """
+  @moduledoc tier: :public
+  @behaviour Plug
+
+  import Plug.Conn
+
+  alias Lagrange.Hosting.Routing.CaddyClient
+  alias Lagrange.Hosting.Routing.CaddyReconciler
+  alias Lagrange.Hosting.Routing.HostResolution
+  alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.Workers.ColdStartWorker
+
+  require Logger
+
+  # Seconds. Short: the page's refresh interval is what the requester feels.
+  @default_retry_after 5
+
+  @impl Plug
+  def init(opts), do: opts
+
+  @impl Plug
+  def call(%Plug.Conn{host: host} = conn, _opts) do
+    if platform_host?(host) do
+      conn
+    else
+      dispatch(conn, host)
+    end
+  end
+
+  # Spares the platform's own traffic a database read per request. Unknown
+  # hostnames pass through either way.
+  defp platform_host?(host) do
+    host in platform_hosts()
+  end
+
+  defp platform_hosts do
+    configured = Keyword.get(config(), :platform_hosts, [])
+    ["localhost", "127.0.0.1" | endpoint_host()] ++ configured
+  end
+
+  defp endpoint_host do
+    endpoint = Lagrange.Config.get_env(:lagrange_web_kit, :endpoint)
+    if endpoint && Process.whereis(endpoint), do: [endpoint.host()], else: []
+  end
+
+  defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
+
+  defp dispatch(conn, host) do
+    case HostResolution.resolve(host) do
+      {:ok, %{environment_id: environment_id}} -> decide(conn, host, environment_id)
+      # Unknown host, inactive tenant, unknown environment: the router answers,
+      # so an inactive tenant's hostname does not reveal it is known.
+      _not_ours -> conn
+    end
+  end
+
+  # The crawler file is decided before any start decision, so a crawler asking for `/robots.txt` never boots a stopped on-demand container.
+  defp decide(conn, host, environment_id) do
+    case crawler_file(conn, environment_id) do
+      content when is_binary(content) -> serve_crawler_file(conn, content)
+      nil -> decide_start(conn, host, environment_id)
+    end
+  end
+
+  defp crawler_file(%Plug.Conn{request_path: path}, environment_id) do
+    if path == CaddyClient.crawler_path() do
+      case Lagrange.Hosting.Routing.crawler_file(environment_id, authorize?: false) do
+        {:ok, %{content: content}} -> content
+        # A failed read leaves the request to the start decision.
+        _none_or_failed -> nil
+      end
+    end
+  end
+
+  # The builder's stored text; nothing is read from the sandbox.
+  defp serve_crawler_file(conn, content) do
+    conn
+    |> put_resp_content_type("text/plain")
+    |> send_resp(200, content)
+    |> halt()
+  end
+
+  defp decide_start(conn, host, environment_id) do
+    # The report, not the state table: repair depends on what the mechanism
+    # reported against what the row believes, which the state table collapses.
+    case GatewayBackend.sandbox_report(environment_id) do
+      {:ok, state} -> answer(conn, host, environment_id, state)
+      _not_ours -> conn
+    end
+  end
+
+  # A drifted `:always_running` environment is repaired, and so is one whose
+  # row reads `stopped`: it owes a running sandbox, and the idle sweep may have
+  # stopped it while it was `:on_demand`. One reporting `:unknown` is a fault.
+  defp answer(conn, host, environment_id, %{availability_mode: :always_running} = report)
+       when report.state != :running do
+    if drifted?(report) or owed_start?(report) do
+      Logger.warning(
+        "cold start: an :always_running environment's sandbox is #{report.reported} " <>
+          "while its record reads #{report.recorded}. Repairing from the request path."
+      )
+
+      wake(conn, environment_id)
+    else
+      Logger.error(
+        "cold start: #{host}'s :always_running sandbox is #{report.reported} and its " <>
+          "record reads #{inspect(report.recorded)}. Not started from the request path -- " <>
+          "a sandbox the platform itself made unavailable is a fault to report."
+      )
+
+      unavailable(conn)
+    end
+  end
+
+  defp answer(conn, _host, environment_id, %{state: :stopped}), do: wake(conn, environment_id)
+
+  # A stopped sandbox whose compute left with a previous release: the same
+  # wake, which the repair climbs from `:absent`.
+  defp answer(conn, host, environment_id, %{recorded: :stopped, reported: :absent}) do
+    Logger.warning(
+      "cold start: #{host}'s stopped sandbox is absent. Rebuilding its compute from the request path."
+    )
+
+    wake(conn, environment_id)
+  end
+
+  defp answer(conn, _host, _environment_id, %{state: state})
+       when state in [:starting, :provisioning] do
+    starting(conn)
+  end
+
+  defp answer(conn, host, environment_id, %{state: :running}) do
+    case get_req_header(conn, CaddyClient.failed_header()) do
+      [] -> route_missing(conn, host)
+      [_status | _rest] -> upstream_failed(conn, environment_id)
+    end
+  end
+
+  # `:failed` collapses two cases; `report.reported` tells them apart. Compute
+  # taken away is repairable; a mechanism that could not answer, or an
+  # environment that never had a sandbox, is not -- a request must never
+  # provision one.
+  defp answer(conn, host, environment_id, %{state: :failed} = report) do
+    if drifted?(report) do
+      Logger.warning(
+        "cold start: #{host}'s sandbox is #{report.reported} while its record reads " <>
+          "#{report.recorded}. Rebuilding its compute from the request path."
+      )
+
+      wake(conn, environment_id)
+    else
+      # Debug: a known state, logged where it was recorded, and served on
+      # every request a crawler makes.
+      Logger.debug(
+        "cold start: #{host}'s sandbox is in the failed state. Not started from the request path."
+      )
+
+      unavailable(conn)
+    end
+  end
+
+  defp upstream_failed(conn, environment_id) do
+    case GatewayBackend.check_application(environment_id) do
+      :nothing_built ->
+        not_published(conn)
+
+      :ok ->
+        starting(conn)
+
+      {:error, reason} ->
+        Logger.error(
+          "cold start: could not queue an application check for #{environment_id}: #{inspect(reason)}"
+        )
+
+        starting(conn)
+    end
+  end
+
+  # `state` is the mechanism's report, so `:running` with no mark from the
+  # edge means a missing route: the reconciler owns it.
+  defp route_missing(conn, host) do
+    Logger.warning(
+      "cold start: #{host} reached the platform while its sandbox is running, " <>
+        "which means its route is missing. Answering as starting; the route " <>
+        "reconciler restores it."
+    )
+
+    CaddyReconciler.request()
+    starting(conn)
+  end
+
+  # Drift: the registry believes the sandbox is up, or provisioned and never
+  # started, and the mechanism says it is stopped or gone. A `:stopped` row is
+  # somebody's decision and is not drift.
+  defp drifted?(%{reported: reported, recorded: recorded})
+       when reported in [:stopped, :provisioned, :absent] and
+              recorded in [:running, :starting, :provisioned],
+       do: true
+
+  defp drifted?(%{reported: :absent, recorded: :failed, failure_reason: cause}),
+    do: cause in ColdStartWorker.host_causes()
+
+  defp drifted?(_report), do: false
+
+  defp owed_start?(%{recorded: :stopped, reported: reported}),
+    do: reported in [:stopped, :provisioned, :absent]
+
+  defp owed_start?(_report), do: false
+
+  # Every request in a herd calls this; `ColdStartWorker`'s unique index makes
+  # it one job.
+  defp wake(conn, environment_id) do
+    case ColdStartWorker.request(environment_id) do
+      {:ok, _job} ->
+        starting(conn)
+
+      {:error, reason} ->
+        Logger.error(
+          "cold start: could not enqueue a start for #{environment_id}: #{inspect(reason)}"
+        )
+
+        unavailable(conn)
+    end
+  end
+
+  defp starting(conn) do
+    conn
+    |> put_resp_header("retry-after", Integer.to_string(retry_after()))
+    |> respond(503, page("Starting…", starting_body()))
+  end
+
+  defp unavailable(conn), do: respond(conn, 503, page("Unavailable", unavailable_body()))
+
+  defp not_published(conn) do
+    conn
+    |> put_resp_header("x-robots-tag", "noindex")
+    |> respond(503, page("Not published yet", not_published_body(), refresh: false))
+  end
+
+  defp respond(conn, status, body) do
+    conn
+    # Nothing in the response comes from the sandbox: the platform is on the
+    # cold path and is never a proxy.
+    |> put_resp_content_type("text/html")
+    |> send_resp(status, body)
+    |> halt()
+  end
+
+  defp retry_after do
+    Keyword.get(config(), :retry_after_seconds, @default_retry_after)
+  end
+
+  # A meta refresh, not a script: `app.js` is not served on a tenant hostname.
+  defp page(title, body, opts \\ []) do
+    refresh =
+      if Keyword.get(opts, :refresh, true),
+        do: ~s(<meta http-equiv="refresh" content="#{retry_after()}">),
+        else: ""
+
+    """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    #{refresh}
+    <title>#{title}</title>
+    <style>
+    :root { color-scheme: light dark }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           font: 15px/1.6 ui-sans-serif, system-ui, sans-serif;
+           background: #fafafa; color: #18181b }
+    @media (prefers-color-scheme: dark) { body { background: #0b0b0f; color: #e8e8ee } }
+    main { max-width: 26rem; padding: 2rem; text-align: center }
+    h1 { font-size: 1.125rem; font-weight: 600; margin: 0 0 .5rem }
+    p { margin: 0; opacity: .7 }
+    </style>
+    </head>
+    <body><main>#{body}</main></body>
+    </html>
+    """
+  end
+
+  defp starting_body do
+    """
+    <h1>Waking up</h1>
+    <p>This site was resting while nobody visited. It opens here in a few seconds, with no need to reload.</p>
+    """
+  end
+
+  defp not_published_body do
+    """
+    <h1>This site is not published yet</h1>
+    <p>Its owner is still building it. Come back once it is published.</p>
+    """
+  end
+
+  defp unavailable_body do
+    """
+    <h1>Unavailable</h1>
+    <p>This environment is not currently serving. The operator has been notified.</p>
+    """
+  end
+end

@@ -2,7 +2,7 @@
   ansible.builtin.get_url:
     url: "{{ lagrange_garage_url }}"
     dest: "{{ lagrange_garage_bin }}"
-    checksum: "sha256:{{ lagrange_garage_sha256 }}"
+    checksum: "sha256:{{ lagrange_garage_digest }}"
     owner: root
     group: root
     mode: "0755"

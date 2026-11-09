@@ -473,6 +473,23 @@ defmodule Lagrange.Product.WiringTest do
              Wiring.findings(product)
   end
 
+  @tag subject: "Lagrange.Product.Wiring/a-package-priv-import-through-deps-paths"
+  test "a package's priv file found through deps_paths passes; its config/ does not", %{
+    tmp_dir: tmp
+  } do
+    import =
+      &~s|import Config\nimport_config Path.join(Mix.Project.deps_paths()[:lagrange_kernel], "#{&1}")\n|
+
+    root = Path.join(tmp, "imports")
+    write(root, %{"config/config.exs" => import.("priv/config/dotenv.exs")})
+    assert Wiring.findings(root) == []
+
+    write(root, %{"config/config.exs" => import.("config/config.exs")})
+
+    assert [{"config/config.exs", 2, "imports config from outside config/"}] =
+             Wiring.findings(root)
+  end
+
   @tag scenario: "platform/FR-079/S5"
   test "an app reaching observability through model access writes no domain row", %{
     product: product

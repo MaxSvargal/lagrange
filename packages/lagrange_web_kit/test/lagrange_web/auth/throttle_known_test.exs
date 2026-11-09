@@ -25,11 +25,6 @@ defmodule LagrangeWeb.Auth.ThrottleKnownTest do
     |> Map.fetch!(:value)
   end
 
-  setup do
-    start_supervised!({Throttle.Counter, clean_period: :timer.minutes(1)})
-    :ok
-  end
-
   @tag scenario: "platform/FR-083/S4"
   test "a browser's old cookie is read and written back under the product's name" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{

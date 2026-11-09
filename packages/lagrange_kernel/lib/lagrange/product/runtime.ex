@@ -7,7 +7,8 @@ defmodule Lagrange.Product.Runtime do
 
   The rows are `Lagrange.Product.Names`'. An empty or whitespace-only variable counts as
   unset, since a host's environment file writes a variable it has no value for as empty. A row whose variable is
-  unset is left out, so what `config/*.exs` or a package's default says still holds.
+  unset is left out, so what `config/*.exs` or a package's default says still holds. Two rows
+  that set one option merge their keyword lists; otherwise the later row wins.
   """
   @moduledoc tier: :extension
 
@@ -58,11 +59,17 @@ defmodule Lagrange.Product.Runtime do
     held
     |> Enum.group_by(fn {{_app, key, _option}, _value} -> key end)
     |> Enum.flat_map(fn
-      {nil, options} ->
-        Enum.map(options, fn {{_app, nil, option}, value} -> {option, value} end)
+      {nil, options} -> merge(options)
+      {key, options} -> [{key, merge(options)}]
+    end)
+  end
 
-      {key, options} ->
-        [{key, Enum.map(options, fn {{_, _, option}, value} -> {option, value} end)}]
+  defp merge(options) do
+    Enum.reduce(options, [], fn {{_app, _key, option}, value}, merged ->
+      Keyword.update(merged, option, value, fn
+        held when is_list(held) and is_list(value) -> Keyword.merge(held, value)
+        _held -> value
+      end)
     end)
   end
 

@@ -332,11 +332,11 @@ defmodule Ops.TierInputsTest do
     tier = [tag: :fixture_docker, lane: {:gate, [@dir]}, lane_os: nil, lane_env: []]
 
     assert_raise ArgumentError, ~r/tier fixture_docker declares no inputs: for #{@dir}/, fn ->
-      Ops.TierLanes.gate([], [tier])
+      LagrangeTestKit.Lanes.gate([], [tier])
     end
 
     assert [{:fixture_docker, _lane}] =
-             Ops.TierLanes.gate([], [Keyword.put(tier, :inputs, %{@dir => []})])
+             LagrangeTestKit.Lanes.gate([], [Keyword.put(tier, :inputs, %{@dir => []})])
   end
 
   @tag scenario: "testing/FR-1041/S4"

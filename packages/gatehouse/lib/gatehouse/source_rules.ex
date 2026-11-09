@@ -110,13 +110,35 @@ defmodule Gatehouse.SourceRules do
   @doc """
   Runs `main/3` over the rule modules `source_rules: [modules:]` in `root`'s
   `.gatehouse.exs` names, leaving out the paths matching its `exclude:`
-  regexes. An unset section runs no rule.
+  regexes. Under `gates: [preset: :product]` it also runs the rule modules
+  each dependency lists in its `:gatehouse_source_rules` application env
+  (`testing/FR-1136`). An unset section runs no rule.
   """
   def run(root \\ Gatehouse.Config.root()) do
     section = Gatehouse.Config.section(:source_rules, root)
-    modules = Keyword.get(section, :modules, [])
+    modules = Enum.uniq(Keyword.get(section, :modules, []) ++ preset_modules(root))
     Enum.each(modules, &Code.ensure_loaded!/1)
     main(modules, root, exclude: section[:exclude], config_root: root)
+  end
+
+  @doc "The rule modules the dependencies ship to a project under the product preset."
+  def preset_modules(root \\ Gatehouse.Config.root()) do
+    case Gatehouse.Config.get(:gates, nil, root) do
+      gates when is_list(gates) and gates != [] ->
+        if Keyword.get(gates, :preset) == :product, do: shipped(), else: []
+
+      _module ->
+        []
+    end
+  end
+
+  defp shipped do
+    for app <- [Mix.Project.config()[:app] | Map.keys(Mix.Project.deps_paths())],
+        app != nil,
+        Application.load(app) in [:ok, {:error, {:already_loaded, app}}],
+        module <- Application.get_env(app, :gatehouse_source_rules, []),
+        Code.ensure_loaded?(module),
+        do: module
   end
 
   @doc "The names of the rules of `modules`."

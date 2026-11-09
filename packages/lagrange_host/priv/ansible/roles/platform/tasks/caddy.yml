@@ -92,6 +92,7 @@
     owner: root
     group: caddy
     mode: "0640"
+    validate: sh -c 'set -a; . "$1"; set +a; caddy validate --adapter caddyfile --config {{ lagrange_caddy_file }}' validate %s
   register: lagrange_caddy_env_file
 
 - name: Caddy drop-in directory

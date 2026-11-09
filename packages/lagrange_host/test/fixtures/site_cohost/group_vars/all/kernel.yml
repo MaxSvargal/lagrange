@@ -1,0 +1,1 @@
+lagrange_kernel_apply: "{{ lookup('ansible.builtin.env', 'LAGRANGE_MOLECULE_OWN_KERNEL', default='') == '1' }}"

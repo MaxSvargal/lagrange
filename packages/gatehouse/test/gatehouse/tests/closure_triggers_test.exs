@@ -60,7 +60,12 @@ defmodule Gatehouse.Tests.ClosureTriggersTest do
   } do
     {config, _} = Code.eval_file(Path.join(@repo, ".gatehouse.exs"))
     section = Keyword.fetch!(config, :tests)
-    triggers = ["ops/lib/lanes.ex", "ops/lib/tier_lanes.ex", "ops/tiers.exs"]
+
+    triggers = [
+      "ops/lib/lanes.ex",
+      "packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex",
+      "ops/tiers.exs"
+    ]
 
     for file <- ["mix.lock" | triggers], do: put(root, file, "# #{file}\n")
     put(root, "packages/a/test/a_test.exs", test_file("A", "assert(true)"))

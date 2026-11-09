@@ -4,8 +4,9 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity` and `:usage_rules`, plus `{name, check_module}`
-  for a `Gatehouse.Check`.
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules` and `:shellcheck`, plus
+  `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
+  steps of a preset (`testing/FR-1132`).
   """
   @moduledoc tier: :public
 
@@ -304,6 +305,18 @@ defmodule Gatehouse.Steps do
       step({:dead_paths, Gatehouse.DeadPaths})
       | after: [],
         fix: {:edit, "the entry in the gate's configuration"}
+    }
+  end
+
+  def step(:shellcheck) do
+    %Step{
+      name: "shellcheck",
+      checks: "shell scripts pass shellcheck at warning severity (`testing/FR-1133`)",
+      command: "shellcheck -S warning -x -f gcc, on the changed scripts or every tracked one",
+      scope: "shellcheck",
+      run: fn argv -> Gatehouse.Shellcheck.run(Gatehouse.Config.root(), argv) end,
+      after: [],
+      fix: {:edit, "each file:line shellcheck printed above"}
     }
   end
 

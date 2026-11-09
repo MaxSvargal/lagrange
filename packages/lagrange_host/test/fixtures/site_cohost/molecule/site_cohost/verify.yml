@@ -1,0 +1,59 @@
+- name: Verify deployment/FR-285/S1
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_verify_dir: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}"
+  tasks:
+    - name: The site in check mode, as the drift service runs it
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python | dirname }}/ansible-playbook"
+          - --inventory
+          - "{{ lagrange_verify_dir }}/inventory"
+          - --skip-tags
+          - proc_hidepid,apparmor_bwrap
+          - --check
+          - --diff
+          - "{{ playbook_dir }}/../../site.yml"
+      environment:
+        ANSIBLE_STDOUT_CALLBACK: ansible.posix.json
+        ANSIBLE_LOAD_CALLBACK_PLUGINS: "1"
+        ANSIBLE_CALLBACKS_ENABLED: ""
+      register: lagrange_verify_check
+      changed_when: false
+      failed_when: false
+
+    - name: The check reached the host
+      ansible.builtin.assert:
+        that: "'lagrange-lima' in (lagrange_verify_check.stdout | from_json).stats"
+        fail_msg: "{{ lagrange_verify_check.stdout_lines[-20:] }}"
+
+    - name: The check's result
+      ansible.builtin.copy:
+        content: "{{ lagrange_verify_check.stdout }}"
+        dest: "{{ lagrange_verify_dir }}/drift-result.json"
+        mode: "0600"
+
+    - name: The drift summary of that result
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ playbook_dir }}/drift-summarize"
+          - "{{ lookup('env', 'LAGRANGE_REPO_ROOT') }}"
+          - ops/ansible/site.yml
+          - "{{ lagrange_verify_dir }}/drift.json"
+          - "{{ lagrange_verify_dir }}/drift-result.json"
+      changed_when: false
+
+    - name: The summary
+      ansible.builtin.set_fact:
+        lagrange_verify_drift: "{{ lookup('ansible.builtin.file', lagrange_verify_dir ~ '/drift.json') | from_json }}"
+
+    - name: The drift check finds nothing
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_drift.changed == 0
+          - lagrange_verify_drift.failed == 0
+        fail_msg: "{{ lagrange_verify_drift.findings }}"

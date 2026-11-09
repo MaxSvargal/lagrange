@@ -1,13 +1,3 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_product_accounts: >-
-  {{ lagrange_accounts
-     if lagrange_accounts is defined and lagrange_product == (lagrange_host_products | default([{'name': lagrange_product}]))[0].name
-     else {'serve': {'name': lagrange_product, 'home': '/opt/' ~ lagrange_product},
-           'build': {'name': lagrange_product ~ '-ci', 'home': '/var/lib/' ~ lagrange_product ~ '-ci'},
-           'cutover': {'name': lagrange_product ~ '-deploy', 'home': '/var/lib/' ~ lagrange_product ~ '-deploy'}} }}
-lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
-lagrange_storage_dir: "/var/lib/{{ lagrange_product }}"
-
 lagrange_releases_dir: "/opt/{{ lagrange_product }}/releases"
 lagrange_deployed_dir: "/opt/{{ lagrange_product }}/deployed"
 lagrange_serving_link: "/opt/{{ lagrange_product }}/current"

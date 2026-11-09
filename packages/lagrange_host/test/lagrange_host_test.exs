@@ -107,5 +107,19 @@ defmodule LagrangeHostTest do
 
       assert LagrangeHost.ansible_core(config, root) == "2.18.6"
     end
+
+    @tag scenario: "deployment/FR-278/S1"
+    test "a product with no pin file runs the package's Ansible", %{tmp_dir: root} do
+      config = product(root)
+      File.rm!(Path.expand(config.pin, root))
+
+      [_, version] =
+        Regex.run(
+          ~r/^ANSIBLE_CORE=(\S+)$/m,
+          File.read!(Path.join(LagrangeHost.priv(), "ansible/tools.pin"))
+        )
+
+      assert LagrangeHost.ansible_core(config, root) == version
+    end
   end
 end

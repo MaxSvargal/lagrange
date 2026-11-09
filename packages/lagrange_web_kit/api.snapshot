@@ -23,6 +23,16 @@ event [:lagrange, :web, :interaction, :painted]
 event [:lagrange, :web, :interaction, :resolved]
 event [:lagrange, :web, :interaction, :responded]
 event [:lagrange, :web, :redraw, :scheduled]
+fun LagrangeWeb.Api.Actions.accepted/1
+fun LagrangeWeb.Api.Errors.error/1
+fun LagrangeWeb.Api.Errors.error/2
+fun LagrangeWeb.Api.Errors.media_type/0
+fun LagrangeWeb.Api.Errors.not_found/0
+fun LagrangeWeb.Api.Errors.send_errors/3
+fun LagrangeWeb.Api.GateAnswerController.create/2
+fun LagrangeWeb.Api.OpenApi.load_calculations/0
+fun LagrangeWeb.Api.Refusal.code/1
+fun LagrangeWeb.Api.RunEventsController.show/2
 fun LagrangeWeb.AssetController.not_found/1
 fun LagrangeWeb.AssetController.poster/2
 fun LagrangeWeb.AssetController.render_inline/0
@@ -335,6 +345,18 @@ fun LagrangeWebKit.Origin.of_config/1
 fun LagrangeWebKit.Origin.same_origin?/2
 fun LagrangeWebKit.Origin.without_default_port/1
 module LagrangeWeb
+module LagrangeWeb.Api.Actions
+module LagrangeWeb.Api.Bearer
+module LagrangeWeb.Api.BodyParser
+module LagrangeWeb.Api.Errors
+module LagrangeWeb.Api.GateAnswerController
+module LagrangeWeb.Api.Idempotency
+module LagrangeWeb.Api.OpenApi
+module LagrangeWeb.Api.RateLimit
+module LagrangeWeb.Api.RateLimit.Counter
+module LagrangeWeb.Api.Refusal
+module LagrangeWeb.Api.Router
+module LagrangeWeb.Api.RunEventsController
 module LagrangeWeb.AssetController
 module LagrangeWeb.Auth.IdentityForm
 module LagrangeWeb.Auth.ResetForm
@@ -347,6 +369,7 @@ module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON
 module LagrangeWeb.ExportController
+module LagrangeWeb.Extension
 module LagrangeWeb.Format
 module LagrangeWeb.FrontDoorAuthOverrides
 module LagrangeWeb.IdentityAnnouncement

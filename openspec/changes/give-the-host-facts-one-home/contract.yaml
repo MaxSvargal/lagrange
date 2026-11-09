@@ -1,0 +1,11 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-286/S1
+    test: test/host_context_test.exs
+    app: lagrange_host
+  - id: deployment/FR-287/S1
+    test: test/host_context_test.exs
+    app: lagrange_host

@@ -1,0 +1,3 @@
+http://shop.localhost {
+	respond "shop"
+}

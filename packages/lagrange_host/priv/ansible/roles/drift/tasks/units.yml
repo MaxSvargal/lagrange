@@ -1,26 +1,27 @@
 - name: What the drift units hold and whether the timers run, read once
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', lagrange_drift_read, 'sh', lagrange_drift_unit ~ '.timer'] + lagrange_drift_paths }}"
+    argv: "{{ ['sh', '-c', lagrange_drift_read, 'sh', lagrange_drift_unit ~ '.timer', lagrange_drift_unit ~ '.path'] + lagrange_drift_paths }}"
   vars:
     lagrange_drift_paths:
       - /etc/systemd/system/{{ lagrange_drift_unit }}.service
       - /etc/systemd/system/{{ lagrange_drift_unit }}.timer
+      - /etc/systemd/system/{{ lagrange_drift_unit }}.path
     lagrange_drift_read: >-
-      t=$1; shift;
+      t=$1; p=$2; shift 2;
       for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done;
-      echo "unit $t $(systemctl is-enabled "$t" 2>/dev/null):$(systemctl is-active "$t" 2>/dev/null)"
+      for u in "$t" "$p"; do echo "unit $u $(systemctl is-enabled "$u" 2>/dev/null):$(systemctl is-active "$u" 2>/dev/null)"; done
   register: lagrange_drift_now
   changed_when: false
   check_mode: false
 
-- name: The drift service and timer
+- name: The drift service, its timer and its path unit
   ansible.builtin.template:
     src: "lagrange-drift.{{ item }}.j2"
     dest: "/etc/systemd/system/{{ lagrange_drift_unit }}.{{ item }}"
     owner: root
     group: root
     mode: "0644"
-  loop: [service, timer]
+  loop: [service, timer, path]
   notify: Reload systemd
   when: >-
     ('644:root:root:' ~ (lookup('ansible.builtin.template', 'lagrange-drift.' ~ item ~ '.j2') | hash('sha1')) ~ '  /etc/systemd/system/' ~ lagrange_drift_unit ~ '.' ~ item)
@@ -35,3 +36,10 @@
     enabled: true
     state: started
   when: "('unit ' ~ lagrange_drift_unit ~ '.timer enabled:active') not in lagrange_drift_now.stdout_lines | default([])"
+
+- name: A move of the build tree starts a check
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_drift_unit }}.path"
+    enabled: true
+    state: started
+  when: "('unit ' ~ lagrange_drift_unit ~ '.path enabled:active') not in lagrange_drift_now.stdout_lines | default([])"

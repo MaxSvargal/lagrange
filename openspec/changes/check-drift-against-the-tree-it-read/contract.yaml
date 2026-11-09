@@ -1,0 +1,14 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-289/S1
+    test: test/drift_summary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-289/S2
+    test: test/lagrange_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-290/S1
+    test: test/drift_units_test.exs
+    app: lagrange_host

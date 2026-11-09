@@ -1,7 +1,3 @@
-lagrange_product: "{{ lookup('ansible.builtin.env', 'LAGRANGE_PRODUCT', default='') or lagrange_release_name }}"
-lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
-lagrange_secrets_dir: "/etc/{{ lagrange_product }}/secrets"
-lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_backups_enabled: true
 
 lagrange_backup_garage_local: true
@@ -34,7 +30,6 @@ lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690
-lagrange_restore: false
 lagrange_restore_max_connections: 20
 lagrange_backup_rehearsal_database: "{{ lagrange_product }}_prod"
 lagrange_backup_rehearsal_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
@@ -63,7 +58,7 @@ lagrange_backup_units:
   - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-restore-drill"}
   - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-wal-archive-check"}
 
-lagrange_backup_rehearsal_module: "{{ lagrange_product | capitalize }}.Release"
+lagrange_backup_rehearsal_module: Lagrange.Platform.Release
 
 lagrange_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 'rehearsal-export', 'description': 'Export the newest platform backup, sanitized, for the rehearsal', 'calendar': '*-*-* 05:00:00 UTC', 'exec': '/usr/local/sbin/' ~ lagrange_product ~ '-rehearsal-export'}] if lagrange_rehearsal_recipient | length > 0 else [] }}"
 

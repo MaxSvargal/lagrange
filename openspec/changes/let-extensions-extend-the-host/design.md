@@ -57,10 +57,7 @@ Alternative kept for later: an `OnSuccess=`/`OnFailure=` recorder unit running a
 
 ### D3. Inventory defaults live in role defaults
 
-`budget.yml`'s fractions go to the defaults of the roles that read them:
-- `databases`: the cluster sizes and connections;
-- `platform`: the memory limits;
-- `confinement`: the sandbox limits.
+`budget.yml`'s fractions go to the defaults of the role that reads them: `databases` the cluster sizes and connections, `confinement` the memory and sandbox limits, `sandbox_databases` the pooler sizes. A name more than one role reads (the total memory, the platform and tenant floors, the tenant connection ceiling) goes to `host_context`, the one role every host-fact reader depends on, so no name is defaulted twice.
 
 The other defaults:
 - `lagrange_memtotal_mb` defaults to `ansible_facts['memtotal_mb']`.
@@ -69,7 +66,7 @@ The other defaults:
 - `lagrange_restart_services` defaults to `true`.
 - `lagrange_default_slot_table` defaults to `a: 4000/4370` and `b: 4100/4470`.
 - The toolchain role derives `lagrange_mise_config: /etc/<p>/mise.toml` and `lagrange_mise_data: /opt/<p>/mise`, plus the apt keyring and list paths.
-- Hosting's `gateway` role defaults `lagrange_accounts.gateway` to `{name: <p>-gw, home: /var/lib/<p>-gw}`, merged so a product's other account entries stay.
+- Hosting's `gateway` role reads `lagrange_accounts.gateway` when the inventory has it, else names the account `<p>-gw` with home `/var/lib/<p>-gw`. `lagrange_accounts` itself stays whole, so a product's other account entries stay.
 
 `LagrangeHost.ansible_core/2` reads the product's `ops/ansible/tools.pin`, else the package's.
 
