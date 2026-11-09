@@ -135,7 +135,7 @@ defmodule Gatehouse.OpenSpec.StatusTest do
   end
 
   describe "over a tree" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     test "each offender is a finding, and the fix rewrites only the mechanical ones", %{
       tmp_dir: root

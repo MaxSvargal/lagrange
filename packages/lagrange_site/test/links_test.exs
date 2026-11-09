@@ -31,7 +31,7 @@ defmodule LagrangeSite.LinksTest do
     ]
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "LagrangeSite.Links.fetch_all/2/page-becomes-readable-text-under"
   test "a page becomes readable text under source/, and a 404 an entry with a reason",
        %{tmp_dir: dir} do

@@ -12,7 +12,7 @@ defmodule Gatehouse.OpenSpec.ChecksTest do
     Validity
   }
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   describe "the tree" do
     test "reads changes, specs and archived deltas relative to the root", %{tmp_dir: root} do

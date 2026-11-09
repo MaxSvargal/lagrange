@@ -8,7 +8,7 @@ defmodule Gatehouse.PackageSurface.ApiWildcardTest do
 
   alias Gatehouse.PackageSurface.Api
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @today ~D[2026-11-05]
   @glob "## Unreleased\n\n### Breaking\n\n- `pkg/*`: untagged is internal (`state-the-public-surface`).\n"

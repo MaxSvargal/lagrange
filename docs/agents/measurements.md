@@ -62,3 +62,6 @@ MEASURED 2026-11-06, Claude Code 2.1.280: `record.sh` 33 s, the CLI tier tests 2
 
 MEASURED 2026-11-07, Ubuntu 24.04 dev server, Docker, Molecule in a systemd container, warm Hex cache and image: `loop_host` 406 s wall (403.4 s test), `loop_host_adopt` 158 s (156.3 s), `sandbox_databases` 112 s, and `kernel_only`, `products` and `names` together 419 s. The kernel-bound steps of `loop_host` are gated off in a container (`lagrange_kernel_apply`), so its wall excludes AppArmor and the rootless engines.
 
+## From the load flakes (`name-the-load-flakes-and-fix-them-at-their-causes`)
+
+MEASURED 2026-11-06, 14 shared schedulers, `mix gatehouse.flake --repeat 20` (`testing/FR-1047`): heavy run S5 (task 3.1, 19 of 20) and the archive index property (SCR-005) reproduced, then 20 of 20 after their fixes; the per-run `:tmp_dir` (task 3.6) 20 of 20 in two side-by-side copies; H1, H3 to H8 not reproduced on the base. Records: `2026.md`.

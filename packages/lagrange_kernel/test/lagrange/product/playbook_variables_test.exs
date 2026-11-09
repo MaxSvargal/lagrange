@@ -10,7 +10,7 @@ defmodule Lagrange.Product.PlaybookVariablesTest do
   alias Lagrange.Product.Declaration
   alias Lagrange.Product.Names
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Settings do
     @moduledoc false

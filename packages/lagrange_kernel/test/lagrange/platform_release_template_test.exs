@@ -136,7 +136,7 @@ defmodule Lagrange.Platform.Release.TemplateTest do
   end
 
   @tag subject: "Lagrange.Platform.Release.Template.build/2/version-collision-names-both-files"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a product migration sharing a version with a framework one stops the build, naming both",
        %{tmp_dir: dir} do
     [framework] =

@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
 
   alias Gatehouse.OpenSpec.TaskLedger
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
   @tasks "openspec/changes/grade/tasks.md"
 

@@ -4,7 +4,7 @@ defmodule Lagrange.Hosting.Publish.FromDevelopmentTest do
 
   alias Lagrange.Hosting.Publish.Phases
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp} do
     source = Path.join(tmp, "development")

@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.IdsDialectTest do
 
   alias Gatehouse.OpenSpec.{Ids, ScenarioLinks, Status, Tree, TreeFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   describe "a bare id at the start of a requirement heading" do
     @tag scenario: "verification/FR-999/S1"

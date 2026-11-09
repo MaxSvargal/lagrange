@@ -6,7 +6,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   import Gatehouse.GitFixture, only: [git!: 2, put!: 3]
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @repo Path.expand("../../../..", __DIR__)
   @hook Path.join(@repo, ".githooks/commit-msg")

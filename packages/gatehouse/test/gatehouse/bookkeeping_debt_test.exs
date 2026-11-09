@@ -4,7 +4,7 @@ defmodule Gatehouse.BookkeepingDebtTest do
   alias Gatehouse.Bookkeeping.Debt
   alias Gatehouse.{Complexity, Gates}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @today ~D[2026-11-05]
 
   @config """

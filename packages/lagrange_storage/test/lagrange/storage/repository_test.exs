@@ -77,7 +77,7 @@ defmodule Lagrange.Storage.RepositoryTest do
 
   describe "outside the configured storage root" do
     @tag subject: "Lagrange.Storage.Repository/refuses-directory-under-create-one"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "refuses a directory that is not under it, and does not create one there", %{
       tmp_dir: outside
     } do

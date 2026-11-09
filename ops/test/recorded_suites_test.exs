@@ -3,7 +3,7 @@ defmodule Ops.RecordedSuitesTest do
 
   alias Gatehouse.Tests.{Affected, Closure}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 1_200_000
   @root Path.expand("../..", __DIR__)
   @dir "packages/lagrange_host"

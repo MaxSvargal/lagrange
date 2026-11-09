@@ -7,7 +7,7 @@ defmodule Lagrange.ModelAccess.SystemPromptArgsTest do
   shared a system prompt and the provider cached none of it.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Engine.Prompt.Boundary
   alias Lagrange.ModelAccess.Cli.Args

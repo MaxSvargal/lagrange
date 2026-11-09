@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Gatehouse.GithooksCheckTest do
 
   alias Gatehouse.Githooks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp hooked(root, path) do
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)

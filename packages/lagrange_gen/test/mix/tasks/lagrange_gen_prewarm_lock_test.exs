@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.LagrangeGen.Prewarm.LockTest do
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Mix.Tasks.LagrangeGen.Prewarm.Lock
 

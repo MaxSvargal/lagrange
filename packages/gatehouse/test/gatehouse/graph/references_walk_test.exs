@@ -11,7 +11,7 @@ defmodule Gatehouse.Graph.ReferencesWalkTest do
 
   alias Gatehouse.Graph.References
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # A process cannot be its own tracer, so a collector counts the calls.
   defp parses(fun) do

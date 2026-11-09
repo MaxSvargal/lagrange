@@ -4,7 +4,7 @@ defmodule LagrangeHost.ServingLinkTest do
 
   # guards: storage's serving link reporting a change on each run of a host with a release (rehearsal logs 41 to 44)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @tasks Path.join(LagrangeHost.package_roles(), "storage/tasks/release_layout.yml")

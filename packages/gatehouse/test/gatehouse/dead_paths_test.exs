@@ -3,7 +3,7 @@ defmodule Gatehouse.DeadPathsTest do
 
   alias Gatehouse.DeadPaths
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp project(root, config, files \\ []) do
     File.write!(Path.join(root, ".gatehouse.exs"), inspect(config, limit: :infinity))

@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.DesignBytesTest do
 
   alias Gatehouse.OpenSpec.DesignBytes
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "verification/FR-994/S1"
   test "a design over the limit ends the step warned, naming the file and both sizes",

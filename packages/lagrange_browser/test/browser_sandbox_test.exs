@@ -8,7 +8,7 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
   """
   # Sync: app_env -- the browser root is application configuration.
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias LagrangeBrowser.BrowserSandbox
 

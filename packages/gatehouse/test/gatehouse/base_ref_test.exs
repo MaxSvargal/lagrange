@@ -8,7 +8,7 @@ defmodule Gatehouse.BaseRefTest do
 
   alias Gatehouse.Base
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp config(dir, text), do: put!(dir, ".gatehouse.exs", text)
 

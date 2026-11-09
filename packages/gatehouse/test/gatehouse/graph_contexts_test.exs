@@ -5,7 +5,7 @@ defmodule Gatehouse.GraphContextsTest do
   alias Gatehouse.Graph
   alias Gatehouse.Graph.Contexts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @declared [
     {"Shop", [layer: :l2, exports: []]},

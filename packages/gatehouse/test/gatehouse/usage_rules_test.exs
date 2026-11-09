@@ -4,7 +4,7 @@ defmodule Gatehouse.UsageRulesTest do
 
   alias Gatehouse.{Gates, Planner, UsageRules}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # The task is in the `dev` code path only, as a dev-only dependency's is.
   @project """

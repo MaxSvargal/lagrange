@@ -11,7 +11,7 @@ defmodule Lagrange.Hosting.MaterializedAppStaleTest do
 
   alias Lagrange.Hosting.MaterializedApp
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "config"))

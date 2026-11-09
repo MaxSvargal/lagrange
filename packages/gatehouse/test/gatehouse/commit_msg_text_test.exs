@@ -1,7 +1,7 @@
 defmodule Gatehouse.CommitMsgTextTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.expand("../../priv/githooks/commit-msg-text", __DIR__)
   # "Fix the bug" in Russian, as escapes so this file holds no Cyrillic.

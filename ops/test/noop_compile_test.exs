@@ -6,7 +6,7 @@ defmodule Ops.NoopCompileTest do
   """
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag slow: "compiles the workspace twice"
   @moduletag timeout: 900_000
 

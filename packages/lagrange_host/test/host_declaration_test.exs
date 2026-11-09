@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fixtures Path.expand("fixtures", __DIR__)
   @allocation "ops/ansible/group_vars/all/allocation.yml"

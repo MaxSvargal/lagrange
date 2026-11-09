@@ -8,7 +8,7 @@ defmodule LagrangeHost.ProductPathsTest do
     @describetag scenario: "deployment/FR-093/S2"
 
     @tag subject: "deployment/FR-093/S2"
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a rollback for reelsberry runs reelsberry's deploy script", %{tmp_dir: root} do
       File.mkdir_p!(Path.join(root, "ops/host"))
       File.write!(Path.join(root, "ops/host.exs"), inspect(%{release: "reelsberry"}))

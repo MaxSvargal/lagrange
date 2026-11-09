@@ -3,7 +3,7 @@ defmodule Gatehouse.Tests.RuleTestsTest do
 
   alias Gatehouse.Tests.RuleTests
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @baseline "ops/baselines/rule_tests.tsv"
 
   @enumerate "Application" <> ".spec"

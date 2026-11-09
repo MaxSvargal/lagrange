@@ -7,7 +7,7 @@ defmodule LagrangeHost.MaskedServicesTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "base")

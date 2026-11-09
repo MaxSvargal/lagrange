@@ -141,7 +141,7 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
   end
 
   describe "a release that exits with an error" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     @tag subject: "Lagrange.Hosting.MaterializedApp/crashed-release-starts-from-source"
     test "moves the release aside and starts the slot from source", %{tmp_dir: tmp} do

@@ -5,7 +5,7 @@ defmodule Gatehouse.PackageSurfaceCacheTest do
 
   alias Gatehouse.PackageSurface
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @api "packages/a/lib/alpha/api.ex"
   @user "packages/b/lib/beta/user.ex"

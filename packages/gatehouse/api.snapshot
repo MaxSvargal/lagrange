@@ -339,6 +339,7 @@ fun Gatehouse.Tests.SuiteChecks.sync_reasons/1
 fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
+fun Gatehouse.Tests.TmpDir.run/0
 fun Gatehouse.Verdicts.all/1
 fun Gatehouse.Verdicts.describe/1
 fun Gatehouse.Verdicts.fetch/2
@@ -392,6 +393,7 @@ module Gatehouse.Tests.RuleTests
 module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
+module Gatehouse.Tests.TmpDir
 module Gatehouse.Text
 module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain

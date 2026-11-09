@@ -2,7 +2,7 @@ defmodule LagrangeHost.ReleaseEnvPreviousTest do
   @moduledoc "`deployment/FR-146`: a rewrite of the release environment keeps the replaced file until the overlap ends."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @role Path.join(LagrangeHost.package_roles(), "platform")

@@ -4,7 +4,7 @@ defmodule Gatehouse.CompileConnectedTest do
 
   alias Gatehouse.CompileConnected
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @xref """
   lib/pkg/router.ex

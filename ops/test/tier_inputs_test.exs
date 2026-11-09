@@ -5,7 +5,7 @@ defmodule Ops.TierInputsTest do
 
   alias Gatehouse.Tests.{Closure, Settings, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @dir "packages/lagrange_host"
   @test "packages/lagrange_host/test/scenario_test.exs"
   @role "packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml"

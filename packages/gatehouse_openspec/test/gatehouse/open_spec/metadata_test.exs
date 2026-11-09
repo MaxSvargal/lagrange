@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.MetadataTest do
 
   alias Gatehouse.OpenSpec.{Metadata, Status, Tree, TreeFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   describe "one key written in place" do
     @tag scenario: "verification/FR-1024/S1"

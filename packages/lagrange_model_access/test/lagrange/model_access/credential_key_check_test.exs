@@ -53,7 +53,7 @@ defmodule Lagrange.ModelAccess.CredentialKeyCheckTest do
     assert %{status: :ok} = result()
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-073/S5"
   @tag subject: "platform/FR-073/S5/doctor-prints-both-checks"
   test "mix lagrange.doctor reports the credential key and a removed module in one run",

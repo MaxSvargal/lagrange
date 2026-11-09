@@ -38,7 +38,7 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
     assert served_policy(nil) == "base-uri 'self'; frame-ancestors 'self';"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the studio frames the preview through the value hosting writes", %{tmp_dir: dir} do
     studio_on_endpoint()
 
@@ -54,7 +54,7 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
     assert File.stat!(path).mode |> Bitwise.band(0o777) == 0o600
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "an application generated before the rename reads the old name", %{tmp_dir: dir} do
     studio_on_endpoint()
 
@@ -64,7 +64,7 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
     assert sourced(path) =~ "https://studio.example"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a project's stored secrets keep the frame ancestors beside them", %{tmp_dir: dir} do
     studio_on_endpoint()
 
@@ -74,7 +74,7 @@ defmodule Lagrange.Hosting.PreviewFrameTest do
     assert sourced(path) =~ "https://studio.example"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a stopped endpoint and no platform hosts write no ancestors", %{tmp_dir: dir} do
     LagrangeTestKit.Config.with_config(:lagrange_web_kit, %{endpoint: StudioEndpoint})
     LagrangeTestKit.Config.with_config(:lagrange_hosting, %{Routing => []})

@@ -121,7 +121,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
     # A Beam sandbox's mount view has no `/tmp`. The expression is evaluated by
     # a real `sh` with the first candidate pointed at a directory that does not
     # exist, which is that sandbox as the script sees it.
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/sandbox-tmp-writes-log-home"
     test "a sandbox with no /tmp writes the log into HOME", %{tmp_dir: home} do
       no_tmp = String.replace(MaterializedApp.log_path(), "/tmp", "/nonexistent-tmp")
@@ -177,7 +177,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
   @cold_started "Generated storefront app\n"
 
   describe "how far a cold build has come" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/dependencies-built-count-against-locked-ones"
     test "the dependencies built count against the locked ones", %{tmp_dir: dir} do
       assert %{phase: :deps, done: 2, total: 4, fraction: fraction} =
@@ -186,7 +186,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       assert_in_delta fraction, 0.4, 0.001
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/application-s-compile-names-files"
     test "the application's own compile names its files", %{tmp_dir: dir} do
       assert %{phase: :app, done: 4, total: 4, files: 42, fraction: fraction} =
@@ -195,13 +195,13 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       assert fraction > 0.8
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/generated-application-starting"
     test "a generated application is starting", %{tmp_dir: dir} do
       assert %{phase: :starting} = read_in(dir, @cold_deps <> @cold_app <> @cold_started)
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/bar-advances-every-step-log"
     test "the bar advances with every step of the log", %{tmp_dir: dir} do
       steps = [@cold_deps, @cold_app, @cold_started]
@@ -214,20 +214,20 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       assert length(Enum.uniq(fractions)) == length(steps)
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/booted-endpoint-ends-live-reload-after"
     test "a booted endpoint ends it, a live reload after it included", %{tmp_dir: dir} do
       log = @cold_deps <> @cold_app <> @cold_started <> @boot <> @recompile
       assert read_in(dir, log) == nil
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/compile-error-ends"
     test "a compile error ends it", %{tmp_dir: dir} do
       assert read_in(dir, @cold_deps <> @failure) == nil
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/dependency-header-older-than-tail-still"
     test "a dependency header older than the tail still counts", %{tmp_dir: dir} do
       noise = Enum.map_join(1..300, fn n -> "warning: line #{n}\n" end)
@@ -252,7 +252,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
       assert MaterializedApp.progress(@boot) == nil
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/same-read-still-classifies-build"
     test "the same read still classifies the build", %{tmp_dir: dir} do
       assert classify_in(dir, @cold_deps <> @failure) == :failing

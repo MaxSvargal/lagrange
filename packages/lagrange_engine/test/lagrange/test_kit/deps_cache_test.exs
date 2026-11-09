@@ -42,7 +42,7 @@ defmodule Lagrange.TestKit.GeneratedApp.DepsCacheTest do
   end
 
   @tag scenario: "testing/FR-042/S2"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a changed lockfile builds a second cache keyed on it, and a later app resolves the new version",
        %{tmp_dir: tmp_dir} do
     root = tmp!(tmp_dir, "generated-deps")

@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ValidityTest do
 
   alias Gatehouse.OpenSpec.Validity
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "testing/FR-924/S2"
   test "an absent validator fails the check and names the CLI", %{tmp_dir: root} do

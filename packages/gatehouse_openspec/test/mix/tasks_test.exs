@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.MixTasksTest do
   import ExUnit.CaptureIO
   import Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     Gatehouse.Config.put_override(:root, root)

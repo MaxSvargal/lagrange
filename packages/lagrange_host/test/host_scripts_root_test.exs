@@ -2,7 +2,7 @@ defmodule LagrangeHost.HostScriptsRootTest do
   @moduledoc "`deployment/FR-095/S3`: the host scripts find the product from its `ops/host.exs`."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.priv(), "bin/pg-upgrade.sh")
 

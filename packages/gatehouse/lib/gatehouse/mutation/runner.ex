@@ -26,7 +26,12 @@ defmodule Gatehouse.Mutation.Runner do
   def run([], _root, _opts), do: []
 
   def run(mutants, root, opts) do
-    work = Path.join(System.tmp_dir!(), "gatehouse-mutate-#{System.unique_integer([:positive])}")
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-mutate-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(work)
 
     try do

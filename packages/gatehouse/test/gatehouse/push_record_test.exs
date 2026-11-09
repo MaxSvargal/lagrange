@@ -2,7 +2,7 @@ defmodule Gatehouse.PushRecordTest do
   @moduledoc "The push hook reads a recorded pass (`testing/FR-940`)."
   # Sync: node_cwd -- `mix gatehouse.passed` finds the root from the working directory
   use ExUnit.Case, async: false
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.Gates
 

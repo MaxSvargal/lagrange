@@ -80,7 +80,12 @@ defmodule Mix.Tasks.GatehouseOpenspec.InstallTest do
   end
 
   test "the gate step reports each check's findings, blocking as its check does", %{} do
-    root = Path.join(System.tmp_dir!(), "openspec-step-#{System.unique_integer([:positive])}")
+    root =
+      Path.join(
+        System.tmp_dir!(),
+        "openspec-step-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(Path.join(root, "openspec/changes/broken"))
     File.write!(Path.join(root, ".gatehouse.exs"), "[extensions: [Gatehouse.OpenSpec]]\n")
     on_exit(fn -> File.rm_rf!(root) end)

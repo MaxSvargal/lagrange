@@ -4,7 +4,7 @@ defmodule Lagrange.Product.NamedModulesTest do
 
   alias Lagrange.Product.NamedModules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp write(root, path, source) do
     file = Path.join(root, path)

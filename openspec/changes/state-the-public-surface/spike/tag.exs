@@ -9,7 +9,9 @@ sort = Path.join(__DIR__, "sort.tsv")
 
 promoted =
   for line <- File.stream!(sort),
-      [module, package, "promote:" <> tier | _] <- [String.split(String.trim_trailing(line), "\t")],
+      [module, package, "promote:" <> tier | _] <- [
+        String.split(String.trim_trailing(line), "\t")
+      ],
       into: %{},
       do: {Module.concat([module]), {package, String.to_atom(tier)}}
 
@@ -29,12 +31,18 @@ defmodule Tag do
   defp find(_, _, _), do: nil
 
   def doc_line({_meta, body}) do
-    statements = case body do {:__block__, _, l} -> l; s -> [s] end
+    statements =
+      case body do
+        {:__block__, _, l} -> l
+        s -> [s]
+      end
 
     Enum.find_value(statements, fn
       {:@, meta, [{:moduledoc, _, [doc]}]} when doc != false ->
         if not Keyword.keyword?(doc), do: meta[:line]
-      _ -> nil
+
+      _ ->
+        nil
     end)
   end
 
@@ -42,7 +50,9 @@ defmodule Tag do
     text = Enum.at(lines, line - 1)
 
     if text =~ ~r/"""|'''/ do
-      close = Enum.find(line..(length(lines) - 1), &(String.trim(Enum.at(lines, &1)) =~ ~r/^("""|''')/))
+      close =
+        Enum.find(line..(length(lines) - 1), &(String.trim(Enum.at(lines, &1)) =~ ~r/^("""|''')/))
+
       {close + 1, indent(text)}
     else
       {line, indent(text)}
@@ -100,5 +110,9 @@ stated =
 
 missing = Map.keys(promoted) -- stated
 
-IO.puts("tagged #{Enum.sum(Enum.map(files, fn {_, ms} -> length(ms) end))} modules in #{map_size(files)} files")
-if wrong ++ missing != [], do: raise("not at their tier: #{inspect(wrong)}; not found: #{inspect(missing)}")
+IO.puts(
+  "tagged #{Enum.sum(Enum.map(files, fn {_, ms} -> length(ms) end))} modules in #{map_size(files)} files"
+)
+
+if wrong ++ missing != [],
+  do: raise("not at their tier: #{inspect(wrong)}; not found: #{inspect(missing)}")

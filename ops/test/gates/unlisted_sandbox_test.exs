@@ -3,7 +3,7 @@ defmodule Ops.Gates.UnlistedSandboxTest do
 
   alias Ops.Gates.SourceRules
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../../..", __DIR__)
   @browser "packages/lagrange_browser/lib/lagrange_browser/browser_sandbox.ex"

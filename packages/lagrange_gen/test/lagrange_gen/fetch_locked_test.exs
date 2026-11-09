@@ -1,7 +1,7 @@
 defmodule LagrangeGen.FetchLockedTest do
   @moduledoc "A fresh checkout's first test run has its dependencies (`testing/FR-1009`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @template Path.expand("../../priv/base/mix.exs.eex", __DIR__)
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET)

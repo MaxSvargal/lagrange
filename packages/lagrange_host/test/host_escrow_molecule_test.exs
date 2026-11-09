@@ -4,7 +4,7 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
   use ExUnit.Case, async: false
 
   @moduletag :integration_docker
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(90)
 
   @tag subject: "deployment/FR-148/S1"

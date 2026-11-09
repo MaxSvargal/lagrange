@@ -12,7 +12,7 @@ defmodule Gatehouse.DeprecationsTest do
   end
 
   @tag subject: "testing/FR-300/S1"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a deprecation past its removal date is reported by its function", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/old.ex", """
     defmodule Old do
@@ -39,7 +39,7 @@ defmodule Gatehouse.DeprecationsTest do
   end
 
   @tag subject: "testing/FR-300/S2"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a deprecation with no removal date is reported", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/dateless.ex", """
     defmodule Dateless do
@@ -58,7 +58,7 @@ defmodule Gatehouse.DeprecationsTest do
     assert generated.message =~ "Dateless names no removal date"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "one more than fail_after days past its date blocks", %{tmp_dir: dir} do
     put(dir, "packages/p/lib/late.ex", """
     defmodule Late do

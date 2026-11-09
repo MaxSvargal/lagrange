@@ -9,7 +9,7 @@ defmodule Lagrange.Hosting.Suite.SandboxReaperTest do
 
   alias Lagrange.Hosting.Suite.{RunMark, SandboxReaper}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @sandbox "sandbox-1"
   @container "c0ffee"

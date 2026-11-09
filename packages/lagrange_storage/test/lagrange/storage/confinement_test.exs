@@ -19,7 +19,7 @@ defmodule Lagrange.Storage.ConfinementTest do
   adds the links, which expansion cannot see because it is string arithmetic.
   """
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   # guards: unstated -- a path is in a workspace only when it expands strictly beneath it
   use ExUnitProperties
 

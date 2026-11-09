@@ -102,7 +102,7 @@ defmodule Lagrange.Product.UpgradeRemovedPackagesTest do
     |> assert_unchanged()
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-125/S3"
   test "a dry run of the kernel upgrade prints the dependency edit and writes no file", %{
     tmp_dir: tmp

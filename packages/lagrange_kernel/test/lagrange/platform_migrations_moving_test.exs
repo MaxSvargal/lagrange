@@ -11,7 +11,7 @@ defmodule Lagrange.Platform.MigrationsMovingTest do
   alias Lagrange.Platform.Migrations
   alias Lagrange.Platform.TestRepo
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule FirstMove do
     @moduledoc false
