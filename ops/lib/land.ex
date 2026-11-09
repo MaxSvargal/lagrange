@@ -5,7 +5,9 @@ defmodule Ops.Land do
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
   `origin/main` merged in, `mix precommit`, `mix openspec.check`, then
   `origin/main` fetched again: when it moved, it is merged and the gates
-  rerun once (`coding-loop/FR-251`). It returns the push command and
+  rerun once (`coding-loop/FR-251`). After a merge that changed a `mix.lock`,
+  `mix deps.get` runs in that lock's directory before the gates
+  (`coding-loop/FR-255`). It returns the push command and
   never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
@@ -32,7 +34,9 @@ defmodule Ops.Land do
     with :ok <- git(root, ["fetch", "origin"], env, "fetch origin"),
          :ok <- known(root, branches),
          :ok <- tree(root, name, dir, env),
+         before = head(dir, env),
          :ok <- merge(dir, branches, env),
+         :ok <- deps(mix, dir, before, env),
          :ok <- gated(mix, dir, env, @rounds) do
       {:ok, "#{@keepalive} git -C #{dir} push origin HEAD:main"}
     end
@@ -40,7 +44,9 @@ defmodule Ops.Land do
 
   defp gated(mix, dir, env, rounds) do
     with :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
+         before = head(dir, env),
          :ok <- main(dir, env),
+         :ok <- deps(mix, dir, before, env),
          :ok <- gate(mix, dir, "precommit", env),
          :ok <- gate(mix, dir, "openspec.check", env),
          :ok <- git(dir, ["fetch", "origin"], env, "fetch origin") do
@@ -118,13 +124,8 @@ defmodule Ops.Land do
   end
 
   defp gate(mix, dir, step, env) do
-    case System.cmd(mix, [step],
-           cd: dir,
-           env: Enum.map(@unset, &{&1, nil}) ++ env,
-           into: IO.stream(:stdio, :line),
-           stderr_to_stdout: true
-         ) do
-      {_, 0} ->
+    case run_mix(mix, dir, step, env) do
+      0 ->
         :ok
 
       _ ->
@@ -133,6 +134,44 @@ defmodule Ops.Land do
            "fix: apply it there (`mix fix` takes the mechanical ones), commit, " <>
            "then run this command again"}
     end
+  end
+
+  defp deps(mix, dir, before, env) do
+    {out, _} = cmd(dir, ["diff", "--name-only", before, "HEAD"], env)
+
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(Path.basename(&1) == "mix.lock"))
+    |> Enum.map(&Path.join(dir, Path.dirname(&1)))
+    |> Enum.reduce_while(:ok, fn cwd, :ok ->
+      case run_mix(mix, cwd, "deps.get", env) do
+        0 ->
+          {:cont, :ok}
+
+        _ ->
+          {:halt,
+           {:error,
+            "`mix deps.get` failed in #{cwd}; its output is above.\n" <>
+              "fix: run it there, then run this command again"}}
+      end
+    end)
+  end
+
+  defp run_mix(mix, cwd, step, env) do
+    {_, status} =
+      System.cmd(mix, [step],
+        cd: cwd,
+        env: Enum.map(@unset, &{&1, nil}) ++ env,
+        into: IO.stream(:stdio, :line),
+        stderr_to_stdout: true
+      )
+
+    status
+  end
+
+  defp head(dir, env) do
+    {out, _} = cmd(dir, ["rev-parse", "HEAD"], env)
+    String.trim(out)
   end
 
   defp ancestor(dir, env) do
