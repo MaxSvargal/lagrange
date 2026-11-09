@@ -20,6 +20,9 @@ invitations, and the endpoint's security headers.
   {module, function, args})`; it adds to the shell's default policy. Put
   `LagrangeWeb.Plugs.ContentSecurityPolicy` first in a pipeline of the
   product's own.
+- The shell's policy is report-only by default. Once the console
+  reports no violation, enforce it with
+  `shell_pipelines(enforce_csp: true)` (the plug's `enforce: true`).
 - List `LagrangeWeb.Shell.CapabilityTier` in `config :lagrange_observability,
   :telemetry_modules`; `CapabilityTier.metrics/0` puts its events on the dashboard.
 - Mount `plug LagrangeWeb.Plugs.Health` in the endpoint, ahead of the router

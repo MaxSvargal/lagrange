@@ -24,7 +24,9 @@ The web framework a Lagrange product mounts:
   endpoint sets on every response, a policy built from directives, and an
   inline script's hash.
 - `LagrangeWeb.Plugs.ContentSecurityPolicy`: the policy every shell pipeline
-  sends unless the endpoint set one, extended through `shell_pipelines(csp:)`.
+  sends unless the endpoint set one, extended through
+  `shell_pipelines(csp:)`, report-only until
+  `shell_pipelines(enforce_csp: true)`.
 - `LagrangeWebKit.Origin`: an endpoint's `scheme://host[:port]` origin and the
   live socket's same-origin check.
 - `LagrangeWebKit.LiveAuth`: the `on_mount` step that ends a live view when its

@@ -2,7 +2,7 @@
 
 Recommended: add task 1.4: the kit's `toggle/1` and `toggle_group_item/1` stop using an inline `onclick`, so the default stays free of `'unsafe-hashes'`.
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -73,9 +73,9 @@ Capabilities affected: web-shell, the kit's UI components
 ## Downstream regeneration required
 
 - [ ] contract.yaml
-- [ ] specs/web-shell/spec.md
-- [x] tasks.md (a new 1.4, by the owner)
-- [ ] tests for web-shell/FR-434
+- [x] specs/web-shell/spec.md (FR-434: report-only by default)
+- [x] tasks.md (a new 1.4)
+- [x] tests for web-shell/FR-434
 
 ## Alternatives considered
 
@@ -87,3 +87,22 @@ Capabilities affected: web-shell, the kit's UI components
 - Leave it to products through `csp:`. Rejected: every product carries
   the kit's internals, and Axonn's draft does so today only as a stopgap
   marked to be removed when this SCR is resolved.
+- Send the default as `Content-Security-Policy-Report-Only`, and let a
+  product enforce it once its pages are clean. Nothing on a page
+  breaks, the toggles included, and every violation still reaches the
+  console.
+
+## Decision
+
+By: owner
+Date: 2026-11-09
+Rationale: Report-Only is chosen, the alternative last listed above.
+The shell sends its default policy as
+`Content-Security-Policy-Report-Only`, so no page breaks and violations
+are only reported. A product switches to the enforced
+`Content-Security-Policy` through `shell_pipelines/1` when its pages
+are clean. The kit's toggle `onclick` handlers stay as they are for
+now. The UI kit is product territory and the platform keeps only
+generic pieces: Axonn's designer emits inline actions in static HTML
+ported to Phoenix with dynamic markers, so a strict platform default
+must not break a product's own pipeline.

@@ -32,8 +32,13 @@ below are the same on both:
 - **Every shell pipeline sends a default policy** (`web-shell/FR-434`).
   A new plug, `LagrangeWeb.Plugs.ContentSecurityPolicy`, is the first plug
   of every pipeline `shell_pipelines/1` defines. It sets the policy when the
-  response has none yet, so Phoenix's two-directive default is no longer
-  sent and an endpoint's own policy still wins.
+  response has none yet, so an endpoint's own policy still wins.
+- **Report-only by default, enforced on a product's word** (SCR-002,
+  design D7). The default goes out as
+  `content-security-policy-report-only`: nothing on a page breaks, and
+  the browser reports what the policy would refuse.
+  `shell_pipelines(enforce_csp: true)` sends it as
+  `content-security-policy` once a product's pages are clean.
 - **The default is static per build.** The same string for every request
   of a running build: own origin for scripts, styles, images, fonts and
   sockets, plugins refused, framing, base and form targets kept to the own
@@ -62,7 +67,8 @@ None.
 ## Impact
 
 - `lagrange_web_kit`, the only app the proposed contract names:
-  `LagrangeWeb.Shell.Router` (`shell_pipelines/1` takes `csp:`, every
+  `LagrangeWeb.Shell.Router` (`shell_pipelines/1` takes `csp:` and
+  `enforce_csp:`, every
   pipeline gets the plug), the new `LagrangeWeb.Plugs.ContentSecurityPolicy`,
   `LagrangeWebKit.CSP` (`hash/1`), `LagrangeWeb.Layouts` (the theme script
   from one string), `LagrangeWeb.Shell.Live.ClientScope` (the boot script's
@@ -83,7 +89,8 @@ None.
   These are the endpoint's, through `LagrangeWebKit.SecurityHeaders`.
 - Changing `LagrangeWebKit.SecurityHeaders`. With no `csp:` it still sends
   none, as `web-shell/FR-421/S1` states.
-- Nonces, a report-only mode and a reporting endpoint (design D3, D7).
+- Nonces and a reporting endpoint (design D3, D7).
+- Moving the kit's toggles off inline `onclick` (SCR-002).
 - Dropping `'unsafe-inline'` from `style-src` (design D4).
 - The admin console's policy (`admin-console/FR-013`).
 
@@ -100,9 +107,9 @@ None.
 ## Consumers
 
 - Axonn: Studio, sign-in and settings take the default through its pin.
-  Before it bumps, it names `csp:` in its `shell_pipelines` call for what the
-  default does not cover: the Metrika counter's inline script and
-  `https://mc.yandex.ru` (`apps/axonn_web/lib/axonn_web/metrika.ex:10,17`),
+  Before it enforces, it names `csp:` in its `shell_pipelines` call for
+  what the default does not cover: the Metrika counter's inline script
+  and `https://mc.yandex.ru` (`apps/axonn_web/lib/axonn_web/metrika.ex:10,17`),
   the Studio's frame and gallery origins, the upload storage host
   (`live/studio/assets_pane.ex:55`), and the payment and gallery hosts a
   form posts to before an off-origin redirect
@@ -114,6 +121,6 @@ None.
   Reelsberry step skips that row with this change as the reason.
 - RESHER: does not call `shell_pipelines` on `develop` today.
 
-Cost: one plug, one router option, one public function, one test file.
+Cost: one plug, two router options, one public function, one test file.
 Escape hatch: an endpoint-level policy through
 `LagrangeWebKit.SecurityHeaders`, which the plug keeps.

@@ -30,6 +30,19 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.ExtendedRouter do
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, layouts: LagrangeWeb.Layouts)
 end
 
+defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.EnforcedRouter do
+  @moduledoc "A product router that enforces the default policy."
+  use Phoenix.Router
+  use AshAuthentication.Phoenix.Router
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+  import LagrangeWeb.Shell.Router
+
+  shell_pipelines(enforce_csp: true)
+  lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, layouts: LagrangeWeb.Layouts)
+end
+
 defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.Endpoint do
   @moduledoc "An endpoint setting its own policy ahead of the router, as the admin console does."
   use Boundary, top_level?: true, check: [in: false, out: false]
@@ -56,10 +69,17 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias LagrangeWeb.Shell.ContentSecurityPolicyTest.{Endpoint, ExtendedRouter, Router}
+  alias LagrangeWeb.Shell.ContentSecurityPolicyTest.{
+    Endpoint,
+    EnforcedRouter,
+    ExtendedRouter,
+    Router
+  }
 
   @kit_endpoint LagrangeWebKit.TestEndpoint
-  @header "content-security-policy"
+  @report_only "content-security-policy-report-only"
+  @enforced "content-security-policy"
+  @phoenix_default "base-uri 'self'; frame-ancestors 'self';"
 
   # Every inline script the root layout renders with a client scope, as the
   # browser reads it.
@@ -122,7 +142,11 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     error in Plug.Conn.WrapperError -> error.conn
   end
 
-  defp policies(conn), do: Plug.Conn.get_resp_header(conn, @header)
+  defp policies(conn), do: Plug.Conn.get_resp_header(conn, @report_only)
+  defp enforced(conn), do: Plug.Conn.get_resp_header(conn, @enforced)
+
+  defp reports?(conn, expected),
+    do: policies(conn) == [expected] and enforced(conn) -- [@phoenix_default] == []
 
   # The router's pipelines, which Phoenix compiles to public plug functions.
   defp pipelines(router) do
@@ -151,14 +175,14 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
 
   describe "web-shell/FR-434/S1" do
     @tag scenario: "web-shell/FR-434/S1"
-    test "each shell pipeline alone, a halting one included, sends the default once" do
+    test "each shell pipeline alone, a halting one included, reports the default once" do
       expected = default_policy()
 
       wrong =
         for name <- LagrangeWeb.Shell.Router.pipelines(),
             conn = run(fn -> apply(Router, name, [conn(), []]) end),
-            policies(conn) != [expected],
-            do: {name, policies(conn)}
+            not reports?(conn, expected),
+            do: {name, policies(conn), enforced(conn)}
 
       assert Enum.sort(pipelines(Router)) == Enum.sort(LagrangeWeb.Shell.Router.pipelines())
       assert wrong == []
@@ -181,7 +205,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
 
   describe "web-shell/FR-434/S2" do
     @tag scenario: "web-shell/FR-434/S2"
-    test "every GET route mounted through a shell pipeline answers the default" do
+    test "every GET route mounted through a shell pipeline reports the default" do
       expected = default_policy()
       routes = shell_routes(Router)
 
@@ -191,8 +215,8 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
       wrong =
         for {route, path} <- routes,
             conn = run(fn -> Router.call(conn(:get, path), Router.init([])) end),
-            policies(conn) != [expected],
-            do: {route, conn.status, policies(conn)}
+            not reports?(conn, expected),
+            do: {route, conn.status, policies(conn), enforced(conn)}
 
       assert wrong == []
     end
@@ -246,8 +270,24 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
 
       for path <- ["/sign-in", "/organizations"] do
         conn = dispatch(build_conn(), Endpoint, :get, path, nil)
-        assert policies(conn) == [Endpoint.policy()], path
+        assert enforced(conn) == [Endpoint.policy()], path
+        assert policies(conn) == [], path
       end
+    end
+  end
+
+  describe "web-shell/FR-434/S6" do
+    @tag scenario: "web-shell/FR-434/S6"
+    test "enforce_csp: true sends the default as the enforced policy instead" do
+      expected = default_policy()
+
+      wrong =
+        for name <- [:lagrange_layouts | LagrangeWeb.Shell.Router.pipelines()],
+            conn = run(fn -> apply(EnforcedRouter, name, [conn(), []]) end),
+            enforced(conn) != [expected] or policies(conn) != [],
+            do: {name, policies(conn), enforced(conn)}
+
+      assert wrong == []
     end
   end
 end

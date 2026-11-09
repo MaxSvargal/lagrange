@@ -39,9 +39,10 @@ on both for every file named here:
 
 ## Goals / Non-Goals
 
-Goals: every shell pipeline sends a policy that stops injected script, the
-kit's own pages keep working under it, and a product can add what it
-loads. Non-goals are in the proposal.
+Goals: every shell pipeline sends a policy that reports injected script
+and stops it once the product enforces, the kit's own pages keep working
+under it, and a product can add what it loads. Non-goals are in the
+proposal.
 
 ## Decisions
 
@@ -49,11 +50,15 @@ loads. Non-goals are in the proposal.
 
 `LagrangeWeb.Plugs.ContentSecurityPolicy` is the first plug of each
 pipeline `shell_pipelines/1` defines and of `:lagrange_layouts`. It sets the
-header when the response has none and does nothing otherwise, so a route
-piping several shell pipelines computes the policy once, and an endpoint's
-own policy (the admin console) wins. Because it runs before
-`:put_secure_browser_headers`, Phoenix's two-directive default is never
-sent from a shell pipeline. The pipeline names live in one list in
+policy when the response has neither `content-security-policy` nor
+`content-security-policy-report-only`, and does nothing otherwise, so a
+route piping several shell pipelines computes the policy once, and an
+endpoint's own policy (the admin console) wins. Which of the two
+headers it sets is D7. Enforced, it runs before
+`:put_secure_browser_headers`, so Phoenix's two-directive default is
+not sent from a shell pipeline; report-only, Phoenix's default is still
+sent and enforced as before this change.
+The pipeline names live in one list in
 `LagrangeWeb.Shell.Router`, read by the macro and by the test, so a new
 pipeline cannot miss the plug.
 
@@ -134,24 +139,52 @@ origin would have to restate `'self'` and lose any default added later.
 
 One file, `test/lagrange_web/shell/content_security_policy_test.exs`:
 each pipeline in the router's list, called alone on a session-initialized
-conn, answers the default exactly once (S1); every `GET` route the test
-router mounts through a shell pipeline answers it (S2); a rendered root
-layout's inline scripts hash into `script-src` (S3); `csp:` appends (S4);
-an endpoint policy set before the router is kept (S5). S2 walks
-`Phoenix.Router.routes/1`, so a route added later is covered with no edit.
+conn, reports the default exactly once and enforces none of it (S1);
+every `GET` route the test router mounts through a shell pipeline
+reports it (S2); a rendered root layout's inline scripts hash into
+`script-src` (S3); `csp:` appends (S4); an endpoint policy set before
+the router is kept (S5); with `enforce_csp: true` every pipeline and
+`:lagrange_layouts` enforce it instead (S6). S2 walks
+`Phoenix.Router.routes/1`, so a route added later is covered with no
+edit.
 
-### D7. No report-only stage
+### D7. Report-only by default, enforced on a product's word
 
-A report-only mode or a reporting endpoint would let a product watch for
-violations before enforcing. Skipped: both products are known (task 3.1
-lists their violations before the release), and a product that is caught
-out sets its own policy on the endpoint the same day.
+Decided by the owner on 2026-11-09 (SCR-002). The plug sends the default
+as `content-security-policy-report-only`: nothing on a page breaks, and
+the browser reports each violation in its console. A product switches
+to `content-security-policy` with `shell_pipelines(enforce_csp: true)`
+once its pages are clean, and the plug in a pipeline of its own takes
+`enforce: true`. The switch is a router argument read at compile time,
+like `csp:` (D5). The kit's toggles keep their inline `onclick`: they
+are reported, not refused, until a product enforces.
+
+`csp:` cannot carry the switch: it names a function asked per request
+for sources, and enforcement is a mode of the build, not a source.
+
+No reporting endpoint: the console is where a product looks while it
+clears its pages, and a product that wants reports collected names
+`report-uri` through `csp:`.
+
+Alternatives: enforce by default and move the toggles off inline
+handlers (SCR-002's recommendation), or add `'unsafe-hashes'` and the
+handlers' hashes to the default. Rejected by the owner: the UI kit is
+product territory, and a product's own pipeline (Axonn's designer emits
+inline actions in static HTML ported to Phoenix) must not break under a
+strict platform default.
 
 ## Risks
 
-- A product page that loads from a host the product forgot to add breaks
-  for the person until the product adds it. Task 3.1 runs both products'
-  browser suites against this branch first.
+- Report-only stops nothing: an injected script still runs on a
+  product's pages until the product enforces. The console shows what
+  enforcement would refuse, and task 3.1's entries are what Axonn adds
+  before it does.
+- Browsers ignore `frame-ancestors` in a report-only policy and log
+  that they do. Phoenix's enforced `frame-ancestors 'self'` still comes
+  from `:browser_session`, as before this change.
+- Enforced, a product page that loads from a host the product forgot to
+  add breaks for the person until the product adds it. Task 3.1 runs
+  both products' browser suites against this branch first.
 - Chrome applies `form-action` to the redirect after a form post, so a form
   that posts to the product and is redirected to a payment provider is
   blocked unless the product adds that host. Axonn has two such
@@ -162,7 +195,8 @@ out sets its own policy on the endpoint the same day.
 
 `web-shell/FR-434` by the one test file of D6, run by `mix precommit` on
 the web kit. The pipeline list is shared by the macro and the test, so a
-pipeline without the plug fails S1.
+pipeline without the plug fails S1, and S6 fails if the switch misses a
+pipeline.
 
 ## Overlaps
 
@@ -198,7 +232,9 @@ Run on 2026-11-06 against each product's own Lagrange pin with this
 change ported (SCR-001), in scratch worktrees. Drafts, not landed:
 Axonn `lane/shell-csp-adopt` `ffcf64a9a`, Reelsberry
 `lane/shell-csp-adopt` `b83b7d9`. Each lands with that product's bump
-past this change.
+past this change. The run enforced the policy; under the report-only
+default (D7) the same violations are only reported, and the entries
+below are what each product adds before it enforces.
 
 - Axonn, browser suite with no entry: 189 refused frames (the frame
   endpoint's tenant hosts), 10 refused inline handlers (the kit's
@@ -206,7 +242,7 @@ past this change.
   Its `csp:` entries:
   - `script-src`: `https://mc.yandex.ru`, `https://yastatic.net`, the
     Metrika counter's hash; `'unsafe-hashes'` and the two toggle
-    handler hashes until SCR-002 is resolved.
+    handler hashes, since the kit keeps the handlers (SCR-002).
   - `img-src`: `blob:`, `https://mc.yandex.ru`.
   - `connect-src`: the origin of `Lagrange.Storage.Objects`'
     `browser_endpoint` or `endpoint`, `https://mc.yandex.ru`.

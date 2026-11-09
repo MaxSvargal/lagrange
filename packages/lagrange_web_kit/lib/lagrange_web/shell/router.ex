@@ -49,16 +49,18 @@ defmodule LagrangeWeb.Shell.Router do
       hold `Lagrange.Accounts`.
     * `csp:` is a `{module, function, args}` answering further sources per
       directive on each request, added to the default policy's.
+    * `enforce_csp: true` sends the policy as `content-security-policy`;
+      by default it is `content-security-policy-report-only`.
   """
   defmacro shell_pipelines(opts \\ []) do
     otp_app = Keyword.get(opts, :otp_app, :lagrange_kernel)
-    csp = Keyword.get(opts, :csp)
+    csp = [csp: Keyword.get(opts, :csp), enforce: Keyword.get(opts, :enforce_csp, false)]
 
     pipelines =
       for name <- @pipelines do
         quote do
           pipeline unquote(name) do
-            plug LagrangeWeb.Plugs.ContentSecurityPolicy, csp: unquote(csp)
+            plug LagrangeWeb.Plugs.ContentSecurityPolicy, unquote(csp)
             unquote(pipeline_body(name, otp_app))
           end
         end
@@ -187,7 +189,7 @@ defmodule LagrangeWeb.Shell.Router do
     quote do
       pipeline :lagrange_layouts do
         plug LagrangeWeb.Plugs.ContentSecurityPolicy,
-          csp: Module.get_attribute(__MODULE__, :lagrange_shell_csp)
+             Module.get_attribute(__MODULE__, :lagrange_shell_csp, [])
 
         plug :put_root_layout, html: {unquote(layouts), :root}
       end

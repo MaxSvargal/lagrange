@@ -1,9 +1,12 @@
 defmodule LagrangeWeb.Plugs.ContentSecurityPolicy do
   @moduledoc """
-  Sets the shell's `content-security-policy` when the response has none yet
-  (`web-shell/FR-434`). It leads every pipeline
+  Sets the shell's policy when the response has none yet, in either
+  header (`web-shell/FR-434`). It leads every pipeline
   `LagrangeWeb.Shell.Router.shell_pipelines/1` defines, and a product may put
   it in a pipeline of its own.
+
+  The policy goes out as `content-security-policy-report-only`, and as
+  `content-security-policy` with `enforce: true`.
 
   The default loads scripts only from the endpoint's own and static origins
   and by the hash of each inline script the root layout renders. `csp:` is a
@@ -19,18 +22,21 @@ defmodule LagrangeWeb.Plugs.ContentSecurityPolicy do
   alias LagrangeWeb.Shell.Live.ClientScope
   alias LagrangeWebKit.CSP
 
-  @header "content-security-policy"
+  @enforced "content-security-policy"
+  @report_only "content-security-policy-report-only"
 
   @impl Plug
-  def init(opts), do: Keyword.validate!(opts, csp: nil)
+  def init(opts), do: Keyword.validate!(opts, csp: nil, enforce: false)
 
   @impl Plug
   def call(conn, opts) do
-    case get_resp_header(conn, @header) do
-      [] -> put_resp_header(conn, @header, policy(conn, opts[:csp]))
-      _set -> conn
-    end
+    if Enum.any?(conn.resp_headers, fn {name, _value} -> name in [@enforced, @report_only] end),
+      do: conn,
+      else: put_resp_header(conn, header(opts[:enforce]), policy(conn, opts[:csp]))
   end
+
+  defp header(true), do: @enforced
+  defp header(_report), do: @report_only
 
   defp policy(conn, extension) do
     endpoint = Phoenix.Controller.endpoint_module(conn)
