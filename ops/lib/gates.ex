@@ -480,13 +480,7 @@ defmodule Ops.Gates do
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
-      step("shellcheck", "shell scripts pass shellcheck at warning severity",
-        command: "ops/scripts/shellcheck.sh",
-        scope: "shellcheck",
-        run: &Gatehouse.Gates.script!("ops/scripts/shellcheck.sh", &1, @root),
-        after: [],
-        fix: {:edit, "each file:line shellcheck printed above"}
-      ),
+      Gatehouse.Steps.step(:shellcheck),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [

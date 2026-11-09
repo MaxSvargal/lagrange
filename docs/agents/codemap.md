@@ -27,5 +27,5 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `openspec/adr/` | Architecture decisions |
 | `lib/` | `Lagrange.Workspace.Repo`, which the root's `ash_codegen` checks snapshots against |
 | `ops/` | `lagrange_ops`: the gates (`Ops.Gates`), diff planner, source rules, test lanes and tiers (`ops/tiers.exs`), graph sources, `mix ops.*` |
-| `ops/scripts/` | The merge driver `bookkeeping_merge.exs`, `shellcheck.sh`, `ansible-lint.sh` |
+| `ops/scripts/` | The merge driver `bookkeeping_merge.exs`, `ansible-lint.sh` |
 | `ci/gate.gitlab-ci.yml` | GitLab gate jobs a product extends |

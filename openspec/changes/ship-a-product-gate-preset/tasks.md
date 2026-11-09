@@ -1,11 +1,14 @@
 ## 1. Preset
 
-- [ ] 1.1 Add `Gatehouse.Steps.preset/2` and the `preset:` and `skip:` reading in the gates config (design D1). Verify `testing/FR-1132/S1` and `S2`. Oracle: a skip without a reason is accepted.
-- [ ] 1.2 Move `shellcheck` into `Gatehouse.Steps`, and have Lagrange's `ops/lib/gates.ex` call it. Verify `testing/FR-1133/S1`. Oracle: the step passes with no shellcheck on `PATH`.
+- [x] 1.1 Add `Gatehouse.Steps.preset/2` and the `preset:` and `skip:` reading in the gates config (design D1). Verify `testing/FR-1132/S1` and `S2`. Oracle: a skip without a reason is accepted.
+  Done: `packages/gatehouse/test/gatehouse/preset_test.exs` passes S1 and S2.
+- [x] 1.2 Move `shellcheck` into `Gatehouse.Steps`, and have Lagrange's `ops/lib/gates.ex` call it. Verify `testing/FR-1133/S1`. Oracle: the step passes with no shellcheck on `PATH`.
+  Done: `Gatehouse.Shellcheck`; `ops/scripts/shellcheck.sh` deleted; `shellcheck_step_test.exs` passes S1 and the no-binary case.
 
 ## 2. Planner
 
-- [ ] 2.1 Add `Gatehouse.Planner.Diff` from `Ops.DiffScope`'s generic rows, and have `Ops.DiffScope` delegate to it. Verify `testing/FR-1134/S1` and Lagrange's existing diff-scope tests. Oracle: `Planner.Whole` runs `shellcheck` on S1's change.
+- [x] 2.1 Add `Gatehouse.Planner.Diff` from `Ops.DiffScope`'s generic rows, and have `Ops.DiffScope` delegate to it. Verify `testing/FR-1134/S1` and Lagrange's existing diff-scope tests. Oracle: `Planner.Whole` runs `shellcheck` on S1's change.
+  Done: `planner/diff_test.exs` and `ops/test/diff_scope_test.exs` pass; a `.shellcheckrc` now runs shellcheck whole in place of the deleted script.
 
 ## 3. Lanes
 
