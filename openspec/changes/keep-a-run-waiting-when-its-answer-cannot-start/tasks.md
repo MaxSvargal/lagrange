@@ -1,6 +1,6 @@
 ## 1. The agent CLI is found before a turn
 
-- [ ] 1.1 Resolve the first program of a turn in `Agent.Cli.turn/2`
+- [x] 1.1 Resolve the first program of a turn in `Agent.Cli.turn/2`
   and return the harness fault `Agent.Cli.missing/1` when it is not
   found. Verify: `coding-loop/FR-250/S1` in `cli_tier_test.exs` passes
   and fails with the check removed.
@@ -9,7 +9,7 @@
 
 ## 2. An answer that cannot start keeps its run waiting
 
-- [ ] 2.1 Park the run of an answer back on a harness fault of its
+- [x] 2.1 Park the run of an answer back on a harness fault of its
   first turn, with its branch head, ask, ref and session as before,
   and return the error from `Runner.answer/4`. Verify:
   `coding-loop/FR-250/S2`, `S3` and `S4` in `answer_fault_test.exs`
