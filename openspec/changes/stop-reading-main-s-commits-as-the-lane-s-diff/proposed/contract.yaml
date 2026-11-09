@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1002/S7
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S8
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1003/S7
+    test: test/gatehouse/base_ref_test.exs
+    app: gatehouse
+  - id: verification/FR-1003/S6
+    test: test/gatehouse/base_ref_test.exs
+    app: gatehouse
