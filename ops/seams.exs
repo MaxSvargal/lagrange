@@ -390,6 +390,12 @@
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1175`)",
+    "packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs" =>
+      "links a worktree's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1003`)",
+    "packages/gatehouse_openspec/test/lane_new_test.exs" =>
+      "links a checkout's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1109`)",
+    "ops/test/seed_builds_test.exs" =>
+      "links a worktree's `deps` to its sibling main checkout's, never an ancestor (`testing/FR-1045`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>
       "tests the schema link, whose target is the package's schemas, never an ancestor",
     "packages/lagrange_host/test/slot_rpc_test.exs" =>

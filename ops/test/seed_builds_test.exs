@@ -290,6 +290,23 @@ defmodule Ops.SeedBuildsTest do
     refute File.exists?(log)
   end
 
+  @tag subject: "testing/FR-1045/linked-deps"
+  test "a worktree whose deps links to the main checkout's fetches into a clone of its own",
+       %{tmp_dir: root} do
+    {main, wt} = linked_worktree(root, @lock)
+    {mix, _log} = mix_stub(root)
+    versions!(main, %{"ash" => "3.5.0", "jason" => "1.4.4", "oban" => "2.19.0"})
+    File.ln_s!(Path.join(main, "deps"), Path.join(wt, "deps"))
+    File.mkdir_p!(Path.join(wt, "_build"))
+    File.write!(Path.join(wt, "_build/gatehouse_prepared"), stamp(wt))
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(Path.join(wt, "deps"))
+    assert {version(wt, "jason"), version(wt, "oban")} == {"1.4.4", "2.20.1"}
+    assert version(main, "oban") == "2.19.0"
+  end
+
   @tag subject: "testing/FR-1045/failed-fetch"
   test "a failed deps.get fails the lane naming the worktree and the dependency, and leaves no stamp",
        %{tmp_dir: root} do

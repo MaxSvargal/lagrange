@@ -45,16 +45,20 @@ defmodule Ops.Lanes do
   `mix deps.get` in the gates' env, which fetches what is missing and
   replaces what does not match the lock. It writes the stamp of
   `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
-  exists. A failed `mix deps.get` raises, naming `root` and Mix's output.
+  is a directory of the worktree's own. A `deps/` that links elsewhere is
+  replaced by the worktree's own first, so its fetch reaches no other
+  checkout. A failed `mix deps.get` raises, naming `root` and Mix's output.
   The main checkout is left to its own session hook.
   """
   def prepare_deps(root, mix \\ "mix", env \\ []) do
     stamp = Path.join(root, "_build/gatehouse_prepared")
     want = lock_stamp(root)
+    deps = Path.join(root, "deps")
 
     with main when main != nil <- main_checkout(root),
-         false <- File.dir?(Path.join(root, "deps")) and File.read(stamp) == {:ok, want} do
-      clone_missing_deps(Path.join(main, "deps"), Path.join(root, "deps"))
+         false <- own_dir?(deps) and File.read(stamp) == {:ok, want} do
+      unless own_dir?(deps), do: File.rm(deps)
+      clone_missing_deps(Path.join(main, "deps"), deps)
 
       case System.cmd(mix, ["deps.get"],
              cd: root,
@@ -116,6 +120,8 @@ defmodule Ops.Lanes do
 
     Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
   end
+
+  defp own_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
 
   defp clone_missing_deps(from, to) do
     with {:ok, deps} <- File.ls(from) do
