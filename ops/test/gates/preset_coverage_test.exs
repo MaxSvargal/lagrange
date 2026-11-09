@@ -6,7 +6,7 @@ defmodule Ops.Gates.PresetCoverageTest do
       names = Enum.map(Ops.Gates.steps(gate), & &1.name)
 
       preset =
-        gate |> then(&Gatehouse.Steps.preset(:product, &1)) |> Gatehouse.Steps.build()
+        gate |> then(&Gatehouse.Preset.steps(:product, &1)) |> Gatehouse.Steps.build()
 
       for %{name: name} <- preset do
         assert name in names or Map.has_key?(Ops.Gates.preset_skips(), name),

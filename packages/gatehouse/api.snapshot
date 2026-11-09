@@ -155,6 +155,8 @@ fun Gatehouse.Planner.plan/3
 fun Gatehouse.Planner.reader/0
 fun Gatehouse.Planner.run_on/1
 fun Gatehouse.Planner.scoped?/1
+fun Gatehouse.Preset.steps/2
+fun Gatehouse.Preset.steps/3
 fun Gatehouse.Refusal.fix/1
 fun Gatehouse.Refusal.friction/1
 fun Gatehouse.Refusal.keys/0
@@ -213,8 +215,6 @@ fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
-fun Gatehouse.Steps.preset/2
-fun Gatehouse.Steps.preset/3
 fun Gatehouse.Steps.step/1
 fun Gatehouse.Tests.Affected.around/3
 fun Gatehouse.Tests.Affected.async_weighted/4
@@ -374,6 +374,7 @@ module Gatehouse.Graph.Source
 module Gatehouse.Handback
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
+module Gatehouse.Preset
 module Gatehouse.PromptNames
 module Gatehouse.Refusal
 module Gatehouse.Signal

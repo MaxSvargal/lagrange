@@ -87,7 +87,7 @@ defmodule Ops.Gates do
   def steps(gate), do: list(gate)
 
   @doc """
-  The product preset's steps (`Gatehouse.Steps.preset/2`) Lagrange's gates
+  The product preset's steps (`Gatehouse.Preset.steps/2`) Lagrange's gates
   run under another name or leave out, each with why (`testing/FR-1132`).
   """
   def preset_skips, do: @preset_skips

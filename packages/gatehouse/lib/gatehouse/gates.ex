@@ -361,7 +361,7 @@ defmodule Gatehouse.Gates do
 
   @doc """
   The steps of `gate` under the project's config. A keyword `gates:` runs
-  its `preset:`'s steps (`Gatehouse.Steps.preset/2`), then the ones it lists
+  its `preset:`'s steps (`Gatehouse.Preset.steps/2`), then the ones it lists
   under `gate`, minus each `skip:` (`testing/FR-1132`).
   """
   @spec steps(atom(), keyword()) :: [Step.t()]
@@ -384,7 +384,7 @@ defmodule Gatehouse.Gates do
     preset =
       case Keyword.get(gates, :preset) do
         nil -> []
-        name -> Gatehouse.Steps.preset(name, gate, extensions)
+        name -> Gatehouse.Preset.steps(name, gate, extensions)
       end
 
     (preset ++ Keyword.get(gates, gate, []))
