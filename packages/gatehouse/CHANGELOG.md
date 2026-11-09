@@ -21,6 +21,11 @@
 - `mix gatehouse.flake --load` takes a fraction of the schedulers, such as
   `0.5`.
 
+- `Gatehouse.Base.fork/2` (`verification/FR-1003`): during a merge it
+  counts `MERGE_HEAD` as HEAD's parent, so a merged base's commits are not
+  the work's before the merge commit; and with an upstream it takes the
+  nearer of the ref's and the upstream's fork, also when the local ref
+  diverged from its upstream.
 - `Gatehouse.HeavyRun.turn/2` inside a run takes one of the run's turn
   slots (`testing/FR-1094`): the port after its seat, then ports above the
   lane slots. The count is `GATEHOUSE_DOCKER_TURNS`, else the smaller of the

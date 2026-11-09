@@ -34,6 +34,16 @@ defmodule Gatehouse.OpenSpec.StatusAgentTest do
     assert findings(root, :runner) == []
   end
 
+  @tag scenario: "verification/FR-1177/S1"
+  test "an approval commit carrying the approve command's trailers is still the agent's",
+       %{tmp_dir: root} do
+    trailers = "Approved-By: orchestrator\nApproval-Rule: outside-the-escalation-list\nPerson: t"
+    git(root, ["commit", "-q", "--amend", "--no-verify", "-m", "Approve own\n\n" <> trailers])
+
+    assert [finding] = findings(root, :agent)
+    assert finding.message =~ "own: an agent's diff sets `status: approved` (draft at main)"
+  end
+
   test "an uncommitted approval is the agent's diff too, and a base git cannot read finds nothing",
        %{tmp_dir: root} do
     git(root, ~w(checkout -q main))
