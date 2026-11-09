@@ -26,7 +26,7 @@ defmodule Lagrange.Observability.MetricsTest do
   end
 
   defp undeclared do
-    declared = Catalog.events() ++ Telemetry.library_events()
+    declared = Catalog.events() ++ Catalog.derived_events() ++ Telemetry.library_events()
     for %{event_name: event} <- Telemetry.metrics(), event not in declared, do: event
   end
 
