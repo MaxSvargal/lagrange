@@ -146,7 +146,7 @@ defmodule Gatehouse.Handback do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
     if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
-    if File.dir?(deps), do: relink(Path.join(dir, "_build"), Path.join(dir, "deps"), deps)
+    if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
 
     env =
       [{"MIX_DEPS_PATH", if(File.dir?(deps), do: deps)}] ++
@@ -208,16 +208,21 @@ defmodule Gatehouse.Handback do
     end
   end
 
-  # Mix links a dependency's `priv/` or `include/` from `_build/<env>/lib/<app>`
-  # by a path relative to the build, into `deps/`. The throwaway worktree has
-  # no `deps/`, so each such link in the clone is pointed at the lane's own.
-  defp relink(build, local_deps, deps) do
-    for link <- Path.wildcard(Path.join(build, "*/lib/*/*")),
-        {:ok, target} <- [:file.read_link(link)],
-        expanded = Path.expand(to_string(target), Path.dirname(link)),
-        String.starts_with?(expanded, local_deps <> "/") do
+  # Mix links a dependency's `priv/`, `include/` or `src/` from
+  # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1173`). Each
+  # link that dangles in the clone is pointed at the absolute path its twin
+  # in the lane's build resolves to; a link that resolves in the merged
+  # tree is kept.
+  defp relink(build, clone) do
+    for link <- Path.wildcard(Path.join(clone, "*/lib/*/*")),
+        match?({:ok, _}, :file.read_link(link)),
+        not File.exists?(link),
+        twin = Path.join(build, Path.relative_to(link, clone)),
+        {:ok, target} <- [:file.read_link(twin)],
+        resolved = Path.expand(to_string(target), Path.dirname(twin)),
+        File.exists?(resolved) do
       File.rm!(link)
-      File.ln_s!(Path.join(deps, Path.relative_to(expanded, local_deps)), link)
+      File.ln_s!(resolved, link)
     end
   end
 

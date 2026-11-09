@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1173/S1
+    test: test/mix/tasks/gatehouse_handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1173/S2
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec
