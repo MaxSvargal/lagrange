@@ -188,6 +188,53 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     app
   end
 
+  defp with_openspec(files \\ %{}) do
+    test_project(files: files)
+    |> Igniter.Project.Deps.add_dep({:gatehouse_openspec, "~> 0.2"})
+    |> apply_igniter!()
+  end
+
+  defp settings(igniter), do: igniter |> source(".claude/settings.json") |> JSON.decode!()
+
+  @tag scenario: "testing/FR-1137/S1"
+  test "with gatehouse_openspec and no settings the install enables the plugin and its hooks" do
+    settings = settings(install(with_openspec()))
+
+    assert settings["enabledPlugins"]["gatehouse-openspec@gatehouse"] == true
+    assert settings["extraKnownMarketplaces"]["gatehouse"]["source"]["source"] == "github"
+
+    hooks =
+      Path.join(@package, "../gatehouse_openspec/priv/claude_plugin/hooks/hooks.json")
+      |> File.read!()
+      |> JSON.decode!()
+
+    assert [_ | _] =
+             for(
+               group <- hooks["hooks"]["PreToolUse"],
+               group["matcher"] == "Bash",
+               hook <- group["hooks"],
+               do: hook["command"]
+             )
+  end
+
+  test "existing settings and a disabled plugin entry stay" do
+    existing =
+      ~s({"enabledPlugins": {"gatehouse-openspec@gatehouse": false, "elixir@elixir": true}, "hooks": {"Stop": []}}\n)
+
+    settings = settings(install(with_openspec(%{".claude/settings.json" => existing})))
+
+    assert settings["enabledPlugins"] == %{
+             "gatehouse-openspec@gatehouse" => false,
+             "elixir@elixir" => true
+           }
+
+    assert settings["hooks"] == %{"Stop" => []}
+  end
+
+  test "without gatehouse_openspec the install leaves the Claude settings alone" do
+    refute_creates(install(), ".claude/settings.json")
+  end
+
   defp mix(dir, args), do: System.cmd("mix", args, cd: dir, env: @env, stderr_to_stdout: true)
 
   defp git(dir, args) do

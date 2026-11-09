@@ -22,7 +22,8 @@
 
 ## 5. Install
 
-- [ ] 5.1 Enable the plugin in `mix gatehouse.install` (design D6). Verify `testing/FR-1137/S1`. Oracle: without the edit, `hooks.check` lists no plugin hooks.
+- [x] 5.1 Enable the plugin in `mix gatehouse.install` (design D6). Verify `testing/FR-1137/S1`. Oracle: without the edit, `hooks.check` lists no plugin hooks.
+  Done: `gatehouse_install_test.exs` passes S1; it reads the plugin's Bash hooks from its `hooks.json`, since gatehouse's suite cannot load `HooksCheck`.
 
 ## 6. Gates
 
