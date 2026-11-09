@@ -1,0 +1,21 @@
+## 1. A stop is no overflow
+
+- [ ] 1.1 `coding-loop/FR-242/S3` is written: `packages/lagrange_loop/test/lagrange/loop/recorded_turn_test.exs` replays `test/fixtures/loop/turns/stopped-short-6.2.jsonl` (session 14955c09 of loop `992c9dd5`, reduced to its four calls' usage and tool names and a neutral note) through `Lagrange.Loop.ReplayCli` and `Lagrange.Loop.Agent.Cli`. On `main` it is red in about 3 s with the server's ask, `overflow: split the rest of task 1.1 around what is done (the rest's estimate nil does not fit 175948 tokens of a new session)`. Write `coding-loop/FR-242/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stopped_short_test.exs` with `Lagrange.Loop.Test.ScriptedAgent` (`calls:` and `note:` for S1, `calls:` and `soft_note:` for S2); S1 is red on `main`, where it records an `overflow` event with outcome `split`. Then add the soft figure to `Runner.overflow/3` and the stop clause with `stopped/6` in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` by design D1 and D2. Verify S1, S2, S3, `soft_limit_test.exs` and `status_metrics_test.exs` pass. Oracle: comparing the session's peak instead of the turn's, or dropping the peak test, records an overflow in S1 and S3; sending every partial note to the stop clause parks S2.
+- [ ] 1.2 Write `coding-loop/FR-243/S1` and `S2` first in `stopped_short_test.exs`; S1 is red on `main`, where it records `split`. Then reorder the `cond` of `Runner.overflowed/7` by design D3. Verify S1, S2 and `soft_limit_test.exs` pass. Oracle: treating a missing estimate as one that does not fit makes S1 split; treating every estimate as missing makes S2 choose.
+
+## 2. Counting
+
+- [ ] 2.1 Write `coding-loop/FR-244/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/turn_figures_test.exs`, S1 on `test/fixtures/loop/streams/usage_peak.jsonl` and S2 with a scripted session; both are red on `main`. Then add `start_context` and the result's output to `Agent.Stream.figures/1`, `"start_context"` to `Runner.record_turn/6`, and `start N` and `ramp-up N re-read` to the session line of `Lagrange.Loop.Status` by design D4. Verify S1, S2, `recorded_stream_test.exs` and `status_metrics_test.exs` pass. Oracle: the per-call sum gives 51 in S1; printing the first turn's ramp-up as the start gives 64328 for start in S2.
+
+## 3. Recorded turns
+
+- [ ] 3.1 Write `coding-loop/FR-245/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/record_turn_test.exs` on a synthetic transcript built in the test; all red on `main`, where the task does not exist. Then add `record_turn` to `Mix.Tasks.Lagrange.Loop` and its reader beside `Lagrange.Loop.Agent.Stream` by design D5. Verify S1, S2, S3 and `recorded_turn_test.exs` pass, and that `record_turn` on the session 14955c09 transcript writes a fixture equal to `stopped-short-6.2.jsonl` apart from the note. Oracle: keeping the first message line per id instead of the last gives the partial output count and fails S1; dropping the credential scan writes the fixture in S2.
+
+## 4. Rehearsal
+
+- [ ] 4.1 Write `coding-loop/FR-246/S1` and `S2` first in `ops/test/gates/loop_rehearsal_test.exs` on a scratch repository; both red on `main`. Then add the `loop.rehearsal` step to `Ops.Gates` by design D6. Verify S1, S2 and `mix gates.check` pass. Oracle: comparing the base's tree hash instead of the committed one passes the first case of S2; matching only `runner.ex` passes a diff under `agent/`.
+- [ ] 4.2 Write `coding-loop/FR-246/S3` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_test.exs`, tagged `integration_cli`; red on `main`. Then add `rehearse` to `Mix.Tasks.Lagrange.Loop` by design D6. Run `mix lagrange.loop rehearse tell-a-stopped-task-from-an-overflow` attended with the cheapest model, and commit its `rehearsal.txt` with the task. Verify S3 passes under `mix test --include integration_cli`, and quote the file's status lines in the hand-back. Oracle: a rehearsal that runs the scripted agent writes no CLI version and fails S3.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate tell-a-stopped-task-from-an-overflow --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
