@@ -20,7 +20,7 @@ AS="${LAGRANGE_AS_PATH:-/usr/local/bin/lagrange-as}"
 
 case "${1:-counts}" in
 counts)
-	ask='hosting = List.keymember?(Lagrange.PlatformApplication.extensions(), Lagrange.Hosting.Extension, 0)
+	ask='hosting = List.keymember?(Lagrange.Platform.Application.extensions(), Lagrange.Hosting.Extension, 0)
 sandboxes = if hosting, do: Lagrange.Hosting.StrandedSandboxes.count(DateTime.utc_now())
 alerts = Enum.map(Lagrange.Observability.firing_alerts!("", authorize?: false), & &1.rule)
 IO.puts(JSON.encode!(%{sandboxes: sandboxes, alerts: alerts}))'
