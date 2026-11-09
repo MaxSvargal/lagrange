@@ -18,8 +18,8 @@
 
 ## 3. Consumers, before the release
 
-- [ ] 3.1 (attended) Point Axonn and Reelsberry at this branch by path in scratch checkouts, run each product's browser suite and open its sign-in, settings and (Axonn) Studio pages, and record every `Refused to` console message. Write the `csp:` entries that clear Axonn's into the `CHANGELOG.md` entry of 2.1. Verify: with those entries, the same run logs no violation; Reelsberry's sign-in and account pages log none with no entry. Oracle: none, no Lagrange behaviour changes in this task.
-  Not ticked: the run follows SCR-001's replacement wording, which the owner has not accepted, and Axonn's run with its entries still logs one refusal, from its own test (`design_frame_test.exs:1040`). Entries and counts are in design.md, Follow-up from task 3.1; the kit's toggle handlers are SCR-002.
+- [ ] 3.1 (attended) In a scratch Lagrange worktree at each product's pinned commit, apply this change's library commits, point the product at it by `LAGRANGE_PATH` in a scratch worktree of the product, run its browser suite (Axonn) or web suite (Reelsberry, which has no browser suite), open its sign-in, settings and (Axonn) Studio pages, and record every `Refused to` console message. Write the `csp:` entries that clear Axonn's into the `CHANGELOG.md` entry of 2.1. Verify: with those entries, the same run logs no violation; Reelsberry's sign-in and account pages log none with no entry. Oracle: none, no Lagrange behaviour changes in this task.
+  Not ticked: Axonn's run with its entries still logs one refusal, from its own test (`design_frame_test.exs:1040`). Entries and counts are in design.md, Follow-up from task 3.1; the kit's toggle handlers are SCR-002.
 
 ## 4. Gates
 

@@ -2,7 +2,7 @@
 
 Recommended: accept: task 3.1 runs each product against its own Lagrange pin with this change's commits applied, in a scratch checkout.
 
-Status: open
+Status: accepted
 
 ## Trigger
 
@@ -83,3 +83,11 @@ Capabilities affected: web-shell
 - Skip 3.1 until the products bump. Rejected: the design's first risk
   is a product page breaking on release; the pin run finds those hosts
   now.
+
+## Decision
+
+By: orchestrator
+Date: 2026-11-09
+Rationale: Accepted as proposed under perm 1 of
+~/.claude/standing-permissions.md: the text narrows task 3.1 to a
+build that exists, and no Lagrange behaviour changes.
