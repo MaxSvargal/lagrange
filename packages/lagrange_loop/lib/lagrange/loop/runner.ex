@@ -482,8 +482,14 @@ defmodule Lagrange.Loop.Runner do
 
     case Rehearsal.run(wt, change, opts) do
       {:ok, :converged, _path} ->
-        {:ok, sha} = Worktree.commit(wt, "#{change}: rehearsal")
-        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => sha})
+        commit =
+          case Worktree.commit(wt, "#{change}: rehearsal") do
+            {:ok, sha} -> sha
+            {:error, reason} -> "not committed: " <> inspect(reason)
+          end
+
+        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => commit})
+
         graded(st, wt, change, false)
 
       {:error, text} ->
