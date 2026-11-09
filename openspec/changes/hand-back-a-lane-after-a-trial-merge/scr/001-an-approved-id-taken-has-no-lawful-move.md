@@ -1,6 +1,6 @@
 # SCR-001: an approved change whose id is taken has no lawful way to move
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -66,3 +66,13 @@ Capabilities affected: verification
   ids. Rejected.
 - Keep S2 and add a person-only manual procedure. It leaves the hand
   edit as the fast path. Rejected.
+
+## Decision
+
+By: owner
+Date: 2026-11-09
+Rationale: accepted as proposed; `hand-back-a-lane-after-a-trial-merge`
+archives with S2 as written (today's behaviour, which its tests
+assert), and `renumber-approved-ids-through-a-proposed-contract`
+carries the replacement as a MODIFIED `verification/FR-1031` with the
+new S2, landing with `verification/FR-1111`.
