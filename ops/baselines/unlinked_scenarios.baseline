@@ -1026,3 +1026,4 @@ deployment/FR-077/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-078/S1  # owner: @maxsvargal until: 2027-01-30
 model-access/FR-055/S1  # owner: @maxsvargal until: 2027-01-30
 model-access/FR-055/S2  # owner: @maxsvargal until: 2027-01-30
+platform/FR-106/S5  # owner: @maxsvargal until: 2027-02-09
