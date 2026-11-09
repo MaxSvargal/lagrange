@@ -34,6 +34,14 @@ fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
+fun LagrangeTestKit.Lanes.gate/1
+fun LagrangeTestKit.Lanes.gate/2
+fun LagrangeTestKit.Lanes.inputs/2
+fun LagrangeTestKit.Lanes.live/1
+fun LagrangeTestKit.Lanes.off/1
+fun LagrangeTestKit.Lanes.preflight/1
+fun LagrangeTestKit.Lanes.preflight/2
+fun LagrangeTestKit.Lanes.tagged?/2
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.as/2
@@ -60,6 +68,10 @@ fun LagrangeTestKit.Shares.override/2
 fun LagrangeTestKit.Shares.start_link/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
+fun LagrangeTestKit.Tiers.all/0
+fun LagrangeTestKit.Tiers.all/1
+fun LagrangeTestKit.Tiers.file/1
+fun LagrangeTestKit.Tiers.project_file/1
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
@@ -73,7 +85,9 @@ module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
+module LagrangeTestKit.Lanes
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
 module LagrangeTestKit.Shares
 module LagrangeTestKit.TenantIsolation
+module LagrangeTestKit.Tiers

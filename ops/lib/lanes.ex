@@ -35,7 +35,7 @@ defmodule Ops.Lanes do
     prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
     seed_template(@root)
-    Ops.TierLanes.preflight(lanes, env: &suite_env/1)
+    LagrangeTestKit.Lanes.preflight(lanes, env: &suite_env/1)
   end
 
   @doc """
@@ -344,11 +344,11 @@ defmodule Ops.Lanes do
   def compiled(_own_build), do: ["--warnings-as-errors"]
 
   @impl true
-  def held(root, tests), do: Ops.TierLanes.held(root, tests)
+  def held(root, tests), do: LagrangeTestKit.Lanes.held(root, tests)
 
   @impl true
   def held_tags do
-    Ops.TierLanes.gate([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
+    LagrangeTestKit.Lanes.gate([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
   end
 
   @impl true
@@ -357,7 +357,9 @@ defmodule Ops.Lanes do
   @impl true
   def named_lanes("contracts", changes), do: contract_lanes(changes)
   def named_lanes("tiers", _args), do: due_tiers()
-  def named_lanes("live", _args), do: Enum.map(Ops.TierLanes.live(&suite_env/1), &elem(&1, 1))
+
+  def named_lanes("live", _args),
+    do: Enum.map(LagrangeTestKit.Lanes.live(&suite_env/1), &elem(&1, 1))
 
   @impl true
   def at_once, do: env_count("LAGRANGE_TEST_LANES")
@@ -415,14 +417,14 @@ defmodule Ops.Lanes do
 
     store = Store.default(@root)
     graph = Affected.graph(@root, store)
-    lanes = Ops.TierLanes.gate(&suite_env/1)
-    off = Ops.TierLanes.off(lanes |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
+    lanes = LagrangeTestKit.Lanes.gate(&suite_env/1)
+    off = LagrangeTestKit.Lanes.off(lanes |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
 
     for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")
 
     for {tag, {_, dir, _, _} = lane} <- lanes,
         tag not in off,
-        due <- due_tier(lane, Ops.TierLanes.inputs(tag, dir), graph, store),
+        due <- due_tier(lane, LagrangeTestKit.Lanes.inputs(tag, dir), graph, store),
         do: due
   end
 
@@ -441,7 +443,7 @@ defmodule Ops.Lanes do
     files =
       for test <- graph.tests,
           Closure.app_dir(test, graph.settings) == dir,
-          Ops.TierLanes.tagged?(File.read!(Path.join(graph.root, test)), tag),
+          LagrangeTestKit.Lanes.tagged?(File.read!(Path.join(graph.root, test)), tag),
           do: test
 
     due =
@@ -492,7 +494,7 @@ defmodule Ops.Lanes do
   defp file_inputs(_test, inputs, _root), do: inputs
 
   defp scenario_inputs(test, fallback, root) do
-    names = Ops.TierLanes.scenarios(File.read!(Path.join(root, test)))
+    names = scenarios(File.read!(Path.join(root, test)))
     inputs = for name <- names || [], do: LagrangeHost.Molecule.inputs(root, name)
 
     if names in [nil, []] or :error in inputs,
@@ -552,6 +554,34 @@ defmodule Ops.Lanes do
     case Integer.parse(System.get_env(name, "")) do
       {count, ""} when count > 0 -> count
       _unset -> nil
+    end
+  end
+
+  @doc """
+  The Molecule scenarios `source` runs by a literal name in `LagrangeHost.Molecule.run/4`, sorted,
+  or `nil` when a call names its scenario by anything but a literal, passes fewer or more arguments
+  than a direct call, or the source does not parse (`testing/FR-1072`). A source with no such call
+  names `[]`.
+  """
+  @spec scenarios(String.t()) :: [String.t()] | nil
+  def scenarios(source) do
+    with {:ok, ast} <- Code.string_to_quoted(source) do
+      {_ast, calls} =
+        Macro.prewalk(ast, [], fn
+          {{:., _, [{:__aliases__, _, aliases}, :run]}, _, args} = node, acc ->
+            if List.last(aliases) == :Molecule, do: {node, [args | acc]}, else: {node, acc}
+
+          node, acc ->
+            {node, acc}
+        end)
+
+      names = for [_config, _root, name | _opts] <- calls, is_binary(name), do: name
+
+      if length(names) == length(calls) and Enum.all?(calls, &(length(&1) in [3, 4])),
+        do: names |> Enum.uniq() |> Enum.sort(),
+        else: nil
+    else
+      _unparsed -> nil
     end
   end
 end

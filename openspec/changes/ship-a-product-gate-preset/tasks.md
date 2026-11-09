@@ -12,7 +12,8 @@
 
 ## 3. Lanes
 
-- [ ] 3.1 Make `LagrangeTestKit.Tiers.all/0` public, with the tier file read from `.gatehouse.exs`. Add `LagrangeTestKit.Lanes` and replace `Ops.TierLanes`. Verify `testing/FR-1135/S1`. Oracle: the hard-coded `ops/tiers.exs` misses a fixture's `test/tiers.exs`.
+- [x] 3.1 Make `LagrangeTestKit.Tiers.all/0` public, with the tier file read from `.gatehouse.exs`. Add `LagrangeTestKit.Lanes` and replace `Ops.TierLanes`. Verify `testing/FR-1135/S1`. Oracle: the hard-coded `ops/tiers.exs` misses a fixture's `test/tiers.exs`.
+  Done: `lagrange_test_kit/test/lagrange_test_kit/lanes_test.exs` passes S1; `ops/lib/tier_lanes.ex` deleted, ops tier tests pass from `ops/`, which now depends on the kit.
 
 ## 4. Rules
 

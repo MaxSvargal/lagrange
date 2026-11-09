@@ -15,14 +15,14 @@ defmodule Ops.BenchmarkTierTest do
     "packages/lagrange_kernel/test/lagrange/http_test.exs"
   ]
 
-  defp tier, do: Enum.find(Ops.TierLanes.tiers(), &(&1[:tag] == :benchmark))
+  defp tier, do: Enum.find(LagrangeTestKit.Tiers.all(), &(&1[:tag] == :benchmark))
 
   @tag subject: "Ops.TierLanes/benchmark-tier-held-back"
   test "the benchmark tier is off without its switch and no gate lane runs it" do
     assert tier()[:switch] == "LAGRANGE_BENCHMARK"
     refute tier()[:probe], "the benchmark tier turns on without its switch"
 
-    for {tag, {name, _suite, _args, env}} <- Ops.TierLanes.gate([]) do
+    for {tag, {name, _suite, _args, env}} <- LagrangeTestKit.Lanes.gate([]) do
       refute tag == :benchmark, "#{name} runs the benchmark tier"
       refute {"LAGRANGE_BENCHMARK", "1"} in env, "#{name} turns the benchmark tier on"
     end
@@ -30,7 +30,7 @@ defmodule Ops.BenchmarkTierTest do
 
   @tag subject: "Ops.TierLanes/benchmark-tier-runs-live"
   test "mix test.live runs each suite's benchmarks" do
-    lanes = for {:benchmark, lane} <- Ops.TierLanes.live([]), do: lane
+    lanes = for {:benchmark, lane} <- LagrangeTestKit.Lanes.live([]), do: lane
 
     assert Enum.map(lanes, &elem(&1, 1)) == @suites
     assert Enum.all?(lanes, &(elem(&1, 2) == ["--only", "benchmark"]))
@@ -38,7 +38,7 @@ defmodule Ops.BenchmarkTierTest do
 
     for test <- @benchmarks do
       source = File.read!(Path.join(@root, test))
-      assert Ops.TierLanes.tagged?(source, :benchmark), "#{test} has no benchmark"
+      assert LagrangeTestKit.Lanes.tagged?(source, :benchmark), "#{test} has no benchmark"
     end
   end
 end

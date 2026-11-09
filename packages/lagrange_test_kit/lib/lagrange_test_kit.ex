@@ -389,7 +389,7 @@ defmodule LagrangeTestKit do
         raise ArgumentError, """
         #{Enum.map_join(found, "\n", fn {path, tag} -> "#{path}: :#{tag} is not a declared tier" end)}
         Declared tiers: #{Enum.map_join(declared, ", ", &":#{&1}")}
-        Declare a tier in LagrangeTestKit.Tiers or ops/tiers.exs (testing/FR-031).
+        Declare a tier in the tier file, `tests: [tiers:]` in .gatehouse.exs, default ops/tiers.exs (testing/FR-031).
         """
     end
   end

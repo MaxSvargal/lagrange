@@ -5,7 +5,8 @@ defmodule Gatehouse.Tests.Settings do
   tags that make a test serial or keep it off a shared machine, the ports
   file, the pass store's name, the lane table and the parts a gate splits
   the selection into, the tags that key a test (`key_tags:`, the first
-  one a test holds wins), and when a test is flaky (`flake:`).
+  one a test holds wins), when a test is flaky (`flake:`), and the project's
+  tier file (`tiers:`).
   """
 
   defstruct [
@@ -46,6 +47,7 @@ defmodule Gatehouse.Tests.Settings do
     parts: [],
     suites: "test.ceiling",
     rule_tests: nil,
+    tiers: "ops/tiers.exs",
     key_tags: [:subject, :scenario],
     flake: @flake
   ]

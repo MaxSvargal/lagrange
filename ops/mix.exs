@@ -26,6 +26,8 @@ defmodule Lagrange.Ops.MixProject do
        path: "../packages/gatehouse_openspec", only: [:dev, :test], runtime: false},
       {:lagrange_gen, path: "../packages/lagrange_gen", only: [:dev, :test], runtime: false},
       {:lagrange_host, path: "../packages/lagrange_host", only: [:dev, :test], runtime: false},
+      {:lagrange_test_kit,
+       path: "../packages/lagrange_test_kit", only: [:dev, :test], runtime: false},
       {:igniter, "~> 0.6", optional: true}
     ]
   end

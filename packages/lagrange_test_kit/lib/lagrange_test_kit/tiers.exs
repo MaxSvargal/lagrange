@@ -1,5 +1,5 @@
 defmodule LagrangeTestKit.Tiers.Generic do
-  @moduledoc "The generic tiers (`testing/FR-031`), read by `LagrangeTestKit.Tiers` and `Ops.TierLanes`."
+  @moduledoc "The generic tiers (`testing/FR-031`), read by `LagrangeTestKit.Tiers`."
 
   @doc "The entries, one keyword list per tier."
   def entries do

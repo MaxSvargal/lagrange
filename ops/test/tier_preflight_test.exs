@@ -1,6 +1,6 @@
 defmodule Ops.TierPreflightTest do
   @moduledoc """
-  A tier's `preflight:` (`testing/FR-1074`): `Ops.TierLanes.preflight/2`
+  A tier's `preflight:` (`testing/FR-1074`): `LagrangeTestKit.Lanes.preflight/2`
   runs from the lane table's `prepare/2`, before any lane of the tier
   starts, in a lane runner of its own BEAM with a `docker` that records
   each call.
@@ -25,7 +25,7 @@ defmodule Ops.TierPreflightTest do
     def prepare(lanes, _dir) do
       step = System.get_env("PREFLIGHT_STEP")
       tier = [tag: :fixture_docker, preflight: %{"." => [{".", ["sh", "-c", step]}]}]
-      Ops.TierLanes.preflight(lanes, tiers: [tier], root: File.cwd!())
+      LagrangeTestKit.Lanes.preflight(lanes, tiers: [tier], root: File.cwd!())
     end
   end
 
@@ -96,7 +96,7 @@ defmodule Ops.TierPreflightTest do
 
   @tag subject: "Ops.TierLanes/preflight-names-files"
   test "each test glob a tier's preflight names matches a file" do
-    for tier <- Ops.TierLanes.tiers(),
+    for tier <- LagrangeTestKit.Tiers.all(),
         {_lane_dir, steps} <- tier[:preflight] || %{},
         {dir, {:tests, globs}} <- steps,
         glob <- globs do
@@ -104,8 +104,8 @@ defmodule Ops.TierPreflightTest do
              "tier #{tier[:tag]}: #{dir}/#{glob} matches no file"
     end
 
-    assert Ops.TierLanes.tiers()
+    assert LagrangeTestKit.Tiers.all()
            |> Enum.find(&(&1[:tag] == :integration_docker))
-           |> Keyword.get(:preflight)
+           |> Map.fetch!(:preflight)
   end
 end
