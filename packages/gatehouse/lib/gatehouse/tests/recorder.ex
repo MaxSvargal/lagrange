@@ -17,10 +17,14 @@ defmodule Gatehouse.Tests.Recorder do
   use GenServer
 
   @doc """
-  Adds the recorder to ExUnit's formatters when `GATEHOUSE_TEST_PASSES` is
-  set. A light run never waits on a heavy run (`testing/FR-935`).
+  Holds the test VM under `Gatehouse.Ceiling` with the heap cap
+  (`verification/FR-1179`), and adds the recorder to ExUnit's formatters
+  when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
+  run (`testing/FR-935`).
   """
   def attach do
+    Gatehouse.Ceiling.start(heap: true)
+
     if System.get_env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])
