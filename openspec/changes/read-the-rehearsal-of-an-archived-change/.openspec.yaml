@@ -1,8 +1,8 @@
 schema: lagrange
 created: 2026-11-09
-status: draft
+status: approved
 level: process
-depends_on: []
+depends_on: [tell-a-stopped-task-from-an-overflow]
 blast_radius: contained
 autonomy: unattended
 stream: coding-loop

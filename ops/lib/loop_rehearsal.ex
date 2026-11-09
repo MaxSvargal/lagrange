@@ -93,7 +93,7 @@ defmodule Ops.LoopRehearsal do
   defp recorded(root, name) do
     archived =
       root
-      |> Path.join("openspec/changes/archive/*-#{name}/rehearsal.txt")
+      |> Path.join("openspec/changes/archive/????-??-??-#{name}/rehearsal.txt")
       |> Path.wildcard()
       |> Enum.sort(:desc)
 
