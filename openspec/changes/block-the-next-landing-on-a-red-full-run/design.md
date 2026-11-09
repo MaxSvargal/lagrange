@@ -139,6 +139,21 @@ The refusal ends with the `fix:` line for `main_red.refused` in
 friction ledger (`Gatehouse.Refusal.friction/1`) counts it. A second key,
 `main_red.cleared_by_loop`, answers a loop actor's attempt to clear.
 
+### 7. The heavy tier runs from scratch (`testing/FR-1131`)
+
+`slim-the-docker-tier` makes the gate's heavy tier cheaper with
+shortcuts: a baked image, pre-created clusters, a fact cache, fast SSH
+settings and fewer replays. The full run turns every one of them off:
+`docker build --no-cache` on the bare stage, clusters created at run time,
+no fact cache, the host converge's SSH settings, and the replays
+`testing/FR-1122` moved out. It is the one place each snapshot meets the
+real thing, so a shortcut that hides a fault is caught as a contradicted
+pass on the next full run. Cost: one serial Docker pass (about 2230 s
+MEASURED 2026-11-09 in `slim-the-docker-tier`'s design, less with
+`testing/FR-1094` turns) per full run, on the loop host, off the push
+path. Before those shortcuts land there is nothing to turn off, and the
+run adds only the container drills.
+
 ## Reuse record
 
 | Candidate | Use |
@@ -176,7 +191,7 @@ friction ledger (`Gatehouse.Refusal.friction/1`) counts it. A second key,
 
 ## Enforcement
 
-`gates/FR-010` to `gates/FR-013` are tested in `ops/test/full_run_test.exs`,
+`gates/FR-010` to `gates/FR-013` and `testing/FR-1131` are tested in `ops/test/full_run_test.exs`,
 `ops/test/full_run_molecule_test.exs` and
 `packages/gatehouse/test/gatehouse/main_red_test.exs` and
 `main_red_report_test.exs`, over a local bare remote, fixture packages and

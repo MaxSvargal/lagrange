@@ -48,6 +48,12 @@ noticing.
 - **The Molecule backstop is part of it (`gates/FR-013`).** The full suite
   includes every tagged Molecule file. A pass it contradicts is red and is
   removed from the store. No second, periodic Molecule run exists.
+- **The heavy tier runs from scratch in it (`testing/FR-1131`).** The
+  full run covers every `integration_docker` file, the container drills
+  too, with every shortcut of `slim-the-docker-tier` off: no image cache
+  or baked layer, clusters created at run time, no fact cache, the host
+  converge's SSH settings and every dropped replay. It is where each
+  shortcut meets the real thing.
 
 ## Non-Goals
 
@@ -73,6 +79,7 @@ None.
 ### Modified Capabilities
 
 - `gates`: adds `gates/FR-010` to `gates/FR-013`.
+- `testing`: adds `testing/FR-1131`.
 
 ## Impact
 
