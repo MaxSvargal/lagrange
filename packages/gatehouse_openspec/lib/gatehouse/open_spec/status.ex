@@ -9,7 +9,7 @@ defmodule Gatehouse.OpenSpec.Status do
   no change on the tree or in the archive index, and, when `openspec:
   [streams:]` is set, a `stream:` it does not list are findings
   (`verification/FR-1012`). Under `GATEHOUSE_ACTOR=agent`, a diff against
-  the base that sets a change to `approved` is a finding (`verification/FR-1009`).
+  the base that sets a change to `approved`, or adds a change born past `draft`, is a finding (`verification/FR-1009`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -33,8 +33,9 @@ defmodule Gatehouse.OpenSpec.Status do
   end
 
   # For an `:agent` actor, each change whose `status:` reads `approved` and
-  # did not where HEAD left the `base` ref (`Gatehouse.Base`): an agent's
-  # diff never approves a change (`verification/FR-1009`). Only a
+  # did not where HEAD left the `base` ref (`Gatehouse.Base`), and each
+  # change the diff adds past `draft`: an agent's diff never approves a
+  # change (`verification/FR-1009`). Only a
   # `.openspec.yaml` the diff touches can differ from the base. Any other
   # actor, or a base HEAD shares no commit with, finds nothing.
   @doc false
@@ -51,18 +52,34 @@ defmodule Gatehouse.OpenSpec.Status do
   defp approvals(tree, base, touched) do
     for change <- tree.changes,
         change.yaml_path in touched,
-        Metadata.text(change.metadata, "status") == "approved",
+        status = Metadata.text(change.metadata, "status"),
         before = status_at(tree.root, base, change.yaml_path),
-        before != "approved" do
-      %Finding{
-        rule: "change status",
-        file: change.yaml_path,
-        message:
-          "#{change.id}: an agent's diff sets `status: approved` (#{before} at #{base}); " <>
-            "a person or the orchestrator approves it with `mix gatehouse.openspec.approve`"
-      }
+        finding = approval_finding(change, status, before, base) do
+      finding
     end
   end
+
+  defp approval_finding(change, status, "absent", _base) when status != "draft" do
+    finding(
+      change,
+      "#{change.id}: an agent's diff adds a change born `#{status}`; " <>
+        "a change is born `draft`, and a person or the orchestrator approves it " <>
+        "with `mix gatehouse.openspec.approve`"
+    )
+  end
+
+  defp approval_finding(change, "approved", before, base) when before != "approved" do
+    finding(
+      change,
+      "#{change.id}: an agent's diff sets `status: approved` (#{before} at #{base}); " <>
+        "a person or the orchestrator approves it with `mix gatehouse.openspec.approve`"
+    )
+  end
+
+  defp approval_finding(_change, _status, _before, _base), do: nil
+
+  defp finding(change, message),
+    do: %Finding{rule: "change status", file: change.yaml_path, message: message}
 
   defp status_at(root, base, path) do
     with {:ok, text} <- Gatehouse.Base.show(root, base, path),
