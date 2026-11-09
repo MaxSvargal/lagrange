@@ -107,6 +107,10 @@ from them; `mix gates.check` fails on a step with no fix.
   there is no `green`, the last whole proof failed, `.gatehouse.exs` or a
   test global changed, or the account's nightly `lagrange-green-full.timer`
   asks (`deployment/FR-295`).
+  To prove a main again after a flaky failure, delete `lagrange-green-failed`
+  in the mirror (a marker naming the tip stops every run), then create
+  `lagrange-green-full-request` there (only its existence is read; the
+  ask is dropped when `lagrange-green-full` already names the tip).
   The server loops' Lagrange checkouts follow `green`: the repository row's
   `branch` is `green`. `mix gatehouse.passed.import prepush <commit> --from
   <ssh-target>:<checkout-path>` still records a loop host's pass locally

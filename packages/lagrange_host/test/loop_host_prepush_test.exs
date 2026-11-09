@@ -1268,6 +1268,14 @@ esac
         )
 
       assert File.read!(full_request(mirror)) == "whole\n"
+      inode = File.stat!(full_request(mirror)).inode
+
+      {_, 0} =
+        System.cmd("sh", ["-c", exec_start(dir, "lagrange-green-full.service")],
+          stderr_to_stdout: true
+        )
+
+      assert File.stat!(full_request(mirror)).inode == inode
 
       stub = Path.join(dir, "green-stub")
       calls = Path.join(dir, "green-calls")

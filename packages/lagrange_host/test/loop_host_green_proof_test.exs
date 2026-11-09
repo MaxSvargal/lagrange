@@ -179,6 +179,18 @@ exit 0
   end
 
   @tag scenario: "deployment/FR-262/S1"
+  test "S1 a second push rewrites the request in place", %{tmp_dir: dir, mirror: mirror} do
+    push(dir, "develop:refs/heads/main")
+    inode = File.stat!(request(mirror)).inode
+
+    git(~w(commit --allow-empty -m second), cd: Path.join(dir, "work"))
+    push(dir, "develop:refs/heads/main")
+
+    assert File.read!(request(mirror)) == git(~w(rev-parse main), cd: mirror) <> "\n"
+    assert File.stat!(request(mirror)).inode == inode
+  end
+
+  @tag scenario: "deployment/FR-262/S1"
   test "S1 a push of another branch writes no request", %{tmp_dir: dir, mirror: mirror} do
     push(dir, "develop:refs/heads/feature")
 
@@ -188,17 +200,12 @@ exit 0
   @tag scenario: "deployment/FR-262/S2"
   test "S2 a request that cannot be written is recorded and the push succeeds",
        %{tmp_dir: dir, mirror: mirror, sha: sha} do
-    File.write!(Path.join(dir, "bin/mv"), """
-    #!/bin/sh
-    case "$*" in *lagrange-green-request) echo "mv: denied" >&2; exit 1 ;; esac
-    exec /bin/mv "$@"
-    """)
-
-    File.chmod!(Path.join(dir, "bin/mv"), 0o755)
+    File.mkdir!(request(mirror))
     push(dir, "develop:refs/heads/main")
 
-    refute File.exists?(request(mirror))
-    assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: mv: denied"
+    assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: "
+    assert File.ls!(request(mirror)) == []
+    assert Path.wildcard(request(mirror) <> ".*") == []
     assert Path.wildcard(request(mirror) <> ".*") == []
   end
 

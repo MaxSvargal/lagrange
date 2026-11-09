@@ -4,4 +4,4 @@ Description=Ask lagrange-green.path for a whole proof of the main of {{ lagrange
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'echo whole > "$0.tmp" && mv -f "$0.tmp" "$0"' {{ lagrange_acct_green_full_request | quote }}
+ExecStart=/bin/sh -c 'echo whole > "$0"' {{ lagrange_acct_green_full_request | quote }}
