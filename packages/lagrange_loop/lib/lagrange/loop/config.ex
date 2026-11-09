@@ -43,6 +43,7 @@ defmodule Lagrange.Loop.Config do
     models: [coder: "opus", fallback: "sonnet"],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
+    batch_rotate: false,
     session_tokens: 220_000,
     soft_share: 0.8,
     interval: 60,
