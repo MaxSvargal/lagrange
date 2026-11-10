@@ -1,0 +1,9 @@
+schema: lagrange-minimal
+created: 2026-11-10
+status: approved
+level: process
+skip_specs: true
+depends_on: []
+blast_radius: isolated
+autonomy: attended
+stream: coding-loop

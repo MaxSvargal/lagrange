@@ -110,6 +110,15 @@ defmodule Lagrange.Loop.StreamCostTest do
     assert tick(root).start == [["next"]]
   end
 
+  test "a stream never lifted reads its window without comparing to nil", %{dir: dir} do
+    root = repo!(dir, %{"next" => planned("status: approved\nstream: quiet\n")})
+    closed!(root, "next", 3, 100, %{"stream" => "quiet"})
+
+    warnings = ExUnit.CaptureIO.capture_io(:stderr, fn -> tick(root) end)
+
+    refute warnings =~ "Comparing values with `nil`"
+  end
+
   test "a window shorter than cost_window holds nothing, however costly", %{dir: dir} do
     root =
       repo!(dir, %{"next" => planned("status: approved\n")}, config: "[cost_ceiling: 10]")

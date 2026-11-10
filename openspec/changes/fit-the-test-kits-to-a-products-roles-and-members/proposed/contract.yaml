@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1182/S1
+    test: test/lagrange_test_kit/template_roles_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1182/S2
+    test: test/lagrange_test_kit/template_roles_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1182/S3
+    test: test/lagrange_test_kit/template_roles_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1183/S1
+    test: test/lagrange/test_kit/sign_in_test.exs
+    app: lagrange_test_kit_web
+  - id: testing/FR-1183/S2
+    test: test/lagrange/test_kit/sign_in_test.exs
+    app: lagrange_test_kit_web
+  - id: testing/FR-1183/S3
+    test: test/lagrange/test_kit/sign_in_test.exs
+    app: lagrange_test_kit_web
