@@ -17,7 +17,7 @@ defmodule Gatehouse.SourceCacheTest do
 
     Path.join(
       SourceCache.store(),
-      "#{inspect(__MODULE__)}-#{hash({__MODULE__, name})}-#{hash(scan)}.etf"
+      "#{inspect(__MODULE__)}-#{hash({__MODULE__, name})}-#{hash({scan, Gatehouse.Config.root()})}.etf"
     )
   end
 
@@ -64,6 +64,37 @@ defmodule Gatehouse.SourceCacheTest do
 
     result = Task.yield(waiter, 2_000) || Task.shutdown(waiter, :brutal_kill)
     assert result == {:ok, :waiter}
+  end
+
+  @tag scenario: "verification/FR-1181/S1"
+  test "a scan file cloned from another tree is not read and ends gone", %{
+    source: source,
+    tmp_dir: dir
+  } do
+    name = {:cloned, System.unique_integer([:positive])}
+    other = Path.join(dir, "other.ex")
+    File.write!(other, "defmodule Other, do: nil\n")
+    scan = {__MODULE__, name, __MODULE__.module_info(:md5)}
+
+    cloned =
+      Path.join(
+        SourceCache.store(),
+        "#{inspect(__MODULE__)}-#{hash({__MODULE__, name})}-#{hash(scan)}.etf"
+      )
+
+    File.mkdir_p!(SourceCache.store())
+    other_hash = :crypto.hash(:sha256, File.read!(other))
+    File.write!(cloned, :erlang.term_to_binary([{{scan, other}, other_hash, :stale}]))
+    on_exit(fn -> File.rm(scan_file(name)) end)
+
+    assert SourceCache.fetch(__MODULE__, name, source, fn _ -> :fresh end) == :fresh
+    assert SourceCache.fetch(__MODULE__, name, other, fn _ -> :rescanned end) == :rescanned
+    SourceCache.save()
+
+    refute File.exists?(cloned)
+
+    assert [{{_, ^source}, _, :fresh}, {{_, ^other}, _, :rescanned}] =
+             Enum.sort(scan_file(name) |> File.read!() |> :erlang.binary_to_term())
   end
 
   @tag subject: "Gatehouse.SourceCache.save/0/drops-rows-of-removed-files"
