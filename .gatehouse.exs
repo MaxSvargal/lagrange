@@ -159,6 +159,7 @@
     ]
   ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  loop: [finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],
@@ -255,7 +256,7 @@
       {"dead functions", keep: :deletions}
     ]
   ],
-  extensions: [Gatehouse.OpenSpec],
+  extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
     trees: ["packages", "ops"],
