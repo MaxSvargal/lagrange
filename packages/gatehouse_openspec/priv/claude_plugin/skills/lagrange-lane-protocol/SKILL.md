@@ -76,6 +76,10 @@ where they say more, follow them too.
 - **Never `sleep`.** Wait for a condition with a Monitor until-loop.
 - **Run `mix precommit`, `mix test` and `openspec` in the foreground
   with a 10-minute timeout.** Only `mix prepush` goes to the background.
+  Never background a gate to wait on it with a Monitor: each wake-up
+  pings the orchestrator. Send exactly one hand-back.
+- **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
+  removes them once the lane is on `origin/main`.
 - **Never end a turn while a job you started runs.** Wait for it with a
   Monitor until-loop, or stop it with TaskStop, then finish. A
   subagent that ends its turn is gone; its job's result reaches no one.

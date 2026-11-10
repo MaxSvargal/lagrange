@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush BRANCH [SHA]     start; print the unit, log and exit file, return at once
+#   lagrange-prepush BRANCH [SHA [SINCE]]  start; print the unit, log and exit file, return at once;
+#                                         SINCE runs `mix prepush --since SINCE`
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
 #   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
 #
-# Run by the loop account itself; the unit lives in its own `systemd --user` manager.
+# Run by the loop account itself; the unit lives in its own `systemd --user` manager, in its prepush.slice.
 set -euo pipefail
 
 die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
@@ -62,8 +63,8 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: lagrange-prepush BRANCH [SHA] | --wait SHORTSHA | --cancel SHORTSHA"
-branch="$1"
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush BRANCH [SHA [SINCE]] | --wait SHORTSHA | --cancel SHORTSHA"
+branch="$1" since="${3:-}"
 
 running="$(active_units)"
 busy=" "
@@ -94,7 +95,7 @@ if [ -d "${PREPUSH_PASSES:-}" ]; then
   done
 fi
 
-if [ $# -eq 2 ]; then
+if [ $# -ge 2 ]; then
   sha="$2"
 else
   sha="$(git -C "$clone" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
@@ -109,20 +110,21 @@ mkdir -p "$PREPUSH_LOGS"
 rm -f "$log" "$done_file"
 echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
 
-systemd-run --user --quiet --collect --unit="$unit" \
+systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
+  --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
-    branch=$1 sha=$2 log=$3 done_file=$4
+    branch=$1 sha=$2 log=$3 done_file=$4 since=$5
     ( git fetch -q origin "$branch" \
       && git checkout -q --detach "$sha" \
       && git clean -fdxq -e deps -e _build \
       && mix deps.get \
-      && mix prepush ) > "$log" 2>&1
+      && mix prepush ${since:+--since "$since"} ) > "$log" 2>&1
     echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-  ' sh "$branch" "$sha" "$log" "$done_file"
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"

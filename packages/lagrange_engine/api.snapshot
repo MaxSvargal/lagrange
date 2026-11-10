@@ -1026,6 +1026,7 @@ fun Lagrange.Engine.Roles.Base.injection/1
 fun Lagrange.Engine.Roles.Base.module_for/1
 fun Lagrange.Engine.Roles.Base.not_implemented/0
 fun Lagrange.Engine.Roles.Base.planned/4
+fun Lagrange.Engine.Roles.Base.planned/5
 fun Lagrange.Engine.Roles.Base.run/1
 fun Lagrange.Engine.Roles.Context.halted/1
 fun Lagrange.Engine.Roles.Context.locale/1

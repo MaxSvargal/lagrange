@@ -175,6 +175,40 @@ defmodule Ops.SeedBuildsTest do
     assert seeded(root, "packages/target", "crux") == "packages/solver"
   end
 
+  test "a build compiled before an optional dependency joined is no source and is compiled again",
+       %{tmp_dir: root} do
+    File.write!(Path.join(root, "mix.lock"), """
+    %{
+      "crux": {:hex, :crux, "0.1.5", "h", [:mix], [{:picosat_elixir, "~> 0.2", [hex: :picosat_elixir, repo: "hexpm", optional: true]}], "hexpm", "h"},
+      "picosat_elixir": {:hex, :picosat_elixir, "0.2.3", "h", [:make, :mix], [], "hexpm", "h"}
+    }
+    """)
+
+    package(root, "packages/stale", [{:crux, "~> 0.1"}, {:picosat_elixir, "~> 0.2"}])
+    package(root, "packages/target", [{:crux, "~> 0.1"}, {:picosat_elixir, "~> 0.2"}])
+    package(root, "packages/plain", [{:crux, "~> 0.1"}])
+    beam(root, "packages/stale", "crux")
+    manifest(root, "packages/stale", "crux", [])
+    beam(root, "packages/plain", "crux")
+    manifest(root, "packages/plain", "crux", [:picosat_elixir])
+
+    dirs = ["packages/stale", "packages/target", "packages/plain"]
+    assert :ok = Ops.Lanes.seed_builds(root, dirs)
+
+    refute seeded(root, "packages/target", "crux")
+    refute seeded(root, "packages/stale", "crux")
+    assert seeded(root, "packages/plain", "crux") == "packages/plain"
+  end
+
+  # The tuple shape of Mix's elixir manifest, holding the lock a build compiled with.
+  defp manifest(root, package, dep, beside) do
+    dir = Path.join([root, package, "_build/test/lib", dep, ".mix"])
+    File.mkdir_p!(dir)
+    lock = for app <- beside, do: {app, {:hex, app, "0.0.0"}}
+    manifest = {35, %{}, %{}, %{}, [], [], "deps/#{dep}", %{local: [], lock: lock}, 0, 0}
+    File.write!(Path.join(dir, "compile.elixir"), :erlang.term_to_binary(manifest))
+  end
+
   @tag scenario: "testing/FR-909/S1"
   test "a linked worktree seeds a missing dependency build from the main checkout" do
     base = Path.join(System.tmp_dir!(), "seed-worktree-#{System.unique_integer([:positive])}")

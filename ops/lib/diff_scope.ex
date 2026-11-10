@@ -5,8 +5,9 @@ defmodule Ops.DiffScope do
   `Ops.Gates` instead. The rows below are this repository's own; every other
   scoped step is `Gatehouse.Planner.Diff`'s.
 
-  `precommit` runs these steps on the diff; `prepush` runs each of them
-  whole, so a trunk push still reads the whole tree.
+  `precommit` runs these steps on the diff and `prepush --since REF` on the
+  paths changed since REF; `prepush` runs each of them whole, so the
+  nightly proof of main still reads the whole tree (`deployment/FR-295`).
 
   | step              | runs when a changed path ...                         | on        |
   |-------------------|------------------------------------------------------|-----------|

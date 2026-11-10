@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-06
 status: approved
 level: process
-depends_on: [split-the-testing-capability, run-fewer-quieter-gates-within-a-budget, budget-the-ratchets-with-headroom, install-the-skills-into-claude-code-and-cursor, give-each-loop-role-a-versioned-skill, ship-the-orchestrator-skill]
+depends_on: [split-the-testing-capability, block-the-next-landing-on-a-red-full-run, run-fewer-quieter-gates-within-a-budget, budget-the-ratchets-with-headroom, install-the-skills-into-claude-code-and-cursor, give-each-loop-role-a-versioned-skill, ship-the-orchestrator-skill]
 blast_radius: coupled
 autonomy: attended
 stream: gates

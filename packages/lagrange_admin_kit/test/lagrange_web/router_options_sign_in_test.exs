@@ -30,7 +30,6 @@ defmodule LagrangeWeb.RouterOptionsSignInTest do
   setup_all do
     start_supervised!(@endpoint)
     start_supervised!(@panel)
-    start_supervised!({LagrangeWeb.Auth.Throttle.Counter, clean_period: :timer.minutes(1)})
     :ok
   end
 

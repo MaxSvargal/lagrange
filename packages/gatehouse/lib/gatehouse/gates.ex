@@ -487,7 +487,9 @@ defmodule Gatehouse.Gates do
   `prepush` is a heavy run and waits its turn on the machine; any other gate
   is a light run and never waits on one (`testing/FR-935`).
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
-  (`Gatehouse.Base`); `on_result:` called with each result as it lands.
+  (`Gatehouse.Base`); `since:` a ref that scopes a whole gate's steps by the
+  paths changed since it (`verification/FR-1180`); `on_result:` called with
+  each result as it lands.
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
     run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
@@ -524,6 +526,7 @@ defmodule Gatehouse.Gates do
     steps = steps(gate, config)
 
     step_opts = [
+      changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
       on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
@@ -550,8 +553,7 @@ defmodule Gatehouse.Gates do
     report(Atom.to_string(gate), results)
     if gate == :precommit, do: record_tree_pass(root, checked)
 
-    if green? and gate == :prepush,
-      do: say_recorded(gate, start, record_commit(gate, start, root))
+    if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
 
   defp refuse_below_floor(gate, opts) do
@@ -598,6 +600,48 @@ defmodule Gatehouse.Gates do
   @doc false
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
   def scope(_gate, _opts), do: nil
+
+  defp say_pass(gate, nil, _opts, start, root),
+    do: say_recorded(gate, start, record_commit(gate, start, root))
+
+  defp say_pass(gate, _changed, opts, _start, _root),
+    do: Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
+
+  defp since(:precommit, _root, _ref), do: nil
+  defp since(_gate, _root, nil), do: nil
+
+  defp since(_gate, root, ref) do
+    case since_paths(root, ref) do
+      {:ok, paths} ->
+        Mix.shell().info("since #{ref}: #{length(paths)} changed paths scope the steps")
+        paths
+
+      {:whole, why} ->
+        Mix.shell().info("since #{ref}: every step runs whole, #{why}")
+        nil
+    end
+  end
+
+  defp since_paths(root, ref) do
+    settings = Gatehouse.Tests.Settings.get(root)
+
+    with {sha, 0} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
+         {_, 0} <- git(root, ["merge-base", "--is-ancestor", String.trim(sha), "HEAD"]),
+         {:ok, changes} <- Gatehouse.Base.changes(root, String.trim(sha)) do
+      paths = Enum.map(changes, &elem(&1, 1))
+      global = &(&1 == ".gatehouse.exs" or Gatehouse.Tests.Settings.global?(settings, &1))
+
+      case Enum.find(paths, global) do
+        nil -> {:ok, paths}
+        path -> {:whole, "#{path} changed"}
+      end
+    else
+      {:error, message} -> {:whole, message}
+      {_output, _code} -> {:whole, "#{ref} is no ancestor of HEAD"}
+    end
+  end
+
+  defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
 
   # Appends `gate<TAB>commit<TAB>tree` to `gate`'s ledger when `start`, the
   # commit the run started on, is still HEAD and no tracked file differs
@@ -651,8 +695,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `planner:`,
-  `on_result:` and `before_step:` as for `run/2`.
+  summary. `root:` the repository whose tree is hashed; `changed:`,
+  `planner:`, `on_result:` and `before_step:` as for `run/2`.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -675,6 +719,8 @@ defmodule Gatehouse.Gates do
     on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
 
     run(steps,
+      changed: Keyword.get(opts, :changed),
+      planner: planner,
       passed: passed,
       before_step: Keyword.get(opts, :before_step, fn _step -> :ok end),
       classify: Keyword.get(opts, :classify, fn _message -> nil end),

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
+  a project's `mix.exs` loads it before its dependencies compile and wraps
+  a gate alias with `Gatehouse.GateSlot.alias(command, heavy: boolean)`, so
+  the command holds one slot of a machine-wide pool of loopback ports
+  before Mix compiles. `GATEHOUSE_GATE_SLOTS` sets the pool, else the
+  larger of 1 and the smaller of the schedulers over 4 and the free GiB
+  over 6. A heavy command leaves the last slot to light ones.
+
 - `Gatehouse.Tests.SuiteChecks.failures/1` reads a failed property and a
   failed doctest as it reads a failed test, so a seed whose only failure is
   a property fails `package_repeat`, and `mix gatehouse.flake` names it.

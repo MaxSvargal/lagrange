@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.RolePrompt do
 
   @stop %{
     coder: [
-      "The runner commits each task once its check passes; make no commit of your own, " <>
+      "The runner commits each task once its check passes and merges the base into the branch before each turn; " <>
+        "make no commit or merge of your own, " <>
         "and any git command you run names the worktree with one `-C` and its absolute path: " <>
         "`git -C WORKTREE ...`.",
       "At the soft share, reach a stable point and end the turn with a partial closing note.",

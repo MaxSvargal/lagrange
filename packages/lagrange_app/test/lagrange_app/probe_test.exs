@@ -52,6 +52,7 @@ defmodule LagrangeApp.ProbeTest do
   defp seller, do: Ash.UUID.generate()
 
   describe "platform/FR-234" do
+    @tag scenario: "platform/FR-234/S1"
     test "platform/FR-234/S1 another visitor's row carries none of the probe's ownership values" do
       LagrangeApp.Probe.findings(:edit_note, @accounts)
       owner = owner()
@@ -72,11 +73,13 @@ defmodule LagrangeApp.ProbeTest do
       end
     end
 
+    @tag scenario: "platform/FR-234/S2"
     test "platform/FR-234/S2 an update that refuses another owner's row is not a finding" do
       {_submitted, findings} = LagrangeApp.Probe.findings(:edit_note, @accounts)
       assert Enum.filter(findings, &(&1["check"] in @others)) == []
     end
 
+    @tag scenario: "platform/FR-234/S3"
     test "platform/FR-234/S3 an update with no ownership check is still found" do
       {_submitted, findings} = LagrangeApp.Probe.findings(:rename_note, @accounts)
 
@@ -88,6 +91,7 @@ defmodule LagrangeApp.ProbeTest do
     end
   end
 
+  @tag scenario: "platform/FR-235/S1"
   test "platform/FR-235/S1 a signed-in probe updates a visitor row of its own" do
     {submitted, findings} = LagrangeApp.Probe.findings(:edit_memo, @accounts)
     owner = owner()
@@ -110,6 +114,7 @@ defmodule LagrangeApp.ProbeTest do
       :ok
     end
 
+    @tag scenario: "platform/FR-236/S1"
     test "platform/FR-236/S1 an order on another seller's public item is not probed" do
       {submitted, findings} = LagrangeApp.Probe.findings(:order_public, @accounts)
 
@@ -127,6 +132,7 @@ defmodule LagrangeApp.ProbeTest do
       assert said["said"] =~ "every other owner's row is readable"
     end
 
+    @tag scenario: "platform/FR-236/S2"
     test "platform/FR-236/S2 a private item is still tried, expecting a refusal" do
       {submitted, findings} = LagrangeApp.Probe.findings(:order_private, @accounts)
 

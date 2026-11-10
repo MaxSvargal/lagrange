@@ -1,5 +1,6 @@
 catalog:
   summary: "Products and a cart kept across visits."
+  pages: ["/cart"]
   requires: []
 next_steps:
   - id: cart_products

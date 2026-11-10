@@ -181,17 +181,17 @@ defmodule Lagrange.Loop.Accounts do
   end
 
   defp slots(free, machine) do
-    case machine_slot(machine) do
+    case account_slot(free) do
       nil ->
         nil
 
-      own ->
-        case account_slot(free) do
+      {account, slot} ->
+        case machine_slot(machine) do
           nil ->
-            Enum.each(own, &File.rm/1)
+            Enum.each(slot, &File.rm/1)
             nil
 
-          {account, slot} ->
+          own ->
             {account, own ++ slot}
         end
     end

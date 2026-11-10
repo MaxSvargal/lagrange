@@ -47,6 +47,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
   end
 
   for tool <- ["Write", "Edit", "MultiEdit"] do
+    @tag scenario: "testing/FR-1035/S1"
     test "testing/FR-1035/S1 a #{tool} of a change's contract.yaml is refused naming the SCR template",
          %{tmp_dir: dir} do
       results = write(dir, unquote(tool), "openspec/changes/x/contract.yaml")
@@ -59,6 +60,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
     end
   end
 
+  @tag scenario: "testing/FR-1035/S1"
   test "testing/FR-1035/S1 an archived change's contract.yaml is refused too", %{tmp_dir: dir} do
     assert Enum.any?(
              write(dir, "Write", "openspec/changes/archive/x/contract.yaml"),

@@ -49,6 +49,7 @@ defmodule LagrangeApp.ProbeFixtureWeb.Pages do
 
   def call(conn, :home), do: page(conn, ~s(<a href="/tasks">Tasks</a> <a href="/gone">Gone</a>))
   def call(conn, :reports), do: page(conn, "<h1>Reports</h1>")
+  def call(conn, :owner), do: conn |> send_resp(403, "Owner only") |> halt()
 
   def call(conn, :tasks) do
     rows =
@@ -116,6 +117,7 @@ defmodule LagrangeApp.ProbeFixtureWeb.Router do
     get("/", Pages, :home)
     get("/tasks", Pages, :tasks)
     get("/reports", Pages, :reports)
+    get("/owner", Pages, :owner)
     post("/actions/toggle_task", Pages, :toggle_task)
     post("/actions/create_task", Pages, :create_task)
   end

@@ -36,6 +36,7 @@ defmodule Lagrange.Loop.Runner do
     Preflight,
     Progress,
     Prompt,
+    Rehearsal,
     Reviewer,
     RolePrompt,
     Skills,
@@ -331,9 +332,7 @@ defmodule Lagrange.Loop.Runner do
       if mine != [] and Enum.all?(mine, &(&1 == :converged)) do
         st = switch(st, change) |> elem(0)
 
-        check =
-          st.check.(st.worktree, st.config[:finish_gate], st.base, env: env(st, change, nil))
-
+        check = graded(st, st.worktree, change)
         record(st, nil, change, "finish_gate", check_data(check))
         shape = shape(st, change)
 
@@ -431,9 +430,7 @@ defmodule Lagrange.Loop.Runner do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 
-    grade = fn wt ->
-      st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
-    end
+    grade = fn wt -> graded(st, wt, change) end
 
     case Land.land(st.root, st.worktree, branch, base, subject: change, grade: grade) do
       {:ok, m} ->
@@ -465,6 +462,48 @@ defmodule Lagrange.Loop.Runner do
             Enum.join(detail.files, ", "),
           "checkout:#{change}"
         )
+    end
+  end
+
+  defp graded(st, wt, change, rehearse? \\ true) do
+    check = st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
+
+    cond do
+      mine == [] -> check
+      rest != [] -> %{check | findings: rest}
+      rehearse? -> rehearse(st, wt, change, check)
+      true -> check
+    end
+  end
+
+  defp rehearse(st, wt, change, check) do
+    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
+
+    case Rehearsal.run(wt, change, opts) do
+      {:ok, :converged, _path} ->
+        commit =
+          case Worktree.commit(wt, "#{change}: rehearsal") do
+            {:ok, sha} -> sha
+            {:error, reason} -> "not committed: " <> inspect(reason)
+          end
+
+        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => commit})
+
+        graded(st, wt, change, false)
+
+      {:error, text} ->
+        record(st, nil, change, "rehearsed", %{"outcome" => text})
+
+        finding = %{
+          step: "rehearsal",
+          file: nil,
+          line: nil,
+          message: "the rehearsal of #{change} did not converge: " <> text,
+          fix: nil
+        }
+
+        %{check | findings: [finding]}
     end
   end
 
@@ -542,6 +581,99 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_task(st, task) do
     {st, switched} = switch(st, task.change)
+    conflicts = Map.get(st, :base_conflicts, MapSet.new())
+
+    if MapSet.member?(conflicts, task.change) do
+      start_task(st, task, switched)
+    else
+      case bring_base(st, task.change, nil) do
+        :ok ->
+          start_task(st, task, switched)
+
+        {:conflict, ask} ->
+          st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
+          park_on_base(st, task, ask)
+      end
+    end
+  end
+
+  defp park_on_base(st, task, ask) do
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: st.loop.id,
+          repo_root: st.root,
+          change: task.change,
+          task: task.id,
+          branch: st.branches[task.change],
+          model: coder_entry(st, task.change)[:model],
+          radius: st.radius[task.change]
+        },
+        action: :start
+      )
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "waiting",
+      "ask" => ask
+    })
+
+    Ash.update!(run, %{ask: ask}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
+  defp bring_base(st, change, kept) do
+    wt = st.worktree
+    :ok = Git.fetch_base(wt, st.base)
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    base = Git.commit(wt, st.base)
+
+    cond do
+      is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
+        :ok = restore_kept(wt, kept)
+
+      match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
+        :ok = restore_kept(wt, kept)
+
+      true ->
+        with {:ok, _} <-
+               Git.run(wt, ["merge", "-q", "--no-edit", st.base], env: Git.runner_env()),
+             to = Git.run!(wt, ["rev-parse", "HEAD"]),
+             :ok <- restore_kept(wt, kept) do
+          record(st, nil, change, "base_merged", %{
+            "base" => st.base,
+            "commit" => base,
+            "from" => head,
+            "to" => to
+          })
+
+          :ok
+        else
+          _conflict -> base_conflict(st, change, head)
+        end
+    end
+  end
+
+  defp restore_kept(_wt, nil), do: :ok
+  defp restore_kept(wt, kept), do: Worktree.restore(wt, kept)
+
+  defp base_conflict(st, change, head) do
+    wt = st.worktree
+    out = Git.run!(wt, ["diff", "--name-only", "--diff-filter=U"])
+    paths = String.split(out, "\n", trim: true)
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+    Git.run!(wt, ["clean", "-q", "-fd"])
+    record(st, nil, change, "base_conflict", %{"base" => st.base, "paths" => paths})
+
+    {:conflict,
+     "the base #{st.base} moved and conflicts with branch #{st.branches[change]} in: " <>
+       Enum.join(paths, ", ") <>
+       "; merge #{st.base} into the branch resolving these paths, then answer"}
+  end
+
+  defp start_task(st, task, switched) do
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
 
@@ -659,7 +791,7 @@ defmodule Lagrange.Loop.Runner do
           reason
 
         session ->
-          Batch.refusal(session.batch, task, entry[:model], :line, st.config[:batch_tasks]) ||
+          Batch.refusal(session.batch, task, entry[:model], :line, session_cap(st, session)) ||
             Batch.over_budget(
               session.peak,
               task.estimate || mean(session),
@@ -675,18 +807,28 @@ defmodule Lagrange.Loop.Runner do
         if st.session,
           do: record(st, nil, task.change, "rotated", %{"task" => task.id, "reason" => reason})
 
+        started = Map.get(st, :started, 0)
+        arm = arm(st.config[:batch_rotate], started)
+
         session = %{
           id: nil,
           model: entry,
           batch: Batch.new(task, entry[:model], :line),
           peak: 0,
           sizes: [],
-          ended: nil
+          ended: nil,
+          arm: arm
         }
 
-        {%{st | session: session}, :new}
+        {Map.put(%{st | session: session}, :started, started + 1), :new}
     end
   end
+
+  defp arm(true, started), do: if(rem(started, 2) == 0, do: "one", else: "config")
+  defp arm(_, _started), do: nil
+
+  defp session_cap(_st, %{arm: "one"}), do: 1
+  defp session_cap(st, _session), do: st.config[:batch_tasks]
 
   defp plan_session(st, task, entry) do
     prior = st[:prior]
@@ -927,6 +1069,7 @@ defmodule Lagrange.Loop.Runner do
       "model" => entry[:model],
       "effort" => entry[:effort],
       "session" => turn.session_id,
+      "arm" => Map.get(st.session, :arm),
       "new_session" => is_nil(a.resume),
       "input" => figures.input,
       "cache_creation" => figures.cache_creation,
@@ -1141,6 +1284,7 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "closed", %{
       "task" => task.id,
+      "arm" => Map.get(st.session, :arm),
       "note" => note,
       "commit" => sha,
       "session" => st.session.id,
@@ -1531,9 +1675,6 @@ defmodule Lagrange.Loop.Runner do
          :ok = Worktree.switch(worktree, run.branch),
          {:ok, task} <- task_of(worktree, run) do
       config = HostProfile.on_host(profile, Config.load(root))
-      head = Git.run!(worktree, ["rev-parse", "HEAD"])
-      if run.ref && !rewrite, do: :ok = Worktree.restore(worktree, run.ref)
-      run = Ash.update!(run, %{}, action: :resume)
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
 
@@ -1573,45 +1714,67 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
-      fixed = Prompt.fields(worktree, task, config, entry, 0)
-      {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
+      run = Ash.update!(run, %{}, action: :resume)
 
-      ctx = %{
-        task: task,
-        skill: nil,
-        fixed: fixed,
-        findings: [],
-        handoff: "",
-        brief: "",
-        switch: nil
-      }
+      case bring_base(st, run.change, if(rewrite, do: nil, else: run.ref)) do
+        :ok ->
+          deliver(st, run, task, rewrite, text, file)
 
-      {_st, outcome} =
-        attempt(st, run, task, %{
-          prompt: prompt,
-          resume: resume,
-          role: :coder,
-          repairs: 0,
-          restarted: false,
-          continues: 0,
-          failures: %{},
-          start_peak: 0,
-          first_pass: nil,
-          turns: [],
-          scrs: scrs(worktree, run.change),
-          ctx: ctx,
-          answer: %{head: head, text: text}
-        })
+        {:conflict, ask} ->
+          record(st, run, run.change, "verdict", %{
+            "task" => run.task,
+            "verdict" => "waiting",
+            "ask" => ask,
+            "ref" => run.ref
+          })
 
-      case outcome do
-        {:undelivered, fault} ->
-          {:error,
-           "the answer was not delivered: #{fault}\nrun #{run.id} still waits on a person " <>
-             "with its kept diff; answer it again once that is fixed"}
-
-        outcome ->
-          {:ok, outcome}
+          Ash.update!(run, %{ask: ask, ref: run.ref, session_id: run.session_id}, action: :park)
+          {:ok, :waiting}
       end
+    end
+  end
+
+  defp deliver(st, run, task, rewrite, text, file) do
+    worktree = st.worktree
+    head = Git.run!(worktree, ["rev-parse", "HEAD"])
+    fixed = Prompt.fields(worktree, task, st.config, st.session.model, 0)
+    {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
+
+    ctx = %{
+      task: task,
+      skill: nil,
+      fixed: fixed,
+      findings: [],
+      handoff: "",
+      brief: "",
+      switch: nil
+    }
+
+    {_st, outcome} =
+      attempt(st, run, task, %{
+        prompt: prompt,
+        resume: resume,
+        role: :coder,
+        repairs: 0,
+        restarted: false,
+        continues: 0,
+        failures: %{},
+        start_peak: 0,
+        first_pass: nil,
+        turns: [],
+        scrs: scrs(worktree, run.change),
+        ctx: ctx,
+        answer: %{head: head, text: text}
+      })
+
+    case outcome do
+      {:undelivered, fault} ->
+        {:error,
+         "the answer was not delivered: #{fault}\nrun #{run.id} still waits on a person " <>
+           "with its kept diff; answer it again once that is fixed"}
+
+      outcome ->
+        {:ok, outcome}
     end
   end
 

@@ -38,7 +38,7 @@ and nothing records what it ran on.
   the rule "class NAME does not pay" when the class costs more per closed
   task than `default` or its first-pass share is more than 10 points
   lower.
-- **Lanes carry it too (`coding-loop/FR-167`).** `mix gatehouse.lane.start`
+- **Lanes carry it too (`coding-loop/FR-167`).** `mix gatehouse.lane.new`
   prints the model and effort for the lane's tasks, the orchestrator
   starts the `lane-worker` agent on them, and the lane report records
   the model and effort each task ran on.
@@ -85,9 +85,6 @@ and nothing records what it ran on.
   `coding-loop/FR-034`'s batching figures already show when more
   sessions cost more; classes are usually the closing tasks of a change,
   one extra session per change.
-- Risk: `start-and-hand-back-a-lane-by-command` (`coding-loop/FR-151` to
-  `FR-154`) lives on `lane/agent-throughput` and cannot be in
-  `depends_on` yet; it is added at its trial merge.
 
 ## Capabilities
 
@@ -106,6 +103,6 @@ None.
   schema (`classes:`), model resolution, batching, the escalation, and
   `status`.
 - `packages/gatehouse_openspec`: the class check in `mix openspec.check`,
-  the planner's marking, `mix gatehouse.lane.start` and `lane.report`
+  the planner's marking, `mix gatehouse.lane.new` and `lane.report`
   (from `start-and-hand-back-a-lane-by-command`), the orchestrator's
   `references/lanes.md`.

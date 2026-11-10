@@ -73,9 +73,9 @@ reported, and remain after it:
 - `testing/FR-079` (the repeat check reruns a differing test alone with its
   seed and tells load from order) stays as it is; `gates/FR-021` adds the
   variant to the runs it compares.
-- `run-every-gate-in-one-reference-environment` owns the reference marker and
-  the nightly run (`gates/FR-017`, `FR-018`); this change makes keep-going and
-  the varied repeat the content of that run.
+- `run-every-gate-in-one-reference-environment` owns the reference marker,
+  `GATEHOUSE_REFERENCE`; this change makes keep-going and the varied repeat
+  the content of a run with it set.
 - `learn-agent-practices-from-run-metrics` and `learn-from-each-incident`
   own agent waste and the lesson journal. Nothing here touches them; the
   report is an input the journal can read.

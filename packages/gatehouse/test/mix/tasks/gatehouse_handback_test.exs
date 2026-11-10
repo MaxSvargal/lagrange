@@ -67,6 +67,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
 
   defp worktrees(main), do: main |> git!(["worktree", "list"]) |> String.split("\n")
 
+  @tag scenario: "testing/FR-1034/S1"
   test "testing/FR-1034/S1 uncommitted work is refused, naming it, and nothing is merged", ctx do
     File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["gone", "kept", "more"]))
     File.write!(Path.join(ctx.lane, "lib/new.ex"), "defmodule New, do: nil\n")
@@ -78,6 +79,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert Verdicts.all(ctx.lane) == []
   end
 
+  @tag scenario: "testing/FR-1034/S2"
   test "testing/FR-1034/S2 a break only the merge shows fails, naming the compile error", ctx do
     File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B do\n  def b, do: A.gone()\nend\n")
     record!(ctx.lane, "call gone")
@@ -99,6 +101,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert [%{"gate" => "handback", "status" => "failed"}] = Verdicts.all(ctx.lane)
   end
 
+  @tag scenario: "testing/FR-1034/S3"
   test "testing/FR-1034/S3 a clean merge passes and records the verdict under the merged tree",
        ctx do
     File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B do\n  def b, do: A.kept()\nend\n")

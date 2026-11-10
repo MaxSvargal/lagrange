@@ -46,24 +46,6 @@ scenarios:
   - id: gates/FR-016/S4
     test: test/gatehouse/doctor_test.exs
     app: gatehouse
-  - id: gates/FR-017/S1
-    test: test/reference_run_test.exs
-    app: ops
-  - id: gates/FR-017/S2
-    test: test/reference_run_test.exs
-    app: ops
-  - id: gates/FR-017/S3
-    test: test/reference_run_test.exs
-    app: ops
-  - id: gates/FR-017/S4
-    test: test/reference_run_test.exs
-    app: ops
-  - id: gates/FR-018/S1
-    test: test/nightly_run_test.exs
-    app: ops
   - id: gates/FR-018/S2
-    test: test/nightly_run_test.exs
-    app: ops
-  - id: gates/FR-018/S3
     test: test/nightly_run_test.exs
     app: ops

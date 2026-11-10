@@ -19,32 +19,32 @@ The next-id allocator SHALL count as taken every requirement id declared in a sp
 - **WHEN** `mix openspec.id.next` runs
 - **THEN** it answers what it answers today
 
-### Requirement: `testing/FR-1026` — `mix lagrange.lanes` reports each unlanded lane's drift
+### Requirement: `testing/FR-1026` — `mix gatehouse.branches` reports each unlanded lane's drift
 
-`mix lagrange.lanes` SHALL print one row per unlanded lane with its age, its commits ahead of and behind `main`, the count of paths that conflict when merged with `main`, and the OpenSpec changes the lane holds that `main` lacks. A lane whose tip is more than a day old SHALL be flagged. Lanes `main` already holds SHALL be counted, with their delete commands printed. The command SHALL change no ref, index or worktree file, and SHALL exit 0.
+`mix gatehouse.branches` SHALL print one row per unlanded lane with its age, its commits ahead of and behind `main`, the count of paths that conflict when merged with `main`, and the OpenSpec changes the lane holds that `main` lacks. A lane whose tip is more than a day old SHALL be flagged. Lanes `main` already holds SHALL be counted, with their delete commands printed. Its last line SHALL name `mix lagrange.lanes` for the lane worktrees. The command SHALL change no ref, index or worktree file, and SHALL exit 0.
 
 #### Scenario: a lane that drifted {#testing/FR-1026/S1}
 - **GIVEN** a lane 18 commits ahead of `main`, 302 behind, conflicting in 10 paths, with a tip three days old
-- **WHEN** `mix lagrange.lanes` runs
+- **WHEN** `mix gatehouse.branches` runs
 - **THEN** its row shows 18, 302 and 10 and is flagged stale
 
 #### Scenario: a fresh lane {#testing/FR-1026/S2}
 - **GIVEN** a lane whose tip is two hours old
-- **WHEN** `mix lagrange.lanes` runs
+- **WHEN** `mix gatehouse.branches` runs
 - **THEN** its row is not flagged
 
 #### Scenario: a change only one lane holds {#testing/FR-1026/S3}
 - **GIVEN** `openspec/changes/harden-the-shared-host` exists only on `lane/guest-roles`
-- **WHEN** `mix lagrange.lanes` runs
+- **WHEN** `mix gatehouse.branches` runs
 - **THEN** that lane's row names `harden-the-shared-host`
 
 #### Scenario: landed lanes {#testing/FR-1026/S4}
 - **GIVEN** three lanes whose tips `main` holds
-- **WHEN** `mix lagrange.lanes` runs
+- **WHEN** `mix gatehouse.branches` runs
 - **THEN** none has a row, the summary counts three and prints a `git branch -d` line for each, and all three branches still exist
 
 #### Scenario: the report writes nothing {#testing/FR-1026/S5}
-- **WHEN** `mix lagrange.lanes` runs over a lane that conflicts with `main`
+- **WHEN** `mix gatehouse.branches` runs over a lane that conflicts with `main`
 - **THEN** every ref, the index and every worktree file are as before, and the exit status is 0
 
 ### Requirement: `testing/FR-1027` — `mix lagrange.land` lands each lane alone from a clean landing worktree
