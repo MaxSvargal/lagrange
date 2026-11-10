@@ -11,6 +11,7 @@ What is missing is one machine doing both. A loop host serves no tenant: `Lagran
 - **A loop host serves the tenants its host repository lists** (`deployment/FR-296`). A `kind: :loop_host` declaration that sets `lagrange_tenants` runs the host play and then the loop play on the same machine, instead of refusing. `lagrange_host` stays refused there. The machine keeps one bwrap profile file, the loop's: the host play writes none of its own there.
 - **The loop group is no tenant's account** (`deployment/FR-297`). A loop host whose `lagrange_loop_group` equals a listed tenant's serving, build or cutover account name is refused before any command, naming the group and the tenant, so a served release never joins the group that writes the mirrors.
 - **A host's declaration lists extra inbound rules** (`deployment/FR-298`). The `firewall` role renders each `lagrange_firewall_inbound` row (port, `tcp` or `udp`, optional source address or CIDR, comment) after the SSH row, and a malformed row fails the play, so the dev server keeps its owner-only RDP rule when the role replaces `ufw`.
+- **A loop repository row sets its loop unit's environment** (`deployment/FR-301`). A row's `env` map reaches that repository's loop unit through an owner-only env file and a unit drop-in, so RESHER's loop gets its own push switch, test partition and socket-auth database URL beside Lagrange's; a variable named like a credential or a URL with a password is refused before any command.
 - **RESHER's rows are data.** The held loop is a `resher` row in the dev server's `lagrange_loop_repos` with `watch: false`; the deploy is `staging: [host: "dev-server"]` in RESHER's loop config once RESHER is a Lagrange product. No role names RESHER.
 
 ## Non-Goals
@@ -28,20 +29,20 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-296`, `deployment/FR-297` and `deployment/FR-298`.
+- `deployment`: adds `deployment/FR-296`, `deployment/FR-297`, `deployment/FR-298` and `deployment/FR-301`.
 
 ## Consumers
 
 - RESHER: `docs/agents/dev-server.md` describes the dev server by hand. Once 151 makes RESHER a Lagrange product, its `ops/host.exs` names the dev server and its `.gatehouse.exs` loop section sets `staging: [host: "dev-server"]`, so the loop deploys its stable base there.
 - The dev server's host repository: its `loop.yml` holds the held `resher` loop row today, then the loop group `loopers` and the `resher` tenant row, and the machine is listed under `platform` beside `loop`.
 
-Cost: one more play list in `LagrangeHost.Inventory.plays/2`, one group check beside the loop rows check, one bwrap-product default in `confinement`, one inbound row list in the `firewall` role, four package tests.
+Cost: one more play list in `LagrangeHost.Inventory.plays/2`, one group check beside the loop rows check, one bwrap-product default in `confinement`, one inbound row list in the `firewall` role, one env file and drop-in per loop repository row with an env check, five package tests.
 Escape hatch: a loop host without `lagrange_tenants` converges exactly as before, and a product can stay on a machine of its own.
 
 ## Impact
 
-- `packages/lagrange_host`: `LagrangeHost.Inventory.plays/2` and its loop rows check, `LagrangeHost.Playbook` (both plays in one `site.yml` for a loop host with tenants), the `confinement` role's AppArmor tasks (one bwrap profile file on a loop host), and the `firewall` role's `lagrange_firewall_inbound` rows.
-- Tests under `packages/lagrange_host/test`: `host_plays_test.exs`, `host_declaration_test.exs`, `apparmor_foreign_test.exs`, `firewall_inbound_test.exs`.
+- `packages/lagrange_host`: `LagrangeHost.Inventory.plays/2` and its loop rows check, `LagrangeHost.Playbook` (both plays in one `site.yml` for a loop host with tenants), the `confinement` role's AppArmor tasks (one bwrap profile file on a loop host), the `firewall` role's `lagrange_firewall_inbound` rows, `LagrangeHost.LoopRows` and the `loop_host` role's per-repository env (`repo_env.yml`).
+- Tests under `packages/lagrange_host/test`: `host_plays_test.exs`, `host_declaration_test.exs`, `apparmor_foreign_test.exs`, `firewall_inbound_test.exs`, `loop_repo_env_test.exs`.
 - The dev server's host repository: the held `resher` loop row (now), then the loop group rename and the `resher` tenant row (after this change and RESHER 151).
 - RESHER: `ops/host.exs` naming the dev server, and `staging:` in its `.gatehouse.exs` loop section (RESHER 151 and 166).
 

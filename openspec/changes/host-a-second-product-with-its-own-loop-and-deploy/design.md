@@ -39,6 +39,10 @@ The `accounts` role creates a tenant's serving account named after the tenant, w
 
 A tenant's release runs in its system slice with the `platform` role's memory ceiling. The loop's work and the main proof run under the owner's user manager, where `prepush.slice` is weighted ten to one over `app.slice` (`deployment/FR-294`). Both sit at systemd's default weight at the top level, so a busy release takes at most an equal share against the whole user tree. A per-tenant loop slice is `budget-each-loops-machine-share`.
 
+### D6. A repository row's env goes to a file its unit reads
+
+RESHER's loop needs `RESHER_LOOP_PUSH`, `MIX_TEST_PARTITION` and a database URL that differ from Lagrange's loop under the same owner, so the account-wide `~/.config/lagrange/loop.env` that `Lagrange.Loop.ServiceUnit` already reads cannot carry them. A row's `env` goes to `~/.config/lagrange/<row>.env`, mode `0640`, and a systemd drop-in `<unit>.d/20-row-env.conf` adds it as a second `EnvironmentFile=`, so `ServiceUnit` and `mix lagrange.loop setup` stay as they are and a later setup that rewrites the unit keeps the drop-in. A loop host holds no credential (`deployment/FR-247`): the loop rows check refuses a variable named like one and a URL with a password, before any command, without echoing the value; the database is reached by peer or socket auth. A changed file restarts a watched unit as moved code does.
+
 ## Open Questions
 
 - **Q1. One loop owner, or a loop account per product?** The owner's brief of 2026-11-10 asks for an OS account `resher` that runs RESHER's loop. `deployment/FR-264` (owner, 2026-11-08 and 11-09) puts every product loop on a host under one owner, with the Claude accounts pooled. Options: (a) keep `FR-264`: RESHER's loop runs as `dev1` in `~/loops/resher`, the account `resher` is the serving account the `accounts` role creates; (b) reverse `FR-264` for a per-product loop owner: a new change across `LoopRows`, `loop_host`, `databases` and the probe. Recommendation: (a).

@@ -15,6 +15,8 @@ defmodule LagrangeHost.LoopRows do
   @budgets ~w(lanes plan weekly_tokens reserve)
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
+  @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
+  @url_password ~r{://[^/@\s]*:[^/@\s]*@}
 
   @type rows :: %{owner: map(), repos: [map()], claude: [map()]}
 
@@ -28,6 +30,7 @@ defmodule LagrangeHost.LoopRows do
          :ok <- one(owner, path),
          {:ok, [owner]} <- rows([owner], "lagrange_loop_owner", path),
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
+         :ok <- envs(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
@@ -77,6 +80,44 @@ defmodule LagrangeHost.LoopRows do
   defp refusal(variable, label, key, path) do
     "#{path}: row #{label} of #{variable} has the key #{key}, which names a credential; " <>
       "a loop host holds none, so remove the key"
+  end
+
+  # A row's `env` (`deployment/FR-301`): names a unit takes, values on one line, no credential.
+  defp envs(repos, path) do
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} -> env(row, label(row, index), path) end)
+  end
+
+  defp env(%{"env" => env}, label, path) when is_map(env) do
+    Enum.find_value(env, fn {name, value} ->
+      if reason = env_refusal(to_string(name), value),
+        do: {:error, "#{path}: row #{label} of lagrange_loop_repos #{reason}"}
+    end)
+  end
+
+  defp env(%{"env" => _}, label, path),
+    do: {:error, "#{path}: row #{label} of lagrange_loop_repos has an env that is not a map"}
+
+  defp env(_row, _label, _path), do: nil
+
+  defp env_refusal(name, value) do
+    cond do
+      not Regex.match?(@env_name, name) or Regex.match?(@credential, name) ->
+        "has the env name #{name}, which is no variable name or names a credential; a loop " <>
+          "host holds no credential, so remove it"
+
+      not (is_binary(value) or is_number(value) or is_boolean(value)) or
+          to_string(value) =~ ~r/[\r\n]/ ->
+        "has env #{name} whose value is not one line of text; give it one"
+
+      to_string(value) =~ @url_password ->
+        "has env #{name} whose URL holds a password; a loop reaches its database by peer " <>
+          "or socket auth, so drop the password"
+
+      true ->
+        nil
+    end
   end
 
   defp sign_ins(claude, path) do

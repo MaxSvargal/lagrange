@@ -51,3 +51,17 @@ The `firewall` role SHALL read `lagrange_firewall_inbound`, a list that defaults
 - **GIVEN** a row with `proto: sctp`, or a row with no `port`
 - **WHEN** the role's row check runs
 - **THEN** the play fails with a message naming the row and the allowed `port` and `tcp or udp`
+
+### Requirement: `deployment/FR-301` - a loop repository row sets its loop unit's environment
+
+A `lagrange_loop_repos` row MAY carry `env`, a map of variable name to a one-line value. The `loop_host` role SHALL write it to `~/.config/lagrange/<row name>.env` of the loop owner, owned by the loop owner, mode `0640`, and SHALL point that repository's loop unit at the file through a drop-in `20-row-env.conf`, restarting a running unit with `watch` when either file changes. A row without `env` SHALL leave neither file. The loop rows check SHALL refuse, before any command and naming the row and the variable but never the value, an `env` that is not a map, a name that is no variable name or names a credential, a value that is not one line of text, and a URL value that holds a password.
+
+#### Scenario: a row's env reaches its unit through a file only the owner reads {#deployment/FR-301/S1}
+- **GIVEN** a `resher` row with `env` `RESHER_LOOP_PUSH: 1`, `MIX_TEST_PARTITION: _dev1` and a `LAGRANGE_LOOP_DATABASE_URL` without a password
+- **WHEN** the role's env tasks run twice, then once for the row without `env`
+- **THEN** the first run writes `~/.config/lagrange/resher.env` with one quoted line per variable, mode `0640`, owned by the account, and a drop-in whose `[Service]` reads it, the second run changes nothing, and the third removes both files
+
+#### Scenario: a credential in a row's env is refused without its value {#deployment/FR-301/S2}
+- **GIVEN** a row whose `env` holds `GITHUB_TOKEN`, `DB_PASSWORD`, a database URL with a password, a multi-line value, or a list instead of a map
+- **WHEN** the loop rows check runs
+- **THEN** it refuses naming the row and the variable, the message holds no value, and the env the RESHER loop needs passes
