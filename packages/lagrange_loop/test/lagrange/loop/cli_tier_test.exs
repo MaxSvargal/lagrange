@@ -149,6 +149,27 @@ defmodule Lagrange.Loop.CliTierTest do
     refute stream =~ "rate_limit"
   end
 
+  @tag scenario: "coding-loop/FR-259/S1"
+  test "a turn's argv carries --strict-mcp-config" do
+    request = %{
+      prompt: "p",
+      system: "s",
+      settings: "{}",
+      cwd: "/w",
+      model: [model: "opus", effort: "high"],
+      resume: nil,
+      schema: %{},
+      env: [],
+      on_call: fn _ -> :cont end
+    }
+
+    for req <- [request, %{request | resume: "id"}] do
+      args = Cli.args(req, "id")
+      assert "--strict-mcp-config" in args
+      refute "--mcp-config" in args
+    end
+  end
+
   test "the CLI runs in the worktree on the product's project settings only" do
     request = %{
       prompt: "p",

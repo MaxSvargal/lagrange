@@ -1,0 +1,18 @@
+- name: A declared inbound row names a port, tcp or udp, an address source and a plain comment (deployment/FR-298)
+  ansible.builtin.assert:
+    that:
+      - item is mapping
+      - item.port is defined
+      - item.port | string is match('^[0-9]+$')
+      - item.port | int >= 1 and item.port | int <= 65535
+      - (item.proto | default('tcp')) in ['tcp', 'udp']
+      - item.source is not defined or item.source | string is match('^[0-9A-Fa-f.:]+(/[0-9]+)?$')
+      - '"\"" not in (item.comment | default("") | string)'
+    fail_msg: >-
+      lagrange_firewall_inbound row {{ item | to_json }} needs a port from 1 to 65535, a proto of
+      tcp or udp (tcp when absent), a source that is an IPv4 or IPv6 address or CIDR (any when
+      absent) and a comment without a double quote
+    quiet: true
+  loop: "{{ lagrange_firewall_inbound }}"
+  loop_control:
+    label: "{{ item.comment | default(item.port | default('?')) if item is mapping else item }}"

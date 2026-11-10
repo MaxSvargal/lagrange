@@ -4,3 +4,5 @@ lagrange_nft_source: "{{ role_path }}/templates/nftables.conf.j2"
 lagrange_nft_deadman: "{{ lagrange_product }}-nft-deadman"
 # What the role installs from the Ubuntu archive; the Molecule image bakes the union (testing/FR-1090).
 lagrange_firewall_packages: [nftables]
+# Extra inbound rows beside SSH, each {port, proto: tcp|udp (tcp), source: an address or CIDR (any), comment} (deployment/FR-298).
+lagrange_firewall_inbound: []

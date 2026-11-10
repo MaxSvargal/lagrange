@@ -1,0 +1,3 @@
+lagrange_host_name: dev
+lagrange_tenants:
+  - {name: demo, index: 0, domains: [demo.example]}

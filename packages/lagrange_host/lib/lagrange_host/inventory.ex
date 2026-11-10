@@ -91,14 +91,20 @@ defmodule LagrangeHost.Inventory do
     if config.kind == :loop_host, do: loop_plays(vars, path), else: product_plays(vars, path)
   end
 
-  # A loop host runs the `loop` play alone and serves no tenant (`deployment/FR-247`).
+  # A loop host runs the `loop` play, after the host play when it lists tenants, and is never
+  # another host's tenant (`deployment/FR-247`, `deployment/FR-296`).
   defp loop_plays(vars, path) do
-    if var(vars, "lagrange_tenants") || var(vars, "lagrange_host") do
-      {:error,
-       "#{path} sets lagrange_tenants or lagrange_host, and a loop host serves no tenant; " <>
-         "declare it as kind :host to serve tenants"}
-    else
-      {:ok, [:loop]}
+    cond do
+      var(vars, "lagrange_host") ->
+        {:error,
+         "#{path} sets lagrange_host, and a loop host is never another host's tenant; " <>
+           "remove lagrange_host"}
+
+      var(vars, "lagrange_tenants") ->
+        {:ok, [:host, :loop]}
+
+      true ->
+        {:ok, [:loop]}
     end
   end
 
@@ -172,7 +178,8 @@ defmodule LagrangeHost.Inventory do
   end
 
   # The rows of a loop host's `lagrange_loop_owner`, `lagrange_loop_repos` and
-  # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`).
+  # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`), with a loop
+  # group that is no listed tenant's account (`deployment/FR-297`).
   @doc false
   @spec loop_rows(LagrangeHost.config(), Path.t()) ::
           {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
@@ -180,13 +187,40 @@ defmodule LagrangeHost.Inventory do
     path = Path.expand(config.inventory, root)
     vars = inventory_vars(path)
 
-    LagrangeHost.LoopRows.check(
-      var(vars, "lagrange_loop_owner"),
-      var(vars, "lagrange_loop_accounts"),
-      var(vars, "lagrange_loop_repos") || [],
-      var(vars, "lagrange_loop_claude_accounts") || [],
-      path
-    )
+    with {:ok, rows} <-
+           LagrangeHost.LoopRows.check(
+             var(vars, "lagrange_loop_owner"),
+             var(vars, "lagrange_loop_accounts"),
+             var(vars, "lagrange_loop_repos") || [],
+             var(vars, "lagrange_loop_claude_accounts") || [],
+             path
+           ),
+         :ok <- loop_group(var(vars, "lagrange_loop_group"), var(vars, "lagrange_tenants"), path),
+         do: {:ok, rows}
+  end
+
+  defp loop_group(group, tenants, path) when is_list(tenants) do
+    group = group || loop_default("lagrange_loop_group")
+
+    Enum.find_value(tenants, :ok, fn
+      %{"name" => tenant} when is_binary(tenant) ->
+        if group in [tenant, tenant <> "-ci", tenant <> "-deploy"],
+          do:
+            {:error,
+             "#{path}: lagrange_loop_group #{group} is an account of tenant #{tenant}, and a " <>
+               "served release must not join the group that writes the mirrors; rename the group"}
+
+      _row ->
+        nil
+    end)
+  end
+
+  defp loop_group(_group, _tenants, _path), do: :ok
+
+  defp loop_default(name) do
+    Path.join(LagrangeHost.package_roles(), "loop_host/defaults/main.yml")
+    |> YamlElixir.read_from_file!()
+    |> Map.fetch!(name)
   end
 
   @doc false

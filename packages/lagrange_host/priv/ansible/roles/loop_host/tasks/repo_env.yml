@@ -1,0 +1,50 @@
+# The row's `env` reaches its loop unit through a file only the owner reads (deployment/FR-301).
+- name: The row's env file and the unit drop-in that reads it
+  ansible.builtin.set_fact:
+    lagrange_repo_env_file: "{{ lagrange_acct_home }}/.config/lagrange/{{ lagrange_repo_name }}.env"
+    lagrange_repo_env_dropin: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
+
+- name: The drop-in's directories, as the account
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: "{{ ['.config/systemd', '.config/systemd/user', '.config/systemd/user/' ~ lagrange_repo_unit ~ '.d'] if lagrange_repo.env | default({}) | length > 0 else [] }}"
+
+- name: The row's env file
+  ansible.builtin.copy:
+    content: |
+      {% for name, value in lagrange_repo.env | dictsort %}
+      {{ name }}="{{ value | string | replace('\\', '\\\\') | replace('"', '\\"') }}"
+      {% endfor %}
+    dest: "{{ lagrange_repo_env_file }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0640"
+  register: lagrange_repo_env_written
+  when: lagrange_repo.env | default({}) | length > 0
+
+- name: The unit reads the row's env file
+  ansible.builtin.copy:
+    content: |
+      # Managed by ops/ansible (role loop_host, deployment/FR-301).
+      [Service]
+      EnvironmentFile={{ lagrange_repo_env_file }}
+    dest: "{{ lagrange_repo_env_dropin }}/20-row-env.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_env_read
+  when: lagrange_repo.env | default({}) | length > 0
+
+- name: A row without env leaves neither file
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ lagrange_repo_env_file }}"
+    - "{{ lagrange_repo_env_dropin }}/20-row-env.conf"
+  register: lagrange_repo_env_removed
+  when: lagrange_repo.env | default({}) | length == 0

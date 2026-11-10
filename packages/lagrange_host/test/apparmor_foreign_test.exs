@@ -56,6 +56,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
   defp converge(dir, aa, vars, flags \\ []) do
     File.write!(Path.join(dir, "tasks.yml"), File.read!(@tasks))
+    extra = Enum.map_join(vars[:extra] || %{}, fn {k, v} -> "    #{k}: #{JSON.encode!(v)}\n" end)
 
     File.write!(Path.join(dir, "play.yml"), """
     - hosts: localhost
@@ -65,7 +66,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
         lagrange_product: lagrange-loop
         lagrange_aa_dir: #{aa}
         lagrange_aa_remove_foreign: #{vars[:remove] || false}
-      tasks:
+    #{extra}  tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
 
@@ -175,6 +176,118 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
       refute File.exists?(Path.join(aa, "bare"))
       assert File.exists?(Path.join(aa, "unrelated"))
+    end
+  end
+
+  describe "deployment/FR-296/S3" do
+    @describetag scenario: "deployment/FR-296/S3"
+    @describetag subject: "deployment/FR-296/S3"
+
+    @loop_tasks Path.join(LagrangeHost.package_roles(), "loop_host/tasks/main.yml")
+
+    # The AppArmor variables the loop play's inclusion of the profile tasks sets.
+    defp loop_aa_vars do
+      @loop_tasks
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(
+        &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) == "apparmor_profiles")
+      )
+      |> Map.fetch!("vars")
+      |> Map.filter(fn {name, _} -> String.starts_with?(name, "lagrange_aa_") end)
+    end
+
+    test "the loop play keeps only its own bwrap profile, removing a listed tenant's",
+         %{tmp_dir: dir} do
+      aa =
+        profiles(dir,
+          "#{@platform}": platform_file(),
+          "demo-bwrap": String.replace(platform_file(), "platform", "demo tenant"),
+          "other-bwrap": "profile other /usr/bin/bwrap flags=(unconfined) { userns, }\n"
+        )
+
+      stubs(dir, [])
+      extra = Map.put(loop_aa_vars(), "lagrange_tenants", [%{"name" => "demo", "index" => 0}])
+
+      {out, 0} = converge(dir, aa, remove: true, extra: extra)
+
+      assert File.exists?(platform(aa)), out
+      refute File.exists?(Path.join(aa, "demo-bwrap")), out
+      refute File.exists?(Path.join(aa, "other-bwrap")), out
+    end
+  end
+
+  describe "deployment/FR-296/S4" do
+    @describetag scenario: "deployment/FR-296/S4"
+    @describetag subject: "deployment/FR-296/S4"
+
+    # The host play's AppArmor tasks for product `demo`, in check mode, on a host in `groups`.
+    defp host_play(dir, aa, groups) do
+      File.write!(
+        Path.join(dir, "hosts.ini"),
+        Enum.map_join(groups, "", &"[#{&1}]\nlocalhost ansible_connection=local\n")
+      )
+
+      File.write!(Path.join(dir, "host.yml"), """
+      - hosts: localhost
+        gather_facts: false
+        vars:
+          lagrange_product: demo
+          lagrange_host_tenant: false
+          lagrange_kernel_apply: false
+          lagrange_aa_dir: #{aa}
+        tasks:
+          - ansible.builtin.include_role:
+              name: confinement
+              tasks_from: apparmor_profiles
+      """)
+
+      [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+      LagrangeHost.LocalPlay.cmd(
+        ~w(--from ansible-core==#{core} ansible-playbook -i hosts.ini host.yml --check),
+        cd: dir,
+        stderr_to_stdout: true,
+        env: [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ]
+      )
+    end
+
+    defp written(out) do
+      [_, task] = String.split(out, "TASK [confinement : The AppArmor profiles]")
+      [task | _] = String.split(task, "TASK [")
+      Regex.scan(~r/changed: \[localhost\] => \(item=([\w-]+)\)/, task) |> Enum.map(&List.last/1)
+    end
+
+    test "on a loop host the host play writes no bwrap profile of its own and keeps the loop's",
+         %{tmp_dir: dir} do
+      aa =
+        profiles(dir,
+          "#{@platform}": platform_file(),
+          "demo-bwrap": String.replace(platform_file(), "platform", "demo tenant")
+        )
+
+      stubs(dir, [])
+
+      {out, status} = host_play(dir, aa, ~w(loop platform))
+
+      assert status == 0, out
+      assert written(out) == ["demo-unshare"], out
+      assert File.exists?(platform(aa)), out
+    end
+
+    test "on a host outside the loop group the host play still writes its bwrap profile",
+         %{tmp_dir: dir} do
+      aa = profiles(dir, [])
+      stubs(dir, [])
+
+      {out, status} = host_play(dir, aa, ~w(platform))
+
+      assert status == 0, out
+      assert written(out) == ["demo-bwrap", "demo-unshare"], out
     end
   end
 end
