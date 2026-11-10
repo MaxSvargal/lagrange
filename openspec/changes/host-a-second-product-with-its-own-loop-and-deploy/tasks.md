@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate host-a-second-product-with-its-own-loop-and-deploy --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate host-a-second-product-with-its-own-loop-and-deploy --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
