@@ -1122,7 +1122,12 @@ done
 
     @loop "lagrange-loop-demo.service"
 
-    defp live_loop(dir, polls, turn_polls) do
+    defp cgroup(uid),
+      do: "0::/user.slice/user-#{uid}.slice/user@#{uid}.service/app.slice/#{@loop}"
+
+    defp uid, do: "id" |> System.cmd(["-u"]) |> elem(0) |> String.trim()
+
+    defp live_loop(dir, polls, turn_polls, owner \\ uid()) do
       units = Path.join(home(dir, "dev2"), ".config/systemd/user")
       File.mkdir_p!(units)
       File.mkdir_p!(Path.join(home(dir, "dev2"), "loops/demo"))
@@ -1132,7 +1137,7 @@ done
 
       File.write!(
         Path.join([dir, "homes", "turn.dev2"]),
-        "#{turn_polls}\n#{@loop} node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js -p\n"
+        "#{turn_polls}\n#{cgroup(owner)} node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js -p\n"
       )
     end
 
@@ -1153,6 +1158,17 @@ done
       refute unit_on?(dir, "dev2", @loop), out
       assert out =~ "paused", out
       assert out =~ "mix lagrange.loop release --force CHANGE", out
+    end
+
+    test "a turn run for another account under the same unit name is not waited for",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      live_loop(dir, 0, 1000, "99999")
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, retired: ["dev2"], wait: 5)
+
+      assert log_index(dir, ~r/systemctl --user stop .*#{@loop}/), out
+      refute out =~ "an agent turn in", out
     end
 
     test "a live loop that outlasts the wait fails the converge naming it, with the unit still on",
