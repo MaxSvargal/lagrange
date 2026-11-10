@@ -30,6 +30,7 @@
     - {src: "{{ lagrange_repo_root }}/ops/secrets/platform.sops.yaml", dest: ops/secrets/platform.sops.yaml}
     - {src: "{{ playbook_dir }}/../../roles/escrow", dest: ops/ansible/roles/}
     - {src: "{{ playbook_dir }}/../../roles/drift", dest: ops/ansible/roles/}
+    - {src: "{{ playbook_dir }}/../../roles/host_context", dest: ops/ansible/roles/}
     - {src: "{{ lookup('env', 'LAGRANGE_HOST_ANSIBLE') }}/tools.pin", dest: ops/ansible/tools.pin}
     - {src: "{{ playbook_dir }}/drift-check.yml", dest: ops/ansible/drift-check.yml}
     - {src: "{{ playbook_dir }}/drift-ansible.cfg", dest: ops/ansible/ansible.cfg}
