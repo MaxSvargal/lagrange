@@ -79,6 +79,71 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     refute File.exists?(Path.join(shared, "fetched.lock"))
   end
 
+  defp with_assets(ctx) do
+    put(ctx.main, "assets/package-lock.json", "{}\n")
+    commit(ctx.main, "assets")
+  end
+
+  defp stub_npm(ctx, body) do
+    File.write!(Path.join(ctx.tmp_dir, "bin/npm"), "#!/usr/bin/env bash\n#{body}\n")
+    File.chmod!(Path.join(ctx.tmp_dir, "bin/npm"), 0o755)
+  end
+
+  @tag scenario: "testing/FR-1184/S1"
+  test "a checkout's assets/node_modules is cloned into the lane", ctx do
+    with_assets(ctx)
+    put(ctx.main, "assets/node_modules/pkg/marker", "installed")
+    stub_npm(ctx, "touch #{ctx.tmp_dir}/npm.ran")
+
+    assert {:ok, path} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+
+    assert {:ok, %File.Stat{type: :directory}} =
+             File.lstat(Path.join(path, "assets/node_modules"))
+
+    assert File.read!(Path.join(path, "assets/node_modules/pkg/marker")) == "installed"
+    refute File.exists?(Path.join(ctx.tmp_dir, "npm.ran"))
+  end
+
+  @tag scenario: "testing/FR-1184/S2"
+  test "without a node_modules to clone, npm ci runs in the lane's assets", ctx do
+    with_assets(ctx)
+    stub_npm(ctx, ~s(printf '%s' "$*" > "$PWD/ran"))
+
+    assert {:ok, path} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+    assert File.read!(Path.join(path, "assets/ran")) == "ci"
+  end
+
+  @tag scenario: "testing/FR-1184/S3"
+  test "no npm is a note and the lane is still created", ctx do
+    with_assets(ctx)
+    stub_npm(ctx, "exit 127")
+
+    note =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        assert {:ok, path} =
+                 LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+
+        assert File.dir?(path)
+      end)
+
+    assert note =~ "npm is not installed"
+    assert note =~ "assets"
+  end
+
+  @tag scenario: "testing/FR-1184/S3"
+  test "a failed npm ci is a note and the lane is still created", ctx do
+    with_assets(ctx)
+    stub_npm(ctx, "echo registry down; exit 1")
+
+    note =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        assert {:ok, _} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+      end)
+
+    assert note =~ "npm ci failed"
+    assert note =~ "registry down"
+  end
+
   defp git!(dir, args) do
     {out, status} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true)
     assert status == 0, out

@@ -66,4 +66,21 @@ defmodule Lagrange.Loop.WorktreeTest do
     assert_received {:check, "precommit", "develop", _}
     refute_received {:check, _, "main", _}
   end
+
+  @tag scenario: "testing/FR-1184/S4"
+  test "a change's worktree holds a clone of the loop checkout's assets/node_modules", %{dir: dir} do
+    root = repo!(dir, @two)
+    write!(root, "assets/package.json", "{}\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "assets"])
+    write!(root, "assets/node_modules/pkg/marker", "installed")
+    path = Path.join(dir, "wt")
+
+    assert :ok = Worktree.create(root, path, "loop/x/1", "main", prepare: false)
+
+    assert {:ok, %File.Stat{type: :directory}} =
+             File.lstat(Path.join(path, "assets/node_modules"))
+
+    assert File.read!(Path.join(path, "assets/node_modules/pkg/marker")) == "installed"
+  end
 end
