@@ -15,7 +15,14 @@ defmodule Lagrange.Product.RuntimeConfigTest do
     def config_keys do
       [
         {:lagrange_kernel, nil,
-         [top: [type: :string, variable: "FR087_TOP", required_in: [:prod]]]},
+         [
+           top: [
+             type: :string,
+             variable: "FR087_TOP",
+             former: ["FR087_OLD_TOP"],
+             required_in: [:prod]
+           ]
+         ]},
         {:lagrange_kernel, __MODULE__,
          [
            count: [type: :integer, variable: "FR087_COUNT", parse: &String.to_integer/1],
@@ -49,7 +56,10 @@ defmodule Lagrange.Product.RuntimeConfigTest do
   ]
 
   setup do
-    with_env(@base ++ [{"FR087_TOP", nil}, {"FR087_COUNT", nil}, {"FR087_BLANK", nil}])
+    with_env(
+      @base ++
+        [{"FR087_TOP", nil}, {"FR087_OLD_TOP", nil}, {"FR087_COUNT", nil}, {"FR087_BLANK", nil}]
+    )
   end
 
   describe "platform/FR-087/S1" do
@@ -65,6 +75,15 @@ defmodule Lagrange.Product.RuntimeConfigTest do
       assert config[Settings] == [count: 3]
       assert config[:identity_from] == {"Example", "noreply@example.test"}
       assert config[:token_signing_secret] == "not-a-secret"
+    end
+
+    @tag subject: "platform/FR-087/S1/a-former-name-still-sets-the-row"
+    test "a host that still holds a row's former name sets it, and the current name wins" do
+      with_env([{"FR087_OLD_TOP", "kept"}])
+      assert Runtime.config(Product, :prod)[:lagrange_kernel][:top] == "kept"
+
+      with_env([{"FR087_TOP", "new"}])
+      assert Runtime.config(Product, :prod)[:lagrange_kernel][:top] == "new"
     end
 
     @tag subject: "platform/FR-087/S1/an-unset-port-leaves-the-listener-to-conf"

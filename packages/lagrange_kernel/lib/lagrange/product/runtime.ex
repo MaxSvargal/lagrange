@@ -6,7 +6,8 @@ defmodule Lagrange.Product.Runtime do
           do: config(app, opts)
 
   The rows are `Lagrange.Product.Names`'. An empty or whitespace-only variable counts as
-  unset, since a host's environment file writes a variable it has no value for as empty. A row whose variable is
+  unset, since a host's environment file writes a variable it has no value for as empty. A row's `former` names are
+  read when its variable is unset. A row whose variable is
   unset is left out, so what `config/*.exs` or a package's default says still holds. Two rows
   that set one option merge their keyword lists; otherwise the later row wins.
   """
@@ -31,14 +32,15 @@ defmodule Lagrange.Product.Runtime do
     |> Enum.map(fn {app, held} -> {app, nest(held)} end)
   end
 
-  defp read(%{variable: variable, parse: parse}) do
-    value = Lagrange.Env.get(variable)
+  defp read(%{variable: variable, parse: parse} = row) do
+    value = Enum.find_value([variable | Map.get(row, :former, [])], &present/1)
 
-    cond do
-      is_nil(value) or String.trim(value) == "" -> nil
-      is_function(parse, 1) -> parse.(value)
-      true -> value
-    end
+    if value && is_function(parse, 1), do: parse.(value), else: value
+  end
+
+  defp present(variable) do
+    value = Lagrange.Env.get(variable)
+    if value && String.trim(value) != "", do: value
   end
 
   defp missing!(rows, values, env) do
