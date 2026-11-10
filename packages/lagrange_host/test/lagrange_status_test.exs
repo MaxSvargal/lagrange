@@ -1,6 +1,8 @@
 defmodule LagrangeHost.LagrangeStatusTest do
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script Path.join(LagrangeHost.package_roles(), "platform/files/lagrange-status")

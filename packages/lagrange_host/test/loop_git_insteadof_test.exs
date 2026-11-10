@@ -2,6 +2,8 @@ defmodule LagrangeHost.LoopGitInsteadofTest do
   @moduledoc "`deployment/FR-302`: a loop repository row's `git_insteadof`, resolved to its mirror."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

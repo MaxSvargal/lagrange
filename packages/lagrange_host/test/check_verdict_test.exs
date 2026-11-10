@@ -3,6 +3,8 @@ defmodule LagrangeHost.CheckVerdictTest do
   # Sync: cwd -- the host tasks read the product from the working directory
   use ExUnit.Case, async: false
 
+  @moduletag :local_play
+
   import ExUnit.CaptureIO
 
   alias LagrangeHost.CheckReport

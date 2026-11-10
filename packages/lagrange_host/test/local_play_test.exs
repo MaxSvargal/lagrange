@@ -7,6 +7,8 @@ defmodule LagrangeHost.LocalPlayTest do
   # protects: a local play never escalates to root on the machine that runs the suite
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   alias LagrangeHost.LocalPlay
 
   @moduletag :tmp_dir

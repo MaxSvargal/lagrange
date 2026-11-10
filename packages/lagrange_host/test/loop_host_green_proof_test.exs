@@ -1,6 +1,9 @@
 # protects: the mirror hook of a repository marked prepush only records the pushed main sha in lagrange-green-request, records a request it cannot write in lagrange-green-failed, and the account's lagrange-green.service proves a sha pushed during a proof before it exits (deployment/FR-262/S1, S2 and S4)
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: false
+
+  @moduletag :local_play
+
   import Bitwise
 
   @moduletag :tmp_dir

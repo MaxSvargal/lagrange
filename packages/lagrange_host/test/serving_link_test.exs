@@ -2,6 +2,8 @@ defmodule LagrangeHost.ServingLinkTest do
   @moduledoc "The serving link task reports no change once the link goes through the deployed directory."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   # guards: storage's serving link reporting a change on each run of a host with a release (rehearsal logs 41 to 44)
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()

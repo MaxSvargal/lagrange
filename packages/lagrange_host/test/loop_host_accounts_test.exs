@@ -2,6 +2,8 @@
 defmodule LagrangeHost.LoopHostAccountsTest do
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
   @moduletag scenario: "deployment/FR-247/S1"
 

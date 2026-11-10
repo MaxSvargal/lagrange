@@ -1,6 +1,9 @@
 defmodule LagrangeHost.HostCohostTest do
   @moduledoc "`deployment/FR-202`, `deployment/FR-206`, `deployment/FR-230`, `deployment/FR-231`: what the host and a tenant refuse before any change, on a machine they share."
   use ExUnit.Case, async: true
+
+  @moduletag :local_play
+
   use ExUnitProperties
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()

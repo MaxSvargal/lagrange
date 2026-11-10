@@ -55,6 +55,61 @@ defmodule Ops.TierInputsTest do
 
   defp run(file), do: file |> File.read!() |> :erlang.binary_to_term()
 
+  @play_lane {"tier-local_play-host", @dir, ["--only", "local_play"], []}
+  @play_inputs ["packages/lagrange_host/priv/**"]
+
+  defp play_tree(root) do
+    put(root, "packages/lagrange_host/lib/lagrange_host/molecule.ex", """
+    defmodule LagrangeHost.Molecule do
+    end
+    """)
+
+    put(root, "packages/lagrange_host/test/repo_play_test.exs", """
+    defmodule LagrangeHost.RepoPlayTest do
+      use ExUnit.Case
+      @moduletag :local_play
+      test "converges", do: assert(LagrangeHost)
+    end
+    """)
+
+    [{_, _, _, env}] = Ops.Lanes.due_tier(@play_lane, @play_inputs, graph(root), passes(root))
+    %{store: store, keys: keys} = env |> Map.new() |> Map.fetch!("GATEHOUSE_TEST_PASSES") |> run()
+    Enum.each(Map.values(keys), &Store.record(store, &1))
+  end
+
+  defp passes(root), do: Path.join(root, "store/lagrange-test-passes")
+
+  @tag scenario: "testing/FR-1188/S1"
+  test "testing/FR-1188/S1 a lib change outside a play's closure runs no local play", %{
+    root: root
+  } do
+    play_tree(root)
+
+    put(
+      root,
+      "packages/lagrange_host/lib/lagrange_host/molecule.ex",
+      "defmodule LagrangeHost.Molecule do\n  def x, do: 1\nend\n"
+    )
+
+    assert Ops.Lanes.due_tier(@play_lane, @play_inputs, graph(root), passes(root)) == []
+  end
+
+  @tag scenario: "testing/FR-1188/S2"
+  test "testing/FR-1188/S2 a role change runs the host lane with --only local_play", %{root: root} do
+    play_tree(root)
+
+    put(
+      root,
+      "packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml",
+      "- name: repo\n"
+    )
+
+    assert [{"tier-local_play-host", @dir, ["--only", "local_play" | files], _}] =
+             Ops.Lanes.due_tier(@play_lane, @play_inputs, graph(root), passes(root))
+
+    assert files == ["test/repo_play_test.exs"]
+  end
+
   @ansible "packages/lagrange_host/priv/ansible"
 
   # A host package's Ansible tree with two scenarios: `cohost` reaches `shared` by `roles:` and

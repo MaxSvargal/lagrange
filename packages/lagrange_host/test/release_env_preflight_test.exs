@@ -2,6 +2,8 @@ defmodule LagrangeHost.ReleaseEnvPreflightTest do
   @moduledoc "`deployment/FR-198`: a check names what a converge would change in the release environment."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   alias LagrangeHost.CheckReport
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()

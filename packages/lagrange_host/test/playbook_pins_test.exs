@@ -2,6 +2,8 @@ defmodule LagrangeHost.PlaybookPinsTest do
   @moduledoc "`deployment/FR-053`: the framework's `services.env` is the pin, a product's file holds overrides."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

@@ -1,6 +1,8 @@
 defmodule LagrangeHost.LagrangeAsTest do
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @template Path.join(LagrangeHost.package_roles(), "toolchain/templates/lagrange-as.j2")

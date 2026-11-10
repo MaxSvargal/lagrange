@@ -1,6 +1,9 @@
 # protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), and the converge installs a post-receive hook on that repository's mirror that proves each pushed main and moves green only forward on a pass, writing the log path to a marker on a failure (deployment/FR-258/S1 to S4), and the hook only writes a request that the prepush account's path unit proves (deployment/FR-262/S1 to S7), and every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given, and each account's nightly timer asks lagrange-green.path for a whole proof (deployment/FR-295/S1, S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
+
+  @moduletag :local_play
+
   import Bitwise
 
   @moduletag :tmp_dir

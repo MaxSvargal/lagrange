@@ -155,19 +155,19 @@ scenarios:
     test: test/gates/local_play_test.exs
     app: ops
   - id: testing/FR-1188/S2
-    test: test/gates/local_play_test.exs
+    test: test/tier_inputs_test.exs
     app: ops
   - id: testing/FR-1188/S3
     test: test/gates/local_play_test.exs
     app: ops
   - id: testing/FR-1188/S4
-    test: test/starter_tiers_test.exs
+    test: test/tier_lanes_test.exs
     app: ops
   - id: testing/FR-1188/S5
-    test: test/starter_tiers_test.exs
+    test: test/tier_lanes_test.exs
     app: ops
   - id: testing/FR-1188/S6
-    test: test/starter_tiers_test.exs
+    test: test/tier_lanes_test.exs
     app: ops
   - id: testing/FR-1189/S1
     test: test/lagrange/loop/topology_test.exs
