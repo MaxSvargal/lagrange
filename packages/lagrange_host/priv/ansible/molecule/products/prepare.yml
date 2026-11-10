@@ -3,11 +3,20 @@
   become: true
   gather_facts: false
   tasks:
-    - name: PostgreSQL and its Python driver, and Caddy to validate each generated site
+    - name: PostgreSQL and its Python driver
       ansible.builtin.apt:
-        name: [postgresql, python3-psycopg2, nftables, acl, caddy]
+        name: [postgresql, python3-psycopg2, nftables, acl]
         state: present
         update_cache: true
+
+    - name: Caddy at the version services.env pins, to validate each generated site
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: caddy_package.yml
+      vars:
+        lagrange_caddy_apt: >-
+          {{ lookup('ansible.builtin.ini', 'LAGRANGE_CADDY_APT', type='properties',
+                    file=playbook_dir ~ '/../../../../../../services.env') }}
 
     - name: Password-less local logins, so a role's CONNECT privilege is all that decides
       ansible.builtin.shell:

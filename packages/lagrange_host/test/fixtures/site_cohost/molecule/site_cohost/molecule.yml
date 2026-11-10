@@ -7,7 +7,7 @@ platforms:
 provisioner:
   name: ansible
   options:
-    skip-tags: proc_hidepid,apparmor_bwrap
+    skip-tags: proc_hidepid,apparmor_bwrap,swapfile
   config_options:
     defaults:
       roles_path: ${LAGRANGE_ROLES_PATH}

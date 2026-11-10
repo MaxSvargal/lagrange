@@ -190,6 +190,7 @@
     - name: A current escrow reports nothing
       ansible.builtin.assert:
         that: (lagrange_verify_drift_current.content | b64decode | from_json).findings | length == 0
+        fail_msg: "{{ (lagrange_verify_drift_current.content | b64decode | from_json).findings | to_json }}"
         quiet: true
 
     - name: One secret changes after the capture

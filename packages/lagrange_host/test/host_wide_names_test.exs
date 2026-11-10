@@ -23,8 +23,8 @@ defmodule LagrangeHost.HostWideNamesTest do
 
       config = LagrangeHost.load(root)
 
-      assert :ok =
-               LagrangeHost.Molecule.run(config, root, "names")
+      with {:error, step, out} <- LagrangeHost.Molecule.run(config, root, "names"),
+           do: flunk("#{step} failed:\n#{out}")
     end
   end
 end

@@ -3,6 +3,7 @@
   block:
     - name: Swap
       ansible.builtin.import_tasks: swap.yml
+      tags: [swapfile]
 
     - name: Compressed swap in memory, ahead of the swap file
       ansible.builtin.template:

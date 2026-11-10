@@ -8,10 +8,12 @@
       register: lagrange_verify_enabled
       changed_when: false
 
-    - name: The owner's timer keeps its name, and the guest's carries the guest's
+    - name: The owner's timer and path unit keep their names, and the guest's carry the guest's
       ansible.builtin.assert:
         that:
-          - lagrange_verify_enabled.stdout_lines | map('split') | map('first') | sort == ['lagrange-drift.timer', 'shop-drift.timer']
+          - >-
+            lagrange_verify_enabled.stdout_lines | map('split') | map('first') | sort
+            == ['lagrange-drift.path', 'lagrange-drift.timer', 'shop-drift.path', 'shop-drift.timer']
         fail_msg: "enabled: {{ lagrange_verify_enabled.stdout_lines }}"
 
     - name: The guest's helper and reader

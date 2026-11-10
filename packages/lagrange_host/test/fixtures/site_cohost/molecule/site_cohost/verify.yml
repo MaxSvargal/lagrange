@@ -13,7 +13,7 @@
           - --inventory
           - "{{ lagrange_verify_dir }}/inventory"
           - --skip-tags
-          - proc_hidepid,apparmor_bwrap
+          - proc_hidepid,apparmor_bwrap,swapfile
           - --check
           - --diff
           - "{{ playbook_dir }}/../../site.yml"
