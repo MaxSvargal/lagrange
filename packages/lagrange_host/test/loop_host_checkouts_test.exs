@@ -385,8 +385,28 @@ done
       assert File.read!(Path.join(path, "scratch.txt")) == "mine\n"
     end
 
-    test "another branch is kept and named", %{tmp_dir: dir, path: path} do
+    test "another branch with a local commit is kept and named", %{tmp_dir: dir, path: path} do
       git(~w(checkout -b topic), cd: path)
+      git(~w(commit --allow-empty -m mine), cd: path)
+      head = git(~w(rev-parse HEAD), cd: path)
+      assert_kept(dir, path, head, "branch topic")
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
+    end
+
+    test "another branch with a modified tracked file is kept and named",
+         %{tmp_dir: dir, path: path} do
+      git(~w(checkout -b topic), cd: path)
+      File.write!(Path.join(path, "mix.lock"), "%{mine: 1}\n")
+      head = git(~w(rev-parse HEAD), cd: path)
+      assert_kept(dir, path, head, "branch topic")
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
+      assert File.read!(Path.join(path, "mix.lock")) == "%{mine: 1}\n"
+    end
+
+    test "another branch beside a local row branch the mirror does not contain is kept and named",
+         %{tmp_dir: dir, path: path} do
+      git(~w(commit --allow-empty -m mine), cd: path)
+      git(~w(checkout -b topic develop~1), cd: path)
       head = git(~w(rev-parse HEAD), cd: path)
       assert_kept(dir, path, head, "branch topic")
       assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
@@ -414,6 +434,63 @@ done
       head = git(~w(rev-parse HEAD), cd: path)
       assert git(~w(rev-parse develop), cd: mirror) != head
       assert_kept(dir, path, head, "ahead")
+    end
+  end
+
+  describe "deployment/FR-253/S6" do
+    @describetag scenario: "deployment/FR-253/S6"
+
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      advance_mirror(dir, mirror, "second.txt")
+      git(~w(checkout -b topic), cd: clone(dir, "dev1"))
+      %{path: clone(dir, "dev1"), want: git(~w(rev-parse develop), cd: mirror)}
+    end
+
+    test "a clean checkout on another branch switches to the branch of its row and fast-forwards",
+         %{tmp_dir: dir, path: path, want: want} do
+      File.write!(Path.join(path, "scratch.txt"), "mine\n")
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert File.read!(Path.join(path, "scratch.txt")) == "mine\n"
+      refute out =~ "warning:", out
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
+    end
+
+    test "a missing local branch is created tracking the mirror",
+         %{tmp_dir: dir, path: path, want: want} do
+      git(~w(branch -D develop), cd: path)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert git(~w(rev-parse --abbrev-ref develop@{upstream}), cd: path) == "origin/develop"
+      refute out =~ "warning:", out
+    end
+  end
+
+  describe "deployment/FR-253/S7" do
+    @describetag scenario: "deployment/FR-253/S7"
+
+    test "a check run leaves a clean checkout on another branch where it is", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      advance_mirror(dir, mirror, "second.txt")
+      path = clone(dir, "dev1")
+      git(~w(checkout -b topic), cd: path)
+      head = git(~w(rev-parse HEAD), cd: path)
+
+      {out, 0} = converge(dir, @accounts, check: true)
+
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic", out
+      assert git(~w(rev-parse HEAD), cd: path) == head, out
     end
   end
 
