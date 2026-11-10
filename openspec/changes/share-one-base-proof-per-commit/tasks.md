@@ -1,6 +1,9 @@
 ## 1. One prover per base commit
 
-- [ ] 1.1 Write `coding-loop/FR-260/S1`, `S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/base_proof_test.exs`, red on the branch point. Then add `TurnSlots.take_one/1` and `held?/1` (design D1), `HostProfile.proofs_dir/1`, `Lagrange.Loop.BaseProof` with the hold and the red file (D3), pass `proofs:` from `Runner` and have `Preflight.red_base/2` prove through it and append the pass to the checkout's ledger (D2). Verify S1, S3, S4 and `preflight_test.exs` unedited. Oracle: a preflight that runs the gate without taking the hold calls the finish gate in S1; a stale check that trusts any existing file never calls it in S3.
+- [x] 1.1 Write `coding-loop/FR-260/S1`, `S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/base_proof_test.exs`, red on the branch point. Then add `TurnSlots.take_one/1` and `held?/1` (design D1), `HostProfile.proofs_dir/1`, `Lagrange.Loop.BaseProof` with the hold and the red file (D3), pass `proofs:` from `Runner` and have `Preflight.red_base/2` prove through it and append the pass to the checkout's ledger (D2). Verify S1, S3, S4 and `preflight_test.exs` unedited. Oracle: a preflight that runs the gate without taking the hold calls the finish gate in S1; a stale check that trusts any existing file never calls it in S3.
+  - Verify: `mix test test/lagrange/loop/base_proof_test.exs test/lagrange/loop/preflight_test.exs` in lagrange_loop, green.
+  - Fault-injection: `take_one/1` without the stale check and `held?/1` trusting any file.
+  - Caught-by: coding-loop/FR-260/S3 (times out waiting for the dead hold); S1 was red before `BaseProof`.
 - [ ] 1.2 Write `coding-loop/FR-260/S6` in `packages/lagrange_host/test/loop_host_green_proving_test.exs` and `S2` in `base_proof_test.exs`. Then have `lagrange-green` write and remove `lagrange-green-proving` (D4) and `BaseProof` read it through the base remote's mirror. Verify S2, S6 and the other `loop_host_green_*` tests unedited. Oracle: a record removed before `update-ref` lets S2's waiter see neither green nor marker and prove itself; a record never removed fails S6's check after the verdict.
 
 ## 2. The watch

@@ -83,7 +83,8 @@ defmodule Lagrange.Loop.Runner do
                 changes: changes,
                 base: base,
                 config: config,
-                env: opts[:env] || System.get_env()
+                env: opts[:env] || System.get_env(),
+                proofs: HostProfile.proofs_dir(profile)
               },
               Keyword.put_new(preflight, :finish, fn dir ->
                 check.(dir, config[:finish_gate], base, env: [])
