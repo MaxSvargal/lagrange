@@ -11,18 +11,23 @@ defmodule Gatehouse.Handback do
   but for the renumbering commit.
 
   The checks are the prepush gate (`docs/agents/gates.md` T4 re-runs
-  T2), `mix gatehouse.run prepush --json`.
+  T2), `mix gatehouse.run prepush --json`, then the seed repeat
+  (`testing/FR-009`) of each package whose test files the lane changed.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Base, Config, Verdicts}
+  alias Gatehouse.{Base, Config, PackageSurface, Verdicts}
+  alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
+  @seeds 3
 
   @doc """
   Hands back the lane at `root`. `base:` the ref to merge (`Gatehouse.Base`
   by default), `command:` the checks' argv, `renumber:` a
-  `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`.
+  `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`,
+  `repeat:` a `(merged, dirs, base -> :ok | {:error, text})` run over the
+  packages whose test files the lane changed.
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
   def run(root, opts \\ []) do
@@ -160,7 +165,11 @@ defmodule Gatehouse.Handback do
     [command | args] = Keyword.get_lazy(opts, :command, &command/0)
     {out, status} = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
 
-    failed = if status == 0, do: [], else: failed(out, Enum.join([command | args], " "))
+    {out, failed} =
+      if status == 0,
+        do: repeat(root, dir, verdict["commit"], opts),
+        else: {out, failed(out, Enum.join([command | args], " "))}
+
     status = if failed == [], do: "ok", else: "failed"
     verdict = Map.merge(verdict, %{"gate" => "handback", "status" => status, "failed" => failed})
     Verdicts.record(root, verdict)
@@ -171,6 +180,47 @@ defmodule Gatehouse.Handback do
         {:error,
          "hand-back failed on the merged tree:\n" <>
            Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
+  end
+
+  defp repeat(root, dir, head, opts) do
+    base = opts[:base] || Base.ref(root)
+    run = Keyword.get(opts, :repeat, &repeat_packages/3)
+
+    case run.(dir, tested(root, head, base), base) do
+      :ok -> {"", []}
+      {:error, text} -> {text, [%{"step" => "package_repeat", "finding" => first_line(text)}]}
+    end
+  end
+
+  defp tested(root, head, base) do
+    with {:ok, fork} <- git(root, ["merge-base", base, head]),
+         {:ok, diff} <- git(root, ["diff", "--name-only", fork, head]) do
+      paths = String.split(diff, "\n", trim: true)
+
+      for package <- PackageSurface.packages(root),
+          dir = Path.relative_to(package, root),
+          prefix = if(dir == ".", do: "test/", else: dir <> "/test/"),
+          Enum.any?(paths, &String.starts_with?(&1, prefix)),
+          do: dir
+    else
+      :error -> []
+    end
+  end
+
+  defp repeat_packages(_dir, [], _base), do: :ok
+
+  defp repeat_packages(dir, dirs, base) do
+    table = Lanes.table(dir)
+
+    env = fn package ->
+      if function_exported?(table, :suite_env, 1), do: table.suite_env(package), else: []
+    end
+
+    dirs
+    |> Enum.group_by(env)
+    |> Enum.each(fn {env, group} -> Repeat.packages(dir, group, @seeds, base: base, env: env) end)
+  rescue
+    error in Mix.Error -> {:error, error.message}
   end
 
   # The checks' argv: the prepush gate, as `--json` lines.
