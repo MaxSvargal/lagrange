@@ -206,7 +206,6 @@ exit 0
     assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: "
     assert File.ls!(request(mirror)) == []
     assert Path.wildcard(request(mirror) <> ".*") == []
-    assert Path.wildcard(request(mirror) <> ".*") == []
   end
 
   @tag scenario: "deployment/FR-262/S4"

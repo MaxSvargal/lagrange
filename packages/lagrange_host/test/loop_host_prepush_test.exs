@@ -1075,17 +1075,11 @@ esac
 
     test "S2 a request that cannot be written sets the marker and the push still succeeds",
          %{tmp_dir: dir, mirror: mirror, sha: sha} do
-      File.write!(Path.join(dir, "bin/mv"), """
-      #!/bin/sh
-      case "$*" in *lagrange-green-request) echo "mv: denied" >&2; exit 1 ;; esac
-      exec /bin/mv "$@"
-      """)
-
-      File.chmod!(Path.join(dir, "bin/mv"), 0o755)
+      File.mkdir!(request(mirror))
       push_only(dir)
 
-      refute File.exists?(request(mirror))
-      assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: mv: denied"
+      assert File.ls!(request(mirror)) == []
+      assert File.read!(marker(mirror)) =~ "#{sha}\trequest not written: "
       assert Path.wildcard(request(mirror) <> ".*") == []
     end
 
