@@ -15,7 +15,7 @@
     get_checksum: false
   register: lagrange_repo_git
 
-# An existing checkout is never reset or cleaned; it moves onto the row's branch and fast-forwards only when that is safe (design D6).
+# An existing checkout is never cleaned and is reset only when every local commit is already upstream by patch; it moves onto the row's branch and fast-forwards only when that is safe (design D6).
 - name: A missing checkout is cloned from the mirror, as the account
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
@@ -102,6 +102,8 @@
           if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$up")" ]; then echo current; else echo fast-forward; fi
         elif git merge-base --is-ancestor "$up" HEAD; then
           echo "warn: the checkout is ahead of the mirror's $branch"
+        elif ! git cherry "$up" HEAD | grep -q '^+'; then
+          echo absorbed
         else
           echo "warn: the checkout has diverged from the mirror's $branch"
         fi
@@ -126,7 +128,7 @@
     - lagrange_repo_ff is not skipped
     - "lagrange_repo_ff.stdout | trim is match('warn: ')"
 
-- name: A checkout behind the mirror's branch, or clean on another branch behind it, moves onto the branch and fast-forwards, as the account
+- name: A checkout behind the mirror's branch, clean on another branch behind it, or holding only commits the mirror has, moves onto the branch, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -144,6 +146,8 @@
           else
             git switch -c "$branch" --track "$up"
           fi
+        elif [ "$mode" = absorbed ]; then
+          git reset --keep "$up"
         else
           git merge --ff-only "$up"
         fi
@@ -156,7 +160,7 @@
   failed_when: false
   when:
     - lagrange_repo_ff is not skipped
-    - lagrange_repo_ff.stdout | trim in ['fast-forward', 'switch']
+    - lagrange_repo_ff.stdout | trim in ['fast-forward', 'switch', 'absorbed']
 
 - name: A fast-forward that failed is named and the checkout is kept
   ansible.builtin.debug:
