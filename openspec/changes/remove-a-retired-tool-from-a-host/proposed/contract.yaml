@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-300/S1
+    test: test/lagrange_host/retired_tools_test.exs
+    app: lagrange_host
+  - id: deployment/FR-300/S2
+    test: test/lagrange_host/retired_tools_test.exs
+    app: lagrange_host
+  - id: deployment/FR-300/S3
+    test: test/lagrange_host/retired_tools_test.exs
+    app: lagrange_host
+  - id: deployment/FR-300/S4
+    test: test/lagrange_host/retired_tools_test.exs
+    app: lagrange_host

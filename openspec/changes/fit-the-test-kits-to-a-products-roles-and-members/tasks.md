@@ -1,0 +1,16 @@
+## 1. Two roles in the template
+
+- [ ] 1.1 Take `roles:` in `LagrangeTestKit.start/1` and `Database.open/3` and through the kit's config reader, and name the template from both roles (D1); write `testing/FR-1182/S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs`; verify S3 and the existing `testing/FR-921` tests; oracle: a name hashed from the app role only reuses the first template and fails S3.
+- [ ] 1.2 Build with migrations as the owner and grants to the app role (D2) in `Template.build/3`, `mix lagrange.db.roles` and `mix lagrange.db.own`; write `testing/FR-1182/S1` and `S2`; verify both; oracle: a `db.own` that still hands ownership to the app role passes S1's write and fails S1's owner check and S2's refusal.
+- [ ] 1.3 Run cleanup as the owner when the roles differ (D3); verify the kit's cleanup test passes with two roles; oracle: cleanup as the app role fails on `must be owner of sequence`.
+- [ ] 1.4 Default the row-level security helper's `owner_role:` to `roles[:owner]` once `make-the-test-kits-catch-a-products-faults` 2.1 has landed; verify its `testing/FR-304/S5` passes with only `roles:` set; oracle: no default fails S5 with `42501`.
+
+## 2. The sign-in helper
+
+- [ ] 2.1 Add `Lagrange.TestKit.SignIn.sign_in/3` and `live_as/4` with the platform accounts' session (D4); write `testing/FR-1183/S1` and `S3` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/sign_in_test.exs`; verify both; oracle: a session without the tenant key mounts with no tenant and fails S1's `acme`.
+- [ ] 2.2 Take the product's `sign_in:` function and make it the default of `sign_in_as:` (D4); write `testing/FR-1183/S2`; verify it and `verification/FR-060/S6`; oracle: a helper that ignores the configured function fails S2's call count.
+- [ ] 2.3 Add both functions and the `roles:`, `grants:` and `sign_in:` options to the kits' surface lists, READMEs and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fit-the-test-kits-to-a-products-roles-and-members --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
