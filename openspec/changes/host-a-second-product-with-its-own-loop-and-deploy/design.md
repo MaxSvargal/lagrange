@@ -27,7 +27,7 @@ The host play goes first so the tenant's accounts, database and release exist be
 
 ### D3. The firewall moves into the declaration
 
-The loop play does not touch the firewall (`deployment/FR-247`); the host play's `firewall` role writes `/etc/nftables.conf` with a drop policy and 22, 80 and 443 open. The dev server's firewall is hand-made `ufw` with an RDP rule for the owner's address. The first converge with a tenant replaces it, so the RDP rule is lost unless it moves into the declaration or RDP goes through an SSH tunnel. The role has no row for an extra port today. That is the owner's choice (Q3); this change adds no firewall knob until it is made.
+The loop play does not touch the firewall (`deployment/FR-247`); the host play's `firewall` role writes `/etc/nftables.conf` with a drop policy and 22, 80 and 443 open. The dev server's firewall is hand-made `ufw` with an RDP rule for the owner's address. The first converge with a tenant replaces it, so the RDP rule is lost unless it moves into the declaration or RDP goes through an SSH tunnel. The role takes the rows in `lagrange_firewall_inbound` (`deployment/FR-298`): a port, `tcp` or `udp`, an optional source address or CIDR and a comment each, rendered after the SSH row, `ip6 saddr` for an IPv6 source. The dev server lists the owner's RDP row there before its first converge with a tenant. A malformed row fails the play in an assert before the ruleset is written, so a typo never leaves the machine with a ruleset it did not mean.
 
 ### D4. The loop group is never a tenant's account
 
@@ -41,7 +41,7 @@ A tenant's release runs in its system slice with the `platform` role's memory ce
 
 - **Q1. One loop owner, or a loop account per product?** The owner's brief of 2026-11-10 asks for an OS account `resher` that runs RESHER's loop. `deployment/FR-264` (owner, 2026-11-08 and 11-09) puts every product loop on a host under one owner, with the Claude accounts pooled. Options: (a) keep `FR-264`: RESHER's loop runs as `dev1` in `~/loops/resher`, the account `resher` is the serving account the `accounts` role creates; (b) reverse `FR-264` for a per-product loop owner: a new change across `LoopRows`, `loop_host`, `databases` and the probe. Recommendation: (a).
 - **Q2. A Claude account for RESHER?** Under `FR-264` a further sign-in is a `lagrange_loop_claude_accounts` row with a `dir`, and every loop on the host spreads turns over it, Lagrange's included. Options: (a) add `{name: resher, dir: ...}` to the pool once the owner signs it in; (b) no row until a product may pin its turns to an account. Recommendation: (b), since the pool has no per-product pinning and a signed-out row costs a refused turn before its hold.
-- **Q3. The RDP rule.** Options: (a) RDP only through an SSH tunnel; (b) a firewall row for extra ports from an address, in a separate change. Recommendation: (a).
+- **Q3. The RDP rule.** Answered by the orchestrator on 2026-11-10: (b), a firewall row for extra ports from an address, in this change (`deployment/FR-298`, task 1.4), since the role purges `ufw` and the owner's RDP rule must survive the first converge.
 
 ## Measurements
 

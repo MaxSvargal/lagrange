@@ -10,6 +10,7 @@ What is missing is one machine doing both. A loop host serves no tenant: `Lagran
 
 - **A loop host serves the tenants its host repository lists** (`deployment/FR-296`). A `kind: :loop_host` declaration that sets `lagrange_tenants` runs the host play and then the loop play on the same machine, instead of refusing. `lagrange_host` stays refused there. The loop play keeps each listed tenant's `<tenant>-bwrap` profile.
 - **The loop group is no tenant's account** (`deployment/FR-297`). A loop host whose `lagrange_loop_group` equals a listed tenant's serving, build or cutover account name is refused before any command, naming the group and the tenant, so a served release never joins the group that writes the mirrors.
+- **A host's declaration lists extra inbound rules** (`deployment/FR-298`). The `firewall` role renders each `lagrange_firewall_inbound` row (port, `tcp` or `udp`, optional source address or CIDR, comment) after the SSH row, and a malformed row fails the play, so the dev server keeps its owner-only RDP rule when the role replaces `ufw`.
 - **RESHER's rows are data.** The held loop is a `resher` row in the dev server's `lagrange_loop_repos` with `watch: false`; the deploy is `staging: [host: "dev-server"]` in RESHER's loop config once RESHER is a Lagrange product. No role names RESHER.
 
 ## Non-Goals
@@ -27,24 +28,24 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-296` and `deployment/FR-297`.
+- `deployment`: adds `deployment/FR-296`, `deployment/FR-297` and `deployment/FR-298`.
 
 ## Consumers
 
 - RESHER: `docs/agents/dev-server.md` describes the dev server by hand. Once 151 makes RESHER a Lagrange product, its `ops/host.exs` names the dev server and its `.gatehouse.exs` loop section sets `staging: [host: "dev-server"]`, so the loop deploys its stable base there.
 - The dev server's host repository: its `loop.yml` holds the held `resher` loop row today, then the loop group `loopers` and the `resher` tenant row, and the machine is listed under `platform` beside `loop`.
 
-Cost: one more play list in `LagrangeHost.Inventory.plays/2`, one group check beside the loop rows check, one kept-profile list in `apparmor_foreign.yml`, three package tests.
+Cost: one more play list in `LagrangeHost.Inventory.plays/2`, one group check beside the loop rows check, one kept-profile list in `apparmor_foreign.yml`, one inbound row list in the `firewall` role, four package tests.
 Escape hatch: a loop host without `lagrange_tenants` converges exactly as before, and a product can stay on a machine of its own.
 
 ## Impact
 
-- `packages/lagrange_host`: `LagrangeHost.Inventory.plays/2` and its loop rows check, `LagrangeHost.Playbook` (both plays in one `site.yml` for a loop host with tenants), and the `confinement` role's `apparmor_foreign.yml` (keeps the listed tenants' profiles).
-- Tests under `packages/lagrange_host/test`: `host_plays_test.exs`, `host_declaration_test.exs`, `apparmor_foreign_test.exs`.
+- `packages/lagrange_host`: `LagrangeHost.Inventory.plays/2` and its loop rows check, `LagrangeHost.Playbook` (both plays in one `site.yml` for a loop host with tenants), the `confinement` role's `apparmor_foreign.yml` (keeps the listed tenants' profiles), and the `firewall` role's `lagrange_firewall_inbound` rows.
+- Tests under `packages/lagrange_host/test`: `host_plays_test.exs`, `host_declaration_test.exs`, `apparmor_foreign_test.exs`, `firewall_inbound_test.exs`.
 - The dev server's host repository: the held `resher` loop row (now), then the loop group rename and the `resher` tenant row (after this change and RESHER 151).
 - RESHER: `ops/host.exs` naming the dev server, and `staging:` in its `.gatehouse.exs` loop section (RESHER 151 and 166).
 
 ## Assumptions
 
 - `host-owns-the-machine` lands its tenant rows, allocation and ledger first; a tenant on the loop host takes its ports and subordinate ids from that allocation.
-- The dev server's firewall is hand-made `ufw` today, with an RDP rule for the owner's address (RESHER `docs/agents/dev-server.md`). The host play's `firewall` role writes `/etc/nftables.conf`, so that rule moves into the declaration before the first converge with a tenant (design D3).
+- The dev server's firewall is hand-made `ufw` today, with an RDP rule for the owner's address (RESHER `docs/agents/dev-server.md`). The host play's `firewall` role writes `/etc/nftables.conf`, so that rule moves into the declaration's `lagrange_firewall_inbound` before the first converge with a tenant (`deployment/FR-298`, design D3).

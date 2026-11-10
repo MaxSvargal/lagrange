@@ -1,3 +1,6 @@
+- name: The declared inbound rows are well formed
+  ansible.builtin.import_tasks: inbound.yml
+
 - name: Install nftables
   ansible.builtin.apt:
     name: "{{ lagrange_firewall_packages }}"

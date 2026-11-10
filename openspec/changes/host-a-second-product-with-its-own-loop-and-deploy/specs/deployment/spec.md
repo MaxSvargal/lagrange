@@ -32,3 +32,17 @@ A loop host declaration whose `lagrange_loop_group` equals the serving, build or
 - **GIVEN** the same declaration with `lagrange_loop_group: loopers`
 - **WHEN** `mix host.converge --dry-run` runs
 - **THEN** it prints the `ansible-playbook` command and raises nothing
+
+### Requirement: `deployment/FR-298` - a host's declaration lists extra inbound rules
+
+The `firewall` role SHALL read `lagrange_firewall_inbound`, a list that defaults to empty, whose rows each carry `port`, `proto` (`tcp` or `udp`, `tcp` when absent), an optional `source` (an IPv4 or IPv6 address or CIDR, any source when absent) and a `comment`, and SHALL render each row into the input chain of `/etc/nftables.conf` right after the SSH row, as `ip saddr` for an IPv4 source and `ip6 saddr` for an IPv6 one, with the row's comment. An empty list SHALL render the input chain as before. A row without a port or with a proto other than `tcp` or `udp` SHALL fail the play before the ruleset is written, naming the row.
+
+#### Scenario: the listed rows follow the SSH row {#deployment/FR-298/S1}
+- **GIVEN** `lagrange_firewall_inbound` listing `{port: 3389, source: 130.17.24.252, comment: "RDP owner"}`, a `udp` row from `2001:db8::/32`, and a row with no source
+- **WHEN** the role's `nftables.conf.j2` renders
+- **THEN** the input chain holds, right after `tcp dport 22 accept`, `ip saddr 130.17.24.252 tcp dport 3389 accept comment "RDP owner"`, the `ip6 saddr 2001:db8::/32 udp dport` row and a `tcp dport` row with no `saddr`, and an empty list renders the chain unchanged
+
+#### Scenario: a malformed row fails the play {#deployment/FR-298/S2}
+- **GIVEN** a row with `proto: sctp`, or a row with no `port`
+- **WHEN** the role's row check runs
+- **THEN** the play fails with a message naming the row and the allowed `port` and `tcp or udp`
