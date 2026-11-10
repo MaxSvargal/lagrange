@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Live.PasskeysLive do
   The Passkeys dialog at `/account/passkeys` (`accounts/FR-029`): list, add over the socket, rename and
   confirmed remove of the signed-in person's passkeys. A ceremony that fails
   or is cancelled leaves the list as it was and says so in `#passkeys-status`.
+  Its back link is the studio address given as `return_to` (`web-shell/FR-439`).
   """
   @moduledoc tier: :public
   use LagrangeWeb, :live_view
@@ -15,15 +16,30 @@ defmodule LagrangeWeb.Live.PasskeysLive do
   alias LagrangeWeb.Shell.Live.Drafts
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     {:ok,
      socket
      |> assign(:page_title, gettext("Passkeys"))
+     |> assign(:return_to, studio_path(params["return_to"]))
      |> assign(:status, nil)
      |> assign(:can_add?, true)
      |> assign(:confirming, nil)
      |> load()}
   end
+
+  @doc """
+  `return_to` when it is an address under `/workspace/studio` on this site,
+  else `/workspace/studio`.
+  """
+  @spec studio_path(term()) :: String.t()
+  def studio_path(return_to) when is_binary(return_to) do
+    case URI.parse(return_to) do
+      %URI{scheme: nil, host: nil, path: "/workspace/studio"} -> return_to
+      _elsewhere -> ~p"/workspace/studio"
+    end
+  end
+
+  def studio_path(_none), do: ~p"/workspace/studio"
 
   defp load(socket) do
     assign(socket, :passkeys, Accounts.my_passkeys!(actor: socket.assigns.current_user))
@@ -141,7 +157,7 @@ defmodule LagrangeWeb.Live.PasskeysLive do
       >
         <header class="flex items-center justify-between gap-ax-100">
           <h1 id="passkeys-title" class="text-lg font-semibold">{gettext("Passkeys")}</h1>
-          <.link navigate={~p"/workspace/studio"} class="text-sm underline underline-offset-4">
+          <.link navigate={@return_to} class="text-sm underline underline-offset-4">
             {gettext("Back to the studio")}
           </.link>
         </header>

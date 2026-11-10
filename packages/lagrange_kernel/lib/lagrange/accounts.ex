@@ -241,5 +241,10 @@ defmodule Lagrange.Accounts do
 
   @doc "The Oban crontab of this context's sweeps."
   @spec crontab() :: [{String.t(), module()}]
-  def crontab, do: [{"*/15 * * * *", Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker}]
+  def crontab do
+    [
+      {"*/15 * * * *", Lagrange.Accounts.Workers.PasskeyChallengeExpiryWorker},
+      {"0 * * * *", Lagrange.Accounts.Workers.ExpiredRegistrationWorker}
+    ]
+  end
 end

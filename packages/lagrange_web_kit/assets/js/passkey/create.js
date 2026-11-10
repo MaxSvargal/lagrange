@@ -1,7 +1,8 @@
 // Plays the browser half of a passkey registration over the socket (design
 // D9): answers `<prefix>:create` with `<prefix>:created` or `<prefix>:failed`.
 // A browser that cannot create passkeys, or with `platform` one without a
-// user-verifying platform authenticator, says so with `<prefix>:unsupported`.
+// user-verifying platform authenticator, says so with `<prefix>:unsupported`;
+// `mounted` resolves to whether it can create one.
 import { credentialToJSON, parseCreationOptions } from "./json.js"
 
 export const canCreate = (env = globalThis) =>
@@ -30,7 +31,9 @@ export function createHook(env = globalThis, { prefix = "passkey", platform = fa
 
       if (!canCreate(env) || (platform && !(await hasPlatform(env)))) {
         this.pushEvent(`${prefix}:unsupported`, {})
+        return false
       }
+      return true
     },
   }
 }

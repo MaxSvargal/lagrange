@@ -734,6 +734,21 @@ defmodule LagrangeWeb.Shell.Wording do
 
   defp dropped_check(_), do: gettext("Dropped a check that was wrong")
 
+  defp variant_ended("complete", panes),
+    do:
+      Panes.label(panes, {:harness_subtype, "variant_ended", "complete"}) ||
+        gettext("A candidate finished")
+
+  defp variant_ended("stopped", panes),
+    do:
+      Panes.label(panes, {:harness_subtype, "variant_ended", "stopped"}) ||
+        gettext("A candidate was stopped")
+
+  defp variant_ended(_failed, panes),
+    do:
+      Panes.label(panes, {:harness_subtype, "variant_ended"}) ||
+        gettext("A candidate stopped before it finished")
+
   defp harness(payload, panes) do
     case get(payload, "subtype") do
       "thinking_tokens" ->
@@ -749,8 +764,7 @@ defmodule LagrangeWeb.Shell.Wording do
         gettext("Condensed the earlier conversation to keep going")
 
       "variant_ended" ->
-        Panes.label(panes, {:harness_subtype, "variant_ended"}) ||
-          gettext("A candidate stopped before it finished")
+        variant_ended(get(payload, "outcome"), panes)
 
       nil ->
         gettext("Agent session update")

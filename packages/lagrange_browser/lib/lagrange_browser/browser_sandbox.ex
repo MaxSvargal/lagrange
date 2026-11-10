@@ -29,7 +29,9 @@ defmodule LagrangeBrowser.BrowserSandbox do
   * `:memory_limit_mb`: the browser's own memory cap, 3,072 MB unless set.
   * `:admission`: a module whose `admit(mechanism, sandbox)` answers
     `{:ok, holder}` once the host has room for the sandbox's cap, and whose
-    `discharge(holder)` gives the room back. None admits every run.
+    `discharge(holder)` gives the room back. None admits every run. A run
+    opened with `:admission_wait_ms` calls `admit(mechanism, sandbox,
+    wait_ms: ms)` instead, waiting at most that long for room.
 
   The sandbox names no `service_port`, so it gets no network at all. Anything
   the document loads has to be on disk already: the recorder inlines its
@@ -177,7 +179,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
   Options: `:mechanism` (default `ExSandbox.Mechanism.Docker`, or
   `ExSandbox.Mechanism.Beam` on a host with a browser root), `:run` (the
   `System.cmd/3` stand-in the image check uses), `:owner_ref`, `:admission`
-  (over the setting of that name), and `:egress`.
+  (over the setting of that name), `:admission_wait_ms`, and `:egress`.
 
   ## `:egress`, the guarded way out
 
@@ -200,7 +202,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
     with :ok <- ensure_image(Keyword.get(opts, :run, &System.cmd/3)),
          :ok <- stage_runner(dir),
          {:ok, sandbox, holder} <-
-           provision(mechanism, dir, Keyword.fetch!(opts, :owner_ref), admission) do
+           provision(mechanism, dir, Keyword.fetch!(opts, :owner_ref), admission, opts) do
       session = %{
         mechanism: mechanism,
         sandbox: sandbox,
@@ -376,7 +378,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
     end
   end
 
-  defp provision(mechanism, dir, owner_ref, admission) do
+  defp provision(mechanism, dir, owner_ref, admission, opts) do
     limits = settings()[:limits] || %{}
 
     sandbox = %ExSandbox.Sandbox{
@@ -390,7 +392,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
       listed: false
     }
 
-    with {:ok, holder} <- admit(admission, mechanism, sandbox) do
+    with {:ok, holder} <- admit(admission, mechanism, sandbox, opts) do
       case start(mechanism, sandbox) do
         {:ok, started} ->
           {:ok, started, holder}
@@ -415,8 +417,14 @@ defmodule LagrangeBrowser.BrowserSandbox do
     end
   end
 
-  defp admit(nil, _mechanism, _sandbox), do: {:ok, nil}
-  defp admit(admission, mechanism, sandbox), do: admission.admit(mechanism, sandbox)
+  defp admit(nil, _mechanism, _sandbox, _opts), do: {:ok, nil}
+
+  defp admit(admission, mechanism, sandbox, opts) do
+    case Keyword.fetch(opts, :admission_wait_ms) do
+      {:ok, wait_ms} -> admission.admit(mechanism, sandbox, wait_ms: wait_ms)
+      :error -> admission.admit(mechanism, sandbox)
+    end
+  end
 
   defp discharge({_admission, nil}), do: :ok
   defp discharge({admission, holder}), do: admission.discharge(holder)

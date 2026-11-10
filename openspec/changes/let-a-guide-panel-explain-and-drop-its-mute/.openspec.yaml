@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-10
+status: in-progress
+level: platform
+blast_radius: low
+autonomy: attended
+stream: runtime

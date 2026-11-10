@@ -1,7 +1,8 @@
 defmodule LagrangeWeb.Plugs.TakePasskeyOffer do
   @moduledoc """
-  Takes the `"offer_passkey"` flag a password sign-in leaves in the session on the first page render after it, so the
-  offer is shown once. `LagrangeWeb.Live.PasskeyOffer.session/1` hands it to
+  Takes the `"offer_passkey"` flag a password sign-in (`true`) or a
+  confirmation (`"native"`) leaves in the session on the first page render
+  after it, so the offer is made once. `LagrangeWeb.Live.PasskeyOffer.session/1` hands it to
   that render's LiveView session.
   """
   @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
@@ -11,8 +12,11 @@ defmodule LagrangeWeb.Plugs.TakePasskeyOffer do
 
   def call(%{method: "GET"} = conn, _opts) do
     case get_session(conn, "offer_passkey") do
-      true -> conn |> delete_session("offer_passkey") |> put_private(:passkey_offer, true)
-      _none -> conn
+      mode when mode in [true, "native"] ->
+        conn |> delete_session("offer_passkey") |> put_private(:passkey_offer, mode)
+
+      _none ->
+        conn
     end
   end
 

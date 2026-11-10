@@ -8,6 +8,9 @@ defmodule LagrangeWeb.Plugs.Locale do
   account; the one place it reaches an account is the first confirmed sign-in,
   in `LagrangeWeb.AuthController`, through `header_locale/1`.
 
+  A visitor's `?locale=<code>` for a language in the set is kept in the
+  session under `"locale_choice"` and outranks the header (`web-shell/FR-438`).
+
   The session carries it because a LiveView's connected mount has no request
   headers; `LagrangeWeb.Live.LocaleHook` reads it back for a visitor.
 
@@ -23,6 +26,7 @@ defmodule LagrangeWeb.Plugs.Locale do
   alias Lagrange.Accounts.Locale
 
   @session_key "locale"
+  @choice_key "locale_choice"
 
   # Primary subtag -> value, e.g. "ru" -> :ru, built from the enum.
   @by_tag Map.new(Locale.values(), &{Atom.to_string(&1), &1})
@@ -32,6 +36,7 @@ defmodule LagrangeWeb.Plugs.Locale do
 
   @impl Plug
   def call(conn, _opts) do
+    conn = choose(conn)
     locale = resolve(conn)
     Gettext.put_locale(Atom.to_string(locale))
     Locale.put_current(locale)
@@ -53,6 +58,12 @@ defmodule LagrangeWeb.Plugs.Locale do
   @spec header_locale(Plug.Conn.t()) :: Locale.t()
   def header_locale(conn) do
     conn |> get_req_header("accept-language") |> Enum.join(",") |> parse()
+  end
+
+  @doc "A visitor's language: the one they chose this session, else the header's."
+  @spec visitor_locale(Plug.Conn.t()) :: Locale.t()
+  def visitor_locale(conn) do
+    Map.get(@by_tag, get_session(conn, @choice_key) || "") || header_locale(conn)
   end
 
   @doc """
@@ -82,7 +93,16 @@ defmodule LagrangeWeb.Plugs.Locale do
   defp resolve(conn) do
     case conn.assigns[:current_user] do
       %{locale: locale} when is_atom(locale) and not is_nil(locale) -> locale
-      _ -> header_locale(conn)
+      _ -> visitor_locale(conn)
+    end
+  end
+
+  defp choose(conn) do
+    conn = fetch_query_params(conn)
+
+    case conn.query_params do
+      %{"locale" => code} when is_map_key(@by_tag, code) -> put_session(conn, @choice_key, code)
+      _ -> conn
     end
   end
 

@@ -19,9 +19,11 @@ defmodule LagrangeWeb.Shell.Guide do
 
   attr :title, :string, required: true
   attr :placement, :string, default: nil, doc: "Where over the canvas the panel sits."
+  attr :mutable, :boolean, default: true, doc: "Whether the panel offers \"Don't show again\"."
   slot :illustration
   slot :inner_block, required: true
   slot :actions
+  slot :mute_note, doc: "What \"Don't show again\" hides and where it comes back."
 
   @doc "The panel of `guide`'s kind, over the canvas."
   def panel(assigns) do
@@ -36,12 +38,14 @@ defmodule LagrangeWeb.Shell.Guide do
       data-step={step(Map.get(@guide, :step))}
       region="studio-canvas"
       muted={@guide.ticked?}
+      mutable={@mutable}
       on-close="guide_close"
       on-mute="guide_tick"
     >
       <:illustration :if={@illustration != []}>{render_slot(@illustration)}</:illustration>
       {render_slot(@inner_block)}
       <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
+      <:mute_note :if={@mute_note != []}>{render_slot(@mute_note)}</:mute_note>
     </GuidePanel.guide_panel>
     """
   end

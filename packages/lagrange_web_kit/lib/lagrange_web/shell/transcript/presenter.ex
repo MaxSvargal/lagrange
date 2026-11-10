@@ -902,15 +902,9 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
 
   defp undrawn?(_event), do: false
 
-  @noticed_subtypes ~w(api_retry compact_boundary thinking_tokens)
+  @noticed_subtypes ~w(api_retry compact_boundary thinking_tokens variant_ended)
 
-  defp drawn_notice?(payload) do
-    case field(payload, "subtype") do
-      subtype when subtype in @noticed_subtypes -> true
-      "variant_ended" -> field(payload, "outcome") == "failed"
-      _unworded -> false
-    end
-  end
+  defp drawn_notice?(payload), do: field(payload, "subtype") in @noticed_subtypes
 
   defp segment(events) do
     {segmented, _state} =
@@ -1163,7 +1157,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
       Panes.label(panes, {:revision, state, replaced? == true}) ||
         generic_revision(state, replaced? == true)
 
-    if state == :failed, do: said <> failure_detail(revision), else: said
+    if state == :failed, do: said <> failure_detail(revision, panes), else: said
   end
 
   defp revision_state(%{state: state}) when state in [:complete, :withdrawn, :failed], do: state
@@ -1177,14 +1171,20 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   defp generic_revision(:failed, _replaced), do: gettext("The revision failed. Nothing changed.")
   defp generic_revision(:streaming, _replaced), do: gettext("Revising.")
 
-  defp failure_detail(%{reason: %{} = reason}) do
-    case Map.get(reason, "detail") do
-      detail when is_binary(detail) and detail != "" -> " " <> Wording.unbranded(detail)
-      _no_detail -> ""
+  defp failure_detail(%{reason: %{} = reason}, panes) do
+    case {Panes.label(panes, {:revision_failure, reason["subtype"]}), reason["detail"]} do
+      {worded, _detail} when is_binary(worded) ->
+        " " <> worded
+
+      {_unworded, detail} when is_binary(detail) and detail != "" ->
+        " " <> Wording.unbranded(detail)
+
+      _no_detail ->
+        ""
     end
   end
 
-  defp failure_detail(_no_reason), do: ""
+  defp failure_detail(_no_reason, _panes), do: ""
 
   defp revision_tone(%{state: :failed}), do: :refusal
   defp revision_tone(_streaming_or_complete), do: :outcome
@@ -1395,7 +1395,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   defp role_label(%{role: role}), do: LagrangeWeb.Shell.Vocabulary.label(Role, role)
 
   defp designer(%{kind: kind, payload: payload}) when is_map(payload) do
-    with "model" <- authored_by(kind),
+    with true <- kind == :harness_event or authored_by(kind) == "model",
          name when is_binary(name) and name != "" <- field(payload, "designer") do
       name
     else

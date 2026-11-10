@@ -45,6 +45,7 @@ defmodule LagrangeWeb.AuthOverrides do
   """
   @moduledoc tier: :public
   use AshAuthentication.Phoenix.Overrides
+  use Gettext, backend: LagrangeWeb.Gettext
 
   alias AshAuthentication.Phoenix.{
     Components,
@@ -141,8 +142,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :label_class, @heading_class
     set :form_class, nil
     set :spacer_class, "py-1"
-    set :button_text, "Change password"
-    set :disable_button_text, "Changing password ..."
+    set :button_text, gettext_noop("Change password")
+    set :disable_button_text, gettext_noop("Changing password ...")
   end
 
   override Components.Password do
@@ -173,8 +174,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :label_class, @heading_class
     set :form_class, nil
     set :slot_class, "my-4"
-    set :button_text, "Sign in"
-    set :disable_button_text, "Signing in ..."
+    set :button_text, gettext_noop("Sign in")
+    set :disable_button_text, gettext_noop("Signing in ...")
   end
 
   override Components.Password.RegisterForm do
@@ -182,8 +183,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :label_class, @heading_class
     set :form_class, nil
     set :slot_class, "my-4"
-    set :button_text, "Register"
-    set :disable_button_text, "Registering ..."
+    set :button_text, gettext_noop("Register")
+    set :disable_button_text, gettext_noop("Registering ...")
   end
 
   override Components.Password.ResetForm do
@@ -191,8 +192,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :label_class, @heading_class
     set :form_class, nil
     set :slot_class, "my-4"
-    set :button_text, "Send reset instructions"
-    set :disable_button_text, "Sending ..."
+    set :button_text, gettext_noop("Send reset instructions")
+    set :disable_button_text, gettext_noop("Sending ...")
 
     # ⚠️ `nil`: `LagrangeWeb.Auth.ResetForm` renders the real outcome ("sent" vs
     # "no such address", told apart on purpose) inline; a flash would duplicate

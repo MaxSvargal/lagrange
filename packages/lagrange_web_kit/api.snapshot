@@ -38,10 +38,12 @@ fun LagrangeWeb.AssetController.poster/2
 fun LagrangeWeb.AssetController.render_inline/0
 fun LagrangeWeb.AssetController.send_asset/2
 fun LagrangeWeb.AssetController.show/2
+fun LagrangeWeb.Auth.IdentityForm.resend_confirmation/2
 fun LagrangeWeb.Auth.Throttle.admitted/2
 fun LagrangeWeb.Auth.Throttle.message/1
 fun LagrangeWeb.Auth.Throttle.proven/2
 fun LagrangeWeb.Auth.Throttle.register/1
+fun LagrangeWeb.Auth.Throttle.resend/2
 fun LagrangeWeb.Auth.Throttle.reset/2
 fun LagrangeWeb.Auth.Throttle.sign_in/2
 fun LagrangeWeb.Auth.Throttle.source/1
@@ -50,6 +52,7 @@ fun LagrangeWeb.AuthController.failure/3
 fun LagrangeWeb.AuthController.front_door/2
 fun LagrangeWeb.AuthController.pending_key/0
 fun LagrangeWeb.AuthController.pending_link_key/0
+fun LagrangeWeb.AuthController.pending_unconfirmed_key/0
 fun LagrangeWeb.AuthController.request_reset/2
 fun LagrangeWeb.AuthController.sign_out/2
 fun LagrangeWeb.AuthController.success/4
@@ -91,6 +94,7 @@ fun LagrangeWeb.InternalEndpoint.Guard.loopback?/1
 fun LagrangeWeb.InternalEndpoint.Guard.verify!/1
 fun LagrangeWeb.InvitationController.accept/2
 fun LagrangeWeb.InvitationController.show/2
+fun LagrangeWeb.Live.PasskeysLive.studio_path/1
 fun LagrangeWeb.OrganizationController.bind/2
 fun LagrangeWeb.OrganizationController.create/2
 fun LagrangeWeb.OrganizationController.index/2

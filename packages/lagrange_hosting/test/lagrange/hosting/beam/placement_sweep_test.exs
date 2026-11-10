@@ -257,6 +257,30 @@ defmodule Lagrange.Hosting.Beam.PlacementSweepTest do
     assert log =~ "the oldest placed 20"
   end
 
+  @tag criterion: "sandbox/FR-310/S1"
+  test "a caller's own wait bounds the admission, over the configured one" do
+    with_config(:lagrange_hosting, [
+      {Placements, mechanisms: [PlacedMechanism], admission_wait_ms: :timer.minutes(15)}
+    ])
+
+    gateway = gateway(2048)
+    place(gateway, record(:running).id, 1536)
+
+    capture_log(fn ->
+      {waited_us, refused} =
+        :timer.tc(fn -> Placements.admit(PlacedMechanism, browser(1536), wait_ms: 0) end)
+
+      assert {:error, :no_capacity} = refused
+      assert waited_us < 5_000_000
+
+      {waited_us, refused} =
+        :timer.tc(fn -> Placements.admit(PlacedMechanism, browser(1536), wait_ms: 600) end)
+
+      assert {:error, :no_capacity} = refused
+      assert waited_us in 600_000..5_000_000
+    end)
+  end
+
   @tag scenario: "sandbox/FR-309/S1"
   test "reconciliation sets a drifted gateway's reservation to its placements' sum" do
     gateway = gateway(5200)

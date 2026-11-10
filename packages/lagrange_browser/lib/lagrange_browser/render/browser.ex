@@ -48,7 +48,8 @@ defmodule LagrangeBrowser.Render.Browser do
   Options: `:widths`, `:scroll`, `:reduced_motion`, `:survey` (the survey's
   desktop and phone widths), `:fetch` and `:destination` (passed to
   `Resources.prefetch/3`), `:mechanism` and `:run` (passed to
-  `BrowserSandbox.open/2`), `:budget_ms`.
+  `BrowserSandbox.open/2`), `:admission_wait_ms` (passed to it too, never past
+  what is left of the budget), `:budget_ms`.
   """
   def capture(html, opts), do: in_sandbox(html, opts, &shots_of/3)
 
@@ -105,7 +106,11 @@ defmodule LagrangeBrowser.Render.Browser do
 
     {:ok, prefetched} = Resources.prefetch(html, dir, prefetch_opts)
 
-    open_opts = opts |> Keyword.take([:mechanism, :run]) |> Keyword.put(:owner_ref, @owner_ref)
+    open_opts =
+      opts
+      |> Keyword.take([:mechanism, :run, :admission_wait_ms])
+      |> Keyword.replace_lazy(:admission_wait_ms, &min(&1, remaining(deadline)))
+      |> Keyword.put(:owner_ref, @owner_ref)
 
     with {:ok, session} <- BrowserSandbox.open(dir, open_opts) do
       try do

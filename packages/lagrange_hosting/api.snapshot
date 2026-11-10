@@ -58,6 +58,7 @@ fun Lagrange.Hosting.ApplicationSetting.effective/1
 fun Lagrange.Hosting.ApplicationSetting.history/1
 fun Lagrange.Hosting.Beam.GatewaySample.prune_cutoff/0
 fun Lagrange.Hosting.Beam.Placements.admit/2
+fun Lagrange.Hosting.Beam.Placements.admit/3
 fun Lagrange.Hosting.Beam.Placements.await/1
 fun Lagrange.Hosting.Beam.Placements.discharge/1
 fun Lagrange.Hosting.Beam.Placements.grow/2

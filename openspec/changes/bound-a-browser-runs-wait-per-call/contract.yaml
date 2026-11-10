@@ -1,0 +1,15 @@
+status: draft
+level: product
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-310/S1
+    test: test/lagrange/hosting/beam/placement_sweep_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-310/S2
+    test: test/browser_sandbox_test.exs
+    app: lagrange_browser

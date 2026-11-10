@@ -188,7 +188,8 @@ defmodule LagrangeWeb.Shell.Composer do
     The addressee tag as the product's `Live.Studio.Chip`
     draws it: `%{addressee:, label:, value:, mentions:}`, `addressee`
     encoded, `mentions` what `@` offers. Nil draws no tag -- the landing position, where
-    there is no conversation and every sentence is a new brief.
+    there is no conversation and every sentence is a new brief. A nil `label`
+    draws no tag either, and the form still posts the addressee.
     """
 
   attr :project_badge, :string,
@@ -396,7 +397,7 @@ defmodule LagrangeWeb.Shell.Composer do
             <SlashCommandMenu.menu commands={@slash_commands} />
             <MentionMenu.menu :if={@addressee} handles={@addressee[:mentions] || []} />
             <.addressee_tag
-              :if={@addressee || @project_badge}
+              :if={@addressee[:label] || @project_badge}
               addressee={@addressee}
               project_badge={@project_badge}
             />
@@ -698,6 +699,7 @@ defmodule LagrangeWeb.Shell.Composer do
               ></span>
               <a
                 data-part="viewer-file-link"
+                data-download-label={gettext("Download the file")}
                 target="_blank"
                 rel="noopener"
                 class={"ax-transition underline underline-offset-2 hover:text-foreground ax-focus #{Type.at(:body)}"}
@@ -791,7 +793,7 @@ defmodule LagrangeWeb.Shell.Composer do
         <span class="truncate">{@project_badge}</span>
       </span>
       <span
-        :if={@addressee}
+        :if={@addressee[:label]}
         id="studio-addressee-chip"
         data-part="addressee-tag"
         data-addressee={@addressee.addressee}
@@ -801,7 +803,7 @@ defmodule LagrangeWeb.Shell.Composer do
           Type.at(:annotation)
         ]}
       >
-        {gettext("to %{addressee}", addressee: @addressee.label)}
+        {gettext("To: %{addressee}", addressee: @addressee.label)}
       </span>
     </div>
     """

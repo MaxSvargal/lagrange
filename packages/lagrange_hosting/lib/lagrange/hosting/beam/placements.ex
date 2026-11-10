@@ -16,7 +16,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   one. A released placement or an admitted gateway wakes the waits.
 
   A browser run has no sandbox record and binds a directory on this host, so
-  `admit/2` places it on the local gateway only, waiting there for room
+  `admit/3` places it on the local gateway only, waiting there for room
   (`sandbox/FR-283`). Its holder renews the placement's lease; `release_dead/0`
   releases a placement whose record is settled or whose lease expired
   (`sandbox/FR-307`).
@@ -76,15 +76,22 @@ defmodule Lagrange.Hosting.Beam.Placements do
   Places `sandbox` on the local gateway, reserving its reservation (its cap
   when it has no environment) or the gateway's whole total when that is
   larger, and waits while the gateway has no room,
-  up to `:admission_wait_ms`. Answers the holder of the reservation, which
-  `discharge/1` or the caller's exit releases, or `nil` when nothing is placed.
+  up to `opts[:wait_ms]` or else `:admission_wait_ms`. Answers the holder of
+  the reservation, which `discharge/1` or the caller's exit releases, or `nil`
+  when nothing is placed.
   """
-  @spec admit(module(), ExSandbox.Sandbox.t()) :: {:ok, pid() | nil} | {:error, term()}
-  def admit(mechanism, %ExSandbox.Sandbox{} = sandbox) do
+  @spec admit(module(), ExSandbox.Sandbox.t(), keyword()) ::
+          {:ok, pid() | nil} | {:error, term()}
+  def admit(mechanism, %ExSandbox.Sandbox{} = sandbox, opts \\ []) do
     case placed?(mechanism) && local_gateway() do
       %Gateway{memory_total_mb: total} = gateway ->
         memory_mb = min(reservation_mb(sandbox), total)
-        wait_ms = Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
+
+        wait_ms =
+          Keyword.get_lazy(opts, :wait_ms, fn ->
+            Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
+          end)
+
         deadline = System.monotonic_time(:millisecond) + wait_ms
 
         case reserve_after_sweep(sandbox.id, memory_mb, deadline) do
@@ -104,7 +111,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  @doc "Releases the reservation `admit/2` answered."
+  @doc "Releases the reservation `admit/3` answered."
   @spec discharge(pid() | nil) :: :ok
   def discharge(nil), do: :ok
 

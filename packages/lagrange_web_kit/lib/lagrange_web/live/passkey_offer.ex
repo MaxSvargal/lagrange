@@ -3,7 +3,8 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
   The post-sign-in passkey offer: an `on_mount`
   hook that owns the notice's state and events, and the notice itself.
   Declining stops it for 90 days; a cancelled ceremony hides it for this
-  page only.
+  page only. After a confirmation the offer is native (`web-shell/FR-437`):
+  no notice, only the browser's own prompt, and every outcome ends it quietly.
   """
   use LagrangeWeb, :html
 
@@ -17,12 +18,18 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
   @dismiss_after_ms 4_000
 
   @doc "Carries the flag `LagrangeWeb.Plugs.TakePasskeyOffer` took into the LiveView session."
-  def session(conn), do: %{"offer_passkey" => conn.private[:passkey_offer] == true}
+  def session(conn) do
+    %{
+      "offer_passkey" =>
+        conn.private[:passkey_offer] in [true, "native"] && conn.private[:passkey_offer]
+    }
+  end
 
   def on_mount(:default, _params, session, socket) do
     offer =
-      if session["offer_passkey"] == true and eligible?(socket.assigns[:current_user]),
-        do: %{status: nil, added?: false}
+      if session["offer_passkey"] in [true, "native"] and
+           eligible?(socket.assigns[:current_user]),
+         do: %{status: nil, added?: false, native?: session["offer_passkey"] == "native"}
 
     socket =
       socket
@@ -75,6 +82,9 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
        )
        when is_map(credential) do
     case Accounts.register_passkey(challenge_id, credential, actor: socket.assigns.current_user) do
+      {:ok, _passkey} when socket.assigns.passkey_offer.native? ->
+        {:halt, assign(socket, :passkey_offer, nil)}
+
       {:ok, _passkey} ->
         Process.send_after(self(), :dismiss_passkey_offer, @dismiss_after_ms)
 
@@ -82,6 +92,9 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
          socket
          |> status(gettext("Passkey added. Next time, pick it from the email field."))
          |> update(:passkey_offer, &(&1 && %{&1 | added?: true}))}
+
+      {:error, _error} when socket.assigns.passkey_offer.native? ->
+        {:halt, assign(socket, :passkey_offer, nil)}
 
       {:error, _error} ->
         {:halt,
@@ -107,6 +120,9 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
 
   defp handle_info(_message, socket), do: {:cont, socket}
 
+  defp status(%{assigns: %{passkey_offer: %{native?: true}}} = socket, _text),
+    do: assign(socket, :passkey_offer, nil)
+
   defp status(%{assigns: %{passkey_offer: %{} = offer}} = socket, text),
     do: assign(socket, :passkey_offer, %{offer | status: text})
 
@@ -121,14 +137,16 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
       :if={@offer}
       id="passkey-offer"
       phx-hook=".PasskeyOffer"
-      aria-labelledby="passkey-offer-title"
+      data-mode={@offer.native? && "native"}
+      hidden={@offer.native?}
+      aria-labelledby={not @offer.native? && "passkey-offer-title"}
       class="mx-ax-300 mt-ax-100 flex shrink-0 flex-wrap items-center gap-ax-100 rounded-md border border-border bg-card px-ax-150 py-ax-100 text-sm"
     >
-      <p class="min-w-0 flex-1">
+      <p :if={not @offer.native?} class="min-w-0 flex-1">
         <span id="passkey-offer-title" class="font-medium">{gettext("Add a passkey?")}</span>
         {@offer.status || gettext("Sign in from the email field, without a password.")}
       </p>
-      <div :if={not @offer.added?} class="flex gap-ax-75">
+      <div :if={not @offer.native? and not @offer.added?} class="flex gap-ax-75">
         <.button id="passkey-offer-add" type="button" size="sm" phx-click="passkey_offer_add">
           {gettext("Add a passkey")}
         </.button>

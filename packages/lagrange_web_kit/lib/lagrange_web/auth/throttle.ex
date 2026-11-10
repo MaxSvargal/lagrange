@@ -57,6 +57,11 @@ defmodule LagrangeWeb.Auth.Throttle do
     register: [
       {:client, 15 * @minute, 10},
       {:client, @hour, 20}
+    ],
+    resend: [
+      {:address, @minute, 1},
+      {:address, @hour, 5},
+      {:client, @hour, 20}
     ]
   }
 
@@ -79,6 +84,10 @@ defmodule LagrangeWeb.Auth.Throttle do
   @doc "Counts a registration from `source`, and whether it may go ahead."
   @spec register(Source.t() | nil) :: verdict()
   def register(source), do: attempt(:register, nil, source)
+
+  @doc "Counts a request for a new confirmation link to `address` from `source` (`accounts/FR-083`)."
+  @spec resend(String.t() | nil, Source.t() | nil) :: verdict()
+  def resend(address, source), do: attempt(:resend, address, source)
 
   @doc "Clears the sign-in counts of `address` once its password was proven."
   @spec proven(String.t() | nil, Source.t() | nil) :: :ok

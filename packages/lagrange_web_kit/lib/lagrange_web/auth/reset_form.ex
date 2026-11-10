@@ -78,9 +78,9 @@ defmodule LagrangeWeb.Auth.ResetForm do
         <Button.button
           type="submit"
           class={override(@overrides, :submit_class) || "w-full"}
-          phx-disable-with={override(@overrides, :disable_button_text)}
+          phx-disable-with={translate(override(@overrides, :disable_button_text))}
         >
-          {override(@overrides, :button_text)}
+          {translate(override(@overrides, :button_text))}
         </Button.button>
       </.form>
 
@@ -142,6 +142,9 @@ defmodule LagrangeWeb.Auth.ResetForm do
   # The field wrapper and the submit are read under `Password.Input`'s key, the
   # same key the sign-in and register forms read theirs under, so one override
   # module styles all three forms' fields and buttons alike.
+  defp translate(text) when is_binary(text), do: Gettext.gettext(LagrangeWeb.Gettext, text)
+  defp translate(text), do: text
+
   defp override(overrides, key) when key in [:field_class, :submit_class],
     do: override(overrides, AshAuthentication.Phoenix.Components.Password.Input, key)
 

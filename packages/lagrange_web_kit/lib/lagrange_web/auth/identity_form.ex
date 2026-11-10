@@ -10,7 +10,11 @@ defmodule LagrangeWeb.Auth.IdentityForm do
   here and the parent is told, so the panel becomes the wait in place.
 
   The parent receives `{:identity_registered, address}` and
-  `{:identity_unconfirmed, address}`.
+  `{:identity_unconfirmed, address}`. An unconfirmed sign-in mails nothing;
+  the parent offers `resend_confirmation/2` (`accounts/FR-083`).
+
+  A `:password_adornment` slot, given the input's id, renders inside each
+  password field's box; the product draws its own control there.
 
   With a studio relying party configured, the sign-in form also offers
   passkeys through the browser's autofill (`accounts/FR-028`).
@@ -38,6 +42,7 @@ defmodule LagrangeWeb.Auth.IdentityForm do
       socket
       |> assign(assigns)
       |> assign_new(:inner_block, fn -> [] end)
+      |> assign_new(:password_adornment, fn -> [] end)
       |> assign_new(:overrides, fn -> [AshAuthentication.Phoenix.Overrides.Default] end)
       |> assign_new(:refusal, fn -> assigns[:refusal] end)
       |> assign_new(:params, fn -> %{"email" => assigns[:email] || ""} end)
@@ -78,24 +83,28 @@ defmodule LagrangeWeb.Auth.IdentityForm do
           <label for={form[field].id} class={override(@overrides, :label_class)}>
             {field_label(field)}
           </label>
-          <input
-            id={form[field].id}
-            name={form[field].name}
-            type={input_type(field)}
-            value={form[field].value}
-            autocomplete={autocomplete(@action, field, @passkey?)}
-            required
-            minlength={@action == :register && field == :password && min_length()}
-            phx-debounce="blur"
-            aria-invalid={to_string(error(@errors, @shown, field) != nil)}
-            aria-describedby={error(@errors, @shown, field) && "#{form[field].id}-error"}
-            class={
-              override(
-                @overrides,
-                if(error(@errors, @shown, field), do: :input_class_with_error, else: :input_class)
-              )
-            }
-          />
+          <div class="relative">
+            <input
+              id={form[field].id}
+              name={form[field].name}
+              type={input_type(field)}
+              value={form[field].value}
+              autocomplete={autocomplete(@action, field, @passkey?)}
+              required
+              minlength={@action == :register && field == :password && min_length()}
+              phx-debounce="blur"
+              aria-invalid={to_string(error(@errors, @shown, field) != nil)}
+              aria-describedby={error(@errors, @shown, field) && "#{form[field].id}-error"}
+              class={[
+                override(
+                  @overrides,
+                  if(error(@errors, @shown, field), do: :input_class_with_error, else: :input_class)
+                ),
+                field != :email && @password_adornment != [] && "pr-10"
+              ]}
+            />
+            {if field != :email, do: render_slot(@password_adornment, form[field].id)}
+          </div>
           <p
             :if={message = error(@errors, @shown, field)}
             id={"#{form[field].id}-error"}
@@ -119,9 +128,11 @@ defmodule LagrangeWeb.Auth.IdentityForm do
         <button
           type="submit"
           class={override(@overrides, :submit_class)}
-          phx-disable-with={override(@overrides, form_component(@action), :disable_button_text)}
+          phx-disable-with={
+            translate(override(@overrides, form_component(@action), :disable_button_text))
+          }
         >
-          {override(@overrides, form_component(@action), :button_text)}
+          {translate(override(@overrides, form_component(@action), :button_text))}
         </button>
       </.form>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".PasskeyAutofill">
@@ -183,13 +194,27 @@ defmodule LagrangeWeb.Auth.IdentityForm do
 
       {:error, error} ->
         if Refusal.unconfirmed?(error) do
-          address = String.trim(params["email"] || "")
-          resend(address)
-          send(self(), {:identity_unconfirmed, address})
+          send(self(), {:identity_unconfirmed, String.trim(params["email"] || "")})
           socket
         else
           refuse(socket, error)
         end
+    end
+  end
+
+  @doc """
+  Mails a new confirmation link to the unconfirmed account at `address`, if
+  there is one, within `LagrangeWeb.Auth.Throttle.resend/2`. Answers `:ok`
+  whether or not one was sent (`accounts/FR-083`).
+  """
+  @spec resend_confirmation(String.t() | nil, Throttle.Source.t() | nil) ::
+          Throttle.verdict()
+  def resend_confirmation(address, source) do
+    address = String.trim(address || "")
+
+    with :ok <- Throttle.resend(address, source) do
+      resend(address)
+      :ok
     end
   end
 
@@ -312,6 +337,9 @@ defmodule LagrangeWeb.Auth.IdentityForm do
 
   defp form_component(:sign_in), do: Password.SignInForm
   defp form_component(:register), do: Password.RegisterForm
+
+  defp translate(text) when is_binary(text), do: Gettext.gettext(LagrangeWeb.Gettext, text)
+  defp translate(text), do: text
 
   defp override(overrides, key), do: override(overrides, Password.Input, key)
 

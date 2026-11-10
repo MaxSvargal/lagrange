@@ -1181,6 +1181,14 @@ Then:
   - change `AshAuthentication.GenerateTokenChange`
   - validate `AshAuthentication.Strategy.Password.PasswordConfirmationValidation`
   - change `Lagrange.Resource.Changes.ReportTenant`
+- **`discard_unconfirmed`** (`destroy`)
+  - Removes an account whose address was never confirmed (`accounts/FR-084`).
+  - validate attribute_equals(attribute: `:confirmed_at`, value: `nil`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+- **`abandoned_registrations`** (`read`)
+  - Accounts never confirmed, registered before `registered_before`, with no membership and no unexpired stored token (`accounts/FR-084`). 
+  - arg `registered_before`: `UUID`, nullable no
+  - filter `is_nil(confirmed_at) and is_nil(operator_id) and (id < {:_arg, :registered_before}) and not exists(memberships, true) and not exists(Lagrange.Accounts.Token, ((subject == ("user?id=" <> type(parent(id),  :string))) and (expires_at > now())))`
 - **`for_operator`** (`read`)
   - The studio account of one operator (`operators/FR-010`), if it has one.
   - arg `operator_id`: `UUID`, nullable no

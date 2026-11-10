@@ -1,0 +1,15 @@
+status: draft
+level: product
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-441/S1
+    test: test/lagrange_web/shell/live/transcript_pane_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-441/S2
+    test: test/lagrange_web/shell/live/transcript_pane_test.exs
+    app: lagrange_web_kit

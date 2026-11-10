@@ -84,8 +84,18 @@ msgstr ". Выберите готовый результат, чтобы про�
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
+msgid "A candidate finished"
+msgstr "Вариант готов"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
 msgid "A candidate stopped before it finished"
 msgstr "Вариант остановился, не закончив работу"
+
+#: lib/lagrange_web/shell/wording.ex
+#, elixir-autogen, elixir-format
+msgid "A candidate was stopped"
+msgstr "Вариант остановлен"
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -204,6 +214,11 @@ msgstr "Аккаунт с этой почтой уже есть. Войдите 
 msgid "An account with this email already exists. We have sent a link to that address: confirm it to finish linking this provider to your account."
 msgstr "Аккаунт с этой почтой уже есть. Мы отправили на неё ссылку: подтвердите её, чтобы привязать этот способ входа к аккаунту."
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "An organization needs a name."
+msgstr "У организации должно быть название."
+
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Application secrets"
@@ -274,6 +289,11 @@ msgstr "Ждёт решения"
 msgid "Back to the studio"
 msgstr "Вернуться в студию"
 
+#: lib/lagrange_web/controllers/organization_html/refused.html.heex
+#, elixir-autogen
+msgid "Back to your organizations"
+msgstr "К вашим организациям"
+
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Billing and plan"
@@ -293,6 +313,16 @@ msgstr "Перемещение и масштабирование холста"
 #, elixir-autogen, elixir-format
 msgid "Carried on at the step that replaced a retired one"
 msgstr "Продолжено с шага, заменившего выведенный из употребления"
+
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Change password"
+msgstr "Сменить пароль"
+
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Changing password ..."
+msgstr "Смена пароля…"
 
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
@@ -373,6 +403,11 @@ msgstr "Проверил результат"
 #, elixir-autogen, elixir-format
 msgid "Checked: %{check}"
 msgstr "Проверено: %{check}"
+
+#: lib/lagrange_web/controllers/organization_html/index.html.heex
+#, elixir-autogen
+msgid "Choose an organization"
+msgstr "Выберите организацию"
 
 #: lib/lagrange_web/shell/budget_gate.ex
 #: lib/lagrange_web/shell/core_components.ex
@@ -463,6 +498,26 @@ msgstr "Создать файл"
 msgid "Create a folder"
 msgstr "Создать папку"
 
+#: lib/lagrange_web/front_door_auth_overrides.ex
+#, elixir-autogen
+msgid "Create account"
+msgstr "Создать аккаунт"
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "Create an organization"
+msgstr "Создать организацию"
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "Create organization"
+msgstr "Создать организацию"
+
+#: lib/lagrange_web/front_door_auth_overrides.ex
+#, elixir-autogen
+msgid "Creating account ..."
+msgstr "Создание аккаунта…"
+
 #: lib/lagrange_web/shell/budget_gate.ex
 #, elixir-autogen, elixir-format
 msgid "Credits reset on"
@@ -542,6 +597,11 @@ msgstr "Больше не показывать"
 #, elixir-autogen, elixir-format
 msgid "Done."
 msgstr "Готово."
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "Download the file"
+msgstr "Скачать файл"
 
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
@@ -712,15 +772,30 @@ msgstr "Вместе с ним удаляются его чаты, дизайн�
 msgid "January"
 msgstr "января"
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "Join %{name}"
+msgstr "Вступить в %{name}"
+
 #: lib/lagrange_web/controllers/invitation_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Join %{organization}"
 msgstr "Вступить в %{organization}"
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "Join by your email address"
+msgstr "Вступить по адресу почты"
+
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Joining by email domain"
 msgstr "Вступление по домену почты"
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "Joining did not complete, and nothing was changed. Try again from your organizations."
+msgstr "Вступление не завершилось, ничего не изменилось. Попробуйте снова из списка ваших организаций."
 
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
@@ -818,6 +893,7 @@ msgstr "Доступ к моделям"
 msgid "Move files"
 msgstr "Переместить файлы"
 
+#: lib/lagrange_web/controllers/organization_html.ex
 #: lib/lagrange_web/live/passkeys_live.ex
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
@@ -888,6 +964,11 @@ msgstr "Не удалось открыть микрофон. Проверьте,
 #, elixir-autogen, elixir-format
 msgid "No more designs can be made"
 msgstr "Больше дизайнов создать нельзя"
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "No organization was named."
+msgstr "Организация не указана."
 
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
@@ -1160,6 +1241,16 @@ msgstr "Идёт запись. Enter останавливает и вставл�
 msgid "Recording. Your voice is sent to the transcription provider to become text, and is not kept."
 msgstr "Идёт запись. Голос отправляется сервису распознавания, чтобы стать текстом, и не сохраняется."
 
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Register"
+msgstr "Зарегистрироваться"
+
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Registering ..."
+msgstr "Регистрация…"
+
 #: lib/lagrange_web/live/new_version_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Reload"
@@ -1368,10 +1459,20 @@ msgstr "Отправить"
 msgid "Send invitation"
 msgstr "Отправить приглашение"
 
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Send reset instructions"
+msgstr "Отправить инструкции"
+
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
 msgid "Send to the running role"
 msgstr "Отправить работающей роли"
+
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Sending ..."
+msgstr "Отправка…"
 
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
@@ -1408,6 +1509,11 @@ msgstr "Действия с сессией"
 msgid "Sessions"
 msgstr "Сессии"
 
+#: lib/lagrange_web/controllers/organization_html/refused.html.heex
+#, elixir-autogen
+msgid "Set a new password"
+msgstr "Задать новый пароль"
+
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Settings"
@@ -1433,6 +1539,11 @@ msgstr "Показать холст"
 msgid "Show the editor"
 msgstr "Показать редактор"
 
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Sign in"
+msgstr "Войти"
+
 #: lib/lagrange_web/live/passkey_offer.ex
 #, elixir-autogen, elixir-format
 msgid "Sign in from the email field, without a password."
@@ -1442,6 +1553,11 @@ msgstr "Войдите из поля электронной почты, без �
 #, elixir-autogen, elixir-format
 msgid "Sign in with the address the export was mailed to."
 msgstr "Войдите с адресом, на который отправлена выгрузка."
+
+#: lib/lagrange_web/auth_overrides.ex
+#, elixir-autogen
+msgid "Signing in ..."
+msgstr "Вход…"
 
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
@@ -1523,10 +1639,45 @@ msgstr "Задачи"
 msgid "That limit paused this run, not the run's own budget."
 msgstr "Запуск остановил этот лимит, а не собственный бюджет запуска."
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That name belongs to an organization whose setup never finished. It frees itself automatically — try again in %{count} minutes."
+msgstr "Это название принадлежит организации, настройка которой не завершилась. Оно освободится автоматически — попробуйте через %{count} мин."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That name contains characters it may not. Try typing it again."
+msgstr "В названии есть недопустимые символы. Попробуйте набрать его заново."
+
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "That name could not be saved."
 msgstr "Не удалось сохранить это название."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That name is already in use. Try another one."
+msgstr "Это название уже занято. Попробуйте другое."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That name is too long. Use at most %{count} characters."
+msgstr "Название слишком длинное. Используйте не больше %{count} символов."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That organization could not be created."
+msgstr "Не удалось создать организацию."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That organization is not available to you."
+msgstr "Эта организация вам недоступна."
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "That organization is still being prepared. Try again in a few minutes — it can take up to %{count} minutes."
+msgstr "Организация ещё готовится. Попробуйте через несколько минут — это может занять до %{count} мин."
 
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
@@ -1668,15 +1819,30 @@ msgstr "Запуск не удалось продолжить. Попробуй�
 msgid "The run ended before this message could be passed on."
 msgstr "Запуск завершился раньше, чем сообщение удалось передать."
 
+#: lib/lagrange_web/controllers/organization_html/none.html.heex
+#, elixir-autogen
+msgid "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
+msgstr "Есть три пути: создать организацию ниже, получить приглашение от её участника или вступить в ту, что принимает домен вашей почты. Приглашения и доступные организации появятся на этой странице."
+
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "These need a window at least %{threshold} pixels wide:"
 msgstr "Этим возможностям нужно окно шириной не меньше %{threshold} пикселей:"
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
+msgstr "Эти организации принимают любого с подтверждённым адресом в домене вашей почты. Вступив, вы станете участником, и этот сеанс начнёт работать в организации."
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Thinking"
 msgstr "Размышляет"
+
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "This account has created as many organizations as it may (%{count})."
+msgstr "Этот аккаунт уже создал максимум организаций (%{count})."
 
 #: lib/lagrange_web/shell/settings/members.ex
 #, elixir-autogen, elixir-format
@@ -1743,6 +1909,11 @@ msgstr "Это не адрес почты. Проверьте, нет ли оп�
 msgid "This link has already been used or has expired. Sign in to continue."
 msgstr "Эта ссылка уже использована или устарела. Войдите, чтобы продолжить."
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "This organization asks you to set a new password before you continue."
+msgstr "Эта организация просит задать новый пароль, прежде чем продолжить."
+
 #: lib/lagrange_web/shell/budget_gate.ex
 #, elixir-autogen, elixir-format
 msgid "This organization has credits again, so this run can continue now."
@@ -1768,6 +1939,11 @@ msgstr "Организация израсходовала кредиты, вкл
 msgid "This organization is not accepting members right now."
 msgstr "Сейчас эта организация не принимает новых участников."
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "This organization is not admitting you at the moment."
+msgstr "Эта организация сейчас вас не принимает."
+
 #: lib/lagrange_web/shell/transcript.ex
 #, elixir-autogen, elixir-format
 msgid "This reply did not parse — show what the model sent"
@@ -1788,6 +1964,16 @@ msgstr "Этот запуск потратил %{used} из %{total} креди�
 msgid "This run made a plan in a shape we could not lay out."
 msgstr "Этот запуск составил план в виде, который мы не смогли разложить."
 
+#: lib/lagrange_web/controllers/organization_html/refused.html.heex
+#, elixir-autogen
+msgid "This session was not bound"
+msgstr "Сеанс не привязан к организации"
+
+#: lib/lagrange_web/controllers/organization_html/index.html.heex
+#, elixir-autogen
+msgid "This session will act in one organization. Another session may be in a different one."
+msgstr "Этот сеанс работает в одной организации. Другой сеанс может работать в другой."
+
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "This window is %{width} pixels wide. These need at least %{threshold} pixels:"
@@ -1797,6 +1983,11 @@ msgstr "Ширина этого окна — %{width} пикселей. Этим
 #, elixir-autogen, elixir-format
 msgid "Tidy the code"
 msgstr "Привести код в порядок"
+
+#: lib/lagrange_web/shell/composer.ex
+#, elixir-autogen, elixir-format
+msgid "To: %{addressee}"
+msgstr "Кому: %{addressee}"
 
 #: lib/lagrange_web/shell/rail.ex
 #, elixir-autogen, elixir-format
@@ -1929,6 +2120,21 @@ msgstr "Пишется…"
 msgid "You"
 msgstr "Вы"
 
+#: lib/lagrange_web/controllers/organization_html/none.html.heex
+#, elixir-autogen
+msgid "You are not in an organization yet"
+msgstr "Вы пока не состоите в организации"
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen
+msgid "You are now signed in"
+msgstr "Вы вошли"
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen
+msgid "You are now signed out"
+msgstr "Вы вышли"
+
 #: lib/lagrange_web/shell/layout.ex
 #, elixir-autogen, elixir-format
 msgid "You are offline. Nothing changed; try again once you are back."
@@ -1959,6 +2165,21 @@ msgstr "Вы отправили это: %{addressee}"
 msgid "You took this back."
 msgstr "Вы отменили это."
 
+#: lib/lagrange_web/controllers/organization_html.ex
+#, elixir-autogen
+msgid "You will be its first member, and this session will start working in it."
+msgstr "Вы станете её первым участником, и этот сеанс начнёт работать в ней."
+
+#: lib/lagrange_web/controllers/organization_html/none.html.heex
+#, elixir-autogen
+msgid "Your account exists and you are signed in. Nothing is missing and nothing failed — there is simply no organization for this session to act in."
+msgstr "Ваш аккаунт создан, и вы вошли. Ничего не потеряно и ничего не сломалось — просто у этого сеанса нет организации, в которой работать."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen
+msgid "Your email address has now been confirmed"
+msgstr "Адрес почты подтверждён"
+
 #: lib/lagrange_web/live/locale_hook.ex
 #, elixir-autogen, elixir-format
 msgid "Your language could not be saved."
@@ -1968,6 +2189,11 @@ msgstr "Не удалось сохранить язык."
 #, elixir-autogen, elixir-format
 msgid "Your own access to this organization ends, and this page stops being reachable to you. Nothing you made is deleted."
 msgstr "Ваш доступ к организации прекратится, и эта страница станет недоступна. Ничего из созданного вами не удаляется."
+
+#: lib/lagrange_web/controllers/auth_controller.ex
+#, elixir-autogen
+msgid "Your password has successfully been reset"
+msgstr "Пароль изменён"
 
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
@@ -2089,7 +2315,6 @@ msgstr "стили"
 msgid "the tests"
 msgstr "тесты"
 
-#: lib/lagrange_web/shell/composer.ex
 #: lib/lagrange_web/shell/transcript.ex
 #, elixir-autogen, elixir-format
 msgid "to %{addressee}"

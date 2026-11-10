@@ -33,6 +33,11 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
   attr :"guide-key", :string, default: nil, doc: "The decision this panel is for"
   attr :region, :string, default: nil, doc: "The id of the element it floats over"
   attr :muted, :boolean, default: false, doc: "Whether \"Don't show again\" is ticked"
+
+  attr :mutable, :boolean,
+    default: true,
+    doc: "Whether the panel offers \"Don't show again\""
+
   attr :"on-close", :any, default: nil, doc: "The close control's `phx-click`"
   attr :"on-mute", :any, default: nil, doc: "The tick's `phx-click`"
   attr :class, :string, default: nil
@@ -40,6 +45,7 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
   slot :inner_block, required: true
   slot :illustration, doc: "Decorative art beside the body; a sheet drops it"
   slot :actions
+  slot :mute_note, doc: "What \"Don't show again\" hides and where it is switched back on"
 
   def guide_panel(assigns) do
     assigns = assign(assigns, :exit_ms, @exit_ms)
@@ -97,37 +103,46 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
           </header>
           <div
             data-part="guide-body"
-            class="min-h-0 flex-1 px-ax-300 pt-ax-150 text-sm leading-relaxed"
+            class="flex min-h-0 flex-1 flex-col gap-ax-200 px-ax-300 pt-ax-200 text-sm leading-relaxed"
           >
             {render_slot(@inner_block)}
           </div>
           <footer
             data-part="guide-footer"
-            class="flex flex-wrap items-center justify-between gap-ax-200 px-ax-300 pb-ax-300 pt-ax-200"
+            class="flex flex-col gap-ax-200 px-ax-300 pb-ax-300 pt-ax-300"
           >
-            <label class="group/mute flex shrink-0 cursor-pointer select-none items-center gap-ax-100 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-foreground">
-              <span class="relative inline-flex size-4 shrink-0 items-center justify-center">
-                <input
-                  type="checkbox"
-                  id={"#{@id}-mute"}
-                  data-part="guide-mute"
-                  checked={@muted}
-                  phx-click={assigns[:"on-mute"]}
-                  class="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-sm border border-foreground/25 bg-background transition-[background-color,border-color,box-shadow] duration-state ax-focus group-hover/mute:border-foreground/50 checked:border-foreground checked:bg-foreground"
-                />
-                <.icon
-                  name="lucide-check"
-                  class="pointer-events-none relative hidden size-3 text-background peer-checked:block"
-                />
-              </span>
-              {gettext("Don't show again")}
-            </label>
             <div
               :if={@actions != []}
               data-part="guide-actions"
-              class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-ax-100"
+              class="flex min-w-0 flex-wrap items-center justify-end gap-ax-100"
             >
               {render_slot(@actions)}
+            </div>
+            <div :if={@mutable} data-part="guide-mute-row" class="flex flex-col gap-ax-50">
+              <label class="group/mute flex shrink-0 cursor-pointer select-none items-center gap-ax-100 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-foreground">
+                <span class="relative inline-flex size-4 shrink-0 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    id={"#{@id}-mute"}
+                    data-part="guide-mute"
+                    checked={@muted}
+                    phx-click={assigns[:"on-mute"]}
+                    class="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-sm border border-foreground/25 bg-background transition-[background-color,border-color,box-shadow] duration-state ax-focus group-hover/mute:border-foreground/50 checked:border-foreground checked:bg-foreground"
+                  />
+                  <.icon
+                    name="lucide-check"
+                    class="pointer-events-none relative hidden size-3 text-background peer-checked:block"
+                  />
+                </span>
+                {gettext("Don't show again")}
+              </label>
+              <p
+                :if={@mute_note != []}
+                data-part="guide-mute-note"
+                class="ps-ax-300 text-xs text-muted-foreground"
+              >
+                {render_slot(@mute_note)}
+              </p>
             </div>
           </footer>
         </div>

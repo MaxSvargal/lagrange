@@ -660,6 +660,32 @@ defmodule Lagrange.Accounts.User do
       filter(expr(operator_id == ^arg(:operator_id)))
     end
 
+    read :abandoned_registrations do
+      description("""
+      Accounts never confirmed, registered before `registered_before`, with no
+      membership and no unexpired stored token (`accounts/FR-084`).
+      """)
+
+      argument(:registered_before, :uuid, allow_nil?: false)
+
+      filter(
+        expr(
+          is_nil(confirmed_at) and is_nil(operator_id) and id < ^arg(:registered_before) and
+            not exists(memberships, true) and
+            not exists(
+              Lagrange.Accounts.Token,
+              subject == "user?id=" <> type(parent(id), :string) and expires_at > now()
+            )
+        )
+      )
+    end
+
+    destroy :discard_unconfirmed do
+      description("Removes an account whose address was never confirmed (`accounts/FR-084`).")
+      require_atomic?(false)
+      validate(attribute_equals(:confirmed_at, nil))
+    end
+
     update :end_operator_sessions do
       description("""
       Ends every session of an operator's studio account when the operator is

@@ -42,3 +42,9 @@ invitations, and the endpoint's security headers.
   (`assign_new`); the connected mount sees only `:session`, and a page
   reached by live navigation never had one. Pass what the child rebinds in
   `:session`, as a product's `OrganizationSettingsLive.Embedded.session/1` does.
+- A product's sign-in page reads `LagrangeWeb.AuthController.pending_unconfirmed_key/0`
+  from the session to tell a person their address awaits confirmation, and
+  offers a fresh link through `LagrangeWeb.Auth.IdentityForm.resend_confirmation/2`.
+- Send a person back to the studio with
+  `LagrangeWeb.Live.PasskeysLive.studio_path/1`; it keeps a `return_to` only
+  when it points under `/workspace/studio`.

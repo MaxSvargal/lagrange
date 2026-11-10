@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `BrowserSandbox.open/2` and the render engine (`Render.Browser`) take `:admission_wait_ms`, passed to the admission module as `admit(mechanism, sandbox, wait_ms: ms)`; the render engine never waits past what is left of its budget. Without it a full host held a render for the admission's whole wait, 15 minutes in production.
 - The molecule converge writes the platform's `LAGRANGE_*` names (`deployment/FR-099`).
 - Sandbox names, the recorder image and capture workspaces say `lagrange` (`deployment/FR-121`).
 - A browser sandbox is provisioned `listed: false`, so it stays out of

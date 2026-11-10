@@ -1,0 +1,46 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - Lagrange.Accounts.User
+
+scenarios:
+  - id: accounts/FR-025/S6
+    test: test/lagrange_web/auth/unconfirmed_sign_in_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-083/S1
+    test: test/lagrange_web/auth/unconfirmed_sign_in_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-083/S2
+    test: test/lagrange_web/auth/unconfirmed_sign_in_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-084/S1
+    test: test/lagrange/accounts/expired_registration_worker_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-084/S2
+    test: test/lagrange/accounts/expired_registration_worker_test.exs
+    app: lagrange_kernel
+  - id: web-shell/FR-435/S1
+    test: test/lagrange_web/auth/identity_words_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-435/S2
+    test: test/lagrange_web/auth/identity_words_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-436/S1
+    test: test/lagrange_web/auth/identity_words_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-437/S1
+    test: test/lagrange_web/live/passkey_offer_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-438/S1
+    test: test/lagrange_web/plugs/locale_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-439/S1
+    test: test/lagrange_web/live/passkeys_live_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-439/S2
+    test: test/lagrange_web/live/passkeys_live_test.exs
+    app: lagrange_web_kit

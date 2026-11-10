@@ -51,6 +51,15 @@ defmodule LagrangeWeb.Shell.Layout do
 
   slot(:before, doc: "Hidden machinery at the surface root, such as an upload form.")
   slot(:rail, required: true, doc: "The rail, the row's first member.")
+
+  slot(:rail_expand,
+    doc: "The control that reopens a collapsed rail, in place of the kit's own."
+  )
+
+  slot(:rail_overlay,
+    doc: "The control that opens the rail below the column tier, in place of the kit's own."
+  )
+
   slot(:notice, doc: "A notice above the header.")
   slot(:header, doc: "The header, flash and connection indication.")
   slot(:card, doc: "The arrangement drawn on the card.")
@@ -145,7 +154,11 @@ defmodule LagrangeWeb.Shell.Layout do
           ]
         }
       />
-      <Rail.rail_expand_trigger />
+      <%= if @rail_expand == [] do %>
+        <Rail.rail_expand_trigger />
+      <% else %>
+        {render_slot(@rail_expand)}
+      <% end %>
       <%!-- The workspace column. The gutter is on the wrapper below, not inside
             the card: padding outside the card lets the ground around it show. --%>
       <div data-part="workspace-column" class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -160,7 +173,11 @@ defmodule LagrangeWeb.Shell.Layout do
             Tiers.at(:columns, "hidden")
           ]}
         >
-          <Rail.rail_overlay_trigger />
+          <%= if @rail_overlay == [] do %>
+            <Rail.rail_overlay_trigger />
+          <% else %>
+            {render_slot(@rail_overlay)}
+          <% end %>
         </div>
 
         {render_slot(@notice)}

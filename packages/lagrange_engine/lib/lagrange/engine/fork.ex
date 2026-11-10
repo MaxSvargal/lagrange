@@ -18,17 +18,38 @@ defmodule Lagrange.Engine.Fork do
   alias Lagrange.Engine.Thread
   alias Lagrange.AshOpts
 
+  require Logger
+
   @type forked :: %{thread: Thread.t(), run: Run.t() | nil}
 
+  @doc """
+  Forks the thread at `source_run_id`. A question that cannot be carried
+  leaves a fork of the history alone, with the reason logged, rather than no
+  fork.
+  """
   @spec fork(String.t(), keyword()) :: {:ok, forked()} | {:error, term()}
   def fork(source_run_id, opts) when is_binary(source_run_id) do
     Keyword.fetch!(opts, :scope)
 
+    case transact(source_run_id, opts, &carry/3) do
+      {:error, {:not_carried, reason}} ->
+        Logger.warning(
+          "fork of run #{source_run_id} carries no open question: #{inspect(reason)}"
+        )
+
+        transact(source_run_id, opts, fn _run, _thread, _opts -> {:ok, nil} end)
+
+      forked ->
+        forked
+    end
+  end
+
+  defp transact(source_run_id, opts, carry) do
     Events.transact([Thread, Run, Stage, Gate], fn ->
       with {:ok, run} <- source_run(source_run_id, opts),
            {:ok, source} <- source_thread(run, opts),
            {:ok, thread} <- open(run, source, opts),
-           {:ok, successor} <- carry(run, thread, opts) do
+           {:ok, successor} <- carry.(run, thread, opts) do
         %{thread: thread, run: successor}
       end
     end)
@@ -75,8 +96,11 @@ defmodule Lagrange.Engine.Fork do
 
   defp successor(run, gate, thread, opts) do
     with {:ok, %{run: successor}} <- Successor.build(run, gate, thread.id, opts),
-         :ok <- on_fork(run, successor, opts) do
-      Engine.get_run(successor.id, AshOpts.take(opts))
+         :ok <- on_fork(run, successor, opts),
+         {:ok, carried} <- Engine.get_run(successor.id, AshOpts.take(opts)) do
+      {:ok, carried}
+    else
+      {:error, reason} -> {:error, {:not_carried, reason}}
     end
   end
 

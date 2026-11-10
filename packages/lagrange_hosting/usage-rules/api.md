@@ -95,7 +95,7 @@ One five-minute reading of a gateway's sandbox slice: `memory.current` against `
 
 Places BEAM sandboxes on gateways and records the starts that waited for capacity.
 
-- `Lagrange.Hosting.Beam.Placements.admit/2`
+- `Lagrange.Hosting.Beam.Placements.admit/3`
 - `Lagrange.Hosting.Beam.Placements.discharge/1`
 - `Lagrange.Hosting.Beam.Placements.placed?/1`
 

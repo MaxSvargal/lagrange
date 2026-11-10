@@ -14,7 +14,6 @@ defmodule LagrangeWeb.AuthController do
   require Logger
 
   alias Lagrange.Accounts.ConfirmationLinkHandoff
-  alias Lagrange.Accounts.ConfirmationResend
   alias Lagrange.Accounts.Locale
   alias Lagrange.Accounts.PasswordReset
   alias Lagrange.Accounts.Telemetry
@@ -44,6 +43,14 @@ defmodule LagrangeWeb.AuthController do
   @doc "The session key the on-screen confirmation link lives under."
   def pending_link_key, do: @pending_link
 
+  @pending_unconfirmed "pending_unconfirmed"
+
+  @doc """
+  The session key set when the wait follows a sign-in to an unconfirmed
+  address rather than a registration (`accounts/FR-025/S6`).
+  """
+  def pending_unconfirmed_key, do: @pending_unconfirmed
+
   # Registering admits nobody: the account exists, the session does not, and the
   # way in is the link that was mailed. So the register activity never reaches
   # `store_in_session/2`.
@@ -68,7 +75,7 @@ defmodule LagrangeWeb.AuthController do
     |> store_in_session(user)
     |> Throttle.admitted(user && to_string(user.email))
     |> assign(:current_user, user)
-    |> put_flash(:info, "You are now signed in")
+    |> put_flash(:info, gettext("You are now signed in"))
     |> json(%{redirect: return_to})
   end
 
@@ -81,9 +88,9 @@ defmodule LagrangeWeb.AuthController do
 
     message =
       case activity do
-        {:confirm_new_user, :confirm} -> "Your email address has now been confirmed"
-        {:password, :reset} -> "Your password has successfully been reset"
-        _ -> "You are now signed in"
+        {:confirm_new_user, :confirm} -> gettext("Your email address has now been confirmed")
+        {:password, :reset} -> gettext("Your password has successfully been reset")
+        _ -> gettext("You are now signed in")
       end
 
     conn
@@ -96,14 +103,19 @@ defmodule LagrangeWeb.AuthController do
     |> redirect(to: return_to)
   end
 
-  # only a password sign-in leads to the passkey offer.
-  defp offer_passkey(conn, {:password, :sign_in}) do
+  # A password sign-in leads to the offer's notice; a confirmation to the
+  # browser's own prompt alone (`web-shell/FR-437`).
+  defp offer_passkey(conn, activity)
+       when activity in [{:password, :sign_in}, {:confirm_new_user, :confirm}] do
     if Lagrange.Accounts.SignIn.method?(:passkey),
-      do: put_session(conn, "offer_passkey", true),
+      do: put_session(conn, "offer_passkey", offer_mode(activity)),
       else: delete_session(conn, "offer_passkey")
   end
 
   defp offer_passkey(conn, _activity), do: delete_session(conn, "offer_passkey")
+
+  defp offer_mode({:confirm_new_user, :confirm}), do: "native"
+  defp offer_mode(_sign_in), do: true
 
   # The two arrivals that admit a visit a tab may be waiting for -- a confirmed
   # address, a completed reset -- tell that tab so. The announcement carries
@@ -125,7 +137,7 @@ defmodule LagrangeWeb.AuthController do
   # result does not. A failed write is logged and the sign-in goes on.
   defp adopt_browser_locale(conn, activity, %Lagrange.Accounts.User{} = user) do
     if first_confirmation?(activity, user) do
-      locale = LagrangeWeb.Plugs.Locale.header_locale(conn)
+      locale = LagrangeWeb.Plugs.Locale.visitor_locale(conn)
 
       case Lagrange.Accounts.change_locale(user, locale, actor: user) do
         {:ok, updated} ->
@@ -185,9 +197,8 @@ defmodule LagrangeWeb.AuthController do
   end
 
   # A sign-in with the right password for an address never confirmed
-  # (`accounts/FR-017`, `accounts/FR-025`): a fresh link is mailed and the
-  # front door waits for it. The refusal is only ever unconfirmed after the
-  # password was checked, so only the owner can ask for a link this way.
+  # (`accounts/FR-017`, `accounts/FR-025/S6`): no session and no mail; the
+  # front door waits and offers a new link on request (`accounts/FR-083`).
   def failure(conn, {:password, :sign_in} = activity, reason) do
     address = get_in(conn.params, ["user", "email"])
 
@@ -195,8 +206,8 @@ defmodule LagrangeWeb.AuthController do
          {:ok, %Lagrange.Accounts.User{} = user} <-
            Lagrange.Accounts.get_user_by_email(address, authorize?: false) do
       Telemetry.session_refused(activity, :confirmation_required)
-      ConfirmationResend.resend(user)
-      wait_for_confirmation(conn, to_string(user.email))
+
+      wait_for_confirmation(conn, to_string(user.email), true)
     else
       _refused ->
         refuse(conn, activity, reason)
@@ -238,9 +249,10 @@ defmodule LagrangeWeb.AuthController do
 
   defp registered_address(_no_token), do: nil
 
-  defp wait_for_confirmation(conn, address) do
+  defp wait_for_confirmation(conn, address, unconfirmed? \\ false) do
     conn
     |> put_session(@pending, address)
+    |> put_session(@pending_unconfirmed, unconfirmed?)
     |> carry_confirmation_link(address)
     |> wait_at_door(address)
   end
@@ -381,7 +393,7 @@ defmodule LagrangeWeb.AuthController do
     # fails, because the browser has already forgotten the token -- the defect
     # is only visible to someone holding a copy of it.
     |> clear_session(:lagrange_kernel)
-    |> put_flash(:info, "You are now signed out")
+    |> put_flash(:info, gettext("You are now signed out"))
     |> redirect(to: return_to)
   end
 

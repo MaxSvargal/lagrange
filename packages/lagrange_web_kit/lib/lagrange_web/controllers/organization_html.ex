@@ -37,18 +37,21 @@ defmodule LagrangeWeb.OrganizationHTML do
       when state in [:tenant_provisioning, :tenant_suspended, :tenant_offboarding],
       do: LagrangeWeb.Plugs.LoadScope.refusal_message(state)
 
-  def refusal_message(:not_bound), do: "No organization was named."
+  def refusal_message(:not_bound), do: gettext("No organization was named.")
 
   def refusal_message(:refused_by_product),
-    do: "This organization is not admitting you at the moment."
+    do: gettext("This organization is not admitting you at the moment.")
 
   def refusal_message(:password_change_required),
-    do: "This organization asks you to set a new password before you continue."
+    do: gettext("This organization asks you to set a new password before you continue.")
 
   def refusal_message(:join_failed),
-    do: "Joining did not complete, and nothing was changed. Try again from your organizations."
+    do:
+      gettext(
+        "Joining did not complete, and nothing was changed. Try again from your organizations."
+      )
 
-  def refusal_message(_other), do: "That organization is not available to you."
+  def refusal_message(_other), do: gettext("That organization is not available to you.")
 
   @doc """
   The form that creates an organization (017 `FR-045`, `FR-046`).
@@ -76,9 +79,9 @@ defmodule LagrangeWeb.OrganizationHTML do
   def create_organization_form(assigns) do
     ~H"""
     <section class="mt-10 border-t border-border pt-8">
-      <h2 class="text-lg font-medium">Create an organization</h2>
+      <h2 class="text-lg font-medium">{gettext("Create an organization")}</h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        You will be its first member, and this session will start working in it.
+        {gettext("You will be its first member, and this session will start working in it.")}
       </p>
 
       <.form for={@form} action={~p"/organizations"} method="post" id="create-organization">
@@ -89,7 +92,9 @@ defmodule LagrangeWeb.OrganizationHTML do
           `curl` ignores.
         --%>
         <Form.form_item class="mt-4">
-          <Form.form_label field={@form[:name]} error={@error != nil}>Name</Form.form_label>
+          <Form.form_label field={@form[:name]} error={@error != nil}>
+            {gettext("Name")}
+          </Form.form_label>
           <Input.input
             field={@form[:name]}
             type="text"
@@ -107,7 +112,7 @@ defmodule LagrangeWeb.OrganizationHTML do
         </Form.form_item>
 
         <Button.button type="submit" id="create-organization-submit" class="mt-4">
-          Create organization
+          {gettext("Create organization")}
         </Button.button>
       </.form>
     </section>
@@ -131,10 +136,11 @@ defmodule LagrangeWeb.OrganizationHTML do
   def join_offers(assigns) do
     ~H"""
     <section :if={@offers != []} id="join-offers" class="mt-10 border-t border-border pt-8">
-      <h2 class="text-lg font-medium">Join by your email address</h2>
+      <h2 class="text-lg font-medium">{gettext("Join by your email address")}</h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        These organizations admit anyone with a confirmed address at your email domain.
-        Joining makes you a member, and this session will start working in it.
+        {gettext(
+          "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
+        )}
       </p>
 
       <ul class="mt-4 space-y-3">
@@ -149,7 +155,7 @@ defmodule LagrangeWeb.OrganizationHTML do
               type="submit"
               class="w-full rounded border border-input px-4 py-3 text-left hover:bg-wash-hover"
             >
-              <span class="font-medium">Join {offer.name}</span>
+              <span class="font-medium">{gettext("Join %{name}", name: offer.name)}</span>
             </button>
           </.form>
         </li>
@@ -169,46 +175,53 @@ defmodule LagrangeWeb.OrganizationHTML do
   from their own keyboard.
   """
   def creation_error_message(:name_taken),
-    do: "That name is already in use. Try another one."
+    do: gettext("That name is already in use. Try another one.")
 
   def creation_error_message(:name_required),
-    do: "An organization needs a name."
+    do: gettext("An organization needs a name.")
 
   # 017 `FR-054`. The bound is stated as a number, because "too long" without
   # one is not something a person can act on.
   def creation_error_message(:name_too_long),
-    do: "That name is too long. Use at most #{OrganizationCreation.name_max_length()} characters."
+    do:
+      gettext("That name is too long. Use at most %{count} characters.",
+        count: OrganizationCreation.name_max_length()
+      )
 
   # ⚠️ Says what to do, not what was found: the refused characters (NUL,
   # zero-width joiner, bidi override) are invisible in the box.
   def creation_error_message(:name_invalid_characters),
-    do: "That name contains characters it may not. Try typing it again."
+    do: gettext("That name contains characters it may not. Try typing it again.")
 
   # 017 `FR-049`. The number is stated for the same reason the length is: an
   # account that has hit a bound and is not told what it is has been given a
   # dead end rather than a limit.
   def creation_error_message(:organization_limit_reached),
     do:
-      "This account has created as many organizations as it may " <>
-        "(#{OrganizationCreation.organizations_per_account()})."
+      gettext("This account has created as many organizations as it may (%{count}).",
+        count: OrganizationCreation.organizations_per_account()
+      )
 
   # ⚠️ Not "try again in a moment": a caller's own `:provisioning` organization
   # can take the full grace window, and understating the wait invites a reload
   # loop.
   def creation_error_message(:organization_provisioning),
     do:
-      "That organization is still being prepared. Try again in a few minutes — " <>
-        "it can take up to #{div(Lagrange.Tenancy.provisioning_grace_seconds(), 60)} minutes."
+      gettext(
+        "That organization is still being prepared. Try again in a few minutes — it can take up to %{count} minutes.",
+        count: div(Lagrange.Tenancy.provisioning_grace_seconds(), 60)
+      )
 
   # ⚠️ The name is held by someone else's unfinished organization; "in use"
   # alone would be a dead end. `Lagrange.Tenancy.Workers.TenancyReconciler` is
   # what makes the second sentence true.
   def creation_error_message(:name_recovering),
     do:
-      "That name belongs to an organization whose setup never finished. " <>
-        "It frees itself automatically — try again in " <>
-        "#{Lagrange.Tenancy.stranded_sweep_minutes()} minutes."
+      gettext(
+        "That name belongs to an organization whose setup never finished. It frees itself automatically — try again in %{count} minutes.",
+        count: Lagrange.Tenancy.stranded_sweep_minutes()
+      )
 
   def creation_error_message(_other),
-    do: "That organization could not be created."
+    do: gettext("That organization could not be created.")
 end

@@ -54,6 +54,11 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
       end
     end
 
+    def admit(mechanism, sandbox, opts) do
+      send(self(), {:admitted_within, opts[:wait_ms]})
+      admit(mechanism, sandbox)
+    end
+
     def discharge(holder) do
       send(self(), {:discharged, holder})
       :ok
@@ -165,6 +170,23 @@ defmodule LagrangeBrowser.BrowserSandboxTest do
 
     assert :ok = BrowserSandbox.close(session, "test")
     assert_received {:discharged, :holder}
+  end
+
+  @tag criterion: "sandbox/FR-310/S2"
+  test "a run opened with an admission wait passes it to the admission", %{root: root} do
+    host(root)
+    install(root)
+    Process.put(:admission_answer, :refuse)
+
+    assert {:error, :no_capacity} =
+             BrowserSandbox.open(BrowserSandbox.workspace("browser-admission-wait"),
+               mechanism: Mechanism,
+               owner_ref: "test",
+               admission: Admission,
+               admission_wait_ms: 0
+             )
+
+    assert_received {:admitted_within, 0}
   end
 
   test "the package declares the libraries it encapsulates" do

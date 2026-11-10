@@ -15,6 +15,7 @@ defmodule LagrangeWeb.FrontDoorAuthOverrides do
   """
   @moduledoc tier: :public
   use AshAuthentication.Phoenix.Overrides
+  use Gettext, backend: LagrangeWeb.Gettext
 
   alias AshAuthentication.Phoenix.Components
 
@@ -37,8 +38,8 @@ defmodule LagrangeWeb.FrontDoorAuthOverrides do
   override Components.Password.RegisterForm do
     set :form_class, @form_class
     set :slot_class, "contents"
-    set :button_text, "Create account"
-    set :disable_button_text, "Creating account ..."
+    set :button_text, gettext_noop("Create account")
+    set :disable_button_text, gettext_noop("Creating account ...")
   end
 
   override Components.Password.ResetForm do
