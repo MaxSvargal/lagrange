@@ -105,7 +105,7 @@ defmodule Lagrange.Loop.Agent.Cli do
     model = request.model
 
     ["-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "project"] ++
-      ["--permission-mode", "bypassPermissions"] ++
+      ["--permission-mode", "bypassPermissions", "--strict-mcp-config"] ++
       ["--append-system-prompt", request.system, "--settings", request.settings] ++
       ["--json-schema", JSON.encode!(request.schema), "--model", model[:model]] ++
       optional("--effort", model[:effort]) ++
