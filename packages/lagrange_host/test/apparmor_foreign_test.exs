@@ -56,6 +56,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
   defp converge(dir, aa, vars, flags \\ []) do
     File.write!(Path.join(dir, "tasks.yml"), File.read!(@tasks))
+    extra = Enum.map_join(vars[:extra] || %{}, fn {k, v} -> "    #{k}: #{JSON.encode!(v)}\n" end)
 
     File.write!(Path.join(dir, "play.yml"), """
     - hosts: localhost
@@ -65,7 +66,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
         lagrange_product: lagrange-loop
         lagrange_aa_dir: #{aa}
         lagrange_aa_remove_foreign: #{vars[:remove] || false}
-      tasks:
+    #{extra}  tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
 
@@ -175,6 +176,43 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
       refute File.exists?(Path.join(aa, "bare"))
       assert File.exists?(Path.join(aa, "unrelated"))
+    end
+  end
+
+  describe "deployment/FR-296/S3" do
+    @describetag scenario: "deployment/FR-296/S3"
+    @describetag subject: "deployment/FR-296/S3"
+
+    @loop_tasks Path.join(LagrangeHost.package_roles(), "loop_host/tasks/main.yml")
+
+    # The AppArmor variables the loop play's inclusion of the profile tasks sets.
+    defp loop_aa_vars do
+      @loop_tasks
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(
+        &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) == "apparmor_profiles")
+      )
+      |> Map.fetch!("vars")
+      |> Map.filter(fn {name, _} -> String.starts_with?(name, "lagrange_aa_") end)
+    end
+
+    test "the loop play keeps a listed tenant's bwrap profile and removes one no row names",
+         %{tmp_dir: dir} do
+      aa =
+        profiles(dir,
+          "#{@platform}": platform_file(),
+          "demo-bwrap": String.replace(platform_file(), "platform", "demo tenant"),
+          "other-bwrap": "profile other /usr/bin/bwrap flags=(unconfined) { userns, }\n"
+        )
+
+      stubs(dir, [])
+      extra = Map.put(loop_aa_vars(), "lagrange_tenants", [%{"name" => "demo", "index" => 0}])
+
+      {out, 0} = converge(dir, aa, remove: true, extra: extra)
+
+      assert File.exists?(platform(aa)), out
+      assert File.exists?(Path.join(aa, "demo-bwrap")), out
+      refute File.exists?(Path.join(aa, "other-bwrap")), out
     end
   end
 end
