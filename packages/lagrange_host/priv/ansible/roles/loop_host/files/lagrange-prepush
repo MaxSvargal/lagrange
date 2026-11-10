@@ -114,6 +114,7 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
+  --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
