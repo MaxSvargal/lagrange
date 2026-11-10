@@ -173,6 +173,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
       Gatehouse.OpenSpec.Approve.approve(root, ~w(a b c), actor: :person, commit: true)
 
     assert git!(root, ["rev-list", "#{before}..HEAD"]) == sha
+    git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
     assert tick(root).start == [["a"], ["b"], ["c"]]
   end
 end

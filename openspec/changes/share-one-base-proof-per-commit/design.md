@@ -68,8 +68,10 @@ loop.
 other records. It removes the file at the start of each round, so after
 the verdict and the move of `green` or the marker of that round, and on
 exit through a trap. The loop finds the mirror as the URL of the base's
-remote (`origin` of `origin/main`) when that URL is a directory, as for the
-`loop_host` role's checkouts, cloned from the mirror. It checks the
+remote when that URL is a directory, as for the `loop_host` role's
+checkouts, cloned from the mirror. The remote is the one a remote branch
+names (`origin` of `origin/main`); for a bare branch, as the server watch's
+default `main`, it is `branch.<branch>.remote`, else `origin`. It checks the
 process with `kill -0`; the loop and `lagrange-green` run as the same
 account. After the record is gone the waiter reads the mirror's
 `refs/heads/green` (the base is proven when it is an ancestor of green)
@@ -80,22 +82,29 @@ fetches nothing, as `coding-loop/FR-239` asks.
 `BaseProof.prover/3` for the commit each approved change starts from
 (`Git.start_point/3`, D6) unless `Preflight.proven/3` finds
 it proven, and `decide/2` puts every ready change in `waiting` with that
-reason while a prover exists. A loop launched in the same tick as the
-prover, before its hold was taken, still waits in its preflight and holds
-its seat; later ticks start none. Plan runs run no preflight and are not
-held.
+reason while a prover exists. No hold exists yet for a commit nobody
+proves, so of the lines `decide/2` would start in one tick from one such
+commit (ctx `:unproven`, id to sha) it starts the first and records the
+rest waiting, without a seat, on that line's loop; the next tick finds its
+hold. `tick/2` asks once per start commit, not once per change. Plan runs
+run no preflight and are not held.
 
 **D6. A loop on main starts from green.** The owner's rule is that loops
 take `green` only (standing permission 4). `Runner.run/3` keeps `base`
-(`opts[:base]` or `Gatehouse.Base.ref/1`) for landing, `bring_base` and
-the gates' diff, and asks `Git.start_point/3` where to cut the branches
+(`opts[:base]` or `Gatehouse.Base.ref/1`) for landing and the gates' diff, and asks `Git.start_point/3` where to cut the branches
 and what the preflight proves: `origin/green` when the base is `main` or
 `origin/main`, the checkout has `refs/remotes/origin/green`, and `git diff
 --quiet origin/green <base> -- openspec/changes/<change>` holds for every
 change. The last check keeps a change approved or edited on main after
 green moved from starting on a tree that lacks it; such a loop proves its
-base through D1. The watch passes its base through unchanged, so the
-loops it launches start from green the same way. Landing on `green`
+base through D1. Between tasks `bring_base` (`coding-loop/FR-253`) brings
+the start point, `origin/green` while the loop started from it, not the
+base: merging main at once would put the coder on an unproven, possibly
+red tree, and its turns would go to findings it did not cause. Main comes
+in at land, which rebases onto the base and runs the land gate there. A
+resumed loop computes the start point again for its change. The watch
+passes its base through unchanged, so the loops it launches start from
+green the same way. Landing on `green`
 instead was rejected: `green` moves only after the server's prepush.
 
 ## Reuse record (Principle XI)

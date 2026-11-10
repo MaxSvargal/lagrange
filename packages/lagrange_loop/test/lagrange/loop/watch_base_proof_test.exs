@@ -26,4 +26,24 @@ defmodule Lagrange.Loop.WatchBaseProofTest do
     assert tick(root).start == [["c"]]
     assert_received {:started, "code", ["c"], _}
   end
+
+  @tag scenario: "coding-loop/FR-260/S7"
+  test "one line per unproven start commit starts in a tick", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned(), "d" => planned()})
+    sha = Git.commit(root, "main")
+
+    decision = tick(root)
+
+    assert decision.start == [["c"]]
+    assert {"d", reason} = List.keyfind(decision.waiting, "d", 0)
+    assert reason == "the base #{String.slice(sha, 0, 8)} is being proved by c's loop first"
+  end
+
+  @tag scenario: "coding-loop/FR-260/S7"
+  test "a proven start commit starts every ready line", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned(), "d" => planned()})
+    git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
+
+    assert tick(root).start == [["c"], ["d"]]
+  end
 end

@@ -20,6 +20,21 @@
   - Fault-injection: the `decide/2` hold clause never matching.
   - Caught-by: coding-loop/FR-260/S5.
 
-## 3. Gates
+## 3. Review fixes
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate share-one-base-proof-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Add the bare-branch case of `coding-loop/FR-260/S2` to `base_proof_test.exs` (a waiter with base `main`). Then have `BaseProof.mirror/2` resolve a bare branch through `branch.<branch>.remote`, else `origin` (D4). Verify S2. Oracle: a mirror lookup that needs `remote/branch` finds no green record for base `main`, and the waiter proves itself.
+  - Verify: `mix test test/lagrange/loop/base_proof_test.exs` in lagrange_loop, green (8 passed).
+  - Fault-injection: the bare-branch fallback naming a remote that does not exist.
+  - Caught-by: coding-loop/FR-260/S2 ("a bare branch base finds the green proof through origin").
+- [x] 3.2 Write `coding-loop/FR-261/S2` in `green_start_test.exs`. Then have `Runner` keep the start point in `st.brings` and `bring_base` and its conflict path bring it instead of the base; a resumed loop computes it with `Git.start_point/3` (D6). Verify S2, S1 and `base_merge_test.exs` unedited. Oracle: a `bring_base` on `st.base` merges main before the coder's turn.
+  - Verify: `mix test test/lagrange/loop/green_start_test.exs test/lagrange/loop/base_merge_test.exs` in lagrange_loop, green.
+  - Fault-injection: `bring_base` bringing `st.base` again.
+  - Caught-by: coding-loop/FR-261/S2 (both tests fail).
+- [x] 3.3 Write `coding-loop/FR-260/S7` in `watch_base_proof_test.exs`. Then have `Watch.tick/2` pass `:unproven` (start commit of each approved change nobody proves) and `decide/2` start one line per such commit per tick, the rest waiting without a seat (D5). Give `coding-loop/FR-016/S5` in `locks_test.exs` and `coding-loop/FR-018/S1` in `plan_approval_test.exs` a proven base (`origin/green` at main), since both start several lines from one commit. Verify S7, S5, those two and `watch_test.exs` unedited. Oracle: a `decide/2` without the per-commit limit starts both lines in S7.
+  - Verify: `mix test test/lagrange/loop/watch_base_proof_test.exs test/lagrange/loop/watch_test.exs test/lagrange/loop/claims_test.exs test/lagrange/loop/locks_test.exs test/lagrange/loop/plan_approval_test.exs` in lagrange_loop, green, and the whole lagrange_loop suite.
+  - Fault-injection: `one_prover/3` returning its lines unchanged.
+  - Caught-by: coding-loop/FR-260/S7 ("one line per unproven start commit starts in a tick").
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate share-one-base-proof-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
