@@ -4,7 +4,8 @@ defmodule Mix.Tasks.Lagrange.Ship do
   Ships BRANCH... through `Ops.Ship` (`coding-loop/FR-256`): `mix
   lagrange.land` with the same arguments, then, only on its green result,
   a fetch, the check that `origin/main` is an ancestor of the land tree's
-  head, the push of `HEAD:main` with ssh keepalives and the `ls-remote`
+  head, the atomic leased push of `HEAD` to `main` and `green` with ssh
+  keepalives and the `ls-remote`
   check that origin's `main` is that head. With `--log`, it appends one
   decisions row with the undo command. Any failing step stops it with its
   fix before the push.
