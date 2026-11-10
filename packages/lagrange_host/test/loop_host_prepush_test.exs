@@ -17,7 +17,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
+echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST keep=$GATEHOUSE_KEEP_GOING mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
 if [ "$1" = prepush ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
 |,
     "systemd-run" => ~S|#!/bin/sh
@@ -281,6 +281,18 @@ esac
 
       {_, 0} = helper(dir, ["develop"])
       assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* heavy=2$/))
+    end
+  end
+
+  describe "deployment/FR-257/S2" do
+    @describetag scenario: "deployment/FR-257/S2"
+    setup :ready
+
+    test "the settings hold keep-going and the prepush unit runs with it", %{tmp_dir: dir} do
+      assert File.read!(settings(dir)) =~ "PREPUSH_KEEP_GOING=1"
+
+      {_, 0} = helper(dir, ["develop"])
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* keep=1 /))
     end
   end
 
