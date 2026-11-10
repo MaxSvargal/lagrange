@@ -37,4 +37,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate share-one-base-proof-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate share-one-base-proof-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
