@@ -204,6 +204,7 @@ defmodule Lagrange.Loop.Runner do
       mode: mode,
       worktree: worktree,
       base: base,
+      brings: opts[:start_at],
       config: config,
       coder: coder,
       profile: opts[:profile],
@@ -627,9 +628,9 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
   defp bring_base(st, change, kept) do
     wt = st.worktree
-    :ok = Git.fetch_base(wt, st.base)
+    :ok = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
-    base = Git.commit(wt, st.base)
+    base = Git.commit(wt, st.brings)
 
     cond do
       is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
@@ -640,11 +641,11 @@ defmodule Lagrange.Loop.Runner do
 
       true ->
         with {:ok, _} <-
-               Git.run(wt, ["merge", "-q", "--no-edit", st.base], env: Git.runner_env()),
+               Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()),
              to = Git.run!(wt, ["rev-parse", "HEAD"]),
              :ok <- restore_kept(wt, kept) do
           record(st, nil, change, "base_merged", %{
-            "base" => st.base,
+            "base" => st.brings,
             "commit" => base,
             "from" => head,
             "to" => to
@@ -666,12 +667,12 @@ defmodule Lagrange.Loop.Runner do
     paths = String.split(out, "\n", trim: true)
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
-    record(st, nil, change, "base_conflict", %{"base" => st.base, "paths" => paths})
+    record(st, nil, change, "base_conflict", %{"base" => st.brings, "paths" => paths})
 
     {:conflict,
-     "the base #{st.base} moved and conflicts with branch #{st.branches[change]} in: " <>
+     "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
        Enum.join(paths, ", ") <>
-       "; merge #{st.base} into the branch resolving these paths, then answer"}
+       "; merge #{st.brings} into the branch resolving these paths, then answer"}
   end
 
   defp start_task(st, task, switched) do
@@ -1685,6 +1686,7 @@ defmodule Lagrange.Loop.Runner do
         run: String.slice(loop.id, 0, 8),
         worktree: worktree,
         base: loop.base,
+        brings: Git.start_point(root, loop.base, [run.change]),
         config: config,
         coder: nil,
         profile: profile,

@@ -65,4 +65,65 @@ defmodule Lagrange.Loop.GreenStartTest do
     refute start(root, []) =~ "finish gate skipped"
     assert_received :base_finish
   end
+
+  defp two_tasks_ahead_of_green(dir) do
+    root =
+      repo!(dir, %{
+        "c" => %{tasks: "## 2. Work\n\n- [ ] 2.1 Edit `lib/a.ex`\n- [ ] 2.2 Edit `lib/b.ex`\n"}
+      })
+
+    git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
+    land!(root, "lib/next.ex", "next")
+    root
+  end
+
+  defp land!(root, path, body) do
+    write!(root, path, body)
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "land #{path}"])
+    git!(root, ["rev-parse", "HEAD"])
+  end
+
+  defp seen(test, moved) do
+    [
+      %{write: %{"lib/a.ex" => "a"}, run: fn _ -> moved.() end},
+      %{
+        write: %{"lib/b.ex" => "b"},
+        run: fn r ->
+          send(
+            test,
+            {:seen,
+             Enum.filter(~w(lib/next.ex lib/landed.ex), &File.exists?(Path.join(r.cwd, &1)))}
+          )
+        end
+      }
+    ]
+  end
+
+  @tag scenario: "coding-loop/FR-261/S2"
+  test "a loop started from green brings no unproven main before a turn", %{dir: dir} do
+    root = two_tasks_ahead_of_green(dir)
+    steps = seen(self(), fn -> land!(root, "lib/landed.ex", "landed") end)
+
+    {{:ok, :converged, loop}, _script} = run_loop(root, ["c"], steps)
+
+    assert_received {:seen, []}
+    assert events(loop, "base_merged") == []
+  end
+
+  @tag scenario: "coding-loop/FR-261/S2"
+  test "a loop started from green brings green once it moves", %{dir: dir} do
+    root = two_tasks_ahead_of_green(dir)
+
+    moved = fn ->
+      landed = land!(root, "lib/landed.ex", "landed")
+      git!(root, ["update-ref", "refs/remotes/origin/green", landed])
+    end
+
+    {{:ok, :converged, loop}, _script} = run_loop(root, ["c"], seen(self(), moved))
+
+    assert_received {:seen, ["lib/next.ex", "lib/landed.ex"]}
+    assert [merged] = events(loop, "base_merged")
+    assert merged.data["base"] == "origin/green"
+  end
 end
