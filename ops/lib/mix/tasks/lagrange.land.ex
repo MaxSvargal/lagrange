@@ -4,9 +4,9 @@ defmodule Mix.Tasks.Lagrange.Land do
   Lands BRANCH... up to the push through `Ops.Land` (`coding-loop/FR-249`):
   a `land/NAME` worktree from `origin/main` beside the main checkout, each
   branch merged with `git merge --no-edit` as the orchestrator,
-  `origin/main` merged in, `mix precommit`, `mix openspec.check`, and
-  one more merge and gate round when `origin/main` moved
-  (`coding-loop/FR-251`). It prints the push command and never pushes.
+  `origin/main` merged in, one `mix prepush`, and one more merge and
+  prepush round when `origin/main` moved (`coding-loop/FR-251`). It prints
+  the atomic push to `main` and `green` and never pushes.
   NAME defaults to the first branch's last segment; running it again reuses
   the tree.
 

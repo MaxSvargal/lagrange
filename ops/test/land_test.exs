@@ -1,8 +1,9 @@
 defmodule Ops.LandTest do
   @moduledoc """
   `coding-loop/FR-249`: one command merges branches onto `origin/main` in a
-  prepared `land/` worktree, runs the gates there and prints the push
-  without pushing; the first failing step stops it with its fix.
+  prepared `land/` worktree, runs one `mix prepush` there and prints the
+  atomic leased push to `main` and `green` without pushing; the first
+  failing step stops it with its fix.
   """
   use ExUnit.Case, async: true
 
@@ -21,10 +22,10 @@ defmodule Ops.LandTest do
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
-    if [ "$1" = openspec.check ] && [ -n "${STUB_MOVE:-}" ]; then
+    if [ "$1" = prepush ] && [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
     fi
-    if [ "$1" = openspec.check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
+    if [ "$1" = prepush ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
       g="git --git-dir=#{dir}/origin.git"
       new=$($g commit-tree -p refs/heads/main -m again 'refs/heads/main^{tree}')
       $g update-ref refs/heads/main "$new"
@@ -46,7 +47,7 @@ defmodule Ops.LandTest do
     put(main, "mix.lock", "%{}\n")
     put(main, ".gitignore", "deps/\n_build/\n")
     commit(main, "init")
-    git(main, ["push", "-q", "origin", "main"])
+    git(main, ["push", "-q", "origin", "main", "main:green"])
 
     for name <- ["one", "two"] do
       git(main, ["switch", "-q", "-c", "lane/" <> name, "main"])
@@ -81,32 +82,35 @@ defmodule Ops.LandTest do
 
   @tag scenario: "coding-loop/FR-249/S1"
   test "branches merge in a land tree, the gates pass and nothing is pushed", ctx do
-    before = rev(ctx.origin, "main")
+    before = String.trim(rev(ctx.origin, "main"))
 
     assert {{:ok, push}, _} = land(ctx, ["lane/one", "lane/two"])
 
-    assert push =~ "git -C #{ctx.wt} push origin HEAD:main"
+    assert push =~
+             "git -C #{ctx.wt} push --atomic --force-with-lease=refs/heads/main:#{before} " <>
+               "--force-with-lease=refs/heads/green:#{before} origin HEAD:main HEAD:green"
+
     assert String.trim(git(ctx.wt, ["branch", "--show-current"])) == "land/one"
     assert File.read!(Path.join(ctx.wt, "one.txt")) == "one"
     assert File.read!(Path.join(ctx.wt, "two.txt")) == "two"
 
-    assert File.read!(ctx.log) =~
-             "land-one orchestrator precommit\nland-one orchestrator openspec.check\n"
-
-    assert rev(ctx.origin, "main") == before
+    assert File.read!(ctx.log) =~ "land-one orchestrator prepush --since origin/green\n"
+    assert gates(ctx) == ["prepush"]
+    assert String.trim(rev(ctx.origin, "main")) == before
+    assert String.trim(rev(ctx.origin, "green")) == before
   end
 
   @tag scenario: "coding-loop/FR-249/S2"
   test "a red gate stops the landing with its fix and a second run continues", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
 
     assert {{:error, message}, _} = land(%{ctx | opts: red}, ["lane/one", "lane/two"])
-    assert message =~ "`mix precommit` failed in #{ctx.wt}"
+    assert message =~ "`mix prepush` failed in #{ctx.wt}"
     assert message =~ "fix:"
-    refute File.read!(ctx.log) =~ "openspec.check"
+    refute message =~ "push --atomic"
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one", "lane/two"])
-    assert File.read!(ctx.log) =~ "openspec.check"
+    assert gates(ctx) == ["prepush", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-249/S3"
@@ -124,7 +128,7 @@ defmodule Ops.LandTest do
 
     assert {{:error, message}, _} = land(%{ctx | opts: moved}, ["lane/one"])
     assert message =~ "origin/main moved"
-    refute message =~ "push origin HEAD:main"
+    refute message =~ "push --atomic"
   end
 
   @tag scenario: "coding-loop/FR-249/S4"
@@ -141,21 +145,49 @@ defmodule Ops.LandTest do
     assert {{:error, message}, _} = land(ctx, ["lane/one", "lane/clash"], name: "clash")
     assert message =~ "merging lane/clash failed"
     assert message =~ "commit --no-edit"
-    refute File.exists?(ctx.log) and File.read!(ctx.log) =~ "land-clash orchestrator precommit"
+    refute File.exists?(ctx.log) and File.read!(ctx.log) =~ "land-clash orchestrator prepush"
+  end
+
+  @tag scenario: "coding-loop/FR-249/S5"
+  test "a main ahead of green is proved whole", ctx do
+    green = String.trim(rev(ctx.origin, "green"))
+    git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
+    main = String.trim(rev(ctx.origin, "main"))
+
+    assert {{:ok, push}, _} = land(ctx, ["lane/one"])
+
+    assert File.read!(ctx.log) =~ "land-one orchestrator prepush\n"
+    refute File.read!(ctx.log) =~ "--since"
+
+    assert push =~
+             "--force-with-lease=refs/heads/main:#{main} " <>
+               "--force-with-lease=refs/heads/green:#{green} origin HEAD:main HEAD:green"
+  end
+
+  test "an origin without green leases main alone", ctx do
+    git(ctx.origin, ["update-ref", "-d", "refs/heads/green"])
+    main = String.trim(rev(ctx.origin, "main"))
+
+    assert {{:ok, push}, _} = land(ctx, ["lane/one"])
+
+    refute File.read!(ctx.log) =~ "--since"
+
+    assert push =~
+             "push --atomic --force-with-lease=refs/heads/main:#{main} origin HEAD:main HEAD:green"
   end
 
   @tag scenario: "coding-loop/FR-251/S1"
   test "a main that moved before the run is in the tree before the gates", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one", "lane/two"])
     git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
 
     assert {{:ok, push}, _} = land(ctx, ["lane/one", "lane/two"])
 
-    assert push =~ "push origin HEAD:main"
+    assert push =~ "push --atomic"
     assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
 
-    assert gates(ctx) == ["precommit", "precommit", "openspec.check"]
+    assert gates(ctx) == ["prepush", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-251/S2"
@@ -164,15 +196,15 @@ defmodule Ops.LandTest do
 
     assert {{:ok, push}, _} = land(%{ctx | opts: moved}, ["lane/one", "lane/two"])
 
-    assert push =~ "push origin HEAD:main"
+    assert push =~ "push --atomic"
     assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
 
-    assert gates(ctx) == List.duplicate(["precommit", "openspec.check"], 2) |> List.flatten()
+    assert gates(ctx) == ["prepush", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-251/S4"
   test "a conflicting main is aborted with its paths before any gate", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
 
     put(ctx.main, "one.txt", "other")
@@ -196,18 +228,18 @@ defmodule Ops.LandTest do
   test "a branch that moved mix.lock gets deps before the gates", ctx do
     assert {{:ok, _push}, _} = land(ctx, ["lane/lock"], name: "lock")
 
-    assert steps(ctx) == ["deps.get", "precommit", "openspec.check"]
+    assert steps(ctx) == ["deps.get", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-255/S2"
   test "a main that moved mix.lock before the run gets deps before the gates", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
     git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/locked"])
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
 
-    assert steps(ctx) == ["precommit", "deps.get", "precommit", "openspec.check"]
+    assert steps(ctx) == ["prepush", "deps.get", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-255/S3"
@@ -216,8 +248,7 @@ defmodule Ops.LandTest do
 
     assert {{:ok, _push}, _} = land(%{ctx | opts: moved}, ["lane/one"])
 
-    assert steps(ctx) ==
-             ["precommit", "openspec.check", "deps.get", "precommit", "openspec.check"]
+    assert steps(ctx) == ["prepush", "deps.get", "prepush"]
   end
 
   @tag scenario: "coding-loop/FR-255/S4"
@@ -226,7 +257,7 @@ defmodule Ops.LandTest do
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
 
-    assert steps(ctx) == ["precommit", "openspec.check"]
+    assert steps(ctx) == ["prepush"]
   end
 
   @tag scenario: "coding-loop/FR-255/S5"
@@ -253,17 +284,17 @@ defmodule Ops.LandTest do
     |> File.read!()
     |> String.split("\n", trim: true)
     |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
-    |> Enum.filter(&(&1 in ["precommit", "openspec.check"]))
+    |> Enum.filter(&(&1 == "prepush"))
   end
 
   @tag scenario: "coding-loop/FR-256/S1"
   test "ship: a red land pushes nothing and writes no log row", ctx do
     before = rev(ctx.origin, "main")
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "precommit"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
     log = Path.join(ctx.tmp_dir, "decisions.tsv")
 
     assert {{:error, message}, _} = ship(%{ctx | opts: red}, ["lane/one"], log: log)
-    assert message =~ "`mix precommit` failed"
+    assert message =~ "`mix prepush` failed"
     assert rev(ctx.origin, "main") == before
     refute File.exists?(log)
   end
@@ -276,6 +307,7 @@ defmodule Ops.LandTest do
     assert {{:ok, sha}, _} = ship(ctx, ["lane/one", "lane/two"], log: log)
 
     assert String.trim(rev(ctx.origin, "main")) == sha
+    assert String.trim(rev(ctx.origin, "green")) == sha
     assert String.trim(git(ctx.wt, ["rev-parse", "HEAD"])) == sha
 
     assert [row] = log |> File.read!() |> String.split("\n", trim: true)
