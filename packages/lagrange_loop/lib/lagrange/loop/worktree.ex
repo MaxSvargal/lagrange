@@ -6,6 +6,7 @@ defmodule Lagrange.Loop.Worktree do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Lagrange.Loop.Git
 
@@ -25,6 +26,7 @@ defmodule Lagrange.Loop.Worktree do
     File.mkdir_p!(Path.dirname(path))
 
     with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]) do
+      LaneNew.node_modules(repo, path)
       if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
     end
   end

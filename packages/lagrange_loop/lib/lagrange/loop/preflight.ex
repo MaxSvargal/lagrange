@@ -23,6 +23,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.LaneNew
   alias Lagrange.Loop.{BaseProof, Git, Prompt, Skills, Tasks, Worktree}
 
   @doc "The reasons to refuse the start, empty when it may go on."
@@ -172,6 +173,7 @@ defmodule Lagrange.Loop.Preflight do
     Git.run!(start.root, ["worktree", "add", "-q", "--detach", dir, sha])
 
     try do
+      LaneNew.node_modules(start.root, dir)
       prepared = if Keyword.get(opts, :prepare, true), do: Worktree.prepare(dir), else: :ok
 
       case {prepared, finish.(dir)} do

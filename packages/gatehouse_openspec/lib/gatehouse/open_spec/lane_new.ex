@@ -2,8 +2,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
   Creates a lane worktree ready to commit in (`testing/FR-1109`): `git
   worktree add -b lane/NAME DIR BASE`, the directories the invoking
-  checkout's `deps/` and `_build/` resolve to cloned in (copy-on-write
-  where the OS allows), never a link to them, then the session hook's
+  checkout's `deps/`, `_build/` and `assets/node_modules` resolve to cloned
+  in (copy-on-write where the OS allows), never a link to them, `npm ci`
+  in `assets` instead when there is no `node_modules` to clone, then the session hook's
   once-per-lock preparation (`testing/FR-1003`) run on it, which also
   installs the githooks. Refuses an existing branch or directory before
   touching anything. With a change, claims it for the lane on the claims
@@ -41,7 +42,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
          :ok <- add(root, branch, dir, base) |> unclaim(root, opts[:change]),
-         :ok <- clone_in(root, dir) do
+         :ok <- clone_in(root, dir),
+         :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
     end
   end
@@ -103,6 +105,39 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
 
     :ok
+  end
+
+  @doc """
+  Gives the worktree `dir` the `assets/node_modules` its gates need: a
+  clone of `root`'s when it has one, else `npm ci` in `assets` when `dir`
+  holds a `package-lock.json`. Never fails: a missing `npm` or a failed
+  install is a note on stderr.
+  """
+  @spec node_modules(Path.t(), Path.t(), [{String.t(), String.t()}]) :: :ok
+  def node_modules(root, dir, env \\ []) do
+    source = Path.join(root, "assets/node_modules")
+    target = Path.join(dir, "assets/node_modules")
+    assets = Path.join(dir, "assets")
+
+    cond do
+      File.dir?(source) and File.dir?(assets) ->
+        File.rm_rf!(target)
+        copy(source, target)
+
+      File.regular?(Path.join(assets, "package-lock.json")) ->
+        npm_ci(assets, env)
+
+      true ->
+        :ok
+    end
+  end
+
+  defp npm_ci(assets, env) do
+    case System.shell("npm ci", cd: assets, env: env, stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      {_, 127} -> IO.puts(:stderr, "note: npm is not installed; #{assets} has no node_modules")
+      {out, _} -> IO.puts(:stderr, "note: npm ci failed in #{assets}:\n" <> String.trim(out))
+    end
   end
 
   defp copy(source, target) do
