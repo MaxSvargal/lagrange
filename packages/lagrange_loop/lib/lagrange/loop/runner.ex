@@ -67,8 +67,8 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
-      opts = Keyword.put(opts, :profile, profile)
       base = opts[:base] || Gatehouse.Base.ref(root)
+      opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
       check = Keyword.get(opts, :check, &Gate.check/4)
 
       reasons =
@@ -81,9 +81,10 @@ defmodule Lagrange.Loop.Runner do
               %{
                 root: root,
                 changes: changes,
-                base: base,
+                base: opts[:start_at],
                 config: config,
-                env: opts[:env] || System.get_env()
+                env: opts[:env] || System.get_env(),
+                proofs: HostProfile.proofs_dir(profile)
               },
               Keyword.put_new(preflight, :finish, fn dir ->
                 check.(dir, config[:finish_gate], base, env: [])
@@ -184,11 +185,11 @@ defmodule Lagrange.Loop.Runner do
     [first | rest] = changes
 
     :ok =
-      Worktree.create(root, worktree, branches[first], from[first] || base,
+      Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
         prepare: Keyword.get(opts, :prepare, true)
       )
 
-    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || base)))
+    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at])))
     loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
 
     depends =
@@ -203,6 +204,7 @@ defmodule Lagrange.Loop.Runner do
       mode: mode,
       worktree: worktree,
       base: base,
+      brings: opts[:start_at],
       config: config,
       coder: coder,
       profile: opts[:profile],
@@ -626,9 +628,9 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
   defp bring_base(st, change, kept) do
     wt = st.worktree
-    :ok = Git.fetch_base(wt, st.base)
+    :ok = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
-    base = Git.commit(wt, st.base)
+    base = Git.commit(wt, st.brings)
 
     cond do
       is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
@@ -639,11 +641,11 @@ defmodule Lagrange.Loop.Runner do
 
       true ->
         with {:ok, _} <-
-               Git.run(wt, ["merge", "-q", "--no-edit", st.base], env: Git.runner_env()),
+               Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()),
              to = Git.run!(wt, ["rev-parse", "HEAD"]),
              :ok <- restore_kept(wt, kept) do
           record(st, nil, change, "base_merged", %{
-            "base" => st.base,
+            "base" => st.brings,
             "commit" => base,
             "from" => head,
             "to" => to
@@ -665,12 +667,12 @@ defmodule Lagrange.Loop.Runner do
     paths = String.split(out, "\n", trim: true)
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
-    record(st, nil, change, "base_conflict", %{"base" => st.base, "paths" => paths})
+    record(st, nil, change, "base_conflict", %{"base" => st.brings, "paths" => paths})
 
     {:conflict,
-     "the base #{st.base} moved and conflicts with branch #{st.branches[change]} in: " <>
+     "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
        Enum.join(paths, ", ") <>
-       "; merge #{st.base} into the branch resolving these paths, then answer"}
+       "; merge #{st.brings} into the branch resolving these paths, then answer"}
   end
 
   defp start_task(st, task, switched) do
@@ -1684,6 +1686,7 @@ defmodule Lagrange.Loop.Runner do
         run: String.slice(loop.id, 0, 8),
         worktree: worktree,
         base: loop.base,
+        brings: Git.start_point(root, loop.base, [run.change]),
         config: config,
         coder: nil,
         profile: profile,

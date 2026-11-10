@@ -24,15 +24,20 @@
 # whole proof is run then even for a tip green covers, unless the tip already has a whole verdict or
 # the marker names it. Each whole proof writes SHA and `passed` or `failed LOG` to
 # MIRROR/lagrange-green-full (deployment/FR-295).
+# While a proof runs, MIRROR/lagrange-green-proving holds SHA and this script's pid, so a loop
+# preflight of the same commit waits for its verdict instead of proving it again; it is removed
+# once the round recorded its verdict (coding-loop/FR-260).
 set -uo pipefail
 
 [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR SHA PREPUSH_HELPER\n' >&2; exit 2; }
 mirror="$1" sha="$2" helper="$3"
 marker="$mirror/lagrange-green-failed"
 full="$mirror/lagrange-green-full"
+proving="$mirror/lagrange-green-proving"
 asked=""
 [ -e "$mirror/lagrange-green-full-request" ] && rm -f "$mirror/lagrange-green-full-request" && asked=1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+trap 'rm -f "$proving"' EXIT
 
 record() {
   printf '%s\t%s\n' "$sha" "$1" > "$marker.$$" && mv "$marker.$$" "$marker"
@@ -50,6 +55,7 @@ fail() {
 status=0
 
 while :; do
+  rm -f "$proving"
   attempts=0
   while :; do
     tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main || true)"
@@ -79,6 +85,7 @@ while :; do
   done
   [ -n "$since" ] || asked=""
 
+  printf '%s\t%s\n' "$sha" "$$" > "$proving.$$" && mv "$proving.$$" "$proving"
   outfile="$(mktemp)"
   "$helper" --wait "$short" > "$outfile" 2>&1
   code=$?

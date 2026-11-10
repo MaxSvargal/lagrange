@@ -38,6 +38,20 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
+  @doc false
+  @spec start_point(Path.t(), String.t(), [String.t()]) :: String.t()
+  def start_point(dir, base, changes) do
+    green = "origin/green"
+
+    if base in ["main", "origin/main"] and commit(dir, "refs/remotes/" <> green) != nil and
+         Enum.all?(changes, &same?(dir, green, base, Path.join("openspec/changes", &1))),
+       do: green,
+       else: base
+  end
+
+  defp same?(dir, a, b, path),
+    do: match?({:ok, _}, run(dir, ["diff", "--quiet", a, b, "--", path]))
+
   @doc """
   Fetches the remote a base ref like `origin/main` names, when `dir`'s
   repository has it; a failed fetch leaves the local ref as it was.

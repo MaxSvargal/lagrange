@@ -16,7 +16,8 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks, PriorityHold, StreamCost, Tasks}
+  alias Lagrange.Loop.{BaseProof, Claims, Config, Git, HostProfile, Inbox, Locks, Preflight}
+  alias Lagrange.Loop.{PriorityHold, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @type row :: %{
@@ -59,6 +60,7 @@ defmodule Lagrange.Loop.Watch do
     Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
+    {proving, unproven} = base_proofs(root, base, rows, config, opts[:profile])
 
     ctx = %{
       paused: paused(root),
@@ -71,7 +73,9 @@ defmodule Lagrange.Loop.Watch do
       followups_max: config[:followups_max],
       ran: ran(root),
       planning: planning(root),
-      claimed: claimed
+      claimed: claimed,
+      proving: proving,
+      unproven: unproven
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
@@ -108,7 +112,10 @@ defmodule Lagrange.Loop.Watch do
   `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
   optionally `:claimed`, the holders of changes others claim, `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, and `:streams`, the reason by stream name that
-  `coding-loop/FR-031` holds it).
+  `coding-loop/FR-031` holds it, `:proving`, the reason by change that
+  `coding-loop/FR-260` holds it while its start commit is being proved, and
+  `:unproven`, the unproven start commit by change, of which one line per
+  commit starts in a tick).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -159,6 +166,9 @@ defmodule Lagrange.Loop.Watch do
                | waiting
              ], held}
 
+          reason = ctx[:proving][r.id] ->
+            {starts, [{r.id, reason} | waiting], held}
+
           length(starts) >= room ->
             {starts, [{r.id, "the machine's limit of #{ctx.limit} loops at once"} | waiting],
              held}
@@ -178,6 +188,7 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
+    {lines, waiting} = one_prover(lines, waiting, ctx)
 
     {plan_rows, plan_claimed} =
       if ctx.paused,
@@ -201,6 +212,65 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
+  end
+
+  defp one_prover(lines, waiting, ctx) do
+    unproven = ctx[:unproven] || %{}
+
+    {lines, {waiting, _taken}} =
+      Enum.flat_map_reduce(lines, {waiting, %{}}, fn line, {waiting, taken} ->
+        shas = line |> Enum.map(&unproven[&1]) |> Enum.reject(&is_nil/1)
+
+        case Enum.find(shas, &Map.has_key?(taken, &1)) do
+          nil ->
+            {[line], {waiting, Enum.reduce(shas, taken, &Map.put_new(&2, &1, holder(line)))}}
+
+          sha ->
+            reason =
+              "the base #{String.slice(sha, 0, 8)} is being proved by #{taken[sha]} first"
+
+            {[], {Enum.reduce(line, waiting, &[{&1, reason} | &2]), taken}}
+        end
+      end)
+
+    {lines, waiting}
+  end
+
+  defp base_proofs(root, base, rows, config, profile) do
+    case profile || HostProfile.load(root) do
+      {:error, _} ->
+        {%{}, %{}}
+
+      {:ok, profile} ->
+        base_proofs(root, base, rows, config, profile)
+
+      profile ->
+        dir = HostProfile.proofs_dir(profile)
+
+        ats =
+          for r <- rows, r.status == "approved", do: {r.id, Git.start_point(root, base, [r.id])}
+
+        states =
+          ats
+          |> Enum.map(&elem(&1, 1))
+          |> Enum.uniq()
+          |> Map.new(&{&1, base_state(root, &1, config, dir)})
+
+        {for({id, at} <- ats, {:proving, reason} <- [states[at]], into: %{}, do: {id, reason}),
+         for({id, at} <- ats, {:unproven, sha} <- [states[at]], into: %{}, do: {id, sha})}
+    end
+  end
+
+  defp base_state(root, at, config, dir) do
+    with sha when is_binary(sha) <- Git.commit(root, at),
+         nil <- Preflight.proven(root, at, config[:finish_gate]) do
+      case BaseProof.prover(dir, BaseProof.mirror(root, at), sha) do
+        nil -> {:unproven, sha}
+        by -> {:proving, "the base #{String.slice(sha, 0, 8)} is being proved by #{by}"}
+      end
+    else
+      _ -> nil
+    end
   end
 
   defp unprioritized(%{priority: nil}, %{unprioritized: reason}) when is_binary(reason),

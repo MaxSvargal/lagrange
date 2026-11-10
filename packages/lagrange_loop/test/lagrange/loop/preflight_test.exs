@@ -96,7 +96,8 @@ defmodule Lagrange.Loop.PreflightTest do
         assert {{:ok, _, _}, _} =
                  run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
                    preflight: @pre ++ [finish: &__MODULE__.finish/1],
-                   env: %{}
+                   env: %{},
+                   base: Git.commit(root, "main")
                  )
       end)
 

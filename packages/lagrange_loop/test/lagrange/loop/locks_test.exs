@@ -84,6 +84,7 @@ defmodule Lagrange.Loop.LocksTest do
         "d" => planned("status: approved\nstream: stock\n", read)
       })
 
+    git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
     assert tick(root).start == [["c"], ["d"]]
   end
 
