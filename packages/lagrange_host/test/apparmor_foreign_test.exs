@@ -2,6 +2,8 @@
 defmodule LagrangeHost.ApparmorForeignTest do
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

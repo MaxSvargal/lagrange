@@ -2,6 +2,8 @@
 defmodule LagrangeHost.HostLoopPinsTest do
   use ExUnit.Case, async: false
 
+  @moduletag :local_play
+
   import ExUnit.CaptureIO
 
   @moduletag :tmp_dir

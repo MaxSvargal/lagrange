@@ -2,6 +2,8 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
   @moduledoc "`deployment/FR-212`: a host that has converged refuses to replace a marked secret."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

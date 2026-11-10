@@ -42,6 +42,8 @@ fun LagrangeTestKit.Lanes.off/1
 fun LagrangeTestKit.Lanes.preflight/1
 fun LagrangeTestKit.Lanes.preflight/2
 fun LagrangeTestKit.Lanes.tagged?/2
+fun LagrangeTestKit.Lanes.tiers/1
+fun LagrangeTestKit.Lanes.tiers/2
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.as/2

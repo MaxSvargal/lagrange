@@ -53,4 +53,50 @@ defmodule Ops.LocalPlayGateTest do
   end
 
   defp allowed, do: []
+
+  @host "packages/lagrange_host"
+  @play ~r/LocalPlay\.cmd\(/
+
+  defp untagged(files) do
+    for {path, text} <- files,
+        text =~ @play,
+        not LagrangeTestKit.Lanes.tagged?(text, :local_play),
+        do: path
+  end
+
+  @tag scenario: "testing/FR-1188/S3"
+  test "testing/FR-1188/S3 a lagrange_host test that runs a play carries :local_play" do
+    files =
+      for rel <-
+            Gatehouse.SourceRules.listed(@root, @host <> "/test/**/*_test.exs", excluded: true),
+          do: {rel, File.read!(Path.join(@root, rel))}
+
+    assert untagged(files) == [], "tag these @moduletag :local_play: #{inspect(untagged(files))}"
+  end
+
+  @tag scenario: "testing/FR-1188/S3"
+  test "testing/FR-1188/S3 an untagged module calling LocalPlay is named" do
+    plain = "defmodule A do\n  test \"x\", do: LocalPlay.cmd([])\nend\n"
+
+    tagged =
+      "defmodule B do\n  @moduletag :local_play\n  test \"x\", do: LocalPlay.cmd([])\nend\n"
+
+    assert untagged([{"a_test.exs", plain}, {"b_test.exs", tagged}]) == ["a_test.exs"]
+  end
+
+  @tag scenario: "testing/FR-1188/S1"
+  test "testing/FR-1188/S1 no gate lane runs a local play or a container, and both are held back" do
+    gate = LagrangeTestKit.Lanes.gate([]) |> Enum.map(&elem(&1, 0))
+    refute :local_play in gate
+    refute :integration_docker in gate
+
+    assert "local_play" in Ops.Lanes.held_tags()
+    assert "integration_docker" in Ops.Lanes.held_tags()
+
+    assert [{"tier-local_play-host", @host, ["--only", "local_play"], _}] =
+             for({:local_play, lane} <- LagrangeTestKit.Lanes.tiers([]), do: lane)
+
+    helper = File.read!(Path.join([@root, @host, "test/test_helper.exs"]))
+    assert helper =~ ":local_play"
+  end
 end
