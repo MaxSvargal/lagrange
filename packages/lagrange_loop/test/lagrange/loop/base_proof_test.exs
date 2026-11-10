@@ -151,6 +151,20 @@ defmodule Lagrange.Loop.BaseProofTest do
   end
 
   @tag scenario: "coding-loop/FR-260/S2"
+  test "a bare branch base finds the green proof through origin", %{dir: dir} do
+    root = repo!(dir, %{})
+    {mirror, sha} = mirrored(root, dir)
+    {waiter, line} = waiter(root, dir, "main")
+
+    assert line =~ "is being proved by the green proof"
+    git!(dir, ["--git-dir", mirror, "update-ref", "refs/heads/green", sha])
+    File.rm!(Path.join(mirror, "lagrange-green-proving"))
+
+    assert Task.await(waiter, 10_000) == []
+    refute_received :waiter_finish
+  end
+
+  @tag scenario: "coding-loop/FR-260/S2"
   test "a base the green proof failed is red with the marker's text", %{dir: dir} do
     root = repo!(dir, %{})
     {mirror, sha} = mirrored(root, dir)

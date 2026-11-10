@@ -26,7 +26,7 @@ defmodule Lagrange.Loop.BaseProof do
   @doc false
   @spec mirror(Path.t(), String.t()) :: Path.t() | nil
   def mirror(root, base) do
-    with [remote, _branch] <- String.split(base, "/", parts: 2),
+    with remote = remote(root, base),
          {url, 0} <-
            System.cmd("git", ["remote", "get-url", remote], cd: root, stderr_to_stdout: true),
          path = Path.expand(String.trim(url), root),
@@ -34,6 +34,19 @@ defmodule Lagrange.Loop.BaseProof do
       path
     else
       _ -> nil
+    end
+  end
+
+  defp remote(root, base) do
+    case String.split(base, "/", parts: 2) do
+      [remote, _branch] ->
+        remote
+
+      [branch] ->
+        case System.cmd("git", ["config", "--get", "branch.#{branch}.remote"], cd: root) do
+          {remote, 0} -> String.trim(remote)
+          _ -> "origin"
+        end
     end
   end
 
