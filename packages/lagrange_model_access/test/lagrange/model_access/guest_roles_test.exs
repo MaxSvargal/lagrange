@@ -27,7 +27,10 @@ defmodule Lagrange.ModelAccess.GuestRolesTest do
         ["-c", "local", "play.yml"] ++ args,
       cd: root,
       stderr_to_stdout: true,
-      env: [{"ANSIBLE_NOCOLOR", "1"}, {"ANSIBLE_ROLES_PATH", @roles}]
+      env: [
+        {"ANSIBLE_NOCOLOR", "1"},
+        {"ANSIBLE_ROLES_PATH", Enum.join([@roles, LagrangeHost.package_roles()], ":")}
+      ]
     )
   end
 

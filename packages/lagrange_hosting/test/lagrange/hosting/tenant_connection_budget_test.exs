@@ -46,7 +46,7 @@ defmodule Lagrange.Hosting.TenantConnectionBudgetTest do
       env: [
         {"ANSIBLE_NOCOLOR", "1"},
         {"PYTHONDONTWRITEBYTECODE", "1"},
-        {"ANSIBLE_ROLES_PATH", @roles},
+        {"ANSIBLE_ROLES_PATH", Enum.join([@roles, LagrangeHost.package_roles()], ":")},
         {"LAGRANGE_PRODUCT", nil}
       ]
     )
