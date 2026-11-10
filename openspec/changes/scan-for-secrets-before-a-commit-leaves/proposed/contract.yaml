@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1182/S1
+    test: test/gatehouse/secrets_test.exs
+    app: gatehouse
+  - id: verification/FR-1182/S2
+    test: test/gatehouse/secrets_test.exs
+    app: gatehouse
+  - id: verification/FR-1182/S3
+    test: test/gatehouse/secrets_test.exs
+    app: gatehouse
+  - id: verification/FR-1182/S4
+    test: test/gatehouse/secrets_test.exs
+    app: gatehouse
+  - id: verification/FR-1182/S5
+    test: test/gatehouse/preset_test.exs
+    app: gatehouse
+  - id: verification/FR-1183/S1
+    test: test/pre_push_secrets_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1183/S2
+    test: test/pre_push_secrets_test.exs
+    app: lagrange_ops
+  - id: verification/FR-1183/S3
+    test: test/pre_push_secrets_test.exs
+    app: lagrange_ops
