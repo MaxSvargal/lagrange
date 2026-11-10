@@ -78,12 +78,12 @@ None.
 
 ## Consumers
 
-- Lagrange's own loop on the dev server:
-  `packages/lagrange_loop/lib/lagrange/loop/preflight.ex`, whose eight
-  preflights proved one base at once.
+- `packages/lagrange_loop/lib/lagrange/loop/preflight.ex` in Lagrange's own loop on
+  the dev server, whose eight preflights proved one base at once.
 - RESHER's loop on the same server, whose loops prove their base the
   same way.
 
-Cost: one module of about 80 lines, a pass row the preflight appends, and
-four lines in `lagrange-green`.
-Escape hatch: `preflight: false` in the runner options; the profile's `root` pointed at a fresh directory drops every hold.
+Cost: one module of about 140 lines, a pass row the preflight appends,
+four lines in `lagrange-green`, a start point of ten lines and a watch hold
+of about thirty.
+Escape hatch: `preflight: false` in the runner options; the profile's `root` pointed at a fresh directory drops every hold; `--base` naming a commit keeps a loop off green.

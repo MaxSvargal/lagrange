@@ -68,8 +68,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
-      at = Git.start_point(root, base, changes)
-      opts = Keyword.merge(opts, profile: profile, start_at: at)
+      opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
       check = Keyword.get(opts, :check, &Gate.check/4)
 
       reasons =
@@ -82,7 +81,7 @@ defmodule Lagrange.Loop.Runner do
               %{
                 root: root,
                 changes: changes,
-                base: at,
+                base: opts[:start_at],
                 config: config,
                 env: opts[:env] || System.get_env(),
                 proofs: HostProfile.proofs_dir(profile)
