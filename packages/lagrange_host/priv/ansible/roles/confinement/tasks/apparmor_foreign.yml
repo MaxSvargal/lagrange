@@ -13,7 +13,7 @@
   changed_when: false
   check_mode: false
 
-- name: The files other than the platform's and the listed tenants', as [path, owning package or -]
+- name: The files other than the platform's, as [path, owning package or -]
   ansible.builtin.set_fact:
     lagrange_aa_foreign: >-
       {{ lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
@@ -27,7 +27,7 @@
           | rejectattr(0, 'in', lagrange_aa_own) | list) }}
   vars:
     lagrange_aa_own: >-
-      {{ ([lagrange_product] + lagrange_aa_tenants | default([]))
+      {{ ([lagrange_aa_bwrap_product | default(lagrange_product), lagrange_product] | unique)
          | map('regex_replace', '^', lagrange_aa_dir ~ '/') | map('regex_replace', '$', '-bwrap') | list }}
 
 - name: Unload a profile file no package owns that attaches bwrap, before its file goes
@@ -59,7 +59,7 @@
       {{ lagrange_aa_foreign_kept | length }} other profile file(s) attach /usr/bin/bwrap:
       {% for f in lagrange_aa_foreign_kept %}{{ f[0] }} ({{ ('owned by package ' ~ f[1]) if f[1] != '-' else 'no package owns it' }}){{ ', ' if not loop.last }}{% endfor %};
       two profiles on one binary leave neither attached, so bwrap cannot create a user namespace.
-      Keep {{ lagrange_aa_dir }}/{{ lagrange_product }}-bwrap and remove the others{{ '' if lagrange_aa_remove_foreign | bool else ' (this play does not remove a file it did not write)' }}
+      Keep {{ lagrange_aa_dir }}/{{ lagrange_aa_bwrap_product | default(lagrange_product) }}-bwrap and remove the others{{ '' if lagrange_aa_remove_foreign | bool else ' (this play does not remove a file it did not write)' }}
     quiet: true
 
 - name: The platform's profile replaces the removed one in the kernel

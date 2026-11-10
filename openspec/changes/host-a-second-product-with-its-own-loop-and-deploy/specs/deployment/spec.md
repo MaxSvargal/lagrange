@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-296` - a loop host serves the tenants its declaration lists
 
-A repository whose `ops/host.exs` sets `kind: :loop_host` and whose inventory sets `lagrange_tenants` SHALL have `mix host.converge` run the host play and then the `loop` play on the same machine, in that order, from one `site.yml`, instead of refusing. Such a declaration that sets `lagrange_host` SHALL still be refused before any command runs. With tenants listed, the `loop` play SHALL remove an unowned AppArmor profile attaching `/usr/bin/bwrap` only when it is neither its own `<loop product>-bwrap` nor `<tenant>-bwrap` of a listed tenant. A declaration without `lagrange_tenants` SHALL converge exactly as before.
+A repository whose `ops/host.exs` sets `kind: :loop_host` and whose inventory sets `lagrange_tenants` SHALL have `mix host.converge` run the host play and then the `loop` play on the same machine, in that order, from one `site.yml`, instead of refusing. Such a declaration that sets `lagrange_host` SHALL still be refused before any command runs. On a machine in the `loop` group exactly one profile file SHALL attach `/usr/bin/bwrap`, the loop's `<loop product>-bwrap`: the host play SHALL write, load and check no `<product>-bwrap` of its own there and SHALL leave the loop's file in place, and the `loop` play SHALL remove every other unowned profile file attaching `/usr/bin/bwrap`, a tenant's former `<tenant>-bwrap` included. A declaration without `lagrange_tenants` SHALL converge exactly as before.
 
 #### Scenario: a loop host with a tenant row runs the host play, then the loop play {#deployment/FR-296/S1}
 - **GIVEN** a `kind: :loop_host` declaration with a loop owner, one repository row and `lagrange_tenants` listing one tenant
@@ -14,10 +14,15 @@ A repository whose `ops/host.exs` sets `kind: :loop_host` and whose inventory se
 - **WHEN** `mix host.converge --dry-run` runs
 - **THEN** it raises naming `lagrange_host`, and no `ansible-playbook` command runs
 
-#### Scenario: the loop play keeps a listed tenant's bwrap profile {#deployment/FR-296/S3}
+#### Scenario: the loop play keeps only its own bwrap profile {#deployment/FR-296/S3}
 - **GIVEN** a loop host listing tenant `demo`, and unowned profile files `lagrange-loop-bwrap`, `demo-bwrap` and `other-bwrap` that attach `/usr/bin/bwrap`
 - **WHEN** the loop play's AppArmor tasks run with foreign removal on
-- **THEN** `lagrange-loop-bwrap` and `demo-bwrap` stay, and `other-bwrap` is removed
+- **THEN** `lagrange-loop-bwrap` stays, and `demo-bwrap` and `other-bwrap` are removed
+
+#### Scenario: the host play on a loop host writes no bwrap profile {#deployment/FR-296/S4}
+- **GIVEN** a machine in the `loop` and `platform` groups holding the unowned files `lagrange-loop-bwrap` and a former `demo-bwrap`
+- **WHEN** the host play's AppArmor profile tasks run for product `demo`
+- **THEN** they write `demo-unshare` and no `demo-bwrap`, leave `lagrange-loop-bwrap` in place and pass, while on a machine only in `platform` they still write `demo-bwrap`
 
 ### Requirement: `deployment/FR-297` - a loop host's loop group is no tenant's account
 

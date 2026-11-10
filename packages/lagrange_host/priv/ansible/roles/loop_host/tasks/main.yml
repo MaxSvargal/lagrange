@@ -36,7 +36,6 @@
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
     lagrange_aa_remove_foreign: true
-    lagrange_aa_tenants: "{{ lagrange_tenants | default([]) | map(attribute='name') | list }}"
 
 - name: Bwrap creates a user namespace as the loop owner
   when: lagrange_kernel_apply | default(true) | bool

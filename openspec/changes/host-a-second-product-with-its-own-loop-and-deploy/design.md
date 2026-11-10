@@ -21,9 +21,11 @@ What each part of the owner's request needs:
 
 The host play goes first so the tenant's accounts, database and release exist before the loop play reads the machine, and so the loop play's last word on the shared roles (`base`, `toolchain`, `access`, `databases`, `confinement`) is the same as today's. The alternative, a third `kind:` for a mixed host, duplicates the two plays' selection for no difference in what runs.
 
-### D2. The loop play keeps the listed tenants' bwrap profiles
+### D2. One bwrap profile file on a loop host, the loop's
 
-`confinement`'s `apparmor_foreign.yml`, run by the loop play with `lagrange_aa_remove_foreign: true`, removes every unowned profile attaching `/usr/bin/bwrap` except `<lagrange_product>-bwrap`, and the loop play's product is `lagrange-loop`. With tenants on the machine it would delete a tenant's own `<tenant>-bwrap`, and the next host play would write it back: two converges that undo each other. The kept set becomes the loop's profile plus one per listed tenant name. A profile no row names is still removed.
+`confinement`'s `apparmor_foreign.yml`, run by the loop play with `lagrange_aa_remove_foreign: true`, removes every unowned profile attaching `/usr/bin/bwrap` except `<lagrange_product>-bwrap`, and the loop play's product is `lagrange-loop`. With tenants on the machine the host play would write a `<product>-bwrap` the loop play then deletes, and the next host play would write it back: two converges that undo each other. Keeping both files is no answer either: each declares `profile bwrap /usr/bin/bwrap`, and a boot-time load that adds profiles can fail the second.
+
+So a machine in the `loop` group holds one file, the loop's. `confinement` names the product whose file holds the bwrap profile, `lagrange_aa_bwrap_product`: `lagrange-loop` in the `loop` group, the play's own product elsewhere. The host play there writes, loads and checks only its `<product>-unshare`, and its foreign check keeps the loop's file and tolerates its own former `<product>-bwrap`, so a machine that became a loop host converges instead of refusing. The loop play, which runs next, keeps only `lagrange-loop-bwrap` and removes the former file. The first converge of a fresh loop host with tenants loads `bwrap` in the loop play, a few tasks after the host play; a tenant release starting in between runs without the profile until then.
 
 ### D3. The firewall moves into the declaration
 
