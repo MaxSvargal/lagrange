@@ -5,7 +5,10 @@ defmodule Lagrange.Loop.Land do
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
   or `git merge --ff-only M` in a checkout that has the base. A lost swap
-  rebases and grades again. A conflict, a red gate or a checkout whose
+  rebases and grades again. With `push: true` the base follows the fetched
+  `origin` first, and M goes to `origin`'s `main` and `green` in one atomic
+  push leased on OLD and the fetched `green` before the swap; a refused
+  lease is a moved base. A conflict, a red gate or a checkout whose
   uncommitted files block the fast-forward leaves the base unchanged.
   """
   @moduledoc tier: :internal
@@ -18,7 +21,7 @@ defmodule Lagrange.Loop.Land do
   Lands `branch`, checked out in `worktree` of `root`, on the local
   branch `base`. Options: `:subject` (the merge's subject), `:body`,
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
-  `:findings`; default passes), `:attempts`. `{:ok, m}`, or
+  `:findings`; default passes), `:attempts`, `:push`. `{:ok, m}`, or
   `{:error, :conflict | :gate | :checkout, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
@@ -48,12 +51,12 @@ defmodule Lagrange.Loop.Land do
     do: {:error, :conflict, "the base #{base} kept moving; no swap held"}
 
   defp attempt(root, worktree, branch, base, grade, opts, left) do
-    old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
-
-    with :ok <- rebase(worktree, old),
+    with :ok <- follow(root, base, opts[:push]),
+         old = Git.run!(root, ["rev-parse", "refs/heads/" <> base]),
+         :ok <- rebase(worktree, old),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts) do
-      case swap(root, base, m, old) do
+      case publish(root, base, m, old, opts[:push]) do
         :ok ->
           Git.run!(worktree, ["switch", "-q", branch])
           {:ok, m}
@@ -72,6 +75,43 @@ defmodule Lagrange.Loop.Land do
         {:error, kind, detail}
     end
   end
+
+  defp follow(root, base, true) do
+    _ = Git.run(root, ["fetch", "-q", "origin"])
+    old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
+
+    case Git.commit(root, "refs/remotes/origin/" <> base) do
+      nil -> :ok
+      ^old -> :ok
+      fetched -> with :moved <- swap(root, base, fetched, old), do: :ok
+    end
+  end
+
+  defp follow(_root, _base, _push), do: :ok
+
+  defp publish(root, base, m, old, true) do
+    leases =
+      ["--force-with-lease=refs/heads/#{base}:#{old}"] ++
+        for green <- [Git.commit(root, "refs/remotes/origin/green")],
+            green != nil,
+            do: "--force-with-lease=refs/heads/green:#{green}"
+
+    refspecs = ["#{m}:refs/heads/#{base}", "#{m}:refs/heads/green"]
+
+    case Git.run(root, ["push", "-q", "--atomic" | leases] ++ ["origin" | refspecs]) do
+      {:ok, _} ->
+        with :moved <- swap(root, base, m, old), do: :ok
+
+      {:error, {_, out}} ->
+        _ = Git.run(root, ["fetch", "-q", "origin"])
+
+        if Git.commit(root, "refs/remotes/origin/" <> base) == old,
+          do: {:error, :conflict, %{files: [], output: out}},
+          else: :moved
+    end
+  end
+
+  defp publish(root, base, m, old, _), do: swap(root, base, m, old)
 
   defp rebase(worktree, old) do
     case Git.run(worktree, ["merge-base", "--is-ancestor", old, "HEAD"]) do
