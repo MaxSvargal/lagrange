@@ -217,4 +217,65 @@ defmodule LagrangeHost.HostPlaysTest do
                derived_plays("demo", Path.join(root, "demo"))
     end
   end
+
+  describe "deployment/FR-296/S1" do
+    @describetag scenario: "deployment/FR-296/S1"
+    @describetag subject: "deployment/FR-296/S1"
+
+    test "a loop host with a tenant row runs the host play, then the loop play",
+         %{tmp_dir: root} do
+      File.cp_r!(Path.join(@fixtures, "loop_host_tenant"), root)
+      assert {:ok, [:host, :loop]} = LagrangeHost.Inventory.plays(LagrangeHost.load(root), root)
+
+      assert [host, loop] = derived_plays("loop_host_tenant", root)
+
+      assert {host["name"], host["hosts"]} == {"Provision the host and its tenants", "platform"}
+      assert {loop["name"], loop["hosts"]} == {"Converge the loop host", "loop"}
+    end
+  end
+end
+
+defmodule LagrangeHost.HostPlaysLoopTenantTest do
+  @moduledoc "`deployment/FR-296/S2`: a loop host is never another host's tenant."
+  # Sync: cwd -- host.converge reads the declaration from the working directory
+  use ExUnit.Case, async: false
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @fixtures Path.expand("fixtures", __DIR__)
+
+  describe "deployment/FR-296/S2" do
+    @describetag scenario: "deployment/FR-296/S2"
+    @describetag subject: "deployment/FR-296/S2"
+
+    test "a loop host that sets lagrange_host is refused naming it, and nothing runs",
+         %{tmp_dir: root} do
+      File.cp_r!(Path.join(@fixtures, "loop_host"), root)
+
+      File.write!(
+        Path.join(root, "ops/ansible/inventory/group_vars/all/host.yml"),
+        "lagrange_host: box\n"
+      )
+
+      test = self()
+
+      runner = fn exe, args, _opts ->
+        send(test, {:ran, exe, args})
+        {"", 0}
+      end
+
+      error =
+        assert_raise ArgumentError, fn ->
+          File.cd!(root, fn ->
+            Mix.Tasks.Host.Converge.run(["--dry-run"],
+              runner: runner,
+              dirs: [LagrangeHost.package_roles()]
+            )
+          end)
+        end
+
+      assert error.message =~ "lagrange_host"
+      refute_received {:ran, _exe, _args}
+    end
+  end
 end
