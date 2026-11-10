@@ -123,6 +123,48 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert length(worktrees(ctx.main)) == 2
   end
 
+  @tag scenario: "testing/FR-009/S4"
+  test "testing/FR-009/S4 the hand-back repeats only the packages whose tests the lane changed",
+       ctx do
+    File.write!(
+      Path.join(ctx.main, ".gatehouse.exs"),
+      "[package_surface: [packages: \"packages/*\"]]\n"
+    )
+
+    for package <- ["gatehouse", "lagrange_loop"] do
+      File.mkdir_p!(Path.join(ctx.main, "packages/#{package}/test"))
+      File.write!(Path.join(ctx.main, "packages/#{package}/mix.exs"), "")
+      File.write!(Path.join(ctx.main, "packages/#{package}/test/a_test.exs"), "")
+    end
+
+    record!(ctx.main, "packages")
+    git!(ctx.lane, ["merge", "-q", "main"])
+    File.write!(Path.join(ctx.lane, "packages/gatehouse/test/a_test.exs"), "# changed\n")
+    record!(ctx.lane, "change a gatehouse test")
+    File.write!(Path.join(ctx.main, "packages/lagrange_loop/mix.exs"), "# base\n")
+    record!(ctx.main, "base moves lagrange_loop")
+
+    test = self()
+
+    repeat = fn _dir, dirs, _base ->
+      send(test, {:repeated, dirs})
+      :ok
+    end
+
+    assert {:ok, verdict} = Handback.run(ctx.lane, command: @checks, repeat: repeat)
+    assert_received {:repeated, ["packages/gatehouse"]}
+
+    failing = fn _dir, _dirs, _base ->
+      {:error, "package_repeat failed:\n  packages/gatehouse: seed 7"}
+    end
+
+    assert {:error, message} = Handback.run(ctx.lane, command: @checks, repeat: failing)
+    assert message =~ "packages/gatehouse: seed 7"
+
+    assert %{"failed" => [%{"step" => "package_repeat"}]} =
+             Verdicts.fetch(ctx.lane, verdict["tree"], "handback")
+  end
+
   test "a dependency's files resolve through the build's relative links", ctx do
     # Mix links a dependency's `include/` from `_build` with a path relative
     # to the build, into `deps/`, which the throwaway worktree lacks.

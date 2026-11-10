@@ -334,12 +334,6 @@ defmodule Ops.Gates.Runs do
     )
   end
 
-  def package_repeat(runs) do
-    Gatehouse.Tests.Repeat.packages(@root, Ops.PackageTests.packages(@root), runs,
-      env: [{"MIX_DEPS_PATH", Path.join(@root, "deps")}]
-    )
-  end
-
   defp where(dir, %{file: nil}), do: dir
   defp where(dir, %{file: file, line: nil}), do: "#{dir}/#{file}"
   defp where(dir, %{file: file, line: line}), do: "#{dir}/#{file}:#{line}"
