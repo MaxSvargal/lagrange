@@ -435,11 +435,16 @@ defmodule Lagrange.Loop.Runner do
     base = Land.branch_of(st.root, st.base)
 
     grade = fn wt -> graded(st, wt, change) end
+    green? = st.config[:push] == true and base == "main"
 
-    case Land.land(st.root, st.worktree, branch, base, subject: change, grade: grade) do
+    case Land.land(st.root, st.worktree, branch, base,
+           subject: change,
+           grade: grade,
+           push: green?
+         ) do
       {:ok, m} ->
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
-        pushed = push(st, base)
+        pushed = green? or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
