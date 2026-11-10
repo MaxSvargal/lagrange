@@ -22,3 +22,9 @@ scenarios:
   - id: deployment/FR-297/S2
     test: test/host_declaration_test.exs
     app: lagrange_host
+  - id: deployment/FR-298/S1
+    test: test/firewall_inbound_test.exs
+    app: lagrange_host
+  - id: deployment/FR-298/S2
+    test: test/firewall_inbound_test.exs
+    app: lagrange_host
