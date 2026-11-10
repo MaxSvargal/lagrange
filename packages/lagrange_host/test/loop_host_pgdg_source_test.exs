@@ -1,6 +1,6 @@
 # protects: a host that already serves PostgreSQL from a PGDG apt source of its own keeps it and gets no second source, a host with none still gets the platform's key and source, and a key download that fails leaves no keyring for the next converge to trust (SCR-004, task 3.7)
 defmodule LagrangeHost.LoopHostPgdgSourceTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :local_play
 

@@ -30,7 +30,9 @@
 
 ## 5. One converge per loop_host test module
 
-- [ ] 5.1 Move the shared converge of `loop_host_*_test.exs` into one `packages/lagrange_host/test/support/loop_host_case.ex` that converges once per module in `setup_all` and copies the result with `File.cp_r!/2` per test, and test `lagrange-prepush` and `lagrange-green` cases directly with stub bins where they converge only to install a script; set the module timeout to 300 s. Verify every `loop_host_*_test.exs` passes three times in a row with `--seed 0` and a random seed. {no-behavior: test support; no scenario changes} Fault-injection plan: share one converged directory without the copy; two tests that write the checkout fail. Oracle: the suite's wall time, before and after, in the hand-back. {tokens: 50000}
+- [x] 5.1 Move the shared converge of `loop_host_*_test.exs` into one `packages/lagrange_host/test/support/loop_host_case.ex` that converges once per module in `setup_all` and copies the result with `File.cp_r!/2` per test, and test `lagrange-prepush` and `lagrange-green` cases directly with stub bins where they converge only to install a script; set the module timeout to 300 s. Verify every `loop_host_*_test.exs` passes three times in a row with `--seed 0` and a random seed. {no-behavior: test support; no scenario changes} Fault-injection plan: share one converged directory without the copy; two tests that write the checkout fail. Oracle: the suite's wall time, before and after, in the hand-back. {tokens: 50000}
+  Fault-injection: packages/lagrange_host/test/support/loop_host_case.ex -- copy/1 hands every test the one converged template instead of a fresh copy
+  Caught-by: packages/lagrange_host/test/loop_host_green_proof_test.exs -- "a pass moves green to a tip one commit ahead and leaves no marker"
 
 ## 6. test_integrity keeps weakened and drops rewritten
 

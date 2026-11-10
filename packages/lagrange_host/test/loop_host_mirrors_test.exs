@@ -1,6 +1,6 @@
 # protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, and warns about an empty one (deployment/FR-250/S1, S3)
 defmodule LagrangeHost.LoopHostMirrorsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :local_play
 

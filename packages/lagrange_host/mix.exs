@@ -10,6 +10,7 @@ defmodule LagrangeHost.MixProject do
       elixir: "~> 1.18",
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
+      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       lockfile: lockfile(),
       deps_path: deps_path(),
@@ -31,6 +32,9 @@ defmodule LagrangeHost.MixProject do
   end
 
   def application, do: [extra_applications: [:logger]]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
