@@ -77,7 +77,8 @@ and `lagrange-green-failed` (red when its first field is the base); it
 fetches nothing, as `coding-loop/FR-239` asks.
 
 **D5. The watch holds starts, not loops.** `Watch.tick/2` asks
-`BaseProof.prover/3` for the base commit unless `Preflight.proven/3` finds
+`BaseProof.prover/3` for the commit each approved change starts from
+(`Git.start_point/3`, D6) unless `Preflight.proven/3` finds
 it proven, and `decide/2` puts every ready change in `waiting` with that
 reason while a prover exists. A loop launched in the same tick as the
 prover, before its hold was taken, still waits in its preflight and holds

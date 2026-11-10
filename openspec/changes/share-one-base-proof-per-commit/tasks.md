@@ -15,7 +15,10 @@
 
 ## 2. The watch
 
-- [ ] 2.1 Write `coding-loop/FR-260/S5` in `packages/lagrange_loop/test/lagrange/loop/watch_base_proof_test.exs`. Then have `Watch.tick/2` read the prover (D5) and `decide/2` hold ready changes while one exists. Verify S5 and `watch_test.exs` unedited. Oracle: a hold placed after the machine-limit clause still starts the change in S5.
+- [x] 2.1 Write `coding-loop/FR-260/S5` in `packages/lagrange_loop/test/lagrange/loop/watch_base_proof_test.exs`. Then have `Watch.tick/2` read the prover (D5) and `decide/2` hold ready changes while one exists. Verify S5 and `watch_test.exs` unedited. Oracle: a `decide/2` without the hold clause starts the change in S5.
+  - Verify: `mix test test/lagrange/loop/watch_base_proof_test.exs test/lagrange/loop/watch_test.exs test/lagrange/loop/claims_test.exs test/host_parity_test.exs` in lagrange_loop, green; S5 was red before the hold.
+  - Fault-injection: the `decide/2` hold clause never matching.
+  - Caught-by: coding-loop/FR-260/S5.
 
 ## 3. Gates
 
