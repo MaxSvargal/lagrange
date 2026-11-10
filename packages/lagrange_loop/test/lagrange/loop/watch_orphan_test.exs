@@ -1,0 +1,144 @@
+defmodule Lagrange.Loop.WatchOrphanTest do
+  # protects: coding-loop/FR-015 a change whose loops were only orphaned
+  # starts again from its branch, a bounded number of times, and a refused
+  # loop does not count as run.
+  use Lagrange.Loop.Case, async: false
+
+  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Worktree
+
+  @two %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "1.2 Second"])})}
+
+  defp dead_pid do
+    {pid, 0} = System.cmd("sh", ["-c", "echo $$"])
+    String.trim(pid)
+  end
+
+  defp loop!(root, changes, owner) do
+    Ash.create!(
+      Loop,
+      %{repo_root: root, changes: changes, base: "main", kind: "code", owner: owner},
+      action: :start
+    )
+  end
+
+  defp branch!(root, loop, change) do
+    branch = Worktree.branch(change, String.slice(loop.id, 0, 8))
+    wt = Path.join(Path.dirname(root), "old-" <> String.slice(loop.id, 0, 8))
+    git!(root, ["worktree", "add", "-q", "-b", branch, wt, "main"])
+    path = "openspec/changes/#{change}/tasks.md"
+    File.write!(Path.join(wt, path), File.read!(Path.join(wt, path)) |> tick_first())
+    write!(wt, "lib/a.ex", "a")
+    git!(wt, ["add", "-A"])
+    git!(wt, ["commit", "-q", "-m", "#{change} 1.1: First"])
+    branch
+  end
+
+  defp tick_first(text), do: String.replace(text, "- [ ] 1.1", "- [x] 1.1")
+
+  @tag scenario: "coding-loop/FR-015/S4"
+  test "an orphaned loop's change starts again from its branch, keeping closed tasks",
+       %{dir: dir} do
+    root = repo!(dir, @two)
+    old = loop!(root, ["c"], dead_pid())
+    branch = branch!(root, old, "c")
+    tip = git!(root, ["rev-parse", branch])
+
+    decision = tick(root)
+
+    assert decision.start == [["c"]]
+    assert [%{kind: "orphaned"}] = events(old, "orphaned")
+    assert Ash.get!(Loop, old.id).outcome == :failed
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => branch}
+    [started] = events(opts[:loop], "watch_started")
+    assert started.data["resumed"] == %{"c" => branch}
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/b.ex" => "b"}}], Keyword.take(opts, [:loop, :from]))
+
+    resumed = Worktree.branch("c", String.slice(loop.id, 0, 8))
+    assert git!(root, ["merge-base", "--is-ancestor", tip, resumed]) == ""
+    assert subjects(root, resumed, tip) == ["c 1.2: Second"]
+
+    assert tick(root).start == []
+  end
+
+  @tag scenario: "coding-loop/FR-015/S4"
+  test "an orphaned loop that left no branch starts again from the base", %{dir: dir} do
+    root = repo!(dir, @two)
+    loop!(root, ["c"], dead_pid())
+
+    assert tick(root).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    refute Keyword.has_key?(opts, :from)
+  end
+
+  @tag scenario: "coding-loop/FR-015/S5"
+  test "a loop that failed for another reason is never started again", %{dir: dir} do
+    root = repo!(dir, @two)
+    crashed = loop!(root, ["c"], System.pid())
+
+    Ash.create!(
+      Event,
+      %{loop_id: crashed.id, repo_root: root, change: "c", kind: "crashed", data: %{}},
+      action: :record
+    )
+
+    Ash.update!(crashed, %{outcome: :failed}, action: :finish)
+
+    assert tick(root).start == []
+    refute_received {:started, _, _, _}
+
+    orphaned = loop!(root, ["c"], dead_pid())
+    branch!(root, orphaned, "c")
+
+    assert tick(root).start == []
+    assert [_] = events(orphaned, "orphaned")
+    refute_received {:started, _, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-015/S6"
+  test "a change orphaned twice still starts again", %{dir: dir} do
+    root = repo!(dir, @two)
+    pid = dead_pid()
+    for _ <- 1..2, do: loop!(root, ["c"], pid)
+
+    assert tick(root).start == [["c"]]
+  end
+
+  @tag scenario: "coding-loop/FR-015/S6"
+  test "a change orphaned three times in a row stays failed and asks a person", %{dir: dir} do
+    root = repo!(dir, @two)
+    pid = dead_pid()
+    [_, _, newest] = for _ <- 1..3, do: loop!(root, ["c"], pid)
+    run = String.slice(newest.id, 0, 8)
+
+    assert tick(root).start == []
+    refute_received {:started, _, _, _}
+    assert tick(root).start == []
+
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "orphaned"))
+    assert item.addressee == "person"
+    assert item.change == "c"
+
+    assert item.reason ==
+             "its loops were orphaned 3 times in a row; the watch no longer restarts it: run it by hand with mix lagrange.loop run c --from #{run}"
+  end
+
+  @tag scenario: "coding-loop/FR-015/S7"
+  test "a refused loop's change starts again on the next tick", %{dir: dir} do
+    root = repo!(dir, @two)
+
+    assert tick(root).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert tick(root).start == []
+
+    Ash.update!(opts[:loop], %{outcome: :refused}, action: :finish)
+
+    assert tick(root).start == [["c"]]
+    assert_received {:started, "code", ["c"], again}
+    refute Keyword.has_key?(again, :from)
+  end
+end

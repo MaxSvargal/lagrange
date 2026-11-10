@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Watch do
   base, reads the change metadata at its commit through the product's
   dialect, and starts a loop for each approved, planned change whose
   dependencies are archived, whose locks are free and that no one else
-  claims (`coding-loop/FR-241`), and a plan run for each change that needs
+  claims (`coding-loop/FR-241`), again from its branch when its loops were
+  only orphaned (`coding-loop/FR-015`), and a plan run for each change that needs
   a plan. Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
@@ -61,6 +62,8 @@ defmodule Lagrange.Loop.Watch do
     live = live(root)
     claimed = claimed(root, live)
     {proving, unproven} = base_proofs(root, base, rows, config, opts[:profile])
+    {ran, resume, exhausted} = ran(root)
+    exhausted(root, exhausted, rows)
 
     ctx = %{
       paused: paused(root),
@@ -71,7 +74,7 @@ defmodule Lagrange.Loop.Watch do
       line_tasks: config[:line_tasks],
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
-      ran: ran(root),
+      ran: ran,
       planning: planning(root),
       claimed: claimed,
       proving: proving,
@@ -92,7 +95,12 @@ defmodule Lagrange.Loop.Watch do
             for(c <- List.flatten(lost) ++ lost_plans, do: {c, "claimed elsewhere"})
     }
 
-    started = Enum.map(decision.start, &launch(root, "code", &1, rows, commit, base, opts))
+    started =
+      Enum.map(
+        decision.start,
+        &launch(root, "code", &1, rows, commit, base, Keyword.put(opts, :resume, resume))
+      )
+
     planned = Enum.map(decision.plan, &launch(root, "plan", [&1], rows, commit, base, opts))
     Inbox.waits(root, decision.waiting)
 
@@ -506,13 +514,78 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  @orphan_limit 3
+
+  # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside, less
+  # those whose every loop was orphaned fewer than `@orphan_limit` times; `resume`, the
+  # branch of the newest such loop by change; `exhausted`, the changes orphaned that
+  # often, with the newest loop.
   defp ran(root) do
-    Loop
-    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(kind == "code")
-    |> Ash.read!()
-    |> Enum.flat_map(& &1.changes)
-    |> MapSet.new()
+    loops =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
+      |> Ash.read!()
+
+    orphaned =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "orphaned")
+      |> Ash.read!()
+      |> MapSet.new(& &1.loop_id)
+
+    by_change =
+      for l <- loops,
+          c <- l.changes,
+          reduce: %{},
+          do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
+
+    Enum.reduce(by_change, {MapSet.new(), %{}, %{}}, fn {change, [newest | _] = ls},
+                                                        {ran, resume, exhausted} ->
+      cond do
+        not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
+          {MapSet.put(ran, change), resume, exhausted}
+
+        length(ls) >= @orphan_limit ->
+          {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
+
+        true ->
+          {ran, resume_from(root, resume, change, ls), exhausted}
+      end
+    end)
+  end
+
+  defp resume_from(root, resume, change, loops) do
+    loops
+    |> Enum.map(&Lagrange.Loop.Worktree.branch(change, String.slice(&1.id, 0, 8)))
+    |> Enum.find(&Git.commit(root, "refs/heads/" <> &1))
+    |> case do
+      nil -> resume
+      branch -> Map.put(resume, change, branch)
+    end
+  end
+
+  defp exhausted(root, exhausted, rows) do
+    approved = for r <- rows, r.status == "approved", into: MapSet.new(), do: r.id
+
+    keys =
+      for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
+        key = "orphaned:#{change}:#{loop.id}"
+
+        Inbox.open(root, %{
+          kind: "orphaned",
+          addressee: "person",
+          change: change,
+          reason:
+            "its loops were orphaned #{n} times in a row; the watch no longer restarts it: run it by hand with mix lagrange.loop run #{change} --from #{String.slice(loop.id, 0, 8)}",
+          evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}",
+          key: key
+        })
+
+        key
+      end
+
+    Inbox.close(root, "orphaned:", keys)
   end
 
   defp planning(root) do
@@ -554,6 +627,10 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp launch(root, kind, changes, rows, commit, base, opts) do
+    {resume, opts} = Keyword.pop(opts, :resume, %{})
+    from = Map.take(resume, changes)
+    opts = if from == %{}, do: opts, else: Keyword.put(opts, :from, from)
+
     locks =
       rows |> Enum.filter(&(&1.id in changes)) |> Enum.flat_map(& &1.locks) |> Enum.uniq()
 
@@ -581,7 +658,13 @@ defmodule Lagrange.Loop.Watch do
         repo_root: root,
         change: hd(changes),
         kind: "watch_started",
-        data: %{"commit" => commit, "kind" => kind, "changes" => changes, "locks" => locks}
+        data: %{
+          "commit" => commit,
+          "kind" => kind,
+          "changes" => changes,
+          "locks" => locks,
+          "resumed" => from
+        }
       },
       action: :record
     )

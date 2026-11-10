@@ -9,7 +9,8 @@ defmodule Lagrange.Loop.Runner do
   overflows (`coding-loop/FR-053`) and a named outcome
   (`coding-loop/FR-006`).
 
-  Options: `:base`, `:from` (a loop id or its prefix), `:model`, `:agent`
+  Options: `:base`, `:from` (a loop id or its prefix, or the branch to resume
+  by change), `:model`, `:agent`
   (an `Lagrange.Loop.Agent`, default `Lagrange.Loop.Agent.Cli`),
   `:agent_opts`, `:check` (`fn dir, gate, base, opts -> check end`, opts
   holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
@@ -270,6 +271,7 @@ defmodule Lagrange.Loop.Runner do
   defp branch(_mode, change, run), do: Worktree.branch(change, run)
 
   defp from(_root, nil, _changes), do: %{}
+  defp from(_root, %{} = branches, _changes), do: branches
 
   defp from(root, prefix, changes) do
     loop =
