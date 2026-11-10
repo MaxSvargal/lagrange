@@ -11,9 +11,10 @@ live or finished loop. Blast radius SHALL NOT decide
 whether the watch starts a change. Each start SHALL be a run event naming
 the commit it was read from.
 
-A code loop that ended `refused`, decided before any coder turn, SHALL NOT
-count as finished: the watch SHALL start its change again on its next read
-of the base. A finished code loop that ended `orphaned`, its owner process
+A code loop that ended `refused`, decided before any coder turn, SHALL
+count as finished only while the base commit the watch reads is the one
+that loop was started from; once the base moves, the watch SHALL start its
+change again. A finished code loop that ended `orphaned`, its owner process
 found gone by the watch, SHALL NOT count as finished while the change has fewer than
 three code loops besides refused ones and every one of them ended
 `orphaned`. The watch SHALL
@@ -56,6 +57,6 @@ the command that runs it from its newest loop.
 - **THEN** it starts no loop of C, and the inbox holds one item addressed to the person naming three orphans and `mix lagrange.loop run C --from` the newest loop; with two orphaned loops it starts C
 
 #### Scenario: a refused loop {#coding-loop/FR-015/S7}
-- **GIVEN** approved change C whose only code loop ended `refused`
-- **WHEN** the watch reads the base
-- **THEN** it starts C again from the base
+- **GIVEN** approved change C whose only code loop, started from base commit X, ended `refused`
+- **WHEN** the watch reads the base at X, and then at a later commit Y
+- **THEN** it starts no loop of C at X, and starts C again from the base at Y

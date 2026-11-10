@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.Watch do
     live = live(root)
     claimed = claimed(root, live)
     {proving, unproven} = base_proofs(root, base, rows, config, opts[:profile])
-    {ran, resume, exhausted} = ran(root)
+    {ran, resume, exhausted} = ran(root, commit)
     exhausted(root, exhausted, rows)
 
     ctx = %{
@@ -516,16 +516,19 @@ defmodule Lagrange.Loop.Watch do
 
   @orphan_limit 3
 
-  # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside, less
-  # those whose every loop was orphaned fewer than `@orphan_limit` times; `resume`, the
-  # branch of the newest such loop by change; `exhausted`, the changes orphaned that
-  # often, with the newest loop.
-  defp ran(root) do
-    loops =
+  # `{ran, resume, exhausted}`: the changes a code loop ran, loops refused at a base commit
+  # other than `commit` aside, less those whose every loop was orphaned fewer than
+  # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
+  # `exhausted`, the changes orphaned that often, with the newest loop.
+  defp ran(root, commit) do
+    {refused, loops} =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
+      |> Ash.Query.filter(kind == "code")
       |> Ash.read!()
+      |> Enum.split_with(&(&1.outcome == :refused))
+
+    held = for l <- refused, l.commit == commit, c <- l.changes, into: MapSet.new(), do: c
 
     orphaned =
       Event
@@ -540,8 +543,8 @@ defmodule Lagrange.Loop.Watch do
           reduce: %{},
           do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
 
-    Enum.reduce(by_change, {MapSet.new(), %{}, %{}}, fn {change, [newest | _] = ls},
-                                                        {ran, resume, exhausted} ->
+    Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
+                                                {ran, resume, exhausted} ->
       cond do
         not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
           {MapSet.put(ran, change), resume, exhausted}

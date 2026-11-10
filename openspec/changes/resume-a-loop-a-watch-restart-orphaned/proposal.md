@@ -25,8 +25,10 @@ until a person noticed.
   command that continues it by hand.
 - **A refused change starts again.** A loop that ended `refused` (on
   2026-11-10, 25 of 27 refusals named a red base) is decided before any
-  coder turn, so it does not count as run: the watch starts its change
-  again on its next tick, once the base or the reason is fixed.
+  coder turn. It counts as run only while the base is the commit the
+  refused loop started from: once the base moves, the watch starts the
+  change again, so a fix of a red base frees it without retrying on every
+  tick.
 - A change with any loop that ended for another reason (crashed, stalled,
   parked, failed in its own run) keeps today's rule: never started again
   by the watch.
@@ -61,8 +63,6 @@ None.
 - Lagrange's and RESHER's loops on the dev server, whose converge
   restarts the watch.
 
-Cost: a refused change runs its preflight again at each tick until it
-passes, which reruns the finish gate on a red base no other prover holds.
-About sixty lines in the watch and one clause in the runner.
+Cost: about seventy lines in the watch and one clause in the runner.
 Escape hatch: `mix lagrange.loop pause` holds every start; a change that
 should not restart can be set back to draft.

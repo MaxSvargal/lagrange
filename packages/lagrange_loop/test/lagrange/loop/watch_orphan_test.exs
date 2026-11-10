@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.WatchOrphanTest do
   # protects: coding-loop/FR-015 a change whose loops were only orphaned
   # starts again from its branch, a bounded number of times, and a refused
-  # loop does not count as run.
+  # loop does not count as run once the base moved.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.Inbox
@@ -128,16 +128,26 @@ defmodule Lagrange.Loop.WatchOrphanTest do
   end
 
   @tag scenario: "coding-loop/FR-015/S7"
-  test "a refused loop's change starts again on the next tick", %{dir: dir} do
+  test "a refused change stays out while the base is the commit it saw, and starts once it moves",
+       %{dir: dir} do
     root = repo!(dir, @two)
+    x = git!(root, ["rev-parse", "HEAD"])
 
     assert tick(root).start == [["c"]]
     assert_received {:started, "code", ["c"], opts}
-    assert tick(root).start == []
-
+    assert opts[:loop].commit == x
     Ash.update!(opts[:loop], %{outcome: :refused}, action: :finish)
 
-    assert tick(root).start == [["c"]]
+    assert tick(root).start == []
+    refute_received {:started, _, _, _}
+
+    write!(root, "lib/fix.ex", "fix")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "fix the base"])
+
+    decision = tick(root)
+    assert decision.commit != x
+    assert decision.start == [["c"]]
     assert_received {:started, "code", ["c"], again}
     refute Keyword.has_key?(again, :from)
   end
