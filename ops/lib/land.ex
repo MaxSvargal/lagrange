@@ -3,12 +3,12 @@ defmodule Ops.Land do
   The orchestrator's landing of branches up to the push
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
-  `origin/main` merged in, `mix precommit`, `mix openspec.check`, then
-  `origin/main` fetched again: when it moved, it is merged and the gates
-  rerun once (`coding-loop/FR-251`). After a merge that changed a `mix.lock`,
-  `mix deps.get` runs in that lock's directory before the gates
-  (`coding-loop/FR-255`). It returns the push command and
-  never pushes. The first failing step stops it with that step's fix; an
+  `origin/main` merged in, one `mix prepush` (`--since origin/green` when
+  `green` was the merged `main`), then `origin/main` fetched again: when it
+  moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
+  After a merge that changed a `mix.lock`, `mix deps.get` runs in that
+  lock's directory before the prepush (`coding-loop/FR-255`). It returns
+  the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
 
@@ -31,15 +31,31 @@ defmodule Ops.Land do
     env = env(opts)
     mix = opts[:mix] || "mix"
 
-    with :ok <- git(root, ["fetch", "origin"], env, "fetch origin"),
+    with :ok <- git(root, ["fetch", "--prune", "origin"], env, "fetch origin"),
          :ok <- known(root, branches),
          :ok <- tree(root, name, dir, env),
          before = head(dir, env),
          :ok <- merge(dir, branches, env),
          :ok <- deps(mix, dir, before, env),
          :ok <- gated(mix, dir, env, @rounds) do
-      {:ok, ~s(GIT_SSH_COMMAND="#{@ssh}" git -C #{dir} push origin HEAD:main)}
+      {:ok, ~s(GIT_SSH_COMMAND="#{@ssh}" git -C #{dir} ) <> Enum.join(push(dir, env), " ")}
     end
+  end
+
+  @doc """
+  The git arguments of the atomic push of `dir`'s head to `main` and
+  `green`, each leased on the fetched `origin` ref; no `green` lease when
+  `origin/green` is absent.
+  """
+  @spec push(Path.t(), [{String.t(), String.t()}]) :: [String.t()]
+  def push(dir, env) do
+    leases =
+      for ref <- ["main", "green"],
+          sha = rev(dir, "origin/" <> ref, env),
+          sha != nil,
+          do: "--force-with-lease=refs/heads/#{ref}:#{sha}"
+
+    ["push", "--atomic" | leases] ++ ["origin", "HEAD:main", "HEAD:green"]
   end
 
   @doc "The land tree `run/3` uses for these branches and options."
@@ -58,18 +74,32 @@ defmodule Ops.Land do
   def keepalive, do: {"GIT_SSH_COMMAND", @ssh}
 
   defp gated(mix, dir, env, rounds) do
-    with :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
+    with :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin"),
          before = head(dir, env),
+         since = since(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
-         :ok <- gate(mix, dir, "precommit", env),
-         :ok <- gate(mix, dir, "openspec.check", env),
-         :ok <- git(dir, ["fetch", "origin"], env, "fetch origin") do
+         :ok <- gate(mix, dir, ["prepush" | since], env),
+         :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
         :moved when rounds > 1 -> gated(mix, dir, env, rounds - 1)
         :moved -> {:error, moved(dir)}
         other -> other
       end
+    end
+  end
+
+  defp since(dir, env) do
+    case rev(dir, "origin/green", env) do
+      nil -> []
+      green -> if green == rev(dir, "origin/main", env), do: ["--since", "origin/green"], else: []
+    end
+  end
+
+  defp rev(dir, ref, env) do
+    case cmd(dir, ["rev-parse", "--verify", "-q", ref <> "^{commit}"], env) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
     end
   end
 
@@ -138,8 +168,8 @@ defmodule Ops.Land do
     end)
   end
 
-  defp gate(mix, dir, step, env) do
-    case run_mix(mix, dir, step, env) do
+  defp gate(mix, dir, [step | _] = args, env) do
+    case run_mix(mix, dir, args, env) do
       0 ->
         :ok
 
@@ -159,7 +189,7 @@ defmodule Ops.Land do
     |> Enum.filter(&(Path.basename(&1) == "mix.lock"))
     |> Enum.map(&Path.join(dir, Path.dirname(&1)))
     |> Enum.reduce_while(:ok, fn cwd, :ok ->
-      case run_mix(mix, cwd, "deps.get", env) do
+      case run_mix(mix, cwd, ["deps.get"], env) do
         0 ->
           {:cont, :ok}
 
@@ -172,9 +202,9 @@ defmodule Ops.Land do
     end)
   end
 
-  defp run_mix(mix, cwd, step, env) do
+  defp run_mix(mix, cwd, args, env) do
     {_, status} =
-      System.cmd(mix, [step],
+      System.cmd(mix, args,
         cd: cwd,
         env: Enum.map(@unset, &{&1, nil}) ++ env,
         into: IO.stream(:stdio, :line),

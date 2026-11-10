@@ -389,11 +389,11 @@ defmodule Ops.Lanes do
 
   @impl true
   def held_tags do
-    LagrangeTestKit.Lanes.gate([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
+    LagrangeTestKit.Lanes.tiers([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
   end
 
   @impl true
-  def gate_lanes(_args), do: contract_lanes([]) ++ due_tiers()
+  def gate_lanes(_args), do: contract_lanes([]) ++ due_tiers(&LagrangeTestKit.Lanes.gate/1)
 
   @impl true
   def named_lanes("contracts", changes), do: contract_lanes(changes)
@@ -448,8 +448,11 @@ defmodule Ops.Lanes do
     end)
   end
 
-  @doc "The tier lanes with a tagged file no pass is recorded for in the tier's own store."
-  def due_tiers do
+  @doc """
+  The tier lanes of `lanes` (default the `mix test.tiers` ones) with a tagged
+  file no pass is recorded for in the tier's own store.
+  """
+  def due_tiers(lanes \\ &LagrangeTestKit.Lanes.tiers/1) do
     if :os.type() != {:unix, :linux} do
       Mix.shell().info(
         "linux_bind_mount: not run, this host is not Linux and its Docker VM remaps uids across a bind mount"
@@ -458,7 +461,7 @@ defmodule Ops.Lanes do
 
     store = Store.default(@root)
     graph = Affected.graph(@root, store)
-    lanes = LagrangeTestKit.Lanes.gate(&suite_env/1)
+    lanes = lanes.(&suite_env/1)
     off = LagrangeTestKit.Lanes.off(lanes |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
 
     for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")

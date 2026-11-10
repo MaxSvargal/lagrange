@@ -22,8 +22,9 @@ defmodule Ops.Tiers do
       [
         tag: :integration_docker,
         turned_on: "`--only integration_docker`; `mix test.tiers` where `docker info` answers 0",
-        runs_in: "`prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back",
-        lane: {:gate, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
+        runs_in:
+          "`mix test.tiers` and the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
+        lane: {:tiers, ["packages/lagrange_host", "packages/lagrange_browser", "ops"]},
         lane_env: [{"GATEHOUSE_DOCKER_SCENARIO_GIB", "2"}],
         inputs: %{
           # A Molecule file keys over its scenario's inputs; any other file over all of these.
@@ -42,6 +43,16 @@ defmodule Ops.Tiers do
           ]
         },
         preflight: %{"packages/lagrange_host" => @host_preflight, "ops" => @host_preflight}
+      ],
+      [
+        tag: :local_play,
+        needs: "Ansible through `LagrangeHost.LocalPlay` in a scratch directory",
+        turned_on:
+          "`--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed",
+        runs_in:
+          "`mix test.tiers` and the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
+        lane: {:tiers, ["packages/lagrange_host"]},
+        inputs: %{"packages/lagrange_host" => ["packages/lagrange_host/priv/**"]}
       ],
       [
         tag: :integration_cli,

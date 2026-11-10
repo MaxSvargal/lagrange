@@ -2,6 +2,8 @@ defmodule LagrangeHost.HostEdgeDriftTest do
   @moduledoc "`deployment/FR-237/S2`, `deployment/FR-237/S3`: the host's drift compares Caddy's live configuration, less each runtime namespace, with `caddy adapt` of `/etc/caddy`."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

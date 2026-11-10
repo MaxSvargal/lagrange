@@ -1,9 +1,0 @@
-# Written by the loop_host role (deployment/FR-262); a hand edit is restored.
-[Unit]
-Description=Start lagrange-green.service again in case lagrange-green.path missed a request for {{ lagrange_acct_prepush_repo }}
-
-[Timer]
-OnCalendar={{ lagrange_loop_green_retry_schedule }}
-
-[Install]
-WantedBy=timers.target

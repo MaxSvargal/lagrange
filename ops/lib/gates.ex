@@ -167,11 +167,7 @@ defmodule Ops.Gates do
 
     checked = Enum.map(static, & &1.name)
 
-    repeat_fix =
-      {:edit, "the test above: rerun it with the seed shown and remove the order it depends on"}
-
     lane_fix = {:edit, "the failing test in the lane log above"}
-    suites = ["affected"]
 
     tests =
       for step <- [
@@ -183,13 +179,6 @@ defmodule Ops.Gates do
               guards: :isolation,
               suites: true,
               fix: lane_fix
-            ),
-            step(
-              "package_repeat",
-              "a changed package's suite gives the same outcome under 3 seeds (`testing/FR-009`)",
-              run: fn _argv -> Runs.package_repeat(3) end,
-              after: suites,
-              fix: repeat_fix
             )
           ],
           do: %{step | needs: stage_needs(step, checked), after: step.after || []}

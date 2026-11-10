@@ -22,15 +22,18 @@ defmodule Ops.TierLanesTest do
   test "testing/FR-936/S1 each suite with a Docker lane holds the tag back in its helper" do
     for suite <- @suites do
       helper = File.read!(Path.join([@root, suite, "test/test_helper.exs"]))
-      assert helper =~ "exclude: [:integration_docker]", "#{suite} runs containers by default"
+
+      assert helper =~ ~r/exclude: \[[^\]]*:integration_docker\b/,
+             "#{suite} runs containers by default"
     end
   end
 
   @tag subject: "testing/FR-936/S2"
-  test "testing/FR-936/S2 affected lanes hold the tier back and the gate names a lane per suite" do
+  test "testing/FR-936/S2 affected lanes and the gate hold the tier back, test.tiers names a lane per suite" do
     assert "integration_docker" in Ops.Lanes.held_tags()
+    assert for({:integration_docker, lane} <- LagrangeTestKit.Lanes.gate([]), do: lane) == []
 
-    lanes = for {:integration_docker, lane} <- LagrangeTestKit.Lanes.gate([]), do: lane
+    lanes = for {:integration_docker, lane} <- LagrangeTestKit.Lanes.tiers([]), do: lane
     assert Enum.map(lanes, &elem(&1, 1)) == @suites
     assert Enum.all?(lanes, &(elem(&1, 2) == ["--only", "integration_docker"]))
 

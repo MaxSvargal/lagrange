@@ -64,7 +64,7 @@ defmodule Ops.Gates.BesideSuitesTest do
   } do
     task = Task.async(fn -> Gates.run(steps) end)
     assert_receive {:held, suites}, 5_000
-    refute_receive {:event, :start, "package_repeat"}, 100
+    refute_receive {:event, :start, "test.quarantine"}, 100
     send(suites, :release)
     Task.await(task)
 
@@ -73,10 +73,8 @@ defmodule Ops.Gates.BesideSuitesTest do
 
     for name <- @writers, do: assert(at.({:end, name}) < at.({:start, "affected"}))
 
-    for name <- ["package_repeat", "test.quarantine"] do
-      assert at.({:start, name}) > at.({:end, "affected"})
-      assert at.({:start, name}) > at.({:end, "sobelow"})
-    end
+    assert at.({:start, "test.quarantine"}) > at.({:end, "affected"})
+    assert at.({:start, "test.quarantine"}) > at.({:end, "sobelow"})
   end
 
   @tag scenario: "testing/FR-1115/S3"
@@ -88,5 +86,11 @@ defmodule Ops.Gates.BesideSuitesTest do
 
     refute "sobelow" in slotted
     refute "boundary.packages" in slotted
+  end
+
+  @tag scenario: "testing/FR-009/S4"
+  test "testing/FR-009/S4 neither gate runs the seed repeat" do
+    for gate <- [:precommit, :prepush],
+        do: refute("package_repeat" in Enum.map(Ops.Gates.list(gate), & &1.name))
   end
 end

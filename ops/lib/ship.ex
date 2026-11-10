@@ -2,8 +2,8 @@ defmodule Ops.Ship do
   @moduledoc """
   The orchestrator's landing through the push (`coding-loop/FR-256`):
   `Ops.Land`, then on its green result a fetch, the check that
-  `origin/main` is an ancestor of the land tree's head, the push of
-  `HEAD:main` with ssh keepalives, `ls-remote` proof that origin's `main`
+  `origin/main` is an ancestor of the land tree's head, the atomic leased
+  push of `HEAD` to `main` and `green` with ssh keepalives, `ls-remote` proof that origin's `main`
   is that head and, with a log path, one decisions row. The first failing
   step stops it with its fix, and nothing is pushed before every check
   passed.
@@ -25,7 +25,7 @@ defmodule Ops.Ship do
          {:ok, main} <- rev(dir, "origin/main", env),
          :ok <- ancestor(dir, env),
          {:ok, head} <- rev(dir, "HEAD", env),
-         :ok <- git(dir, ["push", "origin", "HEAD:main"], [Ops.Land.keepalive() | env], "push"),
+         :ok <- git(dir, Ops.Land.push(dir, env), [Ops.Land.keepalive() | env], "push"),
          :ok <- confirm(dir, head, env),
          :ok <- log(opts[:log], root, branches, head, main) do
       {:ok, head}
@@ -71,7 +71,7 @@ defmodule Ops.Ship do
       repo(root),
       "push main " <> head,
       "land " <> Enum.join(branches, " "),
-      "precommit and openspec.check green; ls-remote origin main = " <> head,
+      "prepush green; ls-remote origin main = " <> head,
       "git diff --binary #{head} #{main} | git apply --3way --index && " <>
         ~s(git commit -m "Undo push #{head}")
     ]

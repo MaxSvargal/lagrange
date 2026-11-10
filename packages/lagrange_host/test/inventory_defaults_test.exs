@@ -2,6 +2,8 @@ defmodule LagrangeHost.InventoryDefaultsTest do
   @moduledoc "`deployment/FR-278`: the framework defaults the host facts a product's inventory used to copy, and the inventory still wins."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
 

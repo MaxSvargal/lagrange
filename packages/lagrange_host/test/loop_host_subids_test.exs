@@ -2,6 +2,8 @@
 defmodule LagrangeHost.LoopHostSubidsTest do
   use ExUnit.Case, async: false
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

@@ -37,7 +37,7 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `mix gatehouse.lane.new NAME` | Makes and prepares the lane worktree `lane/NAME` (`testing/FR-1109`) |
 | `mix lagrange.lanes` | One table of the lane worktrees: ahead, merged, age, dirty, change status (`coding-loop/FR-258`) |
 | `mix gatehouse.openspec.approve CHANGE` | Approves a draft change |
-| `mix lagrange.land BRANCH...` | Merges and gates in a `land/` tree, prints the push (`coding-loop/FR-249`) |
+| `mix lagrange.land BRANCH...` | Merges and proves in a `land/` tree, prints the push to `main` and `green` (`coding-loop/FR-249`) |
 | `mix lagrange.ship BRANCH... [--log PATH]` | The land, then push, `ls-remote` check and a decisions row (`coding-loop/FR-256`) |
 | `mix gatehouse.lane.done NAME` | Removes a lane merged into `origin/main`; refuses an unmerged one (`coding-loop/FR-257`) |
 | `mix lagrange.loop status` | The loop's runs, figures and host profile |

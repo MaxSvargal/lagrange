@@ -1,7 +1,7 @@
-# Written by the loop_host role (deployment/FR-295); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-258, deployment/FR-295); a hand edit is restored.
 [Unit]
-Description=Ask lagrange-green.path for a whole proof of the main of {{ lagrange_acct_prepush_repo }}
+Description=Prove the main of {{ lagrange_acct_prepush_repo }} whole with every tier and move green
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'echo whole > "$0"' {{ lagrange_acct_green_full_request | quote }}
+ExecStart={{ lagrange_loop_green | quote }} {{ lagrange_acct_mirror | quote }} {{ lagrange_loop_prepush | quote }}

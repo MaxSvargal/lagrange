@@ -2,8 +2,9 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush BRANCH [SHA [SINCE]]  start; print the unit, log and exit file, return at once;
-#                                         SINCE runs `mix prepush --since SINCE`
+#   lagrange-prepush BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
+#                                         `mix prepush` and then `mix test.tiers`
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
 #   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
 #
@@ -63,8 +64,9 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush BRANCH [SHA [SINCE]] | --wait SHORTSHA | --cancel SHORTSHA"
-branch="$1" since="${3:-}"
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
+branch="$1" since="${3:-}" nightly=""
+[ "$since" = --nightly ] && since="" nightly=1
 
 running="$(active_units)"
 busy=" "
@@ -118,13 +120,14 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
-    branch=$1 sha=$2 log=$3 done_file=$4 since=$5
+    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6
     ( git fetch -q origin "$branch" \
       && git checkout -q --detach "$sha" \
       && git clean -fdxq -e deps -e _build \
       && mix deps.get \
-      && mix prepush ${since:+--since "$since"} ) > "$log" 2>&1
+      && mix prepush ${since:+--since "$since"} \
+      && { [ -z "$nightly" ] || mix test.tiers; } ) > "$log" 2>&1
     echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-  ' sh "$branch" "$sha" "$log" "$done_file" "$since"
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"

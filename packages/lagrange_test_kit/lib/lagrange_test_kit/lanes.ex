@@ -4,8 +4,8 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
     The lane table a product gets from the tier registry (`testing/FR-1135`,
     `testing/FR-031`): one base lane per app with a test helper, holding back
     each tier with a gate lane, and that tier's own lanes beside them. A tier
-    runs in its own lanes with `lane: {:gate, suites}` (`:live` for `mix
-    test.live`), or `lane: {:script, path}`. It pins no lane count, partition
+    runs in its own lanes with `lane: {:gate, suites}` (`:tiers` for `mix
+    test.tiers` alone, `:live` for `mix test.live`), or `lane: {:script, path}`. It pins no lane count, partition
     count or cases, so `Gatehouse.Budget` sizes them.
 
     Its functions also serve a project's own table: the gate and live lanes,
@@ -33,14 +33,14 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
     def prepare(lanes, _dir), do: preflight(lanes)
 
     @impl true
-    def held_tags, do: gate([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
+    def held_tags, do: tiers([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
 
     @impl true
     def gate_lanes(_args), do: Enum.map(gate([]), &elem(&1, 1))
 
     @impl true
     def named_lanes("live", _args), do: Enum.map(live([]), &elem(&1, 1))
-    def named_lanes("tiers", args), do: gate_lanes(args)
+    def named_lanes("tiers", _args), do: Enum.map(tiers([]), &elem(&1, 1))
     def named_lanes(_name, _args), do: []
 
     defp app_dirs(root) do
@@ -78,6 +78,18 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
         if is_list(args), do: inputs(tier, dir)
         {tier[:tag], lane}
       end
+    end
+
+    @doc "The `mix test.tiers` lanes: the gate lanes and those of `lane: {:tiers, suites}`."
+    @spec tiers(list() | (String.t() -> list()), [Tiers.tier() | keyword()]) :: [{atom(), lane()}]
+    def tiers(env, tiers \\ Tiers.all()) do
+      only =
+        for tier <- tiers, {_name, dir, _args, _env} = lane <- lanes(tier, :tiers, env) do
+          inputs(tier, dir)
+          {tier[:tag], lane}
+        end
+
+      gate(env, tiers) ++ only
     end
 
     @doc """
@@ -189,7 +201,7 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
     """
     @spec held(Path.t(), [String.t()]) :: %{String.t() => atom()}
     def held(root, tests) do
-      tags = gate([]) |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+      tags = tiers([]) |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
 
       for test <- tests,
           source = File.read!(Path.join(root, test)),
@@ -264,7 +276,7 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
     end
 
     defp name(kind, tag, suite) do
-      prefix = if kind == :gate, do: "tier", else: "live"
+      prefix = if kind == :live, do: "live", else: "tier"
 
       case Path.basename(suite) do
         base when base in [".", ""] -> "#{prefix}-#{tag}"

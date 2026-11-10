@@ -7,14 +7,9 @@ defmodule Lagrange.Loop.GreenStartTest do
 
   alias Lagrange.Loop.Git
 
-  @pre [validate: &__MODULE__.valid/2, prepare: false]
+  @pre [validate: &__MODULE__.valid/2]
 
   def valid(_root, _change), do: :ok
-
-  def finish(_dir) do
-    send(self(), :base_finish)
-    %{passed: true, findings: []}
-  end
 
   defp ahead_of_green(dir) do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, files: %{"lib/old.ex" => "RED"})
@@ -26,15 +21,24 @@ defmodule Lagrange.Loop.GreenStartTest do
   end
 
   defp start(root, opts) do
+    test = self()
+
+    step = %{
+      write: %{"lib/a.ex" => "a"},
+      run: fn r -> send(test, {:next?, File.exists?(Path.join(r.cwd, "lib/next.ex"))}) end
+    }
+
     capture_io(fn ->
       assert {{:ok, _, _}, _} =
-               run_loop(
-                 root,
-                 ["c"],
-                 [%{write: %{"lib/a.ex" => "a"}}],
-                 [preflight: @pre ++ [finish: &__MODULE__.finish/1], env: %{}] ++ opts
-               )
+               run_loop(root, ["c"], [step], [preflight: @pre, env: %{}] ++ opts)
     end)
+  end
+
+  defp no_base_gate(root) do
+    for ref <- ["main", "origin/green"] do
+      tree = git!(root, ["rev-parse", ref <> "^{tree}"])
+      refute_received {:check, "prepush", _, ^tree}
+    end
   end
 
   @tag scenario: "coding-loop/FR-261/S1"
@@ -42,28 +46,31 @@ defmodule Lagrange.Loop.GreenStartTest do
     root = ahead_of_green(dir)
 
     for opts <- [[], [base: "main"]] do
-      assert start(root, opts) =~ "base origin/green already proven by green; finish gate skipped"
-      refute_received :base_finish
+      assert start(root, opts) =~ "the loop starts from origin/green"
+      assert_received {:next?, false}
+      no_base_gate(root)
     end
   end
 
   @tag scenario: "coding-loop/FR-261/S1"
-  test "a base given as a commit keeps it and proves it", %{dir: dir} do
+  test "a base given as a commit keeps it and proves nothing", %{dir: dir} do
     root = ahead_of_green(dir)
 
-    refute start(root, base: Git.commit(root, "main")) =~ "finish gate skipped"
-    assert_received :base_finish
+    refute start(root, base: Git.commit(root, "main")) =~ "starts from"
+    assert_received {:next?, true}
+    no_base_gate(root)
   end
 
   @tag scenario: "coding-loop/FR-261/S1"
-  test "a change edited on main after green keeps main", %{dir: dir} do
+  test "a change edited on main after green keeps main and proves nothing", %{dir: dir} do
     root = ahead_of_green(dir)
     write!(root, "openspec/changes/c/notes.md", "edited")
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "edit c"])
 
-    refute start(root, []) =~ "finish gate skipped"
-    assert_received :base_finish
+    refute start(root, []) =~ "starts from"
+    assert_received {:next?, true}
+    no_base_gate(root)
   end
 
   defp two_tasks_ahead_of_green(dir) do

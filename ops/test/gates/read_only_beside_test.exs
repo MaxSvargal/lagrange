@@ -4,7 +4,7 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
 
   alias Gatehouse.Gates
 
-  @stages ["affected", "package_repeat", "test.quarantine", "canary"]
+  @stages ["affected", "test.quarantine", "canary"]
 
   defp held(steps, log) do
     test = self()

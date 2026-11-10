@@ -2,6 +2,8 @@ defmodule LagrangeHost.ReleaseEnvTaskTest do
   @moduledoc "A failed write of the release environment reports why, in a dry run too, without a secret."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tasks Path.expand("../priv/ansible/roles/platform/tasks/release_env.yml", __DIR__)
   @defaults Path.expand("../priv/ansible/roles/platform/defaults/main.yml", __DIR__)

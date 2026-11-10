@@ -5,26 +5,18 @@ defmodule Lagrange.Loop.Preflight do
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides `lagrange-lane-protocol`
-  (`coding-loop/FR-144`), a `critical` change has a `finish: [critical:]`
-  command running `mix gatehouse.mutate`, and the finish gate passes on
-  the base head in a scratch worktree, unless the base is already
-  proven: it is `refs/remotes/origin/green` of the checkout or the gate's
-  ledger records a pass at it (`coding-loop/FR-239`). The base is proved once
-  per machine: a preflight waits for another prover of its commit and reads
-  its verdict, and records its own pass in the ledger (`coding-loop/FR-260`).
-  Each failed check is one reason.
+  (`coding-loop/FR-144`), and a `critical` change has a `finish: [critical:]`
+  command running `mix gatehouse.mutate`. It runs no finish gate and
+  refuses nothing over the state of the base: the landing's finish gate
+  proves it (`coding-loop/FR-032`). Each failed check is one reason.
 
   Options replace a check for a test: `:validate` (`fn root, change ->
-  :ok | {:error, text} end`), `:database` (`fn -> :ok | {:error, text}
-  end`), `:finish` (`fn dir -> check end`), `:prepare` (default true),
-  `:waiting` (`fn line -> any end`, default `IO.puts/1`) and `:poll` (ms
-  between looks at a running proof). `start.proofs` is the machine's
-  directory of base proofs (`Lagrange.Loop.HostProfile.proofs_dir/1`).
+  :ok | {:error, text} end`) and `:database` (`fn -> :ok | {:error, text}
+  end`).
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.LaneNew
-  alias Lagrange.Loop.{BaseProof, Git, Prompt, Skills, Tasks, Worktree}
+  alias Lagrange.Loop.{Git, Skills, Tasks}
 
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
@@ -44,8 +36,7 @@ defmodule Lagrange.Loop.Preflight do
       forbidden(start.env, start.config[:forbidden_env]),
       error(database.()),
       protocol(start.root),
-      mutants(start),
-      if(base?, do: red_base(start, opts), else: [])
+      mutants(start)
     ])
   end
 
@@ -114,86 +105,5 @@ defmodule Lagrange.Loop.Preflight do
   defp matches?(name, pattern) do
     regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"
     Regex.match?(Regex.compile!(regex), name)
-  end
-
-  defp red_base(start, opts) do
-    case proven(start.root, start.base, start.config[:finish_gate]) do
-      nil ->
-        shared(start, opts)
-
-      by ->
-        IO.puts("base #{start.base} already proven by #{by}; finish gate skipped")
-        []
-    end
-  end
-
-  @doc false
-  @spec proven(Path.t(), String.t(), String.t() | atom()) :: String.t() | nil
-  def proven(root, ref, gate) do
-    base = Git.commit(root, ref)
-
-    cond do
-      base == nil ->
-        nil
-
-      base == Git.commit(root, "refs/remotes/origin/green") ->
-        "green"
-
-      Gatehouse.Gates.passed?(gate, base, root) ->
-        "the finish gate ledger"
-
-      true ->
-        nil
-    end
-  end
-
-  defp shared(start, opts) do
-    sha = Git.commit(start.root, start.base)
-    say = Keyword.get(opts, :waiting, &IO.puts/1)
-
-    BaseProof.once(start.proofs, sha,
-      mirror: BaseProof.mirror(start.root, start.base),
-      poll: opts[:poll],
-      proven: fn -> proven(start.root, sha, start.config[:finish_gate]) != nil end,
-      prove: fn -> run_finish_gate(start, sha, opts) end,
-      waiting: &say.("base #{start.base} is being proved by #{&1}; waiting for its verdict")
-    )
-  end
-
-  defp record_pass(root, gate, sha) do
-    ledger = Gatehouse.Gates.ledger(gate, root)
-    tree = Git.run!(root, ["rev-parse", sha <> "^{tree}"])
-    File.mkdir_p!(Path.dirname(ledger))
-    File.write!(ledger, "#{gate}\t#{sha}\t#{tree}\n", [:append])
-  end
-
-  defp run_finish_gate(start, sha, opts) do
-    finish = Keyword.fetch!(opts, :finish)
-    dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
-    Git.run!(start.root, ["worktree", "add", "-q", "--detach", dir, sha])
-
-    try do
-      LaneNew.node_modules(start.root, dir)
-      prepared = if Keyword.get(opts, :prepare, true), do: Worktree.prepare(dir), else: :ok
-
-      case {prepared, finish.(dir)} do
-        {{:error, reason}, _} ->
-          [
-            "the base #{start.base} could not be prepared for the finish gate: #{inspect(reason, limit: 5)}"
-          ]
-
-        {:ok, %{passed: true}} ->
-          record_pass(start.root, start.config[:finish_gate], sha)
-          []
-
-        {:ok, check} ->
-          [
-            "the base #{start.base} is red: the finish gate #{start.config[:finish_gate]} fails before any task, so no coder repairs what it did not break\n" <>
-              Prompt.findings("Findings", check.findings)
-          ]
-      end
-    after
-      Git.run(start.root, ["worktree", "remove", "--force", dir])
-    end
   end
 end

@@ -14,7 +14,7 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
-- name: The helper that proves a landed main and moves the mirror's green
+- name: The helper that proves the mirror's main whole and moves its green
   ansible.builtin.copy:
     src: lagrange-green
     dest: "{{ lagrange_loop_green }}"

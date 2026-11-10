@@ -2,6 +2,8 @@ defmodule LagrangeHost.FirewallInboundTest do
   @moduledoc "`deployment/FR-298`: the inbound rules a declaration lists beside SSH."
   use ExUnit.Case, async: true
 
+  @moduletag :local_play
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @roles LagrangeHost.package_roles()

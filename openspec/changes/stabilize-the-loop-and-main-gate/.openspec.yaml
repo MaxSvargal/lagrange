@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-10
+status: approved
+level: process
+depends_on: [prove-main-since-the-last-green, retry-a-green-request-the-path-unit-missed, move-an-absorbed-loop-checkout-to-its-branch, restart-a-loop-unit-onto-new-code, review-and-land-a-finished-change, drive-a-loop-from-a-chat-within-limits, converge-a-loop-host-in-one-command]
+blast_radius: coupled
+autonomy: attended
+stream: gates
