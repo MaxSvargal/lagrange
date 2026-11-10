@@ -13,18 +13,22 @@
   changed_when: false
   check_mode: false
 
-- name: The files other than the platform's, as [path, owning package or -]
+- name: The files other than the platform's and the listed tenants', as [path, owning package or -]
   ansible.builtin.set_fact:
     lagrange_aa_foreign: >-
       {{ lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
-         | rejectattr(0, 'eq', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap') | list }}
+         | rejectattr(0, 'in', lagrange_aa_own) | list }}
     lagrange_aa_foreign_kept: >-
       {{ (lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
-          | rejectattr(0, 'eq', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap')
+          | rejectattr(0, 'in', lagrange_aa_own)
           | rejectattr(1, 'eq', '-') | list)
          if lagrange_aa_remove_foreign | bool else
          (lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
-          | rejectattr(0, 'eq', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap') | list) }}
+          | rejectattr(0, 'in', lagrange_aa_own) | list) }}
+  vars:
+    lagrange_aa_own: >-
+      {{ ([lagrange_product] + lagrange_aa_tenants | default([]))
+         | map('regex_replace', '^', lagrange_aa_dir ~ '/') | map('regex_replace', '$', '-bwrap') | list }}
 
 - name: Unload a profile file no package owns that attaches bwrap, before its file goes
   ansible.builtin.command: apparmor_parser -R {{ item[0] | quote }}
