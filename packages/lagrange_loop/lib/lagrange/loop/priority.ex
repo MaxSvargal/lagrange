@@ -38,8 +38,7 @@ defmodule Lagrange.Loop.Priority do
         original = File.read!(file)
         File.write!(file, write(original, value))
 
-        message =
-          "Set the priority of #{change} to #{value}\n\nPriority-Set-By: #{by}"
+        message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
 
         case Git.run(root, ["commit", "-q", "-m", message, "--", path]) do
           {:ok, _} ->
@@ -51,6 +50,11 @@ defmodule Lagrange.Loop.Priority do
             {:error, "the commit was refused: " <> String.trim(out)}
         end
     end
+  end
+
+  defp subject(change, value) do
+    long = "Set the priority of #{change} to #{value}"
+    if String.length(long) <= 72, do: long, else: "Set the priority of a change to #{value}"
   end
 
   defp write(text, :none) do

@@ -70,6 +70,20 @@ defmodule Lagrange.Loop.PriorityTest do
     assert {:ok, _} = Priority.set(root, "c30", :none, actor: :person)
     refute meta(root, "c30") =~ "priority:"
     assert git!(root, ["log", "-1", "--format=%B"]) =~ "Priority-Set-By: person"
+
+    long = String.duplicate("a-long-change-name-", 4) <> "x"
+
+    File.cp_r!(
+      Path.join([root, "openspec/changes/c30"]),
+      Path.join([root, "openspec/changes", long])
+    )
+
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Add #{String.slice(long, 0, 20)}"])
+    assert {:ok, _} = Priority.set(root, long, 2, actor: :person)
+    [subject | _] = String.split(git!(root, ["log", "-1", "--format=%B"]), "\n")
+    assert subject == "Set the priority of a change to 2"
+    assert git!(root, ["log", "-1", "--format=%B"]) =~ "Change: #{long}"
   end
 
   test "coding-loop/FR-055/S2 an agent, the runner and an archived change are refused", %{
