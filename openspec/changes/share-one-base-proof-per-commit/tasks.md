@@ -4,7 +4,10 @@
   - Verify: `mix test test/lagrange/loop/base_proof_test.exs test/lagrange/loop/preflight_test.exs` in lagrange_loop, green.
   - Fault-injection: `take_one/1` without the stale check and `held?/1` trusting any file.
   - Caught-by: coding-loop/FR-260/S3 (times out waiting for the dead hold); S1 was red before `BaseProof`.
-- [ ] 1.2 Write `coding-loop/FR-260/S6` in `packages/lagrange_host/test/loop_host_green_proving_test.exs` and `S2` in `base_proof_test.exs`. Then have `lagrange-green` write and remove `lagrange-green-proving` (D4) and `BaseProof` read it through the base remote's mirror. Verify S2, S6 and the other `loop_host_green_*` tests unedited. Oracle: a record removed before `update-ref` lets S2's waiter see neither green nor marker and prove itself; a record never removed fails S6's check after the verdict.
+- [x] 1.2 Write `coding-loop/FR-260/S6` in `packages/lagrange_host/test/loop_host_green_proving_test.exs` and `S2` in `base_proof_test.exs`. Then have `lagrange-green` write and remove `lagrange-green-proving` (D4) and `BaseProof` read it through the base remote's mirror. Verify S2, S6 and the other `loop_host_green_*` tests unedited. Oracle: a record removed before `update-ref` lets S2's waiter see neither green nor marker and prove itself; a record never removed fails S6's check after the verdict.
+  - Verify: `mix test` of `loop_host_green_proving_test.exs`, `loop_host_green_since_test.exs`, `loop_host_green_proof_test.exs` and `loop_host_green_retry_test.exs` in lagrange_host (16 passed), and `base_proof_test.exs` in lagrange_loop, green.
+  - Fault-injection: `lagrange-green` without the line writing `lagrange-green-proving`; `BaseProof.once/3` skipping its green-proof clause.
+  - Caught-by: coding-loop/FR-260/S6 (both tests fail); coding-loop/FR-260/S2 (both tests fail).
 
 ## 2. The watch
 
