@@ -7,8 +7,7 @@ defmodule Lagrange.Loop.TurnSlots do
   same machine see it. A slot whose owner is gone is free, and so is one
   that names no owner (its writer died before writing) once it is older
   than 1 s; a free slot is moved aside and checked again before it is
-  deleted, so a slot taken meanwhile is put back. `take_one/1` holds one
-  named file the same way (`coding-loop/FR-260`).
+  deleted, so a slot taken meanwhile is put back.
   """
   @moduledoc tier: :internal
 
@@ -62,17 +61,6 @@ defmodule Lagrange.Loop.TurnSlots do
     if count(dir) < limit,
       do: Enum.find_value(0..(limit - 1), &claim(Path.join(dir, "slot-#{&1}")))
   end
-
-  @doc false
-  @spec take_one(Path.t()) :: Path.t() | nil
-  def take_one(path) do
-    File.mkdir_p!(Path.dirname(path))
-    claim(path) || if(stale?(path) and freed?(path), do: claim(path))
-  end
-
-  @doc false
-  @spec held?(Path.t()) :: boolean()
-  def held?(path), do: File.exists?(path) and not stale?(path)
 
   @doc "How many live turns hold a slot in `dir`."
   @spec count(Path.t()) :: non_neg_integer()

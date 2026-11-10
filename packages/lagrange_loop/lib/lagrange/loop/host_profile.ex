@@ -115,10 +115,6 @@ defmodule Lagrange.Loop.HostProfile do
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
 
-  @doc false
-  @spec proofs_dir(t()) :: Path.t()
-  def proofs_dir(%__MODULE__{root: root}), do: Path.join(root, "proofs")
-
   @doc "Where the loop puts a run's worktree for the checkout of `profile`."
   @spec worktrees_dir(t()) :: Path.t()
   def worktrees_dir(%__MODULE__{root: root, checkout: checkout}),
