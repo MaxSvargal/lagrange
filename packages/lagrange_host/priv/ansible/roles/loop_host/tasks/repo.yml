@@ -273,6 +273,9 @@
   ansible.builtin.set_fact:
     lagrange_repo_unit: "lagrange-loop-{{ lagrange_repo_path | basename | regex_replace('[^A-Za-z0-9_-]+', '-') }}.service"
 
+- name: The row's env in the unit's environment
+  ansible.builtin.import_tasks: repo_env.yml
+
 - name: Whether setup wrote the unit
   ansible.builtin.stat:
     path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
@@ -328,7 +331,7 @@
     - lagrange_repo_unit_state.stdout | trim != '11'
 
 # A running loop keeps its BEAM, code and profile until it restarts, so moved code restarts it (`deployment/FR-284`); a failed restart is named, not raised.
-- name: With watch, a running unit is restarted onto code or a profile that moved
+- name: With watch, a running unit is restarted onto code, a profile or an env that moved
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -351,7 +354,9 @@
     - lagrange_repo_unit_state.stdout | trim == '11'
     - >-
       (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
-      (lagrange_repo_merged is not skipped and lagrange_repo_merged.rc == 0)
+      (lagrange_repo_merged is not skipped and lagrange_repo_merged.rc == 0) or
+      (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
+      (lagrange_repo_env_removed is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:

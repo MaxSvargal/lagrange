@@ -36,7 +36,7 @@
 
     - name: A profile file not loaded in the kernel is loaded, then the kernel's profiles read once
       ansible.builtin.command:
-        argv: "{{ ['sh', '-c', lagrange_aa_load, 'sh', 'check' if ansible_check_mode else 'apply', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap', 'bwrap', lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-unshare', lagrange_product ~ '-unshare'] }}"
+        argv: "{{ ['sh', '-c', lagrange_aa_load, 'sh', 'check' if ansible_check_mode else 'apply'] + ([lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap', 'bwrap'] if lagrange_aa_own_bwrap | bool else []) + [lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-unshare', lagrange_product ~ '-unshare'] }}"
       vars:
         lagrange_aa_load: >-
           p=/sys/kernel/security/apparmor/profiles; mode=$1; shift;
@@ -56,4 +56,4 @@
         that: lagrange_aa_loaded.stdout_lines | default([]) | select('match', '^profile ' ~ item ~ ' ') | list | length > 0
         fail_msg: "{{ item }} AppArmor profile is not loaded in the kernel"
         quiet: true
-      loop: [bwrap, "{{ lagrange_product }}-unshare"]
+      loop: "{{ (['bwrap'] if lagrange_aa_own_bwrap | bool else []) + [lagrange_product ~ '-unshare'] }}"

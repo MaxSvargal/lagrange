@@ -21,9 +21,11 @@ What each part of the owner's request needs:
 
 The host play goes first so the tenant's accounts, database and release exist before the loop play reads the machine, and so the loop play's last word on the shared roles (`base`, `toolchain`, `access`, `databases`, `confinement`) is the same as today's. The alternative, a third `kind:` for a mixed host, duplicates the two plays' selection for no difference in what runs.
 
-### D2. The loop play keeps the listed tenants' bwrap profiles
+### D2. One bwrap profile file on a loop host, the loop's
 
-`confinement`'s `apparmor_foreign.yml`, run by the loop play with `lagrange_aa_remove_foreign: true`, removes every unowned profile attaching `/usr/bin/bwrap` except `<lagrange_product>-bwrap`, and the loop play's product is `lagrange-loop`. With tenants on the machine it would delete a tenant's own `<tenant>-bwrap`, and the next host play would write it back: two converges that undo each other. The kept set becomes the loop's profile plus one per listed tenant name. A profile no row names is still removed.
+`confinement`'s `apparmor_foreign.yml`, run by the loop play with `lagrange_aa_remove_foreign: true`, removes every unowned profile attaching `/usr/bin/bwrap` except `<lagrange_product>-bwrap`, and the loop play's product is `lagrange-loop`. With tenants on the machine the host play would write a `<product>-bwrap` the loop play then deletes, and the next host play would write it back: two converges that undo each other. Keeping both files is no answer either: each declares `profile bwrap /usr/bin/bwrap`, and a boot-time load that adds profiles can fail the second.
+
+So a machine in the `loop` group holds one file, the loop's. `confinement` names the product whose file holds the bwrap profile, `lagrange_aa_bwrap_product`: `lagrange-loop` in the `loop` group, the play's own product elsewhere. The host play there writes, loads and checks only its `<product>-unshare`, and its foreign check keeps the loop's file and tolerates its own former `<product>-bwrap`, so a machine that became a loop host converges instead of refusing. The loop play, which runs next, keeps only `lagrange-loop-bwrap` and removes the former file. The first converge of a fresh loop host with tenants loads `bwrap` in the loop play, a few tasks after the host play; a tenant release starting in between runs without the profile until then.
 
 ### D3. The firewall moves into the declaration
 
@@ -36,6 +38,14 @@ The `accounts` role creates a tenant's serving account named after the tenant, w
 ### D5. Priority stays with the main proof
 
 A tenant's release runs in its system slice with the `platform` role's memory ceiling. The loop's work and the main proof run under the owner's user manager, where `prepush.slice` is weighted ten to one over `app.slice` (`deployment/FR-294`). Both sit at systemd's default weight at the top level, so a busy release takes at most an equal share against the whole user tree. A per-tenant loop slice is `budget-each-loops-machine-share`.
+
+### D6. A repository row's env goes to a file its unit reads
+
+RESHER's loop needs `RESHER_LOOP_PUSH`, `MIX_TEST_PARTITION` and a database URL that differ from Lagrange's loop under the same owner, so the account-wide `~/.config/lagrange/loop.env` that `Lagrange.Loop.ServiceUnit` already reads cannot carry them. A row's `env` goes to `~/.config/lagrange/<row>.env`, mode `0640`, and a systemd drop-in `<unit>.d/20-row-env.conf` adds it as a second `EnvironmentFile=`, so `ServiceUnit` and `mix lagrange.loop setup` stay as they are and a later setup that rewrites the unit keeps the drop-in. A loop host holds no credential (`deployment/FR-247`): the loop rows check refuses a variable named like one and a URL with a password, before any command, without echoing the value; the database is reached by peer or socket auth. A changed file restarts a watched unit as moved code does.
+
+### D7. A row's foreign urls fetch from the mirror through one included git file
+
+RESHER depends on `https://github.com/GravitinoUp/lagrange.git`, and a loop host fetches from its mirrors, never from a forge with a credential. A row's `git_insteadof` lists such urls; each resolves to the mirror named by its last path segment, which the rows check requires to be a repository row. The role renders every rewrite into one root-owned file, `lagrange_loop_insteadof_file`, and adds it as an `include.path` to the global git config of the loop owner and each pool user, running as the account, once. The file is the declared state: a url dropped from the rows drops out of it, and with no url left the file goes and the include points at nothing, which git ignores. Writing `url.*.insteadOf` keys into each `~/.gitconfig` instead needs a diff of each account's keys to remove stale ones; `/etc/gitconfig` would rewrite the urls for tenant accounts that cannot read the mirrors.
 
 ## Open Questions
 

@@ -28,3 +28,18 @@ scenarios:
   - id: deployment/FR-298/S2
     test: test/firewall_inbound_test.exs
     app: lagrange_host
+  - id: deployment/FR-296/S4
+    test: test/apparmor_foreign_test.exs
+    app: lagrange_host
+  - id: deployment/FR-301/S1
+    test: test/loop_repo_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-301/S2
+    test: test/loop_repo_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-302/S1
+    test: test/loop_git_insteadof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-302/S2
+    test: test/loop_git_insteadof_test.exs
+    app: lagrange_host
