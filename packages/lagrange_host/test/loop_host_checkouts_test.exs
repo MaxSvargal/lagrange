@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror and never reset, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
+# protects: a loop account's clone is made from the mirror and reset only when every local commit is upstream by patch, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, S8, deployment/FR-255/S1 to S3, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6); one owner holds a checkout of every repository row, each repository row's watch drives its unit, and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: true
 
@@ -491,6 +491,56 @@ done
 
       assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic", out
       assert git(~w(rev-parse HEAD), cd: path) == head, out
+    end
+  end
+
+  describe "deployment/FR-253/S8" do
+    @describetag scenario: "deployment/FR-253/S8"
+
+    test "a diverged checkout whose every local commit the mirror holds by patch moves onto the branch of the mirror",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      path = clone(dir, "dev1")
+      File.write!(Path.join(path, "local.txt"), "new\n")
+      git(~w(add local.txt), cd: path)
+      git(~w(commit -m priority), cd: path)
+      advance_mirror(dir, mirror, "local.txt")
+      advance_mirror(dir, mirror, "second.txt")
+      want = git(~w(rev-parse develop), cd: mirror)
+      assert git(~w(rev-parse HEAD), cd: path) != git(~w(rev-parse develop~1), cd: mirror)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
+      assert File.exists?(Path.join(path, "second.txt"))
+      refute out =~ "warning:", out
+      assert setups(dir) == 1
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
+    end
+
+    test "a diverged checkout with one local commit the mirror lacks is kept and named",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      path = clone(dir, "dev1")
+      File.write!(Path.join(path, "local.txt"), "new\n")
+      git(~w(add local.txt), cd: path)
+      git(~w(commit -m priority), cd: path)
+      File.write!(Path.join(path, "other.txt"), "mine\n")
+      git(~w(add other.txt), cd: path)
+      git(~w(commit -m other), cd: path)
+      advance_mirror(dir, mirror, "local.txt")
+      advance_mirror(dir, mirror, "second.txt")
+      head = git(~w(rev-parse HEAD), cd: path)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(rev-parse HEAD), cd: path) == head, out
+      assert out =~ ~r/warning: dev1's checkout \S+ stays where it is;[^"]*diverged/s, out
     end
   end
 
