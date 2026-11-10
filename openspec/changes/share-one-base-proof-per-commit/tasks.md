@@ -8,6 +8,10 @@
   - Verify: `mix test` of `loop_host_green_proving_test.exs`, `loop_host_green_since_test.exs`, `loop_host_green_proof_test.exs` and `loop_host_green_retry_test.exs` in lagrange_host (16 passed), and `base_proof_test.exs` in lagrange_loop, green.
   - Fault-injection: `lagrange-green` without the line writing `lagrange-green-proving`; `BaseProof.once/3` skipping its green-proof clause.
   - Caught-by: coding-loop/FR-260/S6 (both tests fail); coding-loop/FR-260/S2 (both tests fail).
+- [x] 1.3 Write `coding-loop/FR-261/S1` first in `packages/lagrange_loop/test/lagrange/loop/green_start_test.exs`. Then add `Git.start_point/3` and have `Runner.run/3` cut the branches from it and run the preflight on it, keeping `base` for the rest (D6). Give `coding-loop/FR-239/S3` in `preflight_test.exs` the commit of `main` as its base, since a base of main now starts from green there. Verify S1 and `preflight_test.exs`. Oracle: a start point that ignores the change's files starts the edited change from green in S1; one that maps every base to green skips the gate given a commit.
+  - Verify: `mix test test/lagrange/loop/green_start_test.exs test/lagrange/loop/preflight_test.exs test/lagrange/loop/base_proof_test.exs` in lagrange_loop, green; S1 was red before `start_point`.
+  - Fault-injection: `start_point/3` without the change check; `start_point/3` mapping every base to green.
+  - Caught-by: coding-loop/FR-261/S1 ("a change edited on main after green keeps main"; "a base given as a commit keeps it and proves it").
 
 ## 2. The watch
 

@@ -40,6 +40,11 @@ or, scoped by `--since`, not at all.
   `lagrange-green-failed` for the verdict.
 - **The watch starts no code loop while its base is being proved**, and
   records the wait, so waiting loops hold no machine loop seat.
+- **A loop on main starts from green** (`coding-loop/FR-261`). With no
+  base given, or the base `main` or `origin/main`, the runner cuts the
+  loop's branches from `refs/remotes/origin/green` and runs the preflight
+  there, so it is proven and no loop proves main. It still lands on main.
+  A change that differs on green, or any other base, keeps the base.
 
 ## Non-Goals
 
@@ -61,14 +66,14 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-260`.
+- `coding-loop`: adds `coding-loop/FR-260` and `coding-loop/FR-261`.
 
 ## Impact
 
 - `lagrange_loop`: `Lagrange.Loop.Preflight`, a new
   `Lagrange.Loop.BaseProof`, `Lagrange.Loop.TurnSlots` (its owner check
   used for one named file), `Lagrange.Loop.HostProfile` (`proofs_dir`),
-  `Lagrange.Loop.Runner` (passes it) and `Lagrange.Loop.Watch` (the hold).
+  `Lagrange.Loop.Runner` (passes it, and starts from green), `Lagrange.Loop.Git` (`start_point`) and `Lagrange.Loop.Watch` (the hold).
 - `lagrange_host`: the `loop_host` role's `files/lagrange-green`.
 
 ## Consumers

@@ -67,8 +67,9 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
-      opts = Keyword.put(opts, :profile, profile)
       base = opts[:base] || Gatehouse.Base.ref(root)
+      at = Git.start_point(root, base, changes)
+      opts = Keyword.merge(opts, profile: profile, start_at: at)
       check = Keyword.get(opts, :check, &Gate.check/4)
 
       reasons =
@@ -81,7 +82,7 @@ defmodule Lagrange.Loop.Runner do
               %{
                 root: root,
                 changes: changes,
-                base: base,
+                base: at,
                 config: config,
                 env: opts[:env] || System.get_env(),
                 proofs: HostProfile.proofs_dir(profile)
@@ -185,11 +186,11 @@ defmodule Lagrange.Loop.Runner do
     [first | rest] = changes
 
     :ok =
-      Worktree.create(root, worktree, branches[first], from[first] || base,
+      Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
         prepare: Keyword.get(opts, :prepare, true)
       )
 
-    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || base)))
+    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at])))
     loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
 
     depends =

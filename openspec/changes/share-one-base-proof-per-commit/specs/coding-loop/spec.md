@@ -33,3 +33,12 @@ When the preflight of `coding-loop/FR-021` would run the finish gate on a base c
 - **GIVEN** a mirror whose main tip has no verdict
 - **WHEN** `lagrange-green` proves it
 - **THEN** while the proof runs `lagrange-green-proving` holds the tip and the script's process id, and after the verdict the file is gone
+
+### Requirement: `coding-loop/FR-261` - a loop on main starts from green
+
+When a loop starts with no base given, or with the base `main` or `origin/main`, and the checkout has `refs/remotes/origin/green` whose `openspec/changes/<change>` is the same as on that base for every change the loop runs, the runner SHALL cut the loop's branches from `origin/green` and SHALL run the preflight of `coding-loop/FR-021` on `origin/green`, so `coding-loop/FR-239` finds it proven and no loop proves main itself. The loop SHALL land on, merge from and diff against the base as before. A base given other than `main` or `origin/main`, a checkout without `origin/green`, or a change that differs on `origin/green` SHALL leave the base as given.
+
+#### Scenario: a loop on main starts from green {#coding-loop/FR-261/S1}
+- **GIVEN** a checkout whose `main` is one commit ahead of `refs/remotes/origin/green` and whose change is the same on both
+- **WHEN** a loop starts on the change with no base given, and another with the base `main`
+- **THEN** each prints that `origin/green` is already proven by green and calls no finish gate in its preflight; given the base as the commit of `main`, or with the change edited on `main` only, the preflight calls the finish gate

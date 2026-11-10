@@ -84,6 +84,19 @@ prover, before its hold was taken, still waits in its preflight and holds
 its seat; later ticks start none. Plan runs run no preflight and are not
 held.
 
+**D6. A loop on main starts from green.** The owner's rule is that loops
+take `green` only (standing permission 4). `Runner.run/3` keeps `base`
+(`opts[:base]` or `Gatehouse.Base.ref/1`) for landing, `bring_base` and
+the gates' diff, and asks `Git.start_point/3` where to cut the branches
+and what the preflight proves: `origin/green` when the base is `main` or
+`origin/main`, the checkout has `refs/remotes/origin/green`, and `git diff
+--quiet origin/green <base> -- openspec/changes/<change>` holds for every
+change. The last check keeps a change approved or edited on main after
+green moved from starting on a tree that lacks it; such a loop proves its
+base through D1. The watch passes its base through unchanged, so the
+loops it launches start from green the same way. Landing on `green`
+instead was rejected: `green` moves only after the server's prepush.
+
 ## Reuse record (Principle XI)
 
 - `Lagrange.Loop.TurnSlots`: the exclusive owner file and its stale check,
