@@ -2,6 +2,7 @@
   ansible.builtin.apt:
     name: restic
     state: present
+    install_recommends: false
 
 - name: The restic environment, readable by root only
   ansible.builtin.template:
