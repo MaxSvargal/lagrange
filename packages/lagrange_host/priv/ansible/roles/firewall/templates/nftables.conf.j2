@@ -54,8 +54,7 @@ table inet filter {
 		# SSH. First, deliberately: a ruleset that drops this is a ruleset
 		# nobody can repair, because this host has no console.
 		tcp dport 22 accept
-		# deployment/FR-298: the inbound rows the declaration lists.
-{% for rule in lagrange_firewall_inbound %}
+{% for rule in lagrange_firewall_inbound | default([]) %}
 		{{ (('ip6' if ':' in rule.source else 'ip') ~ ' saddr ' ~ rule.source ~ ' ') if rule.source is defined else '' }}{{ rule.proto | default('tcp') }} dport {{ rule.port }} accept{{ (' comment "' ~ rule.comment ~ '"') if rule.comment is defined else '' }}
 {% endfor %}
 
