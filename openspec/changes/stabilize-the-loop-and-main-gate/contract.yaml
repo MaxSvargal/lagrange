@@ -1,0 +1,204 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-249/S1
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-249/S2
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-249/S3
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-249/S4
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-249/S5
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-251/S1
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-251/S2
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-251/S3
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-251/S4
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-032/S5
+    test: test/lagrange/loop/runner_land_push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-021/S2
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-261/S1
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-012/S4
+    test: test/lagrange/loop/bounded_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-010/S3
+    test: test/lagrange/loop/bounded_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-262/S1
+    test: test/lagrange/loop/watch_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-262/S2
+    test: test/lagrange/loop/watch_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-262/S3
+    test: test/lagrange/loop/watch_unit_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-253/S1
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S2
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S3
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S4
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S5
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S6
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S7
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S8
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-258/S1
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-258/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-258/S3
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-258/S4
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-258/S5
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-295/S1
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-295/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-295/S3
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-295/S4
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-284/S1
+    test: test/loop_host_unit_restart_test.exs
+    app: lagrange_host
+  - id: deployment/FR-284/S2
+    test: test/loop_host_unit_restart_test.exs
+    app: lagrange_host
+  - id: deployment/FR-284/S3
+    test: test/loop_host_unit_restart_test.exs
+    app: lagrange_host
+  - id: deployment/FR-284/S4
+    test: test/loop_host_unit_restart_test.exs
+    app: lagrange_host
+  - id: deployment/FR-303/S1
+    test: test/loop_host_mirrors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-303/S2
+    test: test/loop_host_mirrors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-303/S3
+    test: test/loop_host_mirrors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-304/S1
+    test: test/local_play_test.exs
+    app: lagrange_host
+  - id: deployment/FR-304/S2
+    test: test/local_play_test.exs
+    app: lagrange_host
+  - id: testing/FR-009/S4
+    test: test/mix/tasks/gatehouse_handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1190/S1
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S2
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S3
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S4
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1188/S1
+    test: test/gates/local_play_test.exs
+    app: ops
+  - id: testing/FR-1188/S2
+    test: test/gates/local_play_test.exs
+    app: ops
+  - id: testing/FR-1188/S3
+    test: test/gates/local_play_test.exs
+    app: ops
+  - id: testing/FR-1188/S4
+    test: test/starter_tiers_test.exs
+    app: ops
+  - id: testing/FR-1188/S5
+    test: test/starter_tiers_test.exs
+    app: ops
+  - id: testing/FR-1188/S6
+    test: test/starter_tiers_test.exs
+    app: ops
+  - id: testing/FR-1189/S1
+    test: test/lagrange/loop/topology_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1189/S2
+    test: test/lagrange/loop/topology_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1189/S3
+    test: test/lagrange/loop/topology_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1002/S1
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S2
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S3
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S4
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S5
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S6
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S7
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S8
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
