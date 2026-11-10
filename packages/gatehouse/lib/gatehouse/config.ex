@@ -3,7 +3,9 @@ defmodule Gatehouse.Config do
   Reads `.gatehouse.exs`, a keyword list at the project root evaluated the
   way `.credo.exs` is. An unknown key fails with the known ones listed. A
   module under `extensions:` implements `Gatehouse.Config.Section`, adds its
-  key and validates its own section.
+  key and validates its own section. While an extension is not loaded in
+  this project, unknown keys pass unvalidated: the project that loads it
+  validates them.
   """
   @moduledoc tier: :public
 
@@ -127,13 +129,12 @@ defmodule Gatehouse.Config do
 
   @doc "`config` validated against the known keys and each extension's section."
   def validate(config) when is_list(config) do
-    extensions = Keyword.get(config, :extensions, [])
+    {extensions, unloaded} =
+      Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
 
-    for module <- extensions, not Code.ensure_loaded?(module) do
-      raise ArgumentError, "#{@file_name}: extension #{inspect(module)} is not loaded"
-    end
+    keys = @keys ++ Enum.map(extensions, & &1.key())
 
-    config = Keyword.validate!(config, @keys ++ Enum.map(extensions, & &1.key()))
+    config = if unloaded == [], do: Keyword.validate!(config, keys), else: config
 
     Enum.reduce(extensions, config, fn module, acc ->
       key = module.key()

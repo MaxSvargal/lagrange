@@ -41,4 +41,20 @@ defmodule Gatehouse.ConfigTest do
     write(dir, "[extensions: [#{inspect(Extension)}], extra: [nope: 1]]")
     assert_raise ArgumentError, ~r/:nope/, fn -> Config.read(dir) end
   end
+
+  test "a section of an extension this project does not load passes through unvalidated", %{
+    tmp_dir: dir
+  } do
+    write(
+      dir,
+      "[extensions: [#{inspect(Extension)}, Not.Loaded.Here], extra: [path: \"x\"], other: [any: 1]]"
+    )
+
+    assert Config.section(:other, dir) == [any: 1]
+
+    assert_raise ArgumentError, ~r/:nope/, fn ->
+      write(dir, "[extensions: [#{inspect(Extension)}, Not.Loaded.Here], extra: [nope: 1]]")
+      Config.read(dir)
+    end
+  end
 end
