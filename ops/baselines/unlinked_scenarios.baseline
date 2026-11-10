@@ -1035,3 +1035,14 @@ coding-loop/FR-260/S3  # owner: stabilize-the-loop-and-main-gate until: 2026-12-
 coding-loop/FR-260/S4  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 coding-loop/FR-260/S5  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 coding-loop/FR-260/S7  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+coding-loop/FR-260/S6  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S1  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S2  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S3  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S4  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S5  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S6  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S7  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S8  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S9  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S10  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
