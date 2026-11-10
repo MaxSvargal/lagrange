@@ -5,7 +5,9 @@ defmodule Gatehouse.SourceCache do
   name and module hash) is kept in its own file under `_build/gatehouse_cache/`,
   read the first time a run asks for it, so a run reads only the scans it
   makes and a stale scan costs nothing. Saving a scan removes the files of the
-  same module and name under an older module hash (`verification/FR-902`); a
+  same module and name under an older module hash or another project root,
+  so a `_build` cloned from another tree is never read and its files go at the
+  first save (`verification/FR-902`); a
   file unread for a week is removed.
   """
   @moduledoc tier: :public
@@ -127,7 +129,11 @@ defmodule Gatehouse.SourceCache do
 
   defp file(scan) do
     {module, name, _md5} = scan
-    Path.join(store(), "#{inspect(module)}-#{hash({module, name})}-#{hash(scan)}.etf")
+
+    Path.join(
+      store(),
+      "#{inspect(module)}-#{hash({module, name})}-#{hash({scan, Gatehouse.Config.root()})}.etf"
+    )
   end
 
   defp hash(term),
