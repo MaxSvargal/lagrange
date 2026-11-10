@@ -99,23 +99,17 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
-- **`main` is proved after it lands** (`deployment/FR-258`): the loop
-  host's mirror starts `lagrange-prepush main <sha>` after each push of
-  `main`; a pass moves `refs/heads/green` to the sha, forward only, and a
-  failure writes the log path to `lagrange-green-failed` in the mirror,
-  which `mix lagrange.loop status` shows as `Red main:` (`coding-loop/FR-238`).
-  A proof runs `mix prepush --since <green>`, which scopes the steps by the
-  paths changed since `green` (`verification/FR-1180`); it runs whole when
-  there is no `green`, the last whole proof failed, `.gatehouse.exs` or a
-  test global changed, or the account's nightly `lagrange-green-full.timer`
-  asks (`deployment/FR-295`).
-  A `lagrange-green.timer` starts the proof service every 10 minutes too, so a request
-  the path unit missed is proved from the tip of `main`; with nothing to prove it
-  starts no proof (`deployment/FR-262/S11`).
-  To prove a main again after a flaky failure, delete `lagrange-green-failed`
-  in the mirror (a marker naming the tip stops every run), then create
-  `lagrange-green-full-request` there (only its existence is read; the
-  ask is dropped when `lagrange-green-full` already names the tip).
+- **`main` is proved whole each night** (`deployment/FR-258`,
+  `deployment/FR-295`): a landing pushes `main` and `green` together, and
+  no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
+  runs `lagrange-prepush main <tip> --nightly`, which is `mix prepush` and
+  then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
+  only; a failure writes the log path to `lagrange-green-failed` in the
+  mirror, which `mix lagrange.loop status` shows as `Red main:`
+  (`coding-loop/FR-238`), and holds no landing. Each run records its verdict
+  in `lagrange-green-full`, and a tip it names is not proved again: to prove
+  it again, delete that file and `lagrange-green-failed`, then start
+  `lagrange-green-full.service`.
   The server loops' Lagrange checkouts follow `green`: the repository row's
   `branch` is `green`. `mix gatehouse.passed.import prepush <commit> --from
   <ssh-target>:<checkout-path>` still records a loop host's pass locally

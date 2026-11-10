@@ -62,19 +62,14 @@
   changed_when: lagrange_prepush_server.stdout | trim != ''
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
 
-- name: Where the mirror is and the request its hook writes
+- name: Where the mirror is
   ansible.builtin.set_fact:
     lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
-    lagrange_acct_green_request: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/lagrange-green-request"
-    lagrange_acct_green_full_request: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git/lagrange-green-full-request"
 
-- name: The mirror records a request after each push of main, and the account proves it (`deployment/FR-258`, `deployment/FR-262`)
-  ansible.builtin.template:
-    src: post-receive.j2
-    dest: "{{ lagrange_acct_mirror }}/hooks/post-receive"
-    owner: "{{ lagrange_loop_mirror_owner }}"
-    group: "{{ lagrange_loop_group }}"
-    mode: "0755"
+- name: The mirror holds no hook that asks for a proof after a push (`deployment/FR-258`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_mirror }}/hooks/post-receive"
+    state: absent
 
 - name: The account's user unit directories
   ansible.builtin.file:
@@ -83,29 +78,35 @@
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants, .config/systemd/user/timers.target.wants]
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
 
-- name: The account's green path, service and retry timer units and the nightly whole proof's timer, written from the row (`deployment/FR-262`, `deployment/FR-295`)
+- name: The green path, service and retry timer units are gone (`deployment/FR-258`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: [paths.target.wants/lagrange-green.path, timers.target.wants/lagrange-green.timer, lagrange-green.path, lagrange-green.service, lagrange-green.timer]
+  register: lagrange_acct_green_old
+
+- name: The account's nightly whole proof's timer and service, written from the row (`deployment/FR-295`)
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
-  loop: [lagrange-green.path, lagrange-green.service, lagrange-green.timer, lagrange-green-full.timer, lagrange-green-full.service]
+  loop: [lagrange-green-full.timer, lagrange-green-full.service]
   register: lagrange_acct_green_units
 
-- name: The path unit and the timers are enabled, so a reboot brings them back
+- name: The timer is enabled, so a reboot brings it back
   ansible.builtin.file:
-    src: "../{{ item }}"
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item.split('.') | last }}s.target.wants/{{ item }}"
+    src: ../lagrange-green-full.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-green-full.timer"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     state: link
-  loop: [lagrange-green.path, lagrange-green.timer, lagrange-green-full.timer]
   register: lagrange_acct_green_wants
 
-- name: The user manager reads the units and runs the path unit and the timer
+- name: The user manager stops the old green units, reads the units and runs the timer
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -115,6 +116,8 @@
       - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
       - sh
       - -c
-      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-green.path lagrange-green.timer lagrange-green-full.timer
-  when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed
+      - |
+        systemctl --user stop lagrange-green.path lagrange-green.timer 2>/dev/null
+        systemctl --user daemon-reload && systemctl --user enable --now lagrange-green-full.timer
+  when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed or lagrange_acct_green_old is changed
   changed_when: true
