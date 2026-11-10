@@ -292,7 +292,7 @@ defmodule LagrangeHost.HostDeclarationTest do
     end
 
     @tag subject: "deployment/FR-247/S2"
-    test "a repository row is checked too, and a loop host that lists tenants is refused",
+    test "a repository row is checked too, and a loop host that names a host is refused",
          %{tmp_dir: root} do
       copy("loop_host", root)
 
@@ -305,9 +305,46 @@ defmodule LagrangeHost.HostDeclarationTest do
       error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
       assert error.message =~ "lagrange" and error.message =~ "secret"
 
-      put(root, @loop_rows, "lagrange_tenants:\n  - {name: shop, index: 1}\n")
+      put(root, @loop_rows, "lagrange_host: box\n")
       error = assert_raise ArgumentError, fn -> LagrangeHost.load(root) end
-      assert error.message =~ "a loop host serves no tenant"
+      assert error.message =~ "lagrange_host"
+    end
+  end
+
+  describe "deployment/FR-297" do
+    @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+    defp loop_host_with_tenant(root, group) do
+      copy("loop_host_tenant", root)
+      loop_rows = Path.join(root, @loop_rows)
+      File.write!(loop_rows, String.replace(File.read!(loop_rows), "loopers", group))
+      root
+    end
+
+    @tag scenario: "deployment/FR-297/S1"
+    @tag subject: "deployment/FR-297/S1"
+    test "a loop group named after a tenant's account is refused naming both, and nothing runs",
+         %{tmp_dir: root} do
+      for group <- ~w(demo demo-ci demo-deploy) do
+        loop_host_with_tenant(Path.join(root, group), group)
+
+        error =
+          assert_raise ArgumentError, fn -> converge(Path.join(root, group), ["--dry-run"]) end
+
+        assert error.message =~ "lagrange_loop_group #{group}", group
+        assert error.message =~ "tenant demo", group
+        refute_received {:ran, _exe, _args}
+      end
+    end
+
+    @tag scenario: "deployment/FR-297/S2"
+    @tag subject: "deployment/FR-297/S2"
+    test "a loop group apart from every tenant converges", %{tmp_dir: root} do
+      dir = generate(loop_host_with_tenant(root, "loopers"))
+      out = capture_io(fn -> converge(dir, ["--dry-run"]) end)
+
+      assert out =~ "dry run, nothing runs"
+      assert out =~ "ansible-playbook"
     end
   end
 

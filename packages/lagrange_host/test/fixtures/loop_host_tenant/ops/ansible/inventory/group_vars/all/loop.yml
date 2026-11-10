@@ -1,0 +1,4 @@
+lagrange_loop_group: loopers
+lagrange_loop_owner: {name: dev1}
+lagrange_loop_repos:
+  - {name: lagrange, branch: develop}
