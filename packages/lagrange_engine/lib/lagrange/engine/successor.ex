@@ -21,7 +21,7 @@ defmodule Lagrange.Engine.Successor do
           {:ok, %{run: Run.t(), gate: Gate.t()}} | {:error, term()}
   def build(%Run{} = run, %Gate{} = gate, thread_id, opts) when is_binary(thread_id) do
     with {:ok, asked_at} <- fetch_stage(gate.stage_id, opts),
-         {:ok, successor} <- admit(run, asked_at, thread_id, opts),
+         {:ok, successor} <- admit(run, asked_at.role, thread_id, opts),
          :ok <- Admission.occupy(successor, AshOpts.take(opts)),
          {:ok, successor} <-
            Engine.start_run(successor, %{current_stage: asked_at.role}, AshOpts.take(opts)),
@@ -38,7 +38,9 @@ defmodule Lagrange.Engine.Successor do
     end
   end
 
-  defp admit(run, asked_at, thread_id, opts) do
+  @doc false
+  @spec admit(Run.t(), atom(), String.t(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def admit(run, role, thread_id, opts) do
     Engine.admit_run(
       %{
         tenant_id: run.tenant_id,
@@ -46,7 +48,7 @@ defmodule Lagrange.Engine.Successor do
         project_id: run.project_id,
         environment_id: RunWorkspace.environment_id(run),
         instruction: run.instruction,
-        starting_stage: asked_at.role,
+        starting_stage: role,
         route: run.route,
         route_decided_by: run.route_decided_by,
         route_reason: run.route_reason,

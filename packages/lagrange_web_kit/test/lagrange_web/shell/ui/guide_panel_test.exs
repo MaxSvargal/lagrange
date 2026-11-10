@@ -81,4 +81,48 @@ defmodule LagrangeWeb.Shell.UI.GuidePanelTest do
     assert panel(%{muted: true}) |> LazyHTML.query(tick <> "[checked]") |> Enum.count() == 1
     assert panel() |> LazyHTML.query(tick) |> attribute("phx-click") == "ticked"
   end
+
+  defp footer(assigns) do
+    ~H"""
+    <GuidePanel.guide_panel
+      id="tour"
+      kind="build"
+      title="Ready to build"
+      mutable={@mutable}
+      on-mute="ticked"
+    >
+      The design is complete.
+      <:actions><button type="button">Build the app</button></:actions>
+      <:mute_note>Switch it back on in Settings.</:mute_note>
+    </GuidePanel.guide_panel>
+    """
+    |> rendered_to_string()
+  end
+
+  defp position(html, needle) do
+    {at, _length} = :binary.match(html, needle)
+    at
+  end
+
+  @tag scenario: "web-shell/FR-440/S1"
+  test "the actions come before the tick and the note follows it" do
+    html = footer(%{mutable: true})
+
+    actions = position(html, ~s|data-part="guide-actions"|)
+    tick = position(html, ~s|data-part="guide-mute"|)
+    note = position(html, ~s|data-part="guide-mute-note"|)
+
+    assert actions < tick
+    assert tick < note
+    assert html =~ "Switch it back on in Settings."
+  end
+
+  @tag scenario: "web-shell/FR-440/S2"
+  test "a panel that is not mutable offers no tick and no note" do
+    html = footer(%{mutable: false})
+
+    refute html =~ ~s|data-part="guide-mute"|
+    refute html =~ ~s|data-part="guide-mute-note"|
+    assert html =~ "Build the app"
+  end
 end

@@ -368,6 +368,15 @@ defmodule Lagrange.Engine do
   def fork_thread(run_id, opts), do: Lagrange.Engine.Fork.fork(run_id, opts)
 
   @doc """
+  Retries `run_id`, a run that stopped, from the stage it stopped in, keeping
+  the stages it finished and their artifacts (`engine/FR-606`). Takes `scope:`.
+  """
+  @spec retry_run(String.t(), keyword()) ::
+          {:ok, %{from: Lagrange.Engine.Run.t(), run: Lagrange.Engine.Run.t()}}
+          | {:error, term()}
+  def retry_run(run_id, opts), do: Lagrange.Engine.Retry.retry(run_id, opts)
+
+  @doc """
   The run figures of `split` in `[from, to)` (`agents/FR-292`); a `nil` bound
   is open. `pipeline:` names whose runs are counted (`agents/FR-396`, default
   `Lagrange.Engine.Pipelines.default/0`); the split `:stage` groups them by the

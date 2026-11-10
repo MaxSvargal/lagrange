@@ -1356,10 +1356,17 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
         run_id: first.run_id,
         seq: first.seq,
         stage_id: first.stage_id,
-        payload: %{},
+        payload: group_payload(first),
         events: events
       }
     ]
+  end
+
+  defp group_payload(first) do
+    case designer(first) do
+      nil -> %{}
+      name -> %{"designer" => name}
+    end
   end
 
   defp groupable_tool?(%{kind: :tool_call, payload: payload}),
@@ -1395,7 +1402,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   defp role_label(%{role: role}), do: LagrangeWeb.Shell.Vocabulary.label(Role, role)
 
   defp designer(%{kind: kind, payload: payload}) when is_map(payload) do
-    with true <- kind == :harness_event or authored_by(kind) == "model",
+    with true <- kind in [:harness_event, :progress_group] or authored_by(kind) == "model",
          name when is_binary(name) and name != "" <- field(payload, "designer") do
       name
     else

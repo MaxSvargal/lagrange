@@ -66,7 +66,7 @@ defmodule Lagrange.Engine.Test.EchoPipeline do
 end
 
 defmodule Lagrange.Engine.Test.EchoLifecycle do
-  @moduledoc "Parks nothing, or refuses to when the calling test says so."
+  @moduledoc "Parks and forks nothing, or refuses to when the calling test says so."
   @behaviour Lagrange.Engine.Lifecycle
 
   @impl true
@@ -76,6 +76,10 @@ defmodule Lagrange.Engine.Test.EchoLifecycle do
       refusal -> refusal
     end
   end
+
+  @impl true
+  def on_fork(_run_id, _successor_id, _opts),
+    do: Process.get({__MODULE__, :on_fork}, :ok)
 end
 
 defmodule Lagrange.Engine.Test.EchoRoles do

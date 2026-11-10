@@ -76,13 +76,13 @@ refused request.
 ### Requirement: `accounts/FR-084` — a registration nobody confirmed is removed
 
 An account whose address was never confirmed, that holds no membership and no
-unexpired confirmation link, and that was registered more than seven days ago,
+unexpired confirmation link, and that was registered more than 30 days ago,
 SHALL be removed by a scheduled job. The address SHALL then be free to
 register again. Confirmed accounts and accounts with a membership SHALL never
 be removed by it.
 
 #### Scenario: an abandoned registration is removed {#accounts/FR-084/S1}
-- **GIVEN** an account registered eight days ago, never confirmed, with no membership and its only link expired
+- **GIVEN** an account registered 31 days ago, never confirmed, with no membership and its only link expired
 - **WHEN** the job runs
 - **THEN** the account is gone and its address can register again
 

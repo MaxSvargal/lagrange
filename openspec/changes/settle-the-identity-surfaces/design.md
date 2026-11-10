@@ -18,7 +18,7 @@ AshAuthentication already refuses a password sign-in until `confirmed_at` is set
 
 ### D3. The cleanup is a filtered bulk destroy
 
-`:discard_unconfirmed` is a destroy action that validates `confirmed_at` is nil. The read `:abandoned_registrations` selects users unconfirmed for more than seven days (the `User` row has no timestamp, so the age is the time in its UUIDv7 id: the filter is `id < cutoff`, where `cutoff` is the smallest v7 id of that instant), not an operator's account, with no membership and no confirmation token whose `expires_at` is in the future (the token's subject is `user?id=<id>`), and `ExpiredRegistrationWorker` destroys them one by one with `authorize?: false`; a row another table still references fails alone and is logged. It runs hourly from `Lagrange.Accounts.crontab/0`.
+`:discard_unconfirmed` is a destroy action that validates `confirmed_at` is nil. The read `:abandoned_registrations` selects users unconfirmed for more than 30 days (owner, 2026-11-10) (the `User` row has no timestamp, so the age is the time in its UUIDv7 id: the filter is `id < cutoff`, where `cutoff` is the smallest v7 id of that instant), not an operator's account, with no membership and no confirmation token whose `expires_at` is in the future (the token's subject is `user?id=<id>`), and `ExpiredRegistrationWorker` destroys them one by one with `authorize?: false`; a row another table still references fails alone and is logged. It runs hourly from `Lagrange.Accounts.crontab/0`.
 
 ### D4. Translation at render, not in the override modules
 

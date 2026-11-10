@@ -1,10 +1,10 @@
 defmodule Lagrange.Accounts.Workers.ExpiredRegistrationWorker do
-  @moduledoc "Removes registrations nobody confirmed within seven days (`accounts/FR-084`)."
+  @moduledoc "Removes registrations nobody confirmed within 30 days (`accounts/FR-084`)."
   use Oban.Worker, queue: :maintenance, max_attempts: 3
 
   require Logger
 
-  @max_age_ms :timer.hours(24 * 7)
+  @max_age_ms :timer.hours(24 * 30)
 
   @impl Oban.Worker
   def perform(_job) do

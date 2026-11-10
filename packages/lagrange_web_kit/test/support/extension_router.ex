@@ -38,6 +38,18 @@ defmodule LagrangeWeb.Test.Router do
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
+
+  require AshAuthentication.Phoenix.LiveSession
+
+  scope "/" do
+    pipe_through :browser
+
+    AshAuthentication.Phoenix.LiveSession.ash_authentication_live_session :passkeys,
+      otp_app: :lagrange_kernel,
+      on_mount: [{LagrangeWeb.LiveUserAuth, :live_user_required}] do
+      live "/account/passkeys", LagrangeWeb.Live.PasskeysLive
+    end
+  end
 end
 
 defmodule LagrangeWeb.Test.BillingProduct do

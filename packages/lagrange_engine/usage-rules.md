@@ -100,6 +100,11 @@ the parked `:imported`), not one of its own: name
 `config :lagrange_engine, Lagrange.Engine, pipelines:` and `given: [:run]`
 takes its first route.
 
+A run that stopped (for instance `:continuations_exhausted`) is retried with
+`Lagrange.Engine.retry_run/2` (`engine/FR-606`): it resumes from the stage that
+stopped and keeps the finished stages and their artifacts. Offer it to the
+person instead of starting a new build.
+
 ## Sub-rules
 
 - `lagrange_engine:pipelines`: sections, stages, artifacts, gates.

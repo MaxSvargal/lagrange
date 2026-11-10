@@ -1294,6 +1294,7 @@ fun Lagrange.Engine.Workspace.status/1
 fun Lagrange.Engine.Workspace.workspace_for/2
 fun Lagrange.Engine.Workspace.workspace_path/1
 fun Lagrange.Engine.fork_thread/2
+fun Lagrange.Engine.retry_run/2
 fun Lagrange.Engine.run_design_request/1
 fun Lagrange.Engine.run_design_request/2
 fun Lagrange.Engine.run_facts/1

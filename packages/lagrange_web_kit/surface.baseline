@@ -4,12 +4,8 @@ dead LagrangeWeb.Auth.MethodGate.init/1
 dead LagrangeWeb.Layouts.auth/1
 dead LagrangeWeb.Live.LocaleHook.on_mount/4
 dead LagrangeWeb.Live.NewVersionHook.on_mount/4
-dead LagrangeWeb.Live.PasskeyOffer.notice/1
-dead LagrangeWeb.Live.PasskeyOffer.on_mount/4
-dead LagrangeWeb.Live.PasskeyOffer.session/1
 dead LagrangeWeb.Live.SandboxHook.allow/3
 dead LagrangeWeb.Live.SessionHook.on_mount/4
-dead LagrangeWeb.Plugs.TakePasskeyOffer.call/2
 dead LagrangeWeb.Plugs.TakePasskeyOffer.init/1
 dead LagrangeWeb.Plugs.UnchangedSession.call/2
 dead LagrangeWeb.Plugs.UnchangedSession.init/1

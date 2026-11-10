@@ -2,7 +2,8 @@ defmodule Lagrange.Hosting.Script do
   @moduledoc """
   Runs one shell command in an application's sandbox, the one way the
   platform does (`agents/FR-316`): in `/workspace` with its credential when
-  present, stdin closed, its output tailed and its JSON lines decoded.
+  present, stdin closed, its output tailed and its JSON lines decoded. A sandbox
+  runs one mix command at a time (`sandbox/FR-312`).
   """
   @moduledoc tier: :public
 
@@ -36,9 +37,14 @@ defmodule Lagrange.Hosting.Script do
     script =
       files(Keyword.get(opts, :files, [])) <> "exec < /dev/null\n" <> environment(command, opts)
 
-    case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]},
-           timeout: Keyword.get(opts, :timeout, @timeout)
-         ) do
+    executed =
+      in_turn(record, command, fn ->
+        Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]},
+          timeout: Keyword.get(opts, :timeout, @timeout)
+        )
+      end)
+
+    case executed do
       {:ok, %{exit_status: status} = done} ->
         stdout = done[:stdout] || ""
         stderr = done[:stderr] || ""
@@ -58,6 +64,16 @@ defmodule Lagrange.Hosting.Script do
   catch
     kind, reason -> {:error, {kind, reason}}
   end
+
+  @doc false
+  @spec in_turn(struct(), String.t(), (-> result)) :: result when result: term()
+  def in_turn(%{id: id}, command, fun) when is_function(fun, 0) do
+    if mix?(command),
+      do: :global.trans({{__MODULE__, id}, self()}, fun, [node()], :infinity),
+      else: fun.()
+  end
+
+  defp mix?(command), do: Regex.match?(~r/(^|[\s;&|({])mix\s/, command)
 
   @doc "Decodes the JSON objects among `output`'s lines, after `prefix` when given."
   @spec lines(String.t(), String.t() | nil) :: [map()]
