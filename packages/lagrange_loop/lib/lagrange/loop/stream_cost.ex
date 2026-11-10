@@ -108,20 +108,21 @@ defmodule Lagrange.Loop.StreamCost do
   end
 
   defp tasks(root, stream, size) do
-    since = lifted_at(root, stream)
-
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
       fragment("?->>'stream'", data) == ^stream and
-        (kind == "closed" or fragment("?->>'verdict'", data) == "waiting") and
-        (is_nil(^since) or inserted_at > ^since)
+        (kind == "closed" or fragment("?->>'verdict'", data) == "waiting")
     )
+    |> since(lifted_at(root, stream))
     |> Ash.read!()
     |> Enum.reverse()
     |> Enum.uniq_by(&{&1.change, &1.data["task"]})
     |> Enum.take(size)
   end
+
+  defp since(query, nil), do: query
+  defp since(query, at), do: Ash.Query.filter(query, inserted_at > ^at)
 
   defp lifted_at(root, stream) do
     Hold
