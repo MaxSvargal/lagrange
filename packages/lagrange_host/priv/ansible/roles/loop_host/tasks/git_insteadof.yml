@@ -1,0 +1,40 @@
+# A row's `git_insteadof` urls fetch from the mirror of the repository each names,
+# for the loop owner and every pool user (deployment/FR-302).
+- name: The urls the rows rewrite to a mirror
+  ansible.builtin.set_fact:
+    lagrange_insteadof_urls: "{{ lagrange_loop_repos | selectattr('git_insteadof', 'defined') | map(attribute='git_insteadof') | flatten | unique | sort }}"
+    lagrange_insteadof_accounts: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
+
+- name: The rewrites, in one file every loop account includes
+  ansible.builtin.copy:
+    content: |
+      # Managed by ops/ansible (role loop_host, deployment/FR-302).
+      {% for url in lagrange_insteadof_urls %}
+      [url "{{ lagrange_loop_mirror_root }}/{{ url | basename | regex_replace('\.git$', '') }}.git"]
+      	insteadOf = {{ url }}
+      {% endfor %}
+    dest: "{{ lagrange_loop_insteadof_file }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0644"
+  when: lagrange_insteadof_urls | length > 0
+
+- name: With no url listed, no rewrite file
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_insteadof_file }}"
+    state: absent
+  when: lagrange_insteadof_urls | length == 0
+
+- name: Each loop account's git config includes the rewrites, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item }}"
+      - sh
+      - -c
+      - git config --global --get-all include.path | grep -qxF "$1" || { git config --global --add include.path "$1" && echo added; }
+      - sh
+      - "{{ lagrange_loop_insteadof_file }}"
+  loop: "{{ lagrange_insteadof_accounts if lagrange_insteadof_urls | length > 0 else [] }}"
+  register: lagrange_insteadof_included
+  changed_when: "'added' in lagrange_insteadof_included.stdout"

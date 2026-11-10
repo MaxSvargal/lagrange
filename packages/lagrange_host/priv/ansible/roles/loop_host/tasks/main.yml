@@ -48,5 +48,8 @@
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
+- name: Each row's git urls fetch from its mirror, for the owner and the pool
+  ansible.builtin.import_tasks: git_insteadof.yml
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml

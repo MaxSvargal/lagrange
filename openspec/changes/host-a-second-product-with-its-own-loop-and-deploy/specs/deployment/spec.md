@@ -65,3 +65,17 @@ A `lagrange_loop_repos` row MAY carry `env`, a map of variable name to a one-lin
 - **GIVEN** a row whose `env` holds `GITHUB_TOKEN`, `DB_PASSWORD`, a database URL with a password, a multi-line value, or a list instead of a map
 - **WHEN** the loop rows check runs
 - **THEN** it refuses naming the row and the variable, the message holds no value, and the env the RESHER loop needs passes
+
+### Requirement: `deployment/FR-302` - a loop repository row fetches named urls from a mirror
+
+A `lagrange_loop_repos` row MAY carry `git_insteadof`, a list of git urls. For each listed url the `loop_host` role SHALL make git of the loop owner and of every pool user fetch `<lagrange_loop_mirror_root>/<name>.git` instead, where `<name>` is the url's last path segment without `.git`, through one `url.<mirror>.insteadOf` file that each account's global git config includes. A converge with nothing changed SHALL change nothing, and a url no longer listed SHALL stop resolving to the mirror. The loop rows check SHALL refuse, before any command and naming the row, a `git_insteadof` that is not a list of urls, a url holding a password, and a url whose `<name>` is no repository row.
+
+#### Scenario: a listed url resolves to the mirror of the repository it names {#deployment/FR-302/S1}
+- **GIVEN** a `lagrange` row listing an `https://` url whose path ends in `/lagrange.git`, the loop owner `dev1` and the pool user `dev2`
+- **WHEN** the role's rewrite tasks run, again unchanged, then with an scp-style `git@` url instead, then with no url
+- **THEN** git of `dev1` and `dev2` resolves the url to `<mirror root>/lagrange.git`, the second run changes nothing, the third resolves only the new url to the mirror, and the fourth resolves neither
+
+#### Scenario: a url naming no repository row is refused {#deployment/FR-302/S2}
+- **GIVEN** a row whose `git_insteadof` lists a url naming `shop` with no `shop` row, a url with a password, a single string, or a number
+- **WHEN** the loop rows check runs
+- **THEN** it refuses naming the row, the message holds no password, and urls naming a repository row pass

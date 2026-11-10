@@ -31,6 +31,7 @@ defmodule LagrangeHost.LoopRows do
          {:ok, [owner]} <- rows([owner], "lagrange_loop_owner", path),
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
          :ok <- envs(repos, path),
+         :ok <- insteadofs(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
@@ -119,6 +120,40 @@ defmodule LagrangeHost.LoopRows do
         nil
     end
   end
+
+  # A row's `git_insteadof` (`deployment/FR-302`): urls each naming a repository row, no password.
+  defp insteadofs(repos, path) do
+    names = for %{"name" => name} <- repos, do: name
+
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} ->
+      if reason = insteadof_refusal(row, names),
+        do: {:error, "#{path}: row #{label(row, index)} of lagrange_loop_repos #{reason}"}
+    end)
+  end
+
+  defp insteadof_refusal(%{"git_insteadof" => urls}, names) do
+    cond do
+      not (is_list(urls) and Enum.all?(urls, &is_binary/1)) ->
+        "has a git_insteadof that is not a list of urls; give it one"
+
+      Enum.any?(urls, &(&1 =~ @url_password)) ->
+        "has a git_insteadof url holding a password; a loop fetches from its mirror, so drop it"
+
+      url = Enum.find(urls, &(mirror(&1) not in names)) ->
+        "has the git_insteadof url #{url}, which names no repository row #{mirror(url)}; " <>
+          "a url fetches from the mirror of the row it names"
+
+      true ->
+        nil
+    end
+  end
+
+  defp insteadof_refusal(_row, _names), do: nil
+
+  defp mirror(url),
+    do: url |> String.split("/") |> List.last() |> String.replace_suffix(".git", "")
 
   defp sign_ins(claude, path) do
     claude
