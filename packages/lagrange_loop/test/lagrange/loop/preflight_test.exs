@@ -1,21 +1,14 @@
 defmodule Lagrange.Loop.PreflightTest do
   # protects: the loop refuses a start that cannot finish before any coder
-  # turn: a forbidden variable named without its value, a red base graded
-  # by the finish gate.
+  # turn: a forbidden variable named without its value; a red base is no
+  # reason to refuse.
   use Lagrange.Loop.Case, async: false
 
-  import ExUnit.CaptureIO
+  alias Lagrange.Loop.Log
 
-  alias Lagrange.Loop.{Git, Log}
-
-  @pre [validate: &__MODULE__.valid/2, prepare: false]
+  @pre [validate: &__MODULE__.valid/2]
 
   def valid(_root, _change), do: :ok
-
-  def finish(_dir) do
-    send(self(), :base_finish)
-    %{passed: true, findings: []}
-  end
 
   @tag scenario: "coding-loop/FR-021/S1"
   test "a forbidden variable is named, never its value, and no coder turn runs", %{dir: dir} do
@@ -36,73 +29,15 @@ defmodule Lagrange.Loop.PreflightTest do
   end
 
   @tag scenario: "coding-loop/FR-021/S2"
-  test "a red base under the finish gate refuses naming its findings", %{dir: dir} do
+  test "a red base is not graded before the first turn and refuses nothing", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, files: %{"lib/old.ex" => "RED"})
+    base = git!(root, ["rev-parse", "main^{tree}"])
 
-    {{:refused, [reason]}, script} =
+    {{:ok, _, _}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], preflight: @pre, env: %{})
 
-    assert reason =~ "is red: the finish gate prepush fails"
-    assert reason =~ "lib/old.ex:1 RED marker"
-    assert ScriptedAgent.requests(script) == []
-    assert_received {:check, "prepush", "main", _}
-    refute_received {:check, "precommit", _, _}
-  end
-
-  @tag scenario: "coding-loop/FR-239/S1"
-  test "a base equal to origin/green skips the finish gate", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, files: %{"lib/old.ex" => "RED"})
-    git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
-
-    out =
-      capture_io(fn ->
-        assert {{:ok, _, _}, _} =
-                 run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
-                   preflight: @pre ++ [finish: &__MODULE__.finish/1],
-                   env: %{}
-                 )
-      end)
-
-    assert out =~ "already proven by green; finish gate skipped"
-    refute_received :base_finish
-  end
-
-  @tag scenario: "coding-loop/FR-239/S2"
-  test "a recorded pass at the base skips the finish gate", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, files: %{"lib/old.ex" => "RED"})
-    write!(root, "_build/prepush.passed", "prepush\t#{Git.commit(root, "main")}\t1\n")
-
-    out =
-      capture_io(fn ->
-        assert {{:ok, _, _}, _} =
-                 run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
-                   preflight: @pre ++ [finish: &__MODULE__.finish/1],
-                   env: %{}
-                 )
-      end)
-
-    assert out =~ "already proven by the finish gate ledger; finish gate skipped"
-    refute_received :base_finish
-  end
-
-  @tag scenario: "coding-loop/FR-239/S3"
-  test "an unproven base runs the finish gate", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-    git!(root, ["commit", "-q", "--allow-empty", "-m", "next"])
-    git!(root, ["update-ref", "refs/remotes/origin/green", "HEAD~1"])
-
-    out =
-      capture_io(fn ->
-        assert {{:ok, _, _}, _} =
-                 run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
-                   preflight: @pre ++ [finish: &__MODULE__.finish/1],
-                   env: %{},
-                   base: Git.commit(root, "main")
-                 )
-      end)
-
-    refute out =~ "finish gate skipped"
-    assert_received :base_finish
+    assert [_ | _] = ScriptedAgent.requests(script)
+    refute_received {:check, "prepush", _, ^base}
   end
 
   @tag scenario: "coding-loop/FR-021/S3"

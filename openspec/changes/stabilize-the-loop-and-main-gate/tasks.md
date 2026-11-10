@@ -18,7 +18,9 @@
 
 ## 3. Start a loop without proving its base
 
-- [ ] 3.1 Write `coding-loop/FR-021/S2` and `coding-loop/FR-261/S1` first in `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs`; red while the preflight calls the finish gate. Then delete `red_base/2`, `proven/3`, `shared/2`, `record_pass/3` and `run_finish_gate/3` from `Lagrange.Loop.Preflight`, delete `packages/lagrange_loop/lib/lagrange/loop/base_proof.ex`, the watch's `BaseProof.prover` hold (`watch.ex` near line 267), `base_proof_test.exs`, `watch_base_proof_test.exs` and the base-proof cases of `preflight_test.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. Fault-injection plan: keep the red-base refusal; S2 fails on "refuses nothing". Oracle: a preflight that still waits on a prover passes S1 with no prover and fails the topology test of 8.1. {tokens: 30000}
+- [x] 3.1 Write `coding-loop/FR-021/S2` and `coding-loop/FR-261/S1` first in `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs`; red while the preflight calls the finish gate. Then delete `red_base/2`, `proven/3`, `shared/2`, `record_pass/3` and `run_finish_gate/3` from `Lagrange.Loop.Preflight`, delete `packages/lagrange_loop/lib/lagrange/loop/base_proof.ex`, the watch's `BaseProof.prover` hold (`watch.ex` near line 267), `base_proof_test.exs`, `watch_base_proof_test.exs` and the base-proof cases of `preflight_test.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. Fault-injection plan: keep the red-base refusal; S2 fails on "refuses nothing". Oracle: a preflight that still waits on a prover passes S1 with no prover and fails the topology test of 8.1. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib -- restored the base-proving preflight of the base commit
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/preflight_test.exs -- "a red base is not graded before the first turn and refuses nothing"
 
 ## 4. Prove main whole once a night
 

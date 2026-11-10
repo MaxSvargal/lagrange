@@ -41,7 +41,7 @@ scenarios:
     test: test/lagrange/loop/preflight_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-261/S1
-    test: test/lagrange/loop/preflight_test.exs
+    test: test/lagrange/loop/green_start_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-012/S4
     test: test/lagrange/loop/bounded_wait_test.exs

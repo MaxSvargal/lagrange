@@ -72,6 +72,8 @@ defmodule Lagrange.Loop.Runner do
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
       check = Keyword.get(opts, :check, &Gate.check/4)
 
+      if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
+
       reasons =
         case Keyword.get(opts, :preflight, []) do
           false ->
@@ -84,12 +86,9 @@ defmodule Lagrange.Loop.Runner do
                 changes: changes,
                 base: opts[:start_at],
                 config: config,
-                env: opts[:env] || System.get_env(),
-                proofs: HostProfile.proofs_dir(profile)
+                env: opts[:env] || System.get_env()
               },
-              Keyword.put_new(preflight, :finish, fn dir ->
-                check.(dir, config[:finish_gate], base, env: [])
-              end)
+              preflight
             )
         end
 
