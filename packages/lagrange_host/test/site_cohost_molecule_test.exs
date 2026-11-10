@@ -44,6 +44,11 @@ defmodule LagrangeHost.SiteCohostMoleculeTest do
     )
 
     with {:error, step, out} <- LagrangeHost.Molecule.run(config, root, "site_cohost"),
-         do: flunk("#{step} failed:\n#{out}")
+         do: flunk("#{step} failed:\n#{tail(out)}")
   end
+
+  defp tail(out) when byte_size(out) > 20_000,
+    do: "...\n" <> binary_part(out, byte_size(out) - 20_000, 20_000)
+
+  defp tail(out), do: out
 end

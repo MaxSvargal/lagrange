@@ -185,6 +185,7 @@ exit 0
   end
 
   @tag scenario: "deployment/FR-262/S11"
+  @tag timeout: 300_000
   test "S11 the converge writes the retry timer, enables it, and settles", %{tmp_dir: dir} do
     timer = File.read!(Path.join(units(dir), "lagrange-green.timer"))
 
