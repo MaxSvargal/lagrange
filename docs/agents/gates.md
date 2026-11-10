@@ -107,6 +107,9 @@ from them; `mix gates.check` fails on a step with no fix.
   there is no `green`, the last whole proof failed, `.gatehouse.exs` or a
   test global changed, or the account's nightly `lagrange-green-full.timer`
   asks (`deployment/FR-295`).
+  A `lagrange-green.timer` starts the proof service every 10 minutes too, so a request
+  the path unit missed is proved from the tip of `main`; with nothing to prove it
+  starts no proof (`deployment/FR-262/S11`).
   To prove a main again after a flaky failure, delete `lagrange-green-failed`
   in the mirror (a marker naming the tip stops every run), then create
   `lagrange-green-full-request` there (only its existence is read; the

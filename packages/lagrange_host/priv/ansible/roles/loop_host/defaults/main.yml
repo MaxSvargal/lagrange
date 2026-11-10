@@ -33,6 +33,8 @@ lagrange_loop_prepush_owner: root
 lagrange_loop_green: /usr/local/bin/lagrange-green
 # When each account's lagrange-green-full.timer asks for a whole `mix prepush` of the tip of main (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
+# How often each account's lagrange-green.timer starts lagrange-green.service again in case lagrange-green.path missed a request (`deployment/FR-262`).
+lagrange_loop_green_retry_schedule: "*:0/10"
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2

@@ -35,7 +35,7 @@
           [ -e "$f" ] && loops="$loops ${f##*/}"
         done
         on=""
-        for u in lagrange-green.path lagrange-green.service lagrange-green-full.timer $engine $loops; do
+        for u in lagrange-green.path lagrange-green.service lagrange-green.timer lagrange-green-full.timer $engine $loops; do
           systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
           on="$on $u"
           echo "retired: $u"
@@ -53,6 +53,7 @@
         }
         systemctl --user disable $on >/dev/null || exit 1
         case " $on " in *" lagrange-green.path "*) systemctl --user stop lagrange-green.path || exit 1 ;; esac
+        case " $on " in *" lagrange-green.timer "*) systemctl --user stop lagrange-green.timer || exit 1 ;; esac
         for u in $active; do
           err=$(in_unit "$u" mix lagrange.loop pause --reason "its account is retired from the loop host" 2>&1 >/dev/null) ||
             { echo "the watch of $u could not be paused: $(printf '%s' "$err" | tail -n 1)" >&2; exit 1; }
