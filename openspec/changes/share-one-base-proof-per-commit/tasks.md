@@ -1,0 +1,12 @@
+## 1. One prover per base commit
+
+- [ ] 1.1 Write `coding-loop/FR-260/S1`, `S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/base_proof_test.exs`, red on the branch point. Then add `TurnSlots.take_one/1` and `held?/1` (design D1), `HostProfile.proofs_dir/1`, `Lagrange.Loop.BaseProof` with the hold and the red file (D3), pass `proofs:` from `Runner` and have `Preflight.red_base/2` prove through it and append the pass to the checkout's ledger (D2). Verify S1, S3, S4 and `preflight_test.exs` unedited. Oracle: a preflight that runs the gate without taking the hold calls the finish gate in S1; a stale check that trusts any existing file never calls it in S3.
+- [ ] 1.2 Write `coding-loop/FR-260/S6` in `packages/lagrange_host/test/loop_host_green_proving_test.exs` and `S2` in `base_proof_test.exs`. Then have `lagrange-green` write and remove `lagrange-green-proving` (D4) and `BaseProof` read it through the base remote's mirror. Verify S2, S6 and the other `loop_host_green_*` tests unedited. Oracle: a record removed before `update-ref` lets S2's waiter see neither green nor marker and prove itself; a record never removed fails S6's check after the verdict.
+
+## 2. The watch
+
+- [ ] 2.1 Write `coding-loop/FR-260/S5` in `packages/lagrange_loop/test/lagrange/loop/watch_base_proof_test.exs`. Then have `Watch.tick/2` read the prover (D5) and `decide/2` hold ready changes while one exists. Verify S5 and `watch_test.exs` unedited. Oracle: a hold placed after the machine-limit clause still starts the change in S5.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate share-one-base-proof-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
