@@ -4,12 +4,22 @@
     fail_msg: no lagrange_wg_address for {{ inventory_hostname }} in the inventory
     quiet: true
 
+- name: The package index is refreshed
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  register: lagrange_wg_refresh
+  ignore_errors: true
+
+- name: Warn, the package index of the WireGuard tools was not refreshed
+  ansible.builtin.debug:
+    msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_wg_refresh.msg | default('') }}"
+  when: lagrange_wg_refresh is failed
+
 - name: WireGuard tools are installed
   ansible.builtin.apt:
     name: "{{ lagrange_wireguard_packages }}"
     state: present
-    update_cache: true
-    cache_valid_time: 3600
 
 - name: The key directory
   ansible.builtin.file:

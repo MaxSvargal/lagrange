@@ -26,7 +26,14 @@
 - name: Refresh the package index after the source changed
   ansible.builtin.apt:
     update_cache: true
+  register: lagrange_caddy_refresh
+  ignore_errors: true
   when: lagrange_caddy_source is changed
+
+- name: Warn, the package index of the Caddy source was not refreshed
+  ansible.builtin.debug:
+    msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_caddy_refresh.msg | default('') }}"
+  when: lagrange_caddy_refresh is failed
 
 - name: Caddy
   ansible.builtin.apt:
