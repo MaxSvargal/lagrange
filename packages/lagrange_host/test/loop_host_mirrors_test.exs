@@ -155,6 +155,13 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
     end
   end
 
+  defp forward_row(dir, target) do
+    key = Path.join(dir, "keys/lagrange_forward")
+    File.mkdir_p!(Path.dirname(key))
+    if not File.exists?(key), do: File.write!(key, "not a key\n")
+    hd(@repos) |> Map.put("forward", target) |> Map.put("forward_key", key)
+  end
+
   describe "deployment/FR-303/S1" do
     @describetag scenario: "deployment/FR-303/S1"
 
@@ -162,7 +169,7 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
          %{tmp_dir: dir} do
       target = Path.join(dir, "github/demo.git")
       git(~w(init --bare --initial-branch=main #{target}))
-      {out, 0} = converge(dir, [Map.put(hd(@repos), "forward", target)])
+      {out, 0} = converge(dir, [forward_row(dir, target)])
       mirror = Path.join(dir, "srv/git/demo.git")
       work = seed_work(dir)
 
@@ -179,7 +186,7 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       log = forward_log(mirror)
       for ref <- ~w(main green topic), do: assert(log =~ "refs/heads/#{ref}", log)
 
-      {out, 0} = converge(dir, [Map.put(hd(@repos), "forward", target)])
+      {out, 0} = converge(dir, [forward_row(dir, target)])
       assert out =~ "changed=0", out
     end
   end
@@ -203,7 +210,7 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       """)
 
       File.chmod!(refuse, 0o755)
-      {_, 0} = converge(dir, [Map.put(hd(@repos), "forward", target)])
+      {_, 0} = converge(dir, [forward_row(dir, target)])
       mirror = Path.join(dir, "srv/git/demo.git")
       work = seed_work(dir)
 
@@ -233,6 +240,53 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
 
       refute File.exists?(Path.join(mirror, "hooks/post-receive")), out
       refute File.exists?(Path.join(mirror, "forward.log"))
+    end
+  end
+
+  describe "deployment/FR-303 forward key" do
+    @describetag scenario: "deployment/FR-303/S1"
+
+    test "the forward key stays 0640 for the loop group and is used alone; a missing key skips the forward",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      row = forward_row(dir, "ssh://forward.invalid" <> target)
+      key = row["forward_key"]
+      File.chmod!(key, 0o600)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      calls = Path.join(dir, "ssh.calls")
+
+      File.write!(Path.join(bin, "ssh"), """
+      #!/bin/sh
+      echo "$*" >> '#{calls}'
+      for last; do :; done
+      exec sh -c "$last"
+      """)
+
+      File.chmod!(Path.join(bin, "ssh"), 0o755)
+      {out, 0} = converge(dir, [row])
+
+      stat = File.stat!(key)
+      assert Bitwise.band(stat.mode, 0o777) == 0o640, out
+      assert File.read!(key) == "not a key\n"
+      {gid, 0} = System.cmd("id", ["-g"])
+      assert stat.gid == String.to_integer(String.trim(gid))
+
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+      path = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+
+      git(~w(push #{mirror} develop:main), cd: work, env: path)
+      eventually(fn -> Map.keys(heads(target)) == ~w(refs/heads/main) end)
+      assert File.read!(calls) =~ "-i #{key} -o IdentitiesOnly=yes -o BatchMode=yes"
+      assert File.read!(calls) =~ "forward.invalid"
+
+      File.rm!(key)
+      git(~w(push #{mirror} develop:next), cd: work, env: path)
+      eventually(fn -> forward_log(mirror) =~ "no key at #{key}" end)
+      assert Map.keys(heads(mirror)) == ~w(refs/heads/main refs/heads/next)
+      assert Map.keys(heads(target)) == ~w(refs/heads/main)
     end
   end
 end
