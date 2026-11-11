@@ -66,11 +66,6 @@
   ansible.builtin.set_fact:
     lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
 
-- name: The mirror holds no hook that asks for a proof after a push (`deployment/FR-258`)
-  ansible.builtin.file:
-    path: "{{ lagrange_acct_mirror }}/hooks/post-receive"
-    state: absent
-
 - name: The account's user unit directories
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"

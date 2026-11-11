@@ -94,7 +94,10 @@ defmodule Ops.CanaryTest do
   end
   """
 
-  @hook %{".githooks/pre-push" => "nohup mix lagrange.canary --after-push \"$head\" &\n"}
+  @hook %{
+    "packages/gatehouse/priv/githooks/pre-push" =>
+      "nohup mix lagrange.canary --after-push \"$head\" &\n"
+  }
 
   defp repo(dir, files) do
     for {path, text} <- files do

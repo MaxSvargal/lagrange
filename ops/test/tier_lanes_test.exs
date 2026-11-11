@@ -5,7 +5,7 @@ defmodule Ops.TierLanesTest do
   @root Path.expand("../..", __DIR__)
   @suites ["packages/lagrange_host", "packages/lagrange_browser", "ops"]
 
-  defp with_docker_answering(dir, status, script) do
+  defp with_docker_answering(dir, status, script, env \\ []) do
     File.write!(Path.join(dir, "docker"), "#!/bin/sh\nexit #{status}\n")
     File.chmod!(Path.join(dir, "docker"), 0o755)
     paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
@@ -13,7 +13,7 @@ defmodule Ops.TierLanesTest do
     System.cmd(
       "elixir",
       paths ++ ["-e", "Application.ensure_all_started(:mix)\n" <> script],
-      env: [{"PATH", dir <> ":" <> System.get_env("PATH")}],
+      env: [{"PATH", dir <> ":" <> System.get_env("PATH")} | env],
       stderr_to_stdout: true
     )
   end
@@ -81,6 +81,43 @@ defmodule Ops.TierLanesTest do
       with_docker_answering(dir, 0, """
       IO.inspect(LagrangeTestKit.Lanes.off([:integration_docker]), label: "off")
       """)
+
+    assert output =~ "off: []"
+  end
+
+  test "local_play is off where the host's converged marker exists", %{tmp_dir: dir} do
+    marker = Path.join(dir, "host-converged")
+
+    script = """
+    Application.put_env(:lagrange_host, :converged_marker, #{inspect(marker)})
+    IO.inspect(LagrangeTestKit.Lanes.off([:local_play]), label: "off")
+    """
+
+    assert {output, 0} = with_docker_answering(dir, 0, script)
+    assert output =~ "off: []"
+
+    File.write!(marker, "")
+    assert {output, 0} = with_docker_answering(dir, 0, script)
+    assert output =~ "off: [:local_play]"
+  end
+
+  test "the topology suite's container variant is one host lane, run when its variable is set",
+       %{tmp_dir: dir} do
+    assert [{"tier-topology_container-host", "packages/lagrange_host", args, _env}] =
+             for({:topology_container, lane} <- LagrangeTestKit.Lanes.tiers([]), do: lane)
+
+    assert args == ["--only", "topology_container"]
+    assert "topology_container" in Ops.Lanes.held_tags()
+
+    script = """
+    IO.inspect(LagrangeTestKit.Lanes.off([:topology_container]), label: "off")
+    """
+
+    assert {output, 0} = with_docker_answering(dir, 0, script)
+    assert output =~ "off: [:topology_container]"
+
+    assert {output, 0} =
+             with_docker_answering(dir, 0, script, [{"LAGRANGE_TOPOLOGY_CONTAINER", "1"}])
 
     assert output =~ "off: []"
   end

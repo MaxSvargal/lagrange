@@ -1,9 +1,11 @@
 defmodule Ops.PrePushHookTest do
-  @moduledoc "The repository's pre-push hook runs the process check for every push, precommit for main, and reads no prepush record (`testing/FR-1112`)."
+  @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's prepush record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
-  @hook Path.expand("../../.githooks/pre-push", __DIR__)
+  @root Path.expand("../..", __DIR__)
+  @hooks Path.join(@root, "packages/gatehouse/priv/githooks")
+  @hook Path.join(@hooks, "pre-push")
   @zero String.duplicate("0", 40)
   @sha String.duplicate("a", 40)
 
@@ -40,26 +42,40 @@ defmodule Ops.PrePushHookTest do
     {code, calls}
   end
 
-  @tag scenario: "testing/FR-1112/S1"
-  test "a push to main runs openspec.check --all, then precommit", %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/main", @sha) == {0, ["openspec.check --all", "precommit"]}
+  @tag scenario: "testing/FR-1190/S1"
+  test "a push to main reads the prepush record and runs no suite", %{tmp_dir: repo} do
+    assert hook(repo, "refs/heads/main", @sha) == {0, ["gatehouse.passed prepush #{@sha}"]}
+    assert hook(repo, "refs/heads/master", @sha) == {0, ["gatehouse.passed prepush #{@sha}"]}
   end
 
-  @tag scenario: "testing/FR-1112/S2"
-  test "a failed check refuses the push and precommit does not run", %{tmp_dir: repo} do
-    assert {1, ["openspec.check --all"]} = hook(repo, "refs/heads/main", @sha, ["openspec.check"])
-
-    assert {1, ["openspec.check --all"]} =
-             hook(repo, "refs/heads/feature", @sha, ["openspec.check"])
-  end
-
-  @tag scenario: "testing/FR-1112/S3"
-  test "another branch and a deletion of main run no precommit, a red precommit refuses main",
+  @tag scenario: "testing/FR-1190/S2"
+  test "a failed check refuses another branch, and a head with no record refuses main",
        %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/feature", @sha) == {0, ["openspec.check --all"]}
-    assert hook(repo, "refs/heads/main", @zero) == {0, ["openspec.check --all"]}
+    assert hook(repo, "refs/heads/feature", @sha, ["openspec.check"]) ==
+             {1, ["openspec.check"]}
 
-    assert hook(repo, "refs/heads/main", @sha, ["precommit"]) ==
-             {1, ["openspec.check --all", "precommit"]}
+    assert hook(repo, "refs/heads/main", @sha, ["gatehouse.passed"]) ==
+             {1, ["gatehouse.passed prepush #{@sha}"]}
+
+    assert hook(repo, "refs/heads/main", @zero, ["openspec.check"]) == {1, ["openspec.check"]}
+  end
+
+  @tag scenario: "testing/FR-1190/S3"
+  test "setup points core.hooksPath at gatehouse's hooks and no other hook directory exists",
+       %{tmp_dir: repo} do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    mix = File.read!(Path.join(@root, "mix.exs"))
+    [_, path] = Regex.run(~r/"core\.hooksPath", "([^"]+)"/, mix)
+    {_, 0} = System.cmd("git", ["config", "core.hooksPath", path], cd: repo)
+
+    assert {"packages/gatehouse/priv/githooks\n", 0} =
+             System.cmd("git", ["config", "core.hooksPath"], cd: repo)
+
+    for name <- ~w(commit-msg pre-commit pre-push) do
+      assert File.regular?(Path.join(@hooks, name)), "#{name} is missing from #{@hooks}"
+    end
+
+    refute File.exists?(Path.join(@root, ".githooks")),
+           ".githooks/ still exists; a person removes it"
   end
 end

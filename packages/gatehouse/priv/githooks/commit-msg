@@ -12,7 +12,7 @@ case $first_line in
   "Merge "*|"Revert "*|fixup!*|squash!*|amend!*) exit 0 ;;
 esac
 
-githooks="$(git rev-parse --show-toplevel)/packages/gatehouse/priv/githooks"
+githooks="$(cd "$(dirname "$0")" && pwd)"
 
 # verification/FR-1100: layout is repaired in place, each repair named;
 # what is left to refuse needs judgment.

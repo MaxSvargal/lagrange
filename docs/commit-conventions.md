@@ -4,7 +4,7 @@ The audience is whoever runs `git log` on this repository at 2am eighteen
 months from now, trying to work out why a line exists. Usually that is you,
 and you will not remember.
 
-`.githooks/commit-msg` enforces the mechanical half. This file is the half
+`packages/gatehouse/priv/githooks/commit-msg` enforces the mechanical half. This file is the half
 that needs a person.
 
 ## The subject line

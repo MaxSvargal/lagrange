@@ -76,7 +76,13 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  defp follow(root, base, true) do
+  @doc """
+  With `push` true, fetches `origin` and moves the local `base` onto
+  `origin`'s when it differs; `:ok`, or the error of a checkout that
+  blocks the move.
+  """
+  @spec follow(Path.t(), String.t(), boolean() | nil) :: :ok | {:error, atom(), term()}
+  def follow(root, base, true) do
     _ = Git.run(root, ["fetch", "-q", "origin"])
     old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
 
@@ -87,7 +93,7 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  defp follow(_root, _base, _push), do: :ok
+  def follow(_root, _base, _push), do: :ok
 
   defp publish(root, base, m, old, true) do
     leases =

@@ -1,7 +1,9 @@
 # The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
 lagrange_loop_group: loopers
 # A repository row may carry `env`, variables its loop unit reads from an owner-only file (`deployment/FR-301`),
-# and `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`).
+# `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
+# `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
+# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`).
 lagrange_loop_repos: []
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
 lagrange_loop_claude_accounts: []
@@ -14,6 +16,8 @@ lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
+# The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
+lagrange_loop_converged_marker: /etc/lagrange/host-converged
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 

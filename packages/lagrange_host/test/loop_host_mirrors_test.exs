@@ -1,8 +1,6 @@
-# protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, and warns about an empty one (deployment/FR-250/S1, S3)
+# protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, warns about an empty one, and forwards every push of a row with `forward:` in the background (deployment/FR-250/S1, S3, deployment/FR-303/S1 to S3)
 defmodule LagrangeHost.LoopHostMirrorsTest do
   use ExUnit.Case, async: true
-
-  @moduletag :local_play
 
   @moduletag :local_play
 
@@ -126,6 +124,169 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       assert out =~ "holds no branch yet", out
       assert out =~ "git push", out
       assert out =~ "develop", out
+    end
+  end
+
+  defp seed_work(dir) do
+    work = Path.join(dir, "work")
+    git(~w(init --initial-branch=develop #{work}))
+    git(~w(commit --allow-empty -m first), cd: work)
+    work
+  end
+
+  defp heads(repo) do
+    format = "--format=%(refname)=%(objectname)"
+    {out, _} = System.cmd("git", ["for-each-ref", format, "refs/heads"], cd: repo)
+    out |> String.split("\n", trim: true) |> Map.new(&List.to_tuple(String.split(&1, "=")))
+  end
+
+  defp eventually(fun, tries \\ 200) do
+    cond do
+      fun.() -> :ok
+      tries == 0 -> flunk("the forward did not arrive")
+      true -> Process.sleep(100) && eventually(fun, tries - 1)
+    end
+  end
+
+  defp forward_log(mirror) do
+    case File.read(Path.join(mirror, "forward.log")) do
+      {:ok, log} -> log
+      _ -> ""
+    end
+  end
+
+  defp forward_row(dir, target) do
+    key = Path.join(dir, "keys/lagrange_forward")
+    File.mkdir_p!(Path.dirname(key))
+    if not File.exists?(key), do: File.write!(key, "not a key\n")
+    hd(@repos) |> Map.put("forward", target) |> Map.put("forward_key", key)
+  end
+
+  describe "deployment/FR-303/S1" do
+    @describetag scenario: "deployment/FR-303/S1"
+
+    test "the pushed heads and a deletion reach the forward target and the log names each ref",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      {out, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+
+      git(~w(push #{mirror} develop:main develop:green develop:topic), cd: work)
+
+      eventually(fn ->
+        Map.keys(heads(target)) == ~w(refs/heads/green refs/heads/main refs/heads/topic)
+      end)
+
+      git(~w(push #{mirror} :topic), cd: work)
+      eventually(fn -> Map.keys(heads(target)) == ~w(refs/heads/green refs/heads/main) end)
+
+      assert heads(target) == Map.delete(heads(mirror), "refs/heads/develop"), out
+      log = forward_log(mirror)
+      for ref <- ~w(main green topic), do: assert(log =~ "refs/heads/#{ref}", log)
+
+      {out, 0} = converge(dir, [forward_row(dir, target)])
+      assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-303/S2" do
+    @describetag scenario: "deployment/FR-303/S2"
+
+    test "a refused forward accepts the push at once and the next push forwards every head",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      gate = Path.join(dir, "gate")
+      refuse = Path.join(target, "hooks/pre-receive")
+
+      File.write!(refuse, """
+      #!/bin/sh
+      i=0
+      while [ ! -e '#{gate}' ] &&[ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+      echo refused >&2
+      exit 1
+      """)
+
+      File.chmod!(refuse, 0o755)
+      {_, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+
+      push = Task.async(fn -> git(~w(push #{mirror} develop:main), cd: work) end)
+      assert {:ok, _} = Task.yield(push, 10_000) || Task.shutdown(push)
+      File.touch!(gate)
+      eventually(fn -> forward_log(mirror) =~ "declined" end)
+      assert forward_log(mirror) =~ "refs/heads/main"
+      assert heads(target) == %{}
+
+      File.rm!(refuse)
+      git(~w(push #{mirror} develop:next), cd: work)
+
+      eventually(fn -> Map.keys(heads(target)) == ~w(refs/heads/main refs/heads/next) end)
+    end
+  end
+
+  describe "deployment/FR-303/S3" do
+    @describetag scenario: "deployment/FR-303/S3"
+
+    test "a row without forward gets no hook and its push forwards nothing", %{tmp_dir: dir} do
+      {out, 0} = converge(dir, @repos)
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+
+      git(~w(push #{mirror} develop:main), cd: work)
+
+      refute File.exists?(Path.join(mirror, "hooks/post-receive")), out
+      refute File.exists?(Path.join(mirror, "forward.log"))
+    end
+  end
+
+  describe "deployment/FR-303 forward key" do
+    @describetag scenario: "deployment/FR-303/S1"
+
+    test "the forward key stays 0640 for the loop group and is used alone; a missing key skips the forward",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      row = forward_row(dir, "ssh://forward.invalid" <> target)
+      key = row["forward_key"]
+      File.chmod!(key, 0o600)
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      calls = Path.join(dir, "ssh.calls")
+
+      File.write!(Path.join(bin, "ssh"), """
+      #!/bin/sh
+      echo "$*" >> '#{calls}'
+      for last; do :; done
+      exec sh -c "$last"
+      """)
+
+      File.chmod!(Path.join(bin, "ssh"), 0o755)
+      {out, 0} = converge(dir, [row])
+
+      stat = File.stat!(key)
+      assert Bitwise.band(stat.mode, 0o777) == 0o640, out
+      assert File.read!(key) == "not a key\n"
+      {gid, 0} = System.cmd("id", ["-g"])
+      assert stat.gid == String.to_integer(String.trim(gid))
+
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+      path = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+
+      git(~w(push #{mirror} develop:main), cd: work, env: path)
+      eventually(fn -> Map.keys(heads(target)) == ~w(refs/heads/main) end)
+      assert File.read!(calls) =~ "-i #{key} -o IdentitiesOnly=yes -o BatchMode=yes"
+      assert File.read!(calls) =~ "forward.invalid"
+
+      File.rm!(key)
+      git(~w(push #{mirror} develop:next), cd: work, env: path)
+      eventually(fn -> forward_log(mirror) =~ "no key at #{key}" end)
+      assert Map.keys(heads(mirror)) == ~w(refs/heads/main refs/heads/next)
+      assert Map.keys(heads(target)) == ~w(refs/heads/main)
     end
   end
 end

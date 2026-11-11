@@ -126,7 +126,7 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
       && git clean -fdxq -e deps -e _build \
       && mix deps.get \
       && mix prepush ${since:+--since "$since"} \
-      && { [ -z "$nightly" ] || mix test.tiers; } ) > "$log" 2>&1
+      && { [ -z "$nightly" ] || LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; } ) > "$log" 2>&1
     echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly"
 

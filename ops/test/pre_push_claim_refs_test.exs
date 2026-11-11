@@ -1,9 +1,9 @@
 defmodule Ops.PrePushClaimRefsTest do
-  @moduledoc "The pre-push hook checks no push of only claim refs (`testing/FR-1112/S4`)."
+  @moduledoc "Gatehouse's pre-push hook checks no push of only claim refs (`testing/FR-1190/S4`)."
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
-  @hook Path.expand("../../.githooks/pre-push", __DIR__)
+  @hook Path.expand("../../packages/gatehouse/priv/githooks/pre-push", __DIR__)
   @line "refs/heads/x #{String.duplicate("a", 40)} ~s #{String.duplicate("0", 40)}\n"
 
   # Runs the hook on `refs` with a stub `mix` that logs its call and fails.
@@ -27,7 +27,7 @@ defmodule Ops.PrePushClaimRefsTest do
     {code, if(File.exists?(calls), do: File.read!(calls) |> String.split(), else: [])}
   end
 
-  @tag scenario: "testing/FR-1112/S4"
+  @tag scenario: "testing/FR-1190/S4"
   test "a push of only claim refs runs no check, a tag push does", %{tmp_dir: repo} do
     assert hook(repo, ["refs/ids/testing/FR-1"]) == {0, []}
     assert hook(repo, ["refs/ids/testing/FR-1", "refs/claims/x"]) == {0, []}

@@ -11,8 +11,8 @@ defmodule Gatehouse.Githooks do
   end
 
   @doc """
-  Sets `root`'s `core.hooksPath` to `hooks` unless it names a directory that
-  is not a gatehouse's `priv/githooks`. The path is written relative to the
+  Sets `root`'s `core.hooksPath` to `hooks` unless it names an existing
+  directory that is not a gatehouse's `priv/githooks`. The path is written relative to the
   checkout's top level when `hooks` lies under it, so each linked worktree
   resolves it to its own.
   """
@@ -22,7 +22,7 @@ defmodule Gatehouse.Githooks do
       {prefix, 0} ->
         case git(root, ["config", "core.hooksPath"]) do
           {current, 0} when current != "" ->
-            if gatehouse_hooks?(current),
+            if gatehouse_hooks?(current) or not File.dir?(Path.expand(current, top(root, prefix))),
               do: set(root, prefix, hooks),
               else: {:kept, current}
 
@@ -78,8 +78,11 @@ defmodule Gatehouse.Githooks do
 
   defp gatehouse_hooks?(path), do: Enum.take(Path.split(path), -3) == ~w(gatehouse priv githooks)
 
+  defp top(root, prefix),
+    do: Enum.reduce(Path.split(prefix), Path.expand(root), fn _, dir -> Path.dirname(dir) end)
+
   defp set(root, prefix, hooks) do
-    top = Enum.reduce(Path.split(prefix), Path.expand(root), fn _, dir -> Path.dirname(dir) end)
+    top = top(root, prefix)
     hooks = Path.expand(hooks)
     relative = Path.relative_to(hooks, top)
     path = if relative == hooks, do: hooks, else: relative
