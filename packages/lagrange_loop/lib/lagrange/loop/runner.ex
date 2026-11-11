@@ -474,7 +474,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp graded(st, wt, change, rehearse? \\ true) do
-    check = st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    check = st.check.(wt, st.config[:finish_gate], st.base, gate_opts(st, change, nil))
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
 
     cond do
@@ -775,7 +775,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp run_check(st, task) do
-    check = st.check.(st.worktree, st.config[:gate], st.base, env: env(st, task.change, task.id))
+    check = st.check.(st.worktree, st.config[:gate], st.base, gate_opts(st, task.change, task.id))
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
   end
 
@@ -1642,6 +1642,13 @@ defmodule Lagrange.Loop.Runner do
   # The `GATEHOUSE_*` context of a gate run or event for `change` and
   # `task`: the lane is the change's branch, model and effort the
   # session's unless given.
+  defp gate_opts(st, change, task),
+    do: [
+      env: env(st, change, task),
+      run: st.loop.id,
+      log_dir: HostProfile.gates_dir(st.profile)
+    ]
+
   defp env(st, change, task, model \\ nil, effort \\ nil) do
     entry = (Map.get(st, :session) || %{})[:model] || []
 

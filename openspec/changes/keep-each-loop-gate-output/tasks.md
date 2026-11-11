@@ -1,6 +1,7 @@
 ## 1. The log file and the check
 
-- [ ] 1.1 Write `coding-loop/FR-263/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gate_test.exs` with a script as `:command`; red with no `log` in the check. Then add `HostProfile.gates_dir/1` and make `Gate.check/4` take `run:` and `log_dir:`, write the whole output after the command ends, never overwrite a repeat name, and carry `log:`. Verify S1 and S2 and the existing gate tests. Fault-injection plan: write only the parsed findings to the file; S1's `boom` assertion fails. Oracle: writing into the worktree passes the content assertion and fails S1's survives-removal assertion.
+- [x] 1.1 Write `coding-loop/FR-263/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gate_test.exs` with a script as `:command`; red with no `log` in the check. Then add `HostProfile.gates_dir/1` and make `Gate.check/4` take `run:` and `log_dir:`, write the whole output after the command ends, never overwrite a repeat name, and carry `log:`. Verify S1 and S2 and the existing gate tests. Fault-injection plan: write only the parsed findings to the file; S1's `boom` assertion fails. Oracle: writing into the worktree passes the content assertion and fails S1's survives-removal assertion. Verified: `gate_log_test.exs` S1 and S2 pass with the gate, check and environment tests.
+  Fault-injection: write an empty file instead of the output; Caught-by: `coding-loop/FR-263/S1`.
 
 ## 2. Messages and the tail
 

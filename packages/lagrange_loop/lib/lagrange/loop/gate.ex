@@ -23,6 +23,9 @@ defmodule Lagrange.Loop.Gate do
           fix: String.t() | nil
         }
   @type check :: %{
+          log: Path.t() | nil,
+          exit: non_neg_integer(),
+          duration_ms: non_neg_integer(),
           passed: boolean(),
           gaming: boolean(),
           findings: [finding()],
@@ -35,11 +38,14 @@ defmodule Lagrange.Loop.Gate do
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
   `mix gatehouse.run` argv head (a test passes a script); `:env` adds the
   loop's `GATEHOUSE_*` context variables.
+  `:log_dir` and `:run` place the output file (`coding-loop/FR-263`).
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
     [exe | head] = Keyword.get(opts, :command, ["mix", "gatehouse.run"])
     tree = Worktree.snapshot_tree(dir)
+
+    started = System.monotonic_time(:millisecond)
 
     {out, status} =
       System.cmd(exe, head ++ [gate, "--base", base, "--json"],
@@ -54,7 +60,35 @@ defmodule Lagrange.Loop.Gate do
         stderr_to_stdout: true
       )
 
-    out |> parse(status) |> Map.put(:tree, tree)
+    out
+    |> parse(status)
+    |> Map.merge(%{
+      tree: tree,
+      exit: status,
+      duration_ms: System.monotonic_time(:millisecond) - started,
+      log: write_log(out, gate, tree, opts)
+    })
+  end
+
+  defp write_log(out, gate, tree, opts) do
+    dir = Keyword.get(opts, :log_dir) || Path.join(System.tmp_dir!(), "lagrange-gates")
+    run = opts |> Keyword.get(:run, "") |> to_string() |> String.slice(0, 8)
+    stem = Enum.join(Enum.reject([run, gate, String.slice(tree, 0, 7)], &(&1 == "")), "-")
+
+    with :ok <- File.mkdir_p(dir),
+         path = fresh(dir, stem),
+         :ok <- File.write(path, out) do
+      path
+    else
+      _ -> nil
+    end
+  end
+
+  defp fresh(dir, stem) do
+    Enum.find_value(0..9999, fn n ->
+      path = Path.join(dir, stem <> if(n == 0, do: "", else: "-#{n}") <> ".log")
+      if !File.exists?(path), do: path
+    end)
   end
 
   @doc "The check `--json` output and exit status describe."
