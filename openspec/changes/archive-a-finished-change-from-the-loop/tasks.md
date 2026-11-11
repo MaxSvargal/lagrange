@@ -15,7 +15,9 @@
 
 ## 3. The watch
 
-- [ ] 3.1 Write `coding-loop/FR-269/S4` and `S5` first in `packages/lagrange_loop/test/lagrange/loop/watch_finished_test.exs` over `Watch.decide/2` with built rows and contexts; S4 red while `ran` drops the change. Then add `finished:` to `Watch.read/2`, `tried` and `person_items` to the tick's context, D2's rule to `decide/2`, and the critical item to `tick/2` beside `exhausted/3`. Verify S4, S5, `watch_test.exs`, `line_test.exs` and `watch_unit_test.exs`. Oracle: S4 at the commit of an earlier start must wait; a rule that ignores `tried` starts it and fails S4, and one that ignores the radius starts S5's change.
+- [x] 3.1 Write `coding-loop/FR-269/S4` and `S5` first in `packages/lagrange_loop/test/lagrange/loop/watch_finished_test.exs` over `Watch.decide/2` with built rows and contexts; S4 red while `ran` drops the change. Then add `finished:` to `Watch.read/2`, `tried` and `person_items` to the tick's context, D2's rule to `decide/2`, and the critical item to `tick/2` beside `exhausted/3`. Verify S4, S5, `watch_test.exs`, `line_test.exs` and `watch_unit_test.exs`. Oracle: S4 at the commit of an earlier start must wait; a rule that ignores `tried` starts it and fails S4, and one that ignores the radius starts S5's change.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `finished_wait/2` ignored `ctx[:tried]`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_finished_test.exs:51 -- "coding-loop/FR-269/S4 the watch starts a finished change again on a new base commit"
 
 ## 4. Gates
 
