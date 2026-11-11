@@ -1,7 +1,9 @@
 ## 1. Owner pages
 
-- [ ] 1.1 Confirm `move-the-pages-out-of-the-platform` leaves record pages in `LagrangeGen`; if it moves them into the products, stop and record in this task that this change moves with them.
+- [ ] 1.1 Confirm `draw-every-record-page-as-a-screen` has landed and `LagrangeWeb.Screen` takes `refuse:` and item actions as its proposal says; if not, stop and record why in this task.
   {no-behavior: precondition check}
+  Blocked (2026-11-06, lane kit-harvest at f088c791d): `draw-every-record-page-as-a-screen` has 0 of 7 tasks done here, on `develop` and on `main`; `LagrangeWeb.Screen` in `packages/lagrange_web_kit/lib/lagrange_web/screen.ex` takes no `refuse:` option. Tasks 1.2 to 2.1 wait for it.
+  Superseded (2026-11-11, `remove-the-record-screen`): the draft is closed and `LagrangeWeb.Screen` deleted. Confirm instead that `move-the-pages-out-of-the-platform` leaves record pages in `LagrangeGen`; if it moves them into the products, this change moves with them.
 - [ ] 1.2 Write `platform/FR-242/S3` first in `packages/lagrange_gen/test/lagrange_gen/owner_pages_test.exs`; it passes today and must keep passing. Then add the `owner_page` key and the owner-area bypass by design D2. Verify S3. Oracle: the ordinary submission's response is the policy refusal, and the row is unchanged in the repo.
   Fault-injection: the bypass checks `actor_present()` instead of the attribute, and then S3's signed-in person cancels the booking.
   Caught-by: `packages/lagrange_gen/test/lagrange_gen/owner_pages_test.exs`.

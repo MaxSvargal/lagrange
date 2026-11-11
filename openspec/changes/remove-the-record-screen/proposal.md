@@ -84,8 +84,13 @@ None.
 
 ## Consumers
 
+- `packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/surface/test.ex`
+  (`LagrangeWeb.Surface.Test`): derives suites for the API and the
+  socket only. Cost: none; no product declared a screen.
 - Axonn, Reelsberry: none; neither names a screen.
 - RESHER: its open change `152-derive-screens-from-declarations` reads
   `LagrangeWeb.Screen` as optional and writes its own screen module
   under `lib/resher_web/screen/` when Lagrange has none (its design D1).
   Cost: RESHER takes that path. No RESHER code calls the screen today.
+
+Escape hatch: none needed; nothing calls the screen. A product that wants one copies it from git history into its own code.
