@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.TopologyTest do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Watch, Worktree}
+  alias Lagrange.Loop.{Watch, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @one %{"c" => planned("status: approved\n", %{spec: nil})}
@@ -239,7 +239,7 @@ defmodule Lagrange.Loop.TopologyTest do
   defp night(w) do
     main = git!(w.mirror, ["rev-parse", "main"])
     green = git!(w.mirror, ["rev-parse", "green"])
-    red? = match?({:ok, _}, Git.run(w.mirror, ["grep", "-q", "NIGHT-FAIL", main]))
+    red? = match?({:ok, _}, git(w.mirror, ["grep", "-q", "NIGHT-FAIL", main]))
 
     if main != green and not red?,
       do: git!(w.mirror, ["update-ref", "refs/heads/green", main, green])
@@ -261,8 +261,8 @@ defmodule Lagrange.Loop.TopologyTest do
       ])
     end
 
-    main = Git.commit(o, "refs/mirror/main")
-    green = Git.commit(o, "refs/mirror/green")
+    main = commit(o, "refs/mirror/main")
+    green = commit(o, "refs/mirror/green")
 
     holds!(
       w,
@@ -277,7 +277,7 @@ defmodule Lagrange.Loop.TopologyTest do
     for %{loop: loop} <- live,
         change <- loop.changes,
         branch =
-          Git.commit(
+          commit(
             o,
             "refs/clone/loop/" <> Worktree.branch(change, String.slice(loop.id, 0, 8))
           ),
@@ -295,7 +295,7 @@ defmodule Lagrange.Loop.TopologyTest do
 
     for name <- ["loop", "person"],
         ref <- ["refs/clone/#{name}/main", "refs/clone/#{name}-head"],
-        sha = Git.commit(o, ref),
+        sha = commit(o, ref),
         sha != nil do
       holds!(w, ancestor?(o, sha, main), "no clone holds a local commit on main", sha, main)
     end
@@ -323,7 +323,7 @@ defmodule Lagrange.Loop.TopologyTest do
     do: flunk("invariant broken after tick #{w.tick}: #{name} (#{a} #{b})")
 
   defp ancestor?(dir, a, b),
-    do: match?({:ok, _}, Git.run(dir, ["merge-base", "--is-ancestor", a, b]))
+    do: match?({:ok, _}, git(dir, ["merge-base", "--is-ancestor", a, b]))
 
   defp loops(root, prefix \\ nil) do
     Loop
@@ -408,7 +408,7 @@ defmodule Lagrange.Loop.TopologyTest do
     [run] = Map.keys(w.blocked)
     w = w |> steps(2) |> release(run) |> steps(2)
     landed!(w, ["lib/c.ex"])
-    assert {:error, _} = Git.run(w.mirror, ["cat-file", "-e", local])
+    assert {:error, _} = git(w.mirror, ["cat-file", "-e", local])
   end
 
   @tag scenario: "testing/FR-1189/S1"

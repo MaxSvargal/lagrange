@@ -71,5 +71,5 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     assert git!(ctx.origin, ["rev-parse", "main^1"]) == x
   end
 
-  defp git!(dir, args), do: Git.run!(dir, args, env: Git.runner_env())
+  defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())
 end

@@ -91,7 +91,24 @@ defmodule Lagrange.Loop.Case do
     File.write!(file, body)
   end
 
-  def git!(dir, args, env \\ []), do: Git.run!(dir, args, env: env)
+  def git!(dir, args, env \\ []), do: Git.run!(dir, explicit(dir) ++ args, env: env)
+
+  @doc "`Lagrange.Loop.Git.run/3` that also reaches a bare repository under `safe.bareRepository=explicit`."
+  def git(dir, args), do: Git.run(dir, explicit(dir) ++ args)
+
+  @doc "`Lagrange.Loop.Git.commit/2` through `git/2`."
+  def commit(dir, ref) do
+    case git(dir, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]) do
+      {:ok, sha} -> sha
+      {:error, _} -> nil
+    end
+  end
+
+  defp explicit(dir) do
+    if File.regular?(Path.join(dir, "HEAD")) and File.dir?(Path.join(dir, "objects")),
+      do: ["--git-dir=."],
+      else: []
+  end
 
   @doc "Runs the loop with the scripted coder `steps` and the scripted check; `{result, script}`."
   def run_loop(root, changes, steps, opts \\ []) do
