@@ -14,6 +14,7 @@ defmodule Lagrange.Loop.Gate do
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
+  @tail 20
 
   @type finding :: %{
           step: String.t(),
@@ -60,13 +61,16 @@ defmodule Lagrange.Loop.Gate do
         stderr_to_stdout: true
       )
 
-    out
-    |> parse(status)
+    log = write_log(out, gate, tree, opts)
+    check = parse(out, status)
+
+    check
+    |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
     |> Map.merge(%{
       tree: tree,
       exit: status,
       duration_ms: System.monotonic_time(:millisecond) - started,
-      log: write_log(out, gate, tree, opts)
+      log: log
     })
   end
 
@@ -126,7 +130,9 @@ defmodule Lagrange.Loop.Gate do
             step: "gate",
             file: nil,
             line: nil,
-            message: "the gate failed (exit #{status}) and named no finding",
+            message:
+              "the gate failed (exit #{status}) and named no finding; its last #{@tail} lines:\n" <>
+                tail(out),
             fix: nil
           }
         ],
@@ -140,6 +146,10 @@ defmodule Lagrange.Loop.Gate do
       environment: environment
     }
   end
+
+  defp tail(out),
+    do:
+      out |> String.trim_trailing() |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
 
   @kinds %{"disk" => :disk, "read-only" => :read_only, "docker" => :docker}
   @tempfail 75

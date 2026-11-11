@@ -5,7 +5,8 @@
 
 ## 2. Messages and the tail
 
-- [ ] 2.1 Write `coding-loop/FR-264/S1` and `S2` first in the gate and runner tests; red with the bare "named no finding" message and no log in a park. Then put the last 20 lines in the no-finding message, and name the log in the park, fix and preflight-refusal text the runner, `PlanRun` and `Preflight` build (a line or two each, no restructuring). Verify S1, S2 and the existing runner, plan run and preflight tests. Fault-injection plan: take the first 20 lines; S1 fails on the last-line assertion. Oracle: appending the whole output passes the tail assertion and fails S1's not-the-first-10 assertion.
+- [x] 2.1 Write `coding-loop/FR-264/S1` and `S2` first in the gate and runner tests; red with the bare "named no finding" message and no log in a park. Then put the last 20 lines in the no-finding message, and name the log in the park, fix and preflight-refusal text the runner, `PlanRun` and `Preflight` build (a line or two each, no restructuring). Verify S1, S2 and the existing runner, plan run and preflight tests. Fault-injection plan: take the first 20 lines; S1 fails on the last-line assertion. Oracle: appending the whole output passes the tail assertion and fails S1's not-the-first-10 assertion. Verified: `gate_log_test.exs` FR-264 S1 and S2 pass with the whole loop suite (273).
+  Fault-injection: take the first 20 lines of the output; Caught-by: `coding-loop/FR-264/S1`.
 
 ## 3. The event
 

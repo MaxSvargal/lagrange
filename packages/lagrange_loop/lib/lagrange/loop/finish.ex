@@ -122,7 +122,8 @@ defmodule Lagrange.Loop.Finish do
   def place(f) do
     at = Enum.join(Enum.reject([f[:file], f[:line]], &is_nil/1), ":")
     fix = if f[:fix], do: " (fix: #{f[:fix]})", else: ""
-    if at == "", do: f.message <> fix, else: "#{at} #{f.message}#{fix}"
+    log = if f[:log], do: " (log: #{f[:log]})", else: ""
+    if at == "", do: f.message <> fix <> log, else: "#{at} #{f.message}#{fix}#{log}"
   end
 
   defp finding(message),

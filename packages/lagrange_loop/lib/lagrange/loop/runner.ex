@@ -1194,10 +1194,15 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       not moved? ->
-        stall(st, run, task, "the turn moved no line")
+        stall(st, run, task, "the turn moved no line" <> cited(check))
 
       thrice ->
-        stall(st, run, task, "one finding failed three times: #{inspect(elem(thrice, 0))}")
+        stall(
+          st,
+          run,
+          task,
+          "one finding failed three times: #{inspect(elem(thrice, 0))}" <> cited(check)
+        )
 
       a.repairs < st.config[:repairs] ->
         repair(st, run, task, a, turn, findings)
@@ -1206,9 +1211,17 @@ defmodule Lagrange.Loop.Runner do
         restart(st, run, task, a, findings, check)
 
       true ->
-        park(st, run, task, "the check failed after #{a.repairs} repairs and the restart", %{})
+        park(
+          st,
+          run,
+          task,
+          "the check failed after #{a.repairs} repairs and the restart" <> cited(check),
+          %{}
+        )
     end
   end
+
+  defp cited(check), do: if(check[:log], do: " (log: #{check.log})", else: "")
 
   defp repair(st, run, task, a, turn, findings) do
     record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
