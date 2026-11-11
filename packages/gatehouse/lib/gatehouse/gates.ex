@@ -563,6 +563,7 @@ defmodule Gatehouse.Gates do
     results = held(results, Gatehouse.Memory.accepted(root))
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
+    Gatehouse.Lessons.record(root, results)
     report(Atom.to_string(gate), results)
     if gate == :precommit, do: record_tree_pass(root, checked)
 

@@ -33,6 +33,9 @@
   source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
   `clauses_in/2` are public.
 
+- `Gatehouse.Lessons` (`verification/FR-1013`): with `openspec/lessons.tsv`
+  committed, each failed gate step appends a scrubbed row to a journal in the
+  user cache directory that a checkout's worktrees share.
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
   a project's `mix.exs` loads it before its dependencies compile and wraps
   a gate alias with `Gatehouse.GateSlot.alias(command, heavy: boolean)`, so
