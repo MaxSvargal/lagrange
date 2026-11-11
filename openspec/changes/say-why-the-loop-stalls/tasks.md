@@ -6,7 +6,9 @@
 
 ## 2. Liveness and failed units
 
-- [ ] 2.1 Write `coding-loop/FR-273/S1` to `S3` and `coding-loop/FR-272/S4` (an unreadable unit is not alive) first in `loop_health_test.exs` with fake `systemctl` and `journalctl` scripts on `:path`; red while `alive?/2` reads a failing `systemctl` as alive and the `orphaned` event has no tail. Then have `alive?/2` read a non-zero `systemctl` exit as not alive (D3), read the result and tail and release the claims in `orphans/2` (D4), limit unit-owned orphan runs by `unit_retries` in `ran/2`, and in `exhausted/3` address the unit case to the orchestrator and notify once. Verify S1 to S3 and `watch_unit_test.exs`, `watch_orphan_test.exs`, `claims_test.exs`. Fault-injection plan: keep `@orphan_limit` for unit owners; S2 starts a third loop. Oracle: notifying on every tick passes S2's item assertion and fails its `on_wait`-ran-once count. {tokens: 40000}
+- [x] 2.1 Write `coding-loop/FR-273/S1` to `S3` and `coding-loop/FR-272/S4` (an unreadable unit is not alive) first in `loop_health_test.exs` with fake `systemctl` and `journalctl` scripts on `:path`; red while `alive?/2` reads a failing `systemctl` as alive and the `orphaned` event has no tail. Then have `alive?/2` read a non-zero `systemctl` exit as not alive (D3), read the result and tail and release the claims in `orphans/2` (D4), limit unit-owned orphan runs by `unit_retries` in `ran/2`, and in `exhausted/3` address the unit case to the orchestrator and notify once. Verify S1 to S3 and `watch_unit_test.exs`, `watch_orphan_test.exs`, `claims_test.exs`. Fault-injection plan: keep `@orphan_limit` for unit owners; S2 starts a third loop. Oracle: notifying on every tick passes S2's item assertion and fails its `on_wait`-ran-once count. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- orphan_limit/2 keeps @orphan_limit for unit owners
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_health_test.exs -- a second unit failure parks the change with the orchestrator
 
 ## 3. Stall and red base
 

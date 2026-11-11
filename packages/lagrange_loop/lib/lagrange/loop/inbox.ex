@@ -39,6 +39,30 @@ defmodule Lagrange.Loop.Inbox do
       )
   end
 
+  @doc """
+  Opens an item like `open/2` and, only when no open item has its key,
+  runs `on_wait` with the item's kind, change, reason and data: `:new` or
+  `:open`.
+  """
+  @spec alert(Path.t(), keyword() | nil, map()) :: :new | :open
+  def alert(root, config, attrs) do
+    before = items(root) |> Enum.any?(&(&1.key == attrs.key))
+    open(root, attrs)
+
+    if before do
+      :open
+    else
+      notify(root, config, %{
+        "kind" => attrs.kind,
+        "change" => attrs[:change],
+        "reason" => attrs.reason,
+        "data" => attrs[:data] || %{}
+      })
+
+      :new
+    end
+  end
+
   @doc "The open items of `root`, oldest first."
   @spec items(Path.t()) :: [struct()]
   def items(root), do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()

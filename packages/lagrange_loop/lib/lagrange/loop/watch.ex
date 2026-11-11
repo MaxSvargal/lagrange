@@ -62,12 +62,12 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
     rows = read(view, settings)
-    orphans(root, path(opts))
+    orphans(root, path(opts), config[:health][:tail_lines])
     Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
-    {ran, resume, exhausted, ended} = ran(root, commit)
-    exhausted(root, exhausted, rows)
+    {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])
+    exhausted(root, exhausted, rows, config)
 
     ctx = %{
       paused: paused(root),
@@ -494,7 +494,7 @@ defmodule Lagrange.Loop.Watch do
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
-  defp ran(root, commit) do
+  defp ran(root, commit, unit_retries) do
     {refused, loops} =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -524,7 +524,7 @@ defmodule Lagrange.Loop.Watch do
           not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted}
 
-          length(ls) >= @orphan_limit ->
+          length(ls) >= orphan_limit(newest, unit_retries) ->
             {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
 
           true ->
@@ -568,22 +568,47 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp exhausted(root, exhausted, rows) do
+  defp orphan_limit(%{owner: @unit <> _}, unit_retries), do: unit_retries + 1
+  defp orphan_limit(_loop, _unit_retries), do: @orphan_limit
+
+  defp exhausted(root, exhausted, rows, config) do
     approved = for r <- rows, r.status == "approved", into: MapSet.new(), do: r.id
 
     keys =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
         key = "orphaned:#{change}:#{loop.id}"
+        run = String.slice(loop.id, 0, 8)
+        by_hand = "run it by hand with mix lagrange.loop run #{change} --from #{run}"
+        item = %{kind: "orphaned", change: change, key: key}
+        evidence = "mix lagrange.loop log #{run}"
 
-        Inbox.open(root, %{
-          kind: "orphaned",
-          addressee: "person",
-          change: change,
-          reason:
-            "its loops were orphaned #{n} times in a row; the watch no longer restarts it: run it by hand with mix lagrange.loop run #{change} --from #{String.slice(loop.id, 0, 8)}",
-          evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}",
-          key: key
-        })
+        case loop.owner do
+          @unit <> _ = unit ->
+            data = unit_failure(loop)
+
+            Inbox.alert(
+              root,
+              config,
+              Map.merge(item, %{
+                addressee: "orchestrator",
+                reason:
+                  "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
+                evidence: evidence,
+                data: data
+              })
+            )
+
+          _ ->
+            Inbox.open(
+              root,
+              Map.merge(item, %{
+                addressee: "person",
+                reason:
+                  "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
+                evidence: evidence
+              })
+            )
+        end
 
         key
       end
@@ -599,11 +624,16 @@ defmodule Lagrange.Loop.Watch do
     |> MapSet.new()
   end
 
-  defp orphans(root, path) do
+  defp orphans(root, path, tail_lines) do
     for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
       Ash.create!(
         Event,
-        %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => loop.owner}},
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          kind: "orphaned",
+          data: Map.put(unit_state(loop.owner, path, tail_lines), "owner", loop.owner)
+        },
         action: :record
       )
 
@@ -611,14 +641,73 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  defp unit_failure(loop) do
+    Event
+    |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+    |> Ash.Query.filter(kind == "orphaned")
+    |> Ash.read!()
+    |> Enum.map(& &1.data)
+    |> List.last(%{})
+    |> Map.take(~w(unit result status tail))
+  end
+
+  defp unit_state(@unit <> _ = unit, path, tail_lines) do
+    result =
+      case systemd(path, "systemctl", [
+             "--user",
+             "show",
+             "-p",
+             "Result",
+             "-p",
+             "ExecMainStatus",
+             unit
+           ]) do
+        {:ok, out} ->
+          props =
+            for l <- String.split(out, "\n"),
+                [k, v] <- [String.split(l, "=", parts: 2)],
+                into: %{},
+                do: {k, v}
+
+          %{"result" => props["Result"], "status" => props["ExecMainStatus"]}
+
+        {:error, text} ->
+          %{"result" => text}
+      end
+
+    tail =
+      case systemd(path, "journalctl", [
+             "--user",
+             "-u",
+             unit,
+             "-n",
+             to_string(tail_lines),
+             "-o",
+             "cat",
+             "--no-pager"
+           ]) do
+        {:ok, out} -> out
+        {:error, text} -> text
+      end
+
+    Map.merge(result, %{"unit" => unit, "tail" => tail})
+  end
+
+  defp unit_state(_owner, _path, _tail_lines), do: %{}
+
+  defp systemd(path, name, args) do
+    case System.cmd(find(name, path) || name, args, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
+    end
+  rescue
+    e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
+  end
+
   defp alive?(@unit <> _ = unit, path) do
-    case System.cmd(
-           find("systemctl", path) || "systemctl",
-           ["--user", "show", "-p", "ActiveState", "--value", unit],
-           stderr_to_stdout: true
-         ) do
-      {state, 0} -> String.trim(state) in ~w(active activating reloading deactivating)
-      _ -> true
+    case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
+      {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
+      {:error, _} -> false
     end
   end
 

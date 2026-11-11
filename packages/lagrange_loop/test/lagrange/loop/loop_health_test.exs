@@ -1,9 +1,9 @@
 defmodule Lagrange.Loop.LoopHealthTest do
-  # protects: coding-loop/FR-271 a waiting change names its root cause and a
-  # failed loop's change stays in the waiting list.
+  # protects: coding-loop/FR-271 to FR-273 a waiting change names its root cause, a
+  # failed loop's change stays waiting, and a failed unit is released, retried, then parked.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.{Config, Inbox}
+  alias Lagrange.Loop.{Claims, Config, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   defp loop!(root, changes, outcome) do
@@ -91,6 +91,142 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
     assert waits(root)["e"] ==
              "waiting on d, whose loop #{String.slice(loop.id, 0, 8)} ended stalled"
+  end
+
+  # A `systemctl` that reads a unit's state from `units/UNIT` (default
+  # `failed`), its result as `exit-code`, and exits 1 for every call while
+  # `down` exists; a `journalctl` whose last line is a crash, exiting 1
+  # while `nojournal` exists.
+  defp units!(dir) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(Path.join(bin, "units"))
+
+    script!(bin, "systemctl", """
+    [ -f #{bin}/down ] && { echo "Failed to connect to bus" >&2; exit 1; }
+    for u; do :; done
+    case "$*" in
+      *ActiveState*) cat #{bin}/units/$u 2>/dev/null || echo failed ;;
+      *Result*) printf 'Result=exit-code\\nExecMainStatus=1\\n' ;;
+    esac
+    """)
+
+    script!(bin, "journalctl", """
+    [ -f #{bin}/nojournal ] && { echo "No journal files were found." >&2; exit 1; }
+    printf 'starting\\n** (RuntimeError) boom\\n'
+    """)
+
+    bin
+  end
+
+  defp script!(bin, name, body) do
+    path = Path.join(bin, name)
+    File.write!(path, "#!/bin/sh\n" <> body)
+    File.chmod!(path, 0o755)
+  end
+
+  defp on_wait(dir),
+    do: "[on_wait: \"cat >> #{dir}/on_wait.log; echo >> #{dir}/on_wait.log\""
+
+  defp notified(dir) do
+    case File.read(Path.join(dir, "on_wait.log")) do
+      {:ok, text} -> text |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+      _ -> []
+    end
+  end
+
+  defp unit_loop!(root, change) do
+    loop =
+      Ash.create!(
+        Loop,
+        %{repo_root: root, changes: [change], base: "main", kind: "code", owner: System.pid()},
+        action: :start
+      )
+
+    Ash.update!(loop, %{owner: "lagrange-loop-" <> String.slice(loop.id, 0, 8)}, action: :place)
+  end
+
+  defp shared!(dir, root) do
+    remote = Path.join(dir, "shared.git")
+    git!(dir, ["init", "-q", "--bare", remote])
+    git!(root, ["remote", "add", "server", remote])
+    git!(root, ["push", "-q", "server", "main"])
+  end
+
+  defp unit_tick(root, bin, opts \\ []),
+    do: tick(root, Keyword.put(opts, :path, bin <> ":" <> System.get_env("PATH", "")))
+
+  @tag scenario: "coding-loop/FR-272/S4"
+  test "an unreadable unit is not alive", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()}, config: "[health: [unit_retries: 0]]")
+    shared!(dir, root)
+    bin = units!(dir)
+    loop = unit_loop!(root, "c")
+    File.write!(Path.join(bin, "units/" <> loop.owner), "active\n")
+    :ok = Claims.claim(root, "c", Claims.loop(root))
+    assert Map.has_key?(Claims.read(root), "c")
+    File.write!(Path.join(bin, "down"), "")
+
+    unit_tick(root, bin)
+
+    assert Ash.get!(Loop, loop.id).outcome == :failed
+    assert [%{data: data}] = events(loop, "orphaned")
+    assert data["result"] =~ ~r/^unavailable: .*Failed to connect to bus/
+    refute Map.has_key?(Claims.read(root), "c")
+    refute_received {:started, _, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-273/S1"
+  test "a first unit failure is recorded, released and retried", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    bin = units!(dir)
+    loop = unit_loop!(root, "c")
+    branch = Worktree.branch("c", String.slice(loop.id, 0, 8))
+    git!(root, ["branch", branch, "main"])
+
+    decision = unit_tick(root, bin)
+
+    assert Ash.get!(Loop, loop.id).outcome == :failed
+    assert [%{data: data}] = events(loop, "orphaned")
+    assert data["unit"] == loop.owner
+    assert data["result"] == "exit-code"
+    assert data["status"] == "1"
+    assert String.ends_with?(String.trim(data["tail"]), "** (RuntimeError) boom")
+    assert decision.start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => branch}
+  end
+
+  @tag scenario: "coding-loop/FR-273/S2"
+  test "a second unit failure parks the change with the orchestrator", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()}, config: on_wait(dir) <> "]")
+    bin = units!(dir)
+    unit_loop!(root, "c")
+    newest = unit_loop!(root, "c")
+
+    assert unit_tick(root, bin).start == []
+    assert unit_tick(root, bin).start == []
+    refute_received {:started, _, _, _}
+
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "orphaned"))
+    assert item.addressee == "orchestrator"
+    assert item.change == "c"
+    assert item.reason =~ newest.owner
+    assert item.reason =~ "** (RuntimeError) boom"
+    assert item.reason =~ "mix lagrange.loop run c --from #{String.slice(newest.id, 0, 8)}"
+    assert [%{"change" => "c"}] = Enum.filter(notified(dir), &(&1["kind"] == "orphaned"))
+  end
+
+  @tag scenario: "coding-loop/FR-273/S3"
+  test "an unreadable journal still releases the loop", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    bin = units!(dir)
+    File.write!(Path.join(bin, "nojournal"), "")
+    loop = unit_loop!(root, "c")
+
+    assert unit_tick(root, bin).start == [["c"]]
+    assert [%{data: data}] = events(loop, "orphaned")
+    assert data["tail"] =~ ~r/^unavailable: .*No journal files were found/
+    assert data["result"] == "exit-code"
   end
 
   test "health: holds the thresholds, each minutes key may be nil" do
