@@ -4,7 +4,7 @@ A loop agent that verifies on the developer's Mac tests on the wrong kernel and 
 
 ## What Changes
 
-- **Loop agents verify on the server.** The loop's gate commands (`mix precommit`, `mix test`, `mix prepush`) run over SSH on the reference host for a loop whose profile names one. The agent sees the same output and exit code.
+- **Loop agents verify on the server.** The runner's gate checks (`mix precommit`, `mix prepush`) run over SSH on the reference host for a loop whose profile names one; the coder's own `mix test` stays local. The agent sees the same output and exit code. `verify_host` is for a loop that does not run on that host, and the worktree must exist on the host at the same path, the only supported layout.
 - **Loops start from the mirror branch.** A lane is created from the mirror's branch tip (fetch, then the worktree), never from a local branch, and lands back to the mirror.
 - **A refusal with a fix.** A loop whose profile names a server but cannot reach it stops with the command to run, and does not fall back to the Mac.
 
