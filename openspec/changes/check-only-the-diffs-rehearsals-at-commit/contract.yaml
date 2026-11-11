@@ -14,5 +14,5 @@ scenarios:
     test: test/loop_rehearsal_scope_test.exs
     app: ops
   - id: coding-loop/FR-246/S7
-    test: test/lagrange/loop/land_rehearse_test.exs
-    app: lagrange_loop
+    test: test/land_test.exs
+    app: ops
