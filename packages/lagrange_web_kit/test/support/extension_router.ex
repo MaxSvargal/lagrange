@@ -38,6 +38,19 @@ defmodule LagrangeWeb.Test.Router do
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
+end
+
+defmodule LagrangeWeb.Test.AccountRouter do
+  @moduledoc "The test endpoint's router: the product's routes and the passkeys page (`web-shell/FR-439`)."
+  use Phoenix.Router
+  use AshAuthentication.Phoenix.Router
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+  import LagrangeWeb.Shell.Router
+
+  shell_pipelines()
+  lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
 
   require AshAuthentication.Phoenix.LiveSession
 
