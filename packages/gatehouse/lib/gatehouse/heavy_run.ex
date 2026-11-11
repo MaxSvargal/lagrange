@@ -24,6 +24,7 @@ defmodule Gatehouse.HeavyRun do
   @inside_env "GATEHOUSE_HEAVY_RUN"
   @runs_env "GATEHOUSE_HEAVY_RUNS"
   @slots_env "GATEHOUSE_MACHINE_SLOTS"
+  @wait_env "GATEHOUSE_HEAVY_WAIT_MS"
   @seat_env "GATEHOUSE_MACHINE_SLOT"
   @slot_retry_ms 200
   @retry_ms 1_000
@@ -31,15 +32,17 @@ defmodule Gatehouse.HeavyRun do
 
   # A whole run, waiting for the port: its OS children are inside it and do
   # not wait on it. With `root:` it records its wait for the port as a `wait`
-  # event `on: heavy_run` (`coding-loop/FR-169`). `mix gatehouse.heavy` is
-  # its door.
+  # event `on: heavy_run` (`coding-loop/FR-169`). With `GATEHOUSE_HEAVY_WAIT_MS`
+  # (or the `:heavy_wait_ms` override) the wait ends after that many ms
+  # (`coding-loop/FR-012`): it records the wait with `ran_out`, then calls
+  # `ran_out:` with a message, or exits 75. `mix gatehouse.heavy` is its door.
   @doc false
   @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
   def hold(label, fun, opts \\ []) do
     if inside() do
       fun.()
     else
-      locked(seats(), label, opts, fn token ->
+      locked(seats(), label, Keyword.put_new_lazy(opts, :limit, &wait_limit/0), fn token ->
         DockerDisk.check!()
         System.put_env(@inside_env, token)
 
@@ -142,28 +145,60 @@ defmodule Gatehouse.HeavyRun do
   # `clock:` and `sleep:` are the seams a test moves time through.
   defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
-    started = clock.()
-    {socket, port} = take(ports, label, nil, Keyword.get(opts, :sleep, &Process.sleep/1))
-    waited(opts[:root], label, clock.() - started)
-    token = write_record(port, label)
+    sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
+    wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep}
 
-    try do
-      fun.(token)
-    after
-      File.rm(record_path(port))
-      :gen_tcp.close(socket)
+    case take(ports, label, nil, wait) do
+      :ran_out ->
+        ran_out(hd(ports), label, opts, clock.() - wait.started)
+
+      {socket, port} ->
+        waited(opts[:root], label, clock.() - wait.started)
+        token = write_record(port, label)
+
+        try do
+          fun.(token)
+        after
+          File.rm(record_path(port))
+          :gen_tcp.close(socket)
+        end
     end
   end
 
-  defp take(ports, label, noted, sleep) do
+  defp take(ports, label, noted, wait) do
     case Enum.find_value(ports, &seize/1) do
       nil ->
-        noted = note(hd(ports), label, noted)
-        sleep.(@retry_ms)
-        take(ports, label, noted, sleep)
+        if wait.limit && wait.clock.() - wait.started >= wait.limit do
+          :ran_out
+        else
+          noted = note(hd(ports), label, noted)
+          wait.sleep.(@retry_ms)
+          take(ports, label, noted, wait)
+        end
 
       taken ->
         taken
+    end
+  end
+
+  defp ran_out(port, label, opts, ms) do
+    waited(opts[:root], label, ms, %{"ran_out" => true})
+    message = "#{label} waited #{div(ms, 60_000)} min for #{holder(port)}"
+
+    case opts[:ran_out] do
+      nil ->
+        IO.puts(:stderr, "heavy run: #{message}; exiting 75")
+        exit({:shutdown, 75})
+
+      report ->
+        report.(message)
+    end
+  end
+
+  defp wait_limit do
+    case Gatehouse.Config.override(:heavy_wait_ms) || System.get_env(@wait_env) do
+      nil -> nil
+      ms -> String.to_integer(to_string(ms))
     end
   end
 
@@ -180,10 +215,15 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp waited(nil, _label, _ms), do: :ok
+  defp waited(root, label, ms, extra \\ %{})
+  defp waited(nil, _label, _ms, _extra), do: :ok
 
-  defp waited(root, label, ms) do
-    data = %{"on" => "heavy_run", "ms" => ms, "holder" => Gatehouse.Events.key(label)}
+  defp waited(root, label, ms, extra) do
+    data =
+      Map.merge(
+        %{"on" => "heavy_run", "ms" => ms, "holder" => Gatehouse.Events.key(label)},
+        extra
+      )
 
     case Gatehouse.Events.append(root, "wait", data, source: "heavy_run") do
       :ok -> :ok

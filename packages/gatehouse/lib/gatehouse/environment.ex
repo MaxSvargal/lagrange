@@ -96,5 +96,8 @@ defmodule Gatehouse.Environment do
   def fix(:read_only),
     do: "make the checkout's `_build` and the temp directory writable, then run again"
 
+  def fix(:heavy_run),
+    do: "wait for the run holding the machine, or raise GATEHOUSE_HEAVY_WAIT_MS, then run again"
+
   def fix(_docker), do: "start Docker, then run again"
 end

@@ -7,6 +7,9 @@ defmodule Lagrange.Loop.Gate do
   gaming. A run that ended `environment` (the machine: a full disk, a read-only
   file system, Docker down; exit 75, `testing/FR-1059`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder.
+  The run waits at most 60 minutes for a heavy-run seat
+  (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
+  the wait runs out.
   """
   @moduledoc tier: :internal
 
@@ -14,6 +17,7 @@ defmodule Lagrange.Loop.Gate do
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
+  @heavy_wait :timer.minutes(60)
 
   @type finding :: %{
           step: String.t(),
@@ -27,7 +31,7 @@ defmodule Lagrange.Loop.Gate do
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
-          environment: :disk | :read_only | :docker | :unknown | nil,
+          environment: :disk | :read_only | :docker | :heavy_run | :unknown | nil,
           tree: String.t()
         }
 
@@ -48,7 +52,8 @@ defmodule Lagrange.Loop.Gate do
           {"GATEHOUSE_ACTOR", "agent"},
           {"GATEHOUSE_LOOP", "1"},
           {"MIX_ENV", "test"},
-          {"CLAUDECODE", nil}
+          {"CLAUDECODE", nil},
+          {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
           | Keyword.get(opts, :env, [])
         ],
         stderr_to_stdout: true
@@ -107,7 +112,12 @@ defmodule Lagrange.Loop.Gate do
     }
   end
 
-  @kinds %{"disk" => :disk, "read-only" => :read_only, "docker" => :docker}
+  @kinds %{
+    "disk" => :disk,
+    "read-only" => :read_only,
+    "docker" => :docker,
+    "heavy_run" => :heavy_run
+  }
   @tempfail 75
 
   defp environment(steps, status) do

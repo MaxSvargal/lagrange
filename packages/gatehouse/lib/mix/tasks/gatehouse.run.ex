@@ -14,7 +14,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
   (`verification/FR-1005`); `--since REF` scopes a gate but `precommit` by the paths changed since
   REF (`verification/FR-1180`). Each `--json` line holds the step's `name`, its `status`, its
   `findings` (`file`, `line`, `message`, read from the step's message) and the step's `fix`. A step
-  that ended `environment` adds its `kind` (`disk`, `read-only` or `docker`), and the run exits 75 (`testing/FR-1059`).
+  that ended `environment` adds its `kind` (`disk`, `read-only`, `docker` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
 
   It prints a summary and raises naming each failed or skipped step.
   """
