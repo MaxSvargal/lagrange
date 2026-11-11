@@ -18,7 +18,6 @@ defmodule Gatehouse.CommitMsgRepairTest do
   @external_resource @hook
   @external_resource @pre_commit
   @commit_msg_wired File.read!(@hook) =~ "commit-msg-repair"
-  @pre_commit_wired File.exists?(@pre_commit)
 
   # A repository whose hooks are Lagrange's own, as `mix setup` installs
   # them, with gatehouse's scripts at the path the hooks call.
@@ -173,10 +172,6 @@ defmodule Gatehouse.CommitMsgRepairTest do
   end
 
   describe "pre-commit" do
-    unless @pre_commit_wired do
-      @describetag skip: "SCR-001: .githooks/pre-commit is not in the repository yet"
-    end
-
     # A `mix` first on the PATH that fails as a broken formatter would, so
     # each branch of the hook refuses.
     defp failing_mix(root) do
@@ -189,8 +184,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
     defp commit_elixir(root, env) do
       System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
         cd: root,
-        env: env,
-        env: [{"GATEHOUSE_ACTOR", nil}],
+        env: [{"GATEHOUSE_ACTOR", nil} | env],
         stderr_to_stdout: true
       )
     end

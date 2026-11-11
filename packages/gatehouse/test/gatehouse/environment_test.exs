@@ -23,6 +23,7 @@ defmodule Gatehouse.EnvironmentTest do
     :gen_tcp.close(socket)
 
     Config.put_override(:heavy_port, port)
+    Config.put_override(:heavy_runs, 1)
     Config.put_override(:disk_floor_env, :unset)
     Config.put_override(:root, dir)
     Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
@@ -36,6 +37,7 @@ defmodule Gatehouse.EnvironmentTest do
       Config.delete_override(:docker_free_bytes)
       Config.delete_override(:disk_free_bytes)
       Config.delete_override(:heavy_port)
+      Config.delete_override(:heavy_runs)
       Config.delete_override(:disk_floor_env)
       Config.delete_override(:docker)
     end)

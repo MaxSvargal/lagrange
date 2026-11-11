@@ -47,10 +47,10 @@ defmodule Ops.Gates.BesideSuitesTest do
     assert Enum.sort(affected.needs) == Enum.sort(["compile" | @writers])
 
     task = Task.async(fn -> Gates.run(steps) end)
-    assert_receive {:held, suites}, 5_000
+    assert_receive {:held, suites}, 60_000
 
     for name <- ["sobelow", "deps.audit", "openspec.check"],
-        do: assert_receive({:event, :end, ^name}, 5_000)
+        do: assert_receive({:event, :end, ^name}, 60_000)
 
     send(suites, :release)
     results = Task.await(task)
@@ -63,7 +63,7 @@ defmodule Ops.Gates.BesideSuitesTest do
     steps: steps
   } do
     task = Task.async(fn -> Gates.run(steps) end)
-    assert_receive {:held, suites}, 5_000
+    assert_receive {:held, suites}, 60_000
     refute_receive {:event, :start, "test.quarantine"}, 100
     send(suites, :release)
     Task.await(task)

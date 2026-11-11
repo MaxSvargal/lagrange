@@ -139,7 +139,7 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
       File.write!(file, message)
 
       assert {_, 0} =
-               System.cmd(Path.join(repo, ".githooks/commit-msg"), [file],
+               System.cmd(Path.join(repo, "packages/gatehouse/priv/githooks/commit-msg"), [file],
                  cd: repo,
                  stderr_to_stdout: true
                )
