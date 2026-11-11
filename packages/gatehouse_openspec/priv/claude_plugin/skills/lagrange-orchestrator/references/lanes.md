@@ -45,9 +45,8 @@ runner changes nothing a reviewer reads. You never push.
 ## Review a hand-back
 
 Review and route each hand-back with the `lagrange-reviewer` skill: its
-deterministic checks first (committed work, trial merge and gates with
-`mix gatehouse.handback`, the verdict record, protected paths, task
-records, named apps), then the judgement against the specs, then its
+deterministic checks first (committed work, the verdict record,
+protected paths, task records, named apps), then the judgement against the specs, then its
 route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
 one question to the person for an escalation item, or land.
 
@@ -57,8 +56,11 @@ green, every ticked task states its verify step and, for behaviour, its
 `Fault-injection:` and `Caught-by:` lines, and the change's ids are free
 of collisions (`mix gatehouse.openspec.ids`).
 
-Pass: land as `lagrange-reviewer/references/landing.md` says, step by
-step: the archive commit on the lane's branch, the rebase, the finish
+Pass: collect it. When the batch is done or the queue idles, land every
+passed lane at once with `mix lagrange.land BRANCH... --name NAME`: one
+trial merge and one prepush for the batch, never one per lane. A lane
+that lands alone follows `lagrange-reviewer/references/landing.md` step
+by step: the archive commit on the lane's branch, the rebase, the finish
 gate, one merge commit naming the change, the verdict record entry and
 the review note marked `"driver": "lane"`. Then run the proactive pass
 and remove the worktree, then run `mix gatehouse.lanes.prune`

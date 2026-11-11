@@ -76,7 +76,8 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.ids` | requirement id collisions |
 | `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
-| `mix gatehouse.handback` | end a lane: trial merge with the base and whole-tree checks |
+| `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
+| `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
 | `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
 | `mix precommit` | the commit gate, after each task |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
