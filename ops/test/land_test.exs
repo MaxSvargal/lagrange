@@ -292,8 +292,8 @@ defmodule Ops.LandTest do
     assert log =~ "land-loop orchestrator lagrange.loop rehearse y\n"
     assert String.trim(git(wt, ["status", "--porcelain"])) == ""
     subjects = git(wt, ["log", "-4", "--format=%s"])
-    assert subjects =~ "Rehearse x on the landed tree"
-    assert subjects =~ "Rehearse y on the landed tree"
+    assert subjects =~ "Rehearse x\n"
+    assert subjects =~ "Rehearse y\n"
     assert File.read!(Path.join(wt, "openspec/changes/x/rehearsal.txt")) == "tree: fresh\n"
     assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
   end

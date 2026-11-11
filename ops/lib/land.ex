@@ -99,7 +99,7 @@ defmodule Ops.Land do
            :ok <-
              git(
                dir,
-               ["commit", "-q", "-m", "Rehearse #{name} on the landed tree"],
+               ["commit", "-q", "-m", "Rehearse #{name}", "-m", "On the landed tree."],
                env,
                "commit rehearsal"
              ) do
