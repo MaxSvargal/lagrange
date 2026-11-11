@@ -53,3 +53,19 @@
 
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
+
+- name: The converged marker's directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_converged_marker | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The host is marked converged by the loop_host role (`deployment/FR-304`)
+  ansible.builtin.copy:
+    content: "loop_host\n"
+    dest: "{{ lagrange_loop_converged_marker }}"
+    owner: root
+    group: root
+    mode: "0644"
