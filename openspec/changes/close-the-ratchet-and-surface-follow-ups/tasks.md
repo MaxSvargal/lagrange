@@ -11,7 +11,10 @@
   Verified: `cited_ids_test.exs` passes (S1 to S3, 9 tests).
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/cited_ids.ex -- `write/1` takes a namespace with no row at its count
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/cited_ids_test.exs:69 -- "testing/FR-298/S3 writing never raises a row or adds one"
-- [ ] 1.4 Write `testing/FR-086/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/bucket_test.exs` against a stub admin API by design D4, then fix any behaviour the scenarios find. Verify S1 to S3 and that the `testing` row of `ops/baselines/cited_ids.tsv` still reads 0 (lowered by hand when this change was drafted, since the draft already holds the id). Oracle: a sweep that removes every `lagrange-test-*` bucket passes S2's first half and removes the live process's bucket, which S2 asserts is kept.
+- [x] 1.4 Write `testing/FR-086/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/bucket_test.exs` against a stub admin API by design D4, then fix any behaviour the scenarios find. Verify S1 to S3 and that the `testing` row of `ops/baselines/cited_ids.tsv` still reads 0 (lowered by hand when this change was drafted, since the draft already holds the id). Oracle: a sweep that removes every `lagrange-test-*` bucket passes S2's first half and removes the live process's bucket, which S2 asserts is kept.
+  Verified: `bucket_test.exs` S1 to S3 pass against a stub admin API; the scenarios found no behaviour to fix. `mix gatehouse.openspec.cited` prints no `testing` namespace (row 0, absent from `ops/baselines/cited_ids.tsv`).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex -- `sweep/2` treats every `lagrange-test-*` bucket as dead
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/bucket_test.exs:155 -- "a dead run's bucket is emptied and removed, a live run's is kept"
 
 ## 2. Surface rows
 
