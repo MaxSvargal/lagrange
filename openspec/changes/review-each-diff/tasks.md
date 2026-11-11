@@ -3,7 +3,9 @@
 - [x] 1.1 Add the finding struct, the source contract and `mix gatehouse.review`, with Markdown and JSON output; verify `verification/FR-906/S2`.
   Fault-injection: lib/gatehouse/review.ex -- summary of no findings with a source missing says "No findings from any source"
   Caught-by: verification/FR-906/S2
-- [ ] 1.2 Add the blast source; verify `verification/FR-906/S1`; oracle: run on a real past commit that changed a published function, it names the callers that commit edited.
+- [x] 1.2 Add the blast source; verify `verification/FR-906/S1`; oracle: run on a real past commit that changed a published function, it names the callers that commit edited. Oracle run: e43e57982 (Steps.preset/2,3 moved to Preset.steps) named ops/test/gates/preset_coverage_test.exs and packages/gatehouse/lib/gatehouse/gates.ex, the two code callers it edited.
+  Fault-injection: lib/gatehouse/review/blast.ex -- a pipe into a remote call no longer counts as a call
+  Caught-by: verification/FR-906/S1
 - [ ] 1.3 Add the affected-tests source; verify on a real diff that it matches `mix gatehouse.affected --since REF --dry-run`.
 - [ ] 1.4 Add the scope source through `gatehouse_openspec`; verify `verification/FR-906/S3`.
 

@@ -8,6 +8,8 @@
   json`, holds its findings (`Gatehouse.Review.Finding`) and names each
   source that did not run with its reason. A source implements
   `Gatehouse.Review.Source`. The command exits 0 whatever it finds.
+  `Gatehouse.Review.Blast` names each file still calling a published
+  function the diff removes or changes the arity of.
   `Gatehouse.Mutation.Scope.changed/2` and `clauses_in/2` are public.
 
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):

@@ -75,6 +75,81 @@ defmodule Gatehouse.ReviewTest do
            ]
   end
 
+  @tag scenario: "verification/FR-906/S1"
+  test "a changed arity of a published function names it and each calling file",
+       %{tmp_dir: tmp} do
+    dir = Path.join(tmp, "blast")
+    File.mkdir_p!(dir)
+
+    repo!(dir, %{
+      "packages/core/api.snapshot" => "module Core.Api\nfun Core.Api.go/1\nfun Core.Api.stay/0\n",
+      "packages/core/lib/core/api.ex" => """
+      defmodule Core.Api do
+        def go(x), do: x
+        def stay, do: :ok
+      end
+      """,
+      "packages/app/lib/app/user.ex" => """
+      defmodule App.User do
+        alias Core.Api
+        def run, do: Api.go(1)
+      end
+      """,
+      "packages/other/lib/other/piped.ex" => """
+      defmodule Other.Piped do
+        def run(x) do
+          x
+          |> Core.Api.go()
+        end
+
+        def stay, do: Core.Api.stay()
+      end
+      """,
+      "packages/other/lib/other/unrelated.ex" => """
+      defmodule Other.Unrelated do
+        def go(x), do: Other.Piped.run(x)
+      end
+      """
+    })
+
+    put!(dir, "packages/core/lib/core/api.ex", """
+    defmodule Core.Api do
+      def go(x, y), do: {x, y}
+      def stay, do: :ok
+    end
+    """)
+
+    report = review(dir, [Gatehouse.Review.Blast])
+
+    assert [{:blast, :ran}] = report.sources
+
+    assert [
+             {"packages/app/lib/app/user.ex", 3, "blast.removed"},
+             {"packages/other/lib/other/piped.ex", 4, "blast.removed"}
+           ] = Enum.map(report.findings, &{&1.file, &1.line, &1.rule})
+
+    assert Enum.all?(report.findings, &(&1.claim =~ "Core.Api.go/1"))
+  end
+
+  test "a touched body of a published function names its callers at the definition",
+       %{tmp_dir: tmp} do
+    dir = Path.join(tmp, "body")
+    File.mkdir_p!(dir)
+
+    repo!(dir, %{
+      "api.snapshot" => "fun Core.go/1\n",
+      "lib/core.ex" => "defmodule Core do\n  def go(x), do: x\nend\n",
+      "lib/user.ex" => "defmodule User do\n  def run, do: &Core.go/1\nend\n"
+    })
+
+    put!(dir, "lib/core.ex", "defmodule Core do\n  def go(x), do: x + 1\nend\n")
+
+    assert [%Finding{rule: "blast.changed", file: "lib/core.ex", line: 2, claim: claim}] =
+             review(dir, [Gatehouse.Review.Blast]).findings
+
+    assert claim =~ "Core.go/1, called from 1 file(s): lib/user.ex."
+  end
+
   test "a source left out by --source is listed as not run", %{dir: dir} do
     report = review(dir, [Quiet], only: [:other])
     assert Review.not_run(report) == [{:quiet, "not selected by --source"}]
