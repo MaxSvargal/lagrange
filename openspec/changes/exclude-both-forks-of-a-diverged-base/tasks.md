@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.run precommit --base origin/main`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate exclude-both-forks-of-a-diverged-base --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix gatehouse.run precommit --base origin/main`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate exclude-both-forks-of-a-diverged-base --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

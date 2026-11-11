@@ -5,14 +5,11 @@ defmodule Gatehouse.Base do
   `.gatehouse.exs`, else `main`. A check compares the working tree, plus
   the files git does not track and does not ignore, with the commit where
   HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
-  after that are not the work's. When `REF@{upstream}` exists and where
-  HEAD left it descends from where HEAD left REF, the diff starts there
-  instead, so upstream commits HEAD already holds are not the work's
-  whether REF is behind its upstream or diverged from it. When HEAD
-  holds both forks and neither descends from the other, the diff starts
-  from a merge of the two (the local fork when it conflicts). During a merge,
-  HEAD counts `MERGE_HEAD` as its parent, so a merged base's own commits
-  are not the work's before the merge commit either.
+  after that are not the work's. When `REF@{upstream}` exists, the diff
+  starts from where HEAD left the nearer of the two, or from a merge of
+  both forks when neither descends from the other (the ref's fork when it
+  conflicts), so commits HEAD holds from either are not the work's.
+  During a merge, HEAD counts `MERGE_HEAD` as its parent.
 
   When the checkout is on the base branch, or a detached HEAD is the base
   commit, a diff against the base is only what is staged, and the checks
