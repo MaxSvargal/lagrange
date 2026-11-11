@@ -8,7 +8,10 @@
   Verify: the call landed with 1.1 in `Gatehouse.Gates`; `lessons_test.exs` passes S5 (`git status --porcelain` empty after a failed step) and S6.
   Fault-injection: packages/gatehouse/lib/gatehouse/lessons.ex -- `enabled?(root)` in `writes?/2` became `true`
   Caught-by: packages/gatehouse/test/gatehouse/lessons_test.exs -- "a repository without a ledger gets no row and no ledger"
-- [ ] 1.3 Append the deploy outcome row from `mix host.deploy` and add `mix lagrange.lessons add`; verify `verification/FR-1014/S1` to `S3` with a stub deploy runner; oracle: an `ok` deploy appends nothing.
+- [x] 1.3 Append the deploy outcome row from `mix host.deploy` and add `mix lagrange.lessons add`; verify `verification/FR-1014/S1` to `S3` with a stub deploy runner; oracle: an `ok` deploy appends nothing.
+  Verify: `packages/lagrange_host/test/host_deploy_lessons_test.exs` passes S1 and S2 with a stub runner; `packages/lagrange_gen/test/mix/tasks/lagrange_lessons_test.exs` passes S3. `host.deploy` reaches `Gatehouse.Lessons` where it is loaded, recorded in `ops/layers.exs` `reaches`. The whole `mix lagrange.lessons` task lands here; 2.1 verifies its promotion.
+  Fault-injection: packages/lagrange_host/lib/mix/tasks/host.deploy.ex -- `{nil, nil} -> :ok` became `{nil, nil} -> lesson.("deploy: ok")`
+  Caught-by: packages/lagrange_host/test/host_deploy_lessons_test.exs -- "a good deploy appends nothing"
 - [x] 1.4 Commit an empty `openspec/lessons.tsv` and add `openspec/lessons.tsv merge=union` to `.gitattributes`; verify by `bookkeeping.attributes` passing and a fixture merge of two sides keeping both rows.
   Verify: `git check-attr merge openspec/lessons.tsv` reads `union`; a scratch repository with this `.gitattributes` merged a branch row `r-b` into `main`'s `r-main` with both kept; `mix precommit` green. {no-behavior: attributes and an empty file}
 
