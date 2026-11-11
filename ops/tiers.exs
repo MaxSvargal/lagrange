@@ -48,11 +48,33 @@ defmodule Ops.Tiers do
         tag: :local_play,
         needs: "Ansible through `LagrangeHost.LocalPlay` in a scratch directory",
         turned_on:
-          "`--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed",
+          "`--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed, except on a converged host",
         runs_in:
-          "`mix test.tiers` and the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
+          "`mix test.tiers`; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
         lane: {:tiers, ["packages/lagrange_host"]},
-        inputs: %{"packages/lagrange_host" => ["packages/lagrange_host/priv/**"]}
+        inputs: %{"packages/lagrange_host" => ["packages/lagrange_host/priv/**"]},
+        probe: fn _env ->
+          not File.exists?(apply(LagrangeHost.Config, :converged_marker, []))
+        end
+      ],
+      [
+        tag: :topology_container,
+        needs: "a Docker daemon; the loop_host Molecule scenario with the loop's topology checks",
+        turned_on: "`LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers`",
+        runs_in:
+          "the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
+        lane: {:tiers, ["packages/lagrange_host"]},
+        inputs: %{
+          "packages/lagrange_host" =>
+            {:scenario,
+             [
+               "packages/lagrange_host/priv/ansible/**",
+               "packages/lagrange_host/priv/molecule/**",
+               "packages/lagrange_host/priv/bin/**",
+               "services.env"
+             ]}
+        },
+        probe: fn env -> env["LAGRANGE_TOPOLOGY_CONTAINER"] in ["1", "true"] end
       ],
       [
         tag: :integration_cli,

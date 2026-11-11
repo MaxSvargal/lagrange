@@ -67,7 +67,9 @@
 - [x] 9.1 Write `testing/FR-1189/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/topology_test.exs` over a bare mirror, two clones, stub coder, gate and `systemd-run`, with the six faults and the per-tick invariant check. Verify the file three times with random seeds. Fault-injection plan: S2's stub landing is the injected fault; the suite must fail on it. Oracle: an invariant check run only at the end passes S1 and fails S2's tick number. {tokens: 50000}
   Fault-injection: packages/lagrange_loop/test/lagrange/loop/topology_test.exs -- the red-base fault run with S2's stub landing as its unit; failed "invariant broken after tick 1: no clone holds a local commit on main" with both shas
   Caught-by: packages/lagrange_loop/test/lagrange/loop/topology_test.exs -- "a red base: the change starts from green and lands"
-- [ ] 9.2 Add the suite's container variant over the Molecule `loop_host` scenario of `converge-a-loop-host-in-one-command` to the nightly tiers of `lagrange-prepush --nightly`. Verify `mix test.tiers --dry-run` lists it. {no-behavior: a tier entry} Fault-injection plan: leave it out of `--nightly`; `deployment/FR-295/S2` fails. Oracle: the dry run names the scenario. {tokens: 20000}
+- [x] 9.2 Add the suite's container variant over the Molecule `loop_host` scenario of `converge-a-loop-host-in-one-command` to the nightly tiers of `lagrange-prepush --nightly`. Verify `mix test.tiers --dry-run` lists it. {no-behavior: a tier entry} Fault-injection plan: leave it out of `--nightly`; `deployment/FR-295/S2` fails. Oracle: the dry run names the scenario. {tokens: 20000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- `--nightly` ran `mix test.tiers` without `LAGRANGE_TOPOLOGY_CONTAINER=1`; failed "match (=) failed" with right: "mix test.tiers at <sha>"
+  Caught-by: packages/lagrange_host/test/loop_host_green_proof_test.exs -- "deployment/FR-295/S2 the night proves the tip with prepush and then every tier, and leaves green"
 
 ## 10. Gates
 

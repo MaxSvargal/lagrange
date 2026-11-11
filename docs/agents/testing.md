@@ -56,7 +56,8 @@ repository's `ops/tiers.exs`.
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
 | `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
-| `:local_play` | Ansible through `LagrangeHost.LocalPlay` in a scratch directory | `--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed | `mix test.tiers` and the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
+| `:local_play` | Ansible through `LagrangeHost.LocalPlay` in a scratch directory | `--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed, except on a converged host | `mix test.tiers`; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
+| `:topology_container` | a Docker daemon; the loop_host Molecule scenario with the loop's topology checks | `LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers` | the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
