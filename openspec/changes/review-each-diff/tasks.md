@@ -30,7 +30,9 @@
 ## 4. Benchmark
 
 - [x] 4.1 Read the 16 small fix commits, and record each that qualifies with the lines a reviewer should flag; verify by the saved corpus and its count. Verified: `docs/measurements/review/corpus.tsv` holds 7 defects from 6 commits (b8b1662f6, 0d07f01da, 10bbe7fa4, 37d2bc7eb, e467712e8, 853832056) and 4 clean commits. Of 19 candidates by subject and size (the 121 match was not reproducible; this used fix, bug, repair, correct, broken, wrong, crash or regression), 3 fix an omission no line shows (f075d20c4, 76fbb3c3c, c7ae4a111) and 10 are features, test repairs, renames or rewrites.
-- [ ] 4.2 Add the benchmark and its baseline; verify `verification/FR-909/S1` and `S2`, and record each source's catches and false alarms here.
+- [x] 4.2 Add the benchmark and its baseline; verify `verification/FR-909/S1` and `S2`, and record each source's catches and false alarms here. Verified: FR-909 S1 and S2 green. Run on the corpus with `--source blast`: blast caught 1 of 7 defects (0d07f01da) and raised 3 false alarms on 4 clean commits; baseline in `docs/measurements/review/baseline.tsv`. affected, mutant and scope were not measured: a historical clone has no compiled graph or deps, and the corpus names no change. The command prints `warned` and exits 0 (gate freeze: no new gate step).
+  Fault-injection: lib/gatehouse/review/benchmark.ex -- a flagged line no longer widens to its clause
+  Caught-by: verification/FR-909/S1
 
 ## 5. Learning
 

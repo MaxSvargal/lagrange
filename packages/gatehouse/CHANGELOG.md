@@ -20,7 +20,11 @@
   rule, file and normalized line text (`verification/FR-908`), and
   `mix gatehouse.review --yield` lists each rule's firings and acted-on
   count, naming for removal a rule with 20 or more firings of which fewer
-  than half were acted on. Markdown shows 20 findings per
+  than half were acted on. `mix gatehouse.review.benchmark`
+  (`verification/FR-909`) replays each defect of a corpus TSV in a scratch
+  clone, prints per source the defects caught and the false alarms on clean
+  commits, and prints `warned` naming each defect the baseline caught that a
+  source now misses; `--write-baseline` records the catches. Markdown shows 20 findings per
   source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
   `clauses_in/2` are public.
 
