@@ -1,6 +1,7 @@
 ## 0. Base (framework)
 
-- [ ] 0.1 Rebase `lane/flake-platform` onto `lane/kit-retry-fixes` (03e9fd86, a0daef1b, and the kit's `committing_jobs` cleanup once it lands there). Verify: `git merge-base --is-ancestor a0daef1b HEAD`. {no-behavior: takes in fixes that task 3 and task 7 build on}
+- [x] 0.1 Rebase `lane/flake-platform` onto `lane/kit-retry-fixes` (03e9fd86, a0daef1b, and the kit's `committing_jobs` cleanup once it lands there). Verify: `git merge-base --is-ancestor a0daef1b HEAD`. {no-behavior: takes in fixes that task 3 and task 7 build on}
+  Result: `git merge-base --is-ancestor a0daef1b HEAD` exits 0 on 350d4f77f; 03e9fd86 is in the tree too, and `LagrangeTestKit.Database.committing_jobs/1` is wired in `data_case.ex:98`.
 
 ## 1. Own-row queries (framework, class 2)
 
