@@ -1,6 +1,8 @@
 ## 1. The refusal
 
-- [ ] 1.1 Write `verification/FR-1187/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_test.exs`; red while a change with tasks and no contract is approved. Then add the refusal to `Gatehouse.OpenSpec.Approve`, before the proposed-contract move, with its fix text and a friction row. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/gatehouse/open_spec/approve_contract_test.exs`. Fault-injection plan: apply the refusal to `skip_specs: true` changes; S2 fails on the exempt draft. Oracle: a refusal that checks only `contract.yaml` passes S1 and fails S2's waiting `proposed/contract.yaml`. {tokens: 20000}
+- [x] 1.1 Write `verification/FR-1187/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_test.exs`; red while a change with tasks and no contract is approved. Then add the refusal to `Gatehouse.OpenSpec.Approve`, before the proposed-contract move, with its fix text and a friction row. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/gatehouse/open_spec/approve_contract_test.exs`. Fault-injection plan: apply the refusal to `skip_specs: true` changes; S2 fails on the exempt draft. Oracle: a refusal that checks only `contract.yaml` passes S1 and fails S2's waiting `proposed/contract.yaml`. {tokens: 20000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex -- `contract_refusal/3` removed (the code before this task), so the change with tasks and no contract was approved
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_test.exs -- "a change with tasks and no contract is refused, named, and stays a draft"
 
 ## 2. The skill
 

@@ -39,6 +39,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     ProposedContract,
     Ready,
     Status,
+    Tasks,
     Tree,
     Validity
   }
@@ -146,11 +147,25 @@ defmodule Gatehouse.OpenSpec.Approve do
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
+            contract_refusal(root, settings, change) || proposed_refusal(root, settings, change) ||
+              escalation(root, settings, by, change)
 
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
         end
+    end
+  end
+
+  defp contract_refusal(root, settings, change) do
+    proposed = settings[:proposed_contract]
+
+    if proposed && Metadata.text(change.metadata, "skip_specs") != "true" &&
+         Tasks.parse(change.tasks) != [] &&
+         not File.regular?(Path.join([root, change.dir, proposed])) &&
+         not File.regular?(Path.join([root, change.dir, "contract.yaml"])) do
+      {"approve.no_contract",
+       "has tasks and no #{proposed}: write #{Path.join(change.dir, proposed)} with status draft, " <>
+         "level, version, requires, resources and the scenarios with id, test and app (verification/FR-1187)"}
     end
   end
 
