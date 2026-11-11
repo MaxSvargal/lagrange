@@ -202,3 +202,9 @@ scenarios:
   - id: verification/FR-1002/S8
     test: test/gatehouse/source_rules/test_integrity_test.exs
     app: gatehouse
+  - id: verification/FR-1002/S9
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
+  - id: verification/FR-1002/S10
+    test: test/gatehouse/source_rules/test_integrity_test.exs
+    app: gatehouse
