@@ -30,3 +30,4 @@ status.agent_approval	put back the status the base holds, `draft` for a new chan
 ids.claimed_twice	run `mix gatehouse.openspec.id_next CAPABILITY` and renumber the draft's claim to the id it prints
 ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or ADD it under the id `mix gatehouse.openspec.id_next CAPABILITY` prints
 ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints
+pre_commit.base_branch	switch to a lane: `mix gatehouse.lane.new NAME` (or an intake branch), `git switch` to it, then commit again; the person commits on the base branch
