@@ -54,18 +54,62 @@ defmodule Lagrange.Loop.Git do
 
   @doc """
   Fetches the remote a base ref like `origin/main` names, when `dir`'s
-  repository has it; a failed fetch leaves the local ref as it was.
+  repository has it; a local base branch with an upstream is fetched and
+  fast-forwarded to it (`coding-loop/FR-268`). A failed fetch leaves the
+  local ref as it was.
   """
   @spec fetch_base(Path.t(), String.t()) :: :ok
   def fetch_base(dir, base) do
     with [remote, _branch] <- String.split(base, "/", parts: 2),
          {:ok, remotes} <- run(dir, ["remote"]),
          true <- remote in String.split(remotes, "\n", trim: true) do
-      _ = run(dir, ["fetch", "-q", remote])
+      run(dir, ["fetch", "-q", remote])
+    else
+      _ -> follow(dir, base)
     end
 
     :ok
   end
+
+  defp follow(dir, branch) do
+    with {:ok, upstream} <-
+           run(dir, ["rev-parse", "--symbolic-full-name", branch <> "@{upstream}"]),
+         {:ok, remote} <- run(dir, ["config", "branch.#{branch}.remote"]) do
+      if remote != ".", do: run(dir, ["fetch", "-q", remote])
+      local = commit(dir, "refs/heads/" <> branch)
+      up = commit(dir, upstream)
+
+      cond do
+        is_nil(up) or local == up or ancestor?(dir, up, local) ->
+          :ok
+
+        ancestor?(dir, local, up) ->
+          fast_forward(dir, branch, upstream, up)
+
+        true ->
+          say(
+            "base #{branch} diverged from #{upstream}: local #{local}, upstream #{up}; kept local"
+          )
+      end
+    end
+  end
+
+  defp fast_forward(dir, branch, upstream, up) do
+    case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+      {:ok, ^branch} ->
+        if run(dir, ["status", "--porcelain", "--untracked-files=no"]) == {:ok, ""},
+          do: run(dir, ["merge", "--ff-only", "-q", up], env: @runner_env),
+          else:
+            say("base #{branch} is behind #{upstream} at #{up}; the checkout has changes, kept")
+
+      _ ->
+        run(dir, ["fetch", "-q", ".", upstream <> ":refs/heads/" <> branch], env: @runner_env)
+    end
+  end
+
+  defp ancestor?(dir, a, b), do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
+
+  defp say(line), do: IO.puts(:stderr, "loop: " <> line)
 
   @doc "The paths the working tree of `dir` changes against HEAD, untracked ones included."
   @spec changed(Path.t()) :: [String.t()]
