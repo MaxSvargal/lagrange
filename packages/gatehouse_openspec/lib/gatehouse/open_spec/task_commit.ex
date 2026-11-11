@@ -1,8 +1,9 @@
 defmodule Gatehouse.OpenSpec.TaskCommit do
   @moduledoc """
   The one task commit shape a lane and the loop's runner both write
-  (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject `CHANGE TASK:
-  TEXT`, TEXT being the task's first sentence cut at a word boundary to
+  (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject TEXT
+  alone, the `Change:` and `Task:` trailers carrying the change and the task,
+  TEXT being the task's first sentence cut at a word boundary to
   50 characters, then the trailers `Change:` and
   `Task:`, then those the caller passes from `Test-Rewrite:` and
   `Co-Authored-By:`.
@@ -32,7 +33,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   """
   @spec message(String.t(), task(), [String.t()]) :: String.t()
   def message(change, %{id: id, text: text}, trailers) do
-    subject = "#{change} #{id}: #{summary(text)}"
+    subject = summary(text)
 
     Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
   end

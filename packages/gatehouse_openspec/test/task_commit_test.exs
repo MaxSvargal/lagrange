@@ -109,15 +109,40 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     long = "Prove the test kit under rootless, after 3.5. As each account starts it runs more"
 
     assert TaskCommit.message("c", %{id: "3.6", text: long}, []) ==
-             "c 3.6: Prove the test kit under rootless, after 3.5\n\nChange: c\nTask: 3.6\n"
+             "Prove the test kit under rootless, after 3.5\n\nChange: c\nTask: 3.6\n"
 
     text = "Prove the test kit under rootless mode with every account that starts a lane"
-    subject = "c 1.1: " <> "Prove the test kit under rootless mode with every"
+    subject = "Prove the test kit under rootless mode with every"
 
     assert TaskCommit.message("c", %{id: "1.1", text: text}, [])
            |> String.starts_with?(subject <> "\n")
 
     assert TaskCommit.message("c", %{id: "1.1", text: String.duplicate("x", 80)}, []) ==
-             "c 1.1: #{String.duplicate("x", 50)}\n\nChange: c\nTask: 1.1\n"
+             "#{String.duplicate("x", 50)}\n\nChange: c\nTask: 1.1\n"
+  end
+
+  @tag scenario: "coding-loop/FR-237/S3"
+  test "every open change name gives a subject the commit-msg hook accepts", %{tmp_dir: tmp} do
+    repo = Path.expand("../../..", __DIR__)
+
+    names =
+      repo |> Path.join("openspec/changes") |> File.ls!() |> Enum.sort_by(&(-String.length(&1)))
+
+    text = String.duplicate("word ", 18)
+
+    for name <- Enum.take(names, 20) do
+      message = TaskCommit.message(name, %{id: "12.12", text: text}, [])
+      [subject | _] = String.split(message, "\n")
+      assert String.length(subject) <= 72
+
+      file = Path.join(tmp, "MSG")
+      File.write!(file, message)
+
+      assert {_, 0} =
+               System.cmd(Path.join(repo, ".githooks/commit-msg"), [file],
+                 cd: repo,
+                 stderr_to_stdout: true
+               )
+    end
   end
 end

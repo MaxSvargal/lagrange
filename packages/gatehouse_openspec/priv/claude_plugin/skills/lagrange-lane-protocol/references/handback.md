@@ -6,7 +6,7 @@
 only while that command is missing:
 
 ```
-CHANGE TASK: first line of the task text, cut to 72 characters
+First sentence of the task text, cut at a word to 50 characters
 
 Change: CHANGE
 Task: TASK

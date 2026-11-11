@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.BaseMergeTest do
     assert events(loop, "base_merged") == []
     assert [%{data: %{"paths" => ["lib/app.ex"]}}] = events(loop, "base_conflict")
     assert git!(wt, ["rev-parse", "HEAD"]) == git!(root, ["rev-parse", branch(loop)])
-    assert subjects(root, branch(loop)) == ["c 2.1: Edit `lib/a.ex`"]
+    assert subjects(root, branch(loop)) == ["Edit `lib/a.ex`"]
     assert Git.changed(wt) == []
     assert Git.commit(wt, "MERGE_HEAD") == nil
   end
