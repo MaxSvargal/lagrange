@@ -123,10 +123,18 @@ defmodule Lagrange.Loop.Finish do
   def repair_task(change, kind, findings, n) do
     text =
       "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
-        Enum.map_join(findings, "\n", &("- " <> place(&1)))
+        Enum.map_join(findings, "\n", &("- " <> place(&1))) <> moved(change, kind)
 
     recorded_repair(change, kind, "finish-#{n}", text)
   end
+
+  defp moved(change, kind) when kind in [:archive, :gate] do
+    "\n\nThe archive moves openspec/changes/#{change}/ to openspec/changes/archive/YYYY-MM-DD-#{change}/; " <>
+      "a file under it must work from there, and a test the product's checks want promoted " <>
+      "(testing/FR-080) moves to the live test it grades, with its ledger row."
+  end
+
+  defp moved(_change, _kind), do: ""
 
   @doc "The repair task `id` of `change` again, from its recorded `kind` and `text`."
   @spec recorded_repair(String.t(), atom(), String.t(), String.t()) :: map()
