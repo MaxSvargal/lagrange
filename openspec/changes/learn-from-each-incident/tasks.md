@@ -17,7 +17,10 @@
 
 ## 2. Promotion and drafts
 
-- [ ] 2.1 Add `mix lagrange.lessons` promotion, grouping and drafts; verify `verification/FR-1015/S1` to `S5` and `verification/FR-1017/S1` and `S2` with fixture journals and ledgers; oracle: with the cap removed, S4 prints three drafts.
+- [x] 2.1 Add `mix lagrange.lessons` promotion, grouping and drafts; verify `verification/FR-1015/S1` to `S5` and `verification/FR-1017/S1` and `S2` with fixture journals and ledgers; oracle: with the cap removed, S4 prints three drafts.
+  Verify: the task landed with 1.3; `packages/lagrange_gen/test/mix/tasks/lagrange_lessons_test.exs` passes FR-1015/S1 to S5 and FR-1017/S1, S2.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.lessons.ex -- `Enum.split(wanted, max(cap - MapSet.size(drafted), 0))` became `Enum.split(wanted, length(wanted))`
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_lessons_test.exs -- "the weekly cap prints two drafts and names the third"
 
 ## 3. Guards and citations
 
