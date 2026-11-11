@@ -4,14 +4,15 @@ defmodule Lagrange.Loop.FinishArchiveStepsTest do
 
   alias Lagrange.Loop.Test.ScriptedAgent
 
+  @req "x/FR-#{300 + 1}"
   @spec_text """
   ## ADDED Requirements
 
-  ### Requirement: `x/FR-301` - a level
+  ### Requirement: `#{@req}` - a level
 
   The app SHALL keep a level.
 
-  #### Scenario: kept {#x/FR-301/S1}
+  #### Scenario: kept {##{@req}/S1}
   - **WHEN** an item is saved
   - **THEN** its level is kept
   """
