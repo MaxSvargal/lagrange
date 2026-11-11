@@ -20,3 +20,6 @@ scenarios:
   - id: deployment/FR-305/S2
     test: test/loop_checkout_test.exs
     app: lagrange_host
+  - id: testing/FR-1191/S1
+    test: test/gatehouse/push_record_test.exs
+    app: gatehouse

@@ -21,3 +21,9 @@
 - [x] 4.1 Write a test first in `packages/lagrange_host/test/base_packages_test.exs` that the loop play's `lagrange_base_extra_packages` and the molecule scenario list `zip`; red while neither does. Then add `zip` to `playbook.ex` and `molecule/loop_host/loop.yml` (`priv/molecule/packages.list` holds role-declared packages only, so it is unchanged). Verify with `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/base_packages_test.exs`. Verify: the 2 tests pass.
   Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- the list without `zip` (the test was red before)
   Caught-by: packages/lagrange_host/test/base_packages_test.exs -- "the loop play and its molecule scenario install zip"
+
+## 5. Record a product's prepush pass
+
+- [x] 5.1 Write `testing/FR-1191/S1` first in `packages/gatehouse/test/gatehouse/push_record_test.exs`: the task refuses a dirty tree with no ledger and records a clean one; red while the task is missing. Then add `mix gatehouse.passed.record` over `Gatehouse.Gates.record_commit/3` and note in `packages/gatehouse/usage-rules.md` that a product alias ends with it. Verify with `cd packages/gatehouse && MIX_DEPS_PATH=../../deps mix test test/gatehouse/push_record_test.exs`. Verify: the 6 tests pass.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.passed.record.ex -- the task absent (the test was red with UndefinedFunctionError)
+  Caught-by: packages/gatehouse/test/gatehouse/push_record_test.exs -- "mix gatehouse.passed.record records a clean tree and refuses a dirty one"
