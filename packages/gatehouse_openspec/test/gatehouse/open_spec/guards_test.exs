@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.GuardsTest do
   @tag scenario: "verification/FR-1188/S3"
   test "a delta outside the list or only adding touches no guard", %{tmp_dir: root} do
     put(root, "openspec/guards.txt", "verification/FR-1002\nverification/FR-1003\n")
-    draft(root, "unlisted", "MODIFIED", "verification/FR-10021")
+    draft(root, "unlisted", "MODIFIED", "verification/FR-1004")
     draft(root, "added", "ADDED", "verification/FR-1002")
 
     assert touched(root, "unlisted") == []

@@ -42,7 +42,7 @@ defmodule Gatehouse.OpenSpec.ApproveGuardTest do
     put(root, "openspec/guards.txt", "verification/FR-1002\nverification/FR-1003\n")
     draft(root, "modifies", "MODIFIED", "verification/FR-1002")
     draft(root, "removes", "REMOVED", "verification/FR-1003")
-    draft(root, "unlisted", "MODIFIED", "verification/FR-10021")
+    draft(root, "unlisted", "MODIFIED", "verification/FR-1004")
     draft(root, "added", "ADDED", "verification/FR-1002")
     git_init(root)
     commit(root, "fixture")
