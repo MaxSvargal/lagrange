@@ -21,5 +21,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-269` and `FR-270` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate archive-a-finished-change-from-the-loop --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-269` and `FR-270` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate archive-a-finished-change-from-the-loop --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
