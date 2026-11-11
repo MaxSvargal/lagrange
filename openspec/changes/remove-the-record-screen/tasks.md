@@ -5,8 +5,8 @@
 
 ## 2. Close the draft
 
-- [ ] 2.1 Delete `openspec/changes/draw-every-record-page-as-a-screen`, superseded by this change. Drop it from `give-the-owner-every-record-it-manages` (its `depends_on`, proposal, design and task 1.1), `put-the-outbox-on-oban`, `docs/harvest/kit-vs-bare.md`, `fit-every-package-under-its-complexity-ceiling` task 18.1, `send-a-content-security-policy-from-the-shell` (`FR-434/S2`) and `split-the-core-from-the-agent-studio`. Verify `git grep draw-every-record-page-as-a-screen` names only this change. {no-behavior: change documents}
+- [x] 2.1 Close the screen draft. Delete `openspec/changes/draw-every-record-page-as-a-screen`, superseded by this change, and drop it from `give-the-owner-every-record-it-manages` (its `depends_on`, proposal, design and task 1.1), `put-the-outbox-on-oban`, `docs/harvest/kit-vs-bare.md`, `fit-every-package-under-its-complexity-ceiling` task 18.1, `send-a-content-security-policy-from-the-shell` (`FR-434/S2`) and `split-the-core-from-the-agent-studio`. Verify `git grep draw-every-record-page-as-a-screen` names only this change and records of done tasks. {no-behavior: change documents}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate remove-the-record-screen --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run the gates. Run `mix precommit`, `mix openspec.check` and `openspec validate remove-the-record-screen --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

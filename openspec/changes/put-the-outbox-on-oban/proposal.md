@@ -35,8 +35,7 @@ the worker also lands in products as a migration (Reelsberry's
   without running.
 - **One operator path.** The receipt's retry and discard call
   `Oban.retry_job/2` and `Oban.cancel_job/2`, so the effect page and
-  Oban's own tools act on one job. The page itself is unchanged here;
-  `draw-every-record-page-as-a-screen` owns it.
+  Oban's own tools act on one job. The page itself is unchanged here.
 - **The signal receipt stays.** `Lagrange.Outbox.SignalReceipt` already
   keeps no attempt state and is not changed.
 - **No product migration.** The receipt's change ships through the
@@ -52,8 +51,8 @@ the worker also lands in products as a migration (Reelsberry's
   it already does.
 - Tenant scoping of `recorded?`. `close-the-tenant-gaps-of-durable-listeners`
   owns it.
-- Redrawing the effect page. `draw-every-record-page-as-a-screen` owns
-  every record page.
+- Redrawing the effect page. `move-the-pages-out-of-the-platform`
+  proposes where the admin pages live.
 
 ## Metric
 
