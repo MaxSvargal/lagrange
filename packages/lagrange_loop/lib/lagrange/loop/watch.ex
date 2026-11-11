@@ -43,8 +43,10 @@ defmodule Lagrange.Loop.Watch do
         }
 
   @doc """
-  One read of the base: fetches it, reads its changes, starts what the
-  start rule allows and records what waits. Options: `:base`, `:start`
+  One read of the base: fetches it (a loop that pushes moves its local
+  `main` onto `origin`'s first, as the landing does, `testing/FR-1189`),
+  reads its changes, starts what the start rule allows and records what
+  waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
   creates; the default runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
@@ -58,6 +60,7 @@ defmodule Lagrange.Loop.Watch do
     config = Config.load(root)
     base = opts[:base] || Gatehouse.Base.ref(root)
     Git.fetch_base(root, base)
+    _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
     commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
