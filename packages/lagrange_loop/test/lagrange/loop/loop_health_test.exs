@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.LoopHealthTest do
   # protects: coding-loop/FR-271 to FR-273 a waiting change names its root cause, a
   # failed loop's change stays waiting, a failed unit is released, retried, then parked,
-  # and a loop idle with work says so once.
+  # a loop idle with work says so once, and coding-loop/FR-274 a red base opens an item.
   use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
@@ -316,6 +316,100 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
     assert {_, []} = stall_tick(root, 600)
     assert stalls(root) == []
+  end
+
+  defp mirror!(dir, root) do
+    mirror = Path.join(dir, "mirror.git")
+    git!(dir, ["init", "-q", "--bare", mirror])
+    git!(root, ["remote", "add", "origin", mirror])
+    git!(root, ["push", "-q", "origin", "main"])
+    mirror
+  end
+
+  defp red!(mirror),
+    do: File.write!(Path.join(mirror, "lagrange-green-failed"), "abc123\t/srv/x.log\n")
+
+  defp reds(root), do: Enum.filter(Inbox.items(root), &(&1.kind == "red_base"))
+
+  defp base_events(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.read!()
+    |> Enum.filter(&(&1.kind in ["base_red", "base_green"]))
+  end
+
+  @tag scenario: "coding-loop/FR-274/S1"
+  test "red under the threshold opens nothing", %{dir: dir} do
+    root = repo!(dir, %{}, config: "[health: [red_minutes: 120]]")
+    red!(mirror!(dir, root))
+
+    tick(root)
+    tick(root, now: later(60))
+
+    assert [%{kind: "base_red", data: %{"sha" => "abc123", "why" => "/srv/x.log"}}] =
+             base_events(root)
+
+    assert reds(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-274/S2"
+  test "red past the threshold opens one item", %{dir: dir} do
+    root = repo!(dir, %{}, config: on_wait(dir) <> "]")
+    red!(mirror!(dir, root))
+
+    tick(root)
+    [red] = base_events(root)
+    tick(root, now: later(121))
+    tick(root, now: later(122))
+
+    assert [item] = reds(root)
+    assert item.addressee == "orchestrator"
+    assert item.reason =~ "abc123"
+    assert item.reason =~ "/srv/x.log"
+    assert item.reason =~ red.inserted_at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    assert [_] = Enum.filter(notified(dir), &(&1["kind"] == "red_base"))
+  end
+
+  @tag scenario: "coding-loop/FR-274/S2"
+  test "the red base item counts how far green is behind", %{dir: dir} do
+    root = repo!(dir, %{})
+    mirror = mirror!(dir, root)
+    git!(root, ["push", "-q", "origin", "main:green"])
+    git!(root, ["fetch", "-q", "origin", "green:refs/remotes/origin/green"])
+    for n <- 1..2, do: git!(root, ["commit", "-q", "--allow-empty", "-m", "c#{n}"])
+    red!(mirror)
+
+    tick(root)
+    tick(root, now: later(121))
+
+    assert [item] = reds(root)
+    assert item.reason =~ "green is 2 commits behind the base"
+  end
+
+  @tag scenario: "coding-loop/FR-274/S3"
+  test "green closes the red base item", %{dir: dir} do
+    root = repo!(dir, %{})
+    mirror = mirror!(dir, root)
+    red!(mirror)
+    tick(root)
+    tick(root, now: later(121))
+    assert [_] = reds(root)
+
+    File.rm!(Path.join(mirror, "lagrange-green-failed"))
+    tick(root, now: later(122))
+
+    assert [%{kind: "base_red"}, %{kind: "base_green"}] = base_events(root)
+    assert reds(root) == []
+  end
+
+  test "a stall item names the red base", %{dir: dir} do
+    root = repo!(dir, @stalled)
+    red!(mirror!(dir, root))
+
+    stall_tick(root, 31)
+
+    assert [item] = stalls(root)
+    assert item.reason =~ "the base is red at abc123"
   end
 
   test "health: holds the thresholds, each minutes key may be nil" do

@@ -115,7 +115,8 @@ defmodule Lagrange.Loop.Watch do
       do: Inbox.digest(root, commit, rows, config)
 
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
-    Lagrange.Loop.Health.stall(root, tick, config)
+    red = Lagrange.Loop.Health.red(root, tick, config)
+    Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
 
     staging_opts = Keyword.merge([base: base, worktrees: opts[:worktrees]], opts[:staging] || [])
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
