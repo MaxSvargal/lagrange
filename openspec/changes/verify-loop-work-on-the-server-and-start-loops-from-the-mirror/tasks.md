@@ -11,7 +11,9 @@
 - [x] 2.1 Make lane start fetch the mirror and branch from its tip. Verify: a test with a mirror ahead of the local branch starts the lane at the mirror's tip.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- the fetch replaced by `{:ok, base}`
   Caught-by: packages/gatehouse_openspec/test/lane_new_test.exs -- "a lane on the mirror's branch starts at the fetched tip, ahead of the local one"
-- [ ] 2.2 Refuse a lane base that is a local-only commit unless `--base local` is given. Verify: both cases in a scratch repo.
+- [x] 2.2 Refuse a lane base that is a local-only commit unless `--base local` is given. Verify: both cases in a scratch repo.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- `held(root, base)` replaced by `{:ok, base}`
+  Caught-by: packages/gatehouse_openspec/test/lane_new_test.exs -- "a local-only base is refused and local starts from the checkout's HEAD"
 
 ## 3. Gates
 

@@ -188,14 +188,14 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert :ok = IdClaims.claim(ctx.main, "server", "d", "lane/other", "refs/claims/")
 
     assert {:ok, _} =
-             LaneNew.create(ctx.main, "a", base: "main", dir: ctx.wt, env: ctx.env, change: "c")
+             LaneNew.create(ctx.main, "a", base: "local", dir: ctx.wt, env: ctx.env, change: "c")
 
     assert IdClaims.holder(ctx.main, "server", "c", "refs/claims/") =~ ~r/^lane\/a on /
 
     other = Path.join(ctx.tmp_dir, "wt/b")
 
     assert {:error, msg} =
-             LaneNew.create(ctx.main, "b", base: "main", dir: other, env: ctx.env, change: "d")
+             LaneNew.create(ctx.main, "b", base: "local", dir: other, env: ctx.env, change: "d")
 
     assert msg =~ "lane/other on "
     refute File.exists?(other)
@@ -252,6 +252,27 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
              LaneNew.create(ctx.main, "one", base: "server/main", dir: ctx.wt, env: ctx.env)
 
     assert msg =~ "could not fetch main from server"
+    assert msg =~ "--base local"
     refute File.exists?(ctx.wt)
+  end
+
+  test "a local-only base is refused and local starts from the checkout's HEAD", ctx do
+    mirror!(ctx)
+    git!(ctx.main, ["switch", "-q", "-c", "mine"])
+    put(ctx.main, "mine.txt", "mine")
+    commit(ctx.main, "mine")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "one", base: "mine", dir: ctx.wt, env: ctx.env)
+
+    assert msg =~ "mine is a commit no remote holds"
+    assert msg =~ "--base local"
+    refute File.exists?(ctx.wt)
+
+    assert {:ok, _} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: ctx.env)
+
+    two = Path.join(ctx.tmp_dir, "wt/two")
+    assert {:ok, path} = LaneNew.create(ctx.main, "two", base: "local", dir: two, env: ctx.env)
+    assert head(path) == head(ctx.main)
   end
 end
