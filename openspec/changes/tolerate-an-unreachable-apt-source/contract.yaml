@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-306/S1
+    test: test/apt_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-306/S2
+    test: test/apt_refresh_test.exs
+    app: lagrange_host
