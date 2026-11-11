@@ -144,6 +144,7 @@ module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
 module Gatehouse.OpenSpec.ChangeFiles
 module Gatehouse.OpenSpec.ChangeShape
+module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers
 module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.Evidence
