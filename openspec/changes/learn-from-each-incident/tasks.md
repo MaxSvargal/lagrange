@@ -32,4 +32,6 @@
   Verify: `packages/gatehouse_openspec/test/gatehouse/open_spec/citations_test.exs` passes S1 to S4; a change counts from the date `learn-from-each-incident` is archived, so none counts before then. On `main` no check reads citations, so S1 passes there.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/citations.ex -- `if last > length, do:` became `if false, do:`
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/citations_test.exs -- "a line past the file's end fails naming the citation and the length"
-- [ ] 3.3 List both checks under `openspec_check`; verify by `mix openspec.check` passing over the tree with every change before this one exempt.
+- [x] 3.3 List both checks under `openspec_check`; verify by `mix openspec.check` passing over the tree with every change before this one exempt.
+  Fault-injection: ops/lib/gates.ex -- the `citations` step removed from `list(:openspec_check)`
+  Caught-by: ops/test/learn_steps_test.exs -- "openspec_check lists the lessons and citations checks"

@@ -5,8 +5,7 @@
 - `Gatehouse.OpenSpec.Lessons` checks a change's `lessons:` guards and the
   ledger's `guarded` rows (`verification/FR-1016`), and
   `Gatehouse.OpenSpec.Citations` resolves a new change's `path:line`
-  citations (`verification/FR-1018`). Neither is listed under
-  `openspec_check` yet.
+  citations (`verification/FR-1018`). `mix openspec.check` runs both.
 - A task commit's subject is `CHANGE TASK: TEXT` with TEXT the task's first
   sentence cut at a word boundary to 50 characters, not its first line cut
   to 72 (`coding-loop/FR-237`).

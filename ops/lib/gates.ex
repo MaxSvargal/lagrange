@@ -306,6 +306,16 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      spec_check("lessons", Gatehouse.OpenSpec.Lessons,
+        fix:
+          {:edit,
+           "each lessons: entry printed above: name a signature the ledger holds, a requirement its spec holds, and a gate step, contract test or mix task as the check"}
+      ),
+      spec_check("citations", Gatehouse.OpenSpec.Citations,
+        fix:
+          {:edit,
+           "each citation printed above: point it at a path and line that exist, or cite the design's ## Evidence"}
+      ),
       ash_sync(),
       %Step{
         name: "evidence",
