@@ -161,9 +161,13 @@ defmodule Lagrange.Loop.PlanRun do
     end
 
     grade = fn wt ->
-      Keyword.get(opts, :check, &Lagrange.Loop.Gate.check/4).(wt, config[:gate], loop.base,
-        env: []
-      )
+      check =
+        Keyword.get(opts, :check, &Lagrange.Loop.Gate.check/4).(wt, config[:gate], loop.base,
+          env: []
+        )
+
+      Runner.trace(st, change, nil, config[:gate], check)
+      check
     end
 
     case Land.land(root, worktree, branch, Land.branch_of(root, loop.base),

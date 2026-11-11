@@ -73,6 +73,6 @@ defmodule Lagrange.Loop.RepairTest do
     assert next.model[:model] == "opus"
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
-    assert subjects(root, branch) == ["c 1.1: One", "c 1.2: Two"]
+    assert subjects(root, branch) == ["One", "Two"]
   end
 end

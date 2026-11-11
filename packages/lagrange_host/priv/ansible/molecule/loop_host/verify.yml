@@ -180,6 +180,26 @@
       ansible.builtin.assert:
         that: not loop_fresh.stat.exists
 
+    # testing/FR-1189 : the topology suite's container variant
+    - name: The mirror's green is main or behind it, and the owner's clone holds no local commit on main
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          m=/srv/git/demo.git
+          main=$(git -c safe.directory='*' -C "$m" rev-parse refs/heads/main)
+          if green=$(git -c safe.directory='*' -C "$m" rev-parse -q --verify refs/heads/green); then
+            git -c safe.directory='*' -C "$m" merge-base --is-ancestor "$green" "$main" \
+              || { echo "green $green is not main $main or behind it"; exit 1; }
+          fi
+          for ref in HEAD refs/heads/main; do
+            sha=$(sudo -u dev1 git -C /home/dev1/loops/demo rev-parse -q --verify "$ref") || continue
+            sudo -u dev1 git -C /home/dev1/loops/demo merge-base --is-ancestor "$sha" "$main" \
+              || { echo "the clone's $ref $sha is not on the mirror's main $main"; exit 1; }
+          done
+      when: lookup('ansible.builtin.env', 'LAGRANGE_TOPOLOGY_CONTAINER') in ['1', 'true']
+      changed_when: false
+
     # deployment/FR-250/S2 : an existing checkout keeps its work
     - name: A local commit and an uncommitted file in dev1's clone
       ansible.builtin.shell:

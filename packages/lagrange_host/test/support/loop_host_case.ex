@@ -1,0 +1,334 @@
+defmodule LagrangeHost.LoopHostCase do
+  @moduledoc """
+  The converge the `loop_host_*_test.exs` modules share: stub bins, a play of
+  loop_host task files run through `LagrangeHost.LocalPlay`, and one converge
+  per module that each test gets a fresh copy of at the path it was made in.
+  """
+
+  import ExUnit.Callbacks, only: [on_exit: 1]
+
+  @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+
+  def group, do: "id" |> System.cmd(["-gn"]) |> elem(0) |> String.trim()
+  def user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
+
+  def git(args, opts \\ []) do
+    {out, 0} =
+      System.cmd("git", args,
+        stderr_to_stdout: true,
+        env: [
+          {"GIT_CONFIG_GLOBAL", "/dev/null"},
+          {"GIT_CONFIG_SYSTEM", "/dev/null"},
+          {"GIT_AUTHOR_NAME", "t"},
+          {"GIT_AUTHOR_EMAIL", "t@t"},
+          {"GIT_COMMITTER_NAME", "t"},
+          {"GIT_COMMITTER_EMAIL", "t@t"}
+        ],
+        cd: opts[:cd] || "."
+      )
+
+    String.trim(out)
+  end
+
+  @doc "A bare `srv/git/demo.git` with one commit on `develop`, pushed from `work`."
+  def seed_mirror(dir) do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    work = Path.join(dir, "work")
+    File.mkdir_p!(Path.dirname(mirror))
+    git(~w(init --bare --initial-branch=develop #{mirror}))
+    git(~w(init --initial-branch=develop #{work}))
+    File.write!(Path.join(work, "mix.lock"), "%{}\n")
+    git(~w(add mix.lock), cd: work)
+    git(~w(commit -m first), cd: work)
+    git(~w(push #{mirror} develop), cd: work)
+    mirror
+  end
+
+  @doc "Writes `bins` to `dir/bin`, executable, and the `homes` and `log` the stubs use."
+  def write_bins(dir, bins) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    for {name, body} <- bins do
+      File.write!(Path.join(bin, name), body)
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    File.mkdir_p!(Path.join(dir, "homes"))
+    File.touch!(Path.join(dir, "log"))
+    bin
+  end
+
+  @doc """
+  Runs the loop_host task `files` on localhost from `dir` with `vars`.
+  `env` is added to the play's environment and `args` to `ansible-playbook`.
+  """
+  def play(dir, vars, files, env, args \\ []) do
+    include = fn file ->
+      %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
+    end
+
+    File.write!(
+      Path.join(dir, "play.yml"),
+      JSON.encode!([
+        %{hosts: "localhost", gather_facts: false, vars: vars, tasks: Enum.map(files, include)}
+      ])
+    )
+
+    [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+    LagrangeHost.LocalPlay.cmd(
+      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml) ++ args,
+      cd: dir,
+      stderr_to_stdout: true,
+      env:
+        [
+          {"ANSIBLE_NOCOLOR", "1"},
+          {"PYTHONDONTWRITEBYTECODE", "1"},
+          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
+          {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ] ++ env
+    )
+  end
+
+  @doc """
+  For `setup_all`: runs `build` once in a directory of `module`'s own and
+  keeps the result as the template `copy/1` restores.
+  """
+  def once(module, build) do
+    root = Path.expand(Path.join(["tmp", "loop_host_case", inspect(module)]))
+    work = Path.join(root, "work")
+    template = Path.join(root, "template")
+    File.rm_rf!(root)
+    File.mkdir_p!(work)
+    on_exit(fn -> File.rm_rf!(root) end)
+    built = build.(work)
+    File.rename!(work, template)
+    Map.merge(built, %{loop_template: template, loop_work: work})
+  end
+
+  @doc "For `setup`: a fresh copy of the module's template at the path it was built in, as `tmp_dir`."
+  def copy(%{loop_template: template, loop_work: work}) do
+    File.rm_rf!(work)
+    {_, 0} = System.cmd("cp", ["-Rp", template, work])
+    %{tmp_dir: work}
+  end
+end
+
+defmodule LagrangeHost.LoopHostCheckoutsCase do
+  @moduledoc """
+  The converge of the accounts, retire, mirrors and checkouts tasks that the
+  checkout, plugin and pool tests share, with its stub bins and readers.
+  """
+
+  import LagrangeHost.LoopHostCase
+
+  @bins %{
+    "getent" => ~S|#!/bin/sh
+case "$1" in
+  group) echo "$2:x:$(id -g):$STUB_MEMBERS" ;;
+  *) echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh" ;;
+esac
+|,
+    "lagrange-as" => ~S|#!/bin/sh
+export STUB_USER="$2"
+shift 2
+exec "$@"
+|,
+    "claude" => ~S|#!/bin/sh
+echo "claude $*" >> "$STUB_LOG"
+if [ -e "$STUB_CLAUDE_FAIL" ]; then echo "marketplace refused: offline" >&2; exit 1; fi
+d="${CLAUDE_CONFIG_DIR:-$PWD/.claude}/plugins"
+mkdir -p "$d"
+case "$2 $3" in
+  "marketplace add") printf '{"demo-market":{"source":{"source":"directory","path":"%s"}}}\n' "$4" > "$d/known_marketplaces.json" ;;
+esac
+case "$2" in
+  install) printf '{"version":2,"plugins":{"%s":[{"installPath":"/x"}]}}\n' "$3" > "$d/installed_plugins.json" ;;
+esac
+|,
+    "mix" => ~S|#!/bin/sh
+echo "mix $* in $(pwd)" >> "$STUB_LOG"
+if [ "$1 $2" = "lagrange.loop setup" ] && [ -e "$STUB_MIX_FAIL" ]; then echo "setup refused: boom" >&2; exit 1; fi
+live="$STUB_HOMES/live.$STUB_USER"
+if [ "$1 $2" = "lagrange.loop status" ]; then
+  if [ -s "$live" ] && [ "$(cat "$live")" -gt 0 ]; then
+    echo $(($(cat "$live") - 1)) > "$live"
+    echo '{"loops":[{"id":"l1","changes":["c"],"outcome":null}],"runs":[]}'
+  else
+    [ -e "$live" ] && { rm -f "$live"; echo "ended: live loops" >> "$STUB_LOG"; }
+    echo '{"loops":[],"runs":[]}'
+  fi
+fi
+|,
+    "ps" => ~S|#!/bin/sh
+turn="$STUB_HOMES/turn.$STUB_USER"
+if [ ! -s "$turn" ]; then exit 0; fi
+n=$(head -n 1 "$turn")
+if [ "$n" -le 0 ]; then rm -f "$turn"; echo "ended: turn" >> "$STUB_LOG"; exit 0; fi
+{ echo $((n - 1)); tail -n +2 "$turn"; } > "$turn.next" && mv "$turn.next" "$turn"
+tail -n +2 "$turn"
+|,
+    "visudo" => ~S|#!/bin/sh
+echo "visudo $*" >> "$STUB_LOG"
+|,
+    "setfacl" => ~S'#!/bin/sh
+echo "setfacl $*" >> "$STUB_LOG"
+g=${2#g:}
+echo "${g%%:*}" > "$STUB_HOMES/acl$(printf %s "$3" | tr / _)"
+',
+    "getfacl" => ~S'#!/bin/sh
+f="$STUB_HOMES/acl$(printf %s "$2" | tr / _)"
+[ -e "$f" ] && echo "group:$(cat "$f"):--x"
+exit 0
+',
+    "systemctl" => ~S{#!/bin/sh
+echo "systemctl $*" >> "$STUB_LOG"
+if [ -e "$STUB_BUS_DOWN.$STUB_USER" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
+cmd=$2
+shift 2
+if [ "$cmd" = show ]; then
+  case "$2" in
+    WorkingDirectory) echo "$STUB_HOMES/$STUB_USER/loops/demo" ;;
+    Environment) echo "MIX_ENV=dev" ;;
+  esac
+  exit 0
+fi
+for unit; do
+  case "$unit" in -*) continue ;; esac
+  state="$STUB_HOMES/on.$STUB_USER.$unit"
+  run="$STUB_HOMES/run.$STUB_USER.$unit"
+  case "$cmd" in
+    is-enabled) [ -e "$state" ] || exit 1 ;;
+    is-active)
+      if [ -s "$run" ]; then
+        n=$(cat "$run")
+        if [ "$n" -le 0 ]; then rm -f "$run"; echo "ended: $unit" >> "$STUB_LOG"; exit 1; fi
+        echo $((n - 1)) > "$run"
+        exit 0
+      fi
+      [ -e "$state" ] || [ -e "$run" ] || exit 1 ;;
+    enable) if [ -e "$STUB_UNIT_FAIL" ]; then echo "Failed to connect to bus" >&2; exit 1; fi; touch "$state" ;;
+    disable) rm -f "$state" ;;
+    stop) rm -f "$run" ;;
+  esac
+done
+}
+  }
+
+  @doc "Runs `opts[:tasks]`, else accounts_exist, retire, mirrors and checkouts, for `owner` from `dir`."
+  def converge(dir, owner, opts \\ []) do
+    bin = write_bins(dir, @bins)
+    File.mkdir_p!(Path.join(dir, "sudoers.d"))
+    unit_fail = Path.join(dir, "unit_fails")
+    if opts[:unit_fails], do: File.touch!(unit_fail), else: File.rm(unit_fail)
+    claude_fail = Path.join(dir, "claude_fails")
+    if opts[:claude_fails], do: File.touch!(claude_fail), else: File.rm(claude_fail)
+    fail = Path.join(dir, "mix_fails")
+    if opts[:mix_fails], do: File.touch!(fail), else: File.rm(fail)
+
+    play(
+      dir,
+      %{
+        "lagrange_loop_group" => group(),
+        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+        "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_mirror_root_group" => group(),
+        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],
+        "lagrange_loop_owner" => owner,
+        "lagrange_loop_claude_accounts" => opts[:claude] || [],
+        "lagrange_loop_retired" => opts[:retired] || [],
+        "lagrange_loop_retire_wait" => opts[:wait] || 30
+      },
+      opts[:tasks] || ~w(accounts_exist.yml retire.yml mirrors.yml checkouts.yml),
+      [
+        {"STUB_HOMES", Path.join(dir, "homes")},
+        {"STUB_LOG", Path.join(dir, "log")},
+        {"STUB_MIX_FAIL", fail},
+        {"STUB_CLAUDE_FAIL", claude_fail},
+        {"STUB_UNIT_FAIL", unit_fail},
+        {"STUB_MEMBERS", Enum.join(opts[:members] || [], ",")},
+        {"STUB_BUS_DOWN", Path.join(dir, "bus_down")}
+      ],
+      if(opts[:check], do: ["--check"], else: [])
+    )
+  end
+
+  def advance_mirror(dir, mirror, name) do
+    work = Path.join(dir, "work")
+    File.write!(Path.join(work, name), "new\n")
+    git(~w(add #{name}), cd: work)
+    git(~w(commit -m #{name}), cd: work)
+    git(~w(push #{mirror} develop), cd: work)
+  end
+
+  def seed_clone(dir, mirror) do
+    File.mkdir_p!(Path.dirname(clone(dir, "dev1")))
+    git(~w(clone --branch develop #{mirror} #{clone(dir, "dev1")}))
+  end
+
+  def setups(dir) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.count(&(&1 =~ "lagrange.loop setup"))
+  end
+
+  def home(dir, name), do: Path.join([dir, "homes", name])
+  def clone(dir, name), do: Path.join([home(dir, name), "loops", "demo"])
+  def profile(dir, name), do: Path.join([home(dir, name), ".config/lagrange/loop_host.exs"])
+
+  def publish_marketplace(dir, mirror) do
+    work = Path.join(dir, "work")
+    File.mkdir_p!(Path.join(work, ".claude-plugin"))
+    File.mkdir_p!(Path.join(work, ".claude"))
+
+    File.write!(
+      Path.join(work, ".claude-plugin/marketplace.json"),
+      ~s({"name": "demo-market", "plugins": [{"name": "demo-plugin", "source": "./p"}]})
+    )
+
+    File.write!(
+      Path.join(work, ".claude/settings.json"),
+      ~s({"enabledPlugins": {"demo-plugin@demo-market": true, "other@elsewhere": true}})
+    )
+
+    git(~w(add .), cd: work)
+    git(~w(commit -m market), cd: work)
+    git(~w(push #{mirror} develop), cd: work)
+  end
+
+  def claude_calls(dir) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(&1 =~ ~r/^claude /))
+  end
+
+  def mirror_copy(dir, name) do
+    mirror = Path.join(dir, "srv/git/#{name}.git")
+    git(~w(init --bare --initial-branch=develop #{mirror}))
+    git(~w(push #{mirror} develop), cd: Path.join(dir, "work"))
+    mirror
+  end
+
+  def unit_on?(dir, user, unit),
+    do: File.exists?(Path.join([dir, "homes", "on.#{user}.#{unit}"]))
+
+  def log_index(dir, pattern) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.find_index(&(&1 =~ pattern))
+  end
+end

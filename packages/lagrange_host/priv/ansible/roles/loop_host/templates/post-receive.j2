@@ -1,0 +1,23 @@
+#!/bin/sh
+# Forwards every head and tag to the row's forward URL in the background with the row's key alone, deletions of this push included (`deployment/FR-303`).
+umask 002
+url={{ item.forward | quote }}
+key={{ item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward') | quote }}
+dels=""
+while read -r _old new ref; do
+  case "$ref" in
+    refs/heads/* | refs/tags/*) case "$new" in *[!0]*) ;; *) dels="$dels :$ref" ;; esac ;;
+  esac
+done
+if [ ! -f "$key" ]; then
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url skipped: no key at $key" >>forward.log
+  exit 0
+fi
+# shellcheck disable=SC2086 # one word per deleted ref
+(
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url"
+  GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
+    git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' $dels
+  echo "exit $?"
+) </dev/null >>forward.log 2>&1 &
+exit 0

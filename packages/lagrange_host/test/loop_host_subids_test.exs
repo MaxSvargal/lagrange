@@ -1,6 +1,8 @@
 # protects: the loop owner gets a subordinate id range of at least 65536 that overlaps no other, an existing range is kept, and a range too small to use is refused instead of widened (deployment/FR-252/S1)
 defmodule LagrangeHost.LoopHostSubidsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
 
   @moduletag :local_play
 

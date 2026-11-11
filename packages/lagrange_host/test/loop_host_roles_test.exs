@@ -1,6 +1,8 @@
 # protects: each loop account gets a login role that can create databases and holds no password, superuser or role creation, and owns a database named for the account, on the loop cluster's socket and port (deployment/FR-249/S2, S3, task 3.4)
 defmodule LagrangeHost.LoopHostRolesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
 
   @moduletag :local_play
 

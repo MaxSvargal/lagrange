@@ -7,12 +7,14 @@ defmodule Ops.Land do
   `green` was the merged `main`), then `origin/main` fetched again: when it
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
-  lock's directory before the prepush (`coding-loop/FR-255`). It returns
+  lock's directory before the prepush (`coding-loop/FR-255`). Before it, `mix lagrange.loop rehearse` runs for each open change whose
+  `rehearsal.txt` is stale and the file is committed (`coding-loop/FR-246`). It returns
   the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
 
   alias Gatehouse.OpenSpec.LaneNew
+  alias Ops.LoopRehearsal
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @rounds 2
@@ -79,6 +81,7 @@ defmodule Ops.Land do
          since = since(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
+         :ok <- rehearse(mix, dir, env),
          :ok <- gate(mix, dir, ["prepush" | since], env),
          :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
@@ -87,6 +90,30 @@ defmodule Ops.Land do
         other -> other
       end
     end
+  end
+
+  defp rehearse(mix, dir, env) do
+    Enum.reduce_while(LoopRehearsal.stale(dir), :ok, fn name, :ok ->
+      with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse", name], env),
+           :ok <- git(dir, ["add", "openspec/changes/#{name}/rehearsal.txt"], env, "git add"),
+           :ok <-
+             git(
+               dir,
+               ["commit", "-q", "-m", "Rehearse #{name}", "-m", "On the landed tree."],
+               env,
+               "commit rehearsal"
+             ) do
+        {:cont, :ok}
+      else
+        status when is_integer(status) ->
+          {:halt,
+           {:error,
+            "`mix lagrange.loop rehearse #{name}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}}
+
+        error ->
+          {:halt, error}
+      end
+    end)
   end
 
   defp since(dir, env) do

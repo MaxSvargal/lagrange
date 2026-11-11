@@ -44,10 +44,9 @@ lives and one retry path.
 This change does not rewrite the operator page
 (`packages/lagrange_admin_kit/lib/lagrange_admin_web/live/effect_run_live.ex`).
 It is a `LagrangeAdminWeb.LiveResource` record page, which
-`draw-every-record-page-as-a-screen` turns into a screen; that change
-lands after this one and owns the page. Since the action names and the
-field names the page reads stay, the page keeps working unchanged
-between the two changes. Alternative: Oban Web, open source since 2.11
+`move-the-pages-out-of-the-platform` proposes to move into the product
+that owns the admin. Since the action names and the field names the
+page reads stay, the page keeps working unchanged. Alternative: Oban Web, open source since 2.11
 (rejected for now: it would be a second admin with its own auth beside
 the admin kit's operator access; a later change can mount it if
 operators want its other views).

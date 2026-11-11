@@ -93,3 +93,6 @@ ops/host.exs
 ops/ported_references.exs
 packages/ledger/lib/ledger/entry.ex
 lib/stock/lot.ex
+
+# Removed by remove-the-record-screen; the requirement leaves the spec at its archive.
+LagrangeWeb.Screen

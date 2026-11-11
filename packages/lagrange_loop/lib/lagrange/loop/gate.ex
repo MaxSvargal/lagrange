@@ -7,6 +7,9 @@ defmodule Lagrange.Loop.Gate do
   gaming. A run that ended `environment` (the machine: a full disk, a read-only
   file system, Docker down; exit 75, `testing/FR-1059`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder.
+  The run waits at most 60 minutes for a heavy-run seat
+  (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
+  the wait runs out.
   """
   @moduledoc tier: :internal
 
@@ -14,6 +17,8 @@ defmodule Lagrange.Loop.Gate do
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
+  @tail 20
+  @heavy_wait :timer.minutes(60)
 
   @type finding :: %{
           step: String.t(),
@@ -24,13 +29,18 @@ defmodule Lagrange.Loop.Gate do
         }
   @type check :: %{
           optional(:fix) => String.t(),
+          log: Path.t() | nil,
+          exit: non_neg_integer(),
+          duration_ms: non_neg_integer(),
           passed: boolean(),
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
-          environment: :disk | :read_only | :docker | :unreachable | :unknown | nil,
+          environment: :disk | :read_only | :docker | :heavy_run | :unreachable | :unknown | nil,
           tree: String.t()
         }
+
+  @ssh_failed 255
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -39,27 +49,43 @@ defmodule Lagrange.Loop.Gate do
   `dir` on that ssh destination (`:ssh` replaces the `ssh` executable), its
   output and exit status read as a local run's; a host ssh cannot reach
   ends the check `environment: :unreachable` with the command to fix it,
-  and nothing runs here instead.
+  and nothing runs here instead. `:log_dir` and `:run` place the output
+  file (`coding-loop/FR-263`), local or remote.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
     [exe | head] = Keyword.get(opts, :command, ["mix", "gatehouse.run"])
     tree = Worktree.snapshot_tree(dir)
 
+    started = System.monotonic_time(:millisecond)
+
     env = [
       {"GATEHOUSE_ACTOR", "agent"},
       {"GATEHOUSE_LOOP", "1"},
       {"MIX_ENV", "test"},
-      {"CLAUDECODE", nil}
+      {"CLAUDECODE", nil},
+      {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
       | Keyword.get(opts, :env, [])
     ]
 
     argv = [exe | head ++ [gate, "--base", base, "--json"]]
 
-    case run(argv, dir, env, opts[:host], opts) do
-      {:unreachable, out} -> unreachable(opts[:host], out) |> Map.put(:tree, tree)
-      {out, status} -> out |> parse(status) |> Map.put(:tree, tree)
-    end
+    {check, out, status} =
+      case run(argv, dir, env, opts[:host], opts) do
+        {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
+        {out, status} -> {parse(out, status), out, status}
+      end
+
+    log = write_log(out, gate, tree, opts)
+
+    check
+    |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
+    |> Map.merge(%{
+      tree: tree,
+      exit: status,
+      duration_ms: System.monotonic_time(:millisecond) - started,
+      log: log
+    })
   end
 
   @doc """
@@ -85,8 +111,6 @@ defmodule Lagrange.Loop.Gate do
     "cd #{word(dir)} && " <>
       Enum.map_join(["env" | List.flatten(unset)] ++ set ++ argv, " ", &word/1)
   end
-
-  @ssh_failed 255
 
   defp run([exe | args], dir, env, nil, _opts),
     do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
@@ -120,6 +144,27 @@ defmodule Lagrange.Loop.Gate do
     if Regex.match?(~r/\A[A-Za-z0-9_.\/@:=+,-]+\z/, word),
       do: word,
       else: "'" <> String.replace(word, "'", "'\\''") <> "'"
+  end
+
+  defp write_log(out, gate, tree, opts) do
+    dir = Keyword.get(opts, :log_dir) || Path.join(System.tmp_dir!(), "lagrange-gates")
+    run = opts |> Keyword.get(:run, "") |> to_string() |> String.slice(0, 8)
+    stem = Enum.join(Enum.reject([run, gate, String.slice(tree, 0, 7)], &(&1 == "")), "-")
+
+    with :ok <- File.mkdir_p(dir),
+         path = fresh(dir, stem),
+         :ok <- File.write(path, out) do
+      path
+    else
+      _ -> nil
+    end
+  end
+
+  defp fresh(dir, stem) do
+    Enum.find_value(0..9999, fn n ->
+      path = Path.join(dir, stem <> if(n == 0, do: "", else: "-#{n}") <> ".log")
+      if !File.exists?(path), do: path
+    end)
   end
 
   @doc "The check `--json` output and exit status describe."
@@ -157,7 +202,9 @@ defmodule Lagrange.Loop.Gate do
             step: "gate",
             file: nil,
             line: nil,
-            message: "the gate failed (exit #{status}) and named no finding",
+            message:
+              "the gate failed (exit #{status}) and named no finding; its last #{@tail} lines:\n" <>
+                tail(out),
             fix: nil
           }
         ],
@@ -172,7 +219,16 @@ defmodule Lagrange.Loop.Gate do
     }
   end
 
-  @kinds %{"disk" => :disk, "read-only" => :read_only, "docker" => :docker}
+  defp tail(out),
+    do:
+      out |> String.trim_trailing() |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
+
+  @kinds %{
+    "disk" => :disk,
+    "read-only" => :read_only,
+    "docker" => :docker,
+    "heavy_run" => :heavy_run
+  }
   @tempfail 75
 
   defp environment(steps, status) do

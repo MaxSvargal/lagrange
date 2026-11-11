@@ -52,18 +52,23 @@ defmodule Lagrange.Loop.Finish do
   @doc """
   Archives `change` in `worktree` with `openspec archive` and rewrites the
   obligation lock when `openspec: [lock:]` is set, in one runner commit.
-  `{:ok, sha}` or `{:error, findings}`.
+  Each `lessons:` entry of its contract appends a `guarded` ledger row
+  (`verification/FR-1016`). `{:ok, sha}` or `{:error, findings}`.
   """
   @spec archive(Path.t(), String.t()) :: {:ok, String.t()} | {:error, [map()]}
   def archive(worktree, change) do
+    settings = Gatehouse.OpenSpec.settings(worktree)
+    dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
+    guarded = Gatehouse.OpenSpec.Lessons.entries(worktree, dir)
+
     case System.cmd("openspec", ["archive", change, "--yes"],
            cd: worktree,
            stderr_to_stdout: true,
            env: Git.runner_env()
          ) do
       {_, 0} ->
-        if Gatehouse.OpenSpec.settings(worktree)[:lock],
-          do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
+        if settings[:lock], do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
+        Gatehouse.Lessons.guard(worktree, guarded)
 
         Git.run!(worktree, ["add", "-A"])
         Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env())
@@ -122,7 +127,8 @@ defmodule Lagrange.Loop.Finish do
   def place(f) do
     at = Enum.join(Enum.reject([f[:file], f[:line]], &is_nil/1), ":")
     fix = if f[:fix], do: " (fix: #{f[:fix]})", else: ""
-    if at == "", do: f.message <> fix, else: "#{at} #{f.message}#{fix}"
+    log = if f[:log], do: " (log: #{f[:log]})", else: ""
+    if at == "", do: f.message <> fix <> log, else: "#{at} #{f.message}#{fix}#{log}"
   end
 
   defp finding(message),

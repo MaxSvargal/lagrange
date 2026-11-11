@@ -14,6 +14,9 @@ defmodule Mix.Tasks.Host.Deploy do
   At the end of that window it asks the serving release for the sandbox records failed by
   a host cause, those starting past the start's hold and the firing operator alerts
   (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy.
+  A deploy that fails, degrades or meets a health finding appends one `host` row to the
+  lessons journal when Gatehouse is loaded and the product commits `openspec/lessons.tsv`
+  (`verification/FR-1014`).
 
       mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
 
@@ -34,6 +37,7 @@ defmodule Mix.Tasks.Host.Deploy do
 
   alias LagrangeHost.Report
 
+  @lessons Gatehouse.Lessons
   @after_cutover "the cutover succeeded and a later check failed"
   @do_not_redeploy "do not run mix host.deploy again: a second deploy moves previous off the " <>
                      "release a rollback needs"
@@ -95,6 +99,8 @@ defmodule Mix.Tasks.Host.Deploy do
   end
 
   defp deploy(config, root, opts, deps, sha, {script, args, env}) do
+    lesson = lesson(root, deps, System.monotonic_time(:second))
+
     log =
       if deps[:state],
         do: LagrangeHost.Deploy.log_path(sha, DateTime.utc_now(), deps[:state]),
@@ -106,27 +112,32 @@ defmodule Mix.Tasks.Host.Deploy do
     case {LagrangeHost.Deploy.tee(script, args, log, cd: root, env: env, device: device),
           opts[:no_start]} do
       {0, true} ->
-        Report.finish(
-          "host.deploy",
-          digest(log) ++ Report.status(config, root, opts[:host], deps),
-          opts
-        )
+        items = digest(log) ++ Report.status(config, root, opts[:host], deps)
+        with %{} = item <- failing(items), do: lesson.("deploy: failed #{unit(item)}")
+        Report.finish("host.deploy", items, opts)
 
       {0, _} ->
         from = DateTime.utc_now()
         status = Report.status(config, root, opts[:host], deps)
         logs = settled(config, root, opts, deps, from)
+        health = health(config, root, opts, deps)
+        items = digest(log) ++ logs ++ health ++ status
 
-        after_cutover(
-          sha,
-          digest(log) ++ logs ++ health(config, root, opts, deps) ++ status,
-          opts
-        )
+        case {failing(health), failing(items)} do
+          {%{} = item, _} -> lesson.("deploy-health: #{item.item}")
+          {nil, %{} = item} -> lesson.("deploy: degraded #{unit(item)}")
+          {nil, nil} -> :ok
+        end
+
+        after_cutover(sha, items, opts)
 
       {status, true} ->
+        lesson.("deploy: failed deploy")
         failed(log, "deploy", "deploy.sh exited #{status}; output in #{log}", opts)
 
       {status, _} ->
+        lesson.("deploy: failed cutover")
+
         failed(
           log,
           "cutover",
@@ -231,4 +242,18 @@ defmodule Mix.Tasks.Host.Deploy do
 
   defp not_a_redeploy(%{next: "mix host.deploy"} = item), do: %{item | next: "mix host.status"}
   defp not_a_redeploy(item), do: item
+
+  defp failing(items), do: Enum.find(items, &(&1.status == "fail"))
+
+  defp unit(%{item: "log", detail: detail}), do: detail |> String.split(":", parts: 2) |> hd()
+  defp unit(%{item: item}), do: item
+
+  defp lesson(root, deps, started) do
+    fn signature ->
+      if Code.ensure_loaded?(@lessons) do
+        minutes = ceil((System.monotonic_time(:second) - started) / 60)
+        apply(@lessons, :note, [root, signature, "host", minutes, deps[:lessons] || []])
+      end
+    end
+  end
 end

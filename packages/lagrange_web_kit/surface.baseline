@@ -29,7 +29,6 @@ test-only LagrangeWeb.Shell.UI.IllustratedMessage.illustrated_message/1
 test-only LagrangeWeb.Shell.UI.InlineAlert.inline_alert/1
 test-only LagrangeWeb.Shell.UI.ProgressCircle.progress_circle/1
 test-only LagrangeWeb.Shell.UI.SegmentedControl.segmented_control/1
-test-only LagrangeWeb.Shell.UI.SideNav.screen_nav/1
 env lib/lagrange_web.ex 3
 env lib/lagrange_web/controllers/asset_controller.ex 1
 env lib/lagrange_web/gettext.ex 1

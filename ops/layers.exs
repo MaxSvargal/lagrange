@@ -27,6 +27,10 @@
       {[Gatehouse.HeavyRun],
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
          "in dev and test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/mix/tasks/host.deploy.ex" =>
+      {[Gatehouse.Lessons],
+       "a deploy's outcome reaches the lessons journal where Gatehouse is loaded; a product " <>
+         "has Gatehouse only in dev and test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_host/lib/mix/tasks/host.rehearse.ex" =>
       {[Gatehouse.HeavyRun],
        "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>

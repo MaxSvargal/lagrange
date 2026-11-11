@@ -33,6 +33,9 @@ defmodule Ops.LandTest do
     if [ "$1" = deps.get ] && [ -n "${STUB_FAIL_DEPS:-}" ] && grep -q githooks "#{dir}/mix.log"; then
       echo "deps.get is red"; exit 1
     fi
+    if [ "$1" = lagrange.loop ] && [ "$2" = rehearse ]; then
+      mkdir -p "openspec/changes/$3" && echo "tree: fresh" > "openspec/changes/$3/rehearsal.txt"
+    fi
     exit 0
     """)
 
@@ -268,6 +271,31 @@ defmodule Ops.LandTest do
     assert message =~ "`mix deps.get` failed in #{Path.join(Path.dirname(ctx.wt), "land-lock")}"
     assert message =~ "fix:"
     assert steps(ctx) == ["deps.get"]
+  end
+
+  @tag scenario: "coding-loop/FR-246/S7"
+  test "stale rehearsals are rehearsed as the orchestrator and committed before the gates", ctx do
+    git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])
+    put(ctx.main, "packages/lagrange_loop/lib/a.ex", "a")
+
+    for name <- ["x", "y"],
+        do: put(ctx.main, "openspec/changes/#{name}/rehearsal.txt", "tree: stale\n")
+
+    commit(ctx.main, "loop")
+    git(ctx.main, ["switch", "-q", "main"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/loop"])
+
+    wt = Path.join(Path.dirname(ctx.wt), "land-loop")
+    log = File.read!(ctx.log)
+    assert log =~ "land-loop orchestrator lagrange.loop rehearse x\n"
+    assert log =~ "land-loop orchestrator lagrange.loop rehearse y\n"
+    assert String.trim(git(wt, ["status", "--porcelain"])) == ""
+    subjects = git(wt, ["log", "-4", "--format=%s"])
+    assert subjects =~ "Rehearse x\n"
+    assert subjects =~ "Rehearse y\n"
+    assert File.read!(Path.join(wt, "openspec/changes/x/rehearsal.txt")) == "tree: fresh\n"
+    assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
   end
 
   defp steps(ctx) do

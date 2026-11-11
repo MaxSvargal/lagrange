@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
     authors = git!(root, ["log", "--reverse", "--format=%an %s", "main..#{branch}"])
-    assert String.split(authors, "\n") == ["Loop c 1.1: One", "Loop c 1.2: Two"]
+    assert String.split(authors, "\n") == ["Loop One", "Loop Two"]
   end
 
   @tag scenario: "coding-loop/FR-002/S4"

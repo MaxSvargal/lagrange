@@ -17,7 +17,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-echo "mix $* at $(git rev-parse HEAD 2>/dev/null)" >> "$STUB_LOG"
+echo "${LAGRANGE_TOPOLOGY_CONTAINER:+LAGRANGE_TOPOLOGY_CONTAINER=$LAGRANGE_TOPOLOGY_CONTAINER }mix $* at $(git rev-parse HEAD 2>/dev/null)" >> "$STUB_LOG"
 [ -s "$STUB_MIX_FAIL" ] && [ "$1" = "$(cat "$STUB_MIX_FAIL")" ] && { echo "** (Mix) $1 failed"; exit 1; }
 exit 0
 |,
@@ -351,8 +351,11 @@ exit 0
          %{tmp_dir: dir, mirror: mirror, first: tip} do
       assert {_, 0} = prove(dir, mirror)
 
-      assert ["mix deps.get" <> _, "mix prepush at " <> a, "mix test.tiers at " <> b] =
-               mix_lines(dir)
+      assert [
+               "mix deps.get" <> _,
+               "mix prepush at " <> a,
+               "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b
+             ] = mix_lines(dir)
 
       assert a == tip and b == tip
       assert File.read!(full(mirror)) == "#{tip}\tpassed\n"

@@ -21,8 +21,7 @@ same list-and-act page by hand for every entity.
   `/owner/<table>` in the owner area, linked from `/owner`: it lists
   every row of the entity, whoever wrote it, and offers each of the
   plan's update and delete operations on it, each acting on the server.
-  The page is a screen (`use LagrangeWeb.Screen`), as
-  `draw-every-record-page-as-a-screen` makes every record page.
+  The page is a generated LiveView, as a record page is.
 
 ## Non-Goals
 
@@ -72,7 +71,7 @@ None.
 - `packages/lagrange_gen/lib/lagrange_gen/plan.ex`: the `owner_page` key.
 - `packages/lagrange_gen/lib/lagrange_gen/resources.ex`: the owner-area
   bypass on marked entities.
-- A new `LagrangeGen.OwnerPages` writing one screen module per marked
+- A new `LagrangeGen.OwnerPages` writing one LiveView per marked
   entity, its route under the `:owner` pipeline and its link on
   `/owner`, applied by `gen.plan` and `gen.owner_area`.
 

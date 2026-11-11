@@ -10,7 +10,7 @@ defmodule LagrangeHost.Molecule do
   @user "lima"
   @heavy_run Gatehouse.HeavyRun
 
-  alias LagrangeHost.Molecule.{Image, Reach}
+  alias LagrangeHost.Molecule.{Engine, Image, Reach}
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
@@ -379,7 +379,7 @@ defmodule LagrangeHost.Molecule do
       {"ANSIBLE_SSH_ARGS", "-oControlMaster=auto -oControlPersist=30m -oControlPath=/tmp/lgm-%C"}
     ]
 
-    case runner.("uvx", args, cd: project, env: env, stderr_to_stdout: true) do
+    case runner.("uvx", args, cd: project, env: Engine.env(runner, env), stderr_to_stdout: true) do
       {_, 0} -> :ok
       {out, _} -> {:error, "molecule test -s #{name}", out}
     end

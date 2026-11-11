@@ -19,6 +19,7 @@ defmodule Lagrange.Loop.Accounts do
   require Logger
 
   @poll 250
+  @slot_wait :timer.minutes(60)
   @pick_takeover 10
   @unset ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]
 
@@ -69,7 +70,10 @@ defmodule Lagrange.Loop.Accounts do
   account, `{:none_signed_in, names, text}` when no account it may use is
   signed in, and `{:fault, text}`),
   `:machine` (`{dir, lanes}` for the machine slot, or `nil`) and
-  `:waiting`, called once when a turn waits for a slot.
+  `:waiting`, called once when a turn waits for a slot. A slot wait ends
+  after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
+  :turn_slot, ms}` and the process exits 75 (`coding-loop/FR-012`).
+  `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
@@ -83,7 +87,11 @@ defmodule Lagrange.Loop.Accounts do
   defp attempt(request, run, opts, refused \\ []) do
     candidates = candidates(opts[:pool], request.resume)
 
-    case take(candidates, opts, false, false) do
+    case take(candidates, opts, false, nil) do
+      {:ran_out, ms} ->
+        opts[:notify].({:ran_out, :turn_slot, ms})
+        exit({:shutdown, 75})
+
       :signed_out ->
         signed_out(candidates, opts)
 
@@ -151,21 +159,27 @@ defmodule Lagrange.Loop.Accounts do
   defp login(%{dir: nil}), do: "claude /login"
   defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
 
-  defp take(candidates, opts, held?, waited?) do
+  defp take(candidates, opts, held?, since) do
     holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
 
     case for({a, nil} <- holds, do: a) do
       [] ->
         if Enum.all?(candidates, &(&1.slots && LimitHold.signed_out?(&1.dir))),
           do: :signed_out,
-          else: wait(candidates, holds, opts, held?, waited?)
+          else: wait(candidates, holds, opts, held?, since)
 
       free ->
         case slots(free, opts[:machine]) do
           nil ->
-            unless waited?, do: opts[:waiting].()
-            Process.sleep(@poll)
-            take(candidates, opts, held?, true)
+            since = since || waiting(opts)
+            waited = now(opts) - since
+
+            if waited >= Keyword.get(opts, :slot_wait, @slot_wait) do
+              {:ran_out, waited}
+            else
+              Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
+              take(candidates, opts, held?, since)
+            end
 
           taken ->
             taken
@@ -173,11 +187,18 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp wait(candidates, holds, opts, held?, waited?) do
+  defp waiting(opts) do
+    opts[:waiting].()
+    now(opts)
+  end
+
+  defp now(opts), do: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end).()
+
+  defp wait(candidates, holds, opts, held?, since) do
     at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
     unless held?, do: opts[:notify].({:waiting, at})
     Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
-    take(candidates, opts, true, waited?)
+    take(candidates, opts, true, since)
   end
 
   defp slots(free, machine) do

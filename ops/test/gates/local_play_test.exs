@@ -55,7 +55,7 @@ defmodule Ops.LocalPlayGateTest do
   defp allowed, do: []
 
   @host "packages/lagrange_host"
-  @play ~r/LocalPlay\.cmd\(/
+  @play ~r/LocalPlay\.(cmd|run)\(/
 
   defp untagged(files) do
     for {path, text} <- files,

@@ -36,7 +36,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   overrides); `--once` reads it once and runs what it starts to the end.
   `run` takes `--base REF`, `--from LOOP` (continue on that loop's
   branches), `--model NAME` (a model the settings name) and `--agent-cli
-  PATH` (the agent CLI, default `claude`). It exits 0 converged, 10
+  PATH` (the agent CLI, default `claude`); `--loop LOOP` runs the loop the
+  watch started, as its unit does. It exits 0 converged, 10
   waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
   fault, and 1 when it refuses to start.
 
@@ -62,6 +63,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     force: :boolean,
     base: :string,
     from: :string,
+    loop: :string,
     model: :string,
     agent_cli: :string,
     dry_run: :boolean,
@@ -92,7 +94,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
         setup(profile)
 
       ["run" | [_ | _] = changes] ->
-        if opts[:dry_run], do: dry_run(changes, opts), else: loop(changes, opts, profile)
+        cond do
+          opts[:dry_run] -> dry_run(changes, opts)
+          opts[:loop] -> started(opts, profile)
+          true -> loop(changes, opts, profile)
+        end
 
       ["status"] ->
         with_repo(fn -> status(profile, opts) end)
@@ -224,11 +230,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
     else
       interval = opts[:interval] || Lagrange.Loop.Config.load(root)[:interval]
 
-      Stream.repeatedly(fn ->
-        Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
-        Process.sleep(interval * 1000)
-      end)
-      |> Stream.run()
+      Watch.Stop.on_sigterm(self())
+      watch_ticks(root, tick_opts, interval * 1000)
+    end
+  end
+
+  defp watch_ticks(root, tick_opts, wait) do
+    Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
+
+    receive do
+      :stop -> Mix.shell().info("stopped; the running loops go on in their units")
+    after
+      wait -> watch_ticks(root, tick_opts, wait)
     end
   end
 
@@ -442,26 +455,45 @@ defmodule Mix.Tasks.Lagrange.Loop do
     with_repo(fn ->
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
-      case Runner.run(
-             File.cwd!(),
-             changes,
-             Keyword.take(opts, [:base, :from, :model]) ++
-               [agent_opts: agent_opts, profile: profile, progress: &say/1]
-           ) do
-        {:refused, reasons} ->
-          Mix.raise("the loop refused to start:\n" <> Enum.map_join(reasons, "\n", &"- #{&1}"))
-
-        {:ok, outcome, loop} ->
-          Mix.shell().info(
-            "loop #{loop.id}: #{outcome}; see mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
-          )
-
-          if outcome == :failed, do: log(String.slice(loop.id, 0, 8))
-          code = Runner.exit_code(outcome)
-          if code != 0, do: exit({:shutdown, code})
-      end
+      File.cwd!()
+      |> Runner.run(
+        changes,
+        Keyword.take(opts, [:base, :from, :model]) ++
+          [agent_opts: agent_opts, profile: profile, progress: &say/1]
+      )
+      |> report()
     end)
   end
+
+  defp started(opts, profile) do
+    with_repo(fn ->
+      System.put_env("GATEHOUSE_ACTOR", "runner")
+      agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+
+      File.cwd!()
+      |> Watch.run_started(
+        opts[:loop],
+        Keyword.take(opts, [:base, :model]) ++
+          [agent_opts: agent_opts, profile: profile, progress: &say/1]
+      )
+      |> report()
+    end)
+  end
+
+  defp report({:refused, reasons}),
+    do: Mix.raise("the loop refused to start:\n" <> Enum.map_join(reasons, "\n", &"- #{&1}"))
+
+  defp report({:ok, outcome, loop}) do
+    Mix.shell().info(
+      "loop #{loop.id}: #{outcome}; see mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
+    )
+
+    if outcome == :failed, do: log(String.slice(loop.id, 0, 8))
+    code = Runner.exit_code(outcome)
+    if code != 0, do: exit({:shutdown, code})
+  end
+
+  defp report(_crashed), do: exit({:shutdown, 1})
 
   defp say(line), do: Mix.shell().info(line)
 

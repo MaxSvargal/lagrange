@@ -92,6 +92,6 @@ defmodule Lagrange.Loop.ProgressTest do
     {{:ok, :converged, loop}, _} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
 
     assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") ==
-             ["c 1.1: Prove the kit under rootless, after 3.5"]
+             ["Prove the kit under rootless, after 3.5"]
   end
 end

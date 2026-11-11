@@ -161,3 +161,12 @@
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's
   seed and test. `Gatehouse.Tests.Load.run/2` is its library form.
+- Commit an empty `openspec/lessons.tsv` with `openspec/lessons.tsv
+  merge=union` in `.gitattributes` to keep lessons (`verification/FR-1013`):
+  each failed gate step then appends, through `Gatehouse.Lessons.record/3`,
+  a scrubbed row to the checkout's journal, `Gatehouse.Lessons.journal/2`.
+  Another recorder appends a row with `Gatehouse.Lessons.note/5`; `Gatehouse.Lessons.read/1`,
+  `Gatehouse.Lessons.ledger/1`, `Gatehouse.Lessons.enabled?/1`,
+  `Gatehouse.Lessons.scrub/2`, `Gatehouse.Lessons.line/6`,
+  `Gatehouse.Lessons.write/2` and `Gatehouse.Lessons.guard/2` read and
+  append the rows of either file.

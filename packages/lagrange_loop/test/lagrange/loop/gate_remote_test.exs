@@ -74,6 +74,25 @@ defmodule Lagrange.Loop.GateRemoteTest do
     refute File.exists?(Path.join(dir, "gate.log"))
   end
 
+  test "a remote run and an unreachable host each keep the output in a log with exit and duration",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    gate = script!(dir, "gate.sh", @gate)
+    logs = Path.join(dir, "gates")
+    opts = [command: [gate], host: "verify.example", log_dir: logs, run: "abcdef0123"]
+
+    ran = Gate.check(root, "precommit", "main", [ssh: ssh!(dir)] ++ opts)
+    assert %{passed: true, exit: 0, duration_ms: ms, log: log} = ran
+    assert is_integer(ms)
+    assert Path.dirname(log) == logs
+    assert File.read!(log) =~ ~s("name":"format")
+
+    down = Gate.check(root, "precommit", "main", [ssh: down!(dir)] ++ opts)
+    assert %{environment: :unreachable, exit: 255, log: down_log} = down
+    refute down_log == log
+    assert File.read!(down_log) =~ "Connection refused"
+  end
+
   test "the remote line quotes each word and the last value of a variable wins" do
     line =
       Gate.remote("/w t", [{"A", "1"}, {"CLAUDECODE", nil}, {"A", "x y"}], ["mix", "it's"])

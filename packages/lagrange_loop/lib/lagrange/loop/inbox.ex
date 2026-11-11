@@ -210,8 +210,9 @@ defmodule Lagrange.Loop.Inbox do
   defp string_keys(map), do: Map.new(map, fn {k, v} -> {to_string(k), v} end)
 
   @doc """
-  Runs `on_wait` with `input` as JSON on its standard input. A missing or
-  failing command is a run event and never raises.
+  Runs `on_wait` with `input` as JSON on its standard input. A failing
+  command is a run event; with none configured it records nothing
+  (`coding-loop/FR-010`). It never raises.
   """
   @spec notify(Path.t(), keyword() | nil, map()) :: :ok | {:error, term()}
   def notify(root, config, input) do
@@ -219,7 +220,6 @@ defmodule Lagrange.Loop.Inbox do
 
     case config[:on_wait] do
       nil ->
-        event(root, "on_wait_missing", %{"input" => input})
         {:error, :missing}
 
       cmd ->

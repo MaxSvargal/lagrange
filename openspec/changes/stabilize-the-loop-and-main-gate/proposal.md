@@ -14,7 +14,7 @@ starts in between proves the red base again and refuses.
 | No base proof on a loop's start | 3.1 | 25 of 27 refusals ("base is red") and the per-start proofs |
 | No proof after a push; one whole proof each night | 4.1 | the post-push proof queue (FR-262 retries, coalescing, the `proving` file) |
 | `loop_host` tests converge once per module | 5.1 | the `loop_host_prepush_test` load flake |
-| `test_integrity` keeps `weakened`, drops `rewritten` | 6.1 | agent test commits that needed a person's commit (standing permission 8) |
+| `test_integrity` stops counting assertions moved unchanged between test files | 6.1 | agent test splits that needed a person's commit (standing permission 8) |
 | Each loop in its own unit; bounded waits exit 75 | 7.1, 7.2 | 8 loops orphaned by a watch restart; loops waiting forever on a slot or a gate |
 | Loop clone fetches and detaches at `green` | 8.1 | the diverged clone that ran 56-commit-old code; the reconcile states of FR-253 |
 | The mirror is the only remote of record and forwards to GitHub | 8.2 | `main` diverging between the mirror and GitHub through the dual `pushurl` |
@@ -61,7 +61,9 @@ starts in between proves the red base again and refuses.
   `main` reads the landing's recorded prepush pass.
 - **Role tests never converge the host they run on**
   (`deployment/FR-304` new).
-- **`test_integrity` drops `rewritten/2`** (`verification/FR-1002`).
+- **`test_integrity` stops counting moves** (`verification/FR-1002`): an
+  assertion line moved unchanged to another test file of the diff is
+  neither a weakening nor a rewrite; a changed assertion still is.
 - **A fault-injection topology suite** (`testing/FR-1189` new), with a
   container variant in the nightly run.
 

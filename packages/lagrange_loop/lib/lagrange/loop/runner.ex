@@ -18,7 +18,9 @@ defmodule Lagrange.Loop.Runner do
   `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
-  checkout, `coding-loop/FR-140`).
+  checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`). A `:loop` whose worktree exists
+  continues in it, as its unit's start again does (`coding-loop/FR-262`).
   """
   @moduledoc tier: :internal
 
@@ -176,21 +178,30 @@ defmodule Lagrange.Loop.Runner do
         )
 
     run = String.slice(loop.id, 0, 8)
-
-    worktree =
-      Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
-
-    from = from(root, opts[:from], changes)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
     [first | rest] = changes
 
-    :ok =
-      Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-        prepare: Keyword.get(opts, :prepare, true)
-      )
+    {loop, worktree} =
+      if loop.worktree && File.dir?(loop.worktree) do
+        {loop, loop.worktree}
+      else
+        worktree =
+          Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
 
-    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at])))
-    loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
+        from = from(root, opts[:from], changes)
+
+        :ok =
+          Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+            prepare: Keyword.get(opts, :prepare, true)
+          )
+
+        Enum.each(
+          rest,
+          &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+        )
+
+        {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+      end
 
     depends =
       Map.new(changes, fn c ->
@@ -212,6 +223,7 @@ defmodule Lagrange.Loop.Runner do
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
+      waits: Keyword.get(opts, :waits, []),
       depends: depends,
       held: MapSet.new(),
       change: first,
@@ -474,7 +486,10 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp graded(st, wt, change, rehearse? \\ true) do
-    check = st.check.(wt, st.config[:finish_gate], st.base, env: env(st, change, nil))
+    gate = st.config[:finish_gate]
+    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil))
+    trace(st, change, nil, gate, check)
+    check = ran_out(check, st, change, gate)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
 
     cond do
@@ -775,9 +790,19 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp run_check(st, task) do
-    check = st.check.(st.worktree, st.config[:gate], st.base, env: env(st, task.change, task.id))
+    gate = st.config[:gate]
+    check = st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+    trace(st, task.change, task.id, gate, check)
+    check = ran_out(check, st, task.change, gate)
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
   end
+
+  defp ran_out(%{environment: :heavy_run}, st, change, gate) do
+    record(st, nil, change, "wait_ran_out", %{"on" => "heavy_run", "gate" => to_string(gate)})
+    exit({:shutdown, 75})
+  end
+
+  defp ran_out(check, _st, _change, _gate), do: check
 
   defp coder_entry(st, change) do
     role = if Map.get(st, :mode) == :plan, do: :planner, else: :coder
@@ -998,20 +1023,27 @@ defmodule Lagrange.Loop.Runner do
 
     lanes = st.config[:lanes]
 
-    Accounts.turn(request, &st.agent.turn(&1, st.agent_opts),
-      pool: Accounts.pool(st.profile),
-      machine: {HostProfile.turns_dir(st.profile), lanes},
-      waiting: fn ->
-        source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
-        record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
-      end,
-      limit_wait: st.config[:limit_wait],
-      notify: limit_notify(st, st.change)
+    Accounts.turn(
+      request,
+      &st.agent.turn(&1, st.agent_opts),
+      [
+        pool: Accounts.pool(st.profile),
+        machine: {HostProfile.turns_dir(st.profile), lanes},
+        waiting: fn ->
+          source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
+          record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
+        end,
+        limit_wait: st.config[:limit_wait],
+        notify: limit_notify(st, st.change)
+      ] ++ st.waits
     )
   end
 
   defp limit_notify(st, change) do
     fn
+      {:ran_out, :turn_slot, ms} ->
+        record(st, nil, change, "wait_ran_out", %{"on" => "turn_slot", "waited_ms" => ms})
+
       {:waiting, at} ->
         record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
 
@@ -1194,10 +1226,15 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       not moved? ->
-        stall(st, run, task, "the turn moved no line")
+        stall(st, run, task, "the turn moved no line" <> cited(check))
 
       thrice ->
-        stall(st, run, task, "one finding failed three times: #{inspect(elem(thrice, 0))}")
+        stall(
+          st,
+          run,
+          task,
+          "one finding failed three times: #{inspect(elem(thrice, 0))}" <> cited(check)
+        )
 
       a.repairs < st.config[:repairs] ->
         repair(st, run, task, a, turn, findings)
@@ -1206,9 +1243,17 @@ defmodule Lagrange.Loop.Runner do
         restart(st, run, task, a, findings, check)
 
       true ->
-        park(st, run, task, "the check failed after #{a.repairs} repairs and the restart", %{})
+        park(
+          st,
+          run,
+          task,
+          "the check failed after #{a.repairs} repairs and the restart" <> cited(check),
+          %{}
+        )
     end
   end
+
+  defp cited(check), do: if(check[:log], do: " (log: #{check.log})", else: "")
 
   defp repair(st, run, task, a, turn, findings) do
     record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
@@ -1646,9 +1691,27 @@ defmodule Lagrange.Loop.Runner do
   defp figures("loop_ended", d),
     do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
 
+  @doc "Records `check` of `gate` for `change` and `task` as one `gate_run` event (`coding-loop/FR-265`)."
+  def trace(st, change, task, gate, check) do
+    record(st, nil, change, "gate_run", %{
+      "task" => task,
+      "gate" => gate,
+      "exit" => Map.get(check, :exit, if(check.passed, do: 0, else: 1)),
+      "duration_ms" => Map.get(check, :duration_ms),
+      "log" => Map.get(check, :log)
+    })
+  end
+
   # The `GATEHOUSE_*` context of a gate run or event for `change` and
   # `task`: the lane is the change's branch, model and effort the
   # session's unless given.
+  defp gate_opts(st, change, task),
+    do: [
+      env: env(st, change, task),
+      run: st.loop.id,
+      log_dir: HostProfile.gates_dir(st.profile)
+    ]
+
   defp env(st, change, task, model \\ nil, effort \\ nil) do
     entry = (Map.get(st, :session) || %{})[:model] || []
 
@@ -1707,6 +1770,7 @@ defmodule Lagrange.Loop.Runner do
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},
+        waits: Keyword.get(opts, :waits, []),
         change: run.change,
         radius: %{run.change => radius},
         session: %{

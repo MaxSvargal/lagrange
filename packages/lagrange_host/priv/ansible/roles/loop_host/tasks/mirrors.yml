@@ -84,3 +84,49 @@
   loop_control:
     label: "{{ item.item.name }}"
   when: item.stdout | default('') | length == 0
+
+
+# A row with `forward:` gets a hook that forwards each push to it, and the forward's credential is a person's step (design D6).
+- name: The mirror owner's home, where a forward key lives by default
+  ansible.builtin.stat:
+    path: "~{{ lagrange_loop_mirror_owner }}"
+  register: lagrange_mirror_owner_home
+  when: lagrange_loop_repos | selectattr('forward', 'defined') | list | length > 0
+
+- name: Each forward row's key, as a person installed it
+  ansible.builtin.stat:
+    path: "{{ item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward') }}"
+  register: lagrange_forward_keys
+  loop: "{{ lagrange_loop_repos | selectattr('forward', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: An installed forward key is the mirror owner's, readable by the loop group, its content untouched
+  ansible.builtin.file:
+    path: "{{ item.stat.path }}"
+    state: file
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0640"
+  loop: "{{ lagrange_forward_keys.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: A row with forward gets the post-receive hook that forwards each push, any other none
+  ansible.builtin.template:
+    src: post-receive.j2
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0775"
+  loop: "{{ lagrange_loop_repos | selectattr('forward', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: A row without forward has no post-receive hook
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
+    state: absent
+  loop: "{{ lagrange_loop_repos | rejectattr('forward', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
