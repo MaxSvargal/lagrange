@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-1003/S8
+  - id: verification/FR-1003/S9
     test: test/gatehouse/base_branch_commit_test.exs
     app: gatehouse
-  - id: verification/FR-1003/S9
+  - id: verification/FR-1003/S10
     test: test/gatehouse/base_branch_commit_test.exs
     app: gatehouse
   - id: verification/FR-1186/S1

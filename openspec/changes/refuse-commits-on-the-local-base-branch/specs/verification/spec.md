@@ -14,7 +14,7 @@ read these values from here.
 
 The base ref this step and `verification/FR-1002` and `FR-1004` compare
 against SHALL be `mix gatehouse.run --base REF` when given, else the
-`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`), the diff SHALL start from the nearer of where HEAD left the ref and where HEAD left the upstream, the one that descends from the other, so commits on either that HEAD already holds are not the work's, whether the local ref is behind its upstream or diverged from it. During a merge, HEAD SHALL count `MERGE_HEAD` as its parent, so the merged base's commits are not the work's before the merge commit either. When the current branch is the base branch,
+`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`), the diff SHALL start from the nearer of where HEAD left the ref and where HEAD left the upstream, the one that descends from the other, so commits on either that HEAD already holds are not the work's, whether the local ref is behind its upstream or diverged from it. When HEAD holds both and neither descends from the other, the diff SHALL start from a merge of the two, so the commits of both are not the work's; a merge that conflicts SHALL leave the diff starting where HEAD left the ref. During a merge, HEAD SHALL count `MERGE_HEAD` as its parent, so the merged base's commits are not the work's before the merge commit either. When the current branch is the base branch,
 or HEAD is detached at the base commit, the read-only, task-ledger and
 test-integrity steps SHALL end `skipped` and say why. A named branch at
 the base commit SHALL be checked. The pre-commit hook SHALL refuse a commit whose current branch is the base branch, except a merge commit made by `mix lagrange.land` and a commit by the person actor, and SHALL name a lane or intake branch as the place for the commit.
@@ -47,13 +47,17 @@ the base commit SHALL be checked. The pre-commit hook SHALL refuse a commit whos
 - **WHEN** the branch adds one file and a diff check runs against `main`, or against `origin/main` with `--base`
 - **THEN** the check sees only that file
 
+#### Scenario: a branch that merged both sides of a diverged base {#verification/FR-1003/S8}
+- **GIVEN** a local `main` with a commit its upstream lacks, an upstream with a commit `main` lacks, and a branch that merged both
+- **WHEN** the branch adds one file and a diff check runs against `main`
+- **THEN** the check sees only that file, not the commits of either side
 
-#### Scenario: a commit on the local base branch is refused {#verification/FR-1003/S8}
+#### Scenario: a commit on the local base branch is refused {#verification/FR-1003/S9}
 - **GIVEN** a checkout on `main`, the base branch, and a staged draft change or an approval
 - **WHEN** an agent or orchestrator actor commits
 - **THEN** the pre-commit hook refuses, names `main` as the base branch and names a lane or intake branch as the place for the commit
 
-#### Scenario: a land merge and a person's commit pass {#verification/FR-1003/S9}
+#### Scenario: a land merge and a person's commit pass {#verification/FR-1003/S10}
 - **GIVEN** a checkout on `main`
 - **WHEN** `mix lagrange.land` makes its merge commit, or the person actor commits
 - **THEN** the hook lets both through

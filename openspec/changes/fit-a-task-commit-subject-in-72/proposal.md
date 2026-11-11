@@ -46,3 +46,5 @@ None.
   (`packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`) and
   the lane protocol's "Task commit shape".
 - Apps: gatehouse_openspec.
+
+This change supersedes SCR-001 of `give-each-loop-role-a-versioned-skill`, which reports the same refusal; that SCR closes when this change lands.
