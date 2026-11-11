@@ -77,4 +77,4 @@
 
 ## 10. Gates
 
-- [ ] 10.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stabilize-the-loop-and-main-gate --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 10.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stabilize-the-loop-and-main-gate --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
