@@ -278,6 +278,13 @@ defmodule Gatehouse.HeavyRun do
   defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
 
   defp runs do
+    case Gatehouse.Config.override(:heavy_runs) do
+      count when is_integer(count) and count > 0 -> count
+      _ -> env_runs()
+    end
+  end
+
+  defp env_runs do
     case Integer.parse(System.get_env(@runs_env, "")) do
       {count, ""} when count > 0 -> count
       _ -> 1

@@ -7,16 +7,12 @@ defmodule Gatehouse.BaseBranchCommitTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @repo Path.expand("../../../..", __DIR__)
   @priv Path.expand("../../priv", __DIR__)
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
   defp fixture(root, base \\ "main") do
     File.mkdir_p!(root)
     git!(root, ["init", "-q", "-b", base])
-
-    put!(root, ".githooks/pre-commit", File.read!(Path.join(@repo, ".githooks/pre-commit")))
-    File.chmod!(Path.join(root, ".githooks/pre-commit"), 0o755)
 
     for script <- ~w(fix-line pre-commit) do
       rel = "packages/gatehouse/priv/githooks/#{script}"
@@ -31,7 +27,7 @@ defmodule Gatehouse.BaseBranchCommitTest do
     )
 
     put!(root, ".gatehouse.exs", inspect(base: base))
-    git!(root, ["config", "core.hooksPath", ".githooks"])
+    git!(root, ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"])
     git!(root, ["add", "-A"])
     git!(root, @author ++ ["commit", "-q", "--no-verify", "-m", "Base"])
     root

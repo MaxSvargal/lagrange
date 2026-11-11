@@ -59,7 +59,7 @@ defmodule Gatehouse.Config do
   # The seams a test sets, all in the one `:gatehouse, :overrides` keyword:
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
   # `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
-  # (a value or `:unset`), `:heavy_port`, `:docker`, `:git` and `:shellcheck`
+  # (a value or `:unset`), `:heavy_port`, `:heavy_runs`, `:docker`, `:git` and `:shellcheck`
   # (executables).
   @doc false
   @spec override(atom()) :: term()

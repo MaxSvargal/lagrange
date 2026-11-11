@@ -176,6 +176,7 @@ defmodule Lagrange.Loop.BoundedWaitTest do
 
   defp heavy(port, fun) do
     Gatehouse.Config.put_override(:heavy_port, port)
+    Gatehouse.Config.put_override(:heavy_runs, 1)
     Gatehouse.Config.put_override(:heavy_wait_ms, @hour)
     Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
 
@@ -183,6 +184,7 @@ defmodule Lagrange.Loop.BoundedWaitTest do
       fun.()
     after
       Gatehouse.Config.delete_override(:heavy_port)
+      Gatehouse.Config.delete_override(:heavy_runs)
       Gatehouse.Config.delete_override(:heavy_wait_ms)
       Gatehouse.Config.delete_override(:docker_free_bytes)
     end
