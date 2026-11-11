@@ -84,3 +84,24 @@
   loop_control:
     label: "{{ item.item.name }}"
   when: item.stdout | default('') | length == 0
+
+
+# A row with `forward:` gets a hook that forwards each push to it, and the forward's credential is a person's step (design D6).
+- name: A row with forward gets the post-receive hook that forwards each push, any other none
+  ansible.builtin.template:
+    src: post-receive.j2
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0775"
+  loop: "{{ lagrange_loop_repos | selectattr('forward', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: A row without forward has no post-receive hook
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
+    state: absent
+  loop: "{{ lagrange_loop_repos | rejectattr('forward', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"

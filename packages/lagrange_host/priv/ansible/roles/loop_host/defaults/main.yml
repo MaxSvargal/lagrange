@@ -1,7 +1,8 @@
 # The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
 lagrange_loop_group: loopers
 # A repository row may carry `env`, variables its loop unit reads from an owner-only file (`deployment/FR-301`),
-# and `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`).
+# `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
+# and `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`).
 lagrange_loop_repos: []
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
 lagrange_loop_claude_accounts: []
