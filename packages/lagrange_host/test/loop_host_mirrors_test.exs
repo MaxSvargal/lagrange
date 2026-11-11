@@ -4,6 +4,8 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
 
   @moduletag :local_play
 
+  @moduletag :local_play
+
   @moduletag :tmp_dir
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

@@ -4,9 +4,8 @@ defmodule LagrangeHost.LoopHostGreenProofTest do
 
   @moduletag :local_play
   @moduletag :tmp_dir
-  @moduletag timeout: 300_000
 
-  import LagrangeHost.LoopHostCase
+  @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
 
   @bins %{
     "getent" => ~S|#!/bin/sh
@@ -45,12 +44,45 @@ exit 0
   @plain [%{"name" => "demo", "branch" => "develop"}]
   @old_units ~w(lagrange-green.path lagrange-green.service lagrange-green.timer)
 
+  defp group, do: "id" |> System.cmd(["-gn"]) |> elem(0) |> String.trim()
+  defp user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
+
+  defp git(args, opts \\ []) do
+    {out, 0} =
+      System.cmd("git", args,
+        stderr_to_stdout: true,
+        env: [
+          {"GIT_CONFIG_GLOBAL", "/dev/null"},
+          {"GIT_CONFIG_SYSTEM", "/dev/null"},
+          {"GIT_AUTHOR_NAME", "t"},
+          {"GIT_AUTHOR_EMAIL", "t@t"},
+          {"GIT_COMMITTER_NAME", "t"},
+          {"GIT_COMMITTER_EMAIL", "t@t"}
+        ],
+        cd: opts[:cd] || "."
+      )
+
+    String.trim(out)
+  end
+
   defp work(dir), do: Path.join(dir, "work")
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
   defp units(dir), do: Path.join(home(dir), ".config/systemd/user")
   defp logs(dir), do: Path.join(home(dir), "loops/logs")
   defp marker(mirror), do: Path.join(mirror, "lagrange-green-failed")
   defp full(mirror), do: Path.join(mirror, "lagrange-green-full")
+
+  defp seed_mirror(dir) do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    File.mkdir_p!(Path.dirname(mirror))
+    git(~w(init --bare --initial-branch=develop #{mirror}))
+    git(~w(init --initial-branch=develop #{work(dir)}))
+    File.write!(Path.join(work(dir), "mix.lock"), "%{}\n")
+    git(~w(add mix.lock), cd: work(dir))
+    git(~w(commit -m first), cd: work(dir))
+    git(~w(push #{mirror} develop), cd: work(dir))
+    mirror
+  end
 
   defp env(dir) do
     [
@@ -66,25 +98,63 @@ exit 0
   end
 
   defp converge(dir, repos) do
-    bin = write_bins(dir, @bins)
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
 
-    play(
-      dir,
-      %{
-        "lagrange_loop_group" => group(),
-        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
-        "lagrange_loop_mirror_owner" => user(),
-        "lagrange_loop_mirror_root_group" => group(),
-        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
-        "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
-        "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
-        "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_prepush_owner" => user(),
-        "lagrange_loop_repos" => repos,
-        "lagrange_loop_owner" => @owner
-      },
-      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
-      Enum.reject(env(dir), &(elem(&1, 0) in ~w(HOME GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM PATH)))
+    for {name, body} <- @bins do
+      File.write!(Path.join(bin, name), body)
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    File.mkdir_p!(Path.join(dir, "homes"))
+    File.touch!(Path.join(dir, "log"))
+
+    include = fn file ->
+      %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
+    end
+
+    File.write!(
+      Path.join(dir, "play.yml"),
+      JSON.encode!([
+        %{
+          hosts: "localhost",
+          gather_facts: false,
+          vars: %{
+            "lagrange_loop_group" => group(),
+            "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+            "lagrange_loop_mirror_owner" => user(),
+            "lagrange_loop_mirror_root_group" => group(),
+            "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+            "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+            "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+            "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+            "lagrange_loop_prepush_owner" => user(),
+            "lagrange_loop_repos" => repos,
+            "lagrange_loop_owner" => @owner
+          },
+          tasks: [
+            include.("accounts_exist.yml"),
+            include.("mirrors.yml"),
+            include.("checkouts.yml")
+          ]
+        }
+      ])
+    )
+
+    [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
+
+    LagrangeHost.LocalPlay.cmd(
+      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
+      cd: dir,
+      stderr_to_stdout: true,
+      env: [
+        {"ANSIBLE_NOCOLOR", "1"},
+        {"PYTHONDONTWRITEBYTECODE", "1"},
+        {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+        {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
+        {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")}
+        | env(dir) |> Enum.reject(&(elem(&1, 0) in ~w(HOME GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM)))
+      ]
     )
   end
 
@@ -142,19 +212,13 @@ exit 0
       |> String.split("\n")
       |> Enum.filter(&(&1 =~ "mix "))
 
-  setup_all do
-    once(__MODULE__, fn dir ->
-      mirror = seed_mirror(dir)
-      {_, 0} = push(dir, ["develop:refs/heads/main", "develop:refs/heads/green"])
-      {_, 0} = converge(dir, @marked)
-      %{first: git(~w(rev-parse develop), cd: mirror)}
-    end)
-  end
-
-  defp ready(context) do
-    %{tmp_dir: dir} = copy(context)
+  defp ready(%{tmp_dir: dir}) do
+    mirror = seed_mirror(dir)
+    first = git(~w(rev-parse develop), cd: mirror)
+    {_, 0} = push(dir, ["develop:refs/heads/main", "develop:refs/heads/green"])
+    {_, 0} = converge(dir, @marked)
     File.write!(Path.join(dir, "log"), "")
-    %{tmp_dir: dir, mirror: Path.join(dir, "srv/git/demo.git")}
+    %{mirror: mirror, first: first}
   end
 
   describe "deployment/FR-258/S1" do

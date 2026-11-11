@@ -8,5 +8,5 @@ defmodule LagrangeWebKit.TestEndpoint do
   socket("/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]])
 
   plug(Plug.Session, @session_options)
-  plug(LagrangeWeb.Test.Router)
+  plug(LagrangeWeb.Test.AccountRouter)
 end
