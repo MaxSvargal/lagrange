@@ -101,8 +101,9 @@ impact (a new package, a public API shape, data kept or deleted, a
 dependency). Ask before the loop needs the answer: read each draft and
 approved change ahead of its start and ask what its spec leaves open.
 
-**Escalation items are the person's. Never decide them; put each to the
-person as one question with options and a recommendation:** the full
+**Escalation items are the person's. Decide one only where a standing
+grant of the person covers its kind; put each other to the person as one
+question with options and a recommendation:** the full
 list is in `references/questions.md`. In short: a change request outside
 its change, on archived specs, the principles or the `openspec:`
 settings, touching tenant isolation, money, security or lost data, or a
@@ -113,6 +114,17 @@ contradiction; a `critical` change; a contract wider than its proposal;
 
 When you are unsure whether a question is process or product, it is
 product if a person using the built product would notice the answer.
+
+**Never ask a question whose answer is already decided.** Before you put
+any question, product or escalation, check whether one of these settles
+it: best practice, the user rule, a standing grant of the person, or an
+earlier answer of the person to the same kind of question. If one does,
+act on it, record the source in the decision log, and do not ask. Ask
+only a real trade-off the person might answer either way, or an item no
+grant covers (irreversible, loosening a guard, money, tenants, security,
+production, a push). When the person answers a batch "all as
+recommended", treat each kind of item in it as decided from then on:
+write the rule into this skill or into the `needs_person` defaults.
 
 ## Asking the operator
 
