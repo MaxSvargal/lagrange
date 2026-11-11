@@ -200,6 +200,11 @@ defmodule Gatehouse.OpenSpec.Ids do
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
+  @doc false
+  @spec modified_ids(String.t()) :: [String.t()]
+  def modified_ids(body),
+    do: body |> titles_under(["MODIFIED", "REMOVED"]) |> Enum.flat_map(&ids/1)
+
   defp titles_under(content, verbs) do
     content
     |> String.split("\n")

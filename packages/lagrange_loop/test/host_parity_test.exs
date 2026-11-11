@@ -184,7 +184,7 @@ defmodule Lagrange.Loop.HostParityTest do
     # The landing: the base's first parent is the merge of the change, and
     # the branch's two task commits and archive ride under it.
     subjects = for {:commit, c} <- local, do: c[:subject]
-    assert subjects == ["fixture", "c 1.1: One", "c 1.2: Two", "c: archive", "c"]
+    assert subjects == ["fixture", "One", "Two", "c: archive", "c"]
     assert Enum.any?(local, &match?({:event, [{:kind, "landed"} | _]}, &1))
     assert [{:inbox, digest}] = Enum.filter(local, &match?({:inbox, _}, &1))
     assert digest[:kind] == "digest" and digest[:addressee] == "orchestrator"

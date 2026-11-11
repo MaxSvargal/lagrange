@@ -64,6 +64,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
     System.cmd("git", @author ++ ["commit", "-q"] ++ flags ++ ["-F", msg],
       cd: root,
+      env: [{"GATEHOUSE_ACTOR", nil}],
       stderr_to_stdout: true
     )
   end
@@ -193,6 +194,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
       System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
         cd: root,
         env: env,
+        env: [{"GATEHOUSE_ACTOR", nil}],
         stderr_to_stdout: true
       )
     end
@@ -221,7 +223,8 @@ defmodule Gatehouse.CommitMsgRepairTest do
       table =
         for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "pre_commit."), do: key
 
-      assert Enum.sort(table) == ~w(pre_commit.format_failed pre_commit.partly_staged)
+      assert Enum.sort(table) ==
+               ~w(pre_commit.base_branch pre_commit.format_failed pre_commit.partly_staged)
     end
   end
 end

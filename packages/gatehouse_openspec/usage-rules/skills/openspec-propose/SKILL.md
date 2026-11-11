@@ -146,4 +146,5 @@ After completing all artifacts, summarize:
 - Always read dependency artifacts before creating a new one - re-read from disk, not from conversation memory (files may have changed since you last saw them)
 - Ask about ambiguities that would materially change scope, externally observable behavior, compatibility, or acceptance criteria; for minor details, make reasonable assumptions and record them
 - If a change with that name already exists, ask if user wants to continue it or create a new one
+- A change with tasks always needs `proposed/contract.yaml`: always write `proposed/contract.yaml` beside `tasks.md` with `status draft`, `level`, `version: 1`, `requires`, `resources` and a `scenarios` list of `id`, `test` and `app`, because `mix gatehouse.openspec.approve` refuses a change with tasks and no contract
 - Verify each artifact file exists after writing before proceeding to next

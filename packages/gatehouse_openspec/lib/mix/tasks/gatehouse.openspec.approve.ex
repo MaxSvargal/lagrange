@@ -18,6 +18,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `contract.yaml` (`verification/FR-1103`); without it an in-progress
   change is refused.
 
+  A change whose spec delta modifies or removes a requirement listed in
+  `openspec/guards.txt` is printed as `guards CHANGE: IDS` and recorded in
+  its `.openspec.yaml` as `guards:`; `--by orchestrator` refuses it, naming
+  the ids and `--by person` (`verification/FR-1188`).
+
   Each approved change is read against the tree before its first turn
   (`verification/FR-1178`): a line `ready: CHANGE TASK: LEVEL: MESSAGE` names
   each Mix task its Verify text names that the tree does not define, each
@@ -80,11 +85,21 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   end
 
   defp report(
-         %{approved: approved, refused: refused, fixes: fixes, commit: commit, ready: ready},
+         %{
+           approved: approved,
+           refused: refused,
+           fixes: fixes,
+           commit: commit,
+           ready: ready,
+           guards: guards
+         },
          check?
        ) do
     verb = if check?, do: "would approve", else: "approved"
     for id <- approved, do: Mix.shell().info("#{verb} #{id}")
+
+    for {id, ids} <- Enum.sort(guards),
+        do: Mix.shell().info("guards #{id}: " <> Enum.join(ids, ", "))
 
     for finding <- ready,
         do: Mix.shell().info("ready: " <> Gatehouse.OpenSpec.Ready.describe(finding))

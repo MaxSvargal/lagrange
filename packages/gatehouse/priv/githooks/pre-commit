@@ -10,6 +10,22 @@ set -eu
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 fixes="$(dirname "$0")/fix-line"
+# verification/FR-1003: an agent, runner or orchestrator never commits on the
+# base branch; a land merge (MERGE_HEAD) and the person's commit pass.
+case "${GATEHOUSE_ACTOR:-}" in
+  agent | runner | orchestrator)
+    base=$(sed -n 's/.*base:[[:space:]]*"\([^"]*\)".*/\1/p' .gatehouse.exs 2>/dev/null | head -n 1)
+    base=${base:-main}
+    branch=$(git symbolic-ref -q --short HEAD || true)
+    if [ "$branch" = "$base" ] && ! git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+      printf '  pre-commit  %s is the base branch; a commit on it is lost when it is reset to origin.\n' "$base" >&2
+      printf '              commit on a lane or intake branch instead\n' >&2
+      "$fixes" pre_commit.base_branch >&2
+      exit 1
+    fi
+    ;;
+esac
+
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
 [ -n "$staged" ] || exit 0

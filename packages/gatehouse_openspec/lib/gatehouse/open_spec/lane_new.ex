@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Creates and prepares the worktree for `name` from checkout `root`. Options:
-  `:base` (default `origin/main`), `:dir` (default `default_dir/2`),
+  `:base` (default the upstream of the base branch, else the base branch), `:dir` (default `default_dir/2`),
   `:branch` (default `lane/NAME`), `:env` (extra environment for the
   preparation) and `:change` (the change the lane claims).
   """
@@ -36,7 +36,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   def create(root, name, opts \\ []) do
     branch = opts[:branch] || "lane/" <> name
     dir = Path.expand(opts[:dir] || default_dir(root, name))
-    base = opts[:base] || "origin/main"
+    base = opts[:base] || default_base(root)
 
     with :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
@@ -45,6 +45,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- clone_in(root, dir),
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
+    end
+  end
+
+  defp default_base(root) do
+    base = Gatehouse.Base.ref(root)
+
+    case git(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", base <> "@{upstream}"]) do
+      {out, 0} -> String.trim(out)
+      _ -> base
     end
   end
 
