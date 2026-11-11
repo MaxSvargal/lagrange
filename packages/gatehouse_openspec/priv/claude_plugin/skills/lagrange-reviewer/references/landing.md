@@ -42,7 +42,9 @@ files back to the lane.
 (cd LANE && mix prepush)
 ```
 
-Both green, or nothing lands. `mix gatehouse.handback` records the
+Both green, or nothing lands. Several finished lanes land together
+with one `mix lagrange.land BRANCH... --name NAME` instead, which runs
+the trial merge and one prepush for all of them. `mix gatehouse.handback` records the
 verdict under the merged tree's hash; the rebased head's tree is the
 tree the merge commit will carry.
 

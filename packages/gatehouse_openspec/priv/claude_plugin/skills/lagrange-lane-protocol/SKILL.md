@@ -58,9 +58,11 @@ where they say more, follow them too.
   rest of the gate runs after it and records a verdict. A commit on top
   of a red verdict is refused with its findings: fix them and
   `git commit --amend`.
-- End the lane with `mix gatehouse.handback` once everything is
-  committed: it merges the base in a throwaway worktree, renumbers your
-  draft ids the base took and runs the whole-tree checks there.
+- End the lane with one `mix precommit` once everything is committed.
+  Never run `mix gatehouse.handback` or `mix prepush` in a lane: the
+  orchestrator lands finished lanes in batches with `mix lagrange.land`,
+  which merges them onto the base and runs one prepush on the merged
+  tree.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
@@ -75,7 +77,7 @@ where they say more, follow them too.
   or `sed` counts as unread, and the edit is refused.
 - **Never `sleep`.** Wait for a condition with a Monitor until-loop.
 - **Run `mix precommit`, `mix test` and `openspec` in the foreground
-  with a 10-minute timeout.** Only `mix prepush` goes to the background.
+  with a 10-minute timeout.**
   Never background a gate to wait on it with a Monitor: each wake-up
   pings the orchestrator. Send exactly one hand-back.
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`

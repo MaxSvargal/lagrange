@@ -34,7 +34,9 @@ command rejects.
    merged tree's hash. Where it does not exist yet, follow
    `references/checks.md`, "Trial merge by hand". A finding that also
    fails on the base alone is not the lane's: note it, do not send it
-   back.
+   back. When the lane lands in a batch, skip this step:
+   `mix lagrange.land` merges the batch and runs the whole-tree checks
+   once.
 3. **Verdict record.** A tree with a green recorded verdict is not
    checked again; a red one is refused. Never land a tree whose verdict
    is red or missing.
