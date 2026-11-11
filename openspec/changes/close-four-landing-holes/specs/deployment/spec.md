@@ -10,8 +10,8 @@ SHALL refuse, naming the row, a `checkout` that is not a boolean.
 
 #### Scenario: a mirror-only row is mirrored and not cloned {#deployment/FR-305/S1}
 - **GIVEN** rows `lagrange` and `ash_sdui` with `checkout: false`
-- **WHEN** the role lists its mirrors, rewrites and checkouts
-- **THEN** both rows have a mirror, and only `lagrange` is cloned and set up
+- **WHEN** the role lists the rows it checks out
+- **THEN** only `lagrange` is in the list the account tasks clone and set up, while the mirror and `git_insteadof` tasks still read every row
 
 #### Scenario: a checkout that is not a boolean is refused {#deployment/FR-305/S2}
 - **GIVEN** a row whose `checkout` is the string `no`

@@ -12,4 +12,6 @@
 
 ## 3. A mirror-only row
 
-- [ ] 3.1 Write `deployment/FR-305/S1` and `S2` first in `packages/lagrange_host/test/loop_checkout_test.exs`: the row check refuses a `checkout` that is no boolean, and the role's checkout list leaves out a `checkout: false` row while mirrors and rewrites still list it; red while neither exists. Then add the field to `LoopRows`, filter the checkout loop in `account.yml`, and document it in `defaults/main.yml` and `usage-rules/hosts.md`. Verify with `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_checkout_test.exs test/loop_git_insteadof_test.exs`.
+- [x] 3.1 Write `deployment/FR-305/S1` and `S2` first in `packages/lagrange_host/test/loop_checkout_test.exs`: the row check refuses a `checkout` that is no boolean, and the role's checkout list leaves out a `checkout: false` row; red while neither exists. Then add the field to `LoopRows`, define `lagrange_loop_checkout_repos` in `defaults/main.yml` and loop over it in `account.yml`. Verify with `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test --include local_play test/loop_checkout_test.exs test/loop_git_insteadof_test.exs`. Verify: the 9 tests of the three loop row files pass.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml -- the list without the `checkout: false` filter, and `LoopRows` without the boolean check (both tests were red before)
+  Caught-by: packages/lagrange_host/test/loop_checkout_test.exs -- "a checkout: false row is left out of the checkouts and the account loop reads the list"

@@ -32,6 +32,7 @@ defmodule LagrangeHost.LoopRows do
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
          :ok <- envs(repos, path),
          :ok <- insteadofs(repos, path),
+         :ok <- checkouts(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
@@ -154,6 +155,23 @@ defmodule LagrangeHost.LoopRows do
 
   defp mirror(url),
     do: url |> String.split("/") |> List.last() |> String.replace_suffix(".git", "")
+
+  # A row's `checkout` (`deployment/FR-305`): a boolean.
+  defp checkouts(repos, path) do
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} ->
+      case row do
+        %{"checkout" => value} when not is_boolean(value) ->
+          {:error,
+           "#{path}: row #{label(row, index)} of lagrange_loop_repos has a checkout that is not " <>
+             "true or false; give it one"}
+
+        _ ->
+          nil
+      end
+    end)
+  end
 
   defp sign_ins(claude, path) do
     claude
