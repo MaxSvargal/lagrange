@@ -1,0 +1,22 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-268/S1
+    test: test/lagrange/loop/base_follow_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-268/S2
+    test: test/lagrange/loop/base_follow_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-268/S3
+    test: test/lagrange/loop/base_follow_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-268/S4
+    test: test/lagrange/loop/base_follow_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-268/S5
+    test: test/lagrange/loop/base_follow_test.exs
+    app: lagrange_loop
