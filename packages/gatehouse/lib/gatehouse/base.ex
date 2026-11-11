@@ -8,7 +8,9 @@ defmodule Gatehouse.Base do
   after that are not the work's. When `REF@{upstream}` exists and where
   HEAD left it descends from where HEAD left REF, the diff starts there
   instead, so upstream commits HEAD already holds are not the work's
-  whether REF is behind its upstream or diverged from it. During a merge,
+  whether REF is behind its upstream or diverged from it. When HEAD
+  holds both forks and neither descends from the other, the diff starts
+  from a merge of the two (the local fork when it conflicts). During a merge,
   HEAD counts `MERGE_HEAD` as its parent, so a merged base's own commits
   are not the work's before the merge commit either.
 
@@ -146,11 +148,40 @@ defmodule Gatehouse.Base do
 
   defp nearer(root, ref, heads, fork) do
     with {:ok, upstream} <- git(root, ["rev-parse", "--verify", "-q", ref <> "@{upstream}"]),
-         {:ok, other} <- git(root, ["merge-base", upstream | heads]),
-         {:ok, _} <- git(root, ["merge-base", "--is-ancestor", fork, other]) do
-      other
+         {:ok, other} <- git(root, ["merge-base", upstream | heads]) do
+      cond do
+        ancestor?(root, fork, other) -> other
+        ancestor?(root, other, fork) -> fork
+        true -> merged(root, fork, other)
+      end
     else
-      _no_nearer_upstream_fork -> fork
+      _no_upstream_fork -> fork
+    end
+  end
+
+  defp ancestor?(root, a, b),
+    do: match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", a, b]))
+
+  defp merged(root, fork, other) do
+    with {:ok, tree} <- git(root, ["merge-tree", "--write-tree", fork, other]),
+         {:ok, commit} <-
+           git(root, [
+             "-c",
+             "user.name=gatehouse",
+             "-c",
+             "user.email=gatehouse@localhost",
+             "commit-tree",
+             tree,
+             "-p",
+             fork,
+             "-p",
+             other,
+             "-m",
+             "base"
+           ]) do
+      commit
+    else
+      _conflict -> fork
     end
   end
 

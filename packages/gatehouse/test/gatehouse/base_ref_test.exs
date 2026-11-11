@@ -143,5 +143,19 @@ defmodule Gatehouse.BaseRefTest do
       assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
       assert Base.changes(dir, "origin/main") == {:ok, [{:added, "lib/new.ex"}]}
     end
+
+    @tag scenario: "verification/FR-1003/S8"
+    test "leaves out the commits of both sides when the branch merged them", %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "lib/local.ex", "local\n")
+      commit!(dir, "local only")
+      git!(dir, ["checkout", "-q", "work"])
+      git!(dir, ["merge", "-q", "--no-edit", "main"])
+      put!(dir, "lib/new.ex", "new\n")
+      refs = git!(dir, ["for-each-ref"])
+
+      assert Base.changes(dir, "main") == {:ok, [{:added, "lib/new.ex"}]}
+      assert git!(dir, ["for-each-ref"]) == refs
+    end
   end
 end
