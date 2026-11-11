@@ -6,9 +6,7 @@ The watch SHALL give each approved change it does not start a waiting
 reason that names why the blocker is still open. For a dependency that
 has no open task and is not archived, the reason SHALL say so. For a
 dependency that is a draft, it SHALL say that. For a dependency that
-itself waits, it SHALL name that dependency's own cause. For a claim held
-by the watch's own loop whose unit the watch cannot confirm as alive, it
-SHALL name the unit and its state. An approved change whose code loop
+itself waits, it SHALL name that dependency's own cause. An approved change whose code loop
 ended failed or stalled, and which the watch does not start again, SHALL
 wait with a reason that names the loop, its outcome and when it ended.
 It SHALL NOT drop out of the waiting list.
@@ -31,12 +29,12 @@ It SHALL NOT drop out of the waiting list.
 ### Requirement: `coding-loop/FR-272` - a loop idle with work opens one stall item and says so once
 
 The watch SHALL treat a tick as stalled when all of these hold: nothing
-started and nothing was planned; at least one change waits; no live
-loop is confirmed alive; and the last loop start, loop end or opening of
+started and nothing was planned; at least one change waits; no loop is live; and the last loop start, loop end or opening of
 a waiting item is at least `loop: [health: [stall_minutes:]]` old
-(default 30). A loop is confirmed alive when its unit is active or its
-owner process answers. When the unit cannot be read, the loop SHALL
-stay live but SHALL NOT be confirmed alive.
+(default 30). A loop stays live while its unit is active or its owner process
+answers. A unit that `systemctl` reads with a non-zero exit, or cannot
+read, SHALL NOT count as alive; `coding-loop/FR-273` treats it as a
+failed unit.
 
 On a stalled tick, the watch SHALL keep one open item of kind `stall`
 addressed to the orchestrator. The item SHALL list each waiting change
@@ -62,10 +60,10 @@ first tick that is not stalled, the watch SHALL close the item. With
 - **WHEN** the blocker clears and the next tick starts a loop
 - **THEN** the `stall` item is closed
 
-#### Scenario: an unreadable unit does not hide a stall {#coding-loop/FR-272/S4}
-- **GIVEN** one live loop owned by a unit, started 40 minutes ago, a `systemctl` that exits 1 for it, and a change that has waited since then with `stall_minutes: 30`
+#### Scenario: an unreadable unit is not alive {#coding-loop/FR-272/S4}
+- **GIVEN** a live code loop of change C owned by a unit, and a `systemctl` that exits 1 for it
 - **WHEN** the watch ticks
-- **THEN** the loop stays live and keeps its claim, and a `stall` item opens that names the unit as unreadable
+- **THEN** the loop is `failed`, its `orphaned` event reads the result as `unavailable`, and the claim on C is released
 
 #### Scenario: a long gate in a live unit is not a stall {#coding-loop/FR-272/S5}
 - **GIVEN** one live loop whose unit `systemctl` reads as `active`, which has recorded no event for two hours, and waiting changes

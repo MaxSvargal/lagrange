@@ -32,10 +32,8 @@ Three gaps produce the silence:
   `ctx.ended`, a map from change to `{loop_id, outcome, at}` that `ran/2`
   returns for loops ended `:failed` or `:stalled`, adds
   `{change, "its loop L ended OUTCOME at T; the watch does not start it again"}`
-  for each approved change. A claim held by the watch's own loop whose
-  liveness is not confirmed (D3) reads "claimed by loop L, whose unit U
-  is STATE". The `wait:` items carry these reasons unchanged, so they
-  need no new item kind.
+  for each approved change. The `wait:` items carry these reasons
+  unchanged, so they need no new item kind.
 - **D2. Stall as an episode item.** After `Inbox.waits/2`, `Health.stall/3`
   (a new module in `lagrange_loop`) computes `since`, the latest of
   these times:
@@ -46,7 +44,7 @@ Three gaps produce the silence:
   It treats the tick as stalled when all of these hold:
   - nothing started or was planned
   - `waiting` is not empty
-  - no live loop is confirmed alive (D3)
+  - no loop is live (after `orphans/2`, every live loop is alive, D3)
   - `now - since >= stall_minutes`
 
   While stalled, it opens one item with kind `stall`, addressee
@@ -58,20 +56,15 @@ Three gaps produce the silence:
   watch's standard error. While not stalled it runs
   `Inbox.close(root, "stall:")`. The closed item's `closed_at` ends the
   episode.
-- **D3. Confirmed liveness.** `alive?/2` returns `:alive`, `:dead`
-  or `{:unknown, text}`:
-  - `:alive` when the unit is active or the pid answers
-  - `:dead` when `systemctl` answers with an inactive or failed state
-  - `{:unknown, text}` when `systemctl` exits non-zero
-
-  `orphans/2` acts only on `:dead`, so a passing `systemctl` failure ends
-  no loop. An unknown loop stays live and keeps its claim, but it does
-  not count as progress for D2. When the unit stays unreadable, the
-  stall item names it after `stall_minutes`. A long gate in a unit that
-  `systemctl` reads as active counts as progress, so a two-hour prepush
-  raises no alarm.
+- **D3. An unreadable unit is not alive.** `alive?/2` returns `true`
+  only when the unit's state is active, activating, reloading or
+  deactivating, or the owner pid answers. A `systemctl` that exits
+  non-zero, or a unit it cannot read, is not alive: `orphans/2` ends the
+  loop as a failed unit (D4), with the read error as its result. A long
+  gate in a unit that `systemctl` reads as active counts as progress, so
+  a two-hour prepush raises no alarm.
 - **D4. A dead unit is a failed unit.**
-  1. For a unit owner that reads `:dead`, `orphans/2` reads
+  1. For a unit owner that is not alive, `orphans/2` reads
      `systemctl --user show -p Result -p ExecMainStatus` and
      `journalctl --user -u UNIT -n tail_lines -o cat --no-pager`. Both
      are allowed to fail; a failed read records `"unavailable: TEXT"`.
@@ -145,11 +138,14 @@ invalid value.
 ## Risks
 
 - **False stall during a long turn on a host without systemd** (the
-  task path): a live loop owned by a pid that answers is `:alive`, so a
-  stall needs every loop to be dead or unknown. No false alarm comes
+  task path): a live loop owned by a pid that answers is alive, so a
+  stall needs every loop to be dead. No false alarm comes
   from a long turn.
-- **A `systemctl` outage longer than `stall_minutes`** raises one stall
-  item that names the unit as unknown. That is the wanted signal.
+- **A passing `systemctl` failure ends a loop whose unit still runs.**
+  The change is released and retried (D4), so a second loop may start
+  next to the first. The retry limit bounds it, and the parked item
+  names the unit. Accepted at approval: a unit nobody can read is not
+  progress.
 - **Overlap with other lanes.** `loop-autoarchive` and `loop-follow-base`
   edit `watch.ex` too. This change touches `decide/2`'s reasons,
   `orphans/2`, `alive?/2`, `ran/2` and `exhausted/3`, and adds two calls
