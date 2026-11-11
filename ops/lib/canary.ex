@@ -527,8 +527,10 @@ defmodule Ops.Canary do
   end
 
   @doc """
-  The commit each product the push gate builds resolves to, as one string for the step's
-  ledger row; `nil` when a product's cannot be read (`testing/FR-923`).
+  The pushed range and the commit each product the push gate builds resolves to,
+  `"<base>..<head>;<product>=<sha>,..."`, as one string for the step's ledger row;
+  `nil` when the range has no base or a product's commit cannot be read
+  (`testing/FR-923`, `testing/FR-1063`).
   """
   @spec stamp(Path.t()) :: String.t() | nil
   def stamp(root) do
@@ -537,8 +539,14 @@ defmodule Ops.Canary do
         {product, resolve(source, root)}
       end
 
-    if Enum.all?(resolved, &elem(&1, 1)),
-      do: Enum.map_join(resolved, ",", fn {product, sha} -> "#{product}=#{sha}" end)
+    with base when is_binary(base) <- base(root),
+         head when is_binary(head) <- rev(root, "HEAD"),
+         true <- Enum.all?(resolved, &elem(&1, 1)) do
+      "#{base}..#{head};" <>
+        Enum.map_join(resolved, ",", fn {product, sha} -> "#{product}=#{sha}" end)
+    else
+      _ -> nil
+    end
   end
 
   defp resolve(source, root) do
