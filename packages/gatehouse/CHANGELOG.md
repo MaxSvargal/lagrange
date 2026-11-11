@@ -15,7 +15,12 @@
   public. `Gatehouse.Review.Mutants` (`verification/FR-907`) names each
   mutant of a changed clause no test killed, file by file within
   `review: [mutant_budget:]` milliseconds (default 600000), and lists the
-  functions past the budget as unchecked. Markdown shows 20 findings per
+  functions past the budget as unchecked. Each run appends yield rows to
+  `.git/gatehouse/review.tsv` (or `review: [yield:]`), a finding keyed by
+  rule, file and normalized line text (`verification/FR-908`), and
+  `mix gatehouse.review --yield` lists each rule's firings and acted-on
+  count, naming for removal a rule with 20 or more firings of which fewer
+  than half were acted on. Markdown shows 20 findings per
   source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
   `clauses_in/2` are public.
 
