@@ -12,7 +12,8 @@ defmodule Gatehouse.Review do
 
   alias Gatehouse.Review.{Diff, Finding}
 
-  @default_sources []
+  @default_sources [Gatehouse.Review.Blast, Gatehouse.Review.Affected]
+  @shown 20
   @settings [sources: @default_sources, judge: nil, mutant_budget: 600_000, yield: nil]
 
   @type source_status :: :ran | {:not_run, String.t()}
@@ -101,7 +102,7 @@ defmodule Gatehouse.Review do
       ),
       "\n",
       summary(report.findings, missing),
-      Enum.map(report.findings, &finding_line/1)
+      report.findings |> Enum.group_by(& &1.source) |> Enum.sort() |> Enum.map(&source_lines/1)
     ]
     |> IO.iodata_to_binary()
   end
@@ -114,6 +115,18 @@ defmodule Gatehouse.Review do
         Enum.map_join(missing, ", ", &Atom.to_string(elem(&1, 0))) <> " did not run.\n"
 
   defp summary(findings, _), do: "#{length(findings)} finding(s):\n\n"
+
+  defp source_lines({source, findings}) do
+    {shown, rest} = Enum.split(findings, @shown)
+
+    [
+      Enum.map(shown, &finding_line/1),
+      if(rest == [],
+        do: [],
+        else: "- and #{length(rest)} more from #{source}; `--format json` lists them.\n"
+      )
+    ]
+  end
 
   defp finding_line(%Finding{} = f) do
     "- `#{f.file}:#{f.line}` #{f.source}/#{f.rule}: #{f.claim} Fails: #{f.failure}" <>

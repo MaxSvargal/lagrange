@@ -248,6 +248,7 @@ fun Gatehouse.Tests.Affected.part/3
 fun Gatehouse.Tests.Affected.select/2
 fun Gatehouse.Tests.Affected.select/3
 fun Gatehouse.Tests.Affected.selection/3
+fun Gatehouse.Tests.Affected.since/2
 fun Gatehouse.Tests.Affected.snapshot/2
 fun Gatehouse.Tests.Affected.snapshot/3
 fun Gatehouse.Tests.Closure.affected/2

@@ -10,6 +10,9 @@
   `Gatehouse.Review.Source`. The command exits 0 whatever it finds.
   `Gatehouse.Review.Blast` names each file still calling a published
   function the diff removes or changes the arity of.
+  `Gatehouse.Review.Affected` names each test `mix gatehouse.affected
+  --since BASE` selects, through `Gatehouse.Tests.Affected.since/2`, now
+  public. Markdown shows 20 findings per source and counts the rest.
   `Gatehouse.Mutation.Scope.changed/2` and `clauses_in/2` are public.
 
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):

@@ -6,7 +6,9 @@
 - [x] 1.2 Add the blast source; verify `verification/FR-906/S1`; oracle: run on a real past commit that changed a published function, it names the callers that commit edited. Oracle run: e43e57982 (Steps.preset/2,3 moved to Preset.steps) named ops/test/gates/preset_coverage_test.exs and packages/gatehouse/lib/gatehouse/gates.ex, the two code callers it edited.
   Fault-injection: lib/gatehouse/review/blast.ex -- a pipe into a remote call no longer counts as a call
   Caught-by: verification/FR-906/S1
-- [ ] 1.3 Add the affected-tests source; verify on a real diff that it matches `mix gatehouse.affected --since REF --dry-run`.
+- [x] 1.3 Add the affected-tests source; verify on a real diff that it matches `mix gatehouse.affected --since REF --dry-run`. Run on this lane against origin/main: both list the same 1453 test files.
+  Fault-injection: none, a selection wrapper verified by its real run
+  Caught-by: the run above
 - [ ] 1.4 Add the scope source through `gatehouse_openspec`; verify `verification/FR-906/S3`.
 
 ## 2. Mutants
