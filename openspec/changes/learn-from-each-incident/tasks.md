@@ -9,7 +9,8 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/lessons.ex -- `enabled?(root)` in `writes?/2` became `true`
   Caught-by: packages/gatehouse/test/gatehouse/lessons_test.exs -- "a repository without a ledger gets no row and no ledger"
 - [ ] 1.3 Append the deploy outcome row from `mix host.deploy` and add `mix lagrange.lessons add`; verify `verification/FR-1014/S1` to `S3` with a stub deploy runner; oracle: an `ok` deploy appends nothing.
-- [ ] 1.4 Commit an empty `openspec/lessons.tsv` and add `openspec/lessons.tsv merge=union` to `.gitattributes`; verify by `bookkeeping.attributes` passing and a fixture merge of two sides keeping both rows.
+- [x] 1.4 Commit an empty `openspec/lessons.tsv` and add `openspec/lessons.tsv merge=union` to `.gitattributes`; verify by `bookkeeping.attributes` passing and a fixture merge of two sides keeping both rows.
+  Verify: `git check-attr merge openspec/lessons.tsv` reads `union`; a scratch repository with this `.gitattributes` merged a branch row `r-b` into `main`'s `r-main` with both kept; `mix precommit` green. {no-behavior: attributes and an empty file}
 
 ## 2. Promotion and drafts
 

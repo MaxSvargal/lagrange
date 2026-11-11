@@ -9,3 +9,6 @@ openspec/specs/obligations.lock merge=bookkeeping
 # Changelog entries from two branches merge both kept (testing/FR-942).
 packages/*/CHANGELOG.md merge=union
 packages/lagrange_kernel/priv/templates/extension/CHANGELOG.md merge=union
+
+# The lessons ledger only grows; both sides of a merge keep their rows (verification/FR-1015).
+openspec/lessons.tsv merge=union
