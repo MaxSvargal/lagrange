@@ -4,7 +4,10 @@
   Verify: `packages/gatehouse/test/gatehouse/lessons_test.exs` passes S1 to S4; the failed result's `message` already holds the step's output, so the first error line is read from it.
   Fault-injection: packages/gatehouse/lib/gatehouse/lessons.ex -- `env_values(env)` dropped from `scrub/2`
   Caught-by: packages/gatehouse/test/gatehouse/lessons_test.exs -- "an environment value, a key-shaped token and a temporary path are scrubbed" (row held `hunter2-secret`)
-- [ ] 1.2 Call it beside `Gatehouse.Catches.record/3`; verify `verification/FR-1013/S5` and `S6` with a fixture checkout; oracle: a failed step leaves `git status` clean.
+- [x] 1.2 Call it beside `Gatehouse.Catches.record/3`; verify `verification/FR-1013/S5` and `S6` with a fixture checkout; oracle: a failed step leaves `git status` clean.
+  Verify: the call landed with 1.1 in `Gatehouse.Gates`; `lessons_test.exs` passes S5 (`git status --porcelain` empty after a failed step) and S6.
+  Fault-injection: packages/gatehouse/lib/gatehouse/lessons.ex -- `enabled?(root)` in `writes?/2` became `true`
+  Caught-by: packages/gatehouse/test/gatehouse/lessons_test.exs -- "a repository without a ledger gets no row and no ledger"
 - [ ] 1.3 Append the deploy outcome row from `mix host.deploy` and add `mix lagrange.lessons add`; verify `verification/FR-1014/S1` to `S3` with a stub deploy runner; oracle: an `ok` deploy appends nothing.
 - [ ] 1.4 Commit an empty `openspec/lessons.tsv` and add `openspec/lessons.tsv merge=union` to `.gitattributes`; verify by `bookkeeping.attributes` passing and a fixture merge of two sides keeping both rows.
 
