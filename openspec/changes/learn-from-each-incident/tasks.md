@@ -24,6 +24,9 @@
 
 ## 3. Guards and citations
 
-- [ ] 3.1 Add `Gatehouse.OpenSpec.Lessons` and the archive step's `guarded` rows; verify `verification/FR-1016/S1` to `S4` with a fixture tree; oracle: S2's change, guarded by `AGENTS.md`, passes on `main`.
+- [x] 3.1 Add `Gatehouse.OpenSpec.Lessons` and the archive step's `guarded` rows; verify `verification/FR-1016/S1` to `S4` with a fixture tree; oracle: S2's change, guarded by `AGENTS.md`, passes on `main`.
+  Verify: `packages/gatehouse_openspec/test/gatehouse/open_spec/lessons_test.exs` passes S1 to S4; `Lagrange.Loop.Finish.archive/2` reads the entries before `openspec archive` and calls `Gatehouse.Lessons.guard/2` after it. On `main` no check reads `lessons:`, so S2's change passes there.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lessons.ex -- `String.ends_with?(check, ".md") ->` became `false ->`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/lessons_test.exs -- "a prose guard fails naming the change and the entry"
 - [ ] 3.2 Add `Gatehouse.OpenSpec.Citations`; verify `verification/FR-1018/S1` to `S4` with a fixture tree; oracle: S1's citation past a file's end passes on `main`.
 - [ ] 3.3 List both checks under `openspec_check`; verify by `mix openspec.check` passing over the tree with every change before this one exempt.
