@@ -23,9 +23,10 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
 
   # A fixture repository whose base commit holds the change with 2.1 open,
   # then a staged source file and a staged tasks.md with 2.1 in `box`.
-  defp fixture(root, box) do
+  defp fixture(root, box, base_files \\ %{}) do
     config(root, [])
     change(root, @change, %{"tasks.md" => tasks(" ")})
+    for {path, body} <- base_files, do: put(root, path, body)
     git_init(root)
     commit(root, "Base")
     put(root, "lib/profile.ex", "defmodule Profile do\nend\n")
@@ -65,6 +66,30 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert body(root) == TaskCommit.message(@change, task, [@coauthor]) <> "\n"
     assert body(root) =~ "\n\nChange: #{@change}\nTask: 2.1\n#{@coauthor}\n"
     assert {"", 0} = System.cmd("git", ~w(status --porcelain), cd: root)
+  end
+
+  @tag scenario: "coding-loop/FR-267/S1"
+  test "a task commit that deletes assertions is refused with nothing committed", %{tmp_dir: root} do
+    tests =
+      "defmodule ProfileTest do\n  test \"a\" do\n    assert 1 == 1\n    assert 2 == 2\n    assert 3 == 3\n  end\nend\n"
+
+    fixture(root, "x", %{"test/profile_test.exs" => tests})
+    git(root, ~w(checkout -q -b work))
+
+    put(
+      root,
+      "test/profile_test.exs",
+      "defmodule ProfileTest do\n  test \"a\" do\n    assert 1 == 1\n  end\nend\n"
+    )
+
+    git(root, ~w(add test/profile_test.exs))
+    before = head(root)
+
+    assert {out, status} = task_commit(root, [@change, "2.1"])
+
+    assert status != 0
+    assert out =~ "assertion lines removed"
+    assert head(root) == before
   end
 
   @tag scenario: "coding-loop/FR-145/S2"

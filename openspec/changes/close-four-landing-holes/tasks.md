@@ -6,7 +6,9 @@
 
 ## 2. task_commit runs test_integrity
 
-- [ ] 2.1 Write `coding-loop/FR-267/S1` first in `packages/gatehouse_openspec/test/task_commit_test.exs`: a staged diff that deletes assertions makes `task_commit` refuse with the step's message and commit nothing; red while it commits. Then run `Gatehouse.SourceRules.TestIntegrity` as an agent in the task before the commit. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/task_commit_test.exs`.
+- [x] 2.1 Write `coding-loop/FR-267/S1` first in `packages/gatehouse_openspec/test/task_commit_test.exs`: a staged diff that deletes assertions makes `task_commit` refuse with the step's message and commit nothing; red while it commits. Then run `Gatehouse.SourceRules.TestIntegrity` as an agent in the task before the commit. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/task_commit_test.exs`. Verify: the 7 tests of `task_commit_test.exs` pass.
+  Fault-injection: packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.task_commit.ex -- the code before this task, with no `test_integrity` run (the test was red: status 0 and a commit)
+  Caught-by: packages/gatehouse_openspec/test/task_commit_test.exs -- "a task commit that deletes assertions is refused with nothing committed"
 
 ## 3. A mirror-only row
 
