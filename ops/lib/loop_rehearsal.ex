@@ -62,6 +62,34 @@ defmodule Ops.LoopRehearsal do
     end
   end
 
+  @doc """
+  The open changes to rehearse before a prepush: the stale ones, and, when the
+  diff changes the loop's accounting, each open change the `loop.rehearsal`
+  step names that holds no `rehearsal.txt` (`coding-loop/FR-266`).
+  """
+  @spec pending(Path.t(), keyword()) :: [String.t()]
+  def pending(root, opts \\ []) do
+    base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
+
+    missing =
+      with nil <- Base.skip(root, base),
+           {:ok, changes} <- Base.changes(root, base),
+           {:ok, fork} <- Base.fork(root, base),
+           paths = Enum.map(changes, &elem(&1, 1)),
+           true <- Enum.any?(paths, &accounting?/1) do
+        tree = tree(root)
+
+        for name <- names(root, fork, paths, :all),
+            File.dir?(Path.join(root, "openspec/changes/#{name}")),
+            tree != nil and recorded(root, name) != tree,
+            do: name
+      else
+        _ -> []
+      end
+
+    Enum.uniq(stale(root) ++ missing)
+  end
+
   defp accounting?(@loop <> rest),
     do: rest in @accounting or String.starts_with?(rest, "agent/")
 
