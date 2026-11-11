@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate tolerate-an-unreachable-apt-source --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate tolerate-an-unreachable-apt-source --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
