@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.HostProfile do
   is the account's own container engine socket and reaches every process the
   loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
   CLI accounts every loop reading the profile spreads its turns over
-  (`coding-loop/FR-240`).
+  (`coding-loop/FR-240`). A `verify_host` is the ssh destination the run's gates run
+  on (`Lagrange.Loop.Gate`); without one they run here.
   """
   @moduledoc tier: :internal
 
@@ -17,6 +18,7 @@ defmodule Lagrange.Loop.HostProfile do
     :database,
     :service,
     :docker_host,
+    :verify_host,
     :lanes,
     :plan,
     :weekly_tokens,
@@ -130,6 +132,7 @@ defmodule Lagrange.Loop.HostProfile do
       "root" => profile.root,
       "database" => redact(profile.database),
       "service" => Atom.to_string(profile.service),
+      "verify_host" => profile.verify_host,
       "accounts" => Enum.map(profile.accounts, & &1.name),
       "supplied" => profile.given |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
       "budgets" =>
@@ -149,8 +152,8 @@ defmodule Lagrange.Loop.HostProfile do
         else: "Host profile: none (no file at #{profile.path}), every default"
 
     values =
-      for key <- [:name, :root, :database, :service, :docker_host],
-          key != :docker_host or Map.has_key?(profile.given, :docker_host) do
+      for key <- [:name, :root, :database, :service, :docker_host, :verify_host],
+          key not in [:docker_host, :verify_host] or Map.has_key?(profile.given, key) do
         source = if Map.has_key?(profile.given, key), do: "profile", else: "default"
         value = if key == :database, do: redact(profile.database), else: Map.fetch!(profile, key)
         "  #{key}: #{value} (#{source})"
@@ -219,6 +222,7 @@ defmodule Lagrange.Loop.HostProfile do
         database: env["LAGRANGE_LOOP_DATABASE_URL"] || @default_database,
         service: :none,
         docker_host: nil,
+        verify_host: nil,
         lanes: nil,
         plan: nil,
         weekly_tokens: nil,
@@ -276,8 +280,9 @@ defmodule Lagrange.Loop.HostProfile do
     end)
   end
 
-  defp value(key, v) when key in [:name, :database, :docker_host] and is_binary(v) and v != "",
-    do: {:ok, v}
+  defp value(key, v)
+       when key in [:name, :database, :docker_host, :verify_host] and is_binary(v) and v != "",
+       do: {:ok, v}
 
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}

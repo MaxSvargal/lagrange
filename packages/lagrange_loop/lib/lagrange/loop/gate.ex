@@ -23,38 +23,103 @@ defmodule Lagrange.Loop.Gate do
           fix: String.t() | nil
         }
   @type check :: %{
+          optional(:fix) => String.t(),
           passed: boolean(),
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
-          environment: :disk | :read_only | :docker | :unknown | nil,
+          environment: :disk | :read_only | :docker | :unreachable | :unknown | nil,
           tree: String.t()
         }
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
   `mix gatehouse.run` argv head (a test passes a script); `:env` adds the
-  loop's `GATEHOUSE_*` context variables.
+  loop's `GATEHOUSE_*` context variables. With `:host` the command runs in
+  `dir` on that ssh destination (`:ssh` replaces the `ssh` executable), its
+  output and exit status read as a local run's; a host ssh cannot reach
+  ends the check `environment: :unreachable` with the command to fix it,
+  and nothing runs here instead.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
     [exe | head] = Keyword.get(opts, :command, ["mix", "gatehouse.run"])
     tree = Worktree.snapshot_tree(dir)
 
-    {out, status} =
-      System.cmd(exe, head ++ [gate, "--base", base, "--json"],
-        cd: dir,
-        env: [
-          {"GATEHOUSE_ACTOR", "agent"},
-          {"GATEHOUSE_LOOP", "1"},
-          {"MIX_ENV", "test"},
-          {"CLAUDECODE", nil}
-          | Keyword.get(opts, :env, [])
-        ],
-        stderr_to_stdout: true
-      )
+    env = [
+      {"GATEHOUSE_ACTOR", "agent"},
+      {"GATEHOUSE_LOOP", "1"},
+      {"MIX_ENV", "test"},
+      {"CLAUDECODE", nil}
+      | Keyword.get(opts, :env, [])
+    ]
 
-    out |> parse(status) |> Map.put(:tree, tree)
+    argv = [exe | head ++ [gate, "--base", base, "--json"]]
+
+    case run(argv, dir, env, opts[:host], opts) do
+      {:unreachable, out} -> unreachable(opts[:host], out) |> Map.put(:tree, tree)
+      {out, status} -> out |> parse(status) |> Map.put(:tree, tree)
+    end
+  end
+
+  @doc """
+  Wraps `check` so every call runs on the profile's `verify_host`; a
+  profile without one gives `check` back.
+  """
+  @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
+          (Path.t(), String.t(), String.t(), keyword() -> check())
+  def on_host(check, %{verify_host: host}) when is_binary(host),
+    do: fn dir, gate, base, opts ->
+      check.(dir, gate, base, Keyword.put_new(opts, :host, host))
+    end
+
+  def on_host(check, _profile), do: check
+
+  @doc "The remote shell line that runs `argv` in `dir` under `env`."
+  @spec remote(Path.t(), [{String.t(), String.t() | nil}], [String.t()]) :: String.t()
+  def remote(dir, env, argv) do
+    env = env |> Enum.reverse() |> Enum.uniq_by(&elem(&1, 0)) |> Enum.reverse()
+    unset = for {name, nil} <- env, do: ["-u", name]
+    set = for {name, value} when is_binary(value) <- env, do: name <> "=" <> value
+
+    "cd #{word(dir)} && " <>
+      Enum.map_join(["env" | List.flatten(unset)] ++ set ++ argv, " ", &word/1)
+  end
+
+  @ssh_failed 255
+
+  defp run([exe | args], dir, env, nil, _opts),
+    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+
+  defp run(argv, dir, env, host, opts) do
+    ssh = Keyword.get(opts, :ssh, "ssh")
+    args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote(dir, env, argv)]
+
+    case System.cmd(ssh, args, stderr_to_stdout: true) do
+      {out, @ssh_failed} -> {:unreachable, out}
+      result -> result
+    end
+  end
+
+  defp unreachable(host, out) do
+    said = out |> String.trim() |> String.split("\n") |> List.last()
+
+    %{
+      passed: false,
+      gaming: false,
+      findings: [],
+      failing: [],
+      environment: :unreachable,
+      fix:
+        "the verify host #{host} did not answer (#{said}); make `ssh -o BatchMode=yes #{host} true` " <>
+          "succeed, or remove verify_host from the host profile to verify here"
+    }
+  end
+
+  defp word(word) do
+    if Regex.match?(~r/\A[A-Za-z0-9_.\/@:=+,-]+\z/, word),
+      do: word,
+      else: "'" <> String.replace(word, "'", "'\\''") <> "'"
   end
 
   @doc "The check `--json` output and exit status describe."

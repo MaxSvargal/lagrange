@@ -1,7 +1,10 @@
 ## 1. Remote verification
 
-- [ ] 1.1 Add `verify_host` to the host profile and a remote form of the gate runner that returns the output and exit code unchanged. Verify: a test with a stub SSH command asserts the exit code and output pass through, and an unreachable host stops with the fix.
+- [x] 1.1 Add `verify_host` to the host profile and a remote form of the gate runner that returns the output and exit code unchanged. Verify: a test with a stub SSH command asserts the exit code and output pass through, and an unreachable host stops with the fix.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- `@ssh_failed 255` became `254`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_remote_test.exs -- "an unreachable host ends the check with the fix and runs nothing here"
 - [ ] 1.2 Route a loop agent's `precommit`, `test` and `prepush` through it when the profile names a host. Verify: the stub records the three commands.
+  Partial: the run's `precommit` and `prepush` checks route through `verify_host` (`Gate.on_host/2` in the runner; `gate_remote_test.exs` "a profile's verify_host routes the run's gate and finish gate over ssh", caught when the wrap is removed). The coder's own `mix test` runs in its tool shell and is not routed: it needs a decision on how (a `mix` shim on the coder's PATH, or only the runner's checks verify remotely).
 
 ## 2. The mirror base
 
