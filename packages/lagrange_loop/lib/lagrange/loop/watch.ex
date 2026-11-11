@@ -48,7 +48,8 @@ defmodule Lagrange.Loop.Watch do
   (`fn kind, changes, opts -> any end`, run for each loop the tick
   creates; the default runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
-  `:worktrees`, `:staging` (the
+  `:worktrees`, `:now` (the clock of the health items, default the
+  time), `:staging` (the
   options of `Lagrange.Loop.Staging.tick/4`), and the runner options
   passed through. Returns the decision with the commit read.
   """
@@ -112,6 +113,9 @@ defmodule Lagrange.Loop.Watch do
 
     if decision.start == [] and decision.plan == [] and live == [],
       do: Inbox.digest(root, commit, rows, config)
+
+    tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
+    Lagrange.Loop.Health.stall(root, tick, config)
 
     staging_opts = Keyword.merge([base: base, worktrees: opts[:worktrees]], opts[:staging] || [])
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))

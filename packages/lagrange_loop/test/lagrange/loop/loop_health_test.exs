@@ -1,7 +1,10 @@
 defmodule Lagrange.Loop.LoopHealthTest do
   # protects: coding-loop/FR-271 to FR-273 a waiting change names its root cause, a
-  # failed loop's change stays waiting, and a failed unit is released, retried, then parked.
+  # failed loop's change stays waiting, a failed unit is released, retried, then parked,
+  # and a loop idle with work says so once.
   use Lagrange.Loop.Case, async: false
+
+  import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Claims, Config, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop}
@@ -227,6 +230,92 @@ defmodule Lagrange.Loop.LoopHealthTest do
     assert [%{data: data}] = events(loop, "orphaned")
     assert data["tail"] =~ ~r/^unavailable: .*No journal files were found/
     assert data["result"] == "exit-code"
+  end
+
+  @stalled %{
+    "a" => planned("status: draft\n"),
+    "b" => planned("status: approved\ndepends_on: [a]\n")
+  }
+
+  defp later(minutes), do: DateTime.add(DateTime.utc_now(), minutes * 60, :second)
+
+  defp stalls(root), do: Enum.filter(Inbox.items(root), &(&1.kind == "stall"))
+
+  defp stall_tick(root, minutes, opts \\ []) do
+    err =
+      capture_io(:stderr, fn ->
+        send(self(), {:tick, tick(root, [now: later(minutes)] ++ opts)})
+      end)
+
+    assert_received {:tick, decision}
+    {decision, err |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "warning:"))}
+  end
+
+  defp stall_notices(dir), do: Enum.filter(notified(dir), &(&1["kind"] == "stall"))
+
+  @tag scenario: "coding-loop/FR-272/S1"
+  test "no stall item before the threshold, one after", %{dir: dir} do
+    root = repo!(dir, @stalled, config: on_wait(dir) <> ", health: [stall_minutes: 30]]")
+    loop!(root, ["x"], :converged)
+
+    Ash.create!(
+      Event,
+      %{repo_root: root, change: "x", kind: "watch_started", data: %{}},
+      action: :record
+    )
+
+    assert {_, []} = stall_tick(root, 29)
+    assert stalls(root) == []
+
+    assert {_, [warning]} = stall_tick(root, 31)
+    assert warning =~ "1 changes wait"
+    assert [item] = stalls(root)
+    assert item.addressee == "orchestrator"
+    assert item.reason =~ "b: waiting on a, a draft"
+    assert [_] = stall_notices(dir)
+  end
+
+  @tag scenario: "coding-loop/FR-272/S2"
+  test "later stalled ticks repeat nothing", %{dir: dir} do
+    root = repo!(dir, @stalled, config: on_wait(dir) <> "]")
+
+    assert {_, [_]} = stall_tick(root, 31)
+    for m <- [32, 33, 34], do: assert({_, []} = stall_tick(root, m))
+
+    assert [_] = stalls(root)
+    assert [_] = stall_notices(dir)
+  end
+
+  @tag scenario: "coding-loop/FR-272/S3"
+  test "the stall item closes when work moves", %{dir: dir} do
+    root = repo!(dir, @stalled)
+    stall_tick(root, 31)
+    assert [_] = stalls(root)
+
+    git!(root, ["rm", "-r", "-q", "openspec/changes/a"])
+    archive!(root, "a")
+
+    assert {%{start: [["b"]]}, []} = stall_tick(root, 32)
+    assert stalls(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-272/S5"
+  test "a long gate in a live unit is not a stall", %{dir: dir} do
+    root = repo!(dir, Map.put(@stalled, "c", planned()))
+    bin = units!(dir)
+    loop = unit_loop!(root, "c")
+    File.write!(Path.join(bin, "units/" <> loop.owner), "active\n")
+
+    assert {_, []} = stall_tick(root, 120, path: bin <> ":" <> System.get_env("PATH", ""))
+    assert Ash.get!(Loop, loop.id).outcome == nil
+    assert stalls(root) == []
+  end
+
+  test "stall_minutes: nil opens no stall item", %{dir: dir} do
+    root = repo!(dir, @stalled, config: "[health: [stall_minutes: nil]]")
+
+    assert {_, []} = stall_tick(root, 600)
+    assert stalls(root) == []
   end
 
   test "health: holds the thresholds, each minutes key may be nil" do
