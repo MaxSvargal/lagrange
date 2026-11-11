@@ -56,7 +56,7 @@ green, every ticked task states its verify step and, for behaviour, its
 `Fault-injection:` and `Caught-by:` lines, and the change's ids are free
 of collisions (`mix gatehouse.openspec.ids`).
 
-Pass: collect it. When the batch is done or the queue idles, land every
+Pass: land it with its batch. When the batch is done or the queue idles, land every
 passed lane at once with `mix lagrange.land BRANCH... --name NAME`: one
 trial merge and one prepush for the batch, never one per lane. A lane
 that lands alone follows `lagrange-reviewer/references/landing.md` step
