@@ -5,7 +5,3 @@
 ## 2. The skill
 
 - [ ] 2.1 Write `verification/FR-1187/S3` first in `packages/gatehouse_openspec/test/propose_skill_test.exs`, reading the shipped skill text; red while the skill does not require the file. Then edit the `openspec-propose` skill under `packages/gatehouse_openspec/usage-rules/skills/openspec-propose` to write `proposed/contract.yaml`. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/propose_skill_test.exs`. Fault-injection plan: delete the contract line from the skill; S3 fails. Oracle: a test that greps for the word "contract" anywhere passes with a stray mention and fails the check for the file path `proposed/contract.yaml`. {tokens: 15000}
-
-## 3. Gates
-
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate require-a-proposed-contract-to-approve --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

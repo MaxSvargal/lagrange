@@ -5,7 +5,3 @@
 ## 2. Land
 
 - [ ] 2.1 Write `coding-loop/FR-246/S7` first in `packages/lagrange_loop/test/lagrange/loop/land_rehearse_test.exs`; red while `mix lagrange.land` fails on a stale rehearsal. Then make the land run rehearse each stale change as the orchestrator actor on the land tree and commit the `rehearsal.txt` files there before its gates. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH=../../deps mix test test/lagrange/loop/land_rehearse_test.exs`. Fault-injection plan: commit nothing after the rehearsal; S7 fails because the tree is dirty at the gates. Oracle: a land that rehearses but runs as the agent actor passes the file check and fails S7's actor assertion. {tokens: 30000}
-
-## 3. Gates
-
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-only-the-diffs-rehearsals-at-commit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
