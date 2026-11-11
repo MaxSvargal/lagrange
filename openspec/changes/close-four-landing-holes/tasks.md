@@ -15,3 +15,9 @@
 - [x] 3.1 Write `deployment/FR-305/S1` and `S2` first in `packages/lagrange_host/test/loop_checkout_test.exs`: the row check refuses a `checkout` that is no boolean, and the role's checkout list leaves out a `checkout: false` row; red while neither exists. Then add the field to `LoopRows`, define `lagrange_loop_checkout_repos` in `defaults/main.yml` and loop over it in `account.yml`. Verify with `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test --include local_play test/loop_checkout_test.exs test/loop_git_insteadof_test.exs`. Verify: the 9 tests of the three loop row files pass.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml -- the list without the `checkout: false` filter, and `LoopRows` without the boolean check (both tests were red before)
   Caught-by: packages/lagrange_host/test/loop_checkout_test.exs -- "a checkout: false row is left out of the checkouts and the account loop reads the list"
+
+## 4. zip on the loop host
+
+- [x] 4.1 Write a test first in `packages/lagrange_host/test/base_packages_test.exs` that the loop play's `lagrange_base_extra_packages` and the molecule scenario list `zip`; red while neither does. Then add `zip` to `playbook.ex` and `molecule/loop_host/loop.yml` (`priv/molecule/packages.list` holds role-declared packages only, so it is unchanged). Verify with `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/base_packages_test.exs`. Verify: the 2 tests pass.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- the list without `zip` (the test was red before)
+  Caught-by: packages/lagrange_host/test/base_packages_test.exs -- "the loop play and its molecule scenario install zip"

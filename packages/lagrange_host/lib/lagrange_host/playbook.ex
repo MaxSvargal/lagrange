@@ -54,7 +54,7 @@ defmodule LagrangeHost.Playbook do
     lagrange_masked_services: [],
     lagrange_restart_services: true,
     lagrange_confinement_slices: [],
-    lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session),
+    lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session zip),
     lagrange_toolchain_owner: "root",
     lagrange_toolchain_root: "/opt/lagrange-loop",
     lagrange_mise_data: "/opt/mise",
