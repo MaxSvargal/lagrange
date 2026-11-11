@@ -118,5 +118,5 @@ skip pushes of only claim and id refs.
   instead? Options: no, one proof on the exact tree is enough
   (recommended); or push a `land/NAME` ref the mirror proves.
 - `let-an-agent-rewrite-a-test-under-review` relies on the `rewritten`
-  finding (`verification/FR-1044`); it needs a revision once task 6.1
-  lands.
+  finding (`verification/FR-1044`), which task 6.1 keeps for every change
+  but a move; its scenarios now say a move needs no trailer.

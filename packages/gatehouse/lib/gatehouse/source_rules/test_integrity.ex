@@ -6,8 +6,12 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   is an existing test file changed while no implementation file changes,
   meaning a file under a `lib/` directory, under the repository's
   `.githooks/` directory, or under a `priv/` directory outside its `test*`
-  and `fixtures` entries. A new test file is never a rewrite. An agent's finding blocks;
-  anyone else's is reported (`Gatehouse.Actor`).
+  and `fixtures` entries. A new test file is never a rewrite. An assertion
+  line removed from one test file that another test file of the diff adds
+  unchanged, whitespace aside, is moved: it counts on neither side, and an
+  existing test file whose only removed assertion lines are moved, and that
+  moves one, is no rewrite. An agent's finding blocks; anyone else's is
+  reported (`Gatehouse.Actor`).
 
   A line counts once however many assertions it holds, and an assertion
   folded into a helper is not counted. `source_rules:` in `.gatehouse.exs`
@@ -68,8 +72,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
-         {:ok, counts} <- counts(root, base, tests, assertions(config)) do
-      found = weakened(tests, counts) ++ rewritten(tests, changes)
+         {:ok, lines} <- assertion_lines(root, base, tests, assertions(config)) do
+      {lines, moved} = moves(lines)
+      found = weakened(tests, lines) ++ rewritten(tests, changes, lines, moved)
       {:ok, Enum.map(found, &Map.put(&1, :report, report?))}
     else
       reason when is_binary(reason) -> {:skipped, reason}
@@ -82,9 +87,10 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp assertions(config), do: get_in(config, [:integrity, :assertions]) || @assertions
 
-  defp weakened(tests, counts) do
+  defp weakened(tests, lines) do
     for {_kind, path} <- tests,
-        {removed, added} = Map.get(counts, path, {0, 0}),
+        {removed, added} = Map.get(lines, path, {[], []}),
+        {removed, added} = {length(removed), length(added)},
         removed > added,
         do: %{
           file: path,
@@ -95,12 +101,13 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         }
   end
 
-  defp rewritten(tests, changes) do
+  defp rewritten(tests, changes, lines, moved) do
     if Enum.any?(changes, fn {_kind, path} -> implementation?(path) end) do
       []
     else
       for {kind, path} <- tests,
           kind in [:modified, :deleted],
+          not moved?(path, lines, moved),
           do: %{
             file: path,
             line: nil,
@@ -109,6 +116,33 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
                 "change the code it covers with it, or have a person commit it"
           }
     end
+  end
+
+  defp moved?(path, lines, moved),
+    do: MapSet.member?(moved, path) and elem(Map.get(lines, path, {[], []}), 0) == []
+
+  # Takes each removed line that another file adds out of both, and the set
+  # of files a moved line left or reached.
+  defp moves(lines) do
+    paths = lines |> Map.keys() |> Enum.sort()
+
+    Enum.reduce(paths, {lines, MapSet.new()}, fn from, {lines, moved} ->
+      {removed, _added} = lines[from]
+
+      {kept, lines, moved} =
+        Enum.reduce(removed, {[], lines, moved}, fn line, {kept, lines, moved} ->
+          case Enum.find(paths, &(&1 != from and line in elem(lines[&1], 1))) do
+            nil ->
+              {[line | kept], lines, moved}
+
+            to ->
+              lines = Map.update!(lines, to, fn {r, a} -> {r, List.delete(a, line)} end)
+              {kept, lines, moved |> MapSet.put(from) |> MapSet.put(to)}
+          end
+        end)
+
+      {Map.update!(lines, from, fn {_r, a} -> {Enum.reverse(kept), a} end), moved}
+    end)
   end
 
   defp implementation?(path) do
@@ -124,27 +158,28 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp support?(entry), do: String.starts_with?(entry, "test") or entry in ["fixture", "fixtures"]
 
-  defp counts(root, base, tests, pattern) do
+  defp assertion_lines(root, base, tests, pattern) do
     {new, tracked} = Enum.split_with(tests, fn {kind, _} -> kind == :added end)
     new = Enum.map(new, &elem(&1, 1))
     tracked = Enum.map(tracked, &elem(&1, 1))
 
     with {:ok, diff} <- Base.diff(root, base, tracked ++ new) do
-      counted = count_diff(diff, pattern)
+      counted = diff_lines(diff, pattern)
 
       untracked =
         for path <- new, not Map.has_key?(counted, path), into: %{} do
           text = File.read!(Path.join(root, path))
-          {path, {0, matching(String.split(text, "\n"), pattern)}}
+          {path, {[], matching(String.split(text, "\n"), pattern)}}
         end
 
       {:ok, Map.merge(counted, untracked)}
     end
   end
 
-  # Per file of a zero-context `git diff`, `{removed, added}` lines matching `pattern`.
-  defp count_diff(diff, pattern) do
-    {counts, _file, _in_hunk} =
+  # Per file of a zero-context `git diff`, `{removed, added}` lines matching
+  # `pattern`, whitespace collapsed.
+  defp diff_lines(diff, pattern) do
+    {lines, _file, _in_hunk} =
       diff
       |> String.split("\n")
       |> Enum.reduce({%{}, nil, false}, fn line, {counts, file, in_hunk} ->
@@ -166,7 +201,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         end
       end)
 
-    counts
+    Map.new(lines, fn {file, {removed, added}} ->
+      {file, {Enum.reverse(removed), Enum.reverse(added)}}
+    end)
   end
 
   defp header_path(line) do
@@ -175,17 +212,18 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   end
 
   defp bump(counts, file, line, pattern, index) do
-    if Regex.match?(pattern, String.slice(line, 1..-1//1)) do
-      Map.update(
-        counts,
-        file,
-        put_elem({0, 0}, index, 1),
-        &put_elem(&1, index, elem(&1, index) + 1)
-      )
-    else
-      Map.put_new(counts, file, {0, 0})
-    end
+    text = String.slice(line, 1..-1//1)
+
+    if Regex.match?(pattern, text),
+      do:
+        Map.update(counts, file, put_elem({[], []}, index, [normal(text)]), fn sides ->
+          put_elem(sides, index, [normal(text) | elem(sides, index)])
+        end),
+      else: Map.put_new(counts, file, {[], []})
   end
 
-  defp matching(lines, pattern), do: Enum.count(lines, &Regex.match?(pattern, &1))
+  defp matching(lines, pattern),
+    do: for(line <- lines, Regex.match?(pattern, line), do: normal(line))
+
+  defp normal(line), do: line |> String.split() |> Enum.join(" ")
 end

@@ -34,9 +34,11 @@
   Fault-injection: packages/lagrange_host/test/support/loop_host_case.ex -- copy/1 hands every test the one converged template instead of a fresh copy
   Caught-by: packages/lagrange_host/test/loop_host_green_proof_test.exs -- "a pass moves green to a tip one commit ahead and leaves no marker"
 
-## 6. test_integrity keeps weakened and drops rewritten
+## 6. test_integrity stops counting moved assertions
 
-- [ ] 6.1 Write `verification/FR-1002/S2` and `S5` first in `packages/gatehouse/test/gatehouse/source_rules/test_integrity_test.exs`; red while a rewrite alone blocks. Then delete `rewritten/2`, `implementation?/1`, `support?/1` and the moduledoc's rewrite text from `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex`. Verify the file's tests. Fault-injection plan: keep `rewritten/2` for agents only; S2 blocks. Oracle: a rule that drops `weakened/2` too passes S2 and fails S1. {tokens: 15000}
+- [x] 6.1 Stop counting moved assertions. Write `verification/FR-1002/S2`, `S9` and `S10` first in `packages/gatehouse/test/gatehouse/source_rules/test_integrity_test.exs`; red while a moved assertion counts. Then in `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex` match each assertion line removed from one test file against the lines another test file of the diff adds, whitespace-normalised, count a match on neither side for `weakened`, and let `rewritten` pass an existing test file whose only removed assertion lines are moved and that moves one; an assertion whose content changes with no lib change still blocks. Verify the file's tests, and that the branch's `loop_host` split of task 5.1 leaves no `test_integrity` finding. Fault-injection plan: match moves by file name only; S10 passes. Oracle: a rule that also drops `rewritten` passes S9 and fails S2. {tokens: 15000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex -- a removed line matched to any other test file that adds a line, by file name only; S10's changed move passed
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules/test_integrity_test.exs -- "an assertion moved to another test file that also changes blocks"
 
 ## 7. Loops outlive the watch
 

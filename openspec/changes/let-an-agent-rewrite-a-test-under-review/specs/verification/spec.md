@@ -11,7 +11,9 @@ record each finding as an open review item in the verdict record of
 and the reason. A trailer that names a path the diff does not change, or
 whose reason is empty, SHALL be a finding that blocks, naming the
 trailer. A test file the diff changes that no trailer names SHALL be
-judged as `verification/FR-1002` says.
+judged as `verification/FR-1002` says; an assertion line it moves
+unchanged to another test file of the diff is no finding there
+(`verification/FR-1002/S9`) and needs no trailer.
 
 `mix gatehouse.rewrite` SHALL list the open items, and `mix
 gatehouse.rewrite decide COMMIT PATH keep --evidence TEXT` or `decide
@@ -25,13 +27,13 @@ an item of the branch is open, naming each item.
 
 #### Scenario: a declared rewrite passes {#verification/FR-1044/S1}
 - **GIVEN** `GATEHOUSE_ACTOR=agent` and a diff that changes `test/a_test.exs`, removing three `assert` lines and adding one, with no `lib/` change
-- **WHEN** the commit carries `Test-Rewrite: test/a_test.exs - assertions move to the scenario test`
+- **WHEN** the commit carries `Test-Rewrite: test/a_test.exs - flaky test rewritten at its cause`
 - **THEN** the step ends `warned` naming the file, 3 and 1, the commit is made, and `mix gatehouse.rewrite` lists one open item with the commit, the file, both counts and the reason
 
 #### Scenario: an undeclared rewrite still blocks {#verification/FR-1044/S2}
 - **GIVEN** the diff of S1
 - **WHEN** the commit carries no `Test-Rewrite:` trailer
-- **THEN** the step blocks naming the file, as `verification/FR-1002/S2` says, and no item is recorded
+- **THEN** the step blocks naming the file, as `verification/FR-1002/S1` and `S2` say, and no item is recorded
 
 #### Scenario: a trailer that declares nothing {#verification/FR-1044/S3}
 - **GIVEN** the diff of S1
