@@ -10,7 +10,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   touching anything. With a change, claims it for the lane on the claims
   remote first (`coding-loop/FR-241`) and creates nothing when the claim is
   taken or the remote does not answer, dropping the claim when the
-  worktree is not added.
+  worktree is not added. A base on a remote (`REMOTE/BRANCH`) is fetched
+  first and the lane starts at the fetched tip.
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -41,7 +42,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     with :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
-         :ok <- add(root, branch, dir, base) |> unclaim(root, opts[:change]),
+         :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
          :ok <- clone_in(root, dir),
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
@@ -87,6 +88,33 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp unclaim(error, root, change) do
     if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
     error
+  end
+
+  defp start(root, branch, dir, base) do
+    with {:ok, from} <- base(root, base), do: add(root, branch, dir, from)
+  end
+
+  defp base(root, base) do
+    with [remote, branch] <- String.split(base, "/", parts: 2),
+         {_, 0} <- git(root, ["remote", "get-url", remote]) do
+      fetch(root, remote, branch, base)
+    else
+      _ -> {:ok, base}
+    end
+  end
+
+  defp fetch(root, remote, branch, base) do
+    case git(root, ["fetch", "-q", remote, "+refs/heads/#{branch}:refs/remotes/#{base}"]) do
+      {_, 0} ->
+        {:ok, base}
+
+      {out, _} ->
+        {:error,
+         "could not fetch #{branch} from #{remote}; nothing created:\n" <>
+           String.trim(out) <>
+           "\nfix: make `git -C #{root} fetch #{remote} #{branch}` succeed, " <>
+           "or pass a local base"}
+    end
   end
 
   defp add(root, branch, dir, base) do

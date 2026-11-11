@@ -210,4 +210,48 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert msg =~ "git worktree add failed"
     assert IdClaims.holder(ctx.main, "server", "e", "refs/claims/") == nil
   end
+
+  defp mirror!(ctx) do
+    mirror = Path.join(ctx.tmp_dir, "mirror.git")
+    {_, 0} = System.cmd("git", ["init", "-q", "--bare", "-b", "main", mirror])
+    git!(ctx.main, ["remote", "add", "server", mirror])
+    git!(ctx.main, ["push", "-q", "server", "main"])
+    git!(ctx.main, ["fetch", "-q", "server"])
+
+    elsewhere = Path.join(ctx.tmp_dir, "elsewhere")
+    {_, 0} = System.cmd("git", ["clone", "-q", mirror, elsewhere])
+    git(elsewhere, ~w(config user.email t@example.com))
+    git(elsewhere, ~w(config user.name t))
+    put(elsewhere, "landed.txt", "landed")
+    commit(elsewhere, "landed")
+    git!(elsewhere, ["push", "-q", "origin", "main"])
+
+    {tip, 0} = System.cmd("git", ["-C", elsewhere, "rev-parse", "HEAD"])
+    String.trim(tip)
+  end
+
+  defp head(dir) do
+    {sha, 0} = System.cmd("git", ["-C", dir, "rev-parse", "HEAD"])
+    String.trim(sha)
+  end
+
+  test "a lane on the mirror's branch starts at the fetched tip, ahead of the local one", ctx do
+    tip = mirror!(ctx)
+    refute head(ctx.main) == tip
+
+    assert {:ok, path} =
+             LaneNew.create(ctx.main, "one", base: "server/main", dir: ctx.wt, env: ctx.env)
+
+    assert head(path) == tip
+  end
+
+  test "an unreachable mirror creates nothing and names the fix", ctx do
+    git!(ctx.main, ["remote", "add", "server", Path.join(ctx.tmp_dir, "gone.git")])
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "one", base: "server/main", dir: ctx.wt, env: ctx.env)
+
+    assert msg =~ "could not fetch main from server"
+    refute File.exists?(ctx.wt)
+  end
 end

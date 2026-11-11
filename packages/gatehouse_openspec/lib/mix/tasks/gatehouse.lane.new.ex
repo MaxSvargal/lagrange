@@ -2,7 +2,8 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   use Boundary, classify_to: Gatehouse.OpenSpec
   @shortdoc "Creates and prepares a lane worktree"
   @moduledoc """
-  Creates the lane worktree `lane/NAME` from `--base` (default `origin/main`)
+  Creates the lane worktree `lane/NAME` from `--base` (default `origin/main`,
+  fetched first)
   at `--dir` (default `<repo>-wt/NAME` beside the main checkout), clones this
   checkout's `deps/` and `_build/` into it, runs the session hook's
   once-per-lock preparation and installs the githooks, then prints the path
