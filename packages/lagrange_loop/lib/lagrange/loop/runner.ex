@@ -18,7 +18,8 @@ defmodule Lagrange.Loop.Runner do
   `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
-  checkout, `coding-loop/FR-140`).
+  checkout, `coding-loop/FR-140`). A `:loop` whose worktree exists
+  continues in it, as its unit's start again does (`coding-loop/FR-262`).
   """
   @moduledoc tier: :internal
 
@@ -176,21 +177,30 @@ defmodule Lagrange.Loop.Runner do
         )
 
     run = String.slice(loop.id, 0, 8)
-
-    worktree =
-      Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
-
-    from = from(root, opts[:from], changes)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
     [first | rest] = changes
 
-    :ok =
-      Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-        prepare: Keyword.get(opts, :prepare, true)
-      )
+    {loop, worktree} =
+      if loop.worktree && File.dir?(loop.worktree) do
+        {loop, loop.worktree}
+      else
+        worktree =
+          Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
 
-    Enum.each(rest, &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at])))
-    loop = Ash.update!(loop, %{worktree: worktree}, action: :place)
+        from = from(root, opts[:from], changes)
+
+        :ok =
+          Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+            prepare: Keyword.get(opts, :prepare, true)
+          )
+
+        Enum.each(
+          rest,
+          &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+        )
+
+        {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+      end
 
     depends =
       Map.new(changes, fn c ->

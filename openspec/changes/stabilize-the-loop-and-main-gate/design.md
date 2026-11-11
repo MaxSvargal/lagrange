@@ -42,11 +42,21 @@ This deletes `BaseProof` and four functions of `Preflight`.
 ### D4. A loop is a unit, not a task in the watch
 
 The watch starts each loop through `systemd-run --user --unit
-lagrange-loop-<run>` with `Restart=on-failure`,
-`RestartForceExitStatus=75` and `StartLimitBurst=3`, and reads a loop's
-liveness from the unit. Without `systemd-run` (a Mac) it keeps
+lagrange-loop-<run>` with `RestartForceExitStatus=75`,
+`StartLimitBurst=4` and `StartLimitIntervalSec=infinity`, and reads a
+loop's liveness from the unit. `Restart=` stays `no`, so only an exit 75
+starts the loop again: an exit 10 (waiting on a person) or 1 (refused)
+must not run again, and the start limit counts the first start, so four
+starts are the first and three restarts. The unit runs `mix lagrange.loop
+run CHANGE --loop RUN`, which reads the options the `watch_started` event
+recorded; a start again finds the loop's worktree and continues in it on
+the loop's branch. The unit gets no credential on its command line: it
+takes the account's `loop.env` as its `EnvironmentFile` and copies the
+named variables from the watch's environment by name. When `systemctl`
+cannot answer, a loop counts as live, so a manager hiccup starts no
+second loop on the same branch. Without `systemd-run` (a Mac) it keeps
 `Task.start`. Bounded waits exit 75 and the unit's restart resumes the
-loop from its branch through the runner's existing `--from`.
+loop.
 
 ### D5. The clone holds no branch of its own
 
