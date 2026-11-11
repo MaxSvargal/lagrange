@@ -1,0 +1,3 @@
+## 1. The subject
+
+- [ ] 1.1 Write `coding-loop/FR-237/S3` first in `packages/gatehouse_openspec/test/task_commit_test.exs`, running `message/3` over every directory name in `openspec/changes` and the real commit-msg hook; red while the longest name gives an 83-character subject. Then drop the `CHANGE ID: ` prefix in `TaskCommit.message/3` and update `S1` and the tests and docs that quote the old subject. Verify with `cd packages/gatehouse_openspec && MIX_DEPS_PATH=../../deps mix test test/task_commit_test.exs`. Fault-injection plan: restore the prefix; S3 fails on the longest name. Oracle: a test over a short fixture name passes with the prefix and fails only on the real longest name. {tokens: 20000}
