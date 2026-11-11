@@ -100,8 +100,10 @@ defmodule Lagrange.Workspace.MixProject do
   end
 
   defp install_git_hooks(_args) do
-    case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
-      {_, 0} -> Mix.shell().info("git core.hooksPath -> .githooks")
+    case System.cmd("git", ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"],
+           stderr_to_stdout: true
+         ) do
+      {_, 0} -> Mix.shell().info("git core.hooksPath -> packages/gatehouse/priv/githooks")
       {output, status} -> Mix.shell().info("could not set core.hooksPath (#{status})\n" <> output)
     end
   end

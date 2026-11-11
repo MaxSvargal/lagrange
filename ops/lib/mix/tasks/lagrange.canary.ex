@@ -7,7 +7,7 @@ defmodule Mix.Tasks.Lagrange.Canary do
   to this checkout, printing one `ok|fail|skipped PRODUCT STEP` line per
   product with every failed step and the Lagrange commit (`testing/FR-295`).
 
-  `--after-push SHA` is the run `.githooks/pre-push` starts after a push to
+  `--after-push SHA` is the run `packages/gatehouse/priv/githooks/pre-push` starts after a push to
   `main`: it waits for `origin`'s `main` to be `SHA`, then builds the
   non-blocking products at `SHA` and writes a `canary` ledger row
   (`Ops.Canary.after_push/3`). `--since` is the remote's `main` before the

@@ -8,17 +8,13 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @repo Path.expand("../../../..", __DIR__)
-  @hook Path.join(@repo, ".githooks/commit-msg")
-  @pre_commit Path.join(@repo, ".githooks/pre-commit")
   @priv Path.expand("../../priv", __DIR__)
+  @hook Path.join(@priv, "githooks/commit-msg")
+  @pre_commit Path.join(@priv, "githooks/pre-commit")
   @scripts ~w(commit-msg-repair commit-msg-text fix-line pre-commit)
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
-  # Both hooks are protected from the lane: until a person wires the repair
-  # into `.githooks/commit-msg` and adds `.githooks/pre-commit` (SCR-001 of
-  # remove-the-places-agents-get-stuck), the scenarios over them cannot
-  # pass, so they wait rather than fail the suite.
+  # The scenarios over a hook wait while the hook lacks the repair.
   @external_resource @hook
   @external_resource @pre_commit
   @commit_msg_wired File.read!(@hook) =~ "commit-msg-repair"
@@ -32,8 +28,8 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
     for {hook, source} <- [{"commit-msg", @hook}, {"pre-commit", @pre_commit}],
         File.exists?(source) do
-      put!(root, ".githooks/#{hook}", File.read!(source))
-      File.chmod!(Path.join(root, ".githooks/#{hook}"), 0o755)
+      put!(root, "packages/gatehouse/priv/githooks/#{hook}", File.read!(source))
+      File.chmod!(Path.join(root, "packages/gatehouse/priv/githooks/#{hook}"), 0o755)
     end
 
     for script <- @scripts do
@@ -50,7 +46,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
     put!(root, ".gatehouse.exs", inspect(text: [cyrillic: :forbid]))
 
-    git!(root, ["config", "core.hooksPath", ".githooks"])
+    git!(root, ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"])
     git!(root, ["add", "-A"])
     git!(root, @author ++ ["commit", "-q", "--no-verify", "-m", "Base"])
     root
@@ -85,7 +81,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   describe "commit-msg" do
     unless @commit_msg_wired do
-      @describetag skip: "SCR-001: .githooks/commit-msg does not call commit-msg-repair yet"
+      @describetag skip: "the commit-msg hook does not call commit-msg-repair yet"
     end
 
     @tag subject: "verification/FR-1100/S1"

@@ -354,4 +354,36 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       assert setups(dir) == 1
     end
   end
+
+  describe "testing/FR-1190/S3" do
+    @describetag scenario: "testing/FR-1190/S3"
+
+    test "a checkout runs the hooks gatehouse ships, and a repository keeps its own",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      work = Path.join(dir, "work")
+      hook = Path.join(work, "packages/gatehouse/priv/githooks/pre-push")
+      File.mkdir_p!(Path.dirname(hook))
+      File.write!(hook, "#!/bin/sh\n")
+      git(~w(add packages), cd: work)
+      git(~w(commit -m hooks), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      seed_clone(dir, mirror)
+      git(~w(config core.hooksPath .githooks), cd: clone(dir, "dev1"))
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(config core.hooksPath), cd: clone(dir, "dev1")) ==
+               "packages/gatehouse/priv/githooks",
+             out
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
+
+      File.mkdir_p!(Path.join(clone(dir, "dev1"), "own"))
+      git(~w(config core.hooksPath own), cd: clone(dir, "dev1"))
+      {out, 0} = converge(dir, @accounts)
+      assert git(~w(config core.hooksPath), cd: clone(dir, "dev1")) == "own", out
+    end
+  end
 end

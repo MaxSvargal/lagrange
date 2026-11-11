@@ -11,7 +11,7 @@ defmodule Ops.Canary do
   `blocking: true` fails the step instead (`testing/FR-295`).
 
   The push gate builds only the blocking products; the rest build after the
-  push lands, started by `.githooks/pre-push`. While that hook starts no run
+  push lands, started by `packages/gatehouse/priv/githooks/pre-push`. While that hook starts no run
   after the push, the gate builds every product as before.
   """
 
@@ -57,7 +57,7 @@ defmodule Ops.Canary do
 
   @doc """
   The products the push gate builds: the blocking ones when `root`'s
-  `.githooks/pre-push` starts the run after the push, else every one.
+  `packages/gatehouse/priv/githooks/pre-push` starts the run after the push, else every one.
   """
   def in_push(root) do
     if after_push?(root),
@@ -66,7 +66,7 @@ defmodule Ops.Canary do
   end
 
   defp after_push?(root) do
-    case File.read(Path.join(root, ".githooks/pre-push")) do
+    case File.read(Path.join(root, "packages/gatehouse/priv/githooks/pre-push")) do
       {:ok, hook} -> String.contains?(hook, @after_push)
       {:error, _} -> false
     end

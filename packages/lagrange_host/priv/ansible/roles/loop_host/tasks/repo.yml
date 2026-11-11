@@ -240,6 +240,33 @@
     - lagrange_repo_setup.rc == 0
   changed_when: true
 
+# testing/FR-1190/S3: a repository's own hooks directory is kept, as `mix gatehouse.githooks` keeps it.
+- name: The checkout runs the hooks gatehouse ships, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        cd "$1" || exit 0
+        for d in packages/gatehouse/priv/githooks deps/gatehouse/priv/githooks deps/lagrange/packages/gatehouse/priv/githooks; do
+          [ -d "$d" ] || continue
+          cur=$(git config core.hooksPath) || cur=""
+          case "$cur" in
+            "$d") exit 0 ;;
+            "" | */gatehouse/priv/githooks) ;;
+            *) [ -d "$cur" ] && exit 0 ;;
+          esac
+          git config core.hooksPath "$d" && echo "set $d"
+          exit 0
+        done
+      - sh
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_hooks
+  changed_when: lagrange_repo_hooks.stdout | trim != ''
+
 # The unit is the one `mix lagrange.loop setup` writes for the checkout; its name is the checkout's (Lagrange.Loop.ServiceUnit.name/1).
 - name: The loop's user unit and whether it is enabled or active
   ansible.builtin.set_fact:

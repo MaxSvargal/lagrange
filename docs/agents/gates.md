@@ -38,7 +38,7 @@ from them; `mix gates.check` fails on a step with no fix.
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
-  plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
+  plugin's hook; `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
 - **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
   Gatehouse's usage rules).
 - **A `precommit` of a tree that already passed runs nothing**
