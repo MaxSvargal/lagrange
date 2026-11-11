@@ -20,8 +20,8 @@ defmodule Lagrange.Loop.Store.Loop do
     end
 
     update :place do
-      description("Records the worktree the loop runs in.")
-      accept([:worktree])
+      description("Records the worktree the loop runs in, or the unit that runs it.")
+      accept([:worktree, :owner])
     end
 
     update :finish do

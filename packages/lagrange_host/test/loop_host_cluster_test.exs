@@ -1,6 +1,8 @@
 # protects: the loop cluster is the one on the loop port whatever its name, an older major is upgraded by copy with the old one kept and noticed and never dropped, and a copy that would not fit is refused before anything moves (deployment/FR-249/S1, S2, S4)
 defmodule LagrangeHost.LoopHostClusterTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
 
   @moduletag :local_play
 

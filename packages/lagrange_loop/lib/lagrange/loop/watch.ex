@@ -8,7 +8,10 @@ defmodule Lagrange.Loop.Watch do
   claims (`coding-loop/FR-241`), again from its branch when its loops were
   only orphaned (`coding-loop/FR-015`), and a plan run for each change that needs
   a plan. Last, it hands the base head to the staging deploy
-  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). `decide/2` is the start rule, a pure
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). With `systemd-run` on the
+  path and the user manager answering, each loop runs in its own transient
+  user unit and counts as live while the unit is active (`coding-loop/FR-262`).
+  `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
   radius is not in it.
   """
@@ -43,7 +46,9 @@ defmodule Lagrange.Loop.Watch do
   One read of the base: fetches it, reads its changes, starts what the
   start rule allows and records what waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
-  creates; the default runs it in a task), `:worktrees`, `:staging` (the
+  creates; the default runs it in its own unit, else in a task), `:path`
+  (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
+  `:worktrees`, `:staging` (the
   options of `Lagrange.Loop.Staging.tick/4`), and the runner options
   passed through. Returns the decision with the commit read.
   """
@@ -57,7 +62,7 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
     rows = read(view, settings)
-    orphans(root)
+    orphans(root, path(opts))
     Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
@@ -446,6 +451,9 @@ defmodule Lagrange.Loop.Watch do
   end
 
   @orphan_limit 3
+  @unit "lagrange-loop-"
+  @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
+  @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, loops refused at a base commit
   # other than `commit` aside, less those whose every loop was orphaned fewer than
@@ -530,8 +538,8 @@ defmodule Lagrange.Loop.Watch do
     |> MapSet.new()
   end
 
-  defp orphans(root) do
-    for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner) do
+  defp orphans(root, path) do
+    for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
       Ash.create!(
         Event,
         %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => loop.owner}},
@@ -542,7 +550,18 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp alive?(owner) do
+  defp alive?(@unit <> _ = unit, path) do
+    case System.cmd(
+           find("systemctl", path) || "systemctl",
+           ["--user", "show", "-p", "ActiveState", "--value", unit],
+           stderr_to_stdout: true
+         ) do
+      {state, 0} -> String.trim(state) in ~w(active activating reloading deactivating)
+      _ -> true
+    end
+  end
+
+  defp alive?(owner, _path) do
     if owner == System.pid(),
       do: true,
       else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
@@ -569,6 +588,8 @@ defmodule Lagrange.Loop.Watch do
       rows |> Enum.filter(&(&1.id in changes)) |> Enum.flat_map(& &1.locks) |> Enum.uniq()
 
     locks = if kind == "plan", do: [], else: locks
+
+    depends = Map.new(rows, &{&1.id, Enum.filter(&1.open, fn d -> d in changes end)})
 
     loop =
       Ash.create!(
@@ -597,15 +618,17 @@ defmodule Lagrange.Loop.Watch do
           "kind" => kind,
           "changes" => changes,
           "locks" => locks,
-          "resumed" => from
+          "resumed" => from,
+          "depends" => depends
         }
       },
       action: :record
     )
 
-    depends = Map.new(rows, &{&1.id, Enum.filter(&1.open, fn d -> d in changes end)})
+    case Keyword.get_lazy(opts, :start, fn -> if unit?(path(opts)), do: :unit, else: :task end) do
+      :unit ->
+        unit(root, loop, base, opts)
 
-    case Keyword.get(opts, :start, :task) do
       :task ->
         runner_opts = Keyword.merge(opts, loop: loop, base: base, depends: depends)
         Task.start(fn -> guarded(root, kind, changes, loop, runner_opts) end)
@@ -617,23 +640,94 @@ defmodule Lagrange.Loop.Watch do
     loop
   end
 
+  defp path(opts), do: opts[:path] || System.get_env("PATH", "")
+
+  defp find(name, path) do
+    case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
+      false -> nil
+      found -> List.to_string(found)
+    end
+  end
+
+  defp unit?(path) do
+    systemctl = find("systemctl", path)
+
+    find("systemd-run", path) != nil and systemctl != nil and
+      match?(
+        {_, 0},
+        System.cmd(systemctl, ["--user", "show", "-p", "Version", "--value"],
+          stderr_to_stdout: true
+        )
+      )
+  end
+
+  defp unit(root, loop, base, opts) do
+    path = path(opts)
+    run = String.slice(loop.id, 0, 8)
+    name = @unit <> run
+    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
+    cli = if exe = opts[:agent_opts][:executable], do: ["--agent-cli", exe], else: []
+
+    args =
+      ["--user", "--unit", name, "--collect", "--working-directory", root] ++
+        Enum.flat_map(@restart ++ ["EnvironmentFile=-" <> env_file], &["-p", &1]) ++
+        Enum.flat_map(@passed, &["--setenv", &1]) ++
+        ["--", find("mix", path) || "mix", "lagrange.loop", "run"] ++
+        loop.changes ++ ["--loop", run, "--base", base] ++ cli
+
+    case System.cmd(find("systemd-run", path), args, stderr_to_stdout: true) do
+      {_, 0} ->
+        Ash.update!(loop, %{owner: name}, action: :place)
+
+      {out, code} ->
+        crashed(root, loop, "systemd-run exited #{code}: #{out}")
+    end
+  end
+
+  @doc """
+  Runs the loop the watch started under `prefix` from its unit
+  (`coding-loop/FR-262`), with the options its `watch_started` event
+  recorded and `opts`; a start again continues in the loop's worktree.
+  """
+  @spec run_started(Path.t(), String.t(), keyword()) :: term()
+  def run_started(root, prefix, opts) do
+    root = Path.expand(root)
+
+    [loop | _] =
+      Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix}) |> Ash.read!()
+
+    [started | _] =
+      Event
+      |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+      |> Ash.Query.filter(kind == "watch_started")
+      |> Ash.read!()
+
+    from = started.data["resumed"] || %{}
+    from = if from == %{}, do: [], else: [from: from]
+    depends = [depends: started.data["depends"] || %{}]
+    guarded(root, loop.kind, loop.changes, loop, opts ++ from ++ depends ++ [loop: loop])
+  end
+
   defp guarded(root, kind, changes, loop, opts) do
     run(root, kind, changes, opts)
   rescue
-    e ->
-      Ash.create!(
-        Event,
-        %{
-          loop_id: loop.id,
-          repo_root: root,
-          change: hd(changes),
-          kind: "crashed",
-          data: %{"error" => Exception.format(:error, e, __STACKTRACE__)}
-        },
-        action: :record
-      )
+    e -> crashed(root, loop, Exception.format(:error, e, __STACKTRACE__))
+  end
 
-      Ash.update!(Ash.get!(Loop, loop.id), %{outcome: :failed}, action: :finish)
+  defp crashed(root, loop, error) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: hd(loop.changes),
+        kind: "crashed",
+        data: %{"error" => error}
+      },
+      action: :record
+    )
+
+    Ash.update!(Ash.get!(Loop, loop.id), %{outcome: :failed}, action: :finish)
   end
 
   @doc "Runs a loop the watch started: a coding loop, or a plan run."
@@ -644,4 +738,41 @@ defmodule Lagrange.Loop.Watch do
   # The profile's worktrees directory (`coding-loop/FR-140`), else beside the checkout.
   defp worktrees_dir(root, nil), do: Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
   defp worktrees_dir(_root, profile), do: Lagrange.Loop.HostProfile.worktrees_dir(profile)
+end
+
+defmodule Lagrange.Loop.Watch.Stop do
+  @moduledoc """
+  Turns the watch's SIGTERM into a `:stop` message, so a stop starts no
+  new loop and the watch exits once its tick ends (`coding-loop/FR-262`).
+  """
+  @moduledoc tier: :internal
+  @behaviour :gen_event
+
+  @doc "Sends `pid` `:stop` on SIGTERM in place of the VM's default stop."
+  @spec on_sigterm(pid()) :: :ok
+  def on_sigterm(pid) do
+    :ok = :os.set_signal(:sigterm, :handle)
+
+    :ok =
+      :gen_event.swap_sup_handler(
+        :erl_signal_server,
+        {:erl_signal_handler, []},
+        {__MODULE__, pid}
+      )
+  end
+
+  @impl true
+  def init({pid, _}), do: {:ok, pid}
+  def init(pid), do: {:ok, pid}
+
+  @impl true
+  def handle_event(:sigterm, pid) do
+    send(pid, :stop)
+    {:ok, pid}
+  end
+
+  def handle_event(_signal, pid), do: {:ok, pid}
+
+  @impl true
+  def handle_call(_request, pid), do: {:ok, :ok, pid}
 end

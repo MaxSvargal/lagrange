@@ -10,6 +10,11 @@ keeps one verdict record per tree hash (`testing/FR-1033`), read by the
 hand-back and the land step; it is the natural place for an item that
 must be closed before landing.
 
+Since task 6.1 of `stabilize-the-loop-and-main-gate`, an assertion line
+moved unchanged to another test file counts on neither side of
+`verification/FR-1002`, so a trailer covers only a rewrite that changes or
+drops assertions.
+
 ## Decisions
 
 - **D1. Declare, then review; never self-approve.** The agent declares a

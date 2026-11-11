@@ -173,7 +173,7 @@ run at once on the machine. The loop SHALL start a coder turn only when
 the limit leaves room, and otherwise wait, marked in `status` with the
 limit that holds it. A limit SHALL never cut short a turn in progress.
 An unset limit SHALL show as none, not as a number. A loop's wait for a
-turn slot, for a heavy-run slot (`testing/FR-935`) or for a gate check
+turn slot or a gate check's wait for a heavy-run slot (`testing/FR-935`)
 SHALL last at most 60 minutes; when it runs out the loop SHALL record the
 wait as a run event naming what held it, keep its branch, and exit with
 status 75, and its unit (`coding-loop/FR-262`) SHALL start it again from

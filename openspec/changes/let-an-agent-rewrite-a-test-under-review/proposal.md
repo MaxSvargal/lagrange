@@ -6,9 +6,9 @@ work that is legitimate:
 - With `GATEHOUSE_ACTOR=agent`, `Gatehouse.SourceRules.TestIntegrity`
   refuses every diff that changes an existing test file with no `lib/`
   change, or that loses assertions (`verification/FR-1002`). A test
-  rewrite is sometimes the fix: a flaky test rewritten at its cause, a
-  test moved to the scenario that now owns it, assertions replaced by a
-  stronger one. Today such a commit needs a person, which the owner's
+  rewrite is sometimes the fix: a flaky test rewritten at its cause, or
+  assertions replaced by a stronger one (a test moved unchanged to the
+  scenario that now owns it is no finding, `verification/FR-1002/S9`). Today such a commit needs a person, which the owner's
   rule keeps people out of (they work on specs, not code), so lanes stop
   and wait (debt register 65).
 - When the rule did let a rewrite through (an unset actor), nobody

@@ -1,6 +1,8 @@
 # protects: the tools the server prepush needed by hand are owned by the loop converge: the phx_new archive is installed for each account that lacks it and not again, socat stays in the base packages the loop play installs, and docker-buildx-plugin is installed beside the engine (SCR-003, task 4.5)
 defmodule LagrangeHost.LoopHostToolsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
 
   @moduletag :local_play
 

@@ -485,7 +485,9 @@ defmodule Gatehouse.Gates do
   this one cannot have changed for them (`run_with_ledger/3`),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine; any other gate
-  is a light run and never waits on one (`testing/FR-935`).
+  is a light run and never waits on one (`testing/FR-935`). A prepush whose
+  wait for its seat runs out (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`)
+  ends with one `heavy_run` environment result and exit 75.
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
   (`Gatehouse.Base`); `since:` a ref that scopes a whole gate's steps by the
   paths changed since it (`verification/FR-1180`); `on_result:` called with
@@ -495,8 +497,19 @@ defmodule Gatehouse.Gates do
     run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
 
     if gate == :prepush,
-      do: Gatehouse.HeavyRun.hold("mix prepush", run, root: Config.root()),
+      do:
+        Gatehouse.HeavyRun.hold("mix prepush", run,
+          root: Config.root(),
+          ran_out: &ran_out(&1, opts)
+        ),
       else: run.()
+  end
+
+  defp ran_out(message, opts) do
+    step = %Step{name: "heavy_run", run: fn _ -> :ok end, fix: nil}
+    result = %Result{step: step, status: :environment, kind: :heavy_run, message: message}
+    Keyword.get(opts, :on_result, fn _result -> :ok end).(result)
+    report("prepush", [result])
   end
 
   defp run_gate(:precommit, config, opts) do

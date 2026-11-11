@@ -200,4 +200,24 @@ defmodule Gatehouse.EnvironmentTest do
     Memory.record(dir, peaked.(:failed))
     assert Map.has_key?(Memory.last(dir), "build")
   end
+
+  test "a prepush whose wait for its seat runs out prints one heavy_run environment row and exits 75" do
+    {:ok, holder} = :gen_tcp.listen(Config.override(:heavy_port), ip: {127, 0, 0, 1})
+    Config.put_override(:heavy_wait_ms, 0)
+    steps([{"fine", nil}])
+
+    try do
+      assert catch_exit(Run.run(["prepush", "--json"])) == {:shutdown, 75}
+    after
+      Config.delete_override(:heavy_wait_ms)
+      :gen_tcp.close(holder)
+    end
+
+    rows =
+      for line <- String.split(shell_output(), "\n"),
+          {:ok, %{"name" => _} = row} <- [JSON.decode(line)],
+          do: row
+
+    assert [%{"name" => "heavy_run", "status" => "environment", "kind" => "heavy_run"}] = rows
+  end
 end

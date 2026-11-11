@@ -1,6 +1,8 @@
 # protects: a converge that fast-forwards a loop checkout or runs its setup restarts the running unit once after a daemon-reload, leaves a stopped unit to the enable step and a quiet converge alone, and names a failed restart without failing (deployment/FR-284/S1 to S4)
 defmodule LagrangeHost.LoopHostUnitRestartTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
 
   @moduletag :local_play
 

@@ -73,8 +73,10 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
   end
 
   @tag scenario: "verification/FR-1002/S2"
-  test "an agent's diff that changes an existing test and no lib file blocks", %{tmp_dir: dir} do
-    put!(dir, @test_file, String.replace(@tests, "== 3", "== 3.0"))
+  test "an agent's diff that turns `assert x == 3` into `assert x` with no lib file blocks", %{
+    tmp_dir: dir
+  } do
+    put!(dir, @test_file, String.replace(@tests, "([1, 2]) == 3", "([1, 2])"))
 
     assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
     assert text =~ "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
@@ -104,6 +106,44 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     put!(dir, "priv/ansible/roles/web/test_main.yml", "- name: t\n")
 
     assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
+  end
+
+  # Two of the test's assertion lines leave it for `test/empty_test.exs`, as written there.
+  defp split(dir, moved) do
+    put!(
+      dir,
+      @test_file,
+      @tests
+      |> String.replace("    assert Shop.total([]) == 0\n", "")
+      |> String.replace("    refute Shop.total([1]) == 0\n", "")
+    )
+
+    put!(dir, "test/empty_test.exs", """
+    defmodule EmptyTest do
+      use ExUnit.Case
+
+      describe "empty" do
+        test "totals" do
+    #{Enum.map_join(moved, &"      #{&1}\n")}    end
+      end
+    end
+    """)
+  end
+
+  @tag scenario: "verification/FR-1002/S9"
+  test "assertions split across test files with no lib file pass", %{tmp_dir: dir} do
+    split(dir, ["assert  Shop.total([])  == 0", "refute Shop.total([1]) == 0"])
+
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
+  @tag scenario: "verification/FR-1002/S10"
+  test "an assertion moved to another test file that also changes blocks", %{tmp_dir: dir} do
+    split(dir, ["assert Shop.total([]) == 1", "refute Shop.total([1]) == 0"])
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ "#{@test_file}: 1 assertion lines removed and 0 added"
     assert text =~ "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
   end
 

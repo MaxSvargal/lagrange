@@ -11,38 +11,7 @@ defmodule Lagrange.Loop.TurnSlots do
   """
   @moduledoc tier: :internal
 
-  @poll 250
   @unwritten 1
-
-  @doc """
-  Runs `fun` once fewer than `lanes` turns hold a slot in `dir`, calling
-  `waiting` once when it has to wait; `nil` lanes is no limit. The slot
-  is freed when `fun` returns or raises, never before.
-  """
-  @spec hold(Path.t(), pos_integer() | nil, (-> any()), (-> any())) :: any()
-  def hold(_dir, nil, fun, _waiting), do: fun.()
-
-  def hold(dir, lanes, fun, waiting) do
-    slot = acquire(dir, lanes, waiting, false)
-
-    try do
-      fun.()
-    after
-      File.rm(slot)
-    end
-  end
-
-  defp acquire(dir, lanes, waiting, waited?) do
-    case take(dir, lanes) do
-      nil ->
-        unless waited?, do: waiting.()
-        Process.sleep(@poll)
-        acquire(dir, lanes, waiting, true)
-
-      slot ->
-        slot
-    end
-  end
 
   @doc """
   Takes a slot in `dir` when fewer than `limit` turns hold one, without
