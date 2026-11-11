@@ -65,10 +65,10 @@ defmodule Ops.LocalPlayGateTest do
   end
 
   @tag scenario: "testing/FR-1188/S3"
-  test "testing/FR-1188/S3 a lagrange_host test that runs a play carries :local_play" do
+  test "testing/FR-1188/S3 a package test that runs a play carries :local_play" do
     files =
       for rel <-
-            Gatehouse.SourceRules.listed(@root, @host <> "/test/**/*_test.exs", excluded: true),
+            Gatehouse.SourceRules.listed(@root, "packages/*/test/**/*_test.exs", excluded: true),
           do: {rel, File.read!(Path.join(@root, rel))}
 
     assert untagged(files) == [], "tag these @moduletag :local_play: #{inspect(untagged(files))}"
