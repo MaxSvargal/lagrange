@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `mix gatehouse.review` (`verification/FR-906`) prints one report per
+  diff: each source of `review: [sources:]` in `.gatehouse.exs` runs on the
+  working tree against `--base`, and the report, Markdown or `--format
+  json`, holds its findings (`Gatehouse.Review.Finding`) and names each
+  source that did not run with its reason. A source implements
+  `Gatehouse.Review.Source`. The command exits 0 whatever it finds.
+  `Gatehouse.Mutation.Scope.changed/2` and `clauses_in/2` are public.
+
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
   a project's `mix.exs` loads it before its dependencies compile and wraps
   a gate alias with `Gatehouse.GateSlot.alias(command, heavy: boolean)`, so

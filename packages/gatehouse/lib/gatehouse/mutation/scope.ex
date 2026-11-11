@@ -37,9 +37,10 @@ defmodule Gatehouse.Mutation.Scope do
   end
 
   @doc "Every function clause in `file`, parsed from the working tree."
-  def clauses(root, file) do
-    source = File.read!(Path.join(root, file))
+  def clauses(root, file), do: root |> Path.join(file) |> File.read!() |> clauses_in(file)
 
+  @doc "Every function clause in `source`, read as `file`; none when it does not parse."
+  def clauses_in(source, file) do
     case Code.string_to_quoted(source,
            file: file,
            columns: true,
@@ -124,7 +125,11 @@ defmodule Gatehouse.Mutation.Scope do
 
   defp source(opts), do: Gatehouse.Glob.to_regex(opts[:sources] || ["lib/**/*.ex"])
 
-  defp diffed(root, base, source) do
+  @doc """
+  The lines of each file the working tree changes against `base`, `%{file => [line]}`,
+  an untracked file mapping to `:all`.
+  """
+  def changed(root, base) do
     changed =
       root
       |> git_lines(["diff", "--unified=0", "--no-color", "--no-ext-diff", base, "--"])
@@ -132,12 +137,15 @@ defmodule Gatehouse.Mutation.Scope do
 
     untracked =
       for file <- git_lines(root, ~w(ls-files --others --exclude-standard)),
-          Regex.match?(source, file),
           into: %{},
           do: {file, :all}
 
-    changed
-    |> Map.merge(untracked)
+    Map.merge(changed, untracked)
+  end
+
+  defp diffed(root, base, source) do
+    root
+    |> changed(base)
     |> Enum.filter(fn {file, _} ->
       Regex.match?(source, file) and File.regular?(Path.join(root, file))
     end)
@@ -146,9 +154,10 @@ defmodule Gatehouse.Mutation.Scope do
     end)
   end
 
-  defp touched?(_clause, :all), do: true
+  @doc "Whether `clause` holds one of `lines`, or `:all`."
+  def touched?(_clause, :all), do: true
 
-  defp touched?(clause, lines),
+  def touched?(clause, lines),
     do: Enum.any?(lines, &(&1 >= clause.first and &1 <= clause.last))
 
   defp changed_lines(diff) do
