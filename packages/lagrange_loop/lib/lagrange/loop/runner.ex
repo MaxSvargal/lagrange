@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
-      check = Keyword.get(opts, :check, &Gate.check/4)
+      check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
 
@@ -1155,7 +1155,7 @@ defmodule Lagrange.Loop.Runner do
           st,
           run,
           task,
-          "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer",
+          machine(kind, check),
           %{"environment" => to_string(kind)}
         )
 
@@ -1298,6 +1298,13 @@ defmodule Lagrange.Loop.Runner do
     Ash.update!(run, %{ask: reason}, action: :stall)
     {%{st | session: nil}, :stalled}
   end
+
+  defp machine(kind, %{fix: fix}),
+    do: "the machine failed the gate (#{kind}): #{fix}; then answer with mix lagrange.loop answer"
+
+  defp machine(kind, _check),
+    do:
+      "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer"
 
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
@@ -1759,7 +1766,7 @@ defmodule Lagrange.Loop.Runner do
         config: config,
         coder: nil,
         profile: profile,
-        check: Keyword.get(opts, :check, &Gate.check/4),
+        check: opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},

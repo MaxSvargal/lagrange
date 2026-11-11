@@ -28,6 +28,7 @@ defmodule Lagrange.Loop.Gate do
           fix: String.t() | nil
         }
   @type check :: %{
+          optional(:fix) => String.t(),
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -35,15 +36,21 @@ defmodule Lagrange.Loop.Gate do
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
-          environment: :disk | :read_only | :docker | :heavy_run | :unknown | nil,
+          environment: :disk | :read_only | :docker | :heavy_run | :unreachable | :unknown | nil,
           tree: String.t()
         }
+
+  @ssh_failed 255
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
   `mix gatehouse.run` argv head (a test passes a script); `:env` adds the
-  loop's `GATEHOUSE_*` context variables.
-  `:log_dir` and `:run` place the output file (`coding-loop/FR-263`).
+  loop's `GATEHOUSE_*` context variables. With `:host` the command runs in
+  `dir` on that ssh destination (`:ssh` replaces the `ssh` executable), its
+  output and exit status read as a local run's; a host ssh cannot reach
+  ends the check `environment: :unreachable` with the command to fix it,
+  and nothing runs here instead. `:log_dir` and `:run` place the output
+  file (`coding-loop/FR-263`), local or remote.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -52,22 +59,24 @@ defmodule Lagrange.Loop.Gate do
 
     started = System.monotonic_time(:millisecond)
 
-    {out, status} =
-      System.cmd(exe, head ++ [gate, "--base", base, "--json"],
-        cd: dir,
-        env: [
-          {"GATEHOUSE_ACTOR", "agent"},
-          {"GATEHOUSE_LOOP", "1"},
-          {"MIX_ENV", "test"},
-          {"CLAUDECODE", nil},
-          {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
-          | Keyword.get(opts, :env, [])
-        ],
-        stderr_to_stdout: true
-      )
+    env = [
+      {"GATEHOUSE_ACTOR", "agent"},
+      {"GATEHOUSE_LOOP", "1"},
+      {"MIX_ENV", "test"},
+      {"CLAUDECODE", nil},
+      {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
+      | Keyword.get(opts, :env, [])
+    ]
+
+    argv = [exe | head ++ [gate, "--base", base, "--json"]]
+
+    {check, out, status} =
+      case run(argv, dir, env, opts[:host], opts) do
+        {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
+        {out, status} -> {parse(out, status), out, status}
+      end
 
     log = write_log(out, gate, tree, opts)
-    check = parse(out, status)
 
     check
     |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
@@ -77,6 +86,64 @@ defmodule Lagrange.Loop.Gate do
       duration_ms: System.monotonic_time(:millisecond) - started,
       log: log
     })
+  end
+
+  @doc """
+  Wraps `check` so every call runs on the profile's `verify_host`; a
+  profile without one gives `check` back.
+  """
+  @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
+          (Path.t(), String.t(), String.t(), keyword() -> check())
+  def on_host(check, %{verify_host: host}) when is_binary(host),
+    do: fn dir, gate, base, opts ->
+      check.(dir, gate, base, Keyword.put_new(opts, :host, host))
+    end
+
+  def on_host(check, _profile), do: check
+
+  @doc "The remote shell line that runs `argv` in `dir` under `env`."
+  @spec remote(Path.t(), [{String.t(), String.t() | nil}], [String.t()]) :: String.t()
+  def remote(dir, env, argv) do
+    env = env |> Enum.reverse() |> Enum.uniq_by(&elem(&1, 0)) |> Enum.reverse()
+    unset = for {name, nil} <- env, do: ["-u", name]
+    set = for {name, value} when is_binary(value) <- env, do: name <> "=" <> value
+
+    "cd #{word(dir)} && " <>
+      Enum.map_join(["env" | List.flatten(unset)] ++ set ++ argv, " ", &word/1)
+  end
+
+  defp run([exe | args], dir, env, nil, _opts),
+    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+
+  defp run(argv, dir, env, host, opts) do
+    ssh = Keyword.get(opts, :ssh, "ssh")
+    args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote(dir, env, argv)]
+
+    case System.cmd(ssh, args, stderr_to_stdout: true) do
+      {out, @ssh_failed} -> {:unreachable, out}
+      result -> result
+    end
+  end
+
+  defp unreachable(host, out) do
+    said = out |> String.trim() |> String.split("\n") |> List.last()
+
+    %{
+      passed: false,
+      gaming: false,
+      findings: [],
+      failing: [],
+      environment: :unreachable,
+      fix:
+        "the verify host #{host} did not answer (#{said}); make `ssh -o BatchMode=yes #{host} true` " <>
+          "succeed, or remove verify_host from the host profile to verify here"
+    }
+  end
+
+  defp word(word) do
+    if Regex.match?(~r/\A[A-Za-z0-9_.\/@:=+,-]+\z/, word),
+      do: word,
+      else: "'" <> String.replace(word, "'", "'\\''") <> "'"
   end
 
   defp write_log(out, gate, tree, opts) do
