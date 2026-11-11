@@ -50,12 +50,13 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
-  Archives `change` in `worktree` with `openspec archive` and rewrites the
-  obligation lock when `openspec: [lock:]` is set, in one runner commit.
-  `{:ok, sha}` or `{:error, findings}`.
+  Archives `change` in `worktree` with `openspec archive`, rewrites the
+  obligation lock when `openspec: [lock:]` is set and runs the product's
+  `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
+  the archive. `{:ok, sha}` or `{:error, findings}`.
   """
-  @spec archive(Path.t(), String.t()) :: {:ok, String.t()} | {:error, [map()]}
-  def archive(worktree, change) do
+  @spec archive(Path.t(), String.t(), [String.t()]) :: {:ok, String.t()} | {:error, [map()]}
+  def archive(worktree, change, steps \\ []) do
     case System.cmd("openspec", ["archive", change, "--yes"],
            cd: worktree,
            stderr_to_stdout: true,
@@ -65,15 +66,40 @@ defmodule Lagrange.Loop.Finish do
         if Gatehouse.OpenSpec.settings(worktree)[:lock],
           do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
 
-        Git.run!(worktree, ["add", "-A"])
-        Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env())
-        {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+        case Enum.find_value(steps, &failed_step(worktree, &1)) do
+          nil ->
+            Git.run!(worktree, ["add", "-A"])
+
+            Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"],
+              env: Git.runner_env()
+            )
+
+            {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+
+          finding ->
+            undo(worktree)
+            {:error, [finding]}
+        end
 
       {out, status} ->
-        _ = Git.run(worktree, ["checkout", "-q", "--", "."])
-        _ = Git.run(worktree, ["clean", "-fdq"])
+        undo(worktree)
         {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
     end
+  end
+
+  defp failed_step(worktree, cmd) do
+    case System.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+      {_, 0} ->
+        nil
+
+      {out, status} ->
+        finding("archive: `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000))
+    end
+  end
+
+  defp undo(worktree) do
+    _ = Git.run(worktree, ["checkout", "-q", "--", "."])
+    _ = Git.run(worktree, ["clean", "-fdq"])
   end
 
   @doc """

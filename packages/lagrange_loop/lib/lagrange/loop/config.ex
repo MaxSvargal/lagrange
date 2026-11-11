@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Config do
   `fallback:`, each one model entry or one per blast radius. `staging:`
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
   (default 30) and `smoke:`, the commands run after a staging deploy
-  (`coding-loop/FR-045`). `lanes:`, `plan:` and
+  (`coding-loop/FR-045`). `archive:` lists the commands run on the archived
+  tree before the archive commit (`coding-loop/FR-270`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`).
 
@@ -62,7 +63,8 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    staging: []
+    staging: [],
+    archive: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: []]
@@ -90,6 +92,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
+    |> Keyword.update!(:archive, &archive!/1)
     |> plan_approval!()
   end
 
@@ -110,6 +113,16 @@ defmodule Lagrange.Loop.Config do
       true ->
         Keyword.update!(section, :host, &(&1 && to_string(&1)))
     end
+  end
+
+  defp archive!(commands) do
+    if is_list(commands) and Enum.all?(commands, &is_binary/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [archive: #{inspect(commands)}] is not a list of commands"
+        )
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."

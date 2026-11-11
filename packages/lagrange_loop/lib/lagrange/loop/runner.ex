@@ -431,7 +431,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp archive(st, change, k) do
-    case Finish.archive(st.worktree, change) do
+    case Finish.archive(st.worktree, change, st.config[:archive]) do
       {:ok, sha} ->
         record(st, nil, change, "archived", %{"commit" => sha})
         land(st, change, k)
