@@ -1054,3 +1054,7 @@ web-shell/FR-427/S1  # owner: remove-the-record-screen until: 2026-12-11
 web-shell/FR-428/S1  # owner: remove-the-record-screen until: 2026-12-11
 web-shell/FR-429/S1  # owner: remove-the-record-screen until: 2026-12-11
 web-shell/FR-429/S2  # owner: remove-the-record-screen until: 2026-12-11
+testing/FR-1112/S1  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+testing/FR-1112/S2  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+testing/FR-1112/S3  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+testing/FR-1112/S4  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
