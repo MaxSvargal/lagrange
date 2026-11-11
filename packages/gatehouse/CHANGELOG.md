@@ -24,7 +24,12 @@
   (`verification/FR-909`) replays each defect of a corpus TSV in a scratch
   clone, prints per source the defects caught and the false alarms on clean
   commits, and prints `warned` naming each defect the baseline caught that a
-  source now misses; `--write-baseline` records the catches. Markdown shows 20 findings per
+  source now misses; `--write-baseline` records the catches.
+  `review: [judge: {cmd, env: [name]}]` (`verification/FR-910`) runs an
+  outside judge with only `PATH` and the named variables, the report and
+  diff as JSON on stdin; its findings join the report as comments, those
+  citing lines outside the diff and the blast callers are dropped and
+  counted, and a failing judge is listed as not run. Markdown shows 20 findings per
   source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
   `clauses_in/2` are public.
 

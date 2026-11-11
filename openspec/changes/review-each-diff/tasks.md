@@ -36,5 +36,7 @@
 
 ## 5. Learning
 
-- [ ] 5.1 Add the judge command with its allowlist and citation check; verify `verification/FR-910/S1`, `S2` and `S3`. Only start after task 4.2 has a baseline.
+- [x] 5.1 Add the judge command with its allowlist and citation check; verify `verification/FR-910/S1`, `S2` and `S3`. Only start after task 4.2 has a baseline. Verified: FR-910 S1, S2 and S3 green; started after the 4.2 baseline. Blast callers are the files of blast findings; callers named only in a `blast.changed` claim do not yet admit a citation.
+  Fault-injection: lib/gatehouse/review/judge.ex -- the judge runs with the caller's whole environment (no `env -i`)
+  Caught-by: verification/FR-910/S3
 - [ ] 5.2 Read the 35 fix commits with no test and the 23 that touched gates, and list which defect classes could become rules; verify by a saved list naming a commit for each class. Each rule then lands on its own.

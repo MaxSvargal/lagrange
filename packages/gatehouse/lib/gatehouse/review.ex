@@ -64,6 +64,7 @@ defmodule Gatehouse.Review do
       findings: Enum.flat_map(results, fn {_, {_, findings}} -> findings end),
       dropped: 0
     }
+    |> Gatehouse.Review.Judge.add(diff, settings[:judge], only)
   end
 
   defp source_spec({module, opts}) when is_atom(module) and is_list(opts), do: {module, opts}
