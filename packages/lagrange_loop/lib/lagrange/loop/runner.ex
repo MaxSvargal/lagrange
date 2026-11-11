@@ -475,6 +475,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp graded(st, wt, change, rehearse? \\ true) do
     check = st.check.(wt, st.config[:finish_gate], st.base, gate_opts(st, change, nil))
+    trace(st, change, nil, st.config[:finish_gate], check)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
 
     cond do
@@ -776,6 +777,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     check = st.check.(st.worktree, st.config[:gate], st.base, gate_opts(st, task.change, task.id))
+    trace(st, task.change, task.id, st.config[:gate], check)
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
   end
 
@@ -1651,6 +1653,17 @@ defmodule Lagrange.Loop.Runner do
 
   defp figures("loop_ended", d),
     do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
+
+  @doc "Records `check` of `gate` for `change` and `task` as one `gate_run` event (`coding-loop/FR-265`)."
+  def trace(st, change, task, gate, check) do
+    record(st, nil, change, "gate_run", %{
+      "task" => task,
+      "gate" => gate,
+      "exit" => Map.get(check, :exit, if(check.passed, do: 0, else: 1)),
+      "duration_ms" => Map.get(check, :duration_ms),
+      "log" => Map.get(check, :log)
+    })
+  end
 
   # The `GATEHOUSE_*` context of a gate run or event for `change` and
   # `task`: the lane is the change's branch, model and effort the

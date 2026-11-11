@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.GateLogTest do
   # and each run is one gate_run event.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.{Finish, Gate}
+  alias Lagrange.Loop.{Finish, Gate, Log}
 
   defp gate!(dir, body) do
     path = Path.join(dir, "gate.sh")
@@ -93,5 +93,24 @@ exit 1\n")
 
     parked = Enum.find(runs(loop), &(&1.state == :waiting))
     assert parked.ask =~ "/logs/red.log"
+  end
+
+  @tag scenario: "coding-loop/FR-265/S1"
+  test "the log shows each gate run as an event", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "RED"}}, %{write: %{"lib/a.ex" => "a"}}])
+
+    runs = events(loop, "gate_run")
+    exits = Enum.map(runs, & &1.data["exit"])
+
+    assert Enum.any?(exits, &(&1 != 0))
+    assert List.last(exits) == 0
+
+    for r <- runs, key <- ~w(gate duration_ms log), do: assert(Map.has_key?(r.data, key))
+
+    {:ok, text} = Log.text(root)
+    assert text =~ "gate_run"
   end
 end

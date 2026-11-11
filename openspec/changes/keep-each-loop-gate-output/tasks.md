@@ -10,7 +10,9 @@
 
 ## 3. The event
 
-- [ ] 3.1 Write `coding-loop/FR-265/S1` first in the runner test over `Log.text/2`; red with no `gate_run` line. Then record `gate_run` (gate, exit, duration_ms, log) around each gate call of the runner, the plan run and the preflight, passing `run:` and the profile's `gates_dir` to the check. Verify S1 and the existing log tests. Fault-injection plan: record the event only for a failed gate; S1's `exit=0` line is missing. Oracle: recording once per loop passes a one-run test and fails S1's two lines.
+- [x] 3.1 Write `coding-loop/FR-265/S1` first in the runner test over `Log.text/2`; red with no `gate_run` line. Then record `gate_run` (gate, exit, duration_ms, log) around each gate call of the runner, the plan run and the preflight, passing `run:` and the profile's `gates_dir` to the check. Verify S1 and the existing log tests. Fault-injection plan: record the event only for a failed gate; S1's `exit=0` line is missing. Oracle: recording once per loop passes a one-run test and fails S1's two lines. Verified: `gate_log_test.exs` FR-265 S1 passes with the whole loop suite (274).
+  Fault-injection: record the event only for a failed gate; Caught-by: `coding-loop/FR-265/S1`.
+  The plan run's land grade records `gate_run` too; the preflight runs no gate on this tree, so it records none.
 
 ## 4. Gates
 
