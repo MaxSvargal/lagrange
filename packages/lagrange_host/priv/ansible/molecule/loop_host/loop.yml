@@ -4,7 +4,7 @@ lagrange_host_tenant: false
 lagrange_product: lagrange-loop
 lagrange_masked_services: []
 lagrange_confinement_slices: []
-lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session]
+lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session, zip]
 lagrange_toolchain_owner: root
 lagrange_toolchain_root: /opt/lagrange-loop
 lagrange_mise_data: /opt/mise

@@ -298,6 +298,24 @@ defmodule Ops.LandTest do
     assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
   end
 
+  @tag scenario: "coding-loop/FR-266/S1"
+  test "a change with no rehearsal is rehearsed with the stale ones", ctx do
+    git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])
+    put(ctx.main, "packages/lagrange_loop/lib/lagrange/loop/runner.ex", "a")
+    put(ctx.main, "openspec/changes/old/rehearsal.txt", "tree: stale\n")
+    put(ctx.main, "openspec/changes/fresh/tasks.md", "- [ ] 1.1 Do\n")
+    commit(ctx.main, "loop\n\nChange: fresh")
+    git(ctx.main, ["switch", "-q", "main"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/loop"])
+
+    wt = Path.join(Path.dirname(ctx.wt), "land-loop")
+    log = File.read!(ctx.log)
+    assert log =~ "lagrange.loop rehearse old\n"
+    assert log =~ "lagrange.loop rehearse fresh\n"
+    assert File.read!(Path.join(wt, "openspec/changes/fresh/rehearsal.txt")) == "tree: fresh\n"
+  end
+
   defp steps(ctx) do
     ctx.log
     |> File.read!()
