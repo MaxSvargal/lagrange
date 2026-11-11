@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Gatehouse.OpenSpec.ReviewScope` is the scope source of `mix
+  gatehouse.review` (`verification/FR-906`): it names each Ash resource the
+  diff alters that the `contract.yaml` of its change (`--change`, else the
+  commits' one `Change:` trailer) does not declare. List it under `review:
+  [sources:]` of `.gatehouse.exs`.
+
 - A task commit's subject is `CHANGE TASK: TEXT` with TEXT the task's first
   sentence cut at a word boundary to 50 characters, not its first line cut
   to 72 (`coding-loop/FR-237`).

@@ -1,0 +1,12 @@
+kind	commit	file	lines	what a reviewer should flag
+defect	b8b1662f6f67783ccebed6e4fbe0a307da4e3710	packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	60-62	upgrade steps keyed to the placeholder FIXCOMMIT, so they never match a pinned commit
+defect	0d07f01dab9fdeb7ee90a6bad138f313dd78587a	packages/lagrange_test_kit/lib/lagrange_test_kit.ex	227	the test database closes after the first run of a repeated suite
+defect	10bbe7fa46a9437f8b1e57349c3c055468d474f8	packages/gatehouse/lib/gatehouse/report.ex	111	the library share is keyed to packages/*/lib, not the project's configured packages
+defect	37d2bc7ebd6af7d9d6b807be0ca16c9602ff4fcb	packages/axonn_engine/lib/axonn/engine/gate/answer.ex	106	an empty answer id is kept as a choice
+defect	37d2bc7ebd6af7d9d6b807be0ca16c9602ff4fcb	packages/axonn_model_access/lib/axonn/model_access/cli/env.ex	156	TMPPREFIX is missing from the scratch variables a caller may not set
+defect	e467712e8a82193bac532514534faa0cdeb0980e	packages/axonn_kit/lib/axonn_kit/accounts.ex	79,112-116	who.ex is generated without organizations and never upgraded
+defect	85383205635185f34e9cecfc00a741e0ef5b1d92	packages/axonn_canvas/lib/axonn_canvas/fold.ex	86,113-118	edits made while a revision runs are dropped without a trace
+clean	7851bf6b6697e440c0eda56a2f475fc52c117849	packages/gatehouse/lib/mix/tasks/gatehouse.install.ex		
+clean	ca552f4feb699dfdd8bddad7c982cc0e7ff3f7f0	packages/gatehouse/lib/gatehouse/tests/lanes.ex		
+clean	9847cee9cf95ca6b7e1eb6018fdb15f6505dc1cf	packages/gatehouse/lib/gatehouse/tests/closure.ex		
+clean	d6fdef0dc46f5618f435e3b4e61e0c02c169fa5a	packages/gatehouse/lib/gatehouse/tests/lanes.ex		

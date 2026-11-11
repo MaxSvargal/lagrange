@@ -8,6 +8,8 @@ callback Gatehouse.Gate.wrap/2
 callback Gatehouse.Graph.Source.edges/2
 callback Gatehouse.Graph.Source.exported/2
 callback Gatehouse.Planner.plan/2
+callback Gatehouse.Review.Source.name/0
+callback Gatehouse.Review.Source.run/2
 callback Gatehouse.SourceRules.rules/0
 callback Gatehouse.Tests.Lanes.Table.at_once/0
 callback Gatehouse.Tests.Lanes.Table.base_lanes/0
@@ -161,6 +163,19 @@ fun Gatehouse.Refusal.fix/1
 fun Gatehouse.Refusal.friction/1
 fun Gatehouse.Refusal.keys/0
 fun Gatehouse.Refusal.lines/1
+fun Gatehouse.Review.Diff.at_base/2
+fun Gatehouse.Review.Diff.files/1
+fun Gatehouse.Review.Diff.read/2
+fun Gatehouse.Review.Diff.read/3
+fun Gatehouse.Review.Finding.new!/1
+fun Gatehouse.Review.Finding.to_map/1
+fun Gatehouse.Review.json/1
+fun Gatehouse.Review.markdown/1
+fun Gatehouse.Review.not_run/1
+fun Gatehouse.Review.run/1
+fun Gatehouse.Review.run/2
+fun Gatehouse.Review.settings/0
+fun Gatehouse.Review.settings/1
 fun Gatehouse.Signal.group/2
 fun Gatehouse.SkillBudget.ceiling/0
 fun Gatehouse.SkillBudget.ceiling/1
@@ -233,6 +248,7 @@ fun Gatehouse.Tests.Affected.part/3
 fun Gatehouse.Tests.Affected.select/2
 fun Gatehouse.Tests.Affected.select/3
 fun Gatehouse.Tests.Affected.selection/3
+fun Gatehouse.Tests.Affected.since/2
 fun Gatehouse.Tests.Affected.snapshot/2
 fun Gatehouse.Tests.Affected.snapshot/3
 fun Gatehouse.Tests.Closure.affected/2
@@ -378,6 +394,10 @@ module Gatehouse.Planner.Diff
 module Gatehouse.Preset
 module Gatehouse.PromptNames
 module Gatehouse.Refusal
+module Gatehouse.Review
+module Gatehouse.Review.Diff
+module Gatehouse.Review.Finding
+module Gatehouse.Review.Source
 module Gatehouse.Signal
 module Gatehouse.SkillBudget
 module Gatehouse.SourceCache

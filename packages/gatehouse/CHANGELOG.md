@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- `mix gatehouse.review` (`verification/FR-906`) prints one report per
+  diff: each source of `review: [sources:]` in `.gatehouse.exs` runs on the
+  working tree against `--base`, and the report, Markdown or `--format
+  json`, holds its findings (`Gatehouse.Review.Finding`) and names each
+  source that did not run with its reason. A source implements
+  `Gatehouse.Review.Source`. The command exits 0 whatever it finds.
+  `Gatehouse.Review.Blast` names each file still calling a published
+  function the diff removes or changes the arity of.
+  `Gatehouse.Review.Affected` names each test `mix gatehouse.affected
+  --since BASE` selects, through `Gatehouse.Tests.Affected.since/2`, now
+  public. `Gatehouse.Review.Mutants` (`verification/FR-907`) names each
+  mutant of a changed clause no test killed, file by file within
+  `review: [mutant_budget:]` milliseconds (default 600000), and lists the
+  functions past the budget as unchecked. Each run appends yield rows to
+  `.git/gatehouse/review.tsv` (or `review: [yield:]`), a finding keyed by
+  rule, file and normalized line text (`verification/FR-908`), and
+  `mix gatehouse.review --yield` lists each rule's firings and acted-on
+  count, naming for removal a rule with 20 or more firings of which fewer
+  than half were acted on. `mix gatehouse.review.benchmark`
+  (`verification/FR-909`) replays each defect of a corpus TSV in a scratch
+  clone, prints per source the defects caught and the false alarms on clean
+  commits, and prints `warned` naming each defect the baseline caught that a
+  source now misses; `--write-baseline` records the catches.
+  `review: [judge: {cmd, env: [name]}]` (`verification/FR-910`) runs an
+  outside judge with only `PATH` and the named variables, the report and
+  diff as JSON on stdin; its findings join the report as comments, those
+  citing lines outside the diff and the blast callers are dropped and
+  counted, and a failing judge is listed as not run. Markdown shows 20 findings per
+  source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
+  `clauses_in/2` are public.
+
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
   a project's `mix.exs` loads it before its dependencies compile and wraps
   a gate alias with `Gatehouse.GateSlot.alias(command, heavy: boolean)`, so
