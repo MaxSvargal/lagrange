@@ -46,9 +46,8 @@ owner permitted the move into Axonn's repository on 2026-11-05.
 ## What Changes
 
 - **The web kit sheds the studio.** `lagrange_web_kit` keeps sign-in,
-  organizations, the shell's router and core components,
-  `LagrangeWeb.Screen`, plugs, live hooks and every module a second
-  product names, and depends at runtime on `lagrange_resource`,
+  organizations, the shell's router and core components, plugs, live
+  hooks and every module a second product names, and depends at runtime on `lagrange_resource`,
   `lagrange_kernel` and `live_optimistic` only.
 - **The billing and asset controllers compile only when their package
   is present.** `lagrange_billing` and `lagrange_storage` become optional

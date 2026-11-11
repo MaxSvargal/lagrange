@@ -389,9 +389,6 @@ module LagrangeWeb.Plugs.BackgroundAnswer
 module LagrangeWeb.Plugs.ContentSecurityPolicy
 module LagrangeWeb.Plugs.Health
 module LagrangeWeb.Plugs.RawBody
-module LagrangeWeb.Screen
-module LagrangeWeb.Screen.Action
-module LagrangeWeb.Screen.Decimal
 module LagrangeWeb.Shell
 module LagrangeWeb.Shell.BudgetGate
 module LagrangeWeb.Shell.Canvas

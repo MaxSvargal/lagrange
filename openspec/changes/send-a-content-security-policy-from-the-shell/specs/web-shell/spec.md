@@ -30,8 +30,8 @@ and a directive the default lacks SHALL be added.
 - **THEN** the response carries the default policy exactly once, as `content-security-policy-report-only`, and no `content-security-policy` holds it
 
 #### Scenario: every mounted page carries it {#web-shell/FR-434/S2}
-- **GIVEN** that router with `lagrange_routes()` and `lagrange_screens()`
-- **WHEN** a `GET` reaches any route either of them mounts through a shell pipeline
+- **GIVEN** that router with `lagrange_routes()`
+- **WHEN** a `GET` reaches any route it mounts through a shell pipeline
 - **THEN** the response carries the default policy as `content-security-policy-report-only`, whatever its status
 
 #### Scenario: inline scripts run by hash, nothing else inline {#web-shell/FR-434/S3}

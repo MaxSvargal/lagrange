@@ -73,7 +73,7 @@ names change once.
 
 A module stays when a product with AI off uses it, or when a second
 consumer names it: `Shell.Router` (`shell_pipelines/1`,
-`lagrange_routes/1`, `lagrange_screens/1`), `Shell.CoreComponents`,
+`lagrange_routes/1`), `Shell.CoreComponents`,
 `Shell.Layout`, `Shell.UI`, the settings pages that name no engine module,
 and `Shell.CapabilityTier`. The script that decides is the reference
 graph: a module that names `Lagrange.Engine`, `Lagrange.Billing` or

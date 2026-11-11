@@ -161,6 +161,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 - [ ] 18.1 Write characterization tests first for two of the ten functions over 40 lines (`LagrangeWeb.Screen.Dsl.Check.transform/1` 52 and `LagrangeWeb.Shell.Router.lagrange_screens/1` 59 are candidates) in `packages/lagrange_web_kit/test/lagrange_web/split_functions_test.exs`: for the transformer, the DSL state it yields for a fixture screen; for the router macro, the routes a fixture router defines; green on `main` unless existing tests already fail on a change. Then split them into private steps until `functions_over_40` is at most 8. Verify the package's tests and `mix gatehouse.limits`. Oracle: the DSL state and the route table are equal before and after.
   Fault-injection: a split step registers a route under the wrong scope.
   Caught-by: `packages/lagrange_web_kit/test/lagrange_web/split_functions_test.exs`.
+  Superseded (2026-11-11, `remove-the-record-screen`): both candidates are deleted. Confirm `functions_over_40` of `packages/lagrange_web_kit` is at most 8 with `mix gatehouse.limits`; split two other functions only if it is not.
 - [ ] 18.2 Trim five moduledocs over 15 lines (`LagrangeWeb.Plugs.BindOrganization` 21, `LagrangeWeb.Auth.IdentityForm` 17, `LagrangeWeb` 18 and two more) by design D1 until `moduledocs_over_15` is at most 48. Verify `mix gatehouse.limits` lists no complexity row of the package and the tests pass.
   {no-behavior: moduledoc text only}
 
