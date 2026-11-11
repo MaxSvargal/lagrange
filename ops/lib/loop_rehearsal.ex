@@ -5,7 +5,9 @@ defmodule Ops.LoopRehearsal do
   in `packages/lagrange_loop/lib/lagrange/loop/`, needs
   `openspec/changes/CHANGE/rehearsal.txt` for each change the branch names,
   written by `mix lagrange.loop rehearse CHANGE` on this tree of
-  `packages/lagrange_loop/lib` (`coding-loop/FR-246`).
+  `packages/lagrange_loop/lib` (`coding-loop/FR-246`). At `precommit` it
+  judges the changes the commit touches, in `prepush` every open change with
+  a rehearsal.
   """
 
   alias Gatehouse.Base
@@ -23,7 +25,10 @@ defmodule Ops.LoopRehearsal do
          {:ok, changes} <- Base.changes(root, base),
          {:ok, fork} <- Base.fork(root, base) do
       paths = Enum.map(changes, &elem(&1, 1))
-      if Enum.any?(paths, &accounting?/1), do: verdict(root, named(root, fork, paths)), else: :ok
+
+      if Enum.any?(paths, &accounting?/1),
+        do: verdict(root, names(root, fork, paths, scope(opts))),
+        else: :ok
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
@@ -37,10 +42,23 @@ defmodule Ops.LoopRehearsal do
   @spec tree(Path.t()) :: String.t() | nil
   def tree(root) do
     with tree when is_binary(tree) <- Gatehouse.Gates.tree_hash(root),
-         {sub, 0} <- System.cmd("git", ["rev-parse", "#{tree}:#{@lib}"], cd: root) do
+         {sub, 0} <-
+           System.cmd("git", ["rev-parse", "#{tree}:#{@lib}"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
       String.trim(sub)
     else
       _ -> nil
+    end
+  end
+
+  @doc "The open changes whose `rehearsal.txt` records another tree of `packages/lagrange_loop/lib` than `root`'s working tree."
+  @spec stale(Path.t()) :: [String.t()]
+  def stale(root) do
+    case tree(root) do
+      nil -> []
+      tree -> Enum.reject(open(root), &(recorded(root, &1) == tree))
     end
   end
 
@@ -49,23 +67,53 @@ defmodule Ops.LoopRehearsal do
 
   defp accounting?(_path), do: false
 
-  defp named(root, fork, paths) do
+  defp scope(opts),
+    do:
+      Keyword.get_lazy(opts, :scope, fn ->
+        if System.get_env("LAGRANGE_PREPUSH") == "1", do: :all, else: :touched
+      end)
+
+  defp changes_in(paths) do
+    for "openspec/changes/" <> rest <- paths,
+        [name, _file] <- [String.split(rest, "/", parts: 2)],
+        name != "archive",
+        do: name
+  end
+
+  defp trailers(root, range, extra) do
     {log, 0} =
       System.cmd(
         "git",
-        ["log", "--format=%(trailers:key=Change,valueonly,separator=%x0A)", "#{fork}..HEAD"],
+        ["log", "--format=%(trailers:key=Change,valueonly,separator=%x0A)", range | extra],
         cd: root
       )
 
-    trailers = String.split(log, "\n", trim: true) |> Enum.map(&String.trim/1)
+    String.split(log, "\n", trim: true) |> Enum.map(&String.trim/1)
+  end
 
-    touched =
-      for "openspec/changes/" <> rest <- paths,
-          [name, _file] <- [String.split(rest, "/", parts: 2)],
-          name != "archive",
-          do: name
+  # precommit: the changes the commit being made touches, else the ones the
+  # branch's own commits (first parent) name; prepush and land: every open
+  # change with a rehearsal, besides the branch's.
+  defp names(root, fork, paths, :all) do
+    Enum.uniq(trailers(root, "#{fork}..HEAD", []) ++ changes_in(paths) ++ open(root))
+  end
 
-    Enum.uniq(if trailers != [], do: trailers, else: touched)
+  defp names(root, fork, _paths, :touched) do
+    {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
+    {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
+
+    case changes_in(String.split(diff <> new, "\n", trim: true)) do
+      [] -> Enum.uniq(trailers(root, "#{fork}..HEAD", ["--first-parent"]))
+      touched -> Enum.uniq(touched)
+    end
+  end
+
+  defp open(root) do
+    root
+    |> Path.join("openspec/changes/*/rehearsal.txt")
+    |> Path.wildcard()
+    |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
+    |> Enum.reject(&(&1 == "archive"))
   end
 
   defp verdict(_root, []),
