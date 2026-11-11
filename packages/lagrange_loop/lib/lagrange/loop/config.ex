@@ -6,7 +6,10 @@ defmodule Lagrange.Loop.Config do
   `fallback:`, each one model entry or one per blast radius. `staging:`
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
   (default 30) and `smoke:`, the commands run after a staging deploy
-  (`coding-loop/FR-045`). `lanes:`, `plan:` and
+  (`coding-loop/FR-045`). `health:` holds `stall_minutes:` (default 30),
+  `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
+  (default 1) and `tail_lines:` (default 40), the thresholds of the
+  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`).
 
@@ -62,10 +65,12 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    staging: []
+    staging: [],
+    health: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: []]
+  @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
 
   @skills [
     code: "openspec-apply-change",
@@ -90,6 +95,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
+    |> Keyword.update!(:health, &health!/1)
     |> plan_approval!()
   end
 
@@ -110,6 +116,19 @@ defmodule Lagrange.Loop.Config do
       true ->
         Keyword.update!(section, :host, &(&1 && to_string(&1)))
     end
+  end
+
+  defp health!(section) do
+    section = Keyword.validate!(section, @health)
+
+    for {key, value} <- section,
+        not (is_integer(value) and value >= 0),
+        value != nil or key in [:unit_retries, :tail_lines] do
+      raise ArgumentError,
+            "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
+    end
+
+    section
   end
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."

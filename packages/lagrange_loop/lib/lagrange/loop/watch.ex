@@ -66,7 +66,7 @@ defmodule Lagrange.Loop.Watch do
     Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
-    {ran, resume, exhausted} = ran(root, commit)
+    {ran, resume, exhausted, ended} = ran(root, commit)
     exhausted(root, exhausted, rows)
 
     ctx = %{
@@ -79,6 +79,7 @@ defmodule Lagrange.Loop.Watch do
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
       ran: ran,
+      ended: ended,
       planning: planning(root),
       claimed: claimed
     }
@@ -137,18 +138,23 @@ defmodule Lagrange.Loop.Watch do
     held = for l <- ctx.live, l.kind == "code", do: {holder(l.changes), l.locks}
     room = room(ctx)
 
-    approved =
+    ended = ctx[:ended] || %{}
+
+    {ran, approved} =
       rows
       |> Enum.filter(&(&1.status == "approved" and &1.planned))
-      |> Enum.reject(&MapSet.member?(ctx.ran, &1.id))
       |> Enum.sort_by(&order/1)
+      |> Enum.split_with(&MapSet.member?(ctx.ran, &1.id))
 
     {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
 
     waiting =
-      for r <- blocked do
-        {r.id, dependency_reason(r)}
-      end
+      for(
+        r <- ran,
+        {loop, outcome, at} <- [ended[r.id]],
+        do:
+          {r.id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}
+      ) ++ for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
 
     {starts, waiting, _held} =
       Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
@@ -229,9 +235,37 @@ defmodule Lagrange.Loop.Watch do
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
-  defp dependency_reason(%{open: open, dangling: dangling}) do
-    named = Enum.map(dangling, &"#{&1}, which names no change")
-    "waiting on " <> Enum.join(open ++ named, ", ")
+  defp dependency_reason(r, by_id, ended),
+    do: "waiting on " <> blockers(r, by_id, ended, MapSet.new([r.id]))
+
+  defp blockers(r, by_id, ended, seen) do
+    named = Enum.map(Map.get(r, :dangling, []), &"#{&1}, which names no change")
+    Enum.join(Enum.map(Map.get(r, :open, []), &blocker(&1, by_id, ended, seen)) ++ named, ", ")
+  end
+
+  defp blocker(id, by_id, ended, seen) do
+    r = by_id[id]
+
+    cond do
+      r == nil or MapSet.member?(seen, id) ->
+        id
+
+      r.status in [nil, "draft"] ->
+        "#{id}, a draft"
+
+      ended[id] ->
+        {loop, outcome, _at} = ended[id]
+        "#{id}, whose loop #{loop} ended #{outcome}"
+
+      Map.get(r, :tasks) == 0 ->
+        "#{id}, which has no open task and is not archived"
+
+      Map.get(r, :open, []) != [] or Map.get(r, :dangling, []) != [] ->
+        "#{id}, which waits on " <> blockers(r, by_id, ended, MapSet.put(seen, id))
+
+      true ->
+        id
+    end
   end
 
   defp behind_exclusive(r, starts, waiting, by_id) do
@@ -458,7 +492,8 @@ defmodule Lagrange.Loop.Watch do
   # `{ran, resume, exhausted}`: the changes a code loop ran, loops refused at a base commit
   # other than `commit` aside, less those whose every loop was orphaned fewer than
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
-  # `exhausted`, the changes orphaned that often, with the newest loop.
+  # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
+  # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
   defp ran(root, commit) do
     {refused, loops} =
       Loop
@@ -482,18 +517,44 @@ defmodule Lagrange.Loop.Watch do
           reduce: %{},
           do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
 
-    Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
-                                                {ran, resume, exhausted} ->
-      cond do
-        not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
-          {MapSet.put(ran, change), resume, exhausted}
+    {ran, resume, exhausted} =
+      Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
+                                                  {ran, resume, exhausted} ->
+        cond do
+          not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
+            {MapSet.put(ran, change), resume, exhausted}
 
-        length(ls) >= @orphan_limit ->
-          {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
+          length(ls) >= @orphan_limit ->
+            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
 
-        true ->
-          {ran, resume_from(root, resume, change, ls), exhausted}
-      end
+          true ->
+            {ran, resume_from(root, resume, change, ls), exhausted}
+        end
+      end)
+
+    {ran, resume, exhausted, ended(root, ran, by_change)}
+  end
+
+  defp ended(root, ran, by_change) do
+    newest =
+      for {change, [l | _]} <- by_change,
+          MapSet.member?(ran, change),
+          l.outcome in [:failed, :stalled],
+          into: %{},
+          do: {change, l}
+
+    ids = newest |> Map.values() |> Enum.map(& &1.id) |> Enum.uniq()
+
+    last =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(loop_id in ^ids)
+      |> Ash.read!()
+      |> Map.new(&{&1.loop_id, &1.inserted_at})
+
+    Map.new(newest, fn {change, l} ->
+      at = (last[l.id] || l.inserted_at) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      {change, {String.slice(l.id, 0, 8), l.outcome, at}}
     end)
   end
 
