@@ -21,7 +21,9 @@
 
 ## 4. Metrics and interventions
 
-- [ ] 4.1 Write `coding-loop/FR-275/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs` over rows created with set `inserted_at` and `closed_at`, and the `resume` command; red with no `metrics` command. Then add `Status.health_metrics/3` and the `metrics` clause with `--days` and `--json` by D7, the `intervention` events by D8, and the usage lines in the moduledoc and the usage error. Verify S1 to S3 and `status_metrics_test.exs`. Fault-injection plan: attribute a period wholly to its start day; S2 shows 2.0 and 0.0. Oracle: counting every `orphaned` event as a failed unit passes S1 and fails a case with one process-owned orphan, which shows 0 failed units. {tokens: 30000}
+- [x] 4.1 Write `coding-loop/FR-275/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs` over rows created with set `inserted_at` and `closed_at`, and the `resume` command; red with no `metrics` command. Then add `Status.health_metrics/3` and the `metrics` clause with `--days` and `--json` by D7, the `intervention` events by D8, and the usage lines in the moduledoc and the usage error. Verify S1 to S3 and `status_metrics_test.exs`. Fault-injection plan: attribute a period wholly to its start day; S2 shows 2.0 and 0.0. Oracle: counting every `orphaned` event as a failed unit passes S1 and fails a case with one process-owned orphan, which shows 0 failed units. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- hours/3 does not clip a period at the day's end
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs -- a period over midnight is split
 
 ## 5. Gates
 

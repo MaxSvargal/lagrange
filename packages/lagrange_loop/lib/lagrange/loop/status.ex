@@ -7,12 +7,15 @@ defmodule Lagrange.Loop.Status do
   closed task, peak and budget, and over the last 20 closed tasks the
   figures that say whether the restart and batching pay, per tier, and
   the overflows. Figures from turns that reported no usage are marked
-  incomplete.
+  incomplete. `health_metrics/3` is what `mix lagrange.loop metrics`
+  prints (`coding-loop/FR-275`).
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.{Config, HostProfile}
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
 
@@ -55,6 +58,109 @@ defmodule Lagrange.Loop.Status do
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  The loop's autonomy in `root` per UTC day for the `days` days up to
+  `now`, oldest first, and a total row: idle hours with work, red base
+  hours, failed units, parked changes, interventions and whether the day
+  ran `unattended`.
+  """
+  @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def health_metrics(root, days, now) do
+    events =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind in ["base_red", "base_green", "orphaned", "intervention", "finish_parked"]
+      )
+      |> Ash.read!()
+
+    items = Item |> Ash.Query.filter(repo_root == ^root) |> Ash.read!()
+
+    stalls =
+      for %{kind: "stall", data: %{"since" => since}} = i <- items,
+          {:ok, from, _} <- [DateTime.from_iso8601(since)],
+          do: {from, i.closed_at || now}
+
+    reds =
+      events
+      |> Enum.filter(&(&1.kind in ["base_red", "base_green"]))
+      |> Enum.chunk_while(
+        nil,
+        fn
+          %{kind: "base_red"} = e, nil -> {:cont, e.inserted_at}
+          %{kind: "base_green"} = e, from when from != nil -> {:cont, {from, e.inserted_at}, nil}
+          _e, acc -> {:cont, acc}
+        end,
+        fn
+          nil -> {:cont, nil}
+          from -> {:cont, {from, now}, nil}
+        end
+      )
+
+    parked =
+      for(i <- items, i.kind in ["orphaned", "question"], i.change, do: {i.change, i.inserted_at}) ++
+        for e <- events, e.kind == "finish_parked", e.change, do: {e.change, e.inserted_at}
+
+    today = DateTime.to_date(now)
+
+    rows =
+      for d <- Date.range(Date.add(today, 1 - days), today) do
+        from = DateTime.new!(d, ~T[00:00:00])
+        to = Enum.min([DateTime.add(from, 86_400), now], DateTime)
+        on = &(Date.compare(DateTime.to_date(&1), d) == :eq)
+
+        day(
+          Date.to_iso8601(d),
+          hours(stalls, from, to),
+          hours(reds, from, to),
+          Enum.count(
+            events,
+            &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
+          ),
+          for({c, at} <- parked, on.(at), uniq: true, do: c),
+          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at)))
+        )
+      end
+
+    total =
+      day(
+        "total",
+        rows |> Enum.map(& &1["idle_hours"]) |> Enum.sum() |> Float.round(2),
+        rows |> Enum.map(& &1["red_hours"]) |> Enum.sum() |> Float.round(2),
+        rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
+        rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
+        rows |> Enum.map(& &1["interventions"]) |> Enum.sum()
+      )
+
+    Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
+  end
+
+  defp day(day, idle, red, failed, parked, interventions) do
+    %{
+      "day" => day,
+      "idle_hours" => idle,
+      "red_hours" => red,
+      "failed_units" => failed,
+      "parked" => length(parked),
+      "parked_changes" => parked,
+      "interventions" => interventions,
+      "unattended" => interventions == 0 and idle == 0 and failed == 0
+    }
+  end
+
+  defp hours(periods, from, to) do
+    seconds =
+      for {a, b} <- periods, reduce: 0 do
+        acc ->
+          overlap =
+            DateTime.diff(Enum.min([b, to], DateTime), Enum.max([a, from], DateTime))
+
+          acc + max(overlap, 0)
+      end
+
+    Float.round(seconds / 3600, 2)
   end
 
   defp holds(root) do
