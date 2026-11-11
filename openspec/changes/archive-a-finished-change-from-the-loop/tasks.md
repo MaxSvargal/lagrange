@@ -9,7 +9,9 @@
 
 ## 2. The finish of a change that arrives finished
 
-- [ ] 2.1 Write `coding-loop/FR-269/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/finish_arrived_test.exs` with the scripted agent and a fixture change whose tasks are all ticked on the base; S1 red while the loop converges with nothing archived. Then add D1's `arrived/3` to `Lagrange.Loop.Runner.finish/3`. Verify S1 to S3, `finish_test.exs` and `skip_test.exs`. Oracle: S1's scripted agent records no session; a branch that also takes changes with only attended tasks open archives the fixture of `skip_test.exs` and fails it, and one that skips `ArchiveReady` archives S2's change.
+- [x] 2.1 Write `coding-loop/FR-269/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/finish_arrived_test.exs` with the scripted agent and a fixture change whose tasks are all ticked on the base; S1 red while the loop converges with nothing archived. Then add D1's `arrived/3` to `Lagrange.Loop.Runner.finish/3`. Verify S1 to S3, `finish_test.exs` and `skip_test.exs`. Oracle: S1's scripted agent records no session; a branch that also takes changes with only attended tasks open archives the fixture of `skip_test.exs` and fails it, and one that skips `ArchiveReady` archives S2's change.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `arrived/2` skipped `Gatehouse.OpenSpec.ArchiveReady.reasons/2` and archived at once
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/finish_arrived_test.exs:51 -- "coding-loop/FR-269/S2 a reason against the archive parks the change with it"
 
 ## 3. The watch
 

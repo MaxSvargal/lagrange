@@ -6,8 +6,9 @@ defmodule Lagrange.Loop.Runner do
   (`coding-loop/FR-051`) rotated by budget (`coding-loop/FR-052`), the
   check after every turn (`coding-loop/FR-003`), repairs, one restart and
   a park (`coding-loop/FR-004`), change requests (`coding-loop/FR-005`),
-  overflows (`coding-loop/FR-053`) and a named outcome
-  (`coding-loop/FR-006`).
+  overflows (`coding-loop/FR-053`), a named outcome
+  (`coding-loop/FR-006`) and the archive of a change that arrives finished
+  (`coding-loop/FR-269`).
 
   Options: `:base`, `:from` (a loop id or its prefix, or the branch to resume
   by change), `:model`, `:agent`
@@ -363,9 +364,36 @@ defmodule Lagrange.Loop.Runner do
             {st, done}
         end
       else
-        {st, done}
+        if mine == [] and st.land and st.mode == :code and finished?(st.worktree, change) do
+          {st, outcome} = arrived(st, change)
+          if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+        else
+          {st, done}
+        end
       end
     end)
+  end
+
+  defp finished?(worktree, change) do
+    tasks = Tasks.all(worktree, change)
+    tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
+  end
+
+  defp arrived(st, change) do
+    st = switch(st, change) |> elem(0)
+
+    case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
+      [] ->
+        archive(st, change, %{repairs: 0, rounds: 0})
+
+      reasons ->
+        park(
+          st,
+          change,
+          "every task is ticked, but the change cannot be archived: " <> Enum.join(reasons, "; "),
+          "archive_ready"
+        )
+    end
   end
 
   defp settle(st, change, k) do
