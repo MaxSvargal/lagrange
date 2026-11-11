@@ -9,7 +9,9 @@
 - [x] 1.3 Add the affected-tests source; verify on a real diff that it matches `mix gatehouse.affected --since REF --dry-run`. Run on this lane against origin/main: both list the same 1453 test files.
   Fault-injection: none, a selection wrapper verified by its real run
   Caught-by: the run above
-- [ ] 1.4 Add the scope source through `gatehouse_openspec`; verify `verification/FR-906/S3`.
+- [x] 1.4 Add the scope source through `gatehouse_openspec`; verify `verification/FR-906/S3`. Lagrange lists it under `review: [sources:]`.
+  Fault-injection: lib/gatehouse/open_spec/review_scope.ex -- `use Ash.Resource` no longer marks a resource
+  Caught-by: verification/FR-906/S3
 
 ## 2. Mutants
 

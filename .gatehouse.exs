@@ -159,6 +159,9 @@
     ]
   ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
+  review: [
+    sources: [Gatehouse.Review.Blast, Gatehouse.Review.Affected, Gatehouse.OpenSpec.ReviewScope]
+  ],
   loop: [finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
