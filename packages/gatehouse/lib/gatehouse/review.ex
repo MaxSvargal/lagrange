@@ -48,7 +48,7 @@ defmodule Gatehouse.Review do
     settings = Keyword.get_lazy(opts, :settings, fn -> settings(root) end)
     base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
     diff = Diff.read(root, base, Keyword.take(opts, [:change]))
-    only = Keyword.get(opts, :only)
+    only = opts[:only] && Enum.map(opts[:only], &to_string/1)
 
     results =
       for source <- settings[:sources] do
@@ -71,7 +71,7 @@ defmodule Gatehouse.Review do
   defp source_spec(module) when is_atom(module), do: {module, []}
 
   defp run_source(module, diff, opts, only) do
-    if only && module.name() not in only do
+    if only && to_string(module.name()) not in only do
       {{:not_run, "not selected by --source"}, []}
     else
       case module.run(diff, opts) do

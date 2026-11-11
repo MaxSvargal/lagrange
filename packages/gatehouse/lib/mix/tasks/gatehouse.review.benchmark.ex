@@ -34,7 +34,7 @@ defmodule Mix.Tasks.Gatehouse.Review.Benchmark do
     only =
       case Keyword.get_values(opts, :source) do
         [] -> []
-        names -> [only: Enum.map(names, &String.to_atom/1)]
+        names -> [only: names]
       end
 
     results =

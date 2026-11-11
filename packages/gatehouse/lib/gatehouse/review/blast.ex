@@ -271,12 +271,20 @@ defmodule Gatehouse.Review.Blast do
        when is_atom(head) do
     parts = if Map.has_key?(aliases, head), do: aliases[head] ++ rest, else: parts
 
-    if Enum.all?(parts, &is_atom/1),
-      do: [{{Module.concat(parts), f, a}, meta[:line] || 1} | acc],
-      else: acc
+    case Enum.all?(parts, &is_atom/1) && known_module(parts) do
+      nil -> acc
+      false -> acc
+      module -> [{{module, f, a}, meta[:line] || 1} | acc]
+    end
   end
 
   defp add(acc, _mod, _f, _a, _meta, _aliases), do: acc
+
+  defp known_module(parts) do
+    String.to_existing_atom("Elixir." <> Enum.map_join(parts, ".", &Atom.to_string/1))
+  rescue
+    ArgumentError -> nil
+  end
 
   defp aliases(ast) do
     {_, acc} =

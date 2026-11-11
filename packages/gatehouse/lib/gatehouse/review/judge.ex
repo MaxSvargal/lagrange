@@ -13,12 +13,12 @@ defmodule Gatehouse.Review.Judge do
 
   alias Gatehouse.Review.{Diff, Finding}
 
-  @spec add(map(), Diff.t(), nil | {String.t(), keyword()}, [atom()] | nil) :: map()
+  @spec add(map(), Diff.t(), nil | {String.t(), keyword()}, [String.t()] | nil) :: map()
   def add(report, _diff, nil, _only), do: report
 
   def add(report, diff, {cmd, opts}, only) when is_binary(cmd) do
     status =
-      if only && :judge not in only,
+      if only && "judge" not in only,
         do: {:not_run, "not selected by --source"},
         else: call(cmd, Keyword.get(opts, :env, []), input(report, diff), diff.root)
 

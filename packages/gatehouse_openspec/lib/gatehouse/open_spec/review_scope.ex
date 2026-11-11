@@ -33,8 +33,7 @@ defmodule Gatehouse.OpenSpec.ReviewScope do
       {:ok,
        for file <- Diff.files(diff),
            Path.extname(file) == ".ex",
-           {module, line} <- resources(diff, file),
-           name = inspect(module),
+           {name, line} <- resources(diff, file),
            not MapSet.member?(declared, name) do
          Finding.new!(
            source: :scope,
@@ -77,7 +76,7 @@ defmodule Gatehouse.OpenSpec.ReviewScope do
   end
 
   defp modules({:defmodule, meta, [{:__aliases__, _, parts}, [do: body]]}, parent) do
-    module = if parent, do: Module.concat([parent | parts]), else: Module.concat(parts)
+    module = Enum.map_join(List.wrap(parent) ++ parts, ".", &to_string/1)
     [%{module: module, line: meta[:line] || 1, body: body} | modules(body, module)]
   end
 
@@ -92,9 +91,13 @@ defmodule Gatehouse.OpenSpec.ReviewScope do
     compiled_resource?(module) or uses_ash_resource?(body)
   end
 
-  defp compiled_resource?(module) do
+  defp compiled_resource?(name) do
+    module = String.to_existing_atom("Elixir." <> name)
+
     Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and
       module.spark_is() == Ash.Resource
+  rescue
+    ArgumentError -> false
   end
 
   defp uses_ash_resource?(body) do

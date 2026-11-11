@@ -33,7 +33,7 @@ defmodule Mix.Tasks.Gatehouse.Review do
     only =
       case Keyword.get_values(opts, :source) do
         [] -> nil
-        names -> Enum.map(names, &String.to_atom/1)
+        names -> names
       end
 
     report =
