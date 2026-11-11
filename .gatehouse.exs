@@ -160,7 +160,12 @@
   ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
   review: [
-    sources: [Gatehouse.Review.Blast, Gatehouse.Review.Affected, Gatehouse.OpenSpec.ReviewScope]
+    sources: [
+      Gatehouse.Review.Blast,
+      Gatehouse.Review.Affected,
+      Gatehouse.Review.Mutants,
+      Gatehouse.OpenSpec.ReviewScope
+    ]
   ],
   loop: [finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [

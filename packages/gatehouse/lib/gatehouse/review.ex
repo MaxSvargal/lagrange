@@ -12,7 +12,7 @@ defmodule Gatehouse.Review do
 
   alias Gatehouse.Review.{Diff, Finding}
 
-  @default_sources [Gatehouse.Review.Blast, Gatehouse.Review.Affected]
+  @default_sources [Gatehouse.Review.Blast, Gatehouse.Review.Affected, Gatehouse.Review.Mutants]
   @shown 20
   @settings [sources: @default_sources, judge: nil, mutant_budget: 600_000, yield: nil]
 

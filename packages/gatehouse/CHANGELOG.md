@@ -12,8 +12,12 @@
   function the diff removes or changes the arity of.
   `Gatehouse.Review.Affected` names each test `mix gatehouse.affected
   --since BASE` selects, through `Gatehouse.Tests.Affected.since/2`, now
-  public. Markdown shows 20 findings per source and counts the rest.
-  `Gatehouse.Mutation.Scope.changed/2` and `clauses_in/2` are public.
+  public. `Gatehouse.Review.Mutants` (`verification/FR-907`) names each
+  mutant of a changed clause no test killed, file by file within
+  `review: [mutant_budget:]` milliseconds (default 600000), and lists the
+  functions past the budget as unchecked. Markdown shows 20 findings per
+  source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
+  `clauses_in/2` are public.
 
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
   a project's `mix.exs` loads it before its dependencies compile and wraps

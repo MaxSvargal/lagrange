@@ -15,7 +15,9 @@
 
 ## 2. Mutants
 
-- [ ] 2.1 Add the mutant source with its budget; verify `verification/FR-907/S1` and `S2`; oracle: deleting the assertion that kills a known mutant makes it appear in the report.
+- [x] 2.1 Add the mutant source with its budget; verify `verification/FR-907/S1` and `S2`; oracle: deleting the assertion that kills a known mutant makes it appear in the report. Verified: FR-907 S1 and S2 green; on the mutation fixture with `adult?` edited, the report had no findings, and with `assert Demo.Limits.adult?(18)` deleted it named the `age >= 18` -> `age > 18` survivor.
+  Fault-injection: lib/gatehouse/review/mutants.ex -- budget check inverted (`>` for `<`)
+  Caught-by: verification/FR-907/S1, verification/FR-907/S2
 
 ## 3. Pull requests and yield
 
