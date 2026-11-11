@@ -50,7 +50,8 @@ defmodule Lagrange.Loop.Watch do
   (`fn kind, changes, opts -> any end`, run for each loop the tick
   creates; the default runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
-  `:worktrees`, `:staging` (the
+  `:worktrees`, `:now` (the clock of the health items, default the
+  time), `:staging` (the
   options of `Lagrange.Loop.Staging.tick/4`), and the runner options
   passed through. Returns the decision with the commit read.
   """
@@ -65,12 +66,12 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
     rows = read(view, settings)
-    orphans(root, path(opts))
+    orphans(root, path(opts), config[:health][:tail_lines])
     Inbox.withdraw(root, view)
     live = live(root)
     claimed = claimed(root, live)
-    {ran, resume, exhausted} = ran(root, commit)
-    exhausted(root, exhausted, rows)
+    {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])
+    exhausted(root, exhausted, rows, config)
 
     ctx = %{
       paused: paused(root),
@@ -82,6 +83,7 @@ defmodule Lagrange.Loop.Watch do
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
       ran: ran,
+      ended: ended,
       planning: planning(root),
       claimed: claimed
     }
@@ -115,6 +117,10 @@ defmodule Lagrange.Loop.Watch do
     if decision.start == [] and decision.plan == [] and live == [],
       do: Inbox.digest(root, commit, rows, config)
 
+    tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
+    red = Lagrange.Loop.Health.red(root, tick, config)
+    Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+
     staging_opts = Keyword.merge([base: base, worktrees: opts[:worktrees]], opts[:staging] || [])
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
   end
@@ -140,18 +146,23 @@ defmodule Lagrange.Loop.Watch do
     held = for l <- ctx.live, l.kind == "code", do: {holder(l.changes), l.locks}
     room = room(ctx)
 
-    approved =
+    ended = ctx[:ended] || %{}
+
+    {ran, approved} =
       rows
       |> Enum.filter(&(&1.status == "approved" and &1.planned))
-      |> Enum.reject(&MapSet.member?(ctx.ran, &1.id))
       |> Enum.sort_by(&order/1)
+      |> Enum.split_with(&MapSet.member?(ctx.ran, &1.id))
 
     {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
 
     waiting =
-      for r <- blocked do
-        {r.id, dependency_reason(r)}
-      end
+      for(
+        r <- ran,
+        {loop, outcome, at} <- [ended[r.id]],
+        do:
+          {r.id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}
+      ) ++ for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
 
     {starts, waiting, _held} =
       Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
@@ -232,9 +243,37 @@ defmodule Lagrange.Loop.Watch do
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
-  defp dependency_reason(%{open: open, dangling: dangling}) do
-    named = Enum.map(dangling, &"#{&1}, which names no change")
-    "waiting on " <> Enum.join(open ++ named, ", ")
+  defp dependency_reason(r, by_id, ended),
+    do: "waiting on " <> blockers(r, by_id, ended, MapSet.new([r.id]))
+
+  defp blockers(r, by_id, ended, seen) do
+    named = Enum.map(Map.get(r, :dangling, []), &"#{&1}, which names no change")
+    Enum.join(Enum.map(Map.get(r, :open, []), &blocker(&1, by_id, ended, seen)) ++ named, ", ")
+  end
+
+  defp blocker(id, by_id, ended, seen) do
+    r = by_id[id]
+
+    cond do
+      r == nil or MapSet.member?(seen, id) ->
+        id
+
+      r.status in [nil, "draft"] ->
+        "#{id}, a draft"
+
+      ended[id] ->
+        {loop, outcome, _at} = ended[id]
+        "#{id}, whose loop #{loop} ended #{outcome}"
+
+      Map.get(r, :tasks) == 0 ->
+        "#{id}, which has no open task and is not archived"
+
+      Map.get(r, :open, []) != [] or Map.get(r, :dangling, []) != [] ->
+        "#{id}, which waits on " <> blockers(r, by_id, ended, MapSet.put(seen, id))
+
+      true ->
+        id
+    end
   end
 
   defp behind_exclusive(r, starts, waiting, by_id) do
@@ -461,8 +500,9 @@ defmodule Lagrange.Loop.Watch do
   # `{ran, resume, exhausted}`: the changes a code loop ran, loops refused at a base commit
   # other than `commit` aside, less those whose every loop was orphaned fewer than
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
-  # `exhausted`, the changes orphaned that often, with the newest loop.
-  defp ran(root, commit) do
+  # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
+  # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
+  defp ran(root, commit, unit_retries) do
     {refused, loops} =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -485,18 +525,44 @@ defmodule Lagrange.Loop.Watch do
           reduce: %{},
           do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
 
-    Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
-                                                {ran, resume, exhausted} ->
-      cond do
-        not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
-          {MapSet.put(ran, change), resume, exhausted}
+    {ran, resume, exhausted} =
+      Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
+                                                  {ran, resume, exhausted} ->
+        cond do
+          not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
+            {MapSet.put(ran, change), resume, exhausted}
 
-        length(ls) >= @orphan_limit ->
-          {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
+          length(ls) >= orphan_limit(newest, unit_retries) ->
+            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
 
-        true ->
-          {ran, resume_from(root, resume, change, ls), exhausted}
-      end
+          true ->
+            {ran, resume_from(root, resume, change, ls), exhausted}
+        end
+      end)
+
+    {ran, resume, exhausted, ended(root, ran, by_change)}
+  end
+
+  defp ended(root, ran, by_change) do
+    newest =
+      for {change, [l | _]} <- by_change,
+          MapSet.member?(ran, change),
+          l.outcome in [:failed, :stalled],
+          into: %{},
+          do: {change, l}
+
+    ids = newest |> Map.values() |> Enum.map(& &1.id) |> Enum.uniq()
+
+    last =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(loop_id in ^ids)
+      |> Ash.read!()
+      |> Map.new(&{&1.loop_id, &1.inserted_at})
+
+    Map.new(newest, fn {change, l} ->
+      at = (last[l.id] || l.inserted_at) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      {change, {String.slice(l.id, 0, 8), l.outcome, at}}
     end)
   end
 
@@ -510,22 +576,47 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp exhausted(root, exhausted, rows) do
+  defp orphan_limit(%{owner: @unit <> _}, unit_retries), do: unit_retries + 1
+  defp orphan_limit(_loop, _unit_retries), do: @orphan_limit
+
+  defp exhausted(root, exhausted, rows, config) do
     approved = for r <- rows, r.status == "approved", into: MapSet.new(), do: r.id
 
     keys =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
         key = "orphaned:#{change}:#{loop.id}"
+        run = String.slice(loop.id, 0, 8)
+        by_hand = "run it by hand with mix lagrange.loop run #{change} --from #{run}"
+        item = %{kind: "orphaned", change: change, key: key}
+        evidence = "mix lagrange.loop log #{run}"
 
-        Inbox.open(root, %{
-          kind: "orphaned",
-          addressee: "person",
-          change: change,
-          reason:
-            "its loops were orphaned #{n} times in a row; the watch no longer restarts it: run it by hand with mix lagrange.loop run #{change} --from #{String.slice(loop.id, 0, 8)}",
-          evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}",
-          key: key
-        })
+        case loop.owner do
+          @unit <> _ = unit ->
+            data = unit_failure(loop)
+
+            Inbox.alert(
+              root,
+              config,
+              Map.merge(item, %{
+                addressee: "orchestrator",
+                reason:
+                  "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
+                evidence: evidence,
+                data: data
+              })
+            )
+
+          _ ->
+            Inbox.open(
+              root,
+              Map.merge(item, %{
+                addressee: "person",
+                reason:
+                  "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
+                evidence: evidence
+              })
+            )
+        end
 
         key
       end
@@ -541,11 +632,16 @@ defmodule Lagrange.Loop.Watch do
     |> MapSet.new()
   end
 
-  defp orphans(root, path) do
+  defp orphans(root, path, tail_lines) do
     for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
       Ash.create!(
         Event,
-        %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => loop.owner}},
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          kind: "orphaned",
+          data: Map.put(unit_state(loop.owner, path, tail_lines), "owner", loop.owner)
+        },
         action: :record
       )
 
@@ -553,14 +649,73 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  defp unit_failure(loop) do
+    Event
+    |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+    |> Ash.Query.filter(kind == "orphaned")
+    |> Ash.read!()
+    |> Enum.map(& &1.data)
+    |> List.last(%{})
+    |> Map.take(~w(unit result status tail))
+  end
+
+  defp unit_state(@unit <> _ = unit, path, tail_lines) do
+    result =
+      case systemd(path, "systemctl", [
+             "--user",
+             "show",
+             "-p",
+             "Result",
+             "-p",
+             "ExecMainStatus",
+             unit
+           ]) do
+        {:ok, out} ->
+          props =
+            for l <- String.split(out, "\n"),
+                [k, v] <- [String.split(l, "=", parts: 2)],
+                into: %{},
+                do: {k, v}
+
+          %{"result" => props["Result"], "status" => props["ExecMainStatus"]}
+
+        {:error, text} ->
+          %{"result" => text}
+      end
+
+    tail =
+      case systemd(path, "journalctl", [
+             "--user",
+             "-u",
+             unit,
+             "-n",
+             to_string(tail_lines),
+             "-o",
+             "cat",
+             "--no-pager"
+           ]) do
+        {:ok, out} -> out
+        {:error, text} -> text
+      end
+
+    Map.merge(result, %{"unit" => unit, "tail" => tail})
+  end
+
+  defp unit_state(_owner, _path, _tail_lines), do: %{}
+
+  defp systemd(path, name, args) do
+    case System.cmd(find(name, path) || name, args, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
+    end
+  rescue
+    e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
+  end
+
   defp alive?(@unit <> _ = unit, path) do
-    case System.cmd(
-           find("systemctl", path) || "systemctl",
-           ["--user", "show", "-p", "ActiveState", "--value", unit],
-           stderr_to_stdout: true
-         ) do
-      {state, 0} -> String.trim(state) in ~w(active activating reloading deactivating)
-      _ -> true
+    case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
+      {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
+      {:error, _} -> false
     end
   end
 

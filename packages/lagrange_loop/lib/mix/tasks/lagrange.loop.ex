@@ -16,6 +16,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
+      mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
@@ -47,6 +48,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `database`, else `LAGRANGE_LOOP_DATABASE_URL`, else
   `ecto://localhost/lagrange_loop`.
 
+  `answer`, `release --force`, `pause`, `resume` and `run` without
+  `--loop` or `--dry-run` each record an `intervention` event that
+  `metrics` counts (`coding-loop/FR-275`).
+
   `setup` creates and migrates the database, then writes the OS service
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
   user agent, a `systemd` user unit, or nothing for `none`. The unit
@@ -76,7 +81,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     json: :boolean,
     staging: :boolean,
     unprioritized: :boolean,
-    stream: :string
+    stream: :string,
+    days: :integer
   ]
 
   @impl Mix.Task
@@ -88,6 +94,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     unprioritized = opts[:unprioritized] == true
     stream = opts[:stream]
     profile = HostProfile.load!(File.cwd!())
+    if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
 
     case rest do
       ["setup"] ->
@@ -131,6 +138,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["inbox"] ->
         with_repo(fn -> inbox() end)
 
+      ["metrics"] ->
+        with_repo(fn -> metrics(opts) end)
+
       ["pause"] when staging ->
         with_repo(fn -> pause_staging(opts) end)
 
@@ -172,8 +182,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
         )
+    end
+  end
+
+  defp intervention(["answer", _, _], _opts), do: "answer"
+  defp intervention(["release", _], opts), do: if(opts[:force], do: "release --force")
+  defp intervention(["pause"], _opts), do: "pause"
+  defp intervention(["resume"], _opts), do: "resume"
+
+  defp intervention(["run" | [_ | _]], opts),
+    do: if(!opts[:loop] and !opts[:dry_run], do: "run")
+
+  defp intervention(_rest, _opts), do: nil
+
+  defp intervene(command) do
+    Ash.create!(
+      Lagrange.Loop.Store.Event,
+      %{repo_root: File.cwd!(), kind: "intervention", data: %{"command" => command}},
+      action: :record
+    )
+  end
+
+  defp metrics(opts) do
+    rows = Status.health_metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now())
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(rows))
+    else
+      for r <- rows do
+        Mix.shell().info(
+          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}" <>
+            if(r["unattended"], do: "  unattended", else: "")
+        )
+      end
     end
   end
 
