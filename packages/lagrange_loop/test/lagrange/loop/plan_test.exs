@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.PlanTest do
     }
 
     root =
-      repo!(dir, %{"c" => unplanned("status: approved\n")},
+      repo!(dir, %{"c" => unplanned()},
         config: @human,
         openspec: @proposed,
         files: skills

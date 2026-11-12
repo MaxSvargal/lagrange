@@ -75,4 +75,85 @@ defmodule Lagrange.Loop.PlanStatusTest do
 
     assert tick(root).plan == []
   end
+
+  @openspec "[proposed_contract: \"proposed/contract.yaml\", validate: [\"true\"]]"
+  @proposal "# c\n\nAdds a reorder level to App.Stock.Item in the stock app.\n"
+  @req "x/FR-#{100 + 1}"
+  @spec_text """
+  ## ADDED Requirements
+
+  ### Requirement: `#{@req}` - a reorder level
+
+  The stock app SHALL keep a reorder level per item.
+
+  #### Scenario: a level {##{@req}/S1}
+  - **WHEN** an item is saved with a level
+  - **THEN** the level is kept
+  """
+
+  defp approved(dir) do
+    repo!(dir, %{"c" => unplanned("status: approved\n")},
+      config: @auto,
+      openspec: @openspec,
+      files: %{
+        "openspec/changes/c/proposal.md" => @proposal,
+        "openspec/changes/c/specs/x/spec.md" => @spec_text
+      }
+    )
+  end
+
+  defp plan(extra \\ %{}),
+    do:
+      Map.merge(
+        plan_files(
+          "c",
+          ["1.1 Do the work {tokens: 1000}"],
+          contract_of([{"App.Stock.Item", "modified"}], ["stock"])
+        ),
+        extra
+      )
+
+  defp base_meta(root), do: git!(root, ["show", "main:openspec/changes/c/.openspec.yaml"])
+
+  @tag scenario: "coding-loop/FR-316/S2"
+  test "a blocked plan keeps the approval and stays on its branch", %{dir: dir} do
+    root = approved(dir)
+    start = git!(root, ["rev-parse", "main"])
+
+    finding = %{
+      "file" => "openspec/changes/c/tasks.md",
+      "line" => 3,
+      "message" => "1.1 adds a report"
+    }
+
+    {{:ok, _outcome, loop}, _} =
+      run_plan(root, "c", [%{write: plan()}], review: [verdict("block", [finding])])
+
+    branch = "plan/c/#{String.slice(loop.id, 0, 8)}"
+    assert base_meta(root) =~ "status: approved"
+    assert git!(root, ["rev-parse", "main"]) == start
+    assert git!(root, ["show", "#{branch}:openspec/changes/c/tasks.md"]) =~ "1.1 Do the work"
+
+    assert git!(root, ["show", "#{branch}:openspec/changes/c/.openspec.yaml"]) =~
+             "status: approved"
+
+    assert [item] = Lagrange.Loop.Inbox.items(root)
+    assert item.kind == "question"
+    assert item.reason =~ branch
+    assert item.reason =~ "1.1 adds a report"
+    assert events(loop, "plan_landed") == []
+  end
+
+  @tag scenario: "coding-loop/FR-316/S3"
+  test "a planner turn that writes status: draft does not lower the status", %{dir: dir} do
+    root = approved(dir)
+    yaml = "openspec/changes/c/.openspec.yaml"
+    lowered = String.replace(meta(root, "c"), "status: approved", "status: draft")
+
+    {{:ok, :converged, loop}, _} =
+      run_plan(root, "c", [%{write: plan(%{yaml => lowered})}], review: [verdict("pass")])
+
+    assert base_meta(root) =~ "status: approved"
+    assert [%{data: %{"written" => "draft", "kept" => "approved"}}] = events(loop, "status_kept")
+  end
 end

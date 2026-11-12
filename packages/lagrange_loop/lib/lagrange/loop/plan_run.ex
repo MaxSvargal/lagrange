@@ -9,7 +9,10 @@ defmodule Lagrange.Loop.PlanRun do
   its plan, and the change stays approved through
   `Gatehouse.OpenSpec.Approve.approve/3` by the person's rule only when
   nothing says more than the person approved (`coding-loop/FR-027`);
-  otherwise, and under `:human`, it lands as a draft.
+  otherwise, and under `:human`, it lands as a draft. A plan run never
+  lowers the status the change has at its start commit, and a plan of an
+  approved change that is not approved again stays unlanded on its
+  branch with one question for the person (`coding-loop/FR-316`).
   """
   @moduledoc tier: :internal
 
@@ -63,18 +66,23 @@ defmodule Lagrange.Loop.PlanRun do
 
   @doc """
   The plan run's check: the product's `check` with the plan's findings
-  (`Lagrange.Loop.PlanCheck`) added. `opts[:plan_validate]` replaces the
+  (`Lagrange.Loop.PlanCheck`) added, after a status the planner lowered
+  is set back to the start commit's (`coding-loop/FR-316`). `opts[:plan_validate]` replaces the
   `openspec validate` call.
   """
   @spec check(function(), keyword(), String.t(), keyword()) :: function()
   def check(check, config, change, opts) do
     proposed = Gatehouse.OpenSpec.settings(opts[:root] || File.cwd!())[:proposed_contract]
 
+    root = opts[:root] || File.cwd!()
+
     fn dir, gate, base, check_opts ->
+      fork = Git.fork_point(dir, Git.start_point(dir, base, [change]))
+      _ = keep_status(%{loop: %{id: check_opts[:run]}, root: root}, dir, change, fork)
       product = check.(dir, gate, base, check_opts)
 
       plan =
-        PlanCheck.findings(dir, change, Git.fork_point(dir, Git.start_point(dir, base, [change])),
+        PlanCheck.findings(dir, change, fork,
           proposed_contract: proposed,
           session_tokens: config[:session_tokens],
           task_share: config[:task_share],
@@ -132,6 +140,8 @@ defmodule Lagrange.Loop.PlanRun do
     dir = "openspec/changes/#{change}"
     yaml = Path.join([worktree, dir, ".openspec.yaml"])
     drop_plan_ready(yaml)
+    st = %{loop: loop, root: root}
+    start = keep_status(st, worktree, change, fork)
     settings = Gatehouse.OpenSpec.settings(worktree)
 
     {approved?, reasons, review} =
@@ -144,11 +154,19 @@ defmodule Lagrange.Loop.PlanRun do
       if approved? do
         approve(worktree, change, review)
       else
-        {draft(worktree, change, yaml, reasons), false, reasons}
+        {draft(worktree, change, reasons), false, reasons}
       end
 
-    st = %{loop: loop, root: root}
     for t <- (review && review[:turns]) || [], do: Runner.record(st, nil, change, "turn", t)
+
+    if approved? or start != "approved",
+      do: land(st, change, worktree, branch, commit, approved?, reasons, opts),
+      else: keep(st, change, worktree, branch, commit, reasons)
+  end
+
+  defp land(st, change, worktree, branch, commit, approved?, reasons, opts) do
+    %{loop: loop, root: root} = st
+    config = Config.load(root)
 
     if reasons != [] do
       Inbox.open(root, %{
@@ -196,6 +214,66 @@ defmodule Lagrange.Loop.PlanRun do
         {:ok, :waiting, loop}
     end
   end
+
+  defp keep(st, change, worktree, branch, commit, reasons) do
+    why = if reasons == [], do: ["the plan waits for a person's approval"], else: reasons
+
+    Inbox.open(st.root, %{
+      kind: "question",
+      addressee: "person",
+      change: change,
+      reason:
+        "the plan of #{change} was not landed and keeps its approval; it waits on branch #{branch}: " <>
+          Enum.join(why, "; "),
+      evidence: "git log #{branch}",
+      key: "plan:#{change}:#{commit}"
+    })
+
+    Runner.record(st, nil, change, "plan_not_landed", %{
+      "kind" => "kept",
+      "branch" => branch,
+      "commit" => commit,
+      "reasons" => why
+    })
+
+    _ = Git.run(st.root, ["worktree", "remove", "--force", worktree])
+    {:ok, :waiting, st.loop}
+  end
+
+  @statuses ["draft", "approved"]
+
+  defp keep_status(st, worktree, change, fork) do
+    path = "openspec/changes/#{change}/.openspec.yaml"
+    yaml = Path.join(worktree, path)
+
+    start =
+      case Git.run(worktree, ["show", "#{fork}:#{path}"]) do
+        {:ok, text} -> status(text)
+        _ -> nil
+      end
+
+    written = status(File.read!(yaml))
+
+    if rank(written) < rank(start) do
+      Metadata.put!(yaml, "status", start)
+
+      if st.loop.id,
+        do:
+          Runner.record(st, nil, change, "status_kept", %{"written" => written, "kept" => start})
+    end
+
+    start
+  end
+
+  defp status(text) do
+    case Metadata.parse(text) do
+      {:ok, meta} -> Metadata.text(meta, "status")
+      _ -> nil
+    end
+  end
+
+  defp rank(nil), do: 0
+  defp rank(status), do: Enum.find_index(@statuses, &(&1 == status)) || length(@statuses)
 
   defp profile(root, opts) do
     case opts[:profile] || HostProfile.load(root) do
@@ -351,18 +429,12 @@ defmodule Lagrange.Loop.PlanRun do
 
       %{refused: refused} ->
         reasons = Enum.map(refused, fn {_id, why} -> "the approve step refused it: " <> why end)
-        yaml = Path.join([worktree, "openspec", "changes", change, ".openspec.yaml"])
 
-        {draft(worktree, change, yaml, reasons), false, reasons}
+        {draft(worktree, change, reasons), false, reasons}
     end
   end
 
-  defp draft(worktree, change, yaml, reasons) do
-    {:ok, meta} = Metadata.parse(File.read!(yaml))
-
-    if Metadata.text(meta, "status") != "draft",
-      do: Metadata.put!(yaml, "status", "draft")
-
+  defp draft(worktree, change, reasons) do
     body = if reasons == [], do: [], else: [{"Draft-Because", Enum.join(reasons, "; ")}]
     commit(worktree, "#{change}: plan", body)
   end

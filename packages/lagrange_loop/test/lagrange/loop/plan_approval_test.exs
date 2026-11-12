@@ -24,7 +24,8 @@ defmodule Lagrange.Loop.PlanApprovalTest do
   defp fixture(dir, opts \\ []) do
     radius = Keyword.get(opts, :radius, "coupled")
     approval = Keyword.get(opts, :approval, ":auto")
-    change = Map.put(unplanned("status: approved\n"), :radius, radius)
+    status = Keyword.get(opts, :status, "approved")
+    change = Map.put(unplanned("status: #{status}\n"), :radius, radius)
 
     repo!(dir, %{"c" => change},
       config: "[plan_approval: #{approval}, #{@models}]",
@@ -70,7 +71,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
 
   test "coding-loop/FR-027/S2 a reviewer finding lands the plan as a draft with one question",
        %{dir: dir} do
-    root = fixture(dir)
+    root = fixture(dir, status: "draft")
 
     finding = %{
       "file" => "openspec/changes/c/tasks.md",
@@ -90,7 +91,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
 
   test "coding-loop/FR-027/S3 a contract wider than the proposal lands as a draft naming the resource",
        %{dir: dir} do
-    root = fixture(dir, radius: "contained")
+    root = fixture(dir, radius: "contained", status: "draft")
     wider = plan([{"App.Stock.Item", "modified"}, {"App.Ledger.Entry", "modified"}])
 
     {{:ok, :converged, _}, _} = run_plan(root, "c", [%{write: wider}], review: [verdict("pass")])
@@ -103,7 +104,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
 
   test "coding-loop/FR-027/S4 under human approval no reviewer runs and the plan lands as a draft",
        %{dir: dir} do
-    root = fixture(dir, approval: ":human")
+    root = fixture(dir, approval: ":human", status: "draft")
     review = ScriptedAgent.start([verdict("pass")])
 
     {{:ok, :converged, _}, _} =
