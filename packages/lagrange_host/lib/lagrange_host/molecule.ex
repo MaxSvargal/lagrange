@@ -60,13 +60,26 @@ defmodule LagrangeHost.Molecule do
           [Render.finding()]
   def render(config, root, name, opts \\ []) do
     {:ok, home} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
-    pin = config || %{pin: Path.join(LagrangeHost.priv(), "ansible/tools.pin")}
+
+    # The product a run converges: the demo root where there is none (`deployment/FR-226`).
+    {product, product_root} =
+      if config,
+        do: {config, root},
+        else: {LagrangeHost.load(LagrangeHost.demo_root()), LagrangeHost.demo_root()}
+
+    # The environment `run/4` gives Molecule, which the scenarios read through `lookup('env')`.
+    env = [
+      {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(product, product_root)},
+      {"LAGRANGE_HOST_ANSIBLE", LagrangeHost.Playbook.dir(product, product_root)},
+      {"LAGRANGE_REPO_ROOT", product_root},
+      {"LAGRANGE_PRODUCT", product.release}
+    ]
 
     Render.scenario(
       Path.join([home, "molecule", name]),
       role_roots(config, root),
-      LagrangeHost.ansible_core(pin, root),
-      opts
+      LagrangeHost.ansible_core(product, product_root),
+      Keyword.update(opts, :env, env, &(env ++ &1))
     )
   end
 

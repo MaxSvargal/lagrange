@@ -137,6 +137,54 @@ defmodule LagrangeHost.HostScenariosRenderTest do
     refute Enum.any?(lines, &(&1 =~ "is undefined"))
   end
 
+  @tag subject: "testing/FR-1004/S3"
+  test "a task skipped by its condition still registers its name, as Ansible does", %{root: root} do
+    scenario(root, "rx_skipped", "rx_skipped", %{
+      "defaults/main.yml" => "rx_skipped_forward: []\n",
+      "tasks/main.yml" => """
+      - name: The owner's home, only with a forward row
+        ansible.builtin.stat:
+          path: /home/owner
+        register: rx_skipped_home
+        when: rx_skipped_forward | length > 0
+
+      - name: Use it
+        ansible.builtin.debug:
+          msg: "{{ rx_skipped_home.skipped }}"
+      """
+    })
+
+    assert {:ok, lines} = render(root, "rx_skipped")
+    refute Enum.any?(lines, &(&1 =~ "is undefined"))
+  end
+
+  @tag subject: "testing/FR-1004/S3"
+  test "a var passed as one expression over a registered name keeps its attributes",
+       %{root: root} do
+    scenario(root, "rx_passed", "rx_passed", %{
+      "tasks/main.yml" => """
+      - name: The runtime directory
+        ansible.builtin.stat:
+          path: /run/user/1000
+        register: rx_passed_runtime
+
+      - name: Check it
+        ansible.builtin.include_tasks: check.yml
+        vars:
+          rx_passed_seen: "{{ rx_passed_runtime }}"
+      """,
+      "tasks/check.yml" => """
+      - name: Only with the directory
+        ansible.builtin.debug:
+          msg: "{{ rx_passed_seen.stat.path }}"
+        when: rx_passed_seen.stat.exists
+      """
+    })
+
+    assert {:ok, lines} = render(root, "rx_passed")
+    refute Enum.any?(lines, &(&1 =~ "is undefined"))
+  end
+
   @tag subject: "testing/FR-1004/S4"
   test "testing/FR-1004/S4 a listed name passes and is printed with its reason", %{root: root} do
     scenario(

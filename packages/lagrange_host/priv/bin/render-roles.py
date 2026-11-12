@@ -114,6 +114,9 @@ class Placeholder:
 
 PLACEHOLDER = Placeholder()
 
+# A value that is one Jinja expression and nothing else.
+SINGLE = re.compile(r"^\s*\{\{((?:(?!\{\{|\}\}).)*)\}\}\s*$", re.S)
+
 
 def runtime_name(name):
     return name in MAGIC or name.startswith("ansible_")
@@ -156,6 +159,7 @@ class Walk:
         self.seen = set()
         self.runtime = set()
         self.exposed = {}
+        self.parsed = {}
         molecule = self.load(os.path.join(scenario, "molecule.yml")) or {}
         provisioner = molecule.get("provisioner") or {}
         self.unbound = dict(provisioner.get("lagrange_render_unbound") or {})
@@ -223,7 +227,37 @@ class Walk:
         for name in bound:
             values[name] = PLACEHOLDER
         values.setdefault("omit", "__omit_place_holder__")
+        self.derive(values)
         return values
+
+    def derive(self, values):
+        """A var that is one expression over a run-time value is a run-time value too.
+
+        Ansible renders `x: "{{ registered }}"` to the registered dict, while a placeholder
+        rendered as text would lose its attributes. Only an expression whose every name is
+        bound counts, so an undefined name beside the run-time one is still reported.
+        """
+        known = self.templar.environment.globals
+        changed = True
+        while changed:
+            changed = False
+            for key, value in list(dict.items(values)):
+                if not isinstance(value, str):
+                    continue
+                match = SINGLE.match(value)
+                if not match:
+                    continue
+                names = self.names_cached(match.group(1))
+                if names and all(name in values or name in known for name in names) and any(
+                    isinstance(values.get(name), Placeholder) for name in names
+                ):
+                    values[key] = PLACEHOLDER
+                    changed = True
+
+    def names_cached(self, expression):
+        if expression not in self.parsed:
+            self.parsed[expression] = self.names(expression)
+        return self.parsed[expression]
 
     # Rendering
 
@@ -329,9 +363,17 @@ class Walk:
         for file in play.get("vars_files") or []:
             target = self.render(file, self.scope(scope), self.where(play, path))
             if isinstance(target, str):
-                scope.update(self.load(os.path.join(os.path.dirname(path), target)) or {})
+                target = os.path.join(os.path.dirname(path), target)
+                if os.path.isfile(target):
+                    scope.update(self.load(target) or {})
+                else:
+                    self.unfollowed(self.where(play, path), "vars_files %s, which is missing" % target)
         scope["playbook_dir"] = os.path.dirname(path)
         context = {"file": path, "role": None, "bound": frozenset()}
+        # Ansible loads the defaults and vars of the play's roles before its pre_tasks.
+        for entry in play.get("roles") or []:
+            name = (entry.get("role") or entry.get("name")) if isinstance(entry, dict) else entry
+            self.preload(name, set())
         self.tasks(play.get("pre_tasks") or [], scope, context)
         for entry in play.get("roles") or []:
             if isinstance(entry, dict):
@@ -345,6 +387,19 @@ class Walk:
             self.role(name, {**scope, **params}, context, self.where(entry, path))
         for section in ("tasks", "post_tasks", "handlers"):
             self.tasks(play.get(section) or [], scope, context)
+
+    def preload(self, name, seen):
+        role = self.find_role(name) if isinstance(name, str) and "{{" not in name else None
+        if role is None or role in seen:
+            return
+        seen.add(role)
+        meta_file = self.load(os.path.join(role, "meta", "main.yml")) or {}
+        for dependency in meta_file.get("dependencies") or []:
+            if isinstance(dependency, dict):
+                dependency = dependency.get("role") or dependency.get("name")
+            self.preload(dependency, seen)
+        self.exposed.update(self.role_vars(role, "defaults"))
+        self.exposed.update(self.role_vars(role, "vars"))
 
     def find_role(self, name):
         for root in self.roles_path:
@@ -407,7 +462,9 @@ class Walk:
             self.tasks(tasks, scope, {**context, "file": path})
 
     def unfollowed(self, where, what):
-        self.findings.append({"kind": "unfollowed", "file": where[0], "line": where[1], "what": what})
+        finding = {"kind": "unfollowed", "file": os.path.realpath(where[0]), "line": where[1], "what": what}
+        if finding not in self.findings:
+            self.findings.append(finding)
 
     def tasks(self, tasks, scope, context):
         for task in tasks:
@@ -432,6 +489,9 @@ class Walk:
         bound = frozenset(bound)
 
         if not self.holds(task.get("when"), self.scope(local, bound), where):
+            # A skipped task still registers its result, marked skipped.
+            if task.get("register"):
+                self.runtime.add(task["register"])
             return
 
         if "block" in task:
@@ -469,7 +529,10 @@ class Walk:
         elif action == "set_fact":
             values = args if isinstance(args, dict) else parse_kv(args or "")
             self.render(values, self.scope(local, bound), where)
-            self.runtime.update(key for key in values if key != "cacheable")
+            self.runtime.update(key for key in values if key != "cacheable" and "{{" not in key)
+            for key in values:
+                if "{{" in key:
+                    self.unfollowed(where, "set_fact of the names %s renders to" % key)
         elif module is not None:
             if isinstance(args, str) and "=" in args and action != "shell" and action != "command":
                 args = parse_kv(args)

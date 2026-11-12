@@ -18,8 +18,8 @@ defmodule LagrangeHost.Molecule.Render do
 
   @doc """
   The findings for the scenario folder `folder`, its roles searched in `role_roots`
-  under ansible-core `version`. `opts`: `:runner` (default `System.cmd/3`). Raises when
-  the helper fails.
+  under ansible-core `version`. `opts`: `:runner` (default `System.cmd/3`), `:env` (the
+  environment the scenario's `lookup('env')` reads). Raises when the helper fails.
   """
   @spec scenario(Path.t(), [Path.t()], String.t(), keyword()) :: [finding()]
   def scenario(folder, role_roots, version, opts \\ []) do
@@ -35,7 +35,9 @@ defmodule LagrangeHost.Molecule.Render do
       Enum.join(role_roots, ":")
     ]
 
-    case runner.("uvx", args, stderr_to_stdout: true, env: [{"ANSIBLE_NOCOLOR", "1"}]) do
+    env = [{"ANSIBLE_NOCOLOR", "1"} | Keyword.get(opts, :env, [])]
+
+    case runner.("uvx", args, stderr_to_stdout: true, env: env) do
       {out, 0} ->
         for "{" <> _ = line <- String.split(out, "\n", trim: true),
             do: finding(JSON.decode!(line))

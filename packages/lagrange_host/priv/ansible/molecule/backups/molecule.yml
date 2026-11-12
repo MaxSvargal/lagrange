@@ -6,6 +6,12 @@ platforms:
   - name: lagrange-lima
 provisioner:
   name: ansible
+  # Names `mix host.scenarios render` cannot bind, each with who sets it (`testing/FR-1004`).
+  lagrange_render_unbound:
+    lagrange_postgres_version: the product's generated group_vars, read through LAGRANGE_HOST_ANSIBLE, set it from services.env
+    lagrange_postgres_apt: the product's generated group_vars, read through LAGRANGE_HOST_ANSIBLE, set it from services.env
+    lagrange_pgvector_apt: the product's generated group_vars, read through LAGRANGE_HOST_ANSIBLE, set it from services.env
+    lagrange_objects_region: the product's generated group_vars, read through LAGRANGE_HOST_ANSIBLE, set it from services.env
   config_options:
     defaults:
       roles_path: ${LAGRANGE_ROLES_PATH}
