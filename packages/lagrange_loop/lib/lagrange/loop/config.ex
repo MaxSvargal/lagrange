@@ -27,6 +27,10 @@ defmodule Lagrange.Loop.Config do
   20, `nil` turns it off) halts a turn once its session's calls sum to that
   many times `session_tokens` (`coding-loop/FR-285`).
 
+  `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
+  (default 0.2, above 0 and at most 1) are the join test of a coder
+  session's batch (`coding-loop/FR-347`).
+
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
@@ -52,6 +56,8 @@ defmodule Lagrange.Loop.Config do
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     batch_rotate: false,
+    batch_rule: :affinity,
+    batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
     interval: 60,
@@ -104,6 +110,31 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> plan_approval!()
+    |> batching!()
+  end
+
+  # `batch_rule:` and `batch_affinity:` (`coding-loop/FR-347`).
+  defp batching!(section) do
+    unless section[:batch_rule] in [:affinity, :overlap],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rule: #{inspect(section[:batch_rule])}] is neither :affinity nor :overlap"
+        )
+
+    share!(section, :batch_affinity)
+  end
+
+  defp share!(section, key) do
+    value = section[key]
+
+    if is_number(value) and value > 0 and value <= 1,
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [#{key}: #{inspect(value)}] is not a number above 0 and at most 1"
+        )
   end
 
   # `staging:` (`coding-loop/FR-045`): the inventory host the watch deploys a

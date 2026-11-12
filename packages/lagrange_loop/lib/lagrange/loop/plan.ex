@@ -89,7 +89,18 @@ defmodule Lagrange.Loop.Plan do
 
       case acc do
         [{batch, list} | rest] ->
-          if Batch.refusal(batch, task, model, :line, config[:batch_tasks]),
+          refusal =
+            Batch.refusal(
+              batch,
+              task,
+              model,
+              :line,
+              config[:batch_tasks],
+              config[:batch_rule],
+              config[:batch_affinity]
+            )
+
+          if refusal,
             do: [{Batch.new(task, model, :line), [task]}, {batch, list} | rest],
             else: [{Batch.add(batch, task), list ++ [task]} | rest]
 

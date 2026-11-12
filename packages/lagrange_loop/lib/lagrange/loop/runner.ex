@@ -900,7 +900,15 @@ defmodule Lagrange.Loop.Runner do
           reason
 
         session ->
-          Batch.refusal(session.batch, task, entry[:model], :line, session_cap(st, session)) ||
+          Batch.refusal(
+            session.batch,
+            task,
+            entry[:model],
+            :line,
+            session_cap(st, session),
+            st.config[:batch_rule],
+            st.config[:batch_affinity]
+          ) ||
             Batch.over_budget(
               session.peak,
               task.estimate || mean(session),

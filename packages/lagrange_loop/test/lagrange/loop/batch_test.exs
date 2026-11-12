@@ -57,7 +57,9 @@ defmodule Lagrange.Loop.BatchTest do
         "1.2 Do `fixture-x/FR-002/S1` in `packages/ledger/lib/ledger/entry.ex`"
       ])
 
-    root = repo!(dir, %{"c" => %{tasks: body, contract: c}})
+    # FR-051 is the overlap rule; under :affinity the shared `test` directory
+    # of the two contract paths reaches 0.2 (coding-loop/FR-347).
+    root = repo!(dir, %{"c" => %{tasks: body, contract: c}}, config: "[batch_rule: :overlap]")
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
