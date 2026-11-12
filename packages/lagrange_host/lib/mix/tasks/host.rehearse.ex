@@ -13,7 +13,9 @@ defmodule Mix.Tasks.Host.Rehearse do
 
   An argument naming a Molecule scenario of the product's `ops/ansible/molecule` or the
   package's runs that scenario against a systemd container, built from the package's
-  `Dockerfile.molecule` when the image is missing.
+  `Dockerfile.molecule` when the image is missing. In a directory without `ops/host.exs`,
+  as the Lagrange checkout, a package's scenario runs against the demo product root the
+  package ships (`LagrangeHost.demo_root/0`, `deployment/FR-226`).
 
   `--json` prints the result as one `{status, item, detail, next}` object, and the
   scripts' output on stderr.
@@ -29,30 +31,46 @@ defmodule Mix.Tasks.Host.Rehearse do
   @heavy_run Gatehouse.HeavyRun
 
   @impl Mix.Task
-  def run(argv) do
+  def run(argv), do: run(argv, [])
+
+  @doc false
+  # `deps`: `:root` (default: the working directory), `:fixture` (rehearses a fixture by
+  # name), and `:runner`, `:state`, `:port`, `:image_dir` for `LagrangeHost.Molecule.run/4`.
+  def run(argv, deps) do
     case OptionParser.parse(argv, strict: [json: :boolean]) do
-      {opts, [name], []} -> rehearse(name, opts)
+      {opts, [name], []} -> rehearse(name, opts, deps)
       _ -> Mix.raise("usage: mix host.rehearse FIXTURE|SCENARIO [--json]")
     end
   end
 
-  defp rehearse(name, opts) do
-    root = File.cwd!()
-
-    config =
-      if File.regular?(Path.join(root, "ops/host.exs")), do: LagrangeHost.load(root)
+  defp rehearse(name, opts, deps) do
+    {config, root} = product_root(Keyword.get_lazy(deps, :root, &File.cwd!/0))
+    fixture = Keyword.get(deps, :fixture, &fixture/2)
 
     item =
-      case config && LagrangeHost.Molecule.scenario(config, root, name) do
-        {:ok, _} -> scenario(config, root, name, opts)
-        _ -> in_turn("mix host.rehearse #{name}", fn -> fixture(name, opts) end)
+      case LagrangeHost.Molecule.scenario(config, root, name) do
+        {:ok, _} ->
+          scenario(config, root, name, opts, deps)
+
+        :error ->
+          in_turn("mix host.rehearse #{name}", fn -> fixture.(name, opts) end)
       end
 
     Report.finish("host.rehearse", [item], opts)
   end
 
-  defp scenario(config, root, name, opts) do
-    case LagrangeHost.Molecule.run(config, root, name) do
+  # The working directory's own root when it keeps `ops/host.exs`, else the package's demo root.
+  defp product_root(cwd) do
+    root =
+      if File.regular?(Path.join(cwd, "ops/host.exs")), do: cwd, else: LagrangeHost.demo_root()
+
+    {LagrangeHost.load(root), root}
+  end
+
+  defp scenario(config, root, name, opts, deps) do
+    molecule = Keyword.take(deps, [:runner, :state, :port, :image_dir])
+
+    case LagrangeHost.Molecule.run(config, root, name, molecule) do
       :ok -> Report.item("ok", "scenario:#{name}", "passed")
       {:error, step, output} -> failed(name, step, output, opts)
     end

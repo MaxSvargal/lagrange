@@ -1,6 +1,9 @@
 ## 1. Ship now
 
-- [ ] 1.1 Ship `priv/demo` and make `mix host.rehearse NAME` use it with no `ops/host.exs` in the working directory; verify `deployment/FR-226/S1` to `S3` with a stub runner; oracle: on `main` S1 runs the fixture path and fails on a missing fixture.
+- [x] 1.1 Ship `priv/demo` and make `mix host.rehearse NAME` use it with no `ops/host.exs` in the working directory; verify `deployment/FR-226/S1` to `S3` with a stub runner; oracle: on `main` S1 runs the fixture path and fails on a missing fixture.
+  As built: `priv/demo/ops/ansible` links the package's `tools.pin` and `requirements.yml`, since the `cohost` converge copies `$LAGRANGE_REPO_ROOT/ops/ansible/requirements.yml`; links keep the demo root on the package's pins. `LagrangeHost.demo_root/0` names it. `mix host.rehearse` takes `run/2` deps (`:root`, `:fixture`, and `LagrangeHost.Molecule.run/4`'s `:runner`, `:state`, `:port`, `:image_dir`). The S1 stub refuses the collections install, so no stamp lands in the package's own tree; S1 asserts the scenario's container and the install against the package's `ansible` directory.
+  Fault-injection: packages/lagrange_host/lib/mix/tasks/host.rehearse.ex -- the scenario lookup skipped when the root is the demo root, so the name falls through to the fixture path as on `main`
+  Caught-by: packages/lagrange_host/test/host_rehearse_demo_root_test.exs -- "deployment/FR-226/S1 a package scenario runs from a checkout without ops/host.exs"
 - [ ] 1.2 Move the package's scenario tests onto `priv/demo`; verify by `mix test --only integration_docker` listing the same tests, not by running them.
 - [ ] 1.3 Replace the lane's single retry with D4's reruns and verdicts; verify `testing/FR-1006/S1` to `S4` with fixture test files that fail always, fail under load, and pass; oracle: on `main` S1's always failing file reported once as passing on retry fails, and S2's prints `flaky`.
 
