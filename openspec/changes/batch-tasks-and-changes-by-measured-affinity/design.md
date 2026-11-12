@@ -86,6 +86,17 @@ and records it here as `MEASURED`. When the figures put the knee
 elsewhere, task 1.1 stops and files an SCR for the default; the rule is
 unchanged.
 
+MEASURED 2026-11-13, a throwaway script over the write sets
+`Lagrange.Loop.Tasks.all/2` gives, keys by D1 and the Jaccard index of
+D2 for one member: 435 changes (open and archived) with a `tasks.md`,
+2611 consecutive pairs of numbered tasks in one change. Share of pairs
+at or above 0.1: 40.9%, 0.2: 34.3%, 0.3: 29.1% (above 0: 44.4%; 0.15:
+36.8%, 0.25: 31.5%, 0.5: 22.5%, 1.0: 7.9%). 55.6% of pairs have an
+affinity of 0, mostly a task with no path. The curve falls by about 2.5
+points per 0.05 from 0.15 to 0.5 with no knee, so nothing puts the
+default away from 0.2, and it stands. On the same pairs the overlap
+test joins 56.7% and the overlap test or affinity 0.2 joins 62.0%.
+
 ### D5. The schedule: greedy list scheduling over a dependency graph
 
 `Lagrange.Loop.Schedule` builds, per change, the edges of
