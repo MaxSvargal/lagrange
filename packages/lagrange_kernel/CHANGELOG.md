@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Product.Runtime.config/2` keeps a variable its row parses to `false`, so an off switch such as `LAGRANGE_CADDY_RECONCILER=0` overrides a `true` in `config/*.exs`; it dropped the value (`platform/FR-087`). Rows that read one required variable are satisfied when any of them takes its value, and a missing variable is named once.
 - The upgrade moves a product's `Lagrange.Engine.Run.Request.Refused` to `Lagrange.Engine.Port.AgentRuns.Refused`, and a match on its `reason`, in a struct pattern or in a function head of a `defimpl` for it, to `detail`, with one notice per site (`engine/FR-574`).
 - The upgrade moves a product's `Lagrange.Engine.Flow.Runner.start/3`, `Lagrange.Engine.Workers.StageWorker.enqueue/2,3,4` and `Lagrange.Engine.Admission` `claim/2`, `occupy/2` and `open/2` calls to `Lagrange.Engine.Flow.start/3` and `Lagrange.Engine.Port.AgentRuns`, a bare `StageWorker` or `Flow.Runner` to `AgentRuns.stage_worker/0` or `Flow.worker/0`, and drops the alias once nothing names the module (`engine/FR-574`). It names each reference it leaves, such as `Admission.release/1`, with one notice per line.
 - The upgrade moves a product's `Lagrange.Engine.signal/4` calls to `Lagrange.Engine.Flow.signal/4`, and its `Lagrange.Engine.stage_product/2`, `load_stage_products/1`, `stage_products_of/2`, `run_environment_id/1` and `now/0` calls to `StageProducts`, `RunWorkspace` and `Clock`, piped calls included, with one notice per call (`engine/FR-574`).
