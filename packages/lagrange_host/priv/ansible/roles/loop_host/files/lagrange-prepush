@@ -165,7 +165,9 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
     branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6
-    ( git fetch -q origin "$branch" \
+    # Every branch of the mirror, the base included: the gates diff against the local base branch, and a
+    # base older than the mirrors names changes this branch never made.
+    ( git fetch -q --update-head-ok origin "$branch" "+refs/heads/*:refs/heads/*" \
       && git checkout -q --detach "$sha" \
       && git clean -fdxq -e deps -e _build \
       && mix deps.get \

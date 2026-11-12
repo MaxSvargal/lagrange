@@ -195,6 +195,18 @@ esac
       assert File.exists?(Path.join(clone(dir), "deps/keep"))
     end
 
+    test "the clone's branches follow the mirror, so the gates diff against the base it holds now",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      moved =
+        git(["commit-tree", "#{sha}^{tree}", "-p", sha, "-m", "base moved"], cd: mirror)
+
+      git(["update-ref", "refs/heads/develop", moved], cd: mirror)
+
+      {_out, 0} = helper(dir, ["develop"])
+
+      assert git(~w(rev-parse refs/heads/develop), cd: clone(dir)) == moved
+    end
+
     test "an explicit sha names the unit and is the commit proved", %{tmp_dir: dir, sha: sha} do
       {out, 0} = helper(dir, ["develop", sha])
 
