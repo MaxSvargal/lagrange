@@ -32,6 +32,10 @@ defmodule Lagrange.Loop.Config do
   session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
   above 0 and at most 1) is the Jaccard index of two changes' app sets at
   which the watch puts them in one line (`coding-loop/FR-349`).
+  `batch_rotate:` (default `false`) alternates coder sessions between two
+  arms: `true` one-task and configured sessions (`coding-loop/FR-254`),
+  `:rule` sessions under `batch_rule: :overlap` and `:affinity`
+  (`coding-loop/FR-350`).
 
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
@@ -117,8 +121,15 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
-  # `line_affinity:` (`coding-loop/FR-349`).
+  # `line_affinity:` (`coding-loop/FR-349`) and `batch_rotate:` (`coding-loop/FR-350`).
   defp batching!(section) do
+    unless section[:batch_rotate] in [false, nil, true, :rule],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rotate: #{inspect(section[:batch_rotate])}] is neither a boolean nor :rule"
+        )
+
     unless section[:batch_rule] in [:affinity, :overlap],
       do:
         raise(

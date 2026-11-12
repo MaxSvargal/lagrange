@@ -944,10 +944,16 @@ defmodule Lagrange.Loop.Runner do
       model,
       :line,
       session_cap(st, session),
-      st.config[:batch_rule],
+      rule(st, session),
       st.config[:batch_affinity]
     )
   end
+
+  # The join test of `session`: its arm's rule under `batch_rotate: :rule`
+  # (`coding-loop/FR-350`), else `batch_rule`.
+  defp rule(_st, %{arm: "overlap"}), do: :overlap
+  defp rule(_st, %{arm: "affinity"}), do: :affinity
+  defp rule(st, _session), do: st.config[:batch_rule]
 
   # The next task to run and the earlier open tasks of its change it runs
   # ahead of (`coding-loop/FR-348`).
@@ -958,12 +964,13 @@ defmodule Lagrange.Loop.Runner do
         _ -> nil
       end
 
-    Schedule.next(tasks, batch, st.config[:batch_rule], fn task ->
+    Schedule.next(tasks, batch, rule(st, st.session), fn task ->
       is_nil(join_refusal(st, st.session, task, coder_entry(st, task.change)[:model]))
     end)
   end
 
   defp arm(true, started), do: if(rem(started, 2) == 0, do: "one", else: "config")
+  defp arm(:rule, started), do: if(rem(started, 2) == 0, do: "overlap", else: "affinity")
   defp arm(_, _started), do: nil
 
   defp session_cap(_st, %{arm: "one"}), do: 1
