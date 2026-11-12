@@ -156,4 +156,45 @@ defmodule Lagrange.Loop.PlanStatusTest do
     assert base_meta(root) =~ "status: approved"
     assert [%{data: %{"written" => "draft", "kept" => "approved"}}] = events(loop, "status_kept")
   end
+
+  @tag scenario: "coding-loop/FR-317/S1"
+  test "a landed plan reaches the base as one merge of its branch", %{dir: dir} do
+    root = approved(dir)
+    start = git!(root, ["rev-parse", "main"])
+
+    {{:ok, :converged, loop}, _} =
+      run_plan(root, "c", [%{write: plan()}], review: [verdict("pass")])
+
+    [landed] = events(loop, "plan_landed")
+    m = landed.data["merge"]
+    assert git!(root, ["rev-list", "--first-parent", "#{start}..main"]) == m
+    assert git!(root, ["rev-parse", "main"]) == m
+    assert git!(root, ["rev-parse", "#{m}^1"]) == start
+    assert git!(root, ["rev-parse", "#{m}^2"]) == landed.data["commit"]
+  end
+
+  @tag scenario: "coding-loop/FR-317/S2"
+  test "a plan whose landing gate is red leaves the base alone", %{dir: dir} do
+    root = approved(dir)
+    start = git!(root, ["rev-parse", "main"])
+
+    landing_red = fn wt, _gate, _base, _opts ->
+      check = check(wt)
+
+      if git!(wt, ["log", "-1", "--format=%B"]) =~ "Approved-By: runner",
+        do: %{
+          check
+          | passed: false,
+            failing: ["format"],
+            findings: [%{step: "format", file: "x", line: 1, message: "red", fix: nil}]
+        },
+        else: check
+    end
+
+    {{:ok, :waiting, loop}, _} =
+      run_plan(root, "c", [%{write: plan()}], review: [verdict("pass")], check: landing_red)
+
+    assert git!(root, ["rev-parse", "main"]) == start
+    assert [_] = events(loop, "plan_not_landed")
+  end
 end
