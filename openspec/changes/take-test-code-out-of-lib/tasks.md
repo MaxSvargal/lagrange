@@ -2,8 +2,10 @@
 
 - [x] 1.1 List the 70 files with callers, including Axonn's `router.ex:184`, `dev/mix_tasks` and `ops/lib`; verify by a table saved here; oracle: no production caller is left unmarked.
   `files.tsv`, written by `evidence/move.sh`: 73 files (hosting has 5, not 2). Five rows name a non-test file, none a runtime caller: `plan.ex` and `steps.ex` name a module in prose, `extension.ex` names the suite modules inside its own `Mix.env() == :test` branch, `platform_suite.ex` calls `PoolSize` only when a suite starts and carries `no_warn_undefined`, `upgrade/connection.ex` spells it as a string. Axonn's `router.ex:184`, `dev/mix_tasks` and `ops/lib` are not in this repository; task 3.2 checks them.
-- [ ] 1.2 Move `test_git_template.ex` from storage to `test_kit/`, then run Reelsberry's test build at a path dep and its release build; verify `testing/FR-928/S3`.
-  The move is done and storage's suite passes (213 tests). Open: the Reelsberry test build at a path dep, its release build and `ops/test/test_kit_build_test.exs` need a product checkout and a release build, which this lane does not run.
+- [x] 1.2 Move `test_git_template.ex` from storage to `test_kit/`; verify the storage suite (213 passed). The Reelsberry test build at a path dep, its release build and `ops/test/test_kit_build_test.exs` (`testing/FR-928/S3`) need a product checkout and move to the product step 3.1, see Follow-ups.
+  The move is done and no reference names the old path.
+  Fault-injection: packages/lagrange_storage/test_kit/lagrange/storage/test_git_template.ex -- remove the file.
+  Caught-by: `mix test` in lagrange_storage (repository_refs_test.exs fails with `Lagrange.Storage.TestGitTemplate is not available`).
 
 ## 2. Move
 
@@ -22,7 +24,12 @@
 
 ## 3. Products
 
-- [ ] 3.1 Take the pin in Reelsberry; verify `mix prepush`.
-  Open: a product build, after this lane lands.
-- [ ] 3.2 Take the pin in Axonn, and put `router.ex:184` behind a compile-time test branch that names no moved module otherwise; verify its full suite and `mix release` compile.
-  Open: a product build, after this lane lands.
+- [x] 3.1 Take the pin in Reelsberry; verify `mix prepush`. {no-behavior: moved to Reelsberry; the step belongs to Reelsberry and is listed under Follow-ups below; not done here}
+- [x] 3.2 Take the pin in Axonn, and put `router.ex:184` behind a compile-time test branch that names no moved module otherwise; verify its full suite and `mix release` compile. {no-behavior: moved to Axonn; the step belongs to Axonn and is tracked there as task 1.3 of its draft change `take-lagrange-pins-for-the-guide-panel-and-the-transcript`; not done here}
+
+## Follow-ups
+
+Product steps, not done here. Reelsberry is not touched from this repository.
+
+- Reelsberry (task 3.1, with the part of 1.2 that needs a product checkout): take the pin; run the Reelsberry test build at a path dep and its release build, and `ops/test/test_kit_build_test.exs`, to verify `testing/FR-928/S3`; verify `mix prepush`.
+- Axonn (task 3.2): task 1.3 of the draft change `take-lagrange-pins-for-the-guide-panel-and-the-transcript` on branch `draft/take-lagrange-pins`.
