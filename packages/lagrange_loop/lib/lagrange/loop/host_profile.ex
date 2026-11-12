@@ -7,8 +7,10 @@ defmodule Lagrange.Loop.HostProfile do
   is the account's own container engine socket and reaches every process the
   loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
   CLI accounts every loop reading the profile spreads its turns over
-  (`coding-loop/FR-240`). A `verify_host` is the ssh destination the run's gates run
-  on (`Lagrange.Loop.Gate`); without one they run here.
+  (`coding-loop/FR-240`). `run_memory` is the bytes one run may take, which
+  with the cores sets the default turn limit (`coding-loop/FR-321`, default
+  2 GB). A `verify_host` is the ssh destination the run's gates run on
+  (`Lagrange.Loop.Gate`); without one they run here.
   """
   @moduledoc tier: :internal
 
@@ -23,11 +25,13 @@ defmodule Lagrange.Loop.HostProfile do
     :plan,
     :weekly_tokens,
     :reserve,
-    :accounts
+    :accounts,
+    :run_memory
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
+  @run_memory 2 * 1024 * 1024 * 1024
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
 
@@ -231,7 +235,8 @@ defmodule Lagrange.Loop.HostProfile do
         plan: nil,
         weekly_tokens: nil,
         reserve: nil,
-        accounts: []
+        accounts: [],
+        run_memory: @run_memory
       }
 
       fields = Map.merge(defaults, supplied)
@@ -295,6 +300,7 @@ defmodule Lagrange.Loop.HostProfile do
     do: {:ok, v}
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
+  defp value(:run_memory, v) when is_integer(v) and v > 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
   defp value(_key, _v), do: :error
@@ -341,6 +347,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:service), do: "expected one of #{inspect(@services)}"
   defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
   defp expected(:plan), do: "expected an atom such as :max_5x"
+  defp expected(:run_memory), do: "expected a positive number of bytes a run may take"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
   defp expected(_key), do: "expected a non-empty string"
 

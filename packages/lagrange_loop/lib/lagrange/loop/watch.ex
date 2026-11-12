@@ -71,6 +71,11 @@ defmodule Lagrange.Loop.Watch do
     Spend.same_ask(root, config)
     live = live(root)
     claimed = claimed(root, live)
+
+    opts =
+      Keyword.put_new_lazy(opts, :start, fn -> if unit?(path(opts)), do: :unit, else: :task end)
+
+    host = if opts[:start] == :unit, do: path(opts)
     {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])
     exhausted(root, exhausted, rows, config)
 
@@ -79,7 +84,12 @@ defmodule Lagrange.Loop.Watch do
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
-      limit: Lagrange.Loop.Limits.turns(),
+      limit:
+        Lagrange.Loop.Limits.limit(
+          path: host,
+          run_memory: opts[:profile] && opts[:profile].run_memory
+        ),
+      in_flight: in_flight(live, host),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
       followups: Lagrange.Loop.Followup.open(root, rows),
@@ -251,7 +261,32 @@ defmodule Lagrange.Loop.Watch do
   defp unprioritized(_row, _ctx), do: nil
 
   defp room(%{limit: nil}), do: :infinity
-  defp room(%{limit: n, live: live}), do: max(n - length(live), 0)
+  defp room(%{limit: n, live: live} = ctx), do: max(n - Map.get(ctx, :in_flight, length(live)), 0)
+
+  # The runs in flight on the host: every run unit the user manager lists, of any watch
+  # (`coding-loop/FR-321`), and this watch's live loops that run outside one.
+  defp in_flight(live, nil), do: length(live)
+
+  defp in_flight(live, path) do
+    units =
+      case systemd(path, "systemctl", run_units()) do
+        {:ok, out} ->
+          for line <- String.split(out, "\n"),
+              [_, unit] <- [Regex.run(~r/^(lagrange-loop-[0-9a-f]{8})\.service\s/, line)],
+              into: MapSet.new(),
+              do: unit
+
+        {:error, _} ->
+          MapSet.new()
+      end
+
+    MapSet.size(units) + Enum.count(live, &(not MapSet.member?(units, &1.loop.owner)))
+  end
+
+  defp run_units do
+    ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading) ++
+      ["lagrange-loop-*"]
+  end
 
   defp order(r), do: {r.priority || :infinity, r.id}
 
