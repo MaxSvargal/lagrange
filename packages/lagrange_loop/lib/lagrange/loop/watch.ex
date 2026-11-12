@@ -68,6 +68,7 @@ defmodule Lagrange.Loop.Watch do
     rows = read(view, settings)
     orphans(root, path(opts), config[:health][:tail_lines])
     Inbox.withdraw(root, view)
+    Spend.same_ask(root, config)
     live = live(root)
     claimed = claimed(root, live)
     {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])

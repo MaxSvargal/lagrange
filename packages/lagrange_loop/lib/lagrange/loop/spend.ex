@@ -4,14 +4,16 @@ defmodule Lagrange.Loop.Spend do
   spent more than `change_spend` times `session_tokens` input, cache-creation
   and output tokens since its last `closed`, `landed` or `plan_landed`
   event and the last lift of its hold gets the hold `change:<id>` and one
-  alert. `mix lagrange.loop resume --change NAME` lifts it.
+  alert. Three or more runs of a change waiting on the same ask, ids and
+  numbers aside, place the same hold and one alert (`coding-loop/FR-286`).
+  `mix lagrange.loop resume --change NAME` lifts it.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.{Event, Hold}
+  alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
 
   @ends ["closed", "landed", "plan_landed"]
 
@@ -32,6 +34,48 @@ defmodule Lagrange.Loop.Spend do
         n > cap,
         into: Map.take(holds, changes),
         do: {change, place(root, change, config, n, cap)}
+  end
+
+  @doc """
+  Alerts once on each group of 3 or more waiting runs of one change in
+  `root` whose asks match with ids and numbers aside, and holds the change.
+  """
+  @spec same_ask(Path.t(), keyword()) :: :ok
+  def same_ask(root, config) do
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state == :waiting and not is_nil(ask))
+    |> Ash.read!()
+    |> Enum.group_by(&{&1.change, shape(&1.ask)})
+    |> Enum.filter(fn {_, runs} -> length(runs) >= 3 end)
+    |> Enum.each(fn {{change, shape}, runs} -> same(root, config, change, shape, runs) end)
+  end
+
+  defp shape(ask) do
+    ask
+    |> String.replace(~r/\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/, "ID")
+    |> String.replace(~r/\b(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b/, "ID")
+    |> String.replace(~r/\d+/, "N")
+  end
+
+  defp same(root, config, change, shape, runs) do
+    ids = Enum.map_join(runs, ", ", &String.slice(&1.id, 0, 8))
+
+    reason =
+      "held: #{length(runs)} runs of change #{change} wait on the same ask (#{ids}): " <>
+        "#{hd(runs).ask}; answer one, then lift it with mix lagrange.loop resume --change #{change}"
+
+    alert =
+      Inbox.alert(root, config, %{
+        kind: "same_ask",
+        addressee: "orchestrator",
+        change: change,
+        reason: reason,
+        evidence: "mix lagrange.loop status",
+        key: "same-ask:#{change}:#{:erlang.phash2(shape)}"
+      })
+
+    if alert == :new and not Map.has_key?(holds(root), change), do: hold(root, change, reason)
   end
 
   @doc "The reason `change` is held, as `held/3`; `nil` when it is not."
@@ -102,17 +146,7 @@ defmodule Lagrange.Loop.Spend do
         "over change_spend #{config[:change_spend]} times session_tokens = #{cap}; " <>
         "lift it with mix lagrange.loop resume --change #{change}"
 
-    Ash.create!(
-      Hold,
-      %{
-        repo_root: root,
-        target: "change:#{change}",
-        reason: reason,
-        by: "loop",
-        lifts: "resume --change #{change}"
-      },
-      action: :place
-    )
+    hold(root, change, reason)
 
     Inbox.alert(root, config, %{
       kind: "spend",
@@ -124,5 +158,19 @@ defmodule Lagrange.Loop.Spend do
     })
 
     reason
+  end
+
+  defp hold(root, change, reason) do
+    Ash.create!(
+      Hold,
+      %{
+        repo_root: root,
+        target: "change:#{change}",
+        reason: reason,
+        by: "loop",
+        lifts: "resume --change #{change}"
+      },
+      action: :place
+    )
   end
 end

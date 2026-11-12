@@ -1168,7 +1168,7 @@ defmodule Lagrange.Loop.Runner do
           addressee: "orchestrator",
           change: change,
           reason: "usage limit refusal repeated past its reset: #{text}",
-          key: "limit-fault:#{change}:#{System.unique_integer([:positive])}"
+          key: "limit-fault:#{change}"
         })
     end
   end

@@ -42,7 +42,7 @@
 
 ## 7. The same ask
 
-- [ ] 7.1 Write `coding-loop/FR-286/S1` and `coding-loop/FR-286/S2` first in `packages/lagrange_loop/test/lagrange/loop/same_ask_test.exs`; red while three runs on one ask open no alert and each limit fault opens an item. Then apply D7 in `Watch.tick/2` and `Runner.limit_notify`. Verify S1, S2 and `limit_hold_test.exs`. {tokens: 30000}
+- [x] 7.1 Write `coding-loop/FR-286/S1` and `coding-loop/FR-286/S2` first in `packages/lagrange_loop/test/lagrange/loop/same_ask_test.exs`; red while three runs on one ask open no alert and each limit fault opens an item. Then apply D7 in `Watch.tick/2` and `Runner.limit_notify`. Verify S1, S2 and `subscription_limit_test.exs`. {tokens: 30000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- tick/2 does not group waiting runs (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/same_ask_test.exs -- three runs on one ask alert once and hold the change
 

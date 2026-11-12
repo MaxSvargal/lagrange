@@ -103,7 +103,8 @@ cap.
 
 `Watch.tick/2` groups waiting task runs by change and ask with hex ids
 and numbers replaced. A group of 3 or more opens one alert keyed
-`same-ask:<change>:<hash>` and places `change:<id>`. The usage-limit
+`same-ask:<change>:<hash>` and, when that alert is new, places
+`change:<id>`, so a lift stands while the alert stays open. The usage-limit
 fault item's key is `limit-fault:<change>`.
 
 ### D8. The session across a restart
