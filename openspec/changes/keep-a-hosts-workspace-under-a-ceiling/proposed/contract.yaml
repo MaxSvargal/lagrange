@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-349/S1
+  - id: coding-loop/FR-352/S1
     test: test/lagrange/loop/gc_base_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-349/S2
+  - id: coding-loop/FR-352/S2
     test: test/lagrange/loop/gc_base_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-350/S1
+  - id: coding-loop/FR-353/S1
     test: test/lagrange/loop/gc_ttl_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-350/S2
+  - id: coding-loop/FR-353/S2
     test: test/lagrange/loop/gc_ttl_test.exs
     app: lagrange_loop
   - id: testing/FR-1232/S1

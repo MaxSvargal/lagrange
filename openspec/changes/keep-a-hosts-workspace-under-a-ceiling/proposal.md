@@ -31,11 +31,11 @@ above.
 
 ## What Changes
 
-- **gc follows the base, not only the store** (`coding-loop/FR-349`).
+- **gc follows the base, not only the store** (`coding-loop/FR-352`).
   gc removes a clean `plan/*` or `loop/*` worktree whose branch the base
   holds and that no live run uses, whether or not the store records it,
   and deletes the branch.
-- **Unmerged work ages out without being lost** (`coding-loop/FR-350`).
+- **Unmerged work ages out without being lost** (`coding-loop/FR-353`).
   A worktree of no live run, older than `loop: [worktree_ttl_days:]`
   (default 3), has its uncommitted changes committed to
   `refs/loop-attic/<branch>` and is removed; its branch stays. A run is
@@ -67,7 +67,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-349` and `coding-loop/FR-350`.
+- `coding-loop`: ADDED `coding-loop/FR-352` and `coding-loop/FR-353`.
 - `testing`: ADDED `testing/FR-1232`.
 - `deployment`: ADDED `deployment/FR-357`.
 

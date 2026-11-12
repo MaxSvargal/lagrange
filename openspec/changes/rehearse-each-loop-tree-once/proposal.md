@@ -26,7 +26,7 @@ already recorded for the tree. Neither shares one turn between changes.
   every open change whose record names another lib tree, and runs one
   rehearsal turn for all of them. A converged turn writes the same record
   into each named change's `rehearsal.txt`; a failed one writes none and
-  names them all (`coding-loop/FR-348`).
+  names them all (`coding-loop/FR-351`).
 - `mix lagrange.land` rehearses its pending changes through that one
   turn and commits their records in one commit.
 
@@ -45,7 +45,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-348`, one rehearsal turn serves
+- `coding-loop`: ADDED `coding-loop/FR-351`, one rehearsal turn serves
   every change on one lib tree.
 
 ## Impact

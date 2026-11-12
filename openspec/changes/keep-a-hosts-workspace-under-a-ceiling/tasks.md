@@ -1,7 +1,7 @@
 ## 1. gc
 
-- [ ] 1.1 Write `coding-loop/FR-349/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs` over a fixture repository; S1 is red on the base, where `Gc.plan/2` offers only recorded worktrees. Then list worktrees from git (design D1). Verify S1, S2 and the existing `coding-loop/FR-026` scenarios. Oracle: removing an unclean worktree fails S2; reading only the store fails S1.
-- [ ] 1.2 Write `coding-loop/FR-350/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 and S2. Oracle: removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
+- [ ] 1.1 Write `coding-loop/FR-352/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs` over a fixture repository; S1 is red on the base, where `Gc.plan/2` offers only recorded worktrees. Then list worktrees from git (design D1). Verify S1, S2 and the existing `coding-loop/FR-026` scenarios. Oracle: removing an unclean worktree fails S2; reading only the store fails S1.
+- [ ] 1.2 Write `coding-loop/FR-353/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 and S2. Oracle: removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
 
 ## 2. The gates
 

@@ -4,7 +4,7 @@
 
 The `loop_host` role SHALL remove the loop's and the gates' temporary
 directories older than 1 day, SHALL run each loop account's `gc` and its
-worktree age rule (`coding-loop/FR-350`) and prune its container build
+worktree age rule (`coding-loop/FR-353`) and prune its container build
 cache and unused images older than 2 days once a day, and SHALL cap the
 system journal at `loop_host_journal_max` (default 500M). A second
 converge SHALL change nothing.
