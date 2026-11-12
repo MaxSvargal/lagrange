@@ -1,0 +1,72 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-347/S1
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-347/S2
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-347/S3
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-347/S4
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-347/S5
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-347/S6
+    test: test/lagrange/loop/batch_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S1
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S2
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S3
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S4
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S5
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S1
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S2
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S3
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S4
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-350/S1
+    test: test/lagrange/loop/batch_rule_arms_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-350/S2
+    test: test/lagrange/loop/batch_rule_arms_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-350/S3
+    test: test/lagrange/loop/batch_rule_arms_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-350/S4
+    test: test/lagrange/loop/batch_rule_arms_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-350/S5
+    test: test/lagrange/loop/batch_rule_arms_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-348/S6
+    test: test/lagrange/loop/schedule_test.exs
+    app: lagrange_loop
