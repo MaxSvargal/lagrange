@@ -48,7 +48,8 @@ None.
 
 ## Impact
 
-- `mix.exs`: `keep_consolidated/1` under the lock.
+- `mix.exs`: `keep_consolidated/1` under the lock, graded in lagrange_ops
+  by `ops/test/consolidation_lock_test.exs`.
 - `packages/gatehouse/lib/gatehouse/`: a build-path lock helper and the
   `environment` signature for a consolidation `File.Error`.
 - `packages/lagrange_loop/lib/lagrange/loop/gate.ex`: one rerun of a check

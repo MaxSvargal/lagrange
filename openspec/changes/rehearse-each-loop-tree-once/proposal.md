@@ -54,8 +54,9 @@ None.
   list of changes and records each.
 - `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`: `rehearse
   CHANGE...` and `rehearse --stale`.
-- `ops/lib/land.ex`: `rehearse/3` runs one `rehearse` over
-  `LoopRehearsal.pending/2` and makes one commit.
+- lagrange_ops, `ops/lib/land.ex`: `rehearse/3` runs one `rehearse` over
+  `LoopRehearsal.pending/2` and makes one commit; its scenario lives in
+  `ops/test/land_rehearsal_once_test.exs`.
 
 ## Target
 
