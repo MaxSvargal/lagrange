@@ -22,7 +22,9 @@ defmodule Lagrange.Loop.Config do
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
   without converging (`coding-loop/FR-031`). `change_spend:` (default 3,
   `nil` turns it off) holds a change whose turns spent more than that many
-  times `session_tokens` since its last closed task (`coding-loop/FR-282`).
+  times `session_tokens` since its last closed task (`coding-loop/FR-282`). `session_spend:` (default
+  20, `nil` turns it off) halts a turn once its session's calls sum to that
+  many times `session_tokens` (`coding-loop/FR-285`).
 
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
@@ -68,6 +70,7 @@ defmodule Lagrange.Loop.Config do
     cost_ceiling: nil,
     park_ceiling: 0.3,
     change_spend: 3,
+    session_spend: 20,
     staging: [],
     health: []
   ]

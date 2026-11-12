@@ -36,7 +36,7 @@
 
 ## 6. The session's total
 
-- [ ] 6.1 Write `coding-loop/FR-285/S1` first in `packages/lagrange_loop/test/lagrange/loop/session_spend_test.exs`; red while a turn's calls sum past the cap. Then count the session's calls in `on_call`, add `session_spend` and treat the halt as blocked by D6. Verify S1 and `prompt_budget_test.exs`. {tokens: 25000}
+- [x] 6.1 Write `coding-loop/FR-285/S1` first in `packages/lagrange_loop/test/lagrange/loop/session_spend_test.exs`; red while a turn's calls sum past the cap. Then count the session's calls in `on_call`, add `session_spend` and treat the halt as blocked by D6. Verify S1 and `prompt_budget_test.exs`. {tokens: 25000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- on_call reads one call's context (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/session_spend_test.exs -- a session over its total halts and parks blocked
 
