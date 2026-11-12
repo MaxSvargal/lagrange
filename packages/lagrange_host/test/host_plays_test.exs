@@ -164,7 +164,7 @@ defmodule LagrangeHost.HostPlaysTest do
           do: {name, role["tasks_from"]}
     end
 
-    test "the loop play lists the loop roles, the kernel facilities of confinement alone, no firewall",
+    test "the loop play lists the loop roles, the kernel facilities and swap of confinement alone, no firewall",
          %{tmp_dir: root} do
       assert [play] = [loop_play(root)]
 
@@ -177,6 +177,7 @@ defmodule LagrangeHost.HostPlaysTest do
                {"access", nil},
                {"databases", nil},
                {"confinement", "kernel_facilities"},
+               {"confinement", "swap"},
                {"loop_host", nil}
              ]
 
