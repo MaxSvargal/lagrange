@@ -109,6 +109,16 @@ from the main checkout, runs `mix deps.get` and stamps
 A worktree with no `deps/` needs one `mix deps.get` first, which the session
 hook runs (`testing/FR-1003`). (check: ops/test/seed_builds_test.exs)
 
+**A hand-back's trial tree keeps its builds between runs.** `mix
+gatehouse.handback` puts the trial merge at one path per lane,
+`_build/gatehouse_handback/trial`, and parks each ignored `_build/` of it in
+`_build/gatehouse_handback/builds` for the next run, so an unchanged lock
+compiles no dependency again. Mix's manifests hold the tree's path, so a
+clone at a new path compiles every path dependency. A second hand-back of
+the same lane at once takes a throwaway path. Deleting
+`_build/gatehouse_handback` frees the disk and costs one full compile.
+(check: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs)
+
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
 its build lock on the path string, symlinks unresolved, so checkouts sharing
 one `_build` write the same beams. `mkdir _build

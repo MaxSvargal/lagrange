@@ -218,6 +218,111 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              Handback.run(ctx.lane, command: ["sh", "-c", "test -f deps/x/mix.exs"])
   end
 
+  # The base gains a path dependency the lane takes, so a compile of the
+  # merged tree builds `dep` once and, on a build kept at its path, never again.
+  defp with_path_dep!(ctx) do
+    File.mkdir_p!(Path.join(ctx.main, "packages/dep/lib"))
+
+    File.write!(Path.join(ctx.main, "packages/dep/mix.exs"), """
+    defmodule Dep.MixProject do
+      use Mix.Project
+      def project, do: [app: :dep, version: "0.1.0", deps: []]
+    end
+    """)
+
+    File.write!(Path.join(ctx.main, "packages/dep/lib/dep.ex"), "defmodule Dep, do: nil\n")
+
+    File.write!(Path.join(ctx.main, "mix.exs"), """
+    defmodule Fixture.MixProject do
+      use Mix.Project
+      def project, do: [app: :fixture, version: "0.1.0", deps: [{:dep, path: "packages/dep"}]]
+    end
+    """)
+
+    File.write!(Path.join(ctx.main, ".gitignore"), "_build/\ndeps\n/packages/*/_build/\n")
+    record!(ctx.main, "add a path dependency")
+    git!(ctx.lane, ["merge", "-q", "--ff-only", "main"])
+  end
+
+  # A real `mix compile` in the trial tree, reporting its directory and output.
+  defp compile(test, gate \\ nil) do
+    fn [command | args], dir, env ->
+      if gate, do: gate.(dir)
+      result = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
+      send(test, {:compiled, dir, elem(result, 0)})
+      result
+    end
+  end
+
+  defp compiled do
+    receive do
+      {:compiled, dir, out} -> {dir, out}
+    after
+      0 -> flunk("the checks did not run")
+    end
+  end
+
+  test "a second hand-back on an unchanged lock compiles no dependency", ctx do
+    with_path_dep!(ctx)
+
+    assert {:ok, _} = Handback.run(ctx.lane, command: ["mix", "compile"], cmd: compile(self()))
+    {first, out} = compiled()
+    assert out =~ "Generated dep app"
+    assert length(worktrees(ctx.main)) == 2
+
+    assert {:ok, _} = Handback.run(ctx.lane, command: ["mix", "compile"], cmd: compile(self()))
+    {second, out} = compiled()
+    refute out =~ "Compiling"
+    refute out =~ "Generated dep app"
+    assert second == first
+    assert length(worktrees(ctx.main)) == 2
+    assert git!(ctx.lane, ["status", "--porcelain", "--untracked-files=all"]) == ""
+  end
+
+  test "two hand-backs of one lane at once each pass and keep one build", ctx do
+    with_path_dep!(ctx)
+    test = self()
+
+    # Each run holds its checks until both are inside them.
+    gate = fn dir ->
+      send(test, {:inside, dir, self()})
+
+      receive do
+        :go -> :ok
+      after
+        60_000 -> raise "the other hand-back never reached its checks"
+      end
+    end
+
+    runs =
+      for _ <- 1..2 do
+        Task.async(fn ->
+          Handback.run(ctx.lane, command: ["mix", "compile"], cmd: compile(test, gate))
+        end)
+      end
+
+    inside =
+      for _ <- 1..2 do
+        assert_receive {:inside, dir, pid}, 60_000
+        {dir, pid}
+      end
+
+    for {_dir, pid} <- inside, do: send(pid, :go)
+    assert [{:ok, _}, {:ok, _}] = Task.await_many(runs, 120_000)
+
+    [{one, _}, {other, _}] = inside
+    assert one != other
+    assert length(worktrees(ctx.main)) == 2
+    assert git!(ctx.lane, ["status", "--porcelain", "--untracked-files=all"]) == ""
+
+    _ = compiled()
+    _ = compiled()
+
+    assert {:ok, _} = Handback.run(ctx.lane, command: ["mix", "compile"], cmd: compile(self()))
+    {_, out} = compiled()
+    refute out =~ "Compiling"
+  end
+
   test "the task's entry raises on a refusal and prints a pass", ctx do
     File.write!(Path.join(ctx.lane, "lib/a.ex"), a_source(["kept"]))
 

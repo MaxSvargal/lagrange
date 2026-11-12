@@ -31,6 +31,13 @@
 ## 4. Hand-back builds
 
 - [ ] 4.1 Prepare the hand-back's trial worktree once per lock. `mix gatehouse.handback` (`testing/FR-1034`) clones the lane's `_build` into a new temporary checkout per run, and the whole umbrella recompiled there, `muontrap` included (`CC muontrap.o`): on 2026-11-06 one hand-back of `lane/lane-handback` filled the disk while compiling `lagrange_host`. Write a test first that a second hand-back on an unchanged lock compiles no dependency, red on `main`; then give the trial merge a worktree prepared by `Ops.Lanes.prepare/2` at a fixed path per lane, so its build manifests stay valid between runs. Verify it, and record one hand-back's wall time and added disk as `MEASURED`.
+  Verify: `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` and `packages/gatehouse/test/gatehouse/handback_test.exs`, 17 passed. Both new tests were red on the base: the second run printed `==> dep` and `Compiling 1 file (.ex)`.
+  Note (2026-11-13): `Gatehouse.Handback` with `Gatehouse.Handback.Slot` puts the trial worktree at `_build/gatehouse_handback/trial` of the lane when the lane's git ignores that path, and parks each ignored `_build/` of the trial tree in `_build/gatehouse_handback/builds` before it removes the worktree, so `testing/FR-1034`'s "no throwaway worktree remains" still holds. The tree's `Ops.Lanes.prepare/2` runs inside the trial's own gate as before; the fixed path is what keeps Mix's manifests valid (an experiment with a path dependency: restored at the same path, nothing compiles; cloned to a new path, the dependency and the project compile again). A lock file holding the OS pid lets one run take the slot; a second run of the same lane at once takes a throwaway path with a clone of the lane's `_build`, so two preparations never share one build.
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback/slot.ex -- the slot's lock opened without `:exclusive`, so two runs at once took one slot
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "two hand-backs of one lane at once each pass and keep one build"
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback/slot.ex -- the slot never taken, every run at a new throwaway path as on the base
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "a second hand-back on an unchanged lock compiles no dependency"
+  Open (2026-11-13): `mix precommit` passes but for `loop.rehearsal`, which needs `openspec/changes/prepare-a-worktree-once-per-lock/rehearsal.txt` from `mix lagrange.loop rehearse` with a signed-in agent CLI on the loop host. The `MEASURED` hand-back wall time and added disk are still to be recorded.
 
 ## 5. One command for a lane worktree
 
