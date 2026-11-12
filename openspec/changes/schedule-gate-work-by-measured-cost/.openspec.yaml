@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-12
+status: draft
+level: process
+depends_on: [run-the-gate-steps-beside-the-suites, run-the-read-only-gate-steps-side-by-side, run-the-read-only-gate-steps-beside-the-writers]
+blast_radius: coupled
+autonomy: attended
+stream: testing
