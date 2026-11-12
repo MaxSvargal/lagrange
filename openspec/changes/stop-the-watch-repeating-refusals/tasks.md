@@ -45,7 +45,7 @@
 
 ## 6. A diverged base is reported
 
-- [ ] 6.1 Write `coding-loop/FR-318/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs` over its two-clone fixture; red on `main`, where `Git.follow/2` only prints "kept local". Then return the divergence from `Git.fetch_base/2`, keep the `diverged:` item in the tick and print it in `status` by design D8. Verify S1, S2 and the file's `coding-loop/FR-268` scenarios. Oracle: after two ticks exactly one open `Item` keyed `diverged:main` holds both shas, `2`, `1` and both local subjects, and `status` output holds `diverged`; after the reset and a tick the item has `closed_at` and `status` has no such line.
+- [x] 6.1 Write `coding-loop/FR-318/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs` over its two-clone fixture; red on `main`, where `Git.follow/2` only prints "kept local". Then return the divergence from `Git.fetch_base/2`, keep the `diverged:` item in the tick and print it in `status` by design D8. Verify S1, S2 and the file's `coding-loop/FR-268` scenarios. Oracle: after two ticks exactly one open `Item` keyed `diverged:main` holds both shas, `2`, `1` and both local subjects, and `status` output holds `diverged`; after the reset and a tick the item has `closed_at` and `status` has no such line.
   Fault-injection: the item key carries the local sha so each tick opens a new item, and then the close step is removed.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs`.
 

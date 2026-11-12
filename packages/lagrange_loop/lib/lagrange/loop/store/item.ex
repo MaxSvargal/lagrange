@@ -28,6 +28,11 @@ defmodule Lagrange.Loop.Store.Item do
       change(set_attribute(:closed_at, &DateTime.utc_now/0))
     end
 
+    update :revise do
+      description("Rewrites the reason of an open item that still holds.")
+      accept([:reason])
+    end
+
     read :in_repo do
       description("The open items of one repository, oldest first.")
       argument(:repo_root, :string, allow_nil?: false)

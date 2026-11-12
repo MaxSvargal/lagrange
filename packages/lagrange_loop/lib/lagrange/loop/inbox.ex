@@ -67,6 +67,17 @@ defmodule Lagrange.Loop.Inbox do
   @spec items(Path.t()) :: [struct()]
   def items(root), do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
 
+  @doc "Rewrites the reason of the open item keyed `key` in `root` when it differs."
+  @spec revise(Path.t(), String.t(), String.t()) :: :ok
+  def revise(root, key, reason) do
+    for item <- items(root),
+        item.key == key,
+        item.reason != reason,
+        do: Ash.update!(item, %{reason: reason}, action: :revise)
+
+    :ok
+  end
+
   @doc "Closes every open item of `root` whose key starts with `prefix` and is not in `keep`."
   @spec close(Path.t(), String.t(), [String.t()]) :: :ok
   def close(root, prefix, keep \\ []) do

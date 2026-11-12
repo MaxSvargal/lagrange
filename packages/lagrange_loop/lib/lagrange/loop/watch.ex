@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.Watch do
     root = Path.expand(root)
     config = Config.load(root)
     base = opts[:base] || Gatehouse.Base.ref(root)
-    Git.fetch_base(root, base)
+    diverged(root, config, base, Git.fetch_base(root, base))
     _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
     commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
     view = view(root, commit, opts)
@@ -708,6 +708,31 @@ defmodule Lagrange.Loop.Watch do
     Git.run(root, ["rev-parse", "#{from}:#{path}"]) !=
       Git.run(root, ["rev-parse", "#{commit}:#{path}"])
   end
+
+  defp diverged(root, config, branch, {:diverged, local, up, ahead, behind, subjects}) do
+    key = "diverged:#{branch}"
+
+    reason =
+      "base #{branch} diverged from its upstream: local #{local} holds #{commits(ahead)} " <>
+        "the upstream lacks, upstream #{up} holds #{commits(behind)} the local lacks; " <>
+        "local only: #{Enum.join(subjects, "; ")}; the watch reads the local branch"
+
+    Inbox.alert(root, config, %{
+      kind: "diverged",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "git log --oneline #{up}...#{local}",
+      key: key
+    })
+
+    Inbox.revise(root, key, reason)
+    Inbox.close(root, "diverged:", [key])
+  end
+
+  defp diverged(root, _config, _branch, _), do: Inbox.close(root, "diverged:")
+
+  defp commits(1), do: "1 commit"
+  defp commits(n), do: "#{n} commits"
 
   defp orphans(root, path, tail_lines) do
     for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do

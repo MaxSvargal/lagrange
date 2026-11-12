@@ -684,7 +684,7 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
   defp bring_base(st, change, kept) do
     wt = st.worktree
-    :ok = Git.fetch_base(wt, st.brings)
+    _ = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
     base = Git.commit(wt, st.brings)
 

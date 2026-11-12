@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
 
     case profile do
       nil -> text
@@ -39,6 +39,17 @@ defmodule Lagrange.Loop.Status do
     case red_main(root) do
       nil -> ""
       red -> "Red main: #{red}\n\n"
+    end
+  end
+
+  defp diverged_lines(root) do
+    Item
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(like(key, "diverged:%"))
+    |> Ash.read!()
+    |> case do
+      [] -> ""
+      items -> Enum.map_join(items, "", &"Diverged: #{&1.reason}\n") <> "\n"
     end
   end
 

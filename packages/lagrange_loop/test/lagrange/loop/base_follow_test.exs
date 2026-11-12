@@ -1,14 +1,13 @@
 defmodule Lagrange.Loop.BaseFollowTest do
   # protects: coding-loop/FR-268 a local base follows its upstream by
   # fast-forward only.
-  use ExUnit.Case, async: true
+  # protects: coding-loop/FR-318 a diverged local base is one inbox item.
+  use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
-  import Lagrange.Loop.Case, only: [git!: 2, write!: 3]
 
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, Inbox, Status}
+  alias Lagrange.Loop.Store.Item
 
   defp user!(repo) do
     git!(repo, ["config", "user.email", "loop@example.com"])
@@ -30,6 +29,7 @@ defmodule Lagrange.Loop.BaseFollowTest do
     git!(dir, ["init", "-q", "--bare", "-b", "main", remote])
     git!(seed, ["init", "-q", "-b", "main"])
     user!(seed)
+    write!(seed, ".gatehouse.exs", "[extensions: [Lagrange.Loop.Config], loop: []]\n")
     commit!(seed, "lib/app.ex", "app")
     git!(seed, ["push", "-q", remote, "main"])
     git!(dir, ["clone", "-q", remote, "clone"])
@@ -81,7 +81,11 @@ defmodule Lagrange.Loop.BaseFollowTest do
     local = commit!(clone, "lib/local.ex", "local")
     landed = land!(seed, remote, "lib/landed.ex")
 
-    out = fetch(clone)
+    out =
+      capture_io(:stderr, fn ->
+        assert {:diverged, ^local, ^landed, 1, 1, ["lib/local.ex"]} =
+                 Git.fetch_base(clone, "main")
+      end)
 
     assert Git.commit(clone, "main") == local
     assert [line] = String.split(out, "\n", trim: true)
@@ -136,5 +140,62 @@ defmodule Lagrange.Loop.BaseFollowTest do
     assert :ok = Git.fetch_base(clone, "origin/main")
     assert Git.commit(clone, "origin/main") == landed
     assert Git.commit(clone, "main") == before
+  end
+
+  defp diverged!(dir) do
+    {seed, clone, remote} = clone!(dir)
+    start = Git.commit(clone, "main")
+    one = commit!(clone, "lib/one.ex", "one")
+    two = commit!(clone, "lib/two.ex", "two")
+    landed = land!(seed, remote, "lib/landed.ex")
+    %{clone: clone, start: start, one: one, two: two, landed: landed}
+  end
+
+  defp ticks(clone, n), do: capture_io(:stderr, fn -> for _ <- 1..n, do: tick(clone) end)
+
+  defp diverged_items(clone) do
+    Item
+    |> Ash.Query.for_read(:keyed, %{repo_root: clone, key: "diverged:main"})
+    |> Ash.read!()
+  end
+
+  defp open_diverged(clone),
+    do: Enum.filter(Inbox.items(clone), &String.starts_with?(&1.key || "", "diverged:"))
+
+  @tag scenario: "coding-loop/FR-318/S1"
+  test "a diverged base is one item naming both sides", %{tmp_dir: dir} do
+    d = diverged!(dir)
+
+    ticks(d.clone, 2)
+
+    assert [item] = open_diverged(d.clone)
+    assert item.key == "diverged:main"
+    assert item.reason =~ d.two
+    assert item.reason =~ d.landed
+    assert item.reason =~ "2 commits"
+    assert item.reason =~ "1 commit"
+    assert item.reason =~ "lib/one.ex"
+    assert item.reason =~ "lib/two.ex"
+    assert Git.commit(d.clone, "main") == d.two
+
+    assert [line] =
+             Status.report(d.clone) |> String.split("\n") |> Enum.filter(&(&1 =~ "diverged"))
+
+    assert line =~ d.two and line =~ d.landed
+  end
+
+  @tag scenario: "coding-loop/FR-318/S2"
+  test "the item closes when the divergence ends", %{tmp_dir: dir} do
+    d = diverged!(dir)
+    ticks(d.clone, 1)
+    assert [_] = open_diverged(d.clone)
+
+    git!(d.clone, ["reset", "-q", "--hard", d.start])
+    ticks(d.clone, 1)
+
+    assert Git.commit(d.clone, "main") == d.landed
+    assert open_diverged(d.clone) == []
+    assert [%{closed_at: %DateTime{}}] = diverged_items(d.clone)
+    refute Status.report(d.clone) =~ "diverged"
   end
 end

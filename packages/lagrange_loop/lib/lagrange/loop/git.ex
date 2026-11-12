@@ -68,19 +68,28 @@ defmodule Lagrange.Loop.Git do
   Fetches the remote a base ref like `origin/main` names, when `dir`'s
   repository has it; a local base branch with an upstream is fetched and
   fast-forwarded to it (`coding-loop/FR-268`). A failed fetch leaves the
-  local ref as it was.
+  local ref as it was. A local base that diverged from its upstream is
+  kept and returned as `{:diverged, local, upstream, ahead, behind,
+  subjects}`: the two commits, the counts of commits only on each side
+  and the subjects of up to five local-only commits (`coding-loop/FR-318`).
   """
-  @spec fetch_base(Path.t(), String.t()) :: :ok
+  @spec fetch_base(Path.t(), String.t()) ::
+          :ok
+          | {:diverged, String.t(), String.t(), non_neg_integer(), non_neg_integer(),
+             [String.t()]}
   def fetch_base(dir, base) do
     with [remote, _branch] <- String.split(base, "/", parts: 2),
          {:ok, remotes} <- run(dir, ["remote"]),
          true <- remote in String.split(remotes, "\n", trim: true) do
       run(dir, ["fetch", "-q", remote])
+      :ok
     else
-      _ -> follow(dir, base)
+      _ ->
+        case follow(dir, base) do
+          {:diverged, _, _, _, _, _} = diverged -> diverged
+          _ -> :ok
+        end
     end
-
-    :ok
   end
 
   defp follow(dir, branch) do
@@ -102,9 +111,15 @@ defmodule Lagrange.Loop.Git do
           say(
             "base #{branch} diverged from #{upstream}: local #{local}, upstream #{up}; kept local"
           )
+
+          {:diverged, local, up, count(dir, up <> ".." <> local), count(dir, local <> ".." <> up),
+           run!(dir, ["log", "-5", "--format=%s", up <> ".." <> local])
+           |> String.split("\n", trim: true)}
       end
     end
   end
+
+  defp count(dir, range), do: dir |> run!(["rev-list", "--count", range]) |> String.to_integer()
 
   defp fast_forward(dir, branch, upstream, up) do
     case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
