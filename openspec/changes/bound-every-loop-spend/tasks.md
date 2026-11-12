@@ -66,4 +66,4 @@
 
 ## 11. Gates
 
-- [ ] 11.1 Run `mix precommit`, `mix openspec.check` and `openspec validate bound-every-loop-spend --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 11.1 Run `mix precommit`, `mix openspec.check` and `openspec validate bound-every-loop-spend --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
