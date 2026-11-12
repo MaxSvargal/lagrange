@@ -9,7 +9,11 @@
 - [x] 1.3 Add `files/lagrange-serve` and its sudoers template (D6); write `deployment/FR-346/S1` and `S2` as a shell test with a fake release dir and a fake probe; oracle: skipping the swap back leaves `current` on the broken release in S2.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve -- `ln -sfn "$previous" "$current"` on a failed probe replaced by `:`
   Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "a release that never answers puts current back on the last one and exits 1"
-- [ ] 1.4 Extend the Molecule scenario the loop host uses (or add `loop_serve`) for S1 and S2 of FR-345: 401 without credentials, second converge unchanged; run it once.
+- [x] 1.4 Extend the Molecule scenario the loop host uses (or add `loop_serve`) for S1 and S2 of FR-345: 401 without credentials, second converge unchanged; run it once.
+  Verify: `mix test test/host_loop_molecule_test.exs --include integration_docker` in `packages/lagrange_host`, 2 tests, 0 failures (converge, idempotence, 401 with noindex, 200 with the generated credentials).
+  Fault-injection: `lagrange-serve` reading the release as root (`as_caller` runs the command directly under sudo).
+  Caught-by: Molecule verify "A release the loop owner cannot read is refused and nothing is installed".
+  Found by the run: the basic-auth password was 88 characters, over bcrypt's 72 (now 64 hex characters, the S2 fake caddy refuses more); `postgresql_user` dropped `update_password` (now `no_password_changes`); `lagrange-serve` copied a caller-named directory as root (now read with the caller's rights).
 
 ## 2. Product deploy command (coding-loop)
 
@@ -21,4 +25,5 @@
 ## 3. Docs and gates
 
 - [x] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
-- [ ] 3.2 Run `mix precommit` and `mix openspec.check`.
+- [x] 3.2 Run `mix precommit` and `mix openspec.check`.
+  Verify: `mix precommit` green on lane/serve-host d1d6b878d and lane/serve-loop 4dfc29231; `mix openspec.check` green on the merged batch.
