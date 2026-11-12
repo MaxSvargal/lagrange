@@ -4,4 +4,4 @@
 
 ## 2. Axonn
 
-- [ ] 2.1 Take the pin in Axonn; verify on the phone tier below 48rem that after the workspace column slides and its motion ends, the guide panel lies inside the canvas.
+- [x] 2.1 Take the pin in Axonn; verify on the phone tier below 48rem that after the workspace column slides and its motion ends, the guide panel lies inside the canvas. {no-behavior: moved to Axonn; the step belongs to Axonn and is tracked there as task 1.1 of its draft change `take-lagrange-pins-for-the-guide-panel-and-the-transcript`; not done here}
