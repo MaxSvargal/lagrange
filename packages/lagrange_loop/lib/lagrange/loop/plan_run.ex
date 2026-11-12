@@ -74,7 +74,7 @@ defmodule Lagrange.Loop.PlanRun do
       product = check.(dir, gate, base, check_opts)
 
       plan =
-        PlanCheck.findings(dir, change, base,
+        PlanCheck.findings(dir, change, Git.fork_point(dir, Git.start_point(dir, base, [change])),
           proposed_contract: proposed,
           session_tokens: config[:session_tokens],
           task_share: config[:task_share],
@@ -127,7 +127,7 @@ defmodule Lagrange.Loop.PlanRun do
     worktree = loop.worktree
     run = String.slice(loop.id, 0, 8)
     branch = "plan/#{change}/#{run}"
-    fork = Git.run!(root, ["merge-base", branch, loop.base])
+    fork = Git.fork_point(worktree, Git.start_point(root, loop.base, [change]))
     Git.run!(worktree, ["reset", "-q", "--soft", fork])
     dir = "openspec/changes/#{change}"
     yaml = Path.join([worktree, dir, ".openspec.yaml"])

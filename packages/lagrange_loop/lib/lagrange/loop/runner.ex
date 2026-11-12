@@ -396,7 +396,13 @@ defmodule Lagrange.Loop.Runner do
         Map.new(st.review)
       )
 
-    v = Reviewer.review(st.worktree, Finish.prompt(st.worktree, change, st.base), ctx)
+    v =
+      Reviewer.review(
+        st.worktree,
+        Finish.prompt(st.worktree, change, since(st, st.worktree)),
+        ctx
+      )
+
     Enum.each(v[:denials] || [], &record(st, nil, change, "tool_denied", &1))
     blocking = Enum.filter(v.findings, & &1.blocking)
 
@@ -789,9 +795,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
+
   defp run_check(st, task) do
     gate = st.config[:gate]
-    check = st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+
+    check =
+      st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+
     trace(st, task.change, task.id, gate, check)
     check = ran_out(check, st, task.change, gate)
     Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
@@ -928,7 +939,14 @@ defmodule Lagrange.Loop.Runner do
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: check.findings,
-      handoff: Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note),
+      handoff:
+        Handoff.build(
+          st.worktree,
+          task.change,
+          since(st, st.worktree),
+          check.findings,
+          st.last_note
+        ),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
       switch: switched,
       notes: Map.get(st, :notes, [])
@@ -1454,7 +1472,13 @@ defmodule Lagrange.Loop.Runner do
           a.ctx
           | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0),
             handoff:
-              Handoff.build(st.worktree, task.change, st.base, check.findings, st.last_note)
+              Handoff.build(
+                st.worktree,
+                task.change,
+                since(st, st.worktree),
+                check.findings,
+                st.last_note
+              )
         }
 
         attempt(st, run, task, %{
@@ -1927,7 +1951,7 @@ defmodule Lagrange.Loop.Runner do
     do: {st, Prompt.answer(fixed, text, file), run.session_id}
 
   defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
-    reverted = revert_stable(st.worktree, st.base, task)
+    reverted = revert_stable(st.worktree, since(st, st.worktree), task)
 
     notes =
       Event
@@ -1950,7 +1974,8 @@ defmodule Lagrange.Loop.Runner do
       task: task,
       skill: nil,
       brief: Handoff.brief(st.worktree, task.change, task.text),
-      handoff: Handoff.build(st.worktree, task.change, st.base, [], List.last(notes))
+      handoff:
+        Handoff.build(st.worktree, task.change, since(st, st.worktree), [], List.last(notes))
     }
 
     {%{st | session: %{st.session | id: nil}}, Prompt.rewrite(ctx, notes, reason), nil}

@@ -38,6 +38,18 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
+  @doc """
+  The commit `dir`'s `HEAD` forked from `start`, what a loop diffs its
+  branch against (`coding-loop/FR-290`); `start` itself when they share none.
+  """
+  @spec fork_point(Path.t(), String.t()) :: String.t()
+  def fork_point(dir, start) do
+    case run(dir, ["merge-base", "HEAD", start]) do
+      {:ok, sha} when sha != "" -> sha
+      _ -> start
+    end
+  end
+
   @doc false
   @spec start_point(Path.t(), String.t(), [String.t()]) :: String.t()
   def start_point(dir, base, changes) do
