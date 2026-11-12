@@ -9,6 +9,10 @@ defmodule Lagrange.Loop.Staging do
   changes landed since the previous deploy and each smoke's exit; both
   are pushed only with `push: true`.
 
+  With `staging: [deploy: ARGV]` it runs ARGV there instead
+  (`coding-loop/FR-309`): exit 0 deploys, the digest is the output's last
+  line `digest VALUE` or `none`, and a failure never rolls back.
+
   The head is stable when no hold `staging` or `all` is set, no revert or
   landing is in progress, something landed since the ref, no landing
   came within `quiet_minutes`, and `prepush` passed on its tree: read
@@ -257,16 +261,18 @@ defmodule Lagrange.Loop.Staging do
     env = Git.runner_env()
     deployed = Git.commit(root, @ref)
 
+    product = staging[:deploy]
+    argv = product || ["mix", "host.deploy", "--host", host, "--json"]
+
     with {:ok, _} <- step(run, "deps", ["mix", "deps.get"], dir, env),
-         {:ok, out} <-
-           step(run, "deploy", ["mix", "host.deploy", "--host", host, "--json"], dir, env),
+         {:ok, out} <- step(run, "deploy", argv, dir, env),
          {:ok, smokes} <- smoke(run, staging[:smoke] || [], dir, env) do
       Git.run!(root, ["update-ref", @ref, head])
 
       tag =
         tag!(root, head, opts[:now], [
           "commit: #{head}",
-          "digest: #{digest(out)}",
+          "digest: #{if product, do: last_digest(out), else: digest(out)}",
           "called by: runner"
           | Enum.map(landed(root, deployed, head), &("landed: " <> &1)) ++
               Enum.map(smokes, fn {command, status} -> "smoke: #{command} exited #{status}" end)
@@ -284,7 +290,7 @@ defmodule Lagrange.Loop.Staging do
       {:deployed, %{commit: head}}
     else
       {:error, failure} ->
-        rollback = if rollback?(failure), do: rollback(run, host, dir, env)
+        rollback = if !product and rollback?(failure), do: rollback(run, host, dir, env)
         failed(root, head, Map.put(failure, :rollback, rollback))
     end
   end
@@ -321,6 +327,14 @@ defmodule Lagrange.Loop.Staging do
         _other -> nil
       end
     end)
+  end
+
+  # The product command's last output line when it reads `digest VALUE`.
+  defp last_digest(out) do
+    case out |> String.split("\n", trim: true) |> List.last() do
+      "digest " <> value -> String.trim(value)
+      _other -> "none"
+    end
   end
 
   # The changes landed between the previous staging deploy and `head`, by

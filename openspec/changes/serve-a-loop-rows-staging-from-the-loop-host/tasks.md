@@ -7,7 +7,10 @@
 
 ## 2. Product deploy command (coding-loop)
 
-- [ ] 2.1 Write `coding-loop/FR-309/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/staging_test.exs`, then read `staging: [deploy:]` in `Lagrange.Loop.Config` and run it from `Lagrange.Loop.Staging` in place of `mix host.deploy` (D8); verify S1, S2 and the FR-045/FR-046 scenarios; oracle: rolling back after a failed product command fails S2.
+- [x] 2.1 Write `coding-loop/FR-309/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/staging_test.exs`, then read `staging: [deploy:]` in `Lagrange.Loop.Config` and run it from `Lagrange.Loop.Staging` in place of `mix host.deploy` (D8); verify S1, S2 and the FR-045/FR-046 scenarios; oracle: rolling back after a failed product command fails S2.
+  Verify: `mix test test/lagrange/loop/staging_test.exs` in `packages/lagrange_loop`, 18 tests, 0 failures.
+  Fault-injection: rolling back whenever `deploy:` is set (`if product || rollback?(failure)`).
+  Caught-by: `coding-loop/FR-309/S2` (`rollbacks(runs) == []` fails).
 
 ## 3. Docs and gates
 

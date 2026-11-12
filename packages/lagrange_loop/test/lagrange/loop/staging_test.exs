@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-045 the watch deploys a stable base to staging and records it as a ref and a tag
 # protects: coding-loop/FR-046 a failed staging deploy rolls back when the new release serves and holds staging deploys only
+# protects: coding-loop/FR-309 the staging deploy runs the product's command
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
 
@@ -198,6 +199,36 @@ defmodule Lagrange.Loop.StagingTest do
       assert staging_tick(root, @deployed).staging == :off
       assert ran() == []
       assert git!(root, ["tag", "-l", "staging-*"]) == ""
+    end
+
+    test "coding-loop/FR-309/S1 the product's command deploys from a clean worktree at the head",
+         %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "scripts/staging-deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
+
+      runs = ran()
+      assert deploys(runs) == []
+      assert [{dir, env}] = for({["sh", "scripts/staging-deploy.sh"], d, e} <- runs, do: {d, e})
+      assert {"GATEHOUSE_ACTOR", "runner"} in env
+      assert git!(dir, ["rev-parse", "HEAD"]) == h
+      assert Lagrange.Loop.Git.changed(dir) == []
+      assert ref(root) == h
+      assert tag(root, "staging-#{today()}-1") =~ "digest: none"
+    end
+
+    test "the product command's last line `digest VALUE` names the digest", %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      out = "digest early\nbuilt\ndigest #{@digest}\n"
+      assert {:deployed, _} = staging_tick(root, [{["sh", "deploy.sh"], {out, 0}}]).staging
+      assert tag(root, "staging-#{today()}-1") =~ "digest: #{@digest}\n"
     end
 
     test "a second deploy on the same day is tagged 2 and names only its own landings",
@@ -409,6 +440,28 @@ defmodule Lagrange.Loop.StagingTest do
       assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
       assert length(deploys(ran())) == 1
       assert ref(root) == h
+    end
+
+    test "coding-loop/FR-309/S2 a failing product command holds staging without rollback",
+         %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "scripts/staging-deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      decision =
+        staging_tick(root, [{["sh", "scripts/staging-deploy.sh"], {"probe failed\n", 1}}])
+
+      runs = ran()
+      assert deploys(runs) == []
+      assert rollbacks(runs) == []
+      assert {:failed, %{step: "deploy"}} = decision.staging
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+      assert [item] = staging_items(root)
+      assert item.data["command"] == "sh scripts/staging-deploy.sh"
+      assert item.data["output"] =~ "probe failed"
+      assert item.data["rollback"] == nil
     end
 
     test "pause --staging holds staging deploys, named by its setter", %{dir: dir} do
