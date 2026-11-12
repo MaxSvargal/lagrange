@@ -9,9 +9,9 @@ defmodule Gatehouse.HandbackTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1210
+  # protects: testing/FR-1210, testing/FR-1211
 
-  alias Gatehouse.Handback
+  alias Gatehouse.{Gates, Handback, Verdicts}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @host "dev@host"
@@ -63,6 +63,30 @@ defmodule Gatehouse.HandbackTest do
     end
   end
 
+  # A host whose mirror holds `head`, whose prepush exits `wait_status` and
+  # whose ledger records the pass of `head` on its tree.
+  defp host(test, lane, head, wait_status \\ 0) do
+    tree = git!(lane, ["rev-parse", head <> "^{tree}"])
+
+    fn command, args ->
+      send(test, {:host, command, args})
+
+      case {command, List.last(args)} do
+        {"git", _} ->
+          {"#{head}\trefs/heads/lane\n", 0}
+
+        {"ssh", "lagrange-prepush --wait " <> _} ->
+          {"prepush #{String.slice(head, 0, 8)} done\n", wait_status}
+
+        {"ssh", "lagrange-prepush " <> _} ->
+          {"unit lagrange-prepush-x\n", 0}
+
+        {"ssh", "cat -- " <> _} ->
+          {"prepush\t#{head}\t#{tree}\n", 0}
+      end
+    end
+  end
+
   defp refused(test) do
     fn command, args ->
       send(test, {:host, command, args})
@@ -103,5 +127,75 @@ defmodule Gatehouse.HandbackTest do
     refute_received {:host, _, _}
     assert verdict["status"] == "ok"
     assert Enum.any?(infos(), &(&1 =~ "no loop host in .gatehouse.exs"))
+  end
+
+  @tag scenario: "testing/FR-1211/S1"
+  test "testing/FR-1211/S1 a local pass and the host's imported pass record ok", ctx do
+    head = configure!(ctx.lane)
+
+    assert {:ok, verdict} =
+             Handback.run(ctx.lane, cmd: local(self()), host_cmd: host(self(), ctx.lane, head))
+
+    assert_received {:host, "ssh", [_, _, @host, "lagrange-prepush lane " <> ^head]}
+    assert_received {:host, "ssh", [_, _, @host, "lagrange-prepush --wait " <> short]}
+    assert String.starts_with?(head, short)
+    assert Verdicts.fetch(ctx.lane, verdict["tree"], "handback")["status"] == "ok"
+    assert verdict["commit"] == head
+    assert Gates.passed?("prepush", head, ctx.lane)
+  end
+
+  @tag scenario: "testing/FR-1211/S2"
+  test "testing/FR-1211/S2 an unreachable host leaves pending-heavy and names the commands",
+       ctx do
+    head = configure!(ctx.lane)
+
+    assert {:error, message} =
+             Handback.run(ctx.lane, cmd: local(self()), host_cmd: refused(self()))
+
+    assert message =~ "pending-heavy"
+    assert message =~ "lagrange-prepush lane #{head}"
+    assert message =~ "lagrange-prepush --wait #{String.slice(head, 0, 8)}"
+    assert message =~ "mix gatehouse.passed.import prepush #{head} --from #{@host}:#{@path}"
+
+    assert [%{"status" => "pending-heavy", "commit" => ^head}] = Verdicts.all(ctx.lane)
+    refute Gates.passed?("prepush", head, ctx.lane)
+  end
+
+  test "a red prepush on the host fails the hand-back and imports nothing", ctx do
+    head = configure!(ctx.lane)
+
+    assert {:error, message} =
+             Handback.run(ctx.lane, cmd: local(self()), host_cmd: host(self(), ctx.lane, head, 1))
+
+    assert message =~ "hand-back failed"
+
+    assert [%{"status" => "failed", "failed" => [%{"step" => "host prepush"}]}] =
+             Verdicts.all(ctx.lane)
+
+    refute_received {:host, "ssh", [_, _, @host, "cat -- " <> _]}
+  end
+
+  test "a mirror without the lane's head names the push and starts nothing", ctx do
+    head = configure!(ctx.lane)
+
+    stale = fn
+      "git", _args -> {"0000000000000000000000000000000000000000\trefs/heads/lane\n", 0}
+      command, args -> flunk("ran #{command} #{inspect(args)}")
+    end
+
+    assert {:error, message} = Handback.run(ctx.lane, cmd: local(self()), host_cmd: stale)
+    assert message =~ "pending-heavy"
+    assert message =~ "git push server lane"
+    assert message =~ "lagrange-prepush lane #{head}"
+  end
+
+  test "a failing fast check fails the hand-back before the host runs", ctx do
+    configure!(ctx.lane)
+    red = fn _argv, _dir, _env -> {"compile failed: lib/b.ex:1: undefined\n", 1} end
+
+    assert {:error, message} = Handback.run(ctx.lane, cmd: red, host_cmd: refused(self()))
+    assert message =~ "hand-back failed"
+    refute_received {:host, _, _}
+    assert [%{"status" => "failed"}] = Verdicts.all(ctx.lane)
   end
 end

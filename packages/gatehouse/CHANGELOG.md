@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `mix gatehouse.handback` hands the heavy tiers to a loop host
+  (`testing/FR-1210`, `testing/FR-1211`). With `handback: [host:, path:,
+  remote:, fast:]` in `.gatehouse.exs` the trial-merge worktree runs only
+  `fast:` (by default `mix gatehouse.run precommit --all --json`, which
+  takes no heavy-run slot) and prints the prepush steps left to the host;
+  `Gatehouse.Handback.Host` then checks the `remote:` mirror holds the
+  lane's head, runs `lagrange-prepush BRANCH SHA` and `lagrange-prepush
+  --wait SHORTSHA` over ssh and imports the pass through
+  `Gatehouse.PassImport`. The verdict is `ok` only when both halves
+  passed; an unreachable host, a refused start or a missing commit records
+  `pending-heavy` with the commands that finish the run. With no host the
+  hand-back runs the whole prepush gate locally, as before, and says so.
+
 - `mix gatehouse.review` (`verification/FR-906`) prints one report per
   diff: each source of `review: [sources:]` in `.gatehouse.exs` runs on the
   working tree against `--base`, and the report, Markdown or `--format

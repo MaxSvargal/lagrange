@@ -117,6 +117,11 @@
   or untracked work, merges the base into a throwaway worktree of the
   lane's head, runs `mix gatehouse.run prepush --json` there and records
   the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  With `handback: [host:, path:, remote:]` in `.gatehouse.exs` it runs
+  only `mix gatehouse.run precommit --all --json` there (`fast:` replaces
+  it), then `lagrange-prepush BRANCH SHA` on the host over ssh, waits for
+  it and imports the pass; a host it cannot reach, or a mirror without
+  the commit, records `pending-heavy` and prints the commands that finish.
   Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
   by the tree hash it judged under the common git directory:
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`

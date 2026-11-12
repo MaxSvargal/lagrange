@@ -1,0 +1,143 @@
+defmodule Gatehouse.Handback.Host do
+  @moduledoc """
+  The heavy tiers of a hand-back on the loop host (`testing/FR-1211`). For
+  the lane's head on its branch it checks that the host's mirror, the
+  `remote:` of `handback:`, holds the commit, starts `lagrange-prepush
+  BRANCH SHA` on the host over ssh, blocks on `lagrange-prepush --wait
+  SHORTSHA` until the host writes its exit file, and imports the pass with
+  `Gatehouse.PassImport` (`testing/FR-1111`).
+
+  An unreachable host, a refused start, a mirror without the commit or a
+  pass that does not import is `{:pending, reason, commands}`, with the
+  commands that finish the run later; a prepush that ends red on the host
+  is `{:failed, finding, output}`.
+  """
+
+  alias Gatehouse.PassImport
+
+  # ssh's own exit status when it cannot connect or the connection drops.
+  @unreachable 255
+
+  @type host :: %{host: String.t(), path: String.t(), remote: String.t()}
+  @type outcome ::
+          :ok | {:pending, String.t(), [String.t()]} | {:failed, String.t(), String.t()}
+
+  @doc """
+  Runs the heavy tiers of `sha`, the head of the lane at `root`, on `host`.
+  `host_cmd:` replaces `System.cmd/3` for every command it runs, a
+  `(command, args -> {output, status})`.
+  """
+  @spec run(Path.t(), String.t(), host, keyword()) :: outcome
+  def run(root, sha, host, opts \\ []) do
+    cmd = Keyword.get(opts, :host_cmd, &cmd/2)
+
+    case branch(root) do
+      nil -> {:pending, "the lane is on no branch", commands(host, "BRANCH", sha)}
+      branch -> heavy(cmd, root, sha, branch, host)
+    end
+  end
+
+  defp heavy(cmd, root, sha, branch, host) do
+    with :ok <- mirrored(cmd, root, host.remote, branch, sha),
+         :ok <- start(cmd, host.host, branch, sha),
+         :ok <- wait(cmd, host.host, sha) do
+      import_pass(cmd, root, host, sha)
+    end
+    |> case do
+      :ok -> :ok
+      {:pending, reason} -> {:pending, reason, commands(host, branch, sha)}
+      {:push, reason} -> {:pending, reason, push(host, branch) ++ commands(host, branch, sha)}
+      {:failed, finding, out} -> {:failed, finding, out}
+    end
+  end
+
+  # The commands that run the heavy tiers of `sha` on `host` by hand.
+  defp commands(host, branch, sha) do
+    [
+      "ssh #{host.host} #{start_line(branch, sha)}",
+      "ssh #{host.host} #{wait_line(sha)}",
+      "mix gatehouse.passed.import prepush #{sha} --from #{host.host}:#{host.path}"
+    ]
+  end
+
+  defp push(host, branch), do: ["git push #{host.remote} #{branch}"]
+
+  defp branch(root) do
+    case System.cmd("git", ["symbolic-ref", "-q", "--short", "HEAD"], cd: root) do
+      {name, 0} -> String.trim(name)
+      _detached -> nil
+    end
+  end
+
+  defp mirrored(cmd, root, remote, branch, sha) do
+    case cmd.("git", ["-C", root, "ls-remote", remote, "refs/heads/" <> branch]) do
+      {out, 0} ->
+        if String.starts_with?(out, sha <> "\t"),
+          do: :ok,
+          else: {:push, "the mirror #{remote} does not hold #{sha} on #{branch}"}
+
+      {out, _status} ->
+        {:pending, "could not read the mirror #{remote}: #{first_line(out)}"}
+    end
+  end
+
+  defp start(cmd, host, branch, sha) do
+    case ssh(cmd, host, start_line(branch, sha)) do
+      {_out, 0} -> :ok
+      {out, _status} -> {:pending, "#{host} did not start the prepush: #{first_line(out)}"}
+    end
+  end
+
+  defp wait(cmd, host, sha) do
+    case ssh(cmd, host, wait_line(sha)) do
+      {_out, 0} ->
+        :ok
+
+      {out, @unreachable} ->
+        {:pending, "lost #{host} while waiting on the prepush: #{first_line(out)}"}
+
+      {out, status} ->
+        {:failed, "the prepush of #{short(sha)} on #{host} exited #{status}", out}
+    end
+  end
+
+  defp import_pass(cmd, root, host, sha) do
+    runner = fn target, path ->
+      case ssh(cmd, target, "cat -- " <> shell_word(path)) do
+        {out, 0} -> {:ok, out}
+        {out, status} -> {:error, "ssh exited #{status}: #{first_line(out)}"}
+      end
+    end
+
+    remote = %{target: host.host, path: host.path}
+
+    case PassImport.import_pass("prepush", sha, remote, root, runner: runner) do
+      {:ok, _line} -> :ok
+      {:error, message} -> {:pending, "the host's pass did not import: #{message}"}
+    end
+  end
+
+  defp ssh(cmd, host, line), do: cmd.("ssh", ["-o", "BatchMode=yes", host, line])
+
+  defp start_line(branch, sha), do: "lagrange-prepush #{shell_word(branch)} #{sha}"
+  defp wait_line(sha), do: "lagrange-prepush --wait #{short(sha)}"
+
+  defp short(sha), do: String.slice(sha, 0, 8)
+
+  # A word the remote shell reads as itself.
+  defp shell_word(word) do
+    if word =~ ~r/\A[A-Za-z0-9._\/@:=+-]+\z/,
+      do: word,
+      else: "'" <> String.replace(word, "'", "'\\''") <> "'"
+  end
+
+  defp first_line(out) do
+    out |> String.split("\n", trim: true) |> List.first("no output") |> String.trim()
+  end
+
+  defp cmd(command, args) do
+    System.cmd(command, args, stderr_to_stdout: true)
+  rescue
+    error in ErlangError -> {Exception.message(error), @unreachable}
+  end
+end

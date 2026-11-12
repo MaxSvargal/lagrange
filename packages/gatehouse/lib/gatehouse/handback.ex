@@ -18,6 +18,7 @@ defmodule Gatehouse.Handback do
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
+  alias Gatehouse.Handback.Host
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
@@ -182,16 +183,42 @@ defmodule Gatehouse.Handback do
         do: repeat(root, dir, verdict["commit"], opts),
         else: {out, failed(out, Enum.join(argv, " "))}
 
-    status = if failed == [], do: "ok", else: "failed"
+    {status, failed, out, pending} = heavy(root, verdict["commit"], host, {out, failed}, opts)
     verdict = Map.merge(verdict, %{"gate" => "handback", "status" => status, "failed" => failed})
+    verdict = if pending == [], do: verdict, else: Map.put(verdict, "pending", pending)
     Verdicts.record(root, verdict)
+    result(status, verdict, out)
+  end
 
-    if status == "ok",
-      do: {:ok, verdict},
-      else:
-        {:error,
-         "hand-back failed on the merged tree:\n" <>
-           Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
+  # The heavy tiers on the loop host once the fast checks passed
+  # (`testing/FR-1211`): `{status, failed, output, pending commands}`.
+  defp heavy(root, sha, host, {out, []}, opts) when host != nil do
+    case Host.run(root, sha, host, opts) do
+      :ok ->
+        {"ok", [], out, []}
+
+      {:pending, reason, commands} ->
+        {"pending-heavy", [], reason, commands}
+
+      {:failed, finding, out} ->
+        {"failed", [%{"step" => "host prepush", "finding" => finding}], out, []}
+    end
+  end
+
+  defp heavy(_root, _sha, _host, {out, []}, _opts), do: {"ok", [], out, []}
+  defp heavy(_root, _sha, _host, {out, failed}, _opts), do: {"failed", failed, out, []}
+
+  defp result("ok", verdict, _out), do: {:ok, verdict}
+
+  defp result("pending-heavy", verdict, reason) do
+    {:error,
+     "hand-back: pending-heavy on merged tree #{verdict["tree"]}: the fast checks passed, the heavy tiers did not run on the host: #{reason}\nFinish them with:\n" <>
+       Enum.map_join(verdict["pending"], "\n", &("  " <> &1))}
+  end
+
+  defp result(_failed, verdict, out) do
+    {:error,
+     "hand-back failed on the merged tree:\n" <> Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
   end
 
   defp repeat(root, dir, head, opts) do
