@@ -2,7 +2,7 @@ defmodule Gatehouse.GateSlotTest do
   # Sync: each test holds loopback ports it found by closing probes.
   use ExUnit.Case, async: false
 
-  # protects: testing/FR-1181, gate runs on one machine take a slot from one pool
+  # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
@@ -282,6 +282,29 @@ defmodule Gatehouse.GateSlotTest do
       assert_in(second)
       release(second)
       release(light)
+    end
+  end
+
+  describe "testing/FR-1208" do
+    @tag subject: "testing/FR-1208/S1"
+    test "testing/FR-1208/S1 a light command has slots of its own beside a full gate pool",
+         context do
+      heavy = holder(context, "mix prepush", heavy: true)
+      assert_in(heavy)
+
+      first = holder(context, "mix openspec.check", light: true)
+      assert_in(first)
+      second = holder(context, "mix openspec.check", light: true)
+      assert_in(second)
+
+      third = holder(context, "mix openspec.check", light: true)
+      assert heard(third, "waits") =~ "all 2 held: mix openspec.check"
+
+      release(first)
+      assert_in(third)
+      release(heavy)
+      release(second)
+      release(third)
     end
   end
 

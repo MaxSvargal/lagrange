@@ -75,7 +75,7 @@ defmodule Lagrange.Workspace.MixProject do
       "test.contracts": GateSlot.alias("gatehouse.lanes --set contracts"),
       "test.tiers": GateSlot.alias("gatehouse.lanes --set tiers"),
       "test.live": GateSlot.alias("gatehouse.lanes --set live"),
-      "openspec.check": GateSlot.alias("openspec.check"),
+      "openspec.check": GateSlot.alias("openspec.check", light: true),
       "gatehouse.handback": GateSlot.alias("gatehouse.handback", heavy: true),
       mutate: ["gatehouse.mutate"],
       "openspec.ids.check": ["gatehouse.openspec.ids"],
