@@ -227,7 +227,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
 
     git!(ctx.lane, ["checkout", "--", "lib/a.ex"])
     assert :ok = Handback.main([], ctx.lane, command: @checks)
-    assert_received {:mix_shell, :info, [line]}
-    assert line =~ "hand-back: ok"
+    assert_received {:mix_shell, :info, ["hand-back: no loop host" <> _]}
+    assert_received {:mix_shell, :info, ["hand-back: ok" <> _]}
   end
 end
