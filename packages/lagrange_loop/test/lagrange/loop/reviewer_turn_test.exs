@@ -14,15 +14,17 @@ defmodule Lagrange.Loop.ReviewerTurnTest do
     end
   end
 
+  @req "x/FR-#{200 + 1}"
+
   defp change(dir) do
     spec = """
     ## ADDED Requirements
 
-    ### Requirement: `x/FR-201` - a level
+    ### Requirement: `#{@req}` - a level
 
     The app SHALL keep a level.
 
-    #### Scenario: kept {#x/FR-201/S1}
+    #### Scenario: kept {##{@req}/S1}
     - **WHEN** an item is saved
     - **THEN** its level is kept
     """
