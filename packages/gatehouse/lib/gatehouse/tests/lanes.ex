@@ -2,7 +2,7 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc """
   Test lanes side by side: each lane its own `mix test` in its own
   directory, a log per lane, a limited number at once, a red lane's failed
-  tests retried alone. The lanes come from the `tests: [lanes:]` module, a
+  tests rerun alone and named a bug or load. The lanes come from the `tests: [lanes:]` module, a
   `Gatehouse.Tests.Lanes.Table`.
 
   A lane is `{name, dir, args, env}`, `args` a `mix test` argument list or
@@ -237,7 +237,10 @@ defmodule Gatehouse.Tests.Lanes do
   lane prints its result line, a red one its log from the first failure. A
   `selection` reports its closure misses. Options: `root:`, `table:`,
   `compile: false` to skip compiling the shared build first, `rss_cap:` the
-  bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`.
+  bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
+  `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
+  `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
+  every rerun alone (`testing/FR-1006`); a failure raises.
   """
   def run(lanes, selection, opts \\ []) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -266,6 +269,7 @@ defmodule Gatehouse.Tests.Lanes do
     # testing/FR-1073: once a lane fails, a lane not yet started stays so.
     stop = :atomics.new(1, [])
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
+    reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
 
     {runs, _tasks} =
       lanes
@@ -346,13 +350,38 @@ defmodule Gatehouse.Tests.Lanes do
           index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
           {name,
-           retry_failures(Enum.at(lanes, index), table, root, dir, lane_tmp(dir, index), status)}
+           retry_failures(
+             Enum.at(lanes, index),
+             table,
+             {root, dir, lane_tmp(dir, index)},
+             reruns,
+             status
+           )}
       end)
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
-    failed = for {name, _log, _task} <- runs, statuses[name] not in [0, :not_started], do: name
+
+    # testing/FR-1006: a test that passes alone failed under load, and warns the run.
+    under_load =
+      for {name, _log, _task} <- runs,
+          {:passes_alone, tests} <- [statuses[name]],
+          test <- tests,
+          do: "#{test} (#{name})"
+
+    bugs =
+      for {name, _log, _task} <- runs,
+          {:fails_alone, _status, tests} <- [statuses[name]],
+          test <- tests,
+          do: "#{test} (#{name})"
+
+    failed =
+      for {name, _log, _task} <- runs,
+          statuses[name] not in [0, :not_started],
+          not match?({:passes_alone, _}, statuses[name]),
+          do: name
+
     misses = if selection, do: Affected.misses(selection), else: []
 
     unrecorded =
@@ -372,7 +401,7 @@ defmodule Gatehouse.Tests.Lanes do
       failed != [] ->
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
-            not_started(held_back) <> unclean(left)
+            fails_alone(bugs) <> not_started(held_back) <> unclean(left)
         )
 
       misses != [] ->
@@ -388,14 +417,36 @@ defmodule Gatehouse.Tests.Lanes do
       left != [] ->
         Mix.raise(String.trim_leading(unclean(left)))
 
-      # The failure that held them back passed on its retry.
+      # The failure that held them back passed alone every time.
       held_back != [] ->
-        Mix.shell().info("  the retry passed; starting #{Enum.join(held_back, ", ")}")
+        Mix.shell().info(
+          "  every failed test passes alone; starting #{Enum.join(held_back, ", ")}"
+        )
+
         rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
-        run(rest, selection, Keyword.put(opts, :compile, false))
+
+        rest
+        |> run(selection, Keyword.merge(opts, compile: false, alone_reruns: reruns))
+        |> under_load(under_load, reruns)
 
       true ->
-        :ok
+        under_load(:ok, under_load, reruns)
+    end
+  end
+
+  defp fails_alone([]), do: ""
+  defp fails_alone(tests), do: "\nfails alone: " <> Enum.join(tests, ", ")
+
+  defp under_load(result, [], _reruns), do: result
+
+  defp under_load(result, tests, reruns) do
+    detail =
+      "passes alone: #{Enum.join(tests, ", ")}; each failed under load and passed " <>
+        "#{reruns} reruns alone"
+
+    case result do
+      {:warned, more} -> {:warned, detail <> "\n" <> more}
+      _ok -> {:warned, detail}
     end
   end
 
@@ -494,7 +545,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, table, root, dir, tmp, status)
+  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, status)
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
@@ -524,35 +575,75 @@ defmodule Gatehouse.Tests.Lanes do
 
     if failed != [] and length(failed) <= 10 and not warned?(compiled, text) and
          not List.keymember?(modules, [], 1) do
-      retry = Path.join(dir, "#{name}-retry.log")
-      Mix.shell().info("  #{name}: retrying #{length(failed)} failed test(s) alone, #{retry}")
-      File.rm(retry)
+      alone = Path.join(dir, "#{name}-alone.log")
 
-      passed? =
-        Enum.all?(retry_commands(args, tests, files), fn command ->
-          {_out, retry_status} =
-            System.cmd(
-              "/bin/sh",
-              ["-c", ~S(exec "$@" >>"$0" 2>&1), retry, "mix" | command ++ compiled],
-              cd: cd,
-              env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
-            )
+      Mix.shell().info(
+        "  #{name}: rerunning #{length(failed)} failed test(s) alone, up to #{reruns} times each, #{alone}"
+      )
 
-          retry_status == 0
-        end)
+      File.rm(alone)
 
-      if passed? do
-        Mix.shell().error("  #{name}: flaky, passed on retry: #{Enum.join(failed, ", ")}")
-        0
-      else
-        status
+      passes? = fn command ->
+        {_out, alone_status} =
+          System.cmd(
+            "/bin/sh",
+            ["-c", ~S(exec "$@" >>"$0" 2>&1), alone, "mix" | command ++ compiled],
+            cd: cd,
+            env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
+          )
+
+        alone_status == 0
+      end
+
+      verdicts =
+        for {test, command} <- alone_commands(args, tests, files) do
+          # Stops at the first failure alone.
+          verdict =
+            Enum.find_value(1..reruns, :passes, fn rerun ->
+              if not passes?.(command), do: {:fails, rerun}
+            end)
+
+          report_alone(name, test, verdict, reruns)
+          {test, verdict}
+        end
+
+      case for({test, {:fails, _rerun}} <- verdicts, do: test) do
+        [] -> {:passes_alone, failed}
+        bugs -> {:fails_alone, status, bugs}
       end
     else
       status
     end
   end
 
-  defp retry_failures(_lane, _table, _root, _dir, _tmp, status), do: status
+  defp retry_failures(_lane, _table, _paths, _reruns, status), do: status
+
+  defp report_alone(name, test, {:fails, rerun}, reruns),
+    do: Mix.shell().error("  #{name}: fails alone on rerun #{rerun} of #{reruns}: #{test}")
+
+  defp report_alone(name, test, :passes, reruns),
+    do: Mix.shell().error("  #{name}: passes alone #{reruns} times, failed under load: #{test}")
+
+  @alone_reruns 3
+
+  @doc false
+  # How many times a failed test reruns alone: `GATEHOUSE_ALONE_RERUNS` when a
+  # positive integer, else 3 (`testing/FR-1006`).
+  @spec alone_reruns(String.t() | nil) :: pos_integer()
+  def alone_reruns(setting \\ System.get_env("GATEHOUSE_ALONE_RERUNS")) do
+    case setting && Integer.parse(setting) do
+      {count, ""} when count > 0 -> count
+      _unset -> @alone_reruns
+    end
+  end
+
+  @doc false
+  # Each failed test, and each file whose `setup_all` failed, with the command that reruns it alone.
+  @spec alone_commands([String.t()], [String.t()], [Path.t()]) :: [{String.t(), [String.t()]}]
+  def alone_commands(args, tests, files) do
+    for(test <- tests, command <- retry_commands(args, [test], []), do: {test, command}) ++
+      for file <- files, command <- retry_commands(args, [], [file]), do: {file, command}
+  end
 
   # A lane that treats warnings as errors and printed one failed on it, so a
   # retry of the failed tests alone would pass it on their result.
@@ -992,6 +1083,13 @@ defmodule Gatehouse.Tests.Lanes do
   defp report_side_by_side(lane, log, 0) do
     Mix.shell().info("  #{lane}: #{result_line(log)}")
   end
+
+  defp report_side_by_side(lane, log, {:passes_alone, _tests}) do
+    Mix.shell().error("  #{lane}: warned, its failed tests pass alone, full log at #{log}")
+  end
+
+  defp report_side_by_side(lane, log, {:fails_alone, status, _tests}),
+    do: report_side_by_side(lane, log, status)
 
   defp report_side_by_side(lane, log, status) do
     Mix.shell().error("  #{lane} FAILED (#{inspect(status)}), full log at #{log}\n")

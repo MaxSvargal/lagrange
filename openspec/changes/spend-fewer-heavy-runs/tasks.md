@@ -5,7 +5,10 @@
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.rehearse.ex -- the scenario lookup skipped when the root is the demo root, so the name falls through to the fixture path as on `main`
   Caught-by: packages/lagrange_host/test/host_rehearse_demo_root_test.exs -- "deployment/FR-226/S1 a package scenario runs from a checkout without ops/host.exs"
 - [ ] 1.2 Move the package's scenario tests onto `priv/demo`; verify by `mix test --only integration_docker` listing the same tests, not by running them.
-- [ ] 1.3 Replace the lane's single retry with D4's reruns and verdicts; verify `testing/FR-1006/S1` to `S4` with fixture test files that fail always, fail under load, and pass; oracle: on `main` S1's always failing file reported once as passing on retry fails, and S2's prints `flaky`.
+- [x] 1.3 Replace the lane's single retry with D4's reruns and verdicts; verify `testing/FR-1006/S1` to `S4` with fixture test files that fail always, fail under load, and pass; oracle: on `main` S1's always failing file reported once as passing on retry fails, and S2's prints `flaky`.
+  As built: each failed test, and each file whose `setup_all` failed, reruns alone through `Gatehouse.Tests.Lanes.alone_commands/3`, one command per test. `warned` has landed (`stop-the-gates-reporting-green`), so `Lanes.run/3` returns `{:warned, detail}` naming each test that passes alone, and the `affected` step reads it as `warned`. A lane held back by such a failure still starts. The S1 fixture fails on its first and third run, so its first rerun passes and its second fails, as the scenario states. `Lanes.run/3` reads `GATEHOUSE_ALONE_RERUNS` once, through `alone_reruns/1`, and takes `alone_reruns:`; S3 passes `"5"` through that parser, so no test writes the node's environment.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the rerun range `1..reruns` replaced with `1..1`, a single retry as on `main`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_alone_test.exs -- "testing/FR-1006/S1 a test that fails on its second rerun alone fails the lane"
 
 ## 2. Render
 
