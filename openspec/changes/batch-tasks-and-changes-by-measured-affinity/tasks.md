@@ -33,4 +33,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-347` to `FR-350` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate batch-tasks-and-changes-by-measured-affinity --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-347` to `FR-350` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate batch-tasks-and-changes-by-measured-affinity --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
