@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-312/S1
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-312/S2
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-312/S3
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-312/S4
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-312/S5
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-313/S1
+    test: test/lagrange/loop/inbox_same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-313/S2
+    test: test/lagrange/loop/inbox_same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-313/S3
+    test: test/lagrange/loop/inbox_same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-314/S1
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-314/S2
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop

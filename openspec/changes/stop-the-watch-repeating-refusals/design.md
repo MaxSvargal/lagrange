@@ -1,0 +1,154 @@
+## Context
+
+`Lagrange.Loop.Watch.tick/2` reads the base into a detached view, decides
+what starts (`decide/2`) and launches each loop as a `Loop` row with
+`commit` set to the base commit it read (`launch/7`). The loop's runner
+(`Runner.run/3`, and `PlanRun.run/3` through it) runs the preflight first;
+a preflight reason ends the loop `refused` with a `refused_start` event
+(`Runner.refuse/5`, `runner.ex:156`).
+
+What holds a refused change today:
+
+- Code loops: `Watch.ran/3` splits refused loops out and holds a change
+  only when a refused loop's commit equals the commit just read
+  (`watch.ex:527`). The next base move releases it.
+- Plan runs: `ran/3` reads only `kind == "code"` (`watch.ex:523`), so
+  refused plan runs fall to `unlanded/2` (`coding-loop/FR-281`), which
+  holds a plan run that ended without landing, whatever the outcome
+  (`watch.ex:678`), until `openspec/changes/<change>/` differs between
+  the run's commit and the base (`watch.ex:685`). A refusal caused by the
+  host is never retried.
+
+The preflight validates with `openspec validate CHANGE --strict` run in
+the repository root's working tree (`preflight.ex:76`, `cd: root`), not
+in the commit the watch read.
+
+### The 2026-11-12 evidence (dev server, read-only)
+
+| Change | Kind | Refused starts | Distinct base commits | Window (UTC) |
+|---|---|---|---|---|
+| `close-four-landing-holes` | plan | 105 | 20 | 09:20 to 13:36 |
+| `tolerate-an-unreachable-apt-source` | code | 20 | 20 | 09:55 to 13:26 |
+| `say-why-the-loop-stalls` | code | 9 | 9 | 09:26 to 13:26 |
+| `follow-the-loop-base-upstream` | code | 12 | 12 | 09:22 to 11:35 |
+
+Each reason was "fails openspec validate --strict: Unknown item". The
+server checkout was a detached HEAD at `350d4f77f` (2026-11-11 18:54,
+reflog), older than the changes; the change tree was the same at every
+commit (`33513e524` for `close-four-landing-holes` at `139a3ae53` and
+`db1f0b266`). The checkout moved to `eebbcd6da` at 13:38:09 UTC, and the
+next start of each change converged (13:37 to 14:08). The running watch
+then ran `350d4f77f`'s code, which has no `coding-loop/FR-281`: that is
+why the plan run repeated about five times per commit. Code loops
+repeated once per commit, the gap that `main` still has.
+
+The duplicate asks: 52 plan runs of `budget-each-loops-machine-share`,
+`route-turns-by-measured-results`, `add-a-person-to-the-host` and
+`send-each-person-a-daily-digest`, each its own `Loop` row, one opus
+coder turn halted with `peak` 223884 over `budget` 220000 and no tool
+call, then an `overflow` ask. Six of the runs of one change share base
+commit `d8d5a736`. `coding-loop/FR-279` now parks that turn `blocked` and
+`coding-loop/FR-280` stops planning a change whose plan run waits; both
+are on `main`. The 52 runs still wait, `coding-loop/FR-286` holds each
+change and asks to "answer one".
+
+`metrics` for RESHER: `~/loops/resher` has 13 `refused_start`, 3
+`crashed` and 2 `orphaned` events in the week, all `orphaned` without a
+unit, and `health_metrics/3` reads none of the first two kinds
+(`status.ex:75`).
+
+## Decisions
+
+### D1. A refusal key over the change tree, not the commit
+
+`Lagrange.Loop.Refusals.key/3` is `{change, kind, tree, shape}`: the tree
+is `git rev-parse <loop.commit>:openspec/changes/<change>` in the root,
+the shape is `Spend`'s ask shape (made public as `Spend.shape/1`) over the
+joined reasons. `Refusals.held/3` reads the refused `Loop` rows of the
+repository with their `refused_start` events, newest first per change
+and kind, counts the identical run at the head, and answers
+`{:held, until, count, loop}` or `:free` for the commit the watch reads:
+free when the newest loop of that change and kind is not refused, when
+the tree at the read commit differs from the key's, or when
+`now >= at + backoff(count)`.
+
+`backoff(n) = min(15 min * 2^(n-1), 4 h)`. Why these: the watch ticks
+every 60 to 90 s, so 15 minutes cuts a fixed refusal from about 10 starts
+to one, and 4 hours still retries a host fault several times a day
+without a person.
+
+Rejected: keying by the base commit (today's rule; a busy base moves every
+few minutes). Rejected: holding until the change text changes
+(`coding-loop/FR-281`'s rule; a host fault never clears it).
+
+### D2. One place in the tick
+
+`ran/3` stops adding refused code loops at the same commit to `held`;
+`unlanded/2` skips plan loops whose outcome is `refused`. Both kinds go
+through `Refusals.held/3` once per tick, and `decide/2` takes the result
+as `ctx.refused` (reason by change and kind), checked after `paused` and
+before the claim, like the other holds. Plan rows filtered by `plan?/2`
+drop a held change and add its waiting reason.
+
+### D3. One inbox item per change and kind
+
+`Refusals.alert/3` calls `Inbox.alert/3` with key
+`refused:<change>:<kind>`, addressee `orchestrator`, from the second
+identical refusal; the item's reason is rewritten in place on each
+further one. `Inbox.close(root, "refused:", keep)` runs each tick with
+the keys still held, so a start that passes the preflight closes it.
+
+### D4. Ask groups in `Inbox.entries/2` and the answer
+
+`entries/2` groups waiting runs by `{change, task, Spend.shape(ask)}`;
+a group of one is listed as today. `Runner.answer/4`, after it resumes
+the answered run, calls `Inbox.withdraw_group/3`, which ends the other
+runs of the group with `Inbox.withdraw/2`'s existing write (`:fault`
+action, `skipped` event), reason `answered through <id>`.
+
+### D5. Two counters in `health_metrics/3`
+
+The event filter adds `refused_start` and `crashed`; `day/8` takes the
+two counts and `unattended` requires both 0. The `metrics` line appends
+`refused N  crashed N` before `unattended`.
+
+## Reuse record
+
+- The ask shape of `coding-loop/FR-286` (`Spend.shape/1`), for both the
+  refusal key and the ask groups.
+- `Inbox.alert/3` and `Inbox.close/3` for the refusal item, as
+  `exhausted/4` does for orphaned changes.
+- `Inbox.withdraw/2`'s write for the answered group, by
+  `coding-loop/FR-248`.
+- `Loop.outcome == :refused` and the `refused_start` event the runner
+  already records; no new store table or column.
+
+## Enforcement
+
+- `coding-loop/FR-312/S1` to `S5` in a new
+  `packages/lagrange_loop/test/lagrange/loop/watch_refusal_test.exs`
+  over the fixture repository and `:start` seam of `watch_unit_test.exs`,
+  with refused loops written through `Runner`'s preflight seam
+  (`preflight: [validate: fn ...]`) and the clock through `:now`.
+- `coding-loop/FR-313/S1` to `S3` in a new
+  `packages/lagrange_loop/test/lagrange/loop/inbox_same_ask_test.exs`
+  with waiting `TaskRun` rows and the recorded agent turns of the answer
+  tests.
+- `coding-loop/FR-314/S1` and `S2` in the existing
+  `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`.
+
+## Risks
+
+- The preflight still validates the root's working tree
+  (`preflight.ex:76`). A checkout left behind its base refuses every new
+  change again; with this change it costs one start per backoff step and
+  raises one inbox item on the second refusal instead of a start per tick.
+  Validating at the start commit is left out on the owner's call for this
+  change (proposal, Non-Goals).
+- A refusal whose reason carries free text that changes every run (a
+  timestamp in words) never reads identical and keeps today's rate; the
+  shape strips digits, which covers the reasons the runner writes today.
+
+## Open Questions
+
+None.
