@@ -108,11 +108,11 @@ defmodule Ops.LoopRehearsal do
         do: name
   end
 
-  defp trailers(root, range, extra) do
+  defp trailers(root, range) do
     {log, 0} =
       System.cmd(
         "git",
-        ["log", "--format=%(trailers:key=Change,valueonly,separator=%x0A)", range | extra],
+        ["log", "--format=%(trailers:key=Change,valueonly,separator=%x0A)", range],
         cd: root
       )
 
@@ -120,10 +120,10 @@ defmodule Ops.LoopRehearsal do
   end
 
   # precommit: the changes the commit being made touches, else the ones the
-  # branch's own commits (first parent) name; prepush and land: every open
-  # change with a rehearsal, besides the branch's.
+  # branch's commits name, merged lane commits included; prepush and land:
+  # every open change with a rehearsal, besides the branch's.
   defp names(root, fork, paths, :all) do
-    Enum.uniq(trailers(root, "#{fork}..HEAD", []) ++ changes_in(paths) ++ open(root))
+    Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(paths) ++ open(root))
   end
 
   defp names(root, fork, _paths, :touched) do
@@ -131,7 +131,7 @@ defmodule Ops.LoopRehearsal do
     {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
 
     case changes_in(String.split(diff <> new, "\n", trim: true)) do
-      [] -> Enum.uniq(trailers(root, "#{fork}..HEAD", ["--first-parent"]))
+      [] -> Enum.uniq(trailers(root, "#{fork}..HEAD"))
       touched -> Enum.uniq(touched)
     end
   end
