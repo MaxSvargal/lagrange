@@ -1,5 +1,6 @@
 # The owner's user manager weighs a prepush proof ten to one over app.slice, where it places the loop units
 # and attended `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
+# The watch starts its run and gate units in lagrange-runs.slice, capped below app.slice (`deployment/FR-349`).
 - name: The account's user unit directories for the slices
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -9,7 +10,7 @@
     mode: "0755"
   loop: [.config/systemd, .config/systemd/user, .config/systemd/user/app.slice.d]
 
-- name: The proof slice and the loop's slice settings, written from the role
+- name: The proof slice, the run slice and the loop's slice settings, written from the role
   ansible.builtin.template:
     src: "{{ item.src }}"
     dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item.dest }}"
@@ -19,6 +20,7 @@
   loop:
     - {src: prepush.slice.j2, dest: prepush.slice}
     - {src: app.slice-10-lagrange.conf.j2, dest: app.slice.d/10-lagrange.conf}
+    - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
   loop_control:
     label: "{{ item.dest }}"
   register: lagrange_acct_slices

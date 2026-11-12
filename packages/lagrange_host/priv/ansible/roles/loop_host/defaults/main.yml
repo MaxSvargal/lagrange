@@ -57,6 +57,10 @@ lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
+# The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
+# pressure throttles or kills a run before a watch (`deployment/FR-349`).
+lagrange_loop_runs_memory_high: "40%"
+lagrange_loop_runs_memory_max: "45%"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 

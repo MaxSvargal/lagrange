@@ -134,7 +134,11 @@ defmodule Lagrange.Loop.Watch do
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
 
-    staging_opts = Keyword.merge([base: base, worktrees: opts[:worktrees]], opts[:staging] || [])
+    scope = if host, do: [scope: find("systemd-run", host)], else: []
+
+    staging_opts =
+      Keyword.merge([base: base, worktrees: opts[:worktrees]] ++ scope, opts[:staging] || [])
+
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
   end
 
@@ -931,7 +935,8 @@ defmodule Lagrange.Loop.Watch do
     cli = if exe = opts[:agent_opts][:executable], do: ["--agent-cli", exe], else: []
 
     args =
-      ["--user", "--unit", name, "--collect", "--working-directory", root] ++
+      ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
+        ["--working-directory", root] ++
         Enum.flat_map(@restart ++ ["EnvironmentFile=-" <> env_file], &["-p", &1]) ++
         Enum.flat_map(@passed, &["--setenv", &1]) ++
         ["--", find("mix", path) || "mix", "lagrange.loop", "run"] ++
