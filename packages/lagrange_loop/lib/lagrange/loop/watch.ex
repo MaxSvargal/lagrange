@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.Watch do
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks}
   alias Lagrange.Loop.{PriorityHold, StreamCost, Tasks}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
           id: String.t(),
@@ -85,6 +85,7 @@ defmodule Lagrange.Loop.Watch do
       ran: ran,
       ended: ended,
       planning: planning(root),
+      parked: parked(root),
       claimed: claimed
     }
 
@@ -129,7 +130,8 @@ defmodule Lagrange.Loop.Watch do
   The start rule over the base's `rows` and `ctx` (`:live` loops as
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
   `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
-  optionally `:claimed`, the holders of changes others claim, `:unprioritized`, the reason `coding-loop/FR-233` holds changes
+  optionally `:claimed`, the holders of changes others claim, `:parked`, the reason by change
+  that a plan run of it waits on an answer (`coding-loop/FR-280`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, and `:streams`, the reason by stream name that
   `coding-loop/FR-031` holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
@@ -207,11 +209,19 @@ defmodule Lagrange.Loop.Watch do
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
 
-    {plan_rows, plan_claimed} =
+    parked = ctx[:parked] || %{}
+
+    {plan_parked, plan_rows} =
       if ctx.paused,
         do: {[], []},
-        else:
-          rows |> Enum.filter(&plan?(&1, ctx)) |> Enum.split_with(&is_nil(ctx[:claimed][&1.id]))
+        else: rows |> Enum.filter(&plan?(&1, ctx)) |> Enum.split_with(&parked[&1.id])
+
+    {plan_rows, plan_claimed} = Enum.split_with(plan_rows, &is_nil(ctx[:claimed][&1.id]))
+
+    waiting =
+      for r <- plan_parked, !List.keymember?(waiting, r.id, 0), reduce: waiting do
+        acc -> [{r.id, parked[r.id]} | acc]
+      end
 
     waiting =
       for r <- plan_claimed, !List.keymember?(waiting, r.id, 0), reduce: waiting do
@@ -630,6 +640,26 @@ defmodule Lagrange.Loop.Watch do
     |> Enum.filter(&(&1.kind == "plan"))
     |> Enum.flat_map(& &1.changes)
     |> MapSet.new()
+  end
+
+  defp parked(root) do
+    plans =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "plan")
+      |> Ash.read!()
+      |> Enum.map(& &1.id)
+
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(loop_id in ^plans and state == :waiting)
+    |> Ash.read!()
+    |> Map.new(fn run ->
+      id = String.slice(run.id, 0, 8)
+
+      {run.change,
+       "its plan run #{id} waits on an answer (mix lagrange.loop answer #{id} TEXT); the watch does not plan it again"}
+    end)
   end
 
   defp orphans(root, path, tail_lines) do

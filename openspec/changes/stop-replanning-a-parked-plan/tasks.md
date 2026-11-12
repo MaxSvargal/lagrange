@@ -9,7 +9,9 @@
 
 ## 2. The watch
 
-- [ ] 2.1 Write `coding-loop/FR-280/S1` first in `packages/lagrange_loop/test/lagrange/loop/parked_plan_test.exs`; red while the tick plans the change again. Then pass `parked` from `Watch.tick/2` to `decide/2` by D3. Verify S1, `plan_approval_test.exs`, `priority_test.exs` and `watch_test.exs`. {tokens: 20000}
+- [x] 2.1 Write `coding-loop/FR-280/S1` first in `packages/lagrange_loop/test/lagrange/loop/parked_plan_test.exs`; red while the tick plans the change again. Then pass `parked` from `Watch.tick/2` to `decide/2` by D3. Verify S1, `plan_approval_test.exs`, `priority_test.exs` and `watch_test.exs`. {tokens: 20000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- decide/2 counts only live plan loops (the code before this task)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/parked_plan_test.exs -- a change whose plan run is parked is not planned again and waits naming the run
 
 ## 3. Gates
 
