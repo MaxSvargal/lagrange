@@ -109,6 +109,22 @@ defmodule Ops.DiffScopeTest do
     assert plan("ansible_lint", ["ops/scripts/other.sh", "mix.exs"], read) == :skip
   end
 
+  @tag subject: "testing/FR-1004"
+  test "testing/FR-1004 role_render runs when a role, the render helper or its runner changes" do
+    read = fn _ -> {:ok, ""} end
+
+    for path <- [
+          "packages/lagrange_host/priv/ansible/roles/base/tasks/main.yml",
+          "packages/lagrange_hosting/priv/ansible/molecule/gateway/molecule.yml",
+          "packages/lagrange_host/priv/bin/render-roles.py",
+          "packages/lagrange_host/lib/lagrange_host/molecule/render.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.scenarios.ex"
+        ],
+        do: assert(plan("role_render", [path], read) == {:run, []}, path)
+
+    assert plan("role_render", ["ops/scripts/ansible-lint.sh", "mix.exs"], read) == :skip
+  end
+
   @tag subject: "Ops.DiffScope/platform-fr-040-package-surface"
   test "platform/FR-040 package_surface runs on a package, a consumer's source or its module" do
     read = fn _ -> {:ok, ""} end
