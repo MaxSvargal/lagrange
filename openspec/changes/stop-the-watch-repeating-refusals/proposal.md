@@ -48,6 +48,23 @@ listed.
 (`status.ex:75`), so refusals and crashes never count, and a day with
 them still reads `unattended`.
 
+On the same server the Lagrange loop checkout's local `main` was 68
+commits ahead of `origin/main` (kept as branch `backup/loop-main-1112`).
+Plan runs replanned approved changes with ticked tasks, because the
+watch plans any approved change `Roadmap.planned?/3` does not count as
+planned (`watch.ex:309`, `roadmap.ex:313`, which needs `design.md`).
+When the reviewer blocked a plan, `PlanRun.draft/4` wrote `status:
+draft` (`plan_run.ex:363`) and landed it (`plan_run.ex:174`); with push
+off, `Land.publish/5` swaps the local base (`land.ex:120`). The watch
+saw the divergence only as a printed "kept local" (`git.ex:103`).
+
+The RESHER watch crash-looped 44 times from 17:45 UTC. The tick
+fast-forwarded its checkout (`git.ex:113`) to a base whose `mix.lock`
+pins a newer Lagrange and whose `.gatehouse.exs` adds `staging:
+[deploy: ...]`, then read those settings (`watch.ex:61`) with the old
+pin's code, whose `Config.staging!/1` raised "unknown keys [:deploy]"
+(`config.ex:111` of that pin). Each restart ran the same old deps.
+
 ## What Changes
 
 - A refused start, of a code loop or a plan run, is remembered by its
@@ -66,6 +83,18 @@ them still reads `unattended`.
   tree of the commit the run starts from, so a checkout that lags or
   leads the base neither refuses nor admits a change wrongly
   (`coding-loop/FR-315`).
+- A plan run never lowers a status and never plans a change past
+  `approved`, with a ticked task, or approved with `tasks.md`; a blocked
+  plan stays on its branch with one question (`coding-loop/FR-316`).
+- Plan output reaches the base only as the landing's merge
+  (`coding-loop/FR-317`).
+- A local base that diverged from its remote is one inbox item and one
+  `status` line until it ends (`coding-loop/FR-318`).
+- The watch reads a product's settings only with the code its lock pins:
+  a new Lagrange pin stops starts, keeps one item, fetches deps and
+  restarts the watch by the exit of `coding-loop/FR-310`
+  (`restart-the-watch-on-new-code`); unreadable settings are a reason,
+  not a crash (`coding-loop/FR-319`).
 
 ## Non-Goals
 
@@ -85,7 +114,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-312` to `coding-loop/FR-315`.
+- `coding-loop`: adds `coding-loop/FR-312` to `coding-loop/FR-319`.
 
 ## Impact
 
@@ -100,7 +129,10 @@ None.
   function both use.
 - No store migration: refusals are read from `Loop` rows with outcome
   `refused` and their `refused_start` events.
-- Ids `coding-loop/FR-312` to `FR-315` come from `mix
+- `Lagrange.Loop.PlanRun` loses `draft/4`; `Lagrange.Loop.Git.fetch_base/2`
+  returns the divergence; `Watch.tick/2` checks the pin before
+  `Config.load/1`.
+- Ids `coding-loop/FR-312` to `FR-319` come from `mix
   gatehouse.openspec.id_next coding-loop --peek` after
   `restart-the-watch-on-new-code`'s `FR-310` and `FR-311`, and are not
   reserved; the orchestrator confirms or renumbers them.

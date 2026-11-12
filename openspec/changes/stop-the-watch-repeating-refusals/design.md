@@ -124,6 +124,53 @@ reads nothing else. Rejected: a detached worktree of the start commit
 dies); the watch's view (a run started by hand has none, and the view may
 read another commit than the run starts from).
 
+### D7. A plan run keeps its start status
+
+`plan?/2` (`watch.ex:304`) adds three skips before its approval check:
+a status past `approved`, a ticked task in `tasks.md`, and an approved
+change that holds `tasks.md`. `Roadmap.planned?/3` (`roadmap.ex:313`)
+stays as it is for the roadmap; the watch stops reading it as "needs a
+plan". `PlanRun.draft/4` (`plan_run.ex:360`) is removed: a reviewer
+block keeps branch `plan/<change>/<run>` unlanded and opens one question
+through `Inbox.alert/3` naming it, and a landed plan's `.openspec.yaml`
+status is reset to the start commit's value with a `status_kept` event
+when the planner turn changed it. This replaces the draft landing of
+`coding-loop/FR-027` for approved changes only; a draft change planned
+on request still lands as `draft`. Rejected: a status check in
+`Land.land/3` (it cannot tell a plan's status write from a person's).
+
+### D8. The landing is the only base writer, and divergence is visible
+
+`PlanRun.land/4` already merges through `Land.land/3` from the run's
+worktree; `coding-loop/FR-317` pins that the base gets exactly that
+merge and nothing on a red gate. `Git.fetch_base/2` returns
+`{:diverged, local, remote, ahead, behind, subjects}` where
+`Git.follow/2` (`git.ex:103`) prints "kept local" today; the tick keeps
+one `Inbox` item keyed `diverged:<branch>` through `Inbox.alert/3` and
+closes it with `Inbox.close/3` once `fetch_base` returns anything else.
+`Status` prints the open item as one `diverged` line. The loop never
+resets the local base itself: the 68 local commits on the dev server
+may hold work, and the orchestrator decides.
+
+### D9. Pin first, settings second
+
+Before `Git.fast_forward/4` (`git.ex:109`) moves the checkout, the tick
+reads `mix.lock` at the fetched commit with `git show <commit>:mix.lock`
+and compares its `lagrange` git ref with the running pin, which the
+release reads from its own `mix.lock` once at start (a `:pin` seam in
+tests). A different pin skips `Config.load/1` (`watch.ex:61`) and every
+start, keeps one `pin:<branch>` item, fast-forwards, runs `mix
+deps.get` in the checkout (a `:deps_get` seam), and exits 75. The unit
+and its restart are those of `coding-loop/FR-310` in
+`restart-the-watch-on-new-code`; this change only adds the pin as a
+second cause for that exit and does not restate its unit rules. If that
+change lands later, the exit 75 here still restarts the unit through
+`Restart=on-failure`. `Config.load/1` is wrapped so an `ArgumentError`
+from `Keyword.validate!/2` (`config.ex:111` of the old pin) becomes one
+waiting reason and the same item. Rejected: reading `.gatehouse.exs`
+from the running pin's commit (the product owns its settings; an old
+file would hide a new key the person meant to apply).
+
 ## Reuse record
 
 - The ask shape of `coding-loop/FR-286` (`Spend.shape/1`), for both the
@@ -152,11 +199,27 @@ read another commit than the run starts from).
   `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs` with the
   real `openspec` CLI over a checkout detached on an older commit.
 
+- `coding-loop/FR-316/S1` to `S3` and `coding-loop/FR-317/S1` and `S2`
+  in a new `packages/lagrange_loop/test/lagrange/loop/plan_status_test.exs`
+  over the fixture repository and scripted reviewer of
+  `plan_approval_test.exs`.
+- `coding-loop/FR-318/S1` and `S2` in the existing
+  `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs`.
+- `coding-loop/FR-319/S1` to `S3` in a new
+  `packages/lagrange_loop/test/lagrange/loop/watch_pin_test.exs` with
+  `:pin` and `:deps_get` seams.
+
 ## Risks
 
 - A refusal whose reason carries free text that changes every run (a
   timestamp in words) never reads identical and keeps today's rate; the
   shape strips digits, which covers the reasons the runner writes today.
+
+- An approved change whose `tasks.md` is wrong is no longer replanned
+  by the watch; a person reopens it as `draft` or runs `mix
+  lagrange.loop plan CHANGE`.
+- A pin change on every base move (a Lagrange bump per commit) restarts
+  the watch each time; one restart per bump is the intended cost.
 
 ## Open Questions
 
