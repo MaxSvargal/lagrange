@@ -1,0 +1,106 @@
+# Each row with `serve:` gets a staging on the loop host behind basic auth (deployment/FR-345, design D1-D6).
+- name: A loop host whose host play serves tenants serves no loop row
+  ansible.builtin.assert:
+    that: lagrange_tenants | default([]) | length == 0
+    fail_msg: >-
+      {{ lagrange_serve_rows | map(attribute='name') | join(', ') }} has serve, and this loop host lists
+      lagrange_tenants, whose host play owns Caddy and the firewall; serve the staging as a tenant or drop serve
+    quiet: true
+
+- name: The firewall opens 80 and 443 beside SSH and the declared inbound rows
+  ansible.builtin.include_role:
+    name: firewall
+  vars:
+    lagrange_host_allocation: []
+
+- name: Caddy at the pinned version, from Caddy's repository
+  ansible.builtin.include_role:
+    name: platform
+    tasks_from: caddy_package
+
+- name: The capped slice every staging runs in
+  ansible.builtin.template:
+    src: lagrange-serve.slice.j2
+    dest: "{{ lagrange_serve_units }}/{{ lagrange_serve_slice }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_serve_slice_file
+
+- name: The site directory Caddy imports
+  ansible.builtin.file:
+    path: "{{ lagrange_serve_sites }}"
+    state: directory
+    owner: root
+    group: caddy
+    mode: "0750"
+
+- name: The daemon reads a changed slice
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: lagrange_serve_slice_file is changed
+
+- name: No site has changed yet
+  ansible.builtin.set_fact:
+    lagrange_serve_edge_changed: false
+
+- name: Each serving row
+  ansible.builtin.include_tasks: serve_row.yml
+  loop: "{{ lagrange_serve_rows }}"
+  loop_control:
+    loop_var: lagrange_serve_row
+    label: "{{ lagrange_serve_row.name }}"
+
+- name: The site files Caddy holds
+  ansible.builtin.find:
+    paths: "{{ lagrange_serve_sites }}"
+    patterns: "*.caddy"
+  register: lagrange_serve_site_files
+
+- name: A row that no longer serves loses its site, and its account and data stay
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ lagrange_serve_site_files.files | map(attribute='path')
+       | reject('in', lagrange_serve_rows | map(attribute='name') | map('regex_replace', '^', lagrange_serve_sites ~ '/') | map('regex_replace', '$', '.caddy') | list)
+       | list }}
+  register: lagrange_serve_site_removed
+
+- name: The Caddyfile, which imports the staging sites
+  ansible.builtin.template:
+    src: serve-Caddyfile.j2
+    dest: "{{ lagrange_serve_caddyfile }}"
+    owner: root
+    group: caddy
+    mode: "0640"
+  register: lagrange_serve_caddyfile_written
+
+- name: Whether any site or the Caddyfile changed
+  ansible.builtin.set_fact:
+    lagrange_serve_edge_changed: >-
+      {{ lagrange_serve_edge_changed | bool or lagrange_serve_caddyfile_written is changed
+         or lagrange_serve_site_removed is changed }}
+
+- name: The Caddyfile validates
+  ansible.builtin.command:
+    argv: [caddy, validate, --adapter, caddyfile, --config, "{{ lagrange_serve_caddyfile }}"]
+  changed_when: false
+  check_mode: false
+  when: lagrange_serve_edge_changed | bool
+
+- name: Caddy starts at boot and runs
+  ansible.builtin.systemd_service:
+    name: caddy.service
+    enabled: true
+    state: started
+  register: lagrange_serve_caddy_started
+
+- name: Caddy loads a changed configuration
+  ansible.builtin.systemd_service:
+    name: caddy.service
+    state: reloaded
+  when:
+    - lagrange_serve_edge_changed | bool
+    - lagrange_serve_caddy_started is not changed
+

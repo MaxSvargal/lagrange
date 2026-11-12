@@ -10,6 +10,43 @@ defmodule LagrangeHost.LoopServeTest do
     "migrate" => "Shop.Release.migrate()"
   }
 
+  @render Path.join(LagrangeHost.priv(), "bin/render.sh")
+  @roles LagrangeHost.package_roles()
+  @loop_host Path.join(@roles, "loop_host")
+  @hash "$2a$14$abcdefghijklmnopqrstuuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012"
+
+  defp tasks(file), do: YamlElixir.read_from_file!(Path.join(@loop_host, "tasks/#{file}"))
+  defp task(file, name), do: Enum.find(tasks(file), &(&1["name"] =~ name))
+
+  defp render(template, dir, vars) do
+    dest = Path.join(dir, Path.basename(template, ".j2"))
+    facts = task("serve_row.yml", "names and paths")["ansible.builtin.set_fact"]
+
+    {out, status} =
+      System.cmd(
+        @render,
+        [template, dest, "@" <> Path.join(@loop_host, "defaults/main.yml")] ++
+          [JSON.encode!(Map.merge(facts, vars))],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
+  defp row_vars(serve, values) do
+    %{
+      "lagrange_loop_group" => "shop",
+      "lagrange_loop_owner" => %{"name" => "dev1"},
+      "lagrange_loop_repos" => [%{"name" => "shop", "branch" => "main", "serve" => serve}],
+      "lagrange_serve_row" => %{"name" => "shop", "serve" => serve},
+      "lagrange_serve_values" => values
+    }
+  end
+
+  defp template(name), do: Path.join(@loop_host, "templates/#{name}")
+
   defp check(serve, opts \\ []) do
     LagrangeHost.LoopRows.check(
       %{"name" => "dev1"},
@@ -122,6 +159,165 @@ defmodule LagrangeHost.LoopServeTest do
       """)
 
       assert %{kind: :loop_host} = LagrangeHost.load(root)
+    end
+  end
+
+  describe "deployment/FR-345/S1" do
+    @describetag scenario: "deployment/FR-345/S1"
+    @describetag subject: "deployment/FR-345/S1"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "the site asks for basic auth, says noindex and proxies to the row's port",
+         %{tmp_dir: dir} do
+      site =
+        render(
+          template("serve-site.caddy.j2"),
+          dir,
+          row_vars(@serve, %{"basic_auth.hash" => @hash})
+        )
+
+      assert site =~ ~r/^shop\.example\.test \{$/m
+      assert site =~ ~r/basic_auth \{\s+shop #{Regex.escape(@hash)}\s+\}/
+      assert site =~ ~r/^\s+header X-Robots-Tag noindex$/m
+      assert site =~ ~r/^\s+reverse_proxy 127\.0\.0\.1:4950$/m
+
+      caddyfile = render(template("serve-Caddyfile.j2"), dir, row_vars(@serve, %{}))
+      assert caddyfile =~ ~r{^import /etc/caddy/serve/\*\.caddy$}m
+    end
+
+    test "a row named like the loop group runs as shop-stage, a nologin account outside the group",
+         %{tmp_dir: dir} do
+      unit = render(template("serve.service.j2"), dir, row_vars(@serve, %{}))
+
+      for line <- [
+            "User=shop-stage",
+            "Group=shop-stage",
+            "Slice=lagrange-serve.slice",
+            "EnvironmentFile=/etc/shop/serve.env",
+            "Environment=RELEASE_DISTRIBUTION=none",
+            "ExecStart=/opt/shop/current/bin/shop start",
+            "MemoryMax=2G",
+            "CPUWeight=20",
+            "IOWeight=20"
+          ],
+          do: assert(unit =~ ~r/^#{Regex.escape(line)}$/m, line)
+
+      account = task("serve_row.yml", "nologin account")["ansible.builtin.user"]
+      assert account["shell"] == "/usr/sbin/nologin"
+      assert account["group"] == "{{ lagrange_serve_user }}"
+      refute Map.has_key?(account, "groups")
+
+      other =
+        render(template("serve.service.j2"), dir, row_vars(Map.put(@serve, "user", "web"), %{}))
+
+      assert other =~ ~r/^User=web$/m
+    end
+
+    test "the release env names the host, port, app role URL, plain env and generated secrets",
+         %{tmp_dir: dir} do
+      serve =
+        Map.merge(@serve, %{"env" => %{"POOL_SIZE" => 5}, "generate" => ["SECRET_KEY_BASE"]})
+
+      values = %{"db_app" => "0a1b", "env.SECRET_KEY_BASE" => ~S(k+/="\x)}
+      env = render(template("serve.env.j2"), dir, row_vars(serve, values))
+
+      assert env =~ ~r/^PHX_HOST="shop\.example\.test"$/m
+      assert env =~ ~r/^PORT="4950"$/m
+      assert env =~ ~r/^RELEASE_DISTRIBUTION="none"$/m
+
+      assert env =~
+               ~r{^DATABASE_URL="ecto://shop_staging_app:0a1b@127\.0\.0\.1:5432/shop_staging"$}m
+
+      assert env =~ ~r/^POOL_SIZE="5"$/m
+      assert env =~ ~r/^SECRET_KEY_BASE="k\+\/=\\"\\\\x"$/m
+    end
+
+    test "the firewall opens 80 and 443 with no slot rows",
+         %{tmp_dir: dir} do
+      include = task("serve.yml", "firewall opens")
+      assert include["ansible.builtin.include_role"]["name"] == "firewall"
+      assert include["vars"]["lagrange_host_allocation"] == []
+
+      nft =
+        render(Path.join(@roles, "firewall/templates/nftables.conf.j2"), dir, %{
+          "lagrange_product" => "lagrange-loop",
+          "lagrange_host_allocation" => []
+        })
+
+      assert nft =~ "tcp dport { 80, 443 } accept"
+      assert nft =~ "udp dport 443 accept"
+    end
+  end
+
+  describe "deployment/FR-345/S2" do
+    @describetag scenario: "deployment/FR-345/S2"
+    @describetag subject: "deployment/FR-345/S2"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "a second converge makes no secret, so the env file is byte-identical", %{tmp_dir: dir} do
+      made = task("serve_row.yml", "generated once")
+      assert made["no_log"] == true
+
+      script_src = Path.join(dir, "make.sh.j2")
+      File.write!(script_src, made["ansible.builtin.shell"]["cmd"])
+      secrets = Path.join(dir, "secrets")
+      File.mkdir_p!(secrets)
+
+      script =
+        render(script_src, dir, %{
+          "lagrange_serve" => %{"generate" => ["SECRET_KEY_BASE"]},
+          "lagrange_serve_secrets" => secrets
+        })
+
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(
+        Path.join(bin, "caddy"),
+        "#!/bin/sh\nIFS= read -r p || exit 1\necho \"#{@hash}\"\n"
+      )
+
+      File.chmod!(Path.join(bin, "caddy"), 0o755)
+      path = bin <> ":" <> System.get_env("PATH")
+
+      run = fn ->
+        {out, status} =
+          System.cmd("bash", ["-c", script], env: [{"PATH", path}], stderr_to_stdout: true)
+
+        assert status == 0, out
+        out
+      end
+
+      env = fn ->
+        values =
+          Map.new(~w(db_app basic_auth.hash env.SECRET_KEY_BASE), fn name ->
+            {name, File.read!(Path.join(secrets, name))}
+          end)
+
+        render(
+          template("serve.env.j2"),
+          dir,
+          row_vars(Map.put(@serve, "generate", ["SECRET_KEY_BASE"]), values)
+        )
+      end
+
+      assert String.split(run.(), "\n", trim: true) ==
+               ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash)
+
+      assert File.read!(Path.join(secrets, "db_app")) =~ ~r/\A[0-9a-f]{64}\z/
+      assert byte_size(File.read!(Path.join(secrets, "basic_auth"))) == 88
+      first = env.()
+
+      assert run.() == ""
+      assert env.() == first
+    end
+
+    test "a database password changes only when its secret was made this run" do
+      roles = task("serve_row.yml", "owner role")["community.postgresql.postgresql_user"]
+      assert roles["update_password"] =~ "else 'on_create'"
+
+      grants = task("serve_row.yml", "app role connects")
+      assert grants["when"] == "lagrange_serve_db_made is changed"
     end
   end
 end

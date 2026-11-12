@@ -1,0 +1,28 @@
+# Written by the loop_host role (deployment/FR-345); a hand edit is restored.
+[Unit]
+Description=The {{ lagrange_serve_name }} staging release
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User={{ lagrange_serve_user }}
+Group={{ lagrange_serve_user }}
+Slice={{ lagrange_serve_slice }}
+EnvironmentFile=/etc/{{ lagrange_serve_name }}/serve.env
+Environment=HOME={{ lagrange_serve_home }}/{{ lagrange_serve_name }}
+Environment=RELEASE_DISTRIBUTION=none
+Environment=RELEASE_TMP=/tmp
+WorkingDirectory={{ lagrange_serve_home }}/{{ lagrange_serve_name }}
+ExecStart={{ lagrange_serve_root }}/current/bin/{{ lagrange_serve.release }} start
+Restart=on-failure
+RestartSec=5
+MemoryMax={{ lagrange_serve_memory_max }}
+CPUWeight={{ lagrange_serve_cpu_weight }}
+IOWeight={{ lagrange_serve_io_weight }}
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

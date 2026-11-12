@@ -1,0 +1,9 @@
+# Written by the loop_host role (deployment/FR-346); read by lagrange-serve; a hand edit is restored.
+SERVE_USER={{ lagrange_serve_user | quote }}
+SERVE_RELEASE={{ lagrange_serve.release | quote }}
+SERVE_PORT={{ lagrange_serve.port | string | quote }}
+SERVE_MIGRATE={{ lagrange_serve.migrate | quote }}
+SERVE_ROOT={{ lagrange_serve_root | quote }}
+SERVE_ENV={{ ('/etc/' ~ lagrange_serve_name ~ '/serve.env') | quote }}
+SERVE_MIGRATE_ENV={{ (lagrange_serve_secrets ~ '/migrate.env') | quote }}
+SERVE_UNIT={{ lagrange_serve_unit | quote }}

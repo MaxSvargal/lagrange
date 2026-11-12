@@ -54,6 +54,10 @@
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
+- name: Each row with serve, its staging behind basic auth
+  ansible.builtin.include_tasks: serve.yml
+  when: lagrange_serve_rows | length > 0
+
 - name: The converged marker's directory
   ansible.builtin.file:
     path: "{{ lagrange_loop_converged_marker | dirname }}"

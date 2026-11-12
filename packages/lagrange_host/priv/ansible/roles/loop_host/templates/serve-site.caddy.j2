@@ -1,0 +1,8 @@
+# Written by the loop_host role (deployment/FR-345); a hand edit is restored.
+{{ lagrange_serve.domain }} {
+	basic_auth {
+		{{ lagrange_serve_name }} {{ lagrange_serve_values['basic_auth.hash'] }}
+	}
+	header X-Robots-Tag noindex
+	reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
+}
