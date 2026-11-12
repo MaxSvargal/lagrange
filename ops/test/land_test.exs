@@ -415,7 +415,18 @@ defmodule Ops.LandTest do
   defp rev(git_dir, ref), do: git(git_dir, ["rev-parse", ref])
 
   defp git(dir, args) do
-    {out, 0} = System.cmd("git", ["-C", dir | args], env: identity(), stderr_to_stdout: true)
+    {out, 0} =
+      System.cmd("git", ["-C", dir | explicit(dir) ++ args],
+        env: identity(),
+        stderr_to_stdout: true
+      )
+
     out
+  end
+
+  defp explicit(dir) do
+    if File.regular?(Path.join(dir, "HEAD")) and File.dir?(Path.join(dir, "objects")),
+      do: ["--git-dir=."],
+      else: []
   end
 end
