@@ -17,6 +17,9 @@ defmodule Lagrange.Loop.Staging do
   landing is in progress, something landed since the ref, no landing
   came within `quiet_minutes`, and `prepush` passed on its tree: read
   from the verdict record, or run in the scratch worktree and recorded.
+  The scratch worktree is prepared as a loop worktree is before that run;
+  a failed preparation, or a run that names no failing step, records no
+  verdict and waits, retried after a backoff (`coding-loop/FR-320`).
 
   A failure leaves the ref unchanged. Exit 1 means the cutover failed and
   the previous release still serves, so nothing rolls back; exit 3 or a
@@ -30,13 +33,16 @@ defmodule Lagrange.Loop.Staging do
   require Ash.Query
 
   alias Gatehouse.Verdicts
-  alias Lagrange.Loop.{Gate, Git, Inbox}
+  alias Gatehouse.OpenSpec.LaneNew
+  alias Lagrange.Loop.{Gate, Git, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @ref "refs/deploy/staging"
   @gate "prepush"
   @hold "staging"
   @tail 20
+  @backoff 5
+  @backoff_cap 60
 
   @type result ::
           :off
@@ -47,8 +53,9 @@ defmodule Lagrange.Loop.Staging do
   @doc """
   Deploys `head` to the staging host of `config` when it is stable.
   Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
-  the commands the deploy runs), `:grade` (`fn dir -> %{passed: boolean}
-  end`, the `prepush` run on a head the verdict record does not hold),
+  the commands the deploy and the scratch worktree's preparation run),
+  `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
+  verdict record does not hold),
   `:base` and `:worktrees`.
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
@@ -63,7 +70,7 @@ defmodule Lagrange.Loop.Staging do
         now = opts[:now] || DateTime.utc_now()
 
         with :ok <- stable(root, head, staging, now),
-             :ok <- prepush(root, head, opts) do
+             :ok <- prepush(root, head, Keyword.put(opts, :now, now)) do
           deploy(root, head, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
         else
           {:wait, reason} -> {:waiting, reason}
@@ -161,43 +168,115 @@ defmodule Lagrange.Loop.Staging do
   end
 
   # The `prepush` verdict on the head's tree; with none recorded, `prepush`
-  # runs in the scratch worktree at the head and its verdict is recorded.
-  # A `precommit` or `handback` verdict on the same tree does not count.
+  # runs in the prepared scratch worktree at the head and its verdict is
+  # recorded (`coding-loop/FR-320`). A `precommit` or `handback` verdict on
+  # the same tree does not count.
   defp prepush(root, head, opts) do
     tree = Git.run!(root, ["rev-parse", head <> "^{tree}"])
 
-    status =
-      case Verdicts.fetch(root, tree, @gate) do
-        %{"status" => status} -> status
-        nil -> grade(root, head, tree, opts)
-      end
-
-    if status == "ok",
-      do: :ok,
-      else:
-        {:wait,
-         "#{@gate} failed on #{short(head)}'s tree; mix gatehouse.run #{@gate} names the findings"}
+    case Verdicts.fetch(root, tree, @gate) do
+      %{"status" => "ok"} -> :ok
+      %{"status" => _} -> {:wait, red(head)}
+      nil -> grade(root, head, tree, opts)
+    end
   end
 
+  defp red(head),
+    do: "#{@gate} failed on #{short(head)}'s tree; mix gatehouse.run #{@gate} names the findings"
+
   defp grade(root, head, tree, opts) do
+    with :ok <- backoff(root, head, opts[:now]),
+         {:ok, dir} <- prepare(root, head, opts),
+         {:ok, check} <- graded(dir, opts) do
+      status = if check.passed, do: "ok", else: "failed"
+
+      failed =
+        for f <- Map.get(check, :findings, []), do: %{"step" => f.step, "finding" => f.message}
+
+      :ok =
+        Verdicts.record(root, %{
+          tree: tree,
+          gate: @gate,
+          status: status,
+          commit: head,
+          failed: failed
+        })
+
+      if status == "ok", do: :ok, else: {:wait, red(head)}
+    else
+      {:ungraded, reason, output} -> ungraded(root, head, reason, output)
+      {:wait, reason} -> {:wait, reason}
+    end
+  end
+
+  # The scratch worktree prepared as a loop worktree is (`Worktree.create/5`).
+  defp prepare(root, head, opts) do
     dir = scratch(root, head, opts)
+    LaneNew.node_modules(root, dir)
+
+    case Worktree.prepare(dir, cmd: opts[:cmd]) do
+      :ok ->
+        {:ok, dir}
+
+      {:error, {:prepare, step, out}} ->
+        {:ungraded, "preparing the scratch worktree failed at `mix #{step}`", out}
+    end
+  end
+
+  # A run that names no failing step, or ended `environment`, graded nothing.
+  defp graded(dir, opts) do
     grade = opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main"))
     check = grade.(dir)
-    status = if check.passed, do: "ok", else: "failed"
 
-    failed =
-      for f <- Map.get(check, :findings, []), do: %{"step" => f.step, "finding" => f.message}
+    cond do
+      check.passed ->
+        {:ok, check}
 
-    :ok =
-      Verdicts.record(root, %{
-        tree: tree,
-        gate: @gate,
-        status: status,
-        commit: head,
-        failed: failed
-      })
+      kind = check[:environment] ->
+        {:ungraded, "#{@gate} could not run on this machine (#{kind})", check[:fix] || ""}
 
-    status
+      Map.get(check, :failing, []) == [] ->
+        {:ungraded, "#{@gate} ended before any step ran",
+         Enum.map_join(Map.get(check, :findings, []), "\n", & &1.message)}
+
+      true ->
+        {:ok, check}
+    end
+  end
+
+  defp ungraded(root, head, reason, output) do
+    said = output |> String.split("\n", trim: true) |> List.last()
+    reason = if said, do: "#{reason}: #{String.trim(said)}", else: reason
+
+    event(root, "staging_not_graded", %{
+      "commit" => head,
+      "reason" => reason,
+      "output" => tail(output)
+    })
+
+    {:wait,
+     "#{reason}; no verdict is recorded for #{short(head)}'s tree and the next try follows a backoff"}
+  end
+
+  # The next try at a head's ungraded run waits 5 minutes after the first
+  # one, doubling with each further one up to an hour.
+  defp backoff(root, head, now) do
+    tries =
+      for e <- events(root), e.kind == "staging_not_graded", e.data["commit"] == head, do: e
+
+    if tries == [] do
+      :ok
+    else
+      last = Enum.max_by(tries, & &1.inserted_at, DateTime)
+      minutes = min(@backoff * 2 ** (length(tries) - 1), @backoff_cap)
+      next = DateTime.add(last.inserted_at, minutes * 60, :second)
+
+      if DateTime.compare(now, next) == :lt,
+        do:
+          {:wait,
+           "#{last.data["reason"]}; the next try of #{short(head)} is at #{Calendar.strftime(next, "%Y-%m-%d %H:%M")} UTC"},
+        else: :ok
+    end
   end
 
   @doc "Why staging deploys are held in `root`, or nil."
