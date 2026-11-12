@@ -143,10 +143,13 @@
       - -c
       - |
         grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
-        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o -type d ! -perm -2070 \) -print | head -n 1)" ]; then
+        # Each find below touches only the entries its own predicate names, and the
+        # guard is their union: a tree that is already shared is only read.
+        # g+rwX gives g+x to a directory and to an entry with u+x, so both count as unshared.
+        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 -o -type d ! -perm -2000 \) -print -quit)" ]; then
           find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
-          find "$shared" -user "$me" ! -type l -exec chmod g+rwX {} +
-          find "$shared" -user "$me" -type d -exec chmod g+s {} +
+          find "$shared" -user "$me" ! -type l \( ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 \) -exec chmod g+rwX {} +
+          find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
         if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
