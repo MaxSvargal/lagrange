@@ -18,6 +18,8 @@ the loop group. The release lives in `/opt/<row>/releases/<stamp>` with a
 `current` link; the unit runs `/opt/<row>/current/bin/<release> start` as the
 account with `EnvironmentFile=/etc/<row>/serve.env`, `MemoryMax=2G`,
 `CPUWeight=20`, `IOWeight=20`, `RELEASE_DISTRIBUTION=none`.
+The account is `<row>-stage` unless `serve.user` names another, because a row may share
+its name with the loop group (`resher` on the dev server); paths stay `/opt/<row>`, `/etc/<row>`.
 
 D3. Database: `<row>_staging` on the loop cluster, owner role
 `<row>_staging_owner` (migrations) and app role `<row>_staging_app` (DML through
