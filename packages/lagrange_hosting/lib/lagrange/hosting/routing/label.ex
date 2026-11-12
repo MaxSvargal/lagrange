@@ -120,7 +120,10 @@ defmodule Lagrange.Hosting.Routing.Label do
   """
   @spec from_project_name(String.t()) :: String.t() | nil
   def from_project_name(name) when is_binary(name) do
-    Slug.slugify(name, separator: ?-, truncate: @max_slug_length)
+    case Slug.slugify(name, separator: ?-, truncate: @max_slug_length) do
+      nil -> nil
+      slug -> with "" <- Lagrange.Slug.hyphenate(slug), do: nil
+    end
   end
 
   @doc """
