@@ -119,3 +119,12 @@ verdict_stands() {
   fi
   return 0
 }
+
+# The base ref a hook compares against, from the platform (testing/FR-1216):
+# `mix gatehouse.base --ref` in checkout $1 reads --base, GATEHOUSE_BASE, the
+# `base:` of .gatehouse.exs, then main. A hook calls this and reads no variable
+# of its own, so a stale environment cannot move the base. Prints nothing
+# when the command is missing or fails; the caller then does not guess.
+gate_base() {
+  (cd "$1" && mix gatehouse.base --ref 2>/dev/null) || true
+}
