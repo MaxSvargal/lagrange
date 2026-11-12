@@ -5,4 +5,4 @@
 
 ## 2. Axonn
 
-- [ ] 2.1 Take the pin in Axonn, pass `transcript_reading?` to `Chat.chat/1`, and hold the copy in `transcript_copy.js` while `#studio-transcript[aria-busy]`. Verify: the copy journey test sees a non-zero turn count at every sample of a switch, without waiting out the read.
+- [x] 2.1 Take the pin in Axonn, pass `transcript_reading?` to `Chat.chat/1`, and hold the copy in `transcript_copy.js` while `#studio-transcript[aria-busy]`. Verify: the copy journey test sees a non-zero turn count at every sample of a switch, without waiting out the read. {no-behavior: moved to Axonn; the step belongs to Axonn and is tracked there as task 1.2 of its draft change `take-lagrange-pins-for-the-guide-panel-and-the-transcript`; not done here}
