@@ -31,25 +31,29 @@ Three causes, each in code:
 
 - **Turns follow memory and are one host limit** (`coding-loop/FR-321`). With
   no limit set, the default is the smaller of the online cores and the
-  host's memory divided by a per-run budget (`run_memory`, default 2 GB). The
+  memory runs may hold (the `MemoryMax` of `lagrange-runs.slice`, else the
+  host's memory) divided by a per-run budget (`run_memory`, default 2 GB). The
   limit counts the live run units of every watch on the host, read from the
   user manager, not one watch's store.
 - **Runs and gates live in a slice the role sizes** (`deployment/FR-349`).
   The `loop_host` role writes `lagrange-runs.slice` with `MemoryHigh` and
-  `MemoryMax` below `app.slice`'s, and run and gate units are started in it
-  (`--slice`), while the watch units stay outside it with a small guarantee
-  (`MemoryLow`). Pressure then throttles or kills a run, never a watch.
-  Converge is idempotent.
+  `MemoryMax` below `app.slice`'s, and run units are started in it
+  (`--slice`). The staging `prepush` leaves the watch's unit: the watch runs
+  it in its own scope unit in the same slice. Pressure then throttles or
+  kills a run, never a watch. Converge is idempotent.
 - **An OOM kill is recorded** (`coding-loop/FR-322`). A watch that finds its
-  own unit, or a run unit, ended by the OOM killer (`oom-kill` result) opens
-  one inbox item for the orchestrator and records an `oom_killed` event;
+  own unit, or a run unit, ended by the OOM killer (`oom-kill` result, or the
+  manager's line in the unit's journal) opens one inbox item for the
+  orchestrator per unit and records one `oom_killed` event per kill;
   `health_metrics` counts it per day and a day with one is not `unattended`.
 
 ## Non-Goals
 
 - Adding swap.
-- Moving the staging prepush out of the watch unit: it follows
-  `budget-each-loops-machine-share` and the prepush slice.
+- A `MemoryLow` guarantee for the watch units: it protects only when every
+  ancestor slice sets one, which the user manager's own slices do not.
+- Moving the scratch worktree's preparation before a staging grade out of
+  the watch unit: it is the `deps.get` and `compile` of one checkout.
 
 ## Capabilities
 
@@ -61,8 +65,9 @@ Three causes, each in code:
 ## Impact
 
 - `packages/lagrange_loop`: `Lagrange.Loop.Limits`, `Watch` (`room/1`,
-  the `systemd-run` call), `HostProfile` (a `run_memory` key),
-  `Status.health_metrics/3`.
+  the `systemd-run` call, the OOM record), `HostProfile` (a `run_memory`
+  key), `Gate` (a `:scope` unit), `Staging`, `Status.health_metrics/3`,
+  the `limits` and `metrics` commands; apps lagrange_loop and lagrange_host.
 - `packages/lagrange_host`: `roles/loop_host/tasks/slices.yml`, a new
   `lagrange-runs.slice.j2` beside `prepush.slice.j2`, `defaults/main.yml`.
 - Overlaps `budget-each-loops-machine-share` (per-tenant share, approved);
