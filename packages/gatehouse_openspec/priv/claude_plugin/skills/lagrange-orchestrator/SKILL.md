@@ -90,7 +90,7 @@ moving.
    step. Never run in sequence what can run side by side, and never wait
    idle on one item while another could move.
 2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
-   test run, a release build) run on the loop host (`lagrange-prepush`,
+   test run, a release build) run on the loop host (its prepush command,
    the loop's own gates) and are imported, not rerun, on the workstation.
    The workstation runs at most one heavy gate at a time; reads, reviews,
    drafts and edits run there beside it.
