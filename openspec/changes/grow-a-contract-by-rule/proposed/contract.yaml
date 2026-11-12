@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1190/S1
+    test: test/gatehouse/open_spec/scr_delta_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1190/S2
+    test: test/gatehouse/open_spec/scr_delta_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1190/S3
+    test: test/gatehouse/open_spec/scr_delta_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1191/S1
+    test: test/gatehouse/open_spec/scr_rule_decision_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1191/S2
+    test: test/gatehouse/open_spec/scr_rule_decision_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1191/S3
+    test: test/gatehouse/open_spec/scr_rule_decision_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1192/S1
+    test: test/gatehouse/open_spec/metrics/scr_counts_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-323/S1
+    test: test/lagrange/loop/promotion_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-323/S2
+    test: test/lagrange/loop/promotion_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-323/S3
+    test: test/lagrange/loop/promotion_test.exs
+    app: lagrange_loop
