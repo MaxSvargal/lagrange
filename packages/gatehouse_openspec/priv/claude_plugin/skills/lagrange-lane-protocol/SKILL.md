@@ -69,6 +69,20 @@ where they say more, follow them too.
 - A finding that also fails on the base alone is not yours: name it in
   the hand-back, do not fix it unless your task says so.
 - Never weaken a check, an assertion or a gate's configuration to pass.
+- **Run gates with `MIX_ENV=test`.** A fresh worktree first needs `mix deps.get`
+  and, where the product has Playwright assets, `npm ci` in `assets`; without
+  them the gate fails on missing deps, not on your change.
+- **A commit that edits a read-only path (an approved `contract.yaml`, an
+  SCR) carries `Approved-By: person` or `Approved-By: orchestrator` and
+  touches one change directory.** Otherwise the readonly lint reads it as an
+  agent edit and the whole prepush fails.
+- **Do not tick tasks in a draft change**: `openspec.check` fails. A draft
+  needs `proposed/contract.yaml` to be approvable.
+- **When the one local gate slot has been busy for about 10 minutes, hand
+  back "gate not run, queued behind X"** instead of waiting. Never kill
+  another lane's gate.
+- A reworded commit with the same tree still needs a new gate run, because
+  the pass is keyed by commit; this holds until the tree-keyed pass lands.
 
 ## Harness
 
@@ -85,7 +99,13 @@ where they say more, follow them too.
 - **Never end a turn while a job you started runs.** Wait for it with a
   Monitor until-loop, or stop it with TaskStop, then finish. A
   subagent that ends its turn is gone; its job's result reaches no one.
-- **Stop every background job of yours before the hand-back.**
+- **Stop every background job of yours before the hand-back.** After the
+  hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake
+  costs tokens.
+- **On a server, never run a long command in the foreground under a
+  timeout**: a killed `mix lagrange.loop run` is recorded as a failed loop.
+  Start it with `systemd-run --user`.
+- Never cite or describe a script you could not read.
 - Send long output to a file and read its tail, not the whole stream.
 - No Python. English only in the repository.
 
@@ -106,7 +126,7 @@ where they say more, follow them too.
 - **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
   new requirement id**, and use the ids it prints. Never pick one by
   hand, never count on from the highest id you can see: other lanes
-  and clones hold ids you cannot see. Add `--count N` for several.
+  and clones hold ids you cannot see (FR-310 was taken twice that way). Add `--count N` for several.
 - It reserves what it prints, so do not run it twice for one id.
   `--peek` only looks and reserves nothing.
 - **An id you already wrote by hand: `mix gatehouse.openspec.id_next
