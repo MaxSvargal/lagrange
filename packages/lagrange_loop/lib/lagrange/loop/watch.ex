@@ -85,7 +85,7 @@ defmodule Lagrange.Loop.Watch do
       ran: ran,
       ended: ended,
       planning: planning(root),
-      parked: parked(root),
+      parked: unlanded(root, commit),
       claimed: claimed
     }
 
@@ -131,7 +131,8 @@ defmodule Lagrange.Loop.Watch do
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
   `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
   optionally `:claimed`, the holders of changes others claim, `:parked`, the reason by change
-  that a plan run of it waits on an answer (`coding-loop/FR-280`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
+  that a plan run of it waits on an answer (`coding-loop/FR-280`) or ended without landing on
+  the same change text (`coding-loop/FR-281`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, and `:streams`, the reason by stream name that
   `coding-loop/FR-031` holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
@@ -642,24 +643,59 @@ defmodule Lagrange.Loop.Watch do
     |> MapSet.new()
   end
 
-  defp parked(root) do
+  defp unlanded(root, commit) do
     plans =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(kind == "plan")
       |> Ash.read!()
-      |> Enum.map(& &1.id)
 
-    TaskRun
-    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(loop_id in ^plans and state == :waiting)
-    |> Ash.read!()
-    |> Map.new(fn run ->
-      id = String.slice(run.id, 0, 8)
+    ids = Enum.map(plans, & &1.id)
 
-      {run.change,
-       "its plan run #{id} waits on an answer (mix lagrange.loop answer #{id} TEXT); the watch does not plan it again"}
+    parked =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(loop_id in ^ids and state == :waiting)
+      |> Ash.read!()
+      |> Map.new(fn run ->
+        id = String.slice(run.id, 0, 8)
+
+        {run.change,
+         "its plan run #{id} waits on an answer (mix lagrange.loop answer #{id} TEXT); the watch does not plan it again"}
+      end)
+
+    released =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(loop_id in ^ids and kind in ["plan_landed", "answered"])
+      |> Ash.read!()
+      |> MapSet.new(& &1.loop_id)
+
+    plans
+    |> Enum.filter(&(&1.outcome != nil))
+    |> Enum.group_by(&hd(&1.changes))
+    |> Enum.reject(fn {change, _} -> Map.has_key?(parked, change) end)
+    |> Enum.map(fn {change, loops} ->
+      {change, Enum.max_by(loops, & &1.inserted_at, DateTime)}
     end)
+    |> Enum.reject(fn {change, loop} ->
+      loop.id in released or changed?(root, loop.commit, commit, change)
+    end)
+    |> Map.new(fn {change, loop} ->
+      {change,
+       "its plan run #{String.slice(loop.id, 0, 8)} ended #{loop.outcome} without landing; " <>
+         "the watch plans it again once openspec/changes/#{change}/ changes on the base"}
+    end)
+    |> Map.merge(parked)
+  end
+
+  defp changed?(_root, nil, _commit, _change), do: false
+
+  defp changed?(root, from, commit, change) do
+    path = "openspec/changes/#{change}"
+
+    Git.run(root, ["rev-parse", "#{from}:#{path}"]) !=
+      Git.run(root, ["rev-parse", "#{commit}:#{path}"])
   end
 
   defp orphans(root, path, tail_lines) do

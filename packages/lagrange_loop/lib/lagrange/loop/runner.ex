@@ -171,6 +171,7 @@ defmodule Lagrange.Loop.Runner do
             repo_root: root,
             changes: changes,
             base: base,
+            commit: Git.commit(root, base),
             kind: Atom.to_string(mode),
             owner: System.pid()
           },

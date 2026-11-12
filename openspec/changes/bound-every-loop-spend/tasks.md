@@ -6,7 +6,7 @@
 
 ## 2. Plan runs that did not land
 
-- [ ] 2.1 Write `coding-loop/FR-281/S1` and `coding-loop/FR-281/S2` first in `packages/lagrange_loop/test/lagrange/loop/unlanded_plan_test.exs`; red while the tick plans a change whose plan run stalled. Then replace `Watch.parked/1` with `Watch.unlanded/2` and record the start commit in `Runner.start/7` by design D1. Verify S1, S2, `parked_plan_test.exs`, `plan_approval_test.exs` and `watch_test.exs` with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. {tokens: 40000}
+- [x] 2.1 Write `coding-loop/FR-281/S1` and `coding-loop/FR-281/S2` first in `packages/lagrange_loop/test/lagrange/loop/unlanded_plan_test.exs`; red while the tick plans a change whose plan run stalled. Then replace `Watch.parked/1` with `Watch.unlanded/2` and record the start commit in `Runner.start/7` by design D1. Verify S1, S2, `parked_plan_test.exs`, `plan_approval_test.exs` and `watch_test.exs` with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. {tokens: 40000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- decide/2 sets aside only plan runs that wait (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/unlanded_plan_test.exs -- a stalled plan run is not planned again on the same change text
 - [ ] 2.2 Write `coding-loop/FR-281/S3` first in the same file; red while a faulted resume fails the run. Then retry the first turn once in a new session by D2. Verify S3 and `plan_test.exs`. {tokens: 30000}
