@@ -1,0 +1,48 @@
+## Context
+
+`Lagrange.Loop.Gc.plan/2` reads the loop store's loops for the repo and
+offers `{:worktree, path}` only for `ended` loops with a recorded
+worktree; a `loop/` branch the base holds is offered as `{:branch, name}`
+but its worktree, if unrecorded, stays. `Gatehouse.Handback.trial/5`
+names its worktree `gatehouse-handback-<os pid>-<n>`, and
+`gate-worker.sh` keeps one `gatehouse-shadow-<key>` per checkout key.
+
+## Decisions
+
+### D1. Git is the source, the store a hint
+
+gc lists `git worktree list --porcelain` and takes every worktree on a
+`plan/` or `loop/` branch. The store only says which runs are live.
+
+### D2. Liveness from the unit first
+
+A loop started under systemd records its unit name; live means
+`systemctl --user is-active` answers `active`. `kill -0` remains for runs
+without a unit, such as an attended run on a laptop. The case of
+`4c7f853d` is a fixture.
+
+### D3. The attic ref
+
+Before a TTL removal, `git stash create` style plumbing writes the dirty
+tree as a commit on `refs/loop-attic/<branch>`, so a person can recover
+it; gc lists attic refs older than 30 days for deletion by
+`gc --attic`, never on its own.
+
+### D4. Owner pid in the handback name
+
+A trial worktree whose embedded OS pid is not alive is reaped; a shadow
+is reaped when its `.git` file points at a missing checkout or its
+mtime is older than 2 days. Both go through `git worktree remove
+--force` and then `rm -rf` for the unregistered ones.
+
+### D5. The host side is role work
+
+Per the host rule that every server step is a role, the tmpfiles rules,
+the timer and the journald drop-in live in the `loop_host` role, and
+converge is idempotent.
+
+## Risks
+
+- A TTL that is too short removes a worktree a person is reading. The
+  attic ref keeps the content and the branch stays; the default of 3 days
+  is longer than any measured parked run.

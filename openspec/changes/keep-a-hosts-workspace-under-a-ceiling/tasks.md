@@ -1,0 +1,20 @@
+## 1. gc
+
+- [ ] 1.1 Write `coding-loop/FR-349/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs` over a fixture repository; S1 is red on the base, where `Gc.plan/2` offers only recorded worktrees. Then list worktrees from git (design D1). Verify S1, S2 and the existing `coding-loop/FR-026` scenarios. Oracle: removing an unclean worktree fails S2; reading only the store fails S1.
+- [ ] 1.2 Write `coding-loop/FR-350/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 and S2. Oracle: removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
+
+## 2. The gates
+
+- [ ] 2.1 Write `testing/FR-1232/S1` to `S3` first in `packages/gatehouse/test/gatehouse/reap_temp_worktrees_test.exs` over a fixture checkout and a temporary `TMPDIR`; S1 is red on the base. Then add the reaper of design D4 and call it from `Gatehouse.Handback` and `gate-worker.sh`. Verify S1 to S3. Oracle: reaping by name alone, without the pid check, fails S2.
+
+## 3. The host
+
+- [ ] 3.1 Write `deployment/FR-357/S1` to `S3` first in `packages/lagrange_host/test/loop_host_scratch_test.exs` over the role's Molecule scenario; red while the role installs no rule. Then add the tmpfiles rules, the daily timer and the journald drop-in to the `loop_host` role (design D5). Verify S1 to S3 and `mix host.converge --check` on staging. Oracle: a timer without the image age filter is caught by S1's unit assertion; a rule with age 0 removes `/tmp/gl-new` and fails S2.
+
+## 4. The ceiling
+
+- [ ] 4.1 After a converge of the loop host and one day of runs, record worktree plus temporary space and free disk under this task with `MEASURED <date>`, and again after 7 days, against the targets of the proposal. {no-behavior: a measurement}
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-hosts-workspace-under-a-ceiling --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
