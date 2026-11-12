@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-346).
+#
+# Install a built release as a serving row's staging:
+#   lagrange-serve ROW DIR
+#
+# Copies DIR to a new directory under the row's releases, runs the row's migrate there as the row's
+# account, points `current` at it and restarts the unit. When the release does not answer on the
+# row's port within the probe window, `current` goes back to the release it named before, the unit
+# restarts on it and the script exits 1. The three newest releases and the current one are kept.
+set -euo pipefail
+
+if [ -n "${SUDO_USER:-}" ]; then
+  unset LAGRANGE_SERVE_ETC LAGRANGE_SERVE_PROBE_SECONDS
+fi
+etc="${LAGRANGE_SERVE_ETC:-/etc/lagrange/serve}"
+probe_seconds="${LAGRANGE_SERVE_PROBE_SECONDS:-60}"
+
+fail() { printf 'lagrange-serve: %s\n' "$1" >&2; exit "${2:-1}"; }
+
+[ $# -eq 2 ] || fail 'usage: lagrange-serve ROW DIR' 2
+row="$1" src="$2"
+case "$row" in '' | *[!a-z0-9_-]*) fail "$row is no row name" 2 ;; esac
+[ -r "$etc/$row/serve.conf" ] || fail "row $row serves no staging on this host ($etc/$row/serve.conf)" 2
+. "$etc/$row/serve.conf"
+[ -x "$src/bin/$SERVE_RELEASE" ] || fail "$src holds no release bin/$SERVE_RELEASE" 2
+
+releases="$SERVE_ROOT/releases"
+current="$SERVE_ROOT/current"
+last="$(ls -1 "$releases" | sed -n 's/^\([0-9]\{6\}\)-.*/\1/p' | sort -n | tail -n 1)"
+name="$(printf '%06d-%s' "$((10#${last:-0} + 1))" "$(date -u +%Y%m%dT%H%M%SZ)")"
+
+cp -R "$src" "$releases/$name.new"
+chown -R root:root "$releases/$name.new"
+mv "$releases/$name.new" "$releases/$name"
+
+systemd-run --wait --pipe --collect --quiet \
+  --uid="$SERVE_USER" --gid="$SERVE_USER" \
+  -p EnvironmentFile="$SERVE_ENV" -p EnvironmentFile="$SERVE_MIGRATE_ENV" -p PrivateTmp=yes \
+  -E RELEASE_TMP=/tmp -E RELEASE_DISTRIBUTION=none \
+  "$releases/$name/bin/$SERVE_RELEASE" eval "$SERVE_MIGRATE" ||
+  { rm -rf "${releases:?}/$name"; fail "the migrate of $name failed; current is unchanged"; }
+
+previous="$(readlink "$current" || true)"
+ln -sfn "releases/$name" "$current"
+systemctl restart "$SERVE_UNIT" || true
+
+answers() {
+  local code
+  code="$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' "http://127.0.0.1:$SERVE_PORT/" || true)"
+  [ "${code:-000}" != 000 ] && [ "$code" -lt 500 ]
+}
+
+waited=0
+until answers; do
+  waited=$((waited + 1))
+  if [ "$waited" -ge "$probe_seconds" ]; then
+    if [ -n "$previous" ]; then
+      ln -sfn "$previous" "$current"
+      systemctl restart "$SERVE_UNIT" || true
+      fail "$name did not answer on port $SERVE_PORT in ${probe_seconds}s; current is $previous again"
+    fi
+    rm -f "$current"
+    systemctl stop "$SERVE_UNIT" || true
+    fail "$name did not answer on port $SERVE_PORT in ${probe_seconds}s; no release is current"
+  fi
+  sleep 1
+done
+
+kept="$(readlink "$current")"
+ls -1 "$releases" | grep -v '\.new$' | sort -r | tail -n +4 | while read -r old; do
+  [ "releases/$old" = "$kept" ] || rm -rf "${releases:?}/$old"
+done
+printf 'lagrange-serve: %s serves %s\n' "$row" "$name"

@@ -27,6 +27,23 @@
     mode: "0644"
   register: lagrange_serve_slice_file
 
+- name: The install script the loop owner runs through sudo
+  ansible.builtin.copy:
+    src: lagrange-serve
+    dest: "{{ lagrange_serve_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The loop owner runs lagrange-serve for each serving row and nothing else
+  ansible.builtin.template:
+    src: lagrange-serve.sudoers.j2
+    dest: "{{ lagrange_serve_sudoers }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
 - name: The site directory Caddy imports
   ansible.builtin.file:
     path: "{{ lagrange_serve_sites }}"
