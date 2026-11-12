@@ -13,10 +13,11 @@ tree of each change was the same at every one of those commits
 `33513e524` at both ends). The refusal itself came from the server
 checkout: it was a detached HEAD at `350d4f77f` of 2026-11-11, older
 than the changes, and the preflight validates the checkout's working
-tree. Once the checkout moved to `eebbcd6da` at 13:38 UTC all three
-changes started and converged. That instance is resolved; what stays on
-`main` is that an identical refusal is retried with no memory and no
-backoff:
+tree (`preflight.ex:76`, `cd: root`), not the commit the run starts
+from. Once the checkout moved to `eebbcd6da` at 13:38 UTC all three
+changes started and converged. That instance is resolved by hand; on
+`main` the preflight still reads the checkout, and an identical refusal
+is retried with no memory and no backoff:
 
 - a refused code loop is held only at the same base commit
   (`watch.ex:527`, `l.commit == commit`), so every base move, often
@@ -61,13 +62,15 @@ them still reads `unattended`.
 - `metrics` counts refused starts and crashed loops per day, in the
   text and JSON output, and a day with either is not `unattended`
   (`coding-loop/FR-314`).
+- The preflight validates each change in an extract of the `openspec/`
+  tree of the commit the run starts from, so a checkout that lags or
+  leads the base neither refuses nor admits a change wrongly
+  (`coding-loop/FR-315`).
 
 ## Non-Goals
 
-- Validating a change in the start commit instead of the root checkout.
-  The 2026-11-12 instance came from a stale server checkout and is
-  resolved; the backoff and the inbox item of `coding-loop/FR-312` bound
-  and surface any repeat (design, Risks).
+- Moving the loop checkout. Whoever moves it still does; the preflight
+  only stops depending on it.
 - Removing the waiting runs the old code left. They are answered or
   withdrawn once by the orchestrator; `coding-loop/FR-313` makes that one
   answer per group.
@@ -82,8 +85,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-312`, `coding-loop/FR-313` and
-  `coding-loop/FR-314`.
+- `coding-loop`: adds `coding-loop/FR-312` to `coding-loop/FR-315`.
 
 ## Impact
 
@@ -93,11 +95,12 @@ None.
   `Lagrange.Loop.Inbox.entries/2` groups asks;
   `Lagrange.Loop.Runner.answer/4` withdraws the group's other runs;
   `Lagrange.Loop.Status.health_metrics/3` and the `metrics` command add
-  two columns. The ask shape of `Spend.same_ask/2` moves to one public
+  two columns; `Lagrange.Loop.Preflight` validates over an extract of
+  the start commit. The ask shape of `Spend.same_ask/2` moves to one public
   function both use.
 - No store migration: refusals are read from `Loop` rows with outcome
   `refused` and their `refused_start` events.
-- Ids `coding-loop/FR-312` to `FR-314` come from `mix
+- Ids `coding-loop/FR-312` to `FR-315` come from `mix
   gatehouse.openspec.id_next coding-loop --peek` after
   `restart-the-watch-on-new-code`'s `FR-310` and `FR-311`, and are not
   reserved; the orchestrator confirms or renumbers them.

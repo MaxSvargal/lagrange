@@ -112,6 +112,18 @@ The event filter adds `refused_start` and `crashed`; `day/8` takes the
 two counts and `unattended` requires both 0. The `metrics` line appends
 `refused N  crashed N` before `unattended`.
 
+### D6. The preflight validates an extract of the start commit
+
+`Preflight.validate/2` runs `git archive <start commit> openspec` from the
+root into a fresh directory under `System.tmp_dir!/0`, runs `openspec
+validate CHANGE --strict` there, and removes the directory in an
+`after`. The start commit is `start.base`, which `Runner.run/3` already
+sets to its start point. Only `openspec/` is extracted: the validation
+reads nothing else. Rejected: a detached worktree of the start commit
+(a `git worktree add` per start, and a worktree to prune when the run
+dies); the watch's view (a run started by hand has none, and the view may
+read another commit than the run starts from).
+
 ## Reuse record
 
 - The ask shape of `coding-loop/FR-286` (`Spend.shape/1`), for both the
@@ -136,15 +148,12 @@ two counts and `unattended` requires both 0. The `metrics` line appends
   tests.
 - `coding-loop/FR-314/S1` and `S2` in the existing
   `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`.
+- `coding-loop/FR-315/S1` and `S2` in the existing
+  `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs` with the
+  real `openspec` CLI over a checkout detached on an older commit.
 
 ## Risks
 
-- The preflight still validates the root's working tree
-  (`preflight.ex:76`). A checkout left behind its base refuses every new
-  change again; with this change it costs one start per backoff step and
-  raises one inbox item on the second refusal instead of a start per tick.
-  Validating at the start commit is left out on the owner's call for this
-  change (proposal, Non-Goals).
 - A refusal whose reason carries free text that changes every run (a
   timestamp in words) never reads identical and keeps today's rate; the
   shape strips digits, which covers the reasons the runner writes today.

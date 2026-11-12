@@ -93,3 +93,26 @@ JSON. A day with a refused start or a crashed loop SHALL NOT be
 - **GIVEN** the store of `coding-loop/FR-314/S1` and a second day with neither
 - **WHEN** `mix lagrange.loop metrics --days 2` runs, and then with `--json`
 - **THEN** the line of 2026-11-10 holds `refused 2  crashed 1` and no `unattended`, the other day's line holds `refused 0  crashed 0` and `unattended`, and the JSON rows carry the same numbers
+
+### Requirement: `coding-loop/FR-315` - the preflight validates the change at the commit the run starts from
+
+The preflight of `coding-loop/FR-021` SHALL validate each change with
+`openspec validate CHANGE --strict` over the `openspec/` tree of the
+commit the run starts from (the start point of `Runner.run/3`, the base
+or `origin/green`), extracted into a temporary directory that is removed
+afterwards, and SHALL NOT read the working tree of the loop's checkout
+for it. A checkout detached on an older or a newer commit, or with
+uncommitted edits under `openspec/`, SHALL neither refuse a change that
+validates at the start commit nor admit one that does not. A start
+commit that cannot be read SHALL be the one reason "the base ref ... is
+missing" that the preflight already gives, not a validation failure.
+
+#### Scenario: a lagging checkout does not refuse a change {#coding-loop/FR-315/S1}
+- **GIVEN** a fixture repository whose base holds a valid change C, and the loop's checkout detached on an older commit that has no `openspec/changes/C/`
+- **WHEN** the preflight runs for C with the base as its start commit and the real `openspec` validation
+- **THEN** it returns no reason, and the checkout's HEAD and working tree are as before
+
+#### Scenario: a checkout does not admit a change the base breaks {#coding-loop/FR-315/S2}
+- **GIVEN** a base commit whose change C fails `openspec validate --strict`, and the loop's checkout holding an older, valid copy of C in its working tree
+- **WHEN** the preflight runs for C with the base as its start commit
+- **THEN** it returns one reason "C fails openspec validate --strict", and no temporary directory of the run is left

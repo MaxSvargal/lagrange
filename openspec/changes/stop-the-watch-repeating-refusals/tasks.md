@@ -25,6 +25,12 @@
   Fault-injection: the `crashed` kind is left out of the event filter, and then `unattended` ignores the two counts.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`.
 
-## 4. Gates
+## 4. The preflight reads the start commit
 
-- [ ] 4.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-314` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Write `coding-loop/FR-315/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs` with the real `openspec` validation (tagged to skip when `openspec` is not on `PATH`, as `plan_test.exs` does) over a fixture repository whose checkout is detached with `git checkout --detach` on an older commit; S1 red on `main`, where the preflight runs in the checkout and refuses with "Unknown item". Then validate over `git archive <start commit> openspec` extracted into a temporary directory by design D6, the `:validate` seam taking that directory. Verify S1, S2 and the file's `coding-loop/FR-021` scenarios. Oracle: S1 returns `[]` and `git rev-parse HEAD` and `git status --porcelain` of the checkout are unchanged; S2 returns exactly one reason holding "fails openspec validate --strict" and no directory with the run's prefix is left under `System.tmp_dir!/0`.
+  Fault-injection: `validate/2` is run with `cd: root` again, and then the archive is taken from `HEAD` instead of the start commit; each makes S1 refuse with "Unknown item".
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs`.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-315` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
