@@ -76,6 +76,7 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, ended} = ran(root, config[:health][:unit_retries])
     exhausted(root, exhausted, rows, config)
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
+    Refusals.alert(root, config, refusals)
 
     ctx = %{
       paused: paused(root),

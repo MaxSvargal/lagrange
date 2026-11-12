@@ -4,8 +4,8 @@ defmodule Lagrange.Loop.WatchRefusalTest do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Runner
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.{Inbox, Runner}
+  alias Lagrange.Loop.Store.{Event, Item, Loop}
 
   @models "models: [coder: \"opus\", planner: \"opus\", reviewer: \"sonnet\", fallback: \"sonnet\"]"
   @unknown "fails openspec validate --strict: Unknown item"
@@ -18,7 +18,8 @@ defmodule Lagrange.Loop.WatchRefusalTest do
   end
 
   # The watch's start seam: each start runs the runner's preflight, refused with `why`
-  # while `why` returns text, and records the start to the test.
+  # while `why` returns text, and otherwise leaves a live loop; it records the start
+  # to the test.
   defp starts(root, why) do
     test = self()
 
@@ -27,6 +28,10 @@ defmodule Lagrange.Loop.WatchRefusalTest do
 
       case why.() do
         nil ->
+          Ash.create!(Loop, %{repo_root: root, changes: changes, base: "main", kind: kind},
+            action: :start
+          )
+
           :ok
 
         text ->
@@ -158,5 +163,40 @@ defmodule Lagrange.Loop.WatchRefusalTest do
     assert reason =~ "Unknown item"
 
     assert watch(root, DateTime.add(t, 16 * 60), fn -> @unknown end).plan == ["c"]
+  end
+
+  @tag scenario: "coding-loop/FR-312/S5"
+  test "the orchestrator hears of a repeated refusal once", %{dir: dir} do
+    root = fixture(dir)
+    refused = fn -> Enum.filter(Inbox.items(root), &(&1.key == "refused:c:code")) end
+
+    t = refuse_once(root)
+    watch(root, DateTime.add(t, 60), fn -> @unknown end)
+    assert refused.() == []
+
+    t = refuse_once(root)
+    watch(root, DateTime.add(t, 60), fn -> @unknown end)
+    assert [item] = refused.()
+    assert item.addressee == "orchestrator"
+    assert item.reason =~ "2 times"
+    assert item.reason =~ "Unknown item"
+
+    t = refuse_once(root)
+    watch(root, DateTime.add(t, 60), fn -> @unknown end)
+    assert [again] = refused.()
+    assert again.id == item.id
+    assert again.reason =~ "3 times"
+
+    watch(root, DateTime.add(t, 5 * 3600), fn -> nil end)
+    assert started?()
+    watch(root, DateTime.add(t, 5 * 3600 + 60), fn -> nil end)
+    assert refused.() == []
+
+    assert [%{closed_at: closed}] =
+             Item
+             |> Ash.Query.for_read(:keyed, %{repo_root: root, key: "refused:c:code"})
+             |> Ash.read!()
+
+    assert closed
   end
 end

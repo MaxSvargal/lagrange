@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Refusals do
   reasons (`Lagrange.Loop.Spend.shape/1`). While the newest loop of a
   change and kind is refused, the watch does not start it again before
   `backoff/1` of the identical refusals in a row has passed, unless the
-  change tree at the commit it reads differs. A refused loop with no
+  change tree at the commit it reads differs. From the second identical
+  refusal one inbox item tells the orchestrator. A refused loop with no
   `refused_start` event is not keyed and holds its change only while the
   watch reads the commit it started from (`coding-loop/FR-015`).
   """
@@ -14,7 +15,7 @@ defmodule Lagrange.Loop.Refusals do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Spend}
+  alias Lagrange.Loop.{Git, Inbox, Spend}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @first 15 * 60
@@ -106,6 +107,37 @@ defmodule Lagrange.Loop.Refusals do
         (until |> DateTime.truncate(:second) |> DateTime.to_iso8601())
 
     Map.merge(h, %{until: until, held: held, reason: reason})
+  end
+
+  @doc """
+  Keeps one open item for the orchestrator per change and kind of
+  `heads` (from `held/3`) refused twice or more in a row with one key,
+  its reason revised to the latest count, and closes the other
+  `refused:` items.
+  """
+  @spec alert(Path.t(), keyword() | nil, map()) :: :ok
+  def alert(root, config, heads) do
+    keys =
+      for {{change, kind}, h} <- heads, h.key != nil, h.count >= 2 do
+        key = "refused:#{change}:#{kind}"
+
+        attrs = %{
+          kind: "refused",
+          addressee: "orchestrator",
+          change: change,
+          reason:
+            "#{change}'s #{kind} start was refused #{h.count} times in a row with the same " <>
+              "reason: " <> Enum.join(h.reasons, "; "),
+          evidence: "mix lagrange.loop log #{String.slice(h.loop.id, 0, 8)}",
+          key: key
+        }
+
+        Inbox.alert(root, config, attrs)
+        Inbox.revise(root, key, attrs.reason)
+        key
+      end
+
+    Inbox.close(root, "refused:", keys)
   end
 
   defp shape(reasons), do: reasons |> Enum.join("\n") |> Spend.shape()
