@@ -1,0 +1,166 @@
+defmodule Lagrange.Loop.Pin do
+  @moduledoc """
+  Settings and code from one commit (`coding-loop/FR-319`). Before the
+  watch moves its checkout onto a commit whose `mix.lock` pins other
+  Lagrange code than its BEAM runs, it keeps one `pin:<branch>` item, moves
+  the checkout, runs `mix deps.get` and exits 75 so its service starts it
+  on the new pin; a failed `deps.get` moves the checkout back and holds the
+  tick. Settings the running code rejects are one reason and the same item.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Config, Git, Inbox}
+
+  @doc "The `lagrange` git ref the `mix.lock` text `lock` pins; `nil` when it pins none."
+  @spec of(String.t() | nil) :: String.t() | nil
+  def of(nil), do: nil
+
+  def of(lock) do
+    case Regex.run(~r/"lagrange": \{:git, "[^"]*", "([0-9a-f]+)"/, lock) do
+      [_, sha] -> sha
+      nil -> nil
+    end
+  end
+
+  @doc "The pin of the code this BEAM runs: the `:pin` option, or `root`'s `mix.lock` read once."
+  @spec running(Path.t(), keyword()) :: String.t() | nil
+  def running(root, opts) do
+    Keyword.get_lazy(opts, :pin, fn ->
+      key = {__MODULE__, root}
+
+      case :persistent_term.get(key, :unread) do
+        :unread ->
+          pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
+          :persistent_term.put(key, pin)
+          pin
+
+        pin ->
+          pin
+      end
+    end)
+  end
+
+  defp lock({:ok, text}), do: text
+  defp lock(_), do: nil
+
+  @doc """
+  Moves `root`'s base `base` by `pending` (`Git.pending/2`): `{:ok,
+  result}` with `Git.advance/3`'s result when the commit it moves to pins
+  the running code. A commit with another pin keeps the item, moves the
+  checkout, runs `:deps_get` (`fn root -> :ok | {:error, output} end`,
+  default `mix deps.get`) and exits `{:shutdown, 75}`; a failed one moves
+  the checkout back and returns `{:held, {"mix.lock", reason}}`.
+  """
+  @spec advance(Path.t(), String.t(), term(), keyword()) :: {:ok, term()} | {:held, tuple()}
+  def advance(root, base, pending, opts) do
+    with {:behind, _upstream, up} <- pending,
+         running = running(root, opts),
+         new = of(lock(Git.run(root, ["show", up <> ":mix.lock"]))),
+         true <- new != running do
+      move(root, base, pending, {up, running, new}, opts)
+    else
+      _ -> {:ok, Git.advance(root, base, pending)}
+    end
+  end
+
+  defp move(root, base, pending, {up, running, new}, opts) do
+    old = Git.commit(root, "refs/heads/" <> base)
+
+    reason =
+      "#{String.slice(up, 0, 12)} on #{base} pins Lagrange #{new || "none"} and the watch runs " <>
+        "#{running || "none"}: it moves the checkout, runs mix deps.get and restarts on the new pin"
+
+    item(root, base, reason, config(root))
+    Git.advance(root, base, pending)
+
+    result =
+      if Git.commit(root, "refs/heads/" <> base) == up,
+        do: Keyword.get(opts, :deps_get, &deps_get/1).(root),
+        else: {:error, "the checkout did not move to #{String.slice(up, 0, 12)}"}
+
+    case result do
+      :ok ->
+        exit({:shutdown, 75})
+
+      {:error, out} ->
+        Git.rewind(root, base, old)
+
+        failed =
+          reason <>
+            "; mix deps.get failed, the checkout stays at #{String.slice(old, 0, 12)} and the " <>
+            "next tick tries again:\n" <> tail(out)
+
+        Inbox.revise(root, key(base), failed)
+        {:held, {"mix.lock", failed}}
+    end
+  end
+
+  @doc """
+  Runs `fun`, a read of the product's settings: `{:ok, value}`, or, when
+  the running code rejects them with an `ArgumentError`, the
+  `pin:<base>` item and `{:held, {".gatehouse.exs", reason}}`.
+  """
+  @spec settings(Path.t(), String.t(), (-> value)) :: {:ok, value} | {:held, tuple()}
+        when value: term()
+  def settings(root, base, fun) do
+    {:ok, fun.()}
+  rescue
+    e in ArgumentError ->
+      reason =
+        "the loop settings on #{base} are not readable by the running code: " <>
+          Exception.message(e)
+
+      item(root, base, reason, [])
+      {:held, {".gatehouse.exs", reason}}
+  end
+
+  @doc "Closes the `pin:` items of `root`: the watch reads its settings with its own code."
+  @spec settled(Path.t()) :: :ok
+  def settled(root), do: Inbox.close(root, "pin:")
+
+  @doc "The decision of a tick `settings/3` or `advance/4` held: nothing starts, one reason waits."
+  @spec held(Path.t(), {String.t(), String.t()}) :: map()
+  def held(root, waiting) do
+    %{
+      start: [],
+      plan: [],
+      waiting: [waiting],
+      commit: Git.commit(root, "HEAD") || "",
+      loops: [],
+      rows: [],
+      view: nil,
+      staging: nil
+    }
+  end
+
+  defp key(base), do: "pin:" <> base
+
+  defp item(root, base, reason, config) do
+    Inbox.alert(root, config, %{
+      kind: "pin",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "mix.lock and .gatehouse.exs on #{base}",
+      key: key(base)
+    })
+
+    Inbox.revise(root, key(base), reason)
+  end
+
+  defp config(root) do
+    Config.load(root)
+  rescue
+    ArgumentError -> []
+  end
+
+  defp deps_get(root) do
+    case System.cmd("mix", ["deps.get"], cd: root, stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      {out, _} -> {:error, out}
+    end
+  rescue
+    e in ErlangError -> {:error, Exception.message(e)}
+  end
+
+  defp tail(out), do: out |> String.split("\n", trim: true) |> Enum.take(-10) |> Enum.join("\n")
+end

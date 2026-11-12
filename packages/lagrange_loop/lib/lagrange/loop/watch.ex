@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks}
-  alias Lagrange.Loop.{PriorityHold, Refusals, Spend, StreamCost, Tasks}
+  alias Lagrange.Loop.{Pin, PriorityHold, Refusals, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -54,19 +54,48 @@ defmodule Lagrange.Loop.Watch do
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:staging` (the
-  options of `Lagrange.Loop.Staging.tick/4`), and the runner options
-  passed through. Returns the decision with the commit read.
+  options of `Lagrange.Loop.Staging.tick/4`), `:pin` and `:deps_get` (the
+  options of `Lagrange.Loop.Pin.advance/4`), and the runner options
+  passed through. Returns the decision with the commit read. A base that
+  pins other Lagrange code, or settings the running code rejects, hold
+  the tick before it reads them (`coding-loop/FR-319`).
   """
   @spec tick(Path.t(), keyword()) :: map()
   def tick(root, opts \\ []) do
     root = Path.expand(root)
-    config = Config.load(root)
-    base = opts[:base] || Gatehouse.Base.ref(root)
-    diverged(root, config, base, Git.fetch_base(root, base))
-    _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
-    commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
-    view = view(root, commit, opts)
-    settings = Gatehouse.OpenSpec.settings(view)
+    first = opts[:base] || "main"
+
+    with {:ok, base} <-
+           Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
+         {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
+         {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
+      diverged(root, config, base, fetched)
+      _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
+      commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
+      view = view(root, commit, opts)
+
+      case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
+        {:ok, settings} ->
+          Pin.settled(root)
+
+          ticked(root, opts, %{
+            base: base,
+            config: config,
+            commit: commit,
+            view: view,
+            settings: settings
+          })
+
+        {:held, waiting} ->
+          Pin.held(root, waiting)
+      end
+    else
+      {:held, waiting} -> Pin.held(root, waiting)
+    end
+  end
+
+  defp ticked(root, opts, at) do
+    %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
     orphans(root, path(opts), config[:health][:tail_lines])
     Inbox.withdraw(root, view)

@@ -77,7 +77,15 @@ defmodule Lagrange.Loop.Git do
           :ok
           | {:diverged, String.t(), String.t(), non_neg_integer(), non_neg_integer(),
              [String.t()]}
-  def fetch_base(dir, base) do
+  def fetch_base(dir, base), do: advance(dir, base, pending(dir, base))
+
+  @doc """
+  Fetches the base as `fetch_base/2` does without moving it: `:ok`, the
+  `{:diverged, ...}` of `fetch_base/2`, or `{:behind, upstream, commit}`
+  for a local base its upstream is ahead of, which `advance/3` moves.
+  """
+  @spec pending(Path.t(), String.t()) :: :ok | {:behind, String.t(), String.t()} | tuple()
+  def pending(dir, base) do
     with [remote, _branch] <- String.split(base, "/", parts: 2),
          {:ok, remotes} <- run(dir, ["remote"]),
          true <- remote in String.split(remotes, "\n", trim: true) do
@@ -87,9 +95,30 @@ defmodule Lagrange.Loop.Git do
       _ ->
         case follow(dir, base) do
           {:diverged, _, _, _, _, _} = diverged -> diverged
+          {:behind, _, _} = behind -> behind
           _ -> :ok
         end
     end
+  end
+
+  @doc "Fast-forwards the base by what `pending/2` returned; the result of `fetch_base/2`."
+  @spec advance(Path.t(), String.t(), term()) :: :ok | tuple()
+  def advance(dir, base, {:behind, upstream, up}) do
+    fast_forward(dir, base, upstream, up)
+    :ok
+  end
+
+  def advance(_dir, _base, pending), do: pending
+
+  @doc "Moves the local branch `branch` of `dir`, and the checkout when it is on it, back to `commit`."
+  @spec rewind(Path.t(), String.t(), String.t()) :: :ok
+  def rewind(dir, branch, commit) do
+    case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+      {:ok, ^branch} -> run!(dir, ["reset", "-q", "--keep", commit], env: @runner_env)
+      _ -> run!(dir, ["update-ref", "refs/heads/" <> branch, commit], env: @runner_env)
+    end
+
+    :ok
   end
 
   defp follow(dir, branch) do
@@ -105,7 +134,7 @@ defmodule Lagrange.Loop.Git do
           :ok
 
         ancestor?(dir, local, up) ->
-          fast_forward(dir, branch, upstream, up)
+          {:behind, upstream, up}
 
         true ->
           say(
