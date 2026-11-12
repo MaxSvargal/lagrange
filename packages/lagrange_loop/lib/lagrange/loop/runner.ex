@@ -1174,7 +1174,7 @@ defmodule Lagrange.Loop.Runner do
         stopped(st, run, task, figures, note, soft)
 
       overflow && !(note && not partial?(note) && check.passed) ->
-        overflowed(st, run, task, a, overflow, note, check)
+        overflowed(st, run, task, a, {overflow, figures}, note, check)
 
       check.passed and note != nil ->
         close(st, run, task, a, note, overflow)
@@ -1383,9 +1383,9 @@ defmodule Lagrange.Loop.Runner do
      :converged}
   end
 
-  defp overflowed(st, run, task, a, kind, note, check) do
+  defp overflowed(st, run, task, a, {kind, figures}, note, check) do
     {:ok, ref} = keep(st, run, task)
-    blocked = blocked(note)
+    blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
     stable = if blocked, do: nil, else: stable(st, task, note, ref)
     rest = note && note["rest_tokens"]
     handoff = div(byte_size(a.ctx.handoff), 4)
@@ -1533,6 +1533,14 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp blocked(_note), do: nil
+
+  defp over_budget("hard", %{tool_calls: 0, start_context: start}, budget)
+       when is_integer(start) and start >= budget,
+       do:
+         "the prompt starts at #{start} tokens, over the session budget of #{budget}, before any tool call; " <>
+           "a continue meets the same wall: shrink what the prompt inlines or raise loop session_tokens"
+
+  defp over_budget(_kind, _figures, _budget), do: nil
 
   defp stable(_st, _task, nil, _ref), do: nil
 

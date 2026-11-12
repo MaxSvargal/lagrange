@@ -3,7 +3,9 @@
 - [x] 1.1 Write `coding-loop/FR-279/S1` first in `packages/lagrange_loop/test/lagrange/loop/prompt_budget_test.exs`; red while `Prompt.findings/2` lists every finding. Then bound the list in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` by design D1. Verify S1 and `handoff_test.exs`, `repair_test.exs`, `coder_prompt_test.exs` with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. {tokens: 20000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- findings/2 lists every finding uncut (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/prompt_budget_test.exs -- a start check of 1360 findings opens the first prompt with a bounded list
-- [ ] 1.2 Write `coding-loop/FR-279/S2` first in the same file; red while the over-budget turn parks with "choose". Then add the blocked outcome to `Runner.overflowed` by D2. Verify S2, `soft_limit_test.exs` and `stopped_short_test.exs`. {tokens: 20000}
+- [x] 1.2 Write `coding-loop/FR-279/S2` first in the same file; red while the over-budget turn parks with "choose". Then add the blocked outcome to `Runner.overflowed` by D2. Verify S2, `soft_limit_test.exs` and `stopped_short_test.exs`. {tokens: 20000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- overflowed/7 reads only the note's blocked text (the code before this task)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prompt_budget_test.exs -- a first turn halted over the budget before any tool call parks blocked with the sizes
 
 ## 2. The watch
 
