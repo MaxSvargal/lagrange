@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Git, Inbox, Locks}
   alias Lagrange.Loop.{PriorityHold, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -94,6 +94,7 @@ defmodule Lagrange.Loop.Watch do
       in_flight: in_flight(live, host),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
+      line_affinity: config[:line_affinity],
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
       ran: ran,
@@ -147,7 +148,7 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   The start rule over the base's `rows` and `ctx` (`:live` loops as
   `%{changes, locks, kind}`, `:paused`, `:limit`, `:plan_approval`,
-  `:line_tasks`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
+  `:line_tasks`, `:line_affinity`, `:followups`, `:followups_max`, `:ran`, `:planning`, and
   optionally `:claimed`, the holders of changes others claim, `:parked`, the reason by change
   that a plan run of it waits on an answer (`coding-loop/FR-280`) or ended without landing on
   the same change text (`coding-loop/FR-281`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
@@ -365,7 +366,7 @@ defmodule Lagrange.Loop.Watch do
         else
           members =
             Enum.reduce(starts, [r], fn t, acc ->
-              if t.id != r.id and not MapSet.member?(taken, t.id) and t.apps == r.apps and
+              if t.id != r.id and not MapSet.member?(taken, t.id) and alike?(t, r, ctx) and
                    tasks(acc) + t.tasks <= ctx.line_tasks,
                  do: acc ++ [t],
                  else: acc
@@ -392,7 +393,7 @@ defmodule Lagrange.Loop.Watch do
       for {id, "waiting on " <> _} <- waiting,
           r = by_id[id],
           r.open != [] and r.dangling == [] and Enum.all?(r.open, &MapSet.member?(ids, &1)),
-          r.apps == first.apps,
+          alike?(r, first, ctx),
           do: r
 
     Enum.reduce(joiners, {line, waiting}, fn r, {line, waiting} ->
@@ -402,6 +403,11 @@ defmodule Lagrange.Loop.Watch do
          else: {line, waiting}
     end)
   end
+
+  # Two changes share a line when the Jaccard index of their app sets
+  # reaches `line_affinity` (`coding-loop/FR-349`); 1.0 is the equal-set rule.
+  defp alike?(a, b, ctx),
+    do: Batch.jaccard(MapSet.new(a.apps), MapSet.new(b.apps)) >= ctx.line_affinity
 
   defp tasks(line), do: Enum.sum(Enum.map(line, & &1.tasks))
 

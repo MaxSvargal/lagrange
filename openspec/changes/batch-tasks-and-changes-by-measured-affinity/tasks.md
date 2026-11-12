@@ -18,7 +18,9 @@
 
 ## 3. Lines
 
-- [ ] 3.1 Write `coding-loop/FR-349/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/line_affinity_test.exs` over `Watch` decisions on a fixture tree; S1 and S4 are red while `lines/4` and `join/4` compare app sets for equality. Then add `line_affinity: 0.5` to `Lagrange.Loop.Config` with its refusal and replace the equality in `lines/4` and `join/4` by design D6. Verify S1 to S4, `packages/lagrange_loop/test/lagrange/loop/line_test.exs` and `coding-loop/FR-038/S1` to `S3`. Fault-injection plan: keep the equality test in `join/4`; S4's F stays waiting and S4 fails. Oracle: the Jaccard of each fixture pair is computed by hand in the test. {tokens: 60000}
+- [x] 3.1 Write `coding-loop/FR-349/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/line_affinity_test.exs` over `Watch` decisions on a fixture tree; S1 and S4 are red while `lines/4` and `join/4` compare app sets for equality. Then add `line_affinity: 0.5` to `Lagrange.Loop.Config` with its refusal and replace the equality in `lines/4` and `join/4` by design D6. Verify S1 to S4, `packages/lagrange_loop/test/lagrange/loop/line_test.exs` and `coding-loop/FR-038/S1` to `S3`. Fault-injection plan: keep the equality test in `join/4`; S4's F stays waiting and S4 fails. Oracle: the Jaccard of each fixture pair is computed by hand in the test. {tokens: 60000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `join/4` kept the equal-app-set test, so F stayed waiting outside the line of C and D
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/line_affinity_test.exs:65 -- "a dependent joins its dependency's line by affinity"
 
 ## 4. The rule arm
 

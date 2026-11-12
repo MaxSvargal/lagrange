@@ -29,7 +29,9 @@ defmodule Lagrange.Loop.Config do
 
   `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
   (default 0.2, above 0 and at most 1) are the join test of a coder
-  session's batch (`coding-loop/FR-347`).
+  session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
+  above 0 and at most 1) is the Jaccard index of two changes' app sets at
+  which the watch puts them in one line (`coding-loop/FR-349`).
 
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
@@ -64,6 +66,7 @@ defmodule Lagrange.Loop.Config do
     plan_approval: :auto,
     task_share: 0.25,
     line_tasks: 12,
+    line_affinity: 0.5,
     finish: [],
     migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
     followups_max: 10,
@@ -113,7 +116,8 @@ defmodule Lagrange.Loop.Config do
     |> batching!()
   end
 
-  # `batch_rule:` and `batch_affinity:` (`coding-loop/FR-347`).
+  # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
+  # `line_affinity:` (`coding-loop/FR-349`).
   defp batching!(section) do
     unless section[:batch_rule] in [:affinity, :overlap],
       do:
@@ -122,7 +126,7 @@ defmodule Lagrange.Loop.Config do
           "loop: [batch_rule: #{inspect(section[:batch_rule])}] is neither :affinity nor :overlap"
         )
 
-    share!(section, :batch_affinity)
+    section |> share!(:batch_affinity) |> share!(:line_affinity)
   end
 
   defp share!(section, key) do
