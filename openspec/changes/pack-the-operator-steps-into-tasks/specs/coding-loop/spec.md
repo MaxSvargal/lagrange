@@ -84,3 +84,37 @@ the branch.
 - **GIVEN** two branches that conflict
 - **WHEN** the same command runs
 - **THEN** it exits 1 naming the second branch and main is unchanged
+
+### Requirement: `coding-loop/FR-341` - one command stops a loop
+
+`mix lagrange.loop stop LOOP` SHALL stop the named loop, record it as
+stopped by the caller and not as failed, and print the command that starts it
+again. A loop that is not running SHALL print "stop: nothing to stop" and
+exit 0.
+
+#### Scenario: a running loop is stopped {#coding-loop/FR-341/S1}
+- **GIVEN** a running loop
+- **WHEN** `stop LOOP` runs
+- **THEN** the loop is recorded as stopped, not failed, and the output names the restart command
+
+### Requirement: `coding-loop/FR-342` - answer resumes the run
+
+`mix lagrange.loop answer RUN TEXT` SHALL resume the run that asked, the way
+`run --from` does today by hand (the audit cites `loop.md:70`, to be re-read
+in the task), and print the unit or process that carries it.
+
+#### Scenario: the run goes on after the answer {#coding-loop/FR-342/S1}
+- **GIVEN** a run that waits on an ask
+- **WHEN** `answer RUN "yes"` runs
+- **THEN** the run continues from the task that asked, with no second command
+
+### Requirement: `coding-loop/FR-343` - one list of every hold and what lifts it
+
+`mix lagrange.loop holds` SHALL list every hold (spend, priority, staging,
+stream, change) with the command that lifts each, one row per hold, and read
+only.
+
+#### Scenario: each hold names its lift {#coding-loop/FR-343/S1}
+- **GIVEN** a spend hold on a change and a stream hold
+- **WHEN** `holds` runs
+- **THEN** two rows print, each with its `resume` command, and nothing is written

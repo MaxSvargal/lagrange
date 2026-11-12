@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - {id: verification/FR-1196/S1, test: test/mix/tasks/cli_names_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1196/S2, test: test/mix/tasks/cli_names_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1197/S1, test: test/mix/tasks/host_dry_run_test.exs, app: lagrange_host}
+  - {id: verification/FR-1197/S2, test: test/mix/tasks/host_dry_run_test.exs, app: lagrange_host}
+  - {id: verification/FR-1198/S1, test: test/gatehouse/cli_test.exs, app: gatehouse}
+  - {id: verification/FR-1198/S2, test: test/gatehouse/cli_test.exs, app: gatehouse}
+  - {id: verification/FR-1199/S1, test: test/mix/tasks/host_flags_test.exs, app: lagrange_host}
+  - {id: verification/FR-1199/S2, test: test/mix/tasks/loop_approve_commit_test.exs, app: lagrange_loop}
+  - {id: verification/FR-1200/S1, test: test/mix/tasks/shim_test.exs, app: gatehouse}
+  - {id: verification/FR-1200/S2, test: test/mix/tasks/cli_names_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1201/S1, test: test/mix/tasks/inbox_report_test.exs, app: gatehouse}
+  - {id: verification/FR-1202/S1, test: test/mix/tasks/cli_names_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1202/S2, test: test/mix/tasks/cli_names_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1203/S1, test: test/mix/tasks/cli_names_callers_test.exs, app: gatehouse_openspec}
+  - {id: coding-loop/FR-335/S1, test: test/mix/tasks/loop_inbox_read_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-335/S2, test: test/mix/tasks/loop_inbox_read_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-336/S1, test: test/mix/tasks/loop_status_read_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-337/S1, test: test/mix/tasks/loop_flags_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-337/S2, test: test/mix/tasks/loop_flags_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-338/S1, test: test/gatehouse/cli_test.exs, app: gatehouse}
+  - {id: coding-loop/FR-339/S1, test: test/mix/tasks/loop_approve_commit_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-339/S2, test: test/mix/tasks/loop_approve_commit_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-340/S1, test: test/mix/tasks/loop_pause_target_test.exs, app: lagrange_loop}
+  - {id: deployment/FR-353/S1, test: test/mix/tasks/host_flags_test.exs, app: lagrange_host}
+  - {id: deployment/FR-353/S2, test: test/mix/tasks/host_dry_run_test.exs, app: lagrange_host}
+  - {id: deployment/FR-354/S1, test: test/lagrange_host/prepush_script_test.exs, app: lagrange_host}
+  - {id: deployment/FR-354/S2, test: test/lagrange_host/prepush_script_test.exs, app: lagrange_host}

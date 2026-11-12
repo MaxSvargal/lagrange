@@ -61,6 +61,7 @@ Each item names the existing task checked first.
   --batch NAME` merges the lane branches into a batch, runs the host prepush,
   imports the pass (`gatehouse.passed.import`) and pushes main. `Land.land/5`
   exists (`land.ex:28`) for one branch and has no CLI caller.
+- **Gaps found by the 2026-11-13 audit** (`coding-loop/FR-341` to `343`, `deployment/FR-355`): `lagrange.loop stop LOOP`; `answer` resumes the run itself; `lagrange.loop holds`, every hold with the command that lifts it; `host.forward_log`, the mirror post-receive forward log. Changes to existing commands are in the draft `unify-the-platform-command-line` (linked both ways); the fast read-only `inbox` is its `coding-loop/FR-335`, and task 2.1 here depends on it.
 - **Gate alias**: not duplicated. `gatehouse.run GATE` running a product
   alias and recording its pass is the draft
   `record-a-pass-from-a-products-own-prepush` (`testing/FR-1226` to `1228`);
@@ -76,7 +77,7 @@ Each item names the existing task checked first.
 
 Apps: `lagrange_loop`, `lagrange_host`, `gatehouse`, `gatehouse_openspec`.
 Capabilities: `coding-loop`, `verification`, `deployment`. Depends on
-`record-a-pass-from-a-products-own-prepush` for the gate alias only.
+`record-a-pass-from-a-products-own-prepush` for the gate alias only; related draft `unify-the-platform-command-line`.
 
 ## Consumers
 

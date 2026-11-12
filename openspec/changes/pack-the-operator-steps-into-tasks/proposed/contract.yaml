@@ -24,3 +24,7 @@ scenarios:
   - {id: verification/FR-1195/S2, test: test/mix/tasks/gatehouse_worktree_test.exs, app: gatehouse}
   - {id: deployment/FR-352/S1, test: test/lagrange_host/loop_wrapper_test.exs, app: lagrange_host}
   - {id: deployment/FR-352/S2, test: test/lagrange_host/loop_wrapper_test.exs, app: lagrange_host}
+  - {id: coding-loop/FR-341/S1, test: test/mix/tasks/loop_stop_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-342/S1, test: test/mix/tasks/loop_answer_resume_test.exs, app: lagrange_loop}
+  - {id: coding-loop/FR-343/S1, test: test/mix/tasks/loop_holds_test.exs, app: lagrange_loop}
+  - {id: deployment/FR-355/S1, test: test/mix/tasks/host_forward_log_test.exs, app: lagrange_host}

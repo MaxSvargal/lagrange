@@ -31,6 +31,19 @@
   Fault-injection: push main before the pass is imported; S2 finds main moved.
   Caught-by: `packages/lagrange_loop/test/mix/tasks/loop_land_test.exs`.
 
+- [ ] 3.4 Write `coding-loop/FR-341/S1` first in `packages/lagrange_loop/test/mix/tasks/loop_stop_test.exs`; red with no `stop`. Then add `lagrange.loop stop LOOP`. Verify the file. {tokens: 50000}
+  Fault-injection: record a stopped loop as failed; S1 fails.
+  Caught-by: `packages/lagrange_loop/test/mix/tasks/loop_stop_test.exs`.
+- [ ] 3.5 Write `coding-loop/FR-342/S1` first in `packages/lagrange_loop/test/mix/tasks/loop_answer_resume_test.exs`. Then make `answer` resume the run. Verify the file. {tokens: 50000}
+  Fault-injection: answer without resuming; S1 finds the run still waiting.
+  Caught-by: `packages/lagrange_loop/test/mix/tasks/loop_answer_resume_test.exs`.
+- [ ] 3.6 Write `coding-loop/FR-343/S1` first in `packages/lagrange_loop/test/mix/tasks/loop_holds_test.exs`. Then add `lagrange.loop holds`. Verify the file. {tokens: 40000}
+  Fault-injection: omit the stream hold; S1 counts one row.
+  Caught-by: `packages/lagrange_loop/test/mix/tasks/loop_holds_test.exs`.
+- [ ] 3.7 Write `deployment/FR-355/S1` first in `packages/lagrange_host/test/mix/tasks/host_forward_log_test.exs`. Then add `host.forward_log`. Verify the file. {tokens: 40000}
+  Fault-injection: hide a failed forward; S1 lists nothing.
+  Caught-by: `packages/lagrange_host/test/mix/tasks/host_forward_log_test.exs`.
+
 ## 4. Gates
 
 - [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate pack-the-operator-steps-into-tasks --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
