@@ -30,6 +30,52 @@ defmodule Gatehouse.BaseRefTest do
     end
   end
 
+  describe "resolve/1" do
+    setup do
+      Gatehouse.Config.put_override(:base_env, :unset)
+      on_exit(fn -> Gatehouse.Config.delete_override(:base_env) end)
+    end
+
+    @tag scenario: "testing/FR-1214/S1"
+    test "the repository setting beats a stale product variable", %{tmp_dir: dir} do
+      config(dir, ~s([base: "main"]))
+
+      script = "IO.inspect(Gatehouse.Base.resolve(#{inspect(dir)}))"
+      paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+      env = [{"RESHER_BASE_REF", "develop"}, {"GATEHOUSE_BASE", ""}]
+      {out, 0} = System.cmd("elixir", paths ++ ["-e", script], env: env, stderr_to_stdout: true)
+
+      assert String.trim(out) == ~s({"main", :config})
+      assert Base.resolve(dir) == {"main", :config}
+    end
+
+    @tag scenario: "testing/FR-1214/S2"
+    test "GATEHOUSE_BASE wins over the setting, the flag wins over both", %{tmp_dir: dir} do
+      config(dir, ~s([base: "main"]))
+      Gatehouse.Config.put_override(:base_env, "release")
+      assert Base.resolve(dir) == {"release", :env}
+      assert Base.ref(dir) == "release"
+      assert Base.with_ref("topic", fn -> Base.resolve(dir) end) == {"topic", :flag}
+    end
+
+    test "is main from the default with nothing set", %{tmp_dir: dir} do
+      assert Base.resolve(dir) == {"main", :default}
+    end
+
+    test "an empty GATEHOUSE_BASE is no override", %{tmp_dir: dir} do
+      Gatehouse.Config.put_override(:base_env, "")
+      assert Base.resolve(dir) == {"main", :default}
+    end
+
+    test "labels each source as a person reads it" do
+      assert Base.source_label(:flag) == "--base"
+      assert Base.source_label(:env) == "GATEHOUSE_BASE"
+      assert Base.source_label(:config) == ".gatehouse.exs"
+      assert Base.source_label(:default) == "default"
+    end
+  end
+
   describe "skip/2" do
     setup %{tmp_dir: dir} do
       repo!(dir, %{"a.txt" => "a\n"})
