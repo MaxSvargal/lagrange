@@ -201,7 +201,7 @@
       changed_when: false
 
     # deployment/FR-250/S2 : an existing checkout keeps its work
-    - name: A local commit and an uncommitted file in dev1's clone
+    - name: A local commit and an uncommitted change to a tracked file in dev1's clone
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -210,7 +210,7 @@
           echo mine > mine.txt
           git add mine.txt
           git -c user.name=dev1 -c user.email=dev1@example.com commit -q -m mine
-          echo scratch > scratch.txt
+          echo scratch >> mine.txt
           git rev-parse HEAD
       become_user: dev1
       register: loop_head_before
@@ -254,14 +254,14 @@
       changed_when: false
       failed_when: false
 
-    - name: The clone's commit and file are unchanged and the old profile file is left as it was
+    - name: The clone's commit and uncommitted change are unchanged and the old profile file is left as it was
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           cd /home/dev1/loops/demo
           test "$(git rev-parse HEAD)" = "{{ loop_head_before.stdout_lines[-1] }}"
-          test -f scratch.txt
+          grep -qx scratch mine.txt
           grep -q LAGRANGE_LOOP_DATABASE_URL /home/dev1/.profile.loop
       become_user: dev1
       changed_when: false
