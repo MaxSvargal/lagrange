@@ -55,8 +55,9 @@ defmodule Lagrange.Loop.Staging do
   Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
   the commands the deploy and the scratch worktree's preparation run),
   `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
-  verdict record does not hold),
-  `:base` and `:worktrees`.
+  verdict record does not hold), `:scope` (the `systemd-run` that runs that
+  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base` and
+  `:worktrees`.
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
   def tick(root, head, config, opts \\ []) do
@@ -187,7 +188,7 @@ defmodule Lagrange.Loop.Staging do
   defp grade(root, head, tree, opts) do
     with :ok <- backoff(root, head, opts[:now]),
          {:ok, dir} <- prepare(root, head, opts),
-         {:ok, check} <- graded(dir, opts) do
+         {:ok, check} <- graded(dir, head, opts) do
       status = if check.passed, do: "ok", else: "failed"
 
       failed =
@@ -223,9 +224,15 @@ defmodule Lagrange.Loop.Staging do
     end
   end
 
-  # A run that names no failing step, or ended `environment`, graded nothing.
-  defp graded(dir, opts) do
-    grade = opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main"))
+  # A run that names no failing step, or ended `environment`, graded nothing. With
+  # `:scope` the run is a scope unit of its own in the run slice (`deployment/FR-349`).
+  defp graded(dir, head, opts) do
+    scope =
+      if exe = opts[:scope],
+        do: [scope: {exe, "lagrange-gate-#{short(head)}-#{System.os_time(:second)}"}],
+        else: []
+
+    grade = opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main", scope))
     check = grade.(dir)
 
     cond do

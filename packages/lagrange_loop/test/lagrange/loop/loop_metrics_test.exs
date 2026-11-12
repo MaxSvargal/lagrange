@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
              "failed_units" => 1,
              "parked" => 0,
              "interventions" => 1,
+             "oom_killed" => 0,
              "unattended" => false
            }
 

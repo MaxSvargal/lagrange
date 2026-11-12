@@ -50,7 +50,9 @@ defmodule Lagrange.Loop.Gate do
   output and exit status read as a local run's; a host ssh cannot reach
   ends the check `environment: :unreachable` with the command to fix it,
   and nothing runs here instead. `:log_dir` and `:run` place the output
-  file (`coding-loop/FR-263`), local or remote.
+  file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
+  (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
+  slice (`deployment/FR-349`), out of the caller's own unit.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -68,7 +70,7 @@ defmodule Lagrange.Loop.Gate do
       | Keyword.get(opts, :env, [])
     ]
 
-    argv = [exe | head ++ [gate, "--base", base, "--json"]]
+    argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
 
     {check, out, status} =
       case run(argv, dir, env, opts[:host], opts) do
@@ -100,6 +102,13 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, _profile), do: check
+
+  defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
+    [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
+      ["--slice=" <> Lagrange.Loop.Limits.slice(), "--unit=" <> unit, "--" | argv]
+  end
+
+  defp scoped(argv, _host, _scope), do: argv
 
   @doc "The remote shell line that runs `argv` in `dir` under `env`."
   @spec remote(Path.t(), [{String.t(), String.t() | nil}], [String.t()]) :: String.t()

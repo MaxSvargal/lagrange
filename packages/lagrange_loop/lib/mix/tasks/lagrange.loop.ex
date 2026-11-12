@@ -169,7 +169,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> resume() end)
 
       ["limits"] ->
-        with_repo(fn -> limits(opts) end)
+        with_repo(fn -> limits(opts, profile) end)
 
       ["gc"] ->
         with_repo(fn -> gc(opts) end)
@@ -219,7 +219,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     else
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}" <>
+          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}" <>
             if(r["unattended"], do: "  unattended", else: "")
         )
       end
@@ -436,14 +436,28 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp limits(opts) do
+  defp limits(opts, profile) do
     case opts[:turns] do
       nil -> :ok
       "none" -> Lagrange.Loop.Limits.set_turns(nil)
       n -> Lagrange.Loop.Limits.set_turns(String.to_integer(n))
     end
 
-    Mix.shell().info("turns: #{inspect(Lagrange.Loop.Limits.turns())}")
+    case Lagrange.Loop.Limits.turns() do
+      nil ->
+        n =
+          Lagrange.Loop.Limits.limit(
+            path: System.get_env("PATH", ""),
+            run_memory: profile.run_memory
+          )
+
+        Mix.shell().info(
+          "turns: #{n} (default: the smaller of the cores and the memory runs may hold over run_memory)"
+        )
+
+      n ->
+        Mix.shell().info("turns: #{n}")
+    end
   end
 
   defp gc(opts) do
