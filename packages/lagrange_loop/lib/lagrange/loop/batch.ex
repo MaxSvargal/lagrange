@@ -2,7 +2,13 @@ defmodule Lagrange.Loop.Batch do
   @moduledoc """
   Whether the next task joins the session's batch (`coding-loop/FR-051`)
   and whether the session rotates at a task boundary (`coding-loop/FR-052`).
-  The runner never reorders tasks to grow a batch.
+  Under `batch_rule: :overlap` a task joins when its write set overlaps the
+  batch's, and the runner takes tasks in `tasks.md` order. Under
+  `batch_rule: :affinity`, the default, a task also joins when its
+  affinity to one task of the batch reaches `batch_affinity`
+  (`coding-loop/FR-347`), and the runner may take a later task of the
+  change first when no dependency holds it back (`coding-loop/FR-348`,
+  `Lagrange.Loop.Schedule`).
   """
   @moduledoc tier: :internal
 

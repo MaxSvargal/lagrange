@@ -14,7 +14,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/plan.ex -- `Schedule.next/4` given no open batch, so the plan folded in `tasks.md` order and printed three sessions
   Caught-by: packages/lagrange_loop/test/lagrange/loop/schedule_test.exs:81 -- "the dry-run plan shows the runner's order" (the contract places S5 in schedule_test.exs)
 - [x] 2.3 Add to the planner's prompt in `Lagrange.Loop.PlanRun` one sentence asking for `{after: N.M}` on a task that needs an earlier task's work and shares no path with it. Verify `grep -c '{after:' packages/lagrange_loop/lib/lagrange/loop/plan_run.ex` prints 1 and `mix test packages/lagrange_loop/test/lagrange/loop/plan_approval_test.exs` passes. {no-behavior: prompt text; the marker's effect is graded by 2.1} {tokens: 15000}
-- [ ] 2.4 Replace the moduledoc sentence of `Lagrange.Loop.Batch` that says the runner never reorders tasks with the rule per `batch_rule`, and name `coding-loop/FR-347` and `coding-loop/FR-348` in the moduledocs of `Batch` and `Schedule`. Verify `mix docs` builds with no warning for the two modules. {no-behavior: documentation} {tokens: 10000}
+- [x] 2.4 Replace the moduledoc sentence of `Lagrange.Loop.Batch` that says the runner never reorders tasks with the rule per `batch_rule`, and name `coding-loop/FR-347` and `coding-loop/FR-348` in the moduledocs of `Batch` and `Schedule`. Verify `mix docs` builds with no warning for the two modules. {no-behavior: documentation} {tokens: 10000}
 
 ## 3. Lines
 
