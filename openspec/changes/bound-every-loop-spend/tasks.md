@@ -60,7 +60,7 @@
 
 ## 10. A task whose check already passes
 
-- [ ] 10.1 Write `coding-loop/FR-289/S1` first in `packages/lagrange_loop/test/lagrange/loop/passing_start_test.exs`; red while the first prompt does not say the check passes. Then state it in `Prompt.first/1` and `Prompt.next/1` by D10. Verify S1 and `coder_prompt_test.exs`. {tokens: 15000}
+- [x] 10.1 Write `coding-loop/FR-289/S1` first in `packages/lagrange_loop/test/lagrange/loop/passing_start_test.exs`; red while the first prompt does not say the check passes. Then state it in `Prompt.first/1` and `Prompt.next/1` by D10. Verify S1 and `coder_prompt_test.exs`. {tokens: 15000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- first/1 says nothing when the start check passes (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/passing_start_test.exs -- a passing start check is named in the first prompt
 

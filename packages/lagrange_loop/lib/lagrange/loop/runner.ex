@@ -999,6 +999,7 @@ defmodule Lagrange.Loop.Runner do
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: check.findings,
+      passed: check.passed == true and Map.get(check, :failing, []) == [],
       handoff:
         Handoff.build(
           st.worktree,

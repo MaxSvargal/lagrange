@@ -136,7 +136,8 @@ defmodule Lagrange.Loop.Prompt do
   then the fields and the handoff.
   """
   @spec first(map()) :: String.t()
-  def first(ctx), do: Enum.join([head(ctx), body(ctx), notes(ctx), ctx.handoff], "\n")
+  def first(ctx),
+    do: Enum.join([head(ctx), body(ctx), passing(ctx), notes(ctx), ctx.handoff], "\n")
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -146,6 +147,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        passing(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
@@ -243,6 +245,12 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.brief}
     """
   end
+
+  defp passing(%{passed: true}),
+    do:
+      "The task's check already passes with nothing failing. If the task's verify step already holds, prove it with the command's output; otherwise name what is still missing, then build that part."
+
+  defp passing(_ctx), do: ""
 
   defp notes(ctx) do
     case Map.get(ctx, :notes, []) do
