@@ -68,4 +68,34 @@ defmodule Ops.LoopRehearsalScopeTest do
     assert text =~ "rehearse x"
     assert text =~ "rehearse y"
   end
+
+  defp land!(dir, trailer) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+    put!(dir, "openspec/changes/x/tasks.md", "- [ ] 1.1 Do\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "lane/x"])
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    tree = Ops.LoopRehearsal.tree(dir)
+    put!(dir, "openspec/changes/x/rehearsal.txt", "cli: 1\nmodel: m\ntree: #{tree}\n")
+    commit!(dir, "Change the runner" <> trailer)
+    git!(dir, ["checkout", "-q", "-b", "land/batch", "main"])
+    git!(dir, ~w(-c user.name=t -c user.email=t@t merge -q --no-ff lane/x -m Merge))
+    dir
+  end
+
+  test "precommit on a land branch reads the trailers of the lane commits it merges",
+       %{tmp_dir: dir} do
+    land!(dir, "\n\nChange: x\nTask: 1.1")
+
+    assert Ops.LoopRehearsal.run(dir, base: "main", scope: :touched) == :ok
+  end
+
+  test "a merged accounting change with no trailer anywhere still names no change",
+       %{tmp_dir: dir} do
+    land!(dir, "")
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
+    assert text =~ "names no change"
+  end
 end
