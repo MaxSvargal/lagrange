@@ -36,7 +36,7 @@
 - name: The installed set's files
   ansible.builtin.stat:
     path: "{{ lagrange_prewarm_dir }}/{{ item }}"
-  loop: [mix.lock, bin/esbuild, bin/tailwind]
+  loop: [mix.lock, .complete, bin/esbuild, bin/tailwind]
   register: lagrange_prewarm_files
 
 - name: Does the set match its inputs
