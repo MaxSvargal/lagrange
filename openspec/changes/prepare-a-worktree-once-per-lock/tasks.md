@@ -37,7 +37,8 @@
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "two hand-backs of one lane at once each pass and keep one build"
   Fault-injection: packages/gatehouse/lib/gatehouse/handback/slot.ex -- the slot never taken, every run at a new throwaway path as on the base
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "a second hand-back on an unchanged lock compiles no dependency"
-  Open (2026-11-13): `mix precommit` passes but for `loop.rehearsal`, which needs `openspec/changes/prepare-a-worktree-once-per-lock/rehearsal.txt` from `mix lagrange.loop rehearse` with a signed-in agent CLI on the loop host. The `MEASURED` hand-back wall time and added disk are still to be recorded.
+  Open (2026-11-13): `mix precommit` passes but for `loop.rehearsal`, which needs `openspec/changes/prepare-a-worktree-once-per-lock/rehearsal.txt` from `mix lagrange.loop rehearse` with a signed-in agent CLI on the loop host.
+  MEASURED 2026-11-13 on the owner's macOS laptop (Darwin 25.5), two `mix gatehouse.handback` runs of `lane/worktree-once` at 65a1049 one after the other, with the loop host's split (`precommit --all` here), each red only on `loop.rehearsal`: the first, with no slot, 401 s at load 8 to 13, leaving a slot of 2,285,568 KiB by `du -sk` (copy-on-write clones count in full); the second, from the parked builds, 253 s at load 13 to 17, the slot growing by 5,524 KiB and the volume's used blocks by 34,856 KiB. `boundary.packages` took 344.0 s then 150.7 s and `gettext` 150.9 s then 37.7 s.
 
 ## 5. One command for a lane worktree
 

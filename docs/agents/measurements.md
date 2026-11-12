@@ -34,6 +34,10 @@ MEASURED 2026-11-05: 12.77 s to 2.92 s warm (median of 3), the same findings. Ta
 
 MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned `_build` 470 MiB. Table: `keep-lanes-from-filling-the-disk` design, "Measurements".
 
+### A hand-back from parked builds ([`testing-runs.md`](testing-runs.md))
+
+MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.handback` 401 s, a second on the same lock 253 s, adding 34,856 KiB of used blocks; the slot holds 2.2 GiB by `du`. Record: `prepare-a-worktree-once-per-lock` tasks.md, 4.1.
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit
