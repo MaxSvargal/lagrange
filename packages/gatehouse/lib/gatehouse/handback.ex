@@ -8,7 +8,10 @@ defmodule Gatehouse.Handback do
   checks there with the lane's `deps/` and a clone of its `_build/`, records
   the verdict under the merged tree's hash in `Gatehouse.Verdicts` and
   removes the throwaway worktree. The lane's own worktree is left as it was,
-  but for the renumbering commit.
+  but for the renumbering commit and the hand-back's slot under its ignored
+  `_build/`: the throwaway worktree sits at one path per lane there, and each
+  ignored `_build/` of it waits in the slot for the next run, which compiles
+  only what changed (`prepare-a-worktree-once-per-lock` 4.1).
 
   The checks are the prepush gate (`docs/agents/gates.md` T4 re-runs
   T2), `mix gatehouse.run prepush --json`, then the seed repeat
@@ -18,7 +21,7 @@ defmodule Gatehouse.Handback do
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
-  alias Gatehouse.Handback.Host
+  alias Gatehouse.Handback.{Host, Slot}
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
@@ -72,14 +75,12 @@ defmodule Gatehouse.Handback do
   end
 
   defp trial(root, head, base, opts, renumbered?) do
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-handback-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    {dir, slot} = Slot.take(root)
 
     try do
-      with {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),
+      with :ok <- Slot.clear(root, dir),
+           {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),
+           :ok <- Slot.restore(slot, dir),
            :ok <- merge(dir, base),
            {:ok, tree} <- git(dir, ["write-tree"]) do
         case renumber(opts, dir, root, base) do
@@ -100,9 +101,11 @@ defmodule Gatehouse.Handback do
         :error -> {:error, "hand-back: git could not set up the trial merge in #{dir}"}
       end
     after
+      Slot.park(slot, dir)
       git(root, ["worktree", "remove", "--force", dir])
       File.rm_rf(dir)
       git(root, ["worktree", "prune"])
+      Slot.release(slot)
     end
     |> case do
       {:renumbered, text} ->
@@ -165,8 +168,9 @@ defmodule Gatehouse.Handback do
   defp check(root, dir, verdict, opts) do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
-    if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
-    if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
+    trial_build = Path.join(dir, "_build")
+    if File.dir?(build) and not File.dir?(trial_build), do: clone_build(build, trial_build)
+    if File.dir?(build), do: relink(build, trial_build)
     if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
 
     env =
@@ -333,6 +337,15 @@ defmodule Gatehouse.Handback do
   end
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
+
+  # The lane's build but the hand-back's own slot in it.
+  defp clone_build(from, to) do
+    File.mkdir_p!(to)
+
+    for entry <- File.ls!(from),
+        entry != Slot.name(),
+        do: clone(Path.join(from, entry), Path.join(to, entry))
+  end
 
   defp clone(from, to) do
     flags =
