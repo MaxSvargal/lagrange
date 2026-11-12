@@ -2,9 +2,9 @@
 
 ### Requirement: `coding-loop/FR-323` - a generic capability is drafted into the platform
 
-When a change's artifacts show a capability that holds no noun from its
-product's glossary and that a second product uses or lists in a `wants:`
-line, the loop SHALL draft a platform change that moves the capability
+New: nothing moves a product capability into a package (the extension
+contract is runtime extension points, and `promoted.tsv` promotes tests).
+When a change marks a capability `generic:` in its `.openspec.yaml`, its artifacts hold no noun from the product glossary, and a second product uses it or lists it in `wants:`, the loop SHALL draft a platform change that moves the capability
 into a Lagrange package and SHALL add that draft to the product change's
 `depends_on`. The draft is a `status: draft` change like any other: the
 loop SHALL NOT edit a platform package from the product's lane, and the

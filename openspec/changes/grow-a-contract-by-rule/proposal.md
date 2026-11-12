@@ -7,60 +7,54 @@ platform already provides both. Three code paths make that stop certain:
 
 - `Gatehouse.OpenSpec.Escalation.widened/2`
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex:61-86`)
-  reports every resource or app a proposed contract names beyond its
-  proposal as the person's to decide, whatever the resource is.
+  leaves every resource or app a proposed contract names beyond its
+  proposal to the person (`verification/FR-1008`), whatever the resource.
 - `Lagrange.Loop.Inbox.entries/2`
   (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:118-119`) addresses
-  every waiting ask that starts "change request filed:" to the person, with
-  no look at what the request changes.
+  every ask that starts "change request filed:" (written at
+  `runner.ex:1292`) to the person, without reading the request.
 - `Gatehouse.OpenSpec.PersonQueue` lists every open SCR
-  (`person_queue.ex:109-141`, `open_scr?/2`), and an accepted SCR is a
-  `Status:` word with a `## Decision` section by a named actor
-  (`scr.ex:23-24`, `scr_status.ex:121`). Nothing records why a request was
-  small enough to accept by rule.
+  (`person_queue.ex:109-141`), and `needs_person --accept` answers one "as
+  recommended" (`gatehouse.needs_person.ex:6-8`) with a `## Decision` by a
+  named author (`scr_status.ex:121`, `verification/FR-1121`). Nothing
+  records why a request was small enough to accept by rule.
 
-Two growths are common and safe, and a third is common and worth keeping:
-a contract that adds resources the platform already provides, a contract
-that adds resources a dependency change already declares, and a capability
-a product built that has no product noun and that a second product wants.
-Today the first two wait on a person and the third stays in the product.
+## What exists, and what this change reuses
+
+A survey of the tree on 2026-11-12:
+
+| Mechanism | Where | Verdict |
+|---|---|---|
+| Approval trailers `Approved-By: person\|orchestrator\|runner` and `Approval-Rule:` (`by-name`, `outside-the-escalation-list`, a rule name) | `approve.ex:279-290`, `plan_run.ex:345-346` | Reused. An SCR acceptance commit carries the same two trailers. |
+| Standing approval rules: `openspec: [approval_rules:]`, `shadow` and `on` modes, `per_day`, holds on red base or revert (`verification/FR-1108`, `FR-1109`, `coding-loop/FR-028`, `FR-029`) | open change `approve-small-work-by-a-standing-rule` (deferred, maintenance drafts only) | Reused. SCR rules become a second `covers:` kind of the same table, so one table, one mode switch and one set of holds. Its Deferred note ("build it when a product asks for its first rule") is met by this request. |
+| SCR status words, `## Decision` with `By:`, `Date:`, `Rationale:` (`verification/FR-1121`); `Blast-radius` of an SCR (`verification/FR-1120`) | open change `queue-every-persons-decision-in-one-place`; `scr_status.ex`, `person_queue.ex` | Extended: a `By:` that names a rule needs a `## Delta`. |
+| Accepted SCR rewrites a task (`verification/FR-1135`, `Scr.accepted?/1`, `scr.ex:23-24`) | open change `let-an-accepted-scr-rewrite-the-task-it-covers` | Unchanged; a rule acceptance counts as accepted there. |
+| Escalation list: principles, settings, `critical`, widened contract (`verification/FR-1008`, `escalation.ex:35`) | `escalation.ex` | Extended: a widened contract an SCR classified `generic-extension` is not a reason. |
+| SCR rework count (`outcomes.ex:112-123`) | `metrics/outcomes.ex` | Extended with the rule/person split. |
+| Extension contract, `let-extensions-extend-the-host` | archive `2026-10-29-add-the-extension-contract` | Not a fit: runtime extension points, nothing about moving a product feature into a package. |
+| `promoted.tsv`, `promoted_pointers.ex` | archived scenarios | Not a fit: promotes tests, not features. |
+| Standing permissions (`~/.claude/standing-permissions.md`) | owner's user config, outside the repository | Not a fit as authority: not versioned or checked. Rule tables live in `.gatehouse.exs`, which agents cannot edit (`verification/FR-1003`). |
 
 ## What Changes
 
-- **A contract delta classifier.** A change request that only adds
-  resources is classified `generic-extension` when each added resource is
-  provided by a platform package or declared by a change in `depends_on`
-  (directly or through `infer-dependencies-from-contracts`). It is
-  `person-only` when it touches money, a tenant's isolation rules,
-  security or data loss, or removes or reshapes a resource, whatever else
-  it holds. Everything else is `ordinary`.
-- **A rule decision.** For `generic-extension` the orchestrator may accept
-  the SCR itself, and the acceptance records the classification and the
-  rule's reason. The SCR leaves the person queue. `person-only` and
-  `ordinary` stay where they are.
-- **The evidence lives in the SCR file.** The SCR holds a `## Delta`
-  section with `Classification:`, `Rule:` and `Evidence:` lines, and the
-  `## Decision` section names the outcome. A rule acceptance with no such
-  section is a finding.
-- **A promotion path.** When a change's artifacts show a capability with
-  no product noun that a second product uses or wants, the loop drafts a
-  platform change that moves it into a Lagrange package, and adds that
-  draft to the product change's `depends_on`.
-- **A metric.** The report counts person stops avoided: SCRs accepted by
-  rule, by classification, beside the SCRs that reached the person.
+- **A classifier** (`verification/FR-1190`), new: nothing reads what an
+  SCR changes. It reuses `Contract.parse/1` and the added-resource logic of
+  `widened/2`.
+- **A rule decision** (`verification/FR-1191`): routing, the `## Delta`
+  evidence and the trailers, on top of FR-1108's rule table and FR-1121's
+  decision section.
+- **A metric** (`verification/FR-1192`): extends the SCR count of
+  `outcomes.ex`.
+- **A promotion draft** (`coding-loop/FR-323`), new: no mechanism moves a
+  product capability into a package.
 
 ## Non-Goals
 
-- Deciding what is generic by taste. The classifier reads only the
-  contract, the proposal, the platform's declared resources and
-  `depends_on`; a doubt is `ordinary`, which goes to the person as today.
-- Weakening `Escalation`: an approval of a change whose contract names an
-  undeclared resource still waits on a person unless the SCR classified
-  it `generic-extension`.
-- Editing an approved `contract.yaml`. Growth is a proposed contract plus
-  an SCR, as today.
-- Moving code between repositories. Promotion drafts the change; an
-  ordinary lane implements it.
+- A second rule table, mode switch or hold logic. All come from
+  `approve-small-work-by-a-standing-rule`.
+- Classifying by taste: a doubt is `ordinary` and goes to the person.
+- Editing an approved `contract.yaml`, or editing a platform package from
+  a product lane.
 
 ## Capabilities
 
@@ -70,24 +64,50 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds three requirements (the classifier, the rule
-  decision with its evidence, the metric).
-- `coding-loop`: adds one requirement (the promotion draft).
+- `verification`: adds `verification/FR-1190` to `FR-1192`.
+- `coding-loop`: adds `coding-loop/FR-323`.
 
 ## Impact
 
 - `packages/gatehouse_openspec`: a new `Gatehouse.OpenSpec.ScrDelta`;
-  `Escalation`, `PersonQueue` and `Scr` read it; `Metrics.Outcomes`
-  counts it (`metrics/outcomes.ex:112-123` counts SCR rework today).
-- `packages/lagrange_loop`: `Inbox.entries/2` addresses a
-  `generic-extension` ask to the orchestrator; a promotion step drafts the
-  platform change.
+  `Escalation`, `PersonQueue`, `ScrStatus` and `Metrics.Outcomes` read it;
+  the approve trailer shape gains a `scr/<class>` rule value.
+- `packages/lagrange_loop`: `Inbox.entries/2` routes by class; a promotion
+  step.
+- `docs/deciding-a-change-request-without-a-person.md`: the map.
 
 ## Consumers
 
 - RESHER: change 151 (accounts and tenancy). Cost: none; its SCR is
-  classified on the next read. Escape hatch: a person may overrule any
-  rule acceptance by a later SCR.
+  classified on the next read. Escape hatch: rules start in `shadow`
+  (FR-1108), and a person may overrule any rule acceptance by a later SCR.
 - axonn, Reelsberry: same cost; promotion is where a shared capability
-  moves to the platform. Escape hatch: the promotion draft is a draft a
-  person approves like any other.
+  moves to the platform.
+
+## Evidence
+
+- RESHER change 151 stopped on 2026-11-12 on an SCR for accounts and
+  tenancy, both provided by the platform.
+- The SCR rework count already exists (`outcomes.ex:123`), so the rate of
+  such stops is measurable before the rule turns on.
+
+## Follow-ups
+
+Improvements the survey found; none is built by this change.
+
+1. `approve-small-work-by-a-standing-rule` keeps `Deferred:` at its top;
+   with this change it has its first customer, so lift the deferral and
+   build the rule table first (task order: that change, then 1.1 here).
+2. `Approval-Rule` values are free strings (`approve.ex:279-290`). A fixed
+   vocabulary (`by-name`, `outside-the-escalation-list`, `rule:<name>`,
+   `scr/<class>`) checked on the approve commit would let reports group
+   them.
+3. The inbox decides the addressee from a string prefix
+   (`inbox.ex:160`). A structured `kind:` on the task run would remove the
+   parse in `runner.ex:2173`.
+4. A product-side `.openspec.yaml` key for a feature's genericity
+   (`generic:`) would let `mix gatehouse.openspec.status` list promotion
+   candidates without reading prose.
+5. The digest (`send-each-person-a-daily-digest`) could list the SCRs
+   accepted by rule in the last day, so a person reviews the rule's work
+   without being asked.
