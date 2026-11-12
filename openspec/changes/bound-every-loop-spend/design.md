@@ -67,9 +67,13 @@ out: they re-read context a session already paid for and grow with
 every call of a healthy session. Over `change_spend` (default 3) ×
 `session_tokens` it places `change:<id>` (lifted by `mix lagrange.loop
 resume --change NAME`) and calls `Inbox.alert/3` with key
-`spend:<id>`. `Watch.tick/2` checks the base's approved changes and
-passes the held ones to `decide/2` as `:changes`; `Runner.attempt/4`
-checks before each turn and parks the run with the hold's reason.
+`spend:<id>`. `Watch.tick/2` passes `Spend.held/3` of the base's open
+changes, which places the holds a change's spend calls for, to
+`decide/2` as `:changes`. The runner checks before each task (a held
+change records `held` and waits, with no task run) and before each turn
+but an answer's (it parks the run with the hold's reason). An answer is
+a person's word to go on, so it skips the check; the next turn checks
+again until the hold is lifted.
 
 ### D4. An overflow answer is a continue
 

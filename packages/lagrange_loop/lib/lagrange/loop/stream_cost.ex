@@ -21,9 +21,13 @@ defmodule Lagrange.Loop.StreamCost do
   @spec name(map()) :: String.t()
   def name(row), do: Map.get(row, :stream) || row.id
 
-  @doc "The reason `row`'s stream is held in `ctx`, or `nil`."
+  @doc """
+  The reason `row` is held in `ctx`: its change's hold (`:changes`,
+  `coding-loop/FR-282`) or its stream's, or `nil`.
+  """
   @spec held(map(), map()) :: String.t() | nil
-  def held(row, ctx), do: ctx |> Map.get(:streams, %{}) |> Map.get(name(row))
+  def held(row, ctx),
+    do: Map.get(ctx[:changes] || %{}, row.id) || Map.get(ctx[:streams] || %{}, name(row))
 
   @doc """
   Reads each stream of `rows` against the ceilings of `config`, places the

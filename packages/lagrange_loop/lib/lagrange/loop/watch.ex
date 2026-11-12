@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks}
-  alias Lagrange.Loop.{PriorityHold, StreamCost, Tasks}
+  alias Lagrange.Loop.{PriorityHold, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -77,6 +77,7 @@ defmodule Lagrange.Loop.Watch do
       paused: paused(root),
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
+      changes: Spend.held(root, Enum.map(rows, & &1.id), config),
       limit: Lagrange.Loop.Limits.turns(),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
@@ -133,8 +134,9 @@ defmodule Lagrange.Loop.Watch do
   optionally `:claimed`, the holders of changes others claim, `:parked`, the reason by change
   that a plan run of it waits on an answer (`coding-loop/FR-280`) or ended without landing on
   the same change text (`coding-loop/FR-281`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
-  without a priority, and `:streams`, the reason by stream name that
-  `coding-loop/FR-031` holds it).
+  without a priority, `:streams`, the reason by stream name that
+  `coding-loop/FR-031` holds it, and `:changes`, the reason by change that `coding-loop/FR-282`
+  holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """

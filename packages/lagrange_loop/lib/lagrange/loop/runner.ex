@@ -43,6 +43,7 @@ defmodule Lagrange.Loop.Runner do
     Reviewer,
     RolePrompt,
     Skills,
+    Spend,
     Tasks,
     Worktree
   }
@@ -610,6 +611,17 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp run_task(st, task) do
+    case Spend.check(st.root, task.change, st.config) do
+      nil ->
+        run_unheld(st, task)
+
+      reason ->
+        record(st, nil, task.change, "held", %{"task" => task.id, "reason" => reason})
+        {st, :waiting}
+    end
+  end
+
+  defp run_unheld(st, task) do
     {st, switched} = switch(st, task.change)
     conflicts = Map.get(st, :base_conflicts, MapSet.new())
 
@@ -962,6 +974,16 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp attempt(st, run, task, a) do
+    case a[:answer] == nil && Spend.check(st.root, task.change, st.config) do
+      reason when is_binary(reason) ->
+        park(st, run, task, reason, %{"hold" => "change:#{task.change}"})
+
+      _ ->
+        turn_attempt(st, run, task, a)
+    end
+  end
+
+  defp turn_attempt(st, run, task, a) do
     before = Worktree.snapshot_tree(st.worktree)
     File.rm(st.soft)
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
