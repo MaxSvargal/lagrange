@@ -17,7 +17,7 @@
 
 ### Modified Capabilities
 
-- `deployment`: ADDED `deployment/FR-308`, the cutover account may start each slot's sandbox probe, `deployment/FR-309`, a check converge enables no drift unit it has not installed, and `deployment/FR-333`, a product that lists its own tenants runs the host play and its tenant play.
+- `deployment`: ADDED `deployment/FR-319`, the cutover account may start each slot's sandbox probe, `deployment/FR-320`, a check converge enables no drift unit it has not installed, and `deployment/FR-333`, a product that lists its own tenants runs the host play and its tenant play.
 
 ## Impact
 

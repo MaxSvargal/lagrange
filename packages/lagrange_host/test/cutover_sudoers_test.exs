@@ -1,5 +1,5 @@
 defmodule LagrangeHost.CutoverSudoersTest do
-  @moduledoc "`deployment/FR-308`: the cutover account may run every unit operation release.sh runs."
+  @moduledoc "`deployment/FR-319`: the cutover account may run every unit operation release.sh runs."
   use ExUnit.Case, async: true
 
   @moduletag :local_play
@@ -29,7 +29,7 @@ defmodule LagrangeHost.CutoverSudoersTest do
     File.read!(dest)
   end
 
-  @tag scenario: "deployment/FR-308/S1"
+  @tag scenario: "deployment/FR-319/S1"
   test "the cutover account may start each slot's sandbox probe", %{tmp_dir: dir} do
     granted = sudoers(dir)
 

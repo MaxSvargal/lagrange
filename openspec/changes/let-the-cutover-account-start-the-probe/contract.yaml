@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-308/S1
+  - id: deployment/FR-319/S1
     test: test/cutover_sudoers_test.exs
     app: lagrange_host
-  - id: deployment/FR-309/S1
+  - id: deployment/FR-320/S1
     test: test/drift_units_check_mode_test.exs
     app: lagrange_host
   - id: deployment/FR-333/S1

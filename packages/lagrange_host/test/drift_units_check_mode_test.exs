@@ -1,5 +1,5 @@
 defmodule LagrangeHost.DriftUnitsCheckModeTest do
-  @moduledoc "`deployment/FR-309`: `--check` on a host without the drift units reports them and enables none."
+  @moduledoc "`deployment/FR-320`: `--check` on a host without the drift units reports them and enables none."
   use ExUnit.Case, async: true
 
   @moduletag :local_play
@@ -63,7 +63,7 @@ defmodule LagrangeHost.DriftUnitsCheckModeTest do
     )
   end
 
-  @tag scenario: "deployment/FR-309/S1"
+  @tag scenario: "deployment/FR-320/S1"
   test "--check reports the drift units as changed and enables neither", %{tmp_dir: dir} do
     assert {out, 0} = check(dir)
     assert out =~ "changed: [localhost] => (item=path)"
