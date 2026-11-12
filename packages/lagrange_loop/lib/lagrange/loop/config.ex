@@ -5,8 +5,9 @@ defmodule Lagrange.Loop.Config do
   at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
   `fallback:`, each one model entry or one per blast radius. `staging:`
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
-  (default 30) and `smoke:`, the commands run after a staging deploy
-  (`coding-loop/FR-045`). `health:` holds `stall_minutes:` (default 30),
+  (default 30), `smoke:`, the commands run after a staging deploy
+  (`coding-loop/FR-045`), and `deploy:`, the argv run in place of
+  `mix host.deploy` (`coding-loop/FR-309`). `health:` holds `stall_minutes:` (default 30),
   `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
   (default 1) and `tail_lines:` (default 40), the thresholds of the
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
@@ -75,7 +76,7 @@ defmodule Lagrange.Loop.Config do
     health: []
   ]
 
-  @staging [host: nil, quiet_minutes: 30, smoke: []]
+  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil]
   @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
 
   @skills [
@@ -106,7 +107,8 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `staging:` (`coding-loop/FR-045`): the inventory host the watch deploys a
-  # stable base to, the quiet window in minutes and the smoke commands.
+  # stable base to, the quiet window in minutes, the smoke commands and the
+  # product's deploy command (`coding-loop/FR-309`).
   defp staging!(section) do
     section = Keyword.validate!(section, @staging)
 
@@ -118,6 +120,12 @@ defmodule Lagrange.Loop.Config do
       not (is_list(section[:smoke]) and Enum.all?(section[:smoke], &is_binary/1)) ->
         raise ArgumentError,
               "loop: [staging: [smoke: #{inspect(section[:smoke])}]] is not a list of commands"
+
+      not (is_nil(section[:deploy]) or
+               (is_list(section[:deploy]) and section[:deploy] != [] and
+                  Enum.all?(section[:deploy], &is_binary/1))) ->
+        raise ArgumentError,
+              "loop: [staging: [deploy: #{inspect(section[:deploy])}]] is not a command's argv, a non-empty list of strings"
 
       true ->
         Keyword.update!(section, :host, &(&1 && to_string(&1)))

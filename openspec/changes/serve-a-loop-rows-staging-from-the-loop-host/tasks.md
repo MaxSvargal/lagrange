@@ -1,0 +1,18 @@
+## 1. Serving a row (deployment)
+
+- [ ] 1.1 Write `deployment/FR-345/S3` first in `packages/lagrange_host/test/`, then add the `serve:` checks of D7 to `LagrangeHost.LoopRows.check/1`; verify S3 and the existing loop-row tests; oracle: letting a `generate` name through the credential regex only when it is uppercase still refuses `TOKEN_SIGNING_SECRET`.
+- [ ] 1.2 Add `roles/loop_host/tasks/serve.yml` (D1-D5): account, database and roles, generated secrets, basic-auth hash, Caddy site, firewall include, unit and slice; import it last in `tasks/main.yml`; render the templates in a test that asserts S1's Caddy site (basic auth, noindex, proxy target) and the unit's user and limits; oracle: a Caddyfile without `basic_auth` fails the render test.
+- [ ] 1.3 Add `files/lagrange-serve` and its sudoers template (D6); write `deployment/FR-346/S1` and `S2` as a shell test with a fake release dir and a fake probe; oracle: skipping the swap back leaves `current` on the broken release in S2.
+- [ ] 1.4 Extend the Molecule scenario the loop host uses (or add `loop_serve`) for S1 and S2 of FR-345: 401 without credentials, second converge unchanged; run it once.
+
+## 2. Product deploy command (coding-loop)
+
+- [x] 2.1 Write `coding-loop/FR-309/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/staging_test.exs`, then read `staging: [deploy:]` in `Lagrange.Loop.Config` and run it from `Lagrange.Loop.Staging` in place of `mix host.deploy` (D8); verify S1, S2 and the FR-045/FR-046 scenarios; oracle: rolling back after a failed product command fails S2.
+  Verify: `mix test test/lagrange/loop/staging_test.exs` in `packages/lagrange_loop`, 18 tests, 0 failures.
+  Fault-injection: rolling back whenever `deploy:` is set (`if product || rollback?(failure)`).
+  Caught-by: `coding-loop/FR-309/S2` (`rollbacks(runs) == []` fails).
+
+## 3. Docs and gates
+
+- [ ] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
+- [ ] 3.2 Run `mix precommit` and `mix openspec.check`.
