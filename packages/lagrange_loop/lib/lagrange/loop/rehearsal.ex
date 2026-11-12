@@ -68,6 +68,21 @@ defmodule Lagrange.Loop.Rehearsal do
 
   def wanted?(_finding, _change), do: false
 
+  @doc """
+  Whether the `rehearsal.txt` of `change` in `root` records outcome
+  `converged` for the current `#{@lib}` tree (`coding-loop/FR-288`).
+  """
+  @spec current?(Path.t(), String.t()) :: boolean()
+  def current?(root, change) do
+    with {:ok, tree} <- tree(root),
+         {:ok, text} <- File.read(Path.join(dir(root, change), "rehearsal.txt")) do
+      lines = String.split(text, "\n")
+      "tree: #{tree}" in lines and "outcome: converged" in lines
+    else
+      _ -> false
+    end
+  end
+
   defp record(root, change, {:ok, :converged, _loop}, product, version, model, tree) do
     path = Path.join(dir(root, change), "rehearsal.txt")
 

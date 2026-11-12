@@ -509,9 +509,17 @@ defmodule Lagrange.Loop.Runner do
     cond do
       mine == [] -> check
       rest != [] -> %{check | findings: rest}
+      rehearse? and Rehearsal.current?(wt, change) -> regraded(st, wt, change)
       rehearse? -> rehearse(st, wt, change, check)
       true -> check
     end
+  end
+
+  defp regraded(st, wt, change) do
+    if Git.run!(wt, ["status", "--porcelain"]) != "",
+      do: Worktree.commit(wt, "#{change}: rehearsal")
+
+    graded(st, wt, change, false)
   end
 
   defp rehearse(st, wt, change, check) do

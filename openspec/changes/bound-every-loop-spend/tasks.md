@@ -54,7 +54,7 @@
 
 ## 9. One rehearsal per tree
 
-- [ ] 9.1 Write `coding-loop/FR-288/S1` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_once_test.exs`; red while the finish rehearses again. Then add `Rehearsal.current?/2` and use it in `graded/4` by D9. Verify S1 and `finish_rehearsal_test.exs`. {tokens: 25000}
+- [x] 9.1 Write `coding-loop/FR-288/S1` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_once_test.exs`; red while the finish rehearses again. Then add `Rehearsal.current?/2` and use it in `graded/4` by D9. Verify S1 and `finish_rehearsal_test.exs`. {tokens: 25000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- graded/4 rehearses whenever the gate asks (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/rehearse_once_test.exs -- a recorded rehearsal of the current tree runs no turn
 
