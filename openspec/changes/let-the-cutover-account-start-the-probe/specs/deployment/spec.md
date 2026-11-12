@@ -17,3 +17,12 @@ Under `--check`, the `drift` role SHALL report a drift service, timer or path un
 - **GIVEN** a host whose systemd has no drift unit
 - **WHEN** the drift role's units run under `--check`
 - **THEN** the play exits 0, reports the path unit as changed, and never asks systemd to enable a unit it cannot find
+
+### Requirement: `deployment/FR-333` - a product that lists its own tenants runs the host play and its tenant play
+
+A product's inventory that lists `lagrange_tenants` and sets no `lagrange_host` SHALL select the host play and then the tenant play, as a product alone on a machine does. Only a host repo (`kind: :host`) listing `lagrange_tenants` SHALL select the host play alone, because it has no release to converge.
+
+#### Scenario: a product listing itself as a tenant converges itself {#deployment/FR-333/S1}
+- **GIVEN** a product declaration whose inventory lists itself in `lagrange_tenants`
+- **WHEN** its plays are selected
+- **THEN** they are the host play and then the tenant play, and a host repo listing tenants still selects the host play alone
