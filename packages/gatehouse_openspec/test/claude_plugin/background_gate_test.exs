@@ -9,7 +9,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1033
+  # protects: testing/FR-1033, testing/FR-1207
 
   alias Gatehouse.Verdicts
 
@@ -39,6 +39,10 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
             exit 1
           fi
         done
+        if [ -f lib/noisy.ex ]; then
+          printf 'noisy first line\\ncould not compile dependency :lagrange_engine\\n'
+          exit 1
+        fi
         if [ -f lib/bad.ex ]; then
           echo '{"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":null,"message":"not formatted"}],"fix":"run mix format"}'
           exit 1
@@ -321,5 +325,24 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
 
     assert {:ok, _} = agent_commit(ctx, "lib/c.ex", "c")
     assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
+  end
+
+  @tag scenario: "testing/FR-1207/S1"
+  test "testing/FR-1207/S1 a failed run keeps its whole output in a log the verdict names and drops the shadow build",
+       ctx do
+    File.mkdir_p!(Path.join(ctx.project, "_build/test/lib/x"))
+    File.write!(Path.join(ctx.project, ".gitignore"), "_build/\ndeps\n")
+    File.write!(Path.join(ctx.project, "_build/test/lib/x/x.beam"), "beam")
+
+    assert {:ok, _} = agent_commit(ctx, "lib/noisy.ex", "noisy")
+
+    assert %{"status" => "failed", "log" => log, "failed" => [%{"finding" => finding}]} =
+             await_verdict(ctx, tree(ctx), 30_000)
+
+    assert File.read!(log) =~ "noisy first line"
+    assert File.read!(log) =~ "could not compile dependency :lagrange_engine"
+    assert finding =~ "could not compile dependency :lagrange_engine"
+    assert finding =~ log
+    assert Path.wildcard(Path.join(ctx.tmp_dir, "gatehouse-shadow-*/_build")) == []
   end
 end
