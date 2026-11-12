@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: platform
 depends_on: [bound-every-loop-spend, stop-replanning-a-parked-plan, say-why-the-loop-stalls]
 blast_radius: coupled
