@@ -1989,18 +1989,28 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp answer_prompt(st, %{ask: "overflow:" <> _} = run, task, nil, fixed, text, file) do
+    note = List.last(overflow_notes(run)) || %{}
+
+    ctx = %{
+      fixed: fixed,
+      task: task,
+      skill: nil,
+      brief: Handoff.brief(st.worktree, task.change, task.text),
+      handoff: Handoff.build(st.worktree, task.change, since(st, st.worktree), [], note)
+    }
+
+    scr = if file, do: "Change request: `#{file}`\n", else: ""
+    prompt = Prompt.continue(ctx, note) <> "\nA person answered your ask.\n#{scr}Answer:\n#{text}"
+    {%{st | session: %{st.session | id: nil}}, prompt, nil}
+  end
+
   defp answer_prompt(st, run, _task, nil, fixed, text, file),
     do: {st, Prompt.answer(fixed, text, file), run.session_id}
 
   defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
     reverted = revert_stable(st.worktree, since(st, st.worktree), task)
-
-    notes =
-      Event
-      |> Ash.Query.for_read(:overflows_of_run, %{task_run_id: run.id})
-      |> Ash.read!()
-      |> Enum.map(& &1.data["note"])
-      |> Enum.reject(&is_nil/1)
+    notes = overflow_notes(run)
 
     record(st, run, task.change, "outcome", %{
       "task" => task.id,
@@ -2021,6 +2031,14 @@ defmodule Lagrange.Loop.Runner do
     }
 
     {%{st | session: %{st.session | id: nil}}, Prompt.rewrite(ctx, notes, reason), nil}
+  end
+
+  defp overflow_notes(run) do
+    Event
+    |> Ash.Query.for_read(:overflows_of_run, %{task_run_id: run.id})
+    |> Ash.read!()
+    |> Enum.map(& &1.data["note"])
+    |> Enum.reject(&is_nil/1)
   end
 
   defp revert_stable(worktree, base, task) do

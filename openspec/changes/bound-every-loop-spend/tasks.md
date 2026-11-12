@@ -24,7 +24,7 @@
 
 ## 4. The overflow answer
 
-- [ ] 4.1 Write `coding-loop/FR-283/S1` first in `packages/lagrange_loop/test/lagrange/loop/overflow_answer_test.exs`; red while the answer resumes the overflowed session. Then build the continue prompt in `answer_prompt` by D4. Verify S1, `answer_test.exs` and `soft_limit_test.exs`. {tokens: 25000}
+- [x] 4.1 Write `coding-loop/FR-283/S1` first in `packages/lagrange_loop/test/lagrange/loop/overflow_answer_test.exs`; red while the answer resumes the overflowed session. Then build the continue prompt in `answer_prompt` by D4. Verify S1, `answer_test.exs` and `soft_limit_test.exs`. {tokens: 25000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- answer_prompt resumes run.session_id for an overflow ask (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/overflow_answer_test.exs -- continue after an overflow resumes no session
 
