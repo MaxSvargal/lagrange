@@ -219,7 +219,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     else
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}" <>
+          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}" <>
             if(r["unattended"], do: "  unattended", else: "")
         )
       end

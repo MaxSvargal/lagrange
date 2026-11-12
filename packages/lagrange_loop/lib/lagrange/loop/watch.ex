@@ -51,8 +51,9 @@ defmodule Lagrange.Loop.Watch do
   creates; the default runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
-  time), `:staging` (the
-  options of `Lagrange.Loop.Staging.tick/4`), and the runner options
+  time), `:unit` (the watch's own unit, whose journal is read for an OOM
+  kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
+  `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), and the runner options
   passed through. Returns the decision with the commit read.
   """
   @spec tick(Path.t(), keyword()) :: map()
@@ -66,7 +67,7 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
     settings = Gatehouse.OpenSpec.settings(view)
     rows = read(view, settings)
-    orphans(root, path(opts), config[:health][:tail_lines])
+    orphans(root, path(opts), config)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
     live = live(root)
@@ -76,6 +77,7 @@ defmodule Lagrange.Loop.Watch do
       Keyword.put_new_lazy(opts, :start, fn -> if unit?(path(opts)), do: :unit, else: :task end)
 
     host = if opts[:start] == :unit, do: path(opts)
+    if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
     {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])
     exhausted(root, exhausted, rows, config)
 
@@ -546,6 +548,7 @@ defmodule Lagrange.Loop.Watch do
   end
 
   @orphan_limit 3
+  @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
@@ -740,20 +743,87 @@ defmodule Lagrange.Loop.Watch do
       Git.run(root, ["rev-parse", "#{commit}:#{path}"])
   end
 
-  defp orphans(root, path, tail_lines) do
+  defp orphans(root, path, config) do
     for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
+      data = unit_state(loop.owner, path, config[:health][:tail_lines])
+
       Ash.create!(
         Event,
         %{
           loop_id: loop.id,
           repo_root: root,
           kind: "orphaned",
-          data: Map.put(unit_state(loop.owner, path, tail_lines), "owner", loop.owner)
+          data: Map.put(data, "owner", loop.owner)
         },
         action: :record
       )
 
+      if data["result"] == "oom-kill" or String.contains?(data["tail"] || "", @oom),
+        do: oom_killed(root, config, data["unit"], data["unit"], loop)
+
       Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    end
+  end
+
+  # Each kill the manager recorded in the journal of the watch's own unit, once by its
+  # time (`coding-loop/FR-322`).
+  defp own_kills(_root, _config, _path, nil), do: :ok
+
+  defp own_kills(root, config, path, unit) do
+    case systemd(path, "journalctl", ~w(--user -u #{unit} -o short-unix --no-pager -n 500)) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n"),
+            String.contains?(line, @oom),
+            [at | _] <- [String.split(line, " ", parts: 2)],
+            do: oom_killed(root, config, unit, unit <> "@" <> at, nil)
+
+        :ok
+
+      {:error, _} ->
+        :ok
+    end
+  end
+
+  # The cgroup of this process names the unit it runs in, under a systemd user manager.
+  defp own_unit do
+    with {:ok, text} <- File.read("/proc/self/cgroup"),
+         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
+      unit
+    else
+      _ -> nil
+    end
+  end
+
+  defp oom_killed(root, config, unit, key, loop) do
+    seen =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "oom_killed" and fragment("?->>'key'", data) == ^key)
+      |> Ash.exists?()
+
+    if not seen do
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop && loop.id,
+          repo_root: root,
+          change: loop && hd(loop.changes),
+          kind: "oom_killed",
+          data: %{"unit" => unit, "key" => key}
+        },
+        action: :record
+      )
+
+      Inbox.alert(root, config, %{
+        kind: "oom_killed",
+        addressee: "orchestrator",
+        key: "oom_killed:" <> unit,
+        reason:
+          "the kernel's OOM killer ended unit #{unit}: the host ran out of memory. " <>
+            "Check the turn limit (mix lagrange.loop limits) and the MemoryMax of lagrange-runs.slice",
+        evidence: "journalctl --user -u #{unit}",
+        data: %{"unit" => unit}
+      })
     end
   end
 

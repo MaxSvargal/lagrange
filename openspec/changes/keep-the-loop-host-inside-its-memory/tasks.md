@@ -11,4 +11,9 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_slice_test.exs -- "a run unit lives in the run slice and the watch unit does not"
   Result: the scope dropped in `staging.ex`, or the watch passing no `:scope`, failed "the staging prepush runs in its own scope unit in the run slice"; `lagrange_loop_runs_memory_max` raised to 95% in `defaults/main.yml` failed "S1 the runs slice holds both ceilings below app.slice's and settles".
   Decision: the slice name `lagrange-runs.slice` nests it under `lagrange.slice` in systemd's naming; no `MemoryLow` is set.
-- [ ] 1.3 Write `coding-loop/FR-322/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs`. Then record the event and the item for a run unit and for the watch's own unit, and count it in `health_metrics/3`. Verify S1 and S2.
+- [x] 1.3 Write `coding-loop/FR-322/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs`. Then record the event and the item for a run unit and for the watch's own unit, and count it in `health_metrics/3`. Verify S1 and S2.
+  Verify: `packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs` passes, keyed `coding-loop/FR-322/S1` and `S2`; `loop_metrics_test.exs` passes with the new `oom_killed` key.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the `oom-kill` check in `orphans/3` became `if false`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs -- "a run unit's kill shows in the metrics"
+  Result: the dedupe in `oom_killed/5` became `if true`, the own-journal read became `if false`, and `and oom == 0` dropped from `day/7` in `status.ex` each failed "the watch's own kill is recorded once".
+  Decision: a collected unit loses its `Result`, so the journal line `Failed with result 'oom-kill'` counts too.

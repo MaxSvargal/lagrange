@@ -63,8 +63,8 @@ defmodule Lagrange.Loop.Status do
   @doc """
   The loop's autonomy in `root` per UTC day for the `days` days up to
   `now`, oldest first, and a total row: idle hours with work, red base
-  hours, failed units, parked changes, interventions and whether the day
-  ran `unattended`.
+  hours, failed units, parked changes, interventions, units the OOM killer
+  ended (`coding-loop/FR-322`) and whether the day ran `unattended`.
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
   def health_metrics(root, days, now) do
@@ -72,7 +72,14 @@ defmodule Lagrange.Loop.Status do
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(
-        kind in ["base_red", "base_green", "orphaned", "intervention", "finish_parked"]
+        kind in [
+          "base_red",
+          "base_green",
+          "orphaned",
+          "intervention",
+          "finish_parked",
+          "oom_killed"
+        ]
       )
       |> Ash.read!()
 
@@ -120,7 +127,8 @@ defmodule Lagrange.Loop.Status do
             &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
           ),
           for({c, at} <- parked, on.(at), uniq: true, do: c),
-          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at)))
+          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at)))
         )
       end
 
@@ -131,13 +139,14 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["red_hours"]) |> Enum.sum() |> Float.round(2),
         rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
         rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
-        rows |> Enum.map(& &1["interventions"]) |> Enum.sum()
+        rows |> Enum.map(& &1["interventions"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["oom_killed"]) |> Enum.sum()
       )
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
   end
 
-  defp day(day, idle, red, failed, parked, interventions) do
+  defp day(day, idle, red, failed, parked, interventions, oom) do
     %{
       "day" => day,
       "idle_hours" => idle,
@@ -146,7 +155,8 @@ defmodule Lagrange.Loop.Status do
       "parked" => length(parked),
       "parked_changes" => parked,
       "interventions" => interventions,
-      "unattended" => interventions == 0 and idle == 0 and failed == 0
+      "oom_killed" => oom,
+      "unattended" => interventions == 0 and idle == 0 and failed == 0 and oom == 0
     }
   end
 
