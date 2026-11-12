@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.ForkPointTest do
   test "a plan worktree cut from a start point newer than the local base finds only its own paths",
        %{dir: dir} do
     root =
-      repo!(dir, %{"c" => unplanned("status: approved\n")}, config: @human, openspec: @proposed)
+      repo!(dir, %{"c" => unplanned()}, config: @human, openspec: @proposed)
 
     stale = git!(root, ["rev-parse", "HEAD"])
     write!(root, "lib/other.ex", "defmodule Other do\nend\n")

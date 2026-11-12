@@ -1,18 +1,19 @@
 defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
-  each change validates strictly, the base ref exists, the tools the
-  settings name are on `PATH`, the coder's environment holds no variable
-  `forbidden_env` matches (named, never its value), the loop's database
-  answers, the checkout provides `lagrange-lane-protocol`
-  (`coding-loop/FR-144`), and a `critical` change has a `finish: [critical:]`
-  command running `mix gatehouse.mutate`. It runs no finish gate and
-  refuses nothing over the state of the base: the landing's finish gate
-  proves it (`coding-loop/FR-032`). Each failed check is one reason.
+  each change validates strictly in an extract of the `openspec/` tree of
+  `start.base`, never in the checkout (`coding-loop/FR-315`), the base ref
+  exists, the tools the settings name are on `PATH`, the coder's
+  environment holds no variable `forbidden_env` matches (named, never its
+  value), the loop's database answers, the checkout provides
+  `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
+  has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
+  runs no finish gate and refuses nothing over the state of the base
+  (`coding-loop/FR-032`). Each failed check is one reason.
 
-  Options replace a check for a test: `:validate` (`fn root, change ->
-  :ok | {:error, text} end`) and `:database` (`fn -> :ok | {:error, text}
-  end`).
+  Options replace a check for a test: `:validate` (`fn dir, change ->
+  :ok | {:error, text} end`, `dir` the extract) and `:database`
+  (`fn -> :ok | {:error, text} end`).
   """
   @moduledoc tier: :internal
 
@@ -26,7 +27,15 @@ defmodule Lagrange.Loop.Preflight do
     base? = Git.commit(start.root, start.base) != nil
 
     List.flatten([
-      Enum.flat_map(start.changes, &error(validate.(start.root, &1))),
+      if(base?,
+        do:
+          extracted(
+            start.root,
+            start.base,
+            &Enum.flat_map(start.changes, fn c -> error(validate.(&1, c)) end)
+          ),
+        else: []
+      ),
       if(base?, do: [], else: ["the base ref #{start.base} is missing"]),
       for(
         tool <- start.config[:tools],
@@ -64,6 +73,24 @@ defmodule Lagrange.Loop.Preflight do
           "no skill `lagrange-lane-protocol` under .claude/skills/ or in a plugin the project " <>
             "settings enable; every session follows it"
         ]
+    end
+  end
+
+  defp extracted(root, ref, fun) do
+    dir = Path.join(System.tmp_dir!(), "loop-preflight-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    tar = dir <> ".tar"
+
+    try do
+      case Git.run(root, ["archive", "--format=tar", "-o", tar, ref, "openspec"]) do
+        {:ok, _} -> :ok = :erl_tar.extract(String.to_charlist(tar), cwd: String.to_charlist(dir))
+        {:error, _} -> :ok
+      end
+
+      fun.(dir)
+    after
+      File.rm_rf!(dir)
+      File.rm(tar)
     end
   end
 

@@ -51,8 +51,13 @@ defmodule Lagrange.Loop.Spend do
     |> Enum.each(fn {{change, shape}, runs} -> same(root, config, change, shape, runs) end)
   end
 
-  defp shape(ask) do
-    ask
+  @doc """
+  The shape of `text`: uuids and hex shas become `ID` and other digit runs
+  `N`, so two texts that differ only in ids and counts share one shape.
+  """
+  @spec shape(String.t()) :: String.t()
+  def shape(text) do
+    text
     |> String.replace(~r/\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/, "ID")
     |> String.replace(~r/\b(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b/, "ID")
     |> String.replace(~r/\d+/, "N")

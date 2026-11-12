@@ -68,16 +68,54 @@ defmodule Lagrange.Loop.Git do
   Fetches the remote a base ref like `origin/main` names, when `dir`'s
   repository has it; a local base branch with an upstream is fetched and
   fast-forwarded to it (`coding-loop/FR-268`). A failed fetch leaves the
-  local ref as it was.
+  local ref as it was. A local base that diverged from its upstream is
+  kept and returned as `{:diverged, local, upstream, ahead, behind,
+  subjects}`: the two commits, the counts of commits only on each side
+  and the subjects of up to five local-only commits (`coding-loop/FR-318`).
   """
-  @spec fetch_base(Path.t(), String.t()) :: :ok
-  def fetch_base(dir, base) do
+  @spec fetch_base(Path.t(), String.t()) ::
+          :ok
+          | {:diverged, String.t(), String.t(), non_neg_integer(), non_neg_integer(),
+             [String.t()]}
+  def fetch_base(dir, base), do: advance(dir, base, pending(dir, base))
+
+  @doc """
+  Fetches the base as `fetch_base/2` does without moving it: `:ok`, the
+  `{:diverged, ...}` of `fetch_base/2`, or `{:behind, upstream, commit}`
+  for a local base its upstream is ahead of, which `advance/3` moves.
+  """
+  @spec pending(Path.t(), String.t()) :: :ok | {:behind, String.t(), String.t()} | tuple()
+  def pending(dir, base) do
     with [remote, _branch] <- String.split(base, "/", parts: 2),
          {:ok, remotes} <- run(dir, ["remote"]),
          true <- remote in String.split(remotes, "\n", trim: true) do
       run(dir, ["fetch", "-q", remote])
+      :ok
     else
-      _ -> follow(dir, base)
+      _ ->
+        case follow(dir, base) do
+          {:diverged, _, _, _, _, _} = diverged -> diverged
+          {:behind, _, _} = behind -> behind
+          _ -> :ok
+        end
+    end
+  end
+
+  @doc "Fast-forwards the base by what `pending/2` returned; the result of `fetch_base/2`."
+  @spec advance(Path.t(), String.t(), term()) :: :ok | tuple()
+  def advance(dir, base, {:behind, upstream, up}) do
+    fast_forward(dir, base, upstream, up)
+    :ok
+  end
+
+  def advance(_dir, _base, pending), do: pending
+
+  @doc "Moves the local branch `branch` of `dir`, and the checkout when it is on it, back to `commit`."
+  @spec rewind(Path.t(), String.t(), String.t()) :: :ok
+  def rewind(dir, branch, commit) do
+    case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+      {:ok, ^branch} -> run!(dir, ["reset", "-q", "--keep", commit], env: @runner_env)
+      _ -> run!(dir, ["update-ref", "refs/heads/" <> branch, commit], env: @runner_env)
     end
 
     :ok
@@ -96,15 +134,21 @@ defmodule Lagrange.Loop.Git do
           :ok
 
         ancestor?(dir, local, up) ->
-          fast_forward(dir, branch, upstream, up)
+          {:behind, upstream, up}
 
         true ->
           say(
             "base #{branch} diverged from #{upstream}: local #{local}, upstream #{up}; kept local"
           )
+
+          {:diverged, local, up, count(dir, up <> ".." <> local), count(dir, local <> ".." <> up),
+           run!(dir, ["log", "-5", "--format=%s", up <> ".." <> local])
+           |> String.split("\n", trim: true)}
       end
     end
   end
+
+  defp count(dir, range), do: dir |> run!(["rev-list", "--count", range]) |> String.to_integer()
 
   defp fast_forward(dir, branch, upstream, up) do
     case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do

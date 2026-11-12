@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
 
     case profile do
       nil -> text
@@ -39,6 +39,17 @@ defmodule Lagrange.Loop.Status do
     case red_main(root) do
       nil -> ""
       red -> "Red main: #{red}\n\n"
+    end
+  end
+
+  defp diverged_lines(root) do
+    Item
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(like(key, "diverged:%"))
+    |> Ash.read!()
+    |> case do
+      [] -> ""
+      items -> Enum.map_join(items, "", &"Diverged: #{&1.reason}\n") <> "\n"
     end
   end
 
@@ -64,7 +75,8 @@ defmodule Lagrange.Loop.Status do
   The loop's autonomy in `root` per UTC day for the `days` days up to
   `now`, oldest first, and a total row: idle hours with work, red base
   hours, failed units, parked changes, interventions, units the OOM killer
-  ended (`coding-loop/FR-322`) and whether the day ran `unattended`.
+  ended (`coding-loop/FR-322`), refused starts and crashed loops
+  (`coding-loop/FR-314`), and whether the day ran `unattended`.
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
   def health_metrics(root, days, now) do
@@ -78,7 +90,9 @@ defmodule Lagrange.Loop.Status do
           "orphaned",
           "intervention",
           "finish_parked",
-          "oom_killed"
+          "oom_killed",
+          "refused_start",
+          "crashed"
         ]
       )
       |> Ash.read!()
@@ -128,7 +142,9 @@ defmodule Lagrange.Loop.Status do
           ),
           for({c, at} <- parked, on.(at), uniq: true, do: c),
           Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
-          Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at)))
+          Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "refused_start" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
         )
       end
 
@@ -140,13 +156,15 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
         rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
         rows |> Enum.map(& &1["interventions"]) |> Enum.sum(),
-        rows |> Enum.map(& &1["oom_killed"]) |> Enum.sum()
+        rows |> Enum.map(& &1["oom_killed"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["refused"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
       )
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
   end
 
-  defp day(day, idle, red, failed, parked, interventions, oom) do
+  defp day(day, idle, red, failed, parked, interventions, oom, refused, crashed) do
     %{
       "day" => day,
       "idle_hours" => idle,
@@ -156,7 +174,11 @@ defmodule Lagrange.Loop.Status do
       "parked_changes" => parked,
       "interventions" => interventions,
       "oom_killed" => oom,
-      "unattended" => interventions == 0 and idle == 0 and failed == 0 and oom == 0
+      "refused" => refused,
+      "crashed" => crashed,
+      "unattended" =>
+        interventions == 0 and idle == 0 and failed == 0 and oom == 0 and refused == 0 and
+          crashed == 0
     }
   end
 

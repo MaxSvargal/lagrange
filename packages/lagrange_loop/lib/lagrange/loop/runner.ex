@@ -157,7 +157,17 @@ defmodule Lagrange.Loop.Runner do
   defp refuse(root, changes, base, reasons, opts) do
     loop =
       opts[:loop] ||
-        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+        Ash.create!(
+          Loop,
+          %{
+            repo_root: root,
+            changes: changes,
+            base: base,
+            commit: base && Git.commit(root, base),
+            kind: Atom.to_string(Keyword.get(opts, :mode, :code))
+          },
+          action: :start
+        )
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     Ash.update!(loop, %{outcome: :refused}, action: :finish)
@@ -688,7 +698,7 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
   defp bring_base(st, change, kept) do
     wt = st.worktree
-    :ok = Git.fetch_base(wt, st.brings)
+    _ = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
     base = Git.commit(wt, st.brings)
 
@@ -1989,7 +1999,9 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
+      asked = run.ask
       run = Ash.update!(run, %{}, action: :resume)
+      Inbox.withdraw_group(root, run, asked)
 
       case bring_base(st, run.change, if(rewrite, do: nil, else: run.ref)) do
         :ok ->
