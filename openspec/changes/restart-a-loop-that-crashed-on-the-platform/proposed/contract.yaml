@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-324/S1
+    test: test/lagrange/loop/platform_crash_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-324/S2
+    test: test/lagrange/loop/platform_crash_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-325/S1
+    test: test/lagrange/loop/platform_crash_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-325/S2
+    test: test/lagrange/loop/platform_crash_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-326/S1
+    test: test/lagrange/loop/platform_crash_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-346/S1
+    test: test/lagrange/loop/orphaned_in_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-346/S2
+    test: test/lagrange/loop/orphaned_in_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-346/S3
+    test: test/lagrange/loop/orphaned_in_progress_test.exs
+    app: lagrange_loop
