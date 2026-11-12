@@ -90,4 +90,24 @@ defmodule Lagrange.Loop.WatchPinTest do
     assert pin_items(clone) == []
     refute_received {:deps_get, _}
   end
+
+  @tag scenario: "coding-loop/FR-319/S3"
+  test "unreadable settings are a reason, not a crash", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => planned()},
+        config: "[no_such_setting: true]",
+        files: %{"mix.lock" => lock(@a)}
+      )
+
+    for _ <- 1..2 do
+      decision = tick(root, pin: @a)
+      assert [{_, reason}] = decision.waiting
+      assert reason =~ "no_such_setting"
+      assert decision.start == []
+    end
+
+    refute_received {:started, _, _, _}
+    assert [item] = pin_items(root)
+    assert item.reason =~ "no_such_setting"
+  end
 end
