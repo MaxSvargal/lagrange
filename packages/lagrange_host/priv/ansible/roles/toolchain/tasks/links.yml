@@ -1,6 +1,8 @@
 # One row per executable of the pinned installs: its name, the file it must
-# link to, and what the link directory holds under that name now (a dash for
-# nothing, "file" for a regular file, "link:<target>" for a link).
+# run, what the link directory holds under that name now (a dash for nothing,
+# "file" for a regular file, "link:<target>" for a link, "wrap:<target>" for a
+# wrapper, "wrap" for one that is not executable), and what it must hold:
+# "wrap" for a script that is no link ("#!" first), "link" for anything else.
 - name: The executables of the pinned installs and what the link directory holds under their names
   ansible.builtin.command:
     argv: >-
@@ -9,15 +11,22 @@
   vars:
     lagrange_toolchain_scan: |
       dir=$1; shift
+      runs() {
+        [ "$(sed -n 1p "$1")" = '#!/bin/sh' ] && [ "$(sed -n '$=' "$1")" = 2 ] &&
+          sed -n "2s/^exec '\([^']*\)' \"\$@\"\$/\1/p" "$1"
+      }
       for spec; do
         mise bin-paths "$spec" | while read -r bin; do
           for f in "$bin"/*; do
             [ -f "$f" ] && [ -x "$f" ] || continue
-            n=${f##*/}
-            if [ -L "$dir/$n" ]; then now="link:$(readlink "$dir/$n")"
-            elif [ -e "$dir/$n" ]; then now=file
+            n=${f##*/}; l=$dir/$n
+            if [ ! -L "$f" ] && [ "$(head -c 2 "$f")" = '#!' ]; then want=wrap; else want=link; fi
+            if [ -L "$l" ]; then now="link:$(readlink "$l")"
+            elif [ -f "$l" ] && t=$(runs "$l") && [ -n "$t" ]; then
+              if [ -x "$l" ]; then now="wrap:$t"; else now=wrap; fi
+            elif [ -e "$l" ]; then now=file
             else now=-; fi
-            printf '%s\t%s\t%s\n' "$n" "$f" "$now"
+            printf '%s\t%s\t%s\t%s\n' "$n" "$f" "$now" "$want"
           done
         done
       done
@@ -57,7 +66,7 @@
       {% if paths | length > 1 %}{{ name }} ({{ paths | join(', ') }}); {% endif -%}
       {% endfor %}
 
-- name: The pinned executables are linked into the directory on every account's PATH
+- name: The pinned binaries are linked into the directory on every account's PATH
   ansible.builtin.file:
     src: "{{ item[1] }}"
     dest: "{{ lagrange_toolchain_link_dir }}/{{ item[0] }}"
@@ -66,7 +75,19 @@
   loop: "{{ lagrange_toolchain_rows }}"
   loop_control:
     label: "{{ item[0] }}"
-  when: item[2] != 'link:' ~ item[1]
+  when: item[3] == 'link' and item[2] != 'link:' ~ item[1]
+
+# A script may find its own files by the directory it runs from, which a link
+# would make the link directory (deployment/FR-351).
+- name: The pinned scripts get a wrapper in that directory that runs them where they are installed
+  ansible.builtin.copy:
+    content: "#!/bin/sh\nexec '{{ item[1] }}' \"$@\"\n"
+    dest: "{{ lagrange_toolchain_link_dir }}/{{ item[0] }}"
+    mode: "0755"
+  loop: "{{ lagrange_toolchain_rows }}"
+  loop_control:
+    label: "{{ item[0] }}"
+  when: item[3] == 'wrap' and item[2] != 'wrap:' ~ item[1]
 
 # A new shell under a bare environment, as an account's non-interactive SSH
 # command has: each executable resolves in the link directory to the install
@@ -80,14 +101,37 @@
       - --
       - env
       - -i
-      - "PATH=/usr/local/bin:/usr/bin:/bin"
+      - "PATH={{ lagrange_toolchain_link_dir }}:/usr/bin:/bin"
       - sh
       - -c
-      - 'test "$(readlink -f "$(command -v "$1")")" = "$(readlink -f "$2")"'
+      - |
+        p=$(command -v "$1") || exit 1
+        if [ "$3" = wrap ]; then p=$(sed -n "2s/^exec '\([^']*\)' \"\$@\"\$/\1/p" "$p"); fi
+        test "$(readlink -f "$p")" = "$(readlink -f "$2")"
       - sh
       - "{{ item.1[0] }}"
       - "{{ item.1[1] }}"
+      - "{{ item.1[3] }}"
   loop: "{{ lagrange_toolchain_link_accounts | product(lagrange_toolchain_rows) | list }}"
+  loop_control:
+    label: "{{ item.0 }} {{ item.1[0] }}"
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Each account runs each pinned executable that has a version command
+  ansible.builtin.command:
+    argv: >-
+      {{ ['runuser', '-u', item.0, '--', 'sh', '-c', 'exec env -i HOME="$HOME" PATH="$0" "$@"',
+          lagrange_toolchain_link_dir ~ ':/usr/bin:/bin', item.1[0]] + lagrange_toolchain_probes[item.1[0]] }}
+  vars:
+    lagrange_toolchain_probes:
+      node: [--version]
+      npm: [--version]
+      npx: [--version]
+      elixir: [--version]
+      mix: [--version]
+      erl: [-noshell, -eval, halt().]
+  loop: "{{ lagrange_toolchain_link_accounts | product(lagrange_toolchain_rows | selectattr('0', 'in', lagrange_toolchain_probes)) | list }}"
   loop_control:
     label: "{{ item.0 }} {{ item.1[0] }}"
   changed_when: false

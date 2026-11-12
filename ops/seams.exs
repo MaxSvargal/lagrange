@@ -416,6 +416,8 @@
       "links a host's serving path through its deployed directory to a sibling release, never an ancestor",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/toolchain_backends_test.exs" =>
+      "links a link directory's name to an install's script, as an earlier converge left it, never a directory",
     "packages/lagrange_hosting/test/lagrange/hosting/gateway_upgrade_test.exs" =>
       "links a gateway root's `current` to a sibling gateway, as the host's does; the switch repoints it",
     "packages/lagrange_hosting/test/lagrange/hosting/host_gateway_test.exs" =>
