@@ -35,11 +35,15 @@
     name: "{{ lagrange_drift_unit }}.timer"
     enabled: true
     state: started
-  when: "('unit ' ~ lagrange_drift_unit ~ '.timer enabled:active') not in lagrange_drift_now.stdout_lines | default([])"
+  when:
+    - "('unit ' ~ lagrange_drift_unit ~ '.timer enabled:active') not in lagrange_drift_now.stdout_lines | default([])"
+    - not ansible_check_mode or ('/etc/systemd/system/' ~ lagrange_drift_unit ~ '.timer') in lagrange_drift_now.stdout
 
 - name: A move of the build tree starts a check
   ansible.builtin.systemd_service:
     name: "{{ lagrange_drift_unit }}.path"
     enabled: true
     state: started
-  when: "('unit ' ~ lagrange_drift_unit ~ '.path enabled:active') not in lagrange_drift_now.stdout_lines | default([])"
+  when:
+    - "('unit ' ~ lagrange_drift_unit ~ '.path enabled:active') not in lagrange_drift_now.stdout_lines | default([])"
+    - not ansible_check_mode or ('/etc/systemd/system/' ~ lagrange_drift_unit ~ '.path') in lagrange_drift_now.stdout
