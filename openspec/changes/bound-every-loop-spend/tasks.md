@@ -15,7 +15,7 @@
 
 ## 3. The stream window and the change's spend
 
-- [ ] 3.1 Write `coding-loop/FR-282/S1` first in `packages/lagrange_loop/test/lagrange/loop/spend_test.exs`; red while the window dedupes by change and task. Then key the window by task run in `StreamCost` by D3. Verify S1 and `stream_cost_test.exs`. {tokens: 25000}
+- [x] 3.1 Write `coding-loop/FR-282/S1` first in `packages/lagrange_loop/test/lagrange/loop/spend_test.exs`; red while the window dedupes by change and task. Then key the window by task run in `StreamCost` by D3. Verify S1 and `stream_cost_test.exs`. {tokens: 25000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex -- tasks/3 keeps one entry per change and task (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/spend_test.exs -- ten parks of one task in ten runs hold the change's stream
 - [ ] 3.2 Write `coding-loop/FR-282/S2` first in the same file; red while a change over its spend starts. Then add `Lagrange.Loop.Spend`, the `change_spend` key, the watch and turn checks and `resume --change` by D3. Verify S2 and `watch_test.exs`. {tokens: 45000}

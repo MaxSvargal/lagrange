@@ -1656,7 +1656,7 @@ defmodule Lagrange.Loop.Runner do
   @doc false
   def record(st, run, change, kind, data) do
     data =
-      case kind in ["closed", "verdict"] && get_in(st, [:streams, change]) do
+      case kind in ["closed", "verdict", "harness_fault"] && get_in(st, [:streams, change]) do
         stream when is_binary(stream) -> Map.put(data, "stream", stream)
         _ -> data
       end
