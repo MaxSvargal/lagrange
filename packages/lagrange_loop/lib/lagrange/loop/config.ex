@@ -27,6 +27,16 @@ defmodule Lagrange.Loop.Config do
   20, `nil` turns it off) halts a turn once its session's calls sum to that
   many times `session_tokens` (`coding-loop/FR-285`).
 
+  `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
+  (default 0.2, above 0 and at most 1) are the join test of a coder
+  session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
+  above 0 and at most 1) is the Jaccard index of two changes' app sets at
+  which the watch puts them in one line (`coding-loop/FR-349`).
+  `batch_rotate:` (default `false`) alternates coder sessions between two
+  arms: `true` one-task and configured sessions (`coding-loop/FR-254`),
+  `:rule` sessions under `batch_rule: :overlap` and `:affinity`
+  (`coding-loop/FR-350`).
+
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
@@ -52,12 +62,15 @@ defmodule Lagrange.Loop.Config do
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     batch_rotate: false,
+    batch_rule: :affinity,
+    batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
     interval: 60,
     plan_approval: :auto,
     task_share: 0.25,
     line_tasks: 12,
+    line_affinity: 0.5,
     finish: [],
     migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
     followups_max: 10,
@@ -104,6 +117,39 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> plan_approval!()
+    |> batching!()
+  end
+
+  # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
+  # `line_affinity:` (`coding-loop/FR-349`) and `batch_rotate:` (`coding-loop/FR-350`).
+  defp batching!(section) do
+    unless section[:batch_rotate] in [false, nil, true, :rule],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rotate: #{inspect(section[:batch_rotate])}] is neither a boolean nor :rule"
+        )
+
+    unless section[:batch_rule] in [:affinity, :overlap],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rule: #{inspect(section[:batch_rule])}] is neither :affinity nor :overlap"
+        )
+
+    section |> share!(:batch_affinity) |> share!(:line_affinity)
+  end
+
+  defp share!(section, key) do
+    value = section[key]
+
+    if is_number(value) and value > 0 and value <= 1,
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [#{key}: #{inspect(value)}] is not a number above 0 and at most 1"
+        )
   end
 
   # `staging:` (`coding-loop/FR-045`): the inventory host the watch deploys a

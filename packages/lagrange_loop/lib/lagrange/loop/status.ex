@@ -257,14 +257,17 @@ defmodule Lagrange.Loop.Status do
         complete: Enum.all?(recent, &(&1.data["complete"] != false))
       },
       overflows: Enum.map(overflows, & &1.data),
-      arms: arms(closed),
+      arms: arms(closed, sessions),
       skipped: skipped(events),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
   end
 
-  defp arms(closed) do
+  # Per arm the closed tasks and, from `kind_figures/2` over the sessions
+  # that closed them, the sessions, ramp-up and tokens per closed task
+  # (`coding-loop/FR-254`, `coding-loop/FR-350`).
+  defp arms(closed, sessions) do
     closed
     |> Enum.filter(& &1.data["arm"])
     |> Enum.group_by(& &1.data["arm"])
@@ -278,7 +281,14 @@ defmodule Lagrange.Loop.Status do
         first_pass: share(done, & &1.data["first_pass"]),
         repairs: mean(Enum.map(done, & &1.data["repairs"]))
       }
+      |> Map.merge(arm_figures(done, sessions))
     end)
+  end
+
+  defp arm_figures(done, sessions) do
+    ids = MapSet.new(done, & &1.data["session"])
+    held = Enum.filter(sessions, &MapSet.member?(ids, &1.id))
+    held |> kind_figures(done) |> Map.take([:sessions, :tokens_per_task, :ramp_per_task])
   end
 
   defp skipped(events) do
@@ -463,7 +473,30 @@ defmodule Lagrange.Loop.Status do
          ],
          else: rules
 
+    rules = rule_arms(m.arms, rules)
+
     Map.put(m, :rules, Enum.reverse(rules))
+  end
+
+  # `coding-loop/FR-350`: each rule arm at 6 sessions and 10 closed tasks,
+  # and the affinity arm dearer per closed task or more than 10 points
+  # lower at first pass.
+  defp rule_arms(arms, rules) do
+    overlap = Enum.find(arms, &(&1.arm == "overlap"))
+    affinity = Enum.find(arms, &(&1.arm == "affinity"))
+
+    if overlap && affinity && worse?(affinity, overlap),
+      do: [
+        "affinity batching does not pay: #{affinity.tokens_per_task} tokens per closed task in affinity sessions against #{overlap.tokens_per_task} in overlap sessions, first-pass #{pct(affinity.first_pass)} against #{pct(overlap.first_pass)}; set loop: [batch_rule: :overlap]"
+        | rules
+      ],
+      else: rules
+  end
+
+  defp worse?(affinity, overlap) do
+    Enum.all?([overlap, affinity], &(&1.sessions >= 6 and &1.closed >= 10)) and
+      ((affinity.tokens_per_task || 0) > (overlap.tokens_per_task || 0) or
+         (overlap.first_pass || 0) - (affinity.first_pass || 0) > 0.10)
   end
 
   defp share([], _fun), do: nil
@@ -544,7 +577,7 @@ defmodule Lagrange.Loop.Status do
 
     ["", "Batch arms (closed tasks per arm):"] ++
       Enum.map(arms, fn a ->
-        "  #{a.arm}: #{a.closed} closed, #{a.tokens} tokens and $#{a.cost} per closed task, first-pass #{pct(a.first_pass)}, repair rounds #{fmt(a.repairs)}"
+        "  #{a.arm}: #{a.closed} closed, #{a.tokens} tokens and $#{a.cost} per closed task, first-pass #{pct(a.first_pass)}, repair rounds #{fmt(a.repairs)}, #{a.sessions} sessions, #{a.ramp_per_task || "n/a"} ramp-up per closed task"
       end) ++
       if(small == [],
         do: [],
