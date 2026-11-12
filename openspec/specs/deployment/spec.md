@@ -1686,8 +1686,11 @@ local branch of that name is too, the play SHALL fetch, switch the checkout to t
 as the account (creating it tracking the mirror when missing) and fast-forward it. In any other
 state the play SHALL leave the checkout as it is and print a `warning:` naming the account, the
 checkout and the reason: detached `HEAD`, another branch, a dirty worktree, ahead of the mirror,
-or diverged. The play SHALL NOT reset or clean a checkout, and under check mode SHALL NOT fetch,
-switch or merge. A `mix lagrange.loop setup`
+or diverged. When the checkout is on the row's `branch`, `git status --porcelain` prints nothing
+and `git cherry` of the mirror's branch against `HEAD` prints no line starting with `+`, the play
+SHALL reset it to the mirror's branch with `git reset --keep` as the account. The play SHALL NOT
+reset a checkout in any other state and SHALL NOT clean one, and under check mode SHALL NOT fetch,
+switch, merge or reset. A `mix lagrange.loop setup`
 that exits non-zero SHALL NOT fail the play: the play SHALL print a `warning:` naming the account,
 the repository and the last lines of its error, SHALL write no stamp, and SHALL go on with every
 other account and repository, so the next converge runs the setup again. `mix host.probe --loop`
@@ -1728,6 +1731,11 @@ SHALL report a clone whose setup stamp is missing, or differs from the digests o
 - **GIVEN** `dev1`'s clean checkout on `topic`, behind the mirror's `develop`
 - **WHEN** the loop play runs with `--check`
 - **THEN** the checkout's branch and `HEAD` are unchanged
+
+#### Scenario: a diverged checkout whose commits the mirror holds by patch moves onto the mirror's branch {#deployment/FR-253/S8}
+- **GIVEN** `dev1`'s clean checkout on `develop` with one local commit, and a mirror whose `develop` holds the same change as a different commit plus one more
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the checkout's `HEAD` is the mirror's `develop`, the play prints no `warning:`, the setup runs once, and the second converge changes nothing; a local commit the mirror lacks by patch keeps the checkout and the play names it as diverged
 
 ### Requirement: `deployment/FR-255` - a loop checkout's own plugins are installed for its account and the probe names a missing skill
 
@@ -1789,11 +1797,15 @@ For each account whose row works in a repository marked `prepush: true`, the loo
 
 ### Requirement: `deployment/FR-257` - the loop host proves a push with two heavy runs allowed
 
-The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config/lagrange/prepush.env` from `lagrange_loop_heavy_runs` (default 2), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_HEAVY_RUNS` set to that value, or to 1 when the file holds none (`testing/FR-935`).
+The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config/lagrange/prepush.env` from `lagrange_loop_heavy_runs` (default 2), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_HEAVY_RUNS` set to that value, or to 1 when the file holds none (`testing/FR-935`). The play SHALL write `PREPUSH_KEEP_GOING` from `lagrange_loop_keep_going` (default 1), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_KEEP_GOING` set to that value, or to 1 when the file holds none, so a failed lane does not hide the lanes after it (`testing/FR-1073`).
 
 #### Scenario: the unit carries the heavy count {#deployment/FR-257/S1}
 - **WHEN** the play converges a repository marked `prepush` and `lagrange-prepush` starts a unit
 - **THEN** the settings hold `PREPUSH_HEAVY_RUNS=2` and the unit's `mix prepush` runs with `GATEHOUSE_HEAVY_RUNS=2`
+
+#### Scenario: the unit keeps going after a failure {#deployment/FR-257/S2}
+- **WHEN** the play converges a repository marked `prepush` and `lagrange-prepush` starts a unit
+- **THEN** the settings hold `PREPUSH_KEEP_GOING=1` and the unit's `mix prepush` runs with `GATEHOUSE_KEEP_GOING=1`
 
 ### Requirement: `deployment/FR-258` - the loop host proves each landed main and moves green forward on a pass
 
@@ -1911,3 +1923,35 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **GIVEN** `main` moved during a proof that then fails, and the new tip has no verdict
 - **WHEN** the proof ends
 - **THEN** the marker names the failed sha and `lagrange-green` proves the new tip in the same run without another push; when `main` is still the failed sha it proves nothing more and exits 1
+
+### Requirement: `deployment/FR-305` - a mirror-only repository row makes no checkout
+
+A `lagrange_loop_repos` row MAY carry `checkout`, a boolean defaulting to
+true. With `checkout: false` the `loop_host` role SHALL still create the
+row's mirror and honour `git_insteadof` urls naming it, and SHALL make no
+clone, no `mix lagrange.loop setup` and no loop for it. The loop rows check
+SHALL refuse, naming the row, a `checkout` that is not a boolean.
+
+#### Scenario: a mirror-only row is mirrored and not cloned {#deployment/FR-305/S1}
+- **GIVEN** rows `lagrange` and `ash_sdui` with `checkout: false`
+- **WHEN** the role lists the rows it checks out
+- **THEN** only `lagrange` is in the list the account tasks clone and set up, while the mirror and `git_insteadof` tasks still read every row
+
+#### Scenario: a checkout that is not a boolean is refused {#deployment/FR-305/S2}
+- **GIVEN** a row whose `checkout` is the string `no`
+- **WHEN** the loop rows check runs
+- **THEN** it refuses naming the row
+
+### Requirement: `deployment/FR-306` - an apt source that does not answer warns and does not stop the converge
+
+Every apt refresh in the host roles SHALL be a task of its own that does not fail the run when a source is unreachable, and that is followed by a task that prints a warning naming the failed refresh and the module's message. The task that installs packages SHALL NOT refresh the index, and SHALL still fail when a package it names is not installable.
+
+#### Scenario: no install task refreshes the index {#deployment/FR-306/S1}
+- **GIVEN** the apt tasks of every host role
+- **WHEN** a task installs or holds packages
+- **THEN** it does not set `update_cache`, so a package missing after a failed refresh fails there
+
+#### Scenario: a refresh that fails warns and the run goes on {#deployment/FR-306/S2}
+- **GIVEN** a task with `update_cache: true`
+- **WHEN** a source does not answer and the refresh fails
+- **THEN** the task ignores the error, registers its result, and a following task prints the warning when that result failed, so the converge passes with the warning when the packages are present
