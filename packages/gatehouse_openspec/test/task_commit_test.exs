@@ -146,6 +146,30 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
              "#{String.duplicate("x", 50)}\n\nChange: c\nTask: 1.1\n"
   end
 
+  defp subject(text),
+    do: TaskCommit.message("c", %{id: "1.1", text: text}, []) |> String.split("\n") |> hd()
+
+  test "the subject keeps backticked spans whole, drops brace markers and ends on a whole phrase" do
+    long =
+      "Write `coding-loop/FR-237/S1` first in `packages/lagrange_loop/test/lagrange/loop/parked_plan_test.exs`; red while the tick plans"
+
+    pair =
+      "Name `coding-loop/FR-145/S1` and `coding-loop/FR-237/S1` to `{person: machine}` {person: machine}"
+
+    assert subject(long) == "Write `coding-loop/FR-237/S1` first"
+    assert subject(pair) == "Name `coding-loop/FR-145/S1`"
+    assert subject("Ask `{person: machine}` first {tokens: 5}") == "Ask `{person: machine}` first"
+    assert subject("Name the host in `hosts.md` {tokens: 20000}") == "Name the host in `hosts.md`"
+    assert subject("Keep `a. b` as one span. Then more") == "Keep `a. b` as one span"
+
+    for text <- [long, pair] do
+      subject = subject(text)
+      assert String.length(subject) <= 50
+      assert rem(length(String.split(subject, "`")) - 1, 2) == 0, subject
+      refute subject =~ ~r/\s(in|and|the|of|to)$/
+    end
+  end
+
   @tag scenario: "coding-loop/FR-237/S3"
   test "every open change name gives a subject the commit-msg hook accepts", %{tmp_dir: tmp} do
     repo = Path.expand("../../..", __DIR__)

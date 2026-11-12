@@ -3,8 +3,10 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   The one task commit shape a lane and the loop's runner both write
   (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject TEXT
   alone, the `Change:` and `Task:` trailers carrying the change and the task,
-  TEXT being the task's first sentence cut at a word boundary to
-  50 characters, then the trailers `Change:` and
+  TEXT being the task's first sentence without its `{key: value}` markers,
+  cut at a word boundary to 50 characters, a backticked span counting as
+  one word, and never ending on an article, preposition or conjunction;
+  then the trailers `Change:` and
   `Task:`, then those the caller passes from `Test-Rewrite:` and
   `Co-Authored-By:`.
 
@@ -19,6 +21,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
 
   @trailers ~w(Test-Rewrite Co-Authored-By)
   @text_limit 50
+  @dangling ~w(a an the in on at of to for from by with into and or but while than as)
 
   @type task :: %{
           required(:id) => String.t(),
@@ -39,19 +42,29 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   end
 
   defp summary(text) do
-    sentence =
-      text |> String.split("\n", parts: 2) |> hd() |> String.split(~r/\.(\s|$)/, parts: 2) |> hd()
+    line =
+      text
+      |> String.split("\n", parts: 2)
+      |> hd()
+      |> String.replace(~r/`[^`]*`|\s*\{[^}`]*\}/, &if(&1 =~ ~r/^`/, do: &1, else: ""))
 
-    sentence = String.trim(sentence)
+    [first] = Regex.run(~r/^(?:`[^`]*`|`(?![^`]*`)|[^`.]|\.(?!\s|$))*/, line)
+    words = for [word] <- Regex.scan(~r/(?:`[^`]*`|[^\s`]+)+|`/, first), do: word
+    sentence = Enum.join(words, " ")
 
     if String.length(sentence) <= @text_limit do
       sentence
     else
-      head = String.slice(sentence, 0, @text_limit + 1)
-
-      case Regex.run(~r/^(.+)\s\S*$/, head, capture: :all_but_first) do
-        [words] -> String.trim_trailing(words, ",;: ")
-        nil -> String.slice(sentence, 0, @text_limit)
+      words
+      |> Enum.reduce_while([], fn word, kept ->
+        if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= @text_limit,
+          do: {:cont, [word | kept]},
+          else: {:halt, kept}
+      end)
+      |> Enum.drop_while(&(String.trim_trailing(&1, ",;:") in @dangling))
+      |> case do
+        [] -> String.slice(sentence, 0, @text_limit)
+        kept -> kept |> Enum.reverse() |> Enum.join(" ") |> String.trim_trailing(",;: ")
       end
     end
   end
