@@ -1,18 +1,18 @@
-cli: 2.1.280
+cli: 2.1.317
 model: sonnet
-tree: 8245df130c096d87af64707ff234a3158ba2af71
+tree: 1f50739f1236b69029da8f7d7e3035c9bb7986a2
 outcome: converged
 status:
   Runs:
-    loop 5733c88c rehearsal: converged
-      run 745d43ad rehearsal 1.1: converged
+    loop dcb27388 rehearsal: converged
+      run f18f8296 rehearsal 1.1: converged
   Per change (per closed task):
-    rehearsal (loop 5733c88c): 1 closed, 127014 tokens (input 10, cache-creation 10292, cache-read 115778, output 934), $0.0751, 17231 ms, ramp-up 49543
+    rehearsal (loop dcb27388): 1 closed, 63626 tokens (input 8, cache-creation 6874, cache-read 55608, output 1136), $0.0444, 15233 ms, ramp-up 15110
   Coder sessions:
-    12db367b-141e-4875-a529-693f328a7faa: 1 closed ["1.1"], ramp-up 49543 re-read, cache-read 92%, 127014 tokens per closed task, start 24686, peak 25747, budget 220000, 194253 left
+    135d95b2-d537-48d8-a779-d68730d94764: 1 closed ["1.1"], ramp-up 15110 re-read, cache-read 89%, 63626 tokens per closed task, start 15108, peak 16111, budget 220000, 203889 left
   Last 1 closed tasks:
     first check passed: 100%; repair rounds per task: 0.00; restarts: 0 ran, 0 converged
-    one-task sessions: 1, 127014 tokens and 49543 ramp-up per closed task, first-pass 100%
+    one-task sessions: 1, 63626 tokens and 15110 ramp-up per closed task, first-pass 100%
     multi-task sessions: 0, n/a tokens and n/a ramp-up per closed task, first-pass n/a
-    tier coder contained sonnet: $0.0751 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
+    tier coder contained sonnet: $0.0444 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
   Overflows:
