@@ -39,6 +39,26 @@ The drift unit `<product>-drift` re-runs the site in check mode from
 commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
 an older tree reads as pending.
 
+## Serving a row's staging from the loop host
+
+A row of `lagrange_loop_repos` with `serve:` (`domain`, `port`, `release`,
+`migrate`, optionally `env`, `generate`, `user`) gets a staging on the loop
+host (`deployment/FR-345`): account `<row>-stage` (or `serve.user`), nologin
+and outside the loop group; `/opt/<row>/releases` and `current`; unit
+`<row>-serve`; database `<row>_staging`; env `/etc/<row>/serve.env`; a Caddy
+site behind basic auth, user `<row>`, password in
+`/etc/lagrange/serve/<row>/basic_auth` (root only). Secrets are made once.
+`LoopRows.check` refuses a reserved or slot port, and a host with
+`lagrange_tenants` serves no row.
+
+- Serving runs the firewall role: nftables replaces ufw, and only SSH, 80,
+  443 and `lagrange_firewall_inbound` stay open. Declare other ports there
+  first. `/etc/caddy/Caddyfile` becomes the import of the staging sites.
+- The loop owner installs a built release with
+  `sudo lagrange-serve ROW DIR` (`deployment/FR-346`): migrate, swap
+  `current`, restart, probe 60 s; on no answer `current` goes back and it
+  exits 1.
+
 ## Molecule
 
 A scenario runs in a systemd Docker container reached over ssh

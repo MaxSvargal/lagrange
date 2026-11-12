@@ -17,5 +17,5 @@
 
 ## 3. Docs and gates
 
-- [ ] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
+- [x] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
 - [ ] 3.2 Run `mix precommit` and `mix openspec.check`.
