@@ -41,6 +41,19 @@ had failed.
   `mix lagrange.loop run CHANGE --from RUN` command. `status` prints the
   class beside the outcome of each loop (`status.ex:485`).
 
+- **An in-progress change with no live run is not silent**
+  (`coding-loop/FR-346`). On 2026-11-12 a change left `in-progress` whose
+  run died (an OOM kill) was never started again: the watch starts only
+  `approved` changes (`watch.ex:159`), and every change depending on it
+  waited with the bare reason that its dependency is open.
+  `resume-a-loop-a-watch-restart-orphaned` (approved) covers an orphaned
+  loop of an `approved` change only. Here an `in-progress` change whose
+  every finished loop ended `orphaned` or in a platform crash, fewer than
+  three, is resumed from its newest branch under the usual limits; any
+  other one (no loop, a crash on merits, the limit) gets one orchestrator
+  inbox item naming it, its waiting dependants and the `mix lagrange.loop
+  run CHANGE --from RUN` command, and the dependants' wait lines name it.
+
 ## Non-Goals
 
 - Deciding whether a crash is the platform's from the error text beyond the
@@ -60,7 +73,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-324` to `coding-loop/FR-326`.
+- `coding-loop`: adds `coding-loop/FR-324` to `coding-loop/FR-326` and `coding-loop/FR-346`.
 
 ## Impact
 
@@ -90,3 +103,6 @@ gatehouse.openspec.id_next coding-loop`.
 - `restart-the-watch-on-new-code` (approved): its identity check and
   `code_changed` failure; `stop-the-watch-repeating-refusals` (approved):
   refusals held by cause. Neither is edited here.
+- 2026-11-12, loop host: a change left `in-progress` after its run was
+  OOM-killed was not started again; its dependants waited silently
+  (`watch.ex:159` filters on `approved`).

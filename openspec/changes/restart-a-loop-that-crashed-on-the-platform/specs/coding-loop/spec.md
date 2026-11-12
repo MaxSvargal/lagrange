@@ -57,3 +57,39 @@ loop after its outcome, as `failed (platform crash)`.
 - **GIVEN** a change with three finished loops, each `failed` with a `platform` crash
 - **WHEN** the watch ticks twice
 - **THEN** no loop starts, exactly one item names the change, the count and the command, and `status` prints `failed (platform crash)` for each loop
+
+### Requirement: `coding-loop/FR-346` - a change left in-progress with no live run is resumed or reported with its dependants
+
+The watch SHALL treat a change as orphaned in progress when its metadata
+on the base reads `in-progress`, it is not archived, and it has no live
+loop or plan run. Such a change SHALL be startable by the tick as an
+approved change is (`coding-loop/FR-015`), under the same limits, locks,
+holds and claims, when it has at least one finished code loop and every
+finished code loop besides refused ones ended `orphaned` or `failed` with a
+`crashed` event of class `platform` (`coding-loop/FR-324`), fewer than 3 of
+them; the new loop SHALL start from the branch of the newest of those
+loops that still exists, as `coding-loop/FR-015` does, and its start event
+SHALL name that branch. For any other orphaned in-progress change (no
+loop at all, a loop that ended for another reason, or the limit of 3
+reached) the watch SHALL NOT start it, SHALL keep one inbox item for the
+orchestrator naming the change, the changes that depend on it and wait,
+and the command `mix lagrange.loop run CHANGE --from RUN` (without
+`--from` when it has no loop), and SHALL close the item once the change
+has a live run or is archived. The wait line of each dependant, and
+`mix lagrange.loop status`, SHALL name the orphaned change as the reason,
+not only that the dependency is open.
+
+#### Scenario: an in-progress change whose run was killed resumes {#coding-loop/FR-346/S1}
+- **GIVEN** change B with status `in-progress` on the base, one code loop whose owner process is gone and whose branch holds B's first closed task, and change C approved with `depends_on: [B]`
+- **WHEN** the watch ticks
+- **THEN** it starts a loop of B from the old branch, names the branch in the start event, and C waits with a line that names B
+
+#### Scenario: an orphan it will not start is reported with its dependants {#coding-loop/FR-346/S2}
+- **GIVEN** change B `in-progress` on the base with no loop at all (or whose only loop ended `failed` with a crash of class `change`), and approved changes C and D depending on B
+- **WHEN** the watch ticks twice
+- **THEN** it starts no loop of B, exactly one orchestrator inbox item names B, C, D and the `mix lagrange.loop run B` command, and the wait lines of C and D name B as an in-progress change with no live run
+
+#### Scenario: the limit and the end of the item {#coding-loop/FR-346/S3}
+- **GIVEN** change B `in-progress` whose three code loops were each orphaned, with an inbox item open for it
+- **WHEN** the watch ticks, and then a person runs `mix lagrange.loop run B --from RUN` and the watch ticks again
+- **THEN** the first tick starts no loop of B and keeps the one item; after the manual run starts, the next tick closes the item
