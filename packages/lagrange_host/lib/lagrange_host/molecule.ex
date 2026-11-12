@@ -10,7 +10,7 @@ defmodule LagrangeHost.Molecule do
   @user "lima"
   @heavy_run Gatehouse.HeavyRun
 
-  alias LagrangeHost.Molecule.{Engine, Image, Reach}
+  alias LagrangeHost.Molecule.{Engine, Image, Reach, Render}
 
   @type runner :: (String.t(), [String.t()], keyword() -> {String.t(), non_neg_integer()})
 
@@ -49,6 +49,25 @@ defmodule LagrangeHost.Molecule do
   def reaches(config, root, name) do
     {:ok, home} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
     Reach.roles(Path.join([home, "molecule", name]), role_roots(config, root))
+  end
+
+  @doc """
+  What rendering scenario `name`'s converge finds, with no container: each undefined name, each
+  name the scenario lists unbound, and each include it cannot follow (`testing/FR-1004`).
+  `opts` go to `LagrangeHost.Molecule.Render.scenario/4`. Raises when no scenario has the name.
+  """
+  @spec render(LagrangeHost.config() | nil, Path.t(), String.t(), keyword()) ::
+          [Render.finding()]
+  def render(config, root, name, opts \\ []) do
+    {:ok, home} = scenario(config, root, name) |> scenario_or_raise(config, root, name)
+    pin = config || %{pin: Path.join(LagrangeHost.priv(), "ansible/tools.pin")}
+
+    Render.scenario(
+      Path.join([home, "molecule", name]),
+      role_roots(config, root),
+      LagrangeHost.ansible_core(pin, root),
+      opts
+    )
   end
 
   @doc """

@@ -13,7 +13,10 @@
 
 ## 2. Render
 
-- [ ] 2.1 Add the render helper beside `priv/bin/render.sh` and `mix host.scenarios render`; verify `testing/FR-1004/S1` to `S4` with a fixture role and scenario; oracle: S1's fixture, a name used outside its loop, passes `ansible_lint` and `--syntax-check` on `main`.
+- [x] 2.1 Add the render helper beside `priv/bin/render.sh` and `mix host.scenarios render`; verify `testing/FR-1004/S1` to `S4` with a fixture role and scenario; oracle: S1's fixture, a name used outside its loop, passes `ansible_lint` and `--syntax-check` on `main`.
+  As built: `priv/bin/render-roles.py` runs under the pinned ansible-core through `uvx` (`LagrangeHost.Molecule.Render`, `LagrangeHost.Molecule.render/4`) and walks the converge playbook: plays, `roles:`, `meta/main.yml` dependencies, `include_role`, `import_role`, `include_tasks`, `import_tasks`, blocks, handlers and `template` sources. A registered or `set_fact` name, a host fact or magic name, and a loop variable inside its loop are a placeholder that renders, and a condition naming one is not evaluated. Lookups other than `env` render as a placeholder, so the run reads no file and runs no command. The list lives at `provisioner.lagrange_render_unbound` in `molecule.yml` (name: reason), since Molecule's schema refuses unknown top-level keys. A role or include named by a template it cannot render is printed as `not followed` and does not fail.
+  Fault-injection: packages/lagrange_host/priv/bin/render-roles.py -- `Scope.__missing__` and `__contains__` answered every name with a placeholder, a render that defines everything as `--syntax-check` does
+  Caught-by: packages/lagrange_host/test/host_scenarios_render_test.exs -- "testing/FR-1004/S1 a loop variable used outside its loop fails, naming scenario, file, line and name"
 - [ ] 2.2 Run `mix host.scenarios render` over every scenario on `main`; fix or list each name it reports; verify the run exits 0 and each listed name has a reason.
 - [ ] 2.3 Add the `role_render` step to `ops/lib/gates.ex`; verify by `mix precommit` naming it; oracle: a fixture undefined name fails it.
 
