@@ -26,6 +26,7 @@
     "access",
     "databases",
     {"confinement", "kernel_facilities"},
+    {"confinement", "swap"},
     "loop_host"
   ],
   vars: %{
