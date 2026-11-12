@@ -17,9 +17,11 @@
   failed; a step whose fix is text prints it.
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
-  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push. A product
-  whose `prepush` is a plain mix alias ends it with `gatehouse.passed.record
-  prepush`, which records `HEAD` and exits 1 on a dirty tree.
+  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push. Only `mix gatehouse.run <gate>` records a pass
+  (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
+  records nothing, so the push hook refuses and the whole suite reruns. Such
+  an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
+  and exits 1 on a dirty tree.
   (`testing/FR-1191`)
 - The shipped `pre-commit` hook formats the fully staged Elixir files and
   refuses a partly staged one that is not formatted. A refusal ends with a
