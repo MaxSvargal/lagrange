@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.PlanRun do
       id: "plan",
       change: change,
       text:
-        "Plan change #{change}: write its design.md, tasks.md and contract from its proposal and specs. Change no other file. Give each open task a {tokens: N} estimate of the context its coder adds to a session.",
+        "Plan change #{change}: write its design.md, tasks.md and contract from its proposal and specs. Change no other file. Give each open task a {tokens: N} estimate of the context its coder adds to a session. Mark a task that needs an earlier task's work but shares no path with it {after: N.M}, naming that task, so the runner never takes it first.",
       estimate: nil,
       line: nil,
       paths: ["openspec/changes/#{change}"],
