@@ -1,8 +1,9 @@
 defmodule Gatehouse.Base do
   @moduledoc """
   The base ref every diff check compares against (`verification/FR-1003`):
-  `mix gatehouse.run --base REF` when given, else the `base:` setting of
-  `.gatehouse.exs`, else `main`. A check compares the working tree, plus
+  `mix gatehouse.run --base REF` when given, else `GATEHOUSE_BASE`, else the
+  `base:` setting of `.gatehouse.exs`, else `main` (`resolve/1` names which).
+  A check compares the working tree, plus
   the files git does not track and does not ignore, with the commit where
   HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
   after that are not the work's. When `REF@{upstream}` exists, the diff
@@ -21,10 +22,76 @@ defmodule Gatehouse.Base do
 
   @type change :: {:added | :modified | :deleted, String.t()}
 
+  @type source :: :flag | :env | :config | :default
+
+  @env "GATEHOUSE_BASE"
+
   @doc "The base ref for the project at `root`."
   @spec ref(Path.t()) :: String.t()
-  def ref(root \\ Config.root()),
-    do: Config.override(:base) || Config.get(:base, nil, root) || "main"
+  def ref(root \\ Config.root()), do: root |> resolve() |> elem(0)
+
+  @doc """
+  The base ref for the project at `root` and the source that gave it
+  (`testing/FR-1214`), in this order: the `--base` flag (`:flag`), the
+  `GATEHOUSE_BASE` environment variable (`:env`), the `base:` setting of
+  `.gatehouse.exs` (`:config`), `main` (`:default`). No other variable decides
+  the base, so a product's stale variable cannot override the repository.
+  """
+  @spec resolve(Path.t()) :: {String.t(), source()}
+  def resolve(root \\ Config.root()) do
+    cond do
+      flag = Config.override(:base) -> {flag, :flag}
+      env = env() -> {env, :env}
+      setting = Config.get(:base, nil, root) -> {setting, :config}
+      true -> {"main", :default}
+    end
+  end
+
+  @doc "The value of `GATEHOUSE_BASE`, or `nil` when unset or empty."
+  @spec env() :: String.t() | nil
+  def env do
+    value =
+      case Config.override(:base_env) do
+        nil -> System.get_env(@env)
+        :unset -> nil
+        set -> to_string(set)
+      end
+
+    if value in [nil, ""], do: nil, else: value
+  end
+
+  @doc "How a person reads a source: `--base`, `GATEHOUSE_BASE`, `.gatehouse.exs` or `default`."
+  @spec source_label(source()) :: String.t()
+  def source_label(:flag), do: "--base"
+  def source_label(:env), do: @env
+  def source_label(:config), do: ".gatehouse.exs"
+  def source_label(:default), do: "default"
+
+  @doc """
+  The line a diff gate prints once per run (`testing/FR-1215`):
+  `base: REF (from SOURCE)`.
+  """
+  @spec describe(Path.t()) :: String.t()
+  def describe(root \\ Config.root()) do
+    {ref, source} = resolve(root)
+    "base: #{ref} (from #{source_label(source)})"
+  end
+
+  @doc """
+  A warning when `GATEHOUSE_BASE` is set and differs from the `base:` setting
+  of `.gatehouse.exs` (or from `main` without one), else `nil`
+  (`testing/FR-1215`).
+  """
+  @spec override_warning(Path.t()) :: String.t() | nil
+  def override_warning(root \\ Config.root()) do
+    setting = Config.get(:base, nil, root) || "main"
+
+    case env() do
+      nil -> nil
+      ^setting -> nil
+      value -> "warning: #{@env}=#{value} differs from the base #{setting} of .gatehouse.exs"
+    end
+  end
 
   @doc "Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes nothing."
   @spec with_ref(String.t() | nil, (-> result)) :: result when result: term()
