@@ -93,10 +93,31 @@ defmodule Ops.LocalPlayGateTest do
     assert "local_play" in Ops.Lanes.held_tags()
     assert "integration_docker" in Ops.Lanes.held_tags()
 
-    assert [{"tier-local_play-host", @host, ["--only", "local_play"], _}] =
-             for({:local_play, lane} <- LagrangeTestKit.Lanes.tiers([]), do: lane)
+    assert [
+             {"tier-local_play-host", @host, ["--only", "local_play"], _},
+             {"tier-local_play-hosting", "packages/lagrange_hosting", ["--only", "local_play"],
+              _},
+             {"tier-local_play-model_access", "packages/lagrange_model_access",
+              ["--only", "local_play"], _}
+           ] = for({:local_play, lane} <- LagrangeTestKit.Lanes.tiers([]), do: lane)
 
     helper = File.read!(Path.join([@root, @host, "test/test_helper.exs"]))
     assert helper =~ ":local_play"
+  end
+
+  test "every package holding a :local_play test has a local_play tier lane" do
+    lanes =
+      for {:local_play, {_name, dir, _args, _env}} <- LagrangeTestKit.Lanes.tiers([]), do: dir
+
+    tagged =
+      for rel <-
+            Gatehouse.SourceRules.listed(@root, "packages/*/test/**/*_test.exs", excluded: true),
+          LagrangeTestKit.Lanes.tagged?(File.read!(Path.join(@root, rel)), :local_play),
+          uniq: true,
+          do: rel |> Path.split() |> Enum.take(2) |> Path.join()
+
+    assert "packages/lagrange_hosting" in tagged
+    assert "packages/lagrange_model_access" in tagged
+    assert tagged -- lanes == []
   end
 end

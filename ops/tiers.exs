@@ -48,11 +48,27 @@ defmodule Ops.Tiers do
         tag: :local_play,
         needs: "Ansible through `LagrangeHost.LocalPlay` in a scratch directory",
         turned_on:
-          "`--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed, except on a converged host",
+          "`--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` or the lane package's `priv/**` changed, except on a converged host",
         runs_in:
           "`mix test.tiers`; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
-        lane: {:tiers, ["packages/lagrange_host"]},
-        inputs: %{"packages/lagrange_host" => ["packages/lagrange_host/priv/**"]},
+        lane:
+          {:tiers,
+           [
+             "packages/lagrange_host",
+             "packages/lagrange_hosting",
+             "packages/lagrange_model_access"
+           ]},
+        inputs: %{
+          "packages/lagrange_host" => ["packages/lagrange_host/priv/**"],
+          "packages/lagrange_hosting" => [
+            "packages/lagrange_host/priv/**",
+            "packages/lagrange_hosting/priv/**"
+          ],
+          "packages/lagrange_model_access" => [
+            "packages/lagrange_host/priv/**",
+            "packages/lagrange_model_access/priv/**"
+          ]
+        },
         probe: fn _env ->
           not File.exists?(apply(LagrangeHost.Config, :converged_marker, []))
         end
