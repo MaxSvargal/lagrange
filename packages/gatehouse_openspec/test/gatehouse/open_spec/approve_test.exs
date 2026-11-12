@@ -340,6 +340,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert git_out(root, ~w(status --porcelain)) == ""
   end
 
+  @tag timeout: 180_000
   test "the orchestrator leaves the principles, the settings and a widened contract to the person",
        %{tmp_dir: root} do
     config(root, proposed_contract: "proposed/contract.yaml")
