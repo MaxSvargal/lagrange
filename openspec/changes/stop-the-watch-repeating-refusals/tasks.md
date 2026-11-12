@@ -21,7 +21,7 @@
 
 ## 3. Metrics see refusals and crashes
 
-- [ ] 3.1 Write `coding-loop/FR-314/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`; red on `main`, where the row has no `refused` key and reads `unattended` true. Then count both kinds in `Status.health_metrics/3` and print them in the `metrics` command by design D5. Verify S1, S2 and the file's `coding-loop/FR-275` scenarios. Oracle: the day row equals `refused: 2, crashed: 1, unattended: false`, the other repository's event is not counted, the printed line holds `refused 2  crashed 1` and the JSON rows the same numbers.
+- [x] 3.1 Write `coding-loop/FR-314/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`; red on `main`, where the row has no `refused` key and reads `unattended` true. Then count both kinds in `Status.health_metrics/3` and print them in the `metrics` command by design D5. Verify S1, S2 and the file's `coding-loop/FR-275` scenarios. Oracle: the day row equals `refused: 2, crashed: 1, unattended: false`, the other repository's event is not counted, the printed line holds `refused 2  crashed 1` and the JSON rows the same numbers.
   Fault-injection: the `crashed` kind is left out of the event filter, and then `unattended` ignores the two counts.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`.
 

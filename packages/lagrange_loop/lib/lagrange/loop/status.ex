@@ -74,8 +74,8 @@ defmodule Lagrange.Loop.Status do
   @doc """
   The loop's autonomy in `root` per UTC day for the `days` days up to
   `now`, oldest first, and a total row: idle hours with work, red base
-  hours, failed units, parked changes, interventions and whether the day
-  ran `unattended`.
+  hours, failed units, parked changes, interventions, refused starts and
+  crashed loops (`coding-loop/FR-314`), and whether the day ran `unattended`.
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
   def health_metrics(root, days, now) do
@@ -83,7 +83,15 @@ defmodule Lagrange.Loop.Status do
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(
-        kind in ["base_red", "base_green", "orphaned", "intervention", "finish_parked"]
+        kind in [
+          "base_red",
+          "base_green",
+          "orphaned",
+          "intervention",
+          "finish_parked",
+          "refused_start",
+          "crashed"
+        ]
       )
       |> Ash.read!()
 
@@ -131,7 +139,9 @@ defmodule Lagrange.Loop.Status do
             &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
           ),
           for({c, at} <- parked, on.(at), uniq: true, do: c),
-          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at)))
+          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "refused_start" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
         )
       end
 
@@ -142,13 +152,15 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["red_hours"]) |> Enum.sum() |> Float.round(2),
         rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
         rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
-        rows |> Enum.map(& &1["interventions"]) |> Enum.sum()
+        rows |> Enum.map(& &1["interventions"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["refused"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
       )
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
   end
 
-  defp day(day, idle, red, failed, parked, interventions) do
+  defp day(day, idle, red, failed, parked, interventions, refused, crashed) do
     %{
       "day" => day,
       "idle_hours" => idle,
@@ -157,7 +169,10 @@ defmodule Lagrange.Loop.Status do
       "parked" => length(parked),
       "parked_changes" => parked,
       "interventions" => interventions,
-      "unattended" => interventions == 0 and idle == 0 and failed == 0
+      "refused" => refused,
+      "crashed" => crashed,
+      "unattended" =>
+        interventions == 0 and idle == 0 and failed == 0 and refused == 0 and crashed == 0
     }
   end
 
