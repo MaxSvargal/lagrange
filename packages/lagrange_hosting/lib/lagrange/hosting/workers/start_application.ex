@@ -2,8 +2,9 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
   @moduledoc """
   Starts a running sandbox's application on the bounded `hosting_app_start`
   queue and holds the slot until it answers, its compile fails, or the hold
-  ends (`sandbox/FR-285`). A visitor's wake runs at priority 1, a boot
-  recovery's at 3.
+  ends (`sandbox/FR-285`), within `Lagrange.Hosting.StartGate`
+  (`sandbox/FR-313`). A visitor's wake runs at priority 1, a boot recovery's
+  at 3.
   """
   @moduledoc tier: :public
   use Oban.Worker,
@@ -24,10 +25,13 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}, priority: priority}) do
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
-      {:ok, %{state: :running} = record} -> start(record)
-      _stopped_or_gone -> :ok
+      {:ok, %{state: :running} = record} ->
+        Lagrange.Hosting.StartGate.run(priority, :application, fn -> start(record) end)
+
+      _stopped_or_gone ->
+        :ok
     end
   end
 

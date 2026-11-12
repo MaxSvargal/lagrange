@@ -20,18 +20,22 @@ defmodule Lagrange.Hosting.Workers.RestartSandbox do
   def restart(sandbox_id), do: %{"sandbox_id" => sandbox_id} |> new() |> Oban.insert()
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}, priority: priority}) do
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
       {:ok, %{state: state} = record} when state in [:running, :starting] ->
-        with {:ok, stopped} <- stop(record),
-             {:ok, started} <- Lifecycle.start_sandbox(stopped) do
-          Lagrange.Hosting.Routing.EdgePush.push(started.environment_ref)
-          Lagrange.Hosting.StatusWatcher.invalidate(started.environment_ref)
-          :ok
-        end
+        Lagrange.Hosting.StartGate.run(priority, :sandbox, fn -> stop_and_start(record) end)
 
       _stopped_or_gone ->
         :ok
+    end
+  end
+
+  defp stop_and_start(record) do
+    with {:ok, stopped} <- stop(record),
+         {:ok, started} <- Lifecycle.start_sandbox(stopped) do
+      Lagrange.Hosting.Routing.EdgePush.push(started.environment_ref)
+      Lagrange.Hosting.StatusWatcher.invalidate(started.environment_ref)
+      :ok
     end
   end
 

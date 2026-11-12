@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.Extension do
       Routing.AuthorizationLedger,
       {Registry, keys: :unique, name: Hosting.StatusWatcher.Registry},
       Hosting.RefusalCollector,
+      Hosting.StartGate,
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
       {Finch, name: Routing.CaddyFinch}
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
@@ -279,6 +280,19 @@ defmodule Lagrange.Hosting.Extension do
            former: ["<APP>_IDLE_STOP_ENABLED"],
            not_in: [:test],
            parse: &(&1 == "true")
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.StartGate,
+       [
+         limit: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_START_LIMIT",
+           parse: &String.to_integer/1
+         ],
+         memory_floor_mb: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_START_MEMORY_FLOOR_MB",
+           parse: &String.to_integer/1
          ]
        ]},
       {:lagrange_hosting, Workers.RequestActivityScrapeWorker,
