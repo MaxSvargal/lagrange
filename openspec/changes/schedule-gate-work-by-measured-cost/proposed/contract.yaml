@@ -8,59 +8,59 @@ resources: []
 
 scenarios:
   - id: testing/FR-1217/S1
-    test: test/gatehouse/gates_order_test.exs
+    test: test/gatehouse/tree_verdict_test.exs
     app: gatehouse
   - id: testing/FR-1217/S2
-    test: test/gatehouse/gates_order_test.exs
+    test: test/gatehouse/tree_verdict_test.exs
     app: gatehouse
   - id: testing/FR-1217/S3
-    test: test/gatehouse/gates_order_test.exs
+    test: test/gatehouse/tree_verdict_test.exs
+    app: gatehouse
+  - id: testing/FR-1217/S4
+    test: test/gatehouse/tree_verdict_test.exs
     app: gatehouse
   - id: testing/FR-1218/S1
-    test: test/gatehouse/tests/pack_test.exs
+    test: test/gatehouse/pass_share_test.exs
     app: gatehouse
   - id: testing/FR-1218/S2
-    test: test/gatehouse/tests/pack_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/staging_shared_pass_test.exs
+    app: lagrange_loop
   - id: testing/FR-1218/S3
-    test: test/gatehouse/tests/pack_test.exs
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: testing/FR-1218/S4
+    test: test/gatehouse/pass_share_test.exs
     app: gatehouse
   - id: testing/FR-1219/S1
-    test: test/gatehouse/admission_test.exs
+    test: test/gatehouse/gates_order_test.exs
     app: gatehouse
   - id: testing/FR-1219/S2
-    test: test/gatehouse/admission_test.exs
+    test: test/gatehouse/gates_order_test.exs
     app: gatehouse
   - id: testing/FR-1219/S3
-    test: test/gatehouse/admission_test.exs
-    app: gatehouse
-  - id: testing/FR-1219/S4
-    test: test/gatehouse/admission_test.exs
+    test: test/gatehouse/gates_order_test.exs
     app: gatehouse
   - id: testing/FR-1220/S1
-    test: test/lagrange/loop/land_batch_test.exs
-    app: lagrange_loop
+    test: test/gatehouse/tests/pack_test.exs
+    app: gatehouse
   - id: testing/FR-1220/S2
-    test: test/lagrange/loop/land_batch_test.exs
-    app: lagrange_loop
+    test: test/gatehouse/tests/pack_test.exs
+    app: gatehouse
   - id: testing/FR-1220/S3
-    test: test/lagrange/loop/land_batch_test.exs
-    app: lagrange_loop
-  - id: testing/FR-1220/S4
-    test: test/lagrange/loop/land_batch_test.exs
-    app: lagrange_loop
+    test: test/gatehouse/tests/pack_test.exs
+    app: gatehouse
   - id: testing/FR-1221/S1
-    test: test/gatehouse/tests/reach_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/land_batch_test.exs
+    app: lagrange_loop
   - id: testing/FR-1221/S2
-    test: test/gatehouse/tests/reach_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/land_batch_test.exs
+    app: lagrange_loop
   - id: testing/FR-1221/S3
-    test: test/gatehouse/tests/reach_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/land_batch_test.exs
+    app: lagrange_loop
   - id: testing/FR-1221/S4
-    test: test/gatehouse/tests/reach_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/land_batch_test.exs
+    app: lagrange_loop
   - id: testing/FR-1222/S1
     test: test/gatehouse/platform_row_test.exs
     app: gatehouse
