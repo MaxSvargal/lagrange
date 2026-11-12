@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, RolePrompt}
+  alias Lagrange.Loop.{Config, Progress, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -258,17 +258,38 @@ defmodule Lagrange.Loop.Prompt do
       bullets(files)
   end
 
-  @doc "A titled list of findings, or the empty string when there are none."
+  @findings_shown 20
+  @finding_chars 300
+
+  @doc "How many findings a prompt lists (`coding-loop/FR-279`)."
+  @spec findings_shown() :: pos_integer()
+  def findings_shown, do: @findings_shown
+
+  @doc """
+  A titled list of the first `findings_shown/0` findings, each cut to a
+  line, then the count of the rest and the gate log that holds them; the
+  empty string when there are none (`coding-loop/FR-279`).
+  """
   @spec findings(String.t(), [map()]) :: String.t()
   def findings(_title, []), do: ""
 
   def findings(title, findings) do
+    {shown, rest} = Enum.split(findings, @findings_shown)
+
     "#{title}:\n" <>
-      Enum.map_join(findings, "\n", fn f ->
+      Enum.map_join(shown, "\n", fn f ->
         place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
         fix = if f.fix, do: " (fix: #{f.fix})", else: ""
-        "- #{place} #{f.message}#{fix}"
-      end) <> "\n"
+        Progress.cut("- #{place} #{f.message}#{fix}", @finding_chars)
+      end) <> "\n" <> rest(rest)
+  end
+
+  defp rest([]), do: ""
+
+  defp rest(rest) do
+    log = Enum.find_value(rest, &Map.get(&1, :log))
+    where = if log, do: "; the gate log `#{log}` holds them all", else: ""
+    "- and #{length(rest)} more findings#{where}\n"
   end
 
   defp bullets([]), do: "- none\n"
