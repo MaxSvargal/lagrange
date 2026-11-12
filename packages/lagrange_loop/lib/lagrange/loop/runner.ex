@@ -756,8 +756,15 @@ defmodule Lagrange.Loop.Runner do
       first_pass: nil,
       turns: [],
       scrs: scrs(st.worktree, task.change),
-      ctx: ctx
+      ctx: ctx,
+      fresh: if(mode == :same, do: Prompt.first(fresh(st, task, ctx, start_check)))
     })
+  end
+
+  defp fresh(st, task, ctx, check) do
+    note = (st[:prior] && st.prior.note) || st.last_note
+    wt = st.worktree
+    %{ctx | handoff: Handoff.build(wt, task.change, since(st, wt), check.findings, note)}
   end
 
   defp switch(%{change: change} = st, change), do: {st, nil}
@@ -960,6 +967,18 @@ defmodule Lagrange.Loop.Runner do
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case {turn(st, a), a[:answer]} do
+      {{:error, reason}, nil} when is_binary(a.fresh) ->
+        text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
+        record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
+        session = %{st.session | id: nil, peak: 0}
+
+        attempt(%{st | session: session}, run, task, %{
+          a
+          | prompt: a.fresh,
+            resume: nil,
+            fresh: nil
+        })
+
       {{:error, reason}, nil} ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text})
@@ -985,7 +1004,7 @@ defmodule Lagrange.Loop.Runner do
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
-        a = Map.delete(a, :answer)
+        a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
         a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
         check = run_check(st, task)
         st = %{st | last_check: check}
