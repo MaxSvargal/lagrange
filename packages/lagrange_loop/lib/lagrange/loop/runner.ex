@@ -156,7 +156,17 @@ defmodule Lagrange.Loop.Runner do
   defp refuse(root, changes, base, reasons, opts) do
     loop =
       opts[:loop] ||
-        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :start)
+        Ash.create!(
+          Loop,
+          %{
+            repo_root: root,
+            changes: changes,
+            base: base,
+            commit: base && Git.commit(root, base),
+            kind: Atom.to_string(Keyword.get(opts, :mode, :code))
+          },
+          action: :start
+        )
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     Ash.update!(loop, %{outcome: :refused}, action: :finish)

@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Claims, Config, Git, Inbox, Locks}
-  alias Lagrange.Loop.{PriorityHold, Spend, StreamCost, Tasks}
+  alias Lagrange.Loop.{PriorityHold, Refusals, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -73,8 +73,9 @@ defmodule Lagrange.Loop.Watch do
     Spend.same_ask(root, config)
     live = live(root)
     claimed = claimed(root, live)
-    {ran, resume, exhausted, ended} = ran(root, commit, config[:health][:unit_retries])
+    {ran, resume, exhausted, ended} = ran(root, config[:health][:unit_retries])
     exhausted(root, exhausted, rows, config)
+    refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
 
     ctx = %{
       paused: paused(root),
@@ -90,6 +91,7 @@ defmodule Lagrange.Loop.Watch do
       ended: ended,
       planning: planning(root),
       parked: unlanded(root, commit),
+      refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
       claimed: claimed
     }
 
@@ -138,8 +140,9 @@ defmodule Lagrange.Loop.Watch do
   that a plan run of it waits on an answer (`coding-loop/FR-280`) or ended without landing on
   the same change text (`coding-loop/FR-281`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, `:streams`, the reason by stream name that
-  `coding-loop/FR-031` holds it, and `:changes`, the reason by change that `coding-loop/FR-282`
-  holds it).
+  `coding-loop/FR-031` holds it, `:changes`, the reason by change that `coding-loop/FR-282`
+  holds it, and `:refused`, the reason by `{change, kind}` that the backoff of
+  `coding-loop/FR-312` holds it).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -180,6 +183,9 @@ defmodule Lagrange.Loop.Watch do
 
           holder = ctx[:claimed][r.id] ->
             {starts, [{r.id, "waiting on the claim held by #{holder}"} | waiting], held}
+
+          reason = refused(ctx, r.id, "code") ->
+            {starts, [{r.id, reason} | waiting], held}
 
           reason = unprioritized(r, ctx) ->
             {starts, [{r.id, reason} | waiting], held}
@@ -246,6 +252,8 @@ defmodule Lagrange.Loop.Watch do
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
   end
+
+  defp refused(ctx, change, kind), do: (ctx[:refused] || %{})[{change, kind}]
 
   defp unprioritized(%{priority: nil}, %{unprioritized: reason}) when is_binary(reason),
     do: reason
@@ -519,20 +527,17 @@ defmodule Lagrange.Loop.Watch do
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
-  # `{ran, resume, exhausted}`: the changes a code loop ran, loops refused at a base commit
-  # other than `commit` aside, less those whose every loop was orphaned fewer than
+  # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
+  # (`Lagrange.Loop.Refusals` holds those), less those whose every loop was orphaned fewer than
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
-  defp ran(root, commit, unit_retries) do
-    {refused, loops} =
+  defp ran(root, unit_retries) do
+    loops =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "code")
+      |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
       |> Ash.read!()
-      |> Enum.split_with(&(&1.outcome == :refused))
-
-    held = for l <- refused, l.commit == commit, c <- l.changes, into: MapSet.new(), do: c
 
     orphaned =
       Event
@@ -548,8 +553,8 @@ defmodule Lagrange.Loop.Watch do
           do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
 
     {ran, resume, exhausted} =
-      Enum.reduce(by_change, {held, %{}, %{}}, fn {change, [newest | _] = ls},
-                                                  {ran, resume, exhausted} ->
+      Enum.reduce(by_change, {MapSet.new(), %{}, %{}}, fn {change, [newest | _] = ls},
+                                                          {ran, resume, exhausted} ->
         cond do
           not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted}
