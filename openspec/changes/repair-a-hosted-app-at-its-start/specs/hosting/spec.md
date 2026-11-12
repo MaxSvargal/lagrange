@@ -2,13 +2,14 @@
 
 ### Requirement: `sandbox/FR-316` — an application's start runs its pending migrations after a live deployment
 
-When the environment's last deployment went live and no deployment is under way, an application's start SHALL run the application's pending migrations before it serves. A compile that fails SHALL NOT stop the server from starting. A migration that fails SHALL NOT stop the start: the server SHALL start on the database as it is, the migration's output SHALL be left in the application's log, and once the application answers, the site's records SHALL carry one `migration_failed` record with the end of that output, credentials redacted, for the owner and the agent. Migrations that run longer than 300 s SHALL count as failed. A failed migration SHALL NOT settle the sandbox failed. The start SHALL return without waiting for the migrations. A start with no live deployment, or during a deployment, SHALL NOT migrate, and a start whose deployments cannot be read SHALL NOT migrate and SHALL say so in the application's log.
+When the environment's last deployment went live and no deployment is under way, an application's start SHALL run the application's pending migrations before it serves, in the mix environment of what it serves: `prod` for a release start, the start's own for a source start. A compile that fails SHALL NOT stop the server from starting. A migration that fails SHALL NOT stop the start: the server SHALL start on the database as it is, the migration's output SHALL be left in the application's log, and once the application answers, the site's records SHALL carry one `migration_failed` record with the end of that output, credentials redacted, for the owner and the agent. Migrations that run longer than 300 s SHALL count as failed. A failed migration SHALL NOT settle the sandbox failed. The start SHALL return without waiting for the migrations. A start with no live deployment, or during a deployment, SHALL NOT migrate, and a start whose deployments cannot be read SHALL NOT migrate and SHALL say so in the application's log.
 
 #### Scenario: a start after a live deployment migrates before it serves {#sandbox/FR-316/S1}
 
 - **GIVEN** an environment whose last deployment went live
 - **WHEN** its application starts
 - **THEN** the application compiles, then migrates, then serves
+- **AND** a release start migrates under `MIX_ENV=prod`, the environment its release was built in
 
 #### Scenario: a migration that fails still serves the application and records the failure {#sandbox/FR-316/S2}
 

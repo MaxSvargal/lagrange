@@ -24,6 +24,7 @@ defmodule Lagrange.Hosting.MaterializedAppSelfRepairTest do
     case "$*" in
       *deps.get*) exit 0;;
       *ash.migrate*)
+        echo "${MIX_ENV:-unset}" >> #{tmp}/migrate-env
         [ -p #{tmp}/gate ] && cat #{tmp}/gate >/dev/null
         [ -f #{tmp}/fail-migrate ] && { echo "** (Postgrex.Error) column missing for postgres://app:hunter2@db/app"; exit 1; }
         exit 0;;
@@ -122,6 +123,7 @@ defmodule Lagrange.Hosting.MaterializedAppSelfRepairTest do
       assert {"started\n", 0} = ctx |> slot(migrate: true) |> run(ctx)
 
       assert Enum.count(calls(ctx), &(&1 =~ "ash.migrate")) == 1
+      assert File.read!(Path.join(ctx.tmp_dir, "migrate-env")) == "prod\n"
       assert List.last(calls(ctx)) =~ "run --no-compile"
       assert {output, 0} = read_note(ctx, "b")
       assert output =~ "column missing"
@@ -172,6 +174,7 @@ defmodule Lagrange.Hosting.MaterializedAppSelfRepairTest do
       assert [_compile, migrate, launch] = Enum.reject(calls(ctx), &(&1 =~ "deps.get"))
       assert migrate =~ "ash.migrate"
       assert launch =~ "run --no-compile"
+      assert File.read!(Path.join(ctx.tmp_dir, "migrate-env")) == "unset\n"
     end
   end
 

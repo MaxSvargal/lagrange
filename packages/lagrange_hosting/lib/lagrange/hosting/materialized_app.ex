@@ -274,7 +274,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @spec slot_script(Slots.slot(), pos_integer(), keyword()) :: String.t()
   def slot_script(slot, port, opts \\ []) do
     dir = Slots.dir(slot)
-    migrated = StartRepair.migrated(Keyword.get(opts, :migrate, false), @workspace)
+    migrate = Keyword.get(opts, :migrate, false)
 
     """
     cd #{dir} || exit 64
@@ -293,7 +293,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
     if [ -x #{@release_bin} ]; then
       (
         trap '' HUP
-        #{migrated}
+        #{StartRepair.migrated(migrate, @workspace, "prod")}
         RELEASE_DISTRIBUTION=none ERL_AFLAGS="-lagrange-slot=#{slot}" #{@release_bin} start
         status=$?
         if [ "$status" -ne 0 ] && [ "$status" -lt 128 ]; then
@@ -306,7 +306,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
       from_source
       (
         trap '' HUP
-        #{migrated}
+        #{StartRepair.migrated(migrate, @workspace)}
         #{StartRepair.healed("launch")}
       ) >>"$log" 2>&1 &
     fi

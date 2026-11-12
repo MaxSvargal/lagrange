@@ -42,20 +42,22 @@ defmodule Lagrange.Hosting.StartRepair do
 
   @doc """
   The shell step that compiles and migrates before the server, one start at a
-  time per `workspace`. A compile that fails leaves the server to show its
+  time per `workspace`, in the mix environment of what the start serves:
+  `env`, or the start's own for a source start. A compile that fails leaves the server to show its
   error; a migration that fails or outlasts #{@migrate_seconds} s leaves its
   output in `#{@note}`, and the server starts.
   """
-  @spec migrated(mode(), String.t()) :: String.t()
-  def migrated(false, _workspace), do: "rm -f #{@note}"
-  def migrated(:unreadable, _workspace), do: "rm -f #{@note}; echo \"#{@unreadable}\""
+  @spec migrated(mode(), String.t(), String.t() | nil) :: String.t()
+  def migrated(mode, workspace, env \\ nil)
+  def migrated(false, _workspace, _env), do: "rm -f #{@note}"
+  def migrated(:unreadable, _workspace, _env), do: "rm -f #{@note}; echo \"#{@unreadable}\""
 
-  def migrated(true, workspace) do
-    migrate = MixCommand.command("mix ash.migrate")
+  def migrated(true, workspace, env) do
+    migrate = in_env("mix ash.migrate", env)
 
     """
     rm -f #{@note}
-    if #{healed(MixCommand.command("mix compile"))}; then
+    if #{healed(in_env("mix compile", env))}; then
       mkdir -p #{workspace}/_build
       {
         command -v flock >/dev/null 2>&1 && flock -w #{@migrate_seconds} 9
@@ -159,6 +161,11 @@ defmodule Lagrange.Hosting.StartRepair do
 
   defp serving(%{workspace_path: root}) when is_binary(root), do: Slots.serving(root)
   defp serving(_record), do: :root
+
+  defp in_env(command, nil), do: MixCommand.command(command)
+
+  defp in_env(command, env),
+    do: "MIX_ENV=#{env} sh -c " <> shell_quote(MixCommand.command(command, env: env))
 
   defp shell_quote(command), do: "'" <> String.replace(command, "'", ~S('\'')) <> "'"
 end
