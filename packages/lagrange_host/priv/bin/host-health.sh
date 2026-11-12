@@ -44,7 +44,8 @@ alerts)
 |> Enum.each(&IO.puts("#{&1.rule} fired #{&1.fired_at}"))'
 	;;
 published)
-	ask='Enum.each(Lagrange.Hosting.PublishedHosts.hostnames(), &IO.puts/1)'
+	ask='if List.keymember?(Lagrange.Platform.Application.extensions(), Lagrange.Hosting.Extension, 0),
+  do: Enum.each(Lagrange.Hosting.PublishedHosts.hostnames(), &IO.puts/1)'
 	;;
 *)
 	printf 'host-health: %s is not counts, failed, starting, alerts or published\n' "$1" >&2
@@ -52,4 +53,4 @@ published)
 	;;
 esac
 
-exec "$HOST_BIN/host-eval.sh" "$ask"
+exec "$HOST_BIN/host-eval.sh" <<<"$ask"

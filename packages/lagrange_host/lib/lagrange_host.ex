@@ -74,6 +74,15 @@ defmodule LagrangeHost do
     config = Map.merge(@defaults, Map.new(data))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
 
+    with %{published_sample: sample}
+         when sample != :all and not (is_integer(sample) and sample > 0) <-
+           config,
+         do:
+           raise(
+             ArgumentError,
+             "#{path}: published_sample is #{inspect(sample)}; set :all or a positive count"
+           )
+
     with %{kind: :loop_host} <- config,
          {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
          do: raise(ArgumentError, message)

@@ -10,8 +10,9 @@ defmodule Mix.Tasks.Host.Sites do
 
       mix host.sites [--host NAME] [--sample N] [--batch 3] [--wait 120] [--wake] [--json]
 
-  `--sample` requests that many at random; `--wait` is the seconds a hostname may stay
-  starting or answer 5xx. A 5xx other than the starting or not-published page exits 1.
+  `--sample` requests that many at random; `--batch` (1 to 4) how many at once; `--wait` the
+  seconds a hostname may stay starting, answer another 5xx or not answer. An answer other
+  than 2xx, the starting page or the not-published page exits 1, as does a wake that fails.
   `--dry-run` prints the listing command and runs nothing.
   """
   use Mix.Task
@@ -33,6 +34,9 @@ defmodule Mix.Tasks.Host.Sites do
             Report.switches()
       )
 
+    with batch when not is_nil(batch) and batch not in 1..4 <- opts[:batch],
+         do: Mix.raise("host.sites: --batch is #{batch}; pass 1 to 4")
+
     root = File.cwd!()
     config = LagrangeHost.load(root)
     list = LagrangeHost.Health.command(config, "published")
@@ -41,27 +45,36 @@ defmodule Mix.Tasks.Host.Sites do
       {:ok, host} = resolve(config, root, opts[:host])
       Report.dry_run("host.sites", host.ssh, [LagrangeHost.Remote.ssh(host.ssh, list)], opts)
     else
-      hostnames = hostnames(config, root, opts, deps, list)
+      {hostnames, dropped} = hostnames(config, root, opts, deps, list)
+      {:ok, failed_wakes} = Agent.start_link(fn -> [] end)
+
+      wake = fn hosts ->
+        failed = wake(config, root, opts, deps, hosts)
+        Agent.update(failed_wakes, &(&1 ++ failed))
+      end
 
       probe =
-        Keyword.take(opts, [:batch, :wait]) ++
-          Keyword.take(deps, [:request, :sleep, :wait]) ++
-          if(opts[:wake], do: [before_batch: &wake(config, root, opts, deps, &1)], else: [])
+        [sample: opts[:sample] || :all, each: true] ++
+          Keyword.take(opts, [:batch, :wait]) ++
+          Keyword.take(deps, [:request, :sleep, :now, :wait]) ++
+          if(opts[:wake], do: [before_batch: wake], else: [])
 
-      items =
-        case hostnames |> Published.sample(opts[:sample] || :all) |> Published.probe(probe) do
-          [] -> [Report.item("ok", "published", "no hostname is published")]
-          answers -> Published.items(answers, "mix host.sites --wake")
-        end
+      items = Published.report(hostnames, "mix host.sites --wake", probe)
+      wakes = Agent.get(failed_wakes, & &1)
+      Agent.stop(failed_wakes)
 
-      Report.finish("host.sites", items, opts)
+      Report.finish("host.sites", dropped ++ wakes ++ items, opts)
     end
   end
 
   defp hostnames(config, root, opts, deps, list) do
     case LagrangeHost.Remote.read(config, root, opts[:host], list, Keyword.put(deps, :into, "")) do
       {:ok, output, 0} ->
-        output |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ @hostname))
+        {hostnames, dropped} =
+          output |> String.split("\n", trim: true) |> Enum.split_with(&(&1 =~ @hostname))
+
+        {hostnames,
+         for(line <- dropped, do: Report.item("warn", "listing", "not a hostname: #{line}"))}
 
       {:ok, output, status} ->
         Mix.raise("host.sites: listing exited #{status}: #{String.trim(output)}")
@@ -72,14 +85,28 @@ defmodule Mix.Tasks.Host.Sites do
   end
 
   defp wake(config, root, opts, deps, hosts) do
-    command = LagrangeHost.host_command(config, :eval) ++ [wake_expression(hosts)]
-    remote = Keyword.put(deps, :into, Report.stream(opts))
-    LagrangeHost.Remote.run(config, root, opts[:host], command, remote)
+    command = LagrangeHost.host_command(config, :eval)
+
+    remote =
+      deps
+      |> Keyword.put(:into, Report.stream(opts))
+      |> Keyword.put(:stdin, wake_expression(hosts))
+
+    batch = Enum.join(hosts, ", ")
+
+    case LagrangeHost.Remote.run(config, root, opts[:host], command, remote) do
+      {:ok, 0} ->
+        []
+
+      {:ok, status} ->
+        [Report.item("fail", "wake", "waking #{batch} exited #{status}", "mix host.status")]
+
+      {:error, message} ->
+        [Report.item("fail", "wake", "waking #{batch}: #{message}", "mix host.status")]
+    end
   end
 
-  @doc false
-  @spec wake_expression([String.t()]) :: String.t()
-  def wake_expression(hosts),
+  defp wake_expression(hosts),
     do:
       "Enum.each(Lagrange.Hosting.PublishedHosts.wake(#{inspect(hosts)}), " <>
         "&IO.puts(\"\#{&1}: start requested\"))"

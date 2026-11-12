@@ -19,11 +19,12 @@ defmodule Lagrange.Hosting.PublishedHosts do
   def hostnames do
     live =
       Deployment
+      |> Ash.Query.distinct(:environment_ref)
+      |> Ash.Query.sort(environment_ref: :asc, id: :desc)
+      |> Ash.Query.select([:environment_ref, :state])
       |> Ash.read!(authorize?: false)
-      |> Enum.group_by(& &1.environment_ref)
-      |> Enum.flat_map(fn {environment, deployments} ->
-        if Enum.max_by(deployments, & &1.id).state == :live, do: [environment], else: []
-      end)
+      |> Enum.filter(&(&1.state == :live))
+      |> Enum.map(& &1.environment_ref)
 
     DomainRegistration
     |> Ash.Query.filter(status == :active and is_nil(released_at) and environment_id in ^live)

@@ -1,7 +1,7 @@
 defmodule LagrangeHost.Published do
   @moduledoc """
-  Requests the product's published hostnames over HTTPS, a batch at a time, waiting
-  through the platform's starting page, and turns each answer into a report item
+  Requests the product's published hostnames over HTTPS, a few at a time, waiting through
+  the platform's starting page, and turns the answers into report items
   (`deployment/FR-311`, `deployment/FR-314`).
   """
   @moduledoc tier: :internal
@@ -19,47 +19,86 @@ defmodule LagrangeHost.Published do
   @batch 3
   @wait_seconds 120
   @retry_ms 5_000
+  @request_ms 15_000
 
-  @doc "Up to `count` of `hostnames`, chosen at random, or all of them."
-  @spec sample([String.t()], :all | pos_integer()) :: [String.t()]
-  def sample(hostnames, :all), do: hostnames
-  def sample(hostnames, count), do: hostnames |> Enum.take_random(count) |> Enum.sort()
+  @doc false
+  @spec pages() :: %{starting: String.t(), not_published: String.t(), unavailable: String.t()}
+  def pages,
+    do: %{
+      starting: "<title>Starting…</title>",
+      not_published: "<title>Not published yet</title>",
+      unavailable: "<title>Unavailable</title>"
+    }
 
   @doc """
-  Each hostname's final answer, in order. Options: `:batch` (3) hostnames requested at
-  once, `:wait` (120) seconds a hostname may stay starting or answer 5xx, `:before_batch`
-  called with each batch first, `:request` replacing the HTTPS GET and `:sleep`
-  replacing `Process.sleep/1`.
+  The items for `hostnames`, `nil` when the release runs no hosting extension: one
+  `published:HOST` item for each host that did not answer 2xx (each host with `each: true`)
+  and one summary; a failing item's next step is `next`.
+
+  Options: `:sample` (`:all`) hosts requested, chosen at random; `:batch` (3) requests at
+  once; `:wait` (120) seconds a host may stay starting, answer another 5xx or not answer;
+  `:before_batch` called with each `batch` of hosts before any of them is requested;
+  `:request` replacing the HTTPS GET; `:sleep` replacing `Process.sleep/1`; `:now` replacing
+  the monotonic clock, in milliseconds. A request that raises counts as no answer.
   """
-  @spec probe([String.t()], keyword()) :: [{String.t(), answer()}]
-  def probe(hostnames, opts \\ []) do
+  @spec report([String.t()] | nil, String.t(), keyword()) :: [Report.item()]
+  def report(nil, _next, _opts), do: []
+
+  def report(hostnames, next, opts) do
+    answers = hostnames |> sample(Keyword.get(opts, :sample, :all)) |> probe(opts)
+    shown = if opts[:each], do: answers, else: Enum.reject(answers, &match?({_, {:ok, _}}, &1))
+
+    items =
+      for {host, answer} <- shown do
+        {status, detail} = verdict(answer)
+        Report.item(status, "published:#{host}", detail, if(status == "fail", do: next))
+      end
+
+    answered = Enum.count(answers, &match?({_, {:ok, _}}, &1))
+
+    summary =
+      Report.item(
+        "ok",
+        "published",
+        "#{answered} of #{length(answers)} requested answered 2xx; #{length(hostnames)} published"
+      )
+
+    items ++ [summary]
+  end
+
+  defp sample(hostnames, :all), do: hostnames
+  defp sample(hostnames, count), do: hostnames |> Enum.take_random(count) |> Enum.sort()
+
+  defp probe(hostnames, opts) do
     batch = Keyword.get(opts, :batch, @batch)
     before = Keyword.get(opts, :before_batch, fn _batch -> :ok end)
 
     hostnames
-    |> Enum.chunk_every(batch)
-    |> Enum.flat_map(fn hosts ->
+    |> Stream.chunk_every(batch)
+    |> Stream.flat_map(fn hosts ->
       before.(hosts)
-
       hosts
-      |> Task.async_stream(&{&1, answer(&1, deadline(opts), opts)},
-        max_concurrency: batch,
-        timeout: :infinity
-      )
-      |> Enum.map(fn {:ok, result} -> result end)
     end)
+    |> Task.async_stream(&{&1, answer(&1, deadline(opts), opts)},
+      max_concurrency: batch,
+      timeout: :infinity
+    )
+    |> Enum.map(fn {:ok, result} -> result end)
   end
 
   defp deadline(opts),
-    do: System.monotonic_time(:millisecond) + Keyword.get(opts, :wait, @wait_seconds) * 1_000
+    do: now(opts) + Keyword.get(opts, :wait, @wait_seconds) * 1_000
+
+  defp now(opts), do: Keyword.get(opts, :now, fn -> System.monotonic_time(:millisecond) end).()
 
   defp answer(host, deadline, opts) do
-    request = Keyword.get(opts, :request, &get/1)
+    timeout = max(min(@request_ms, deadline - now(opts)), 1_000)
+    request = Keyword.get(opts, :request, &get(&1, timeout))
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
 
-    case classify(request.("https://#{host}/")) do
+    case classify(request(request, "https://#{host}/")) do
       {retry, answer} when is_integer(retry) ->
-        if System.monotonic_time(:millisecond) + retry < deadline do
+        if now(opts) + retry < deadline do
           sleep.(retry)
           answer(host, deadline, opts)
         else
@@ -71,25 +110,28 @@ defmodule LagrangeHost.Published do
     end
   end
 
-  defp classify({:ok, %{status: status}}) when status < 500, do: {:ok, status}
+  defp request(request, url) do
+    request.(url)
+  rescue
+    error -> {:error, Exception.message(error)}
+  end
+
+  defp classify({:ok, %{status: status}}) when status in 200..299, do: {:ok, status}
 
   defp classify({:ok, %{status: 503} = response}) do
+    pages = pages()
+
     cond do
-      response.body =~ "<title>Not published yet</title>" ->
-        {:not_published, 503}
-
-      response.body =~ "<title>Unavailable</title>" ->
-        {:unavailable, 503}
-
-      retry = retry_after(response) ->
-        {retry, {:starting, 503}}
-
-      true ->
-        {@retry_ms, {:failed, 503}}
+      response.body =~ pages.not_published -> {:not_published, 503}
+      response.body =~ pages.unavailable -> {:unavailable, 503}
+      retry = retry_after(response) -> {retry, {:starting, 503}}
+      response.body =~ pages.starting -> {@retry_ms, {:starting, 503}}
+      true -> {@retry_ms, {:failed, 503}}
     end
   end
 
-  defp classify({:ok, %{status: status}}), do: {@retry_ms, {:failed, status}}
+  defp classify({:ok, %{status: status}}) when status >= 500, do: {@retry_ms, {:failed, status}}
+  defp classify({:ok, %{status: status}}), do: {:failed, status}
   defp classify({:error, reason}), do: {@retry_ms, {:failed, reason}}
 
   defp retry_after(%{headers: headers}) do
@@ -101,10 +143,8 @@ defmodule LagrangeHost.Published do
     end
   end
 
-  @doc false
-  @spec get(String.t()) :: {:ok, response()} | {:error, String.t()}
-  def get(url) do
-    case Req.get(url, retry: false, redirect: false, receive_timeout: 15_000) do
+  defp get(url, timeout) do
+    case Req.get(url, retry: false, redirect: false, receive_timeout: timeout) do
       {:ok, response} ->
         {:ok, %{status: response.status, headers: response.headers, body: body(response.body)}}
 
@@ -116,42 +156,12 @@ defmodule LagrangeHost.Published do
   defp body(body) when is_binary(body), do: body
   defp body(_decoded), do: ""
 
-  @doc "One item per hostname, named `published:HOST`; a failing one's next step is `next`."
-  @spec items([{String.t(), answer()}], String.t()) :: [Report.item()]
-  def items(answers, next) do
-    for {host, answer} <- answers do
-      {status, detail} = verdict(answer)
-      Report.item(status, "published:#{host}", detail, if(status == "fail", do: next))
-    end
-  end
-
-  @doc """
-  What a deploy reports: an item for each hostname that did not answer, and one summary.
-  `nil` hostnames means the release runs no hosting extension.
-  """
-  @spec deploy_items([String.t()] | nil, [{String.t(), answer()}], String.t()) :: [
-          Report.item()
-        ]
-  def deploy_items(nil, _answers, _next), do: []
-
-  def deploy_items(published, answers, next) do
-    flagged = answers |> items(next) |> Enum.reject(&(&1.status == "ok"))
-    answered = Enum.count(answers, &match?({_, {:ok, _}}, &1))
-    pending = Enum.count(answers, &match?({_, {:not_published, _}}, &1))
-
-    summary =
-      Report.item(
-        "ok",
-        "published",
-        "#{answered} of #{length(answers)} requested answered, #{pending} not published yet; " <>
-          "#{length(published)} published"
-      )
-
-    flagged ++ [summary]
-  end
-
   defp verdict({:ok, status}), do: {"ok", "answered #{status}"}
-  defp verdict({:not_published, _}), do: {"ok", "not published yet"}
+
+  defp verdict({:not_published, _}),
+    do:
+      {"warn",
+       "answered the not-published page though its environment's latest deployment is live"}
 
   defp verdict({:starting, _}),
     do: {"warn", "still starting after the wait; the start's hold reports it if it stays"}

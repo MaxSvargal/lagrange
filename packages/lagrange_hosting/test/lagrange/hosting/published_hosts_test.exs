@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.PublishedHostsTest do
   @moduledoc """
-  `deployment/FR-311/S1`: the hosts a deploy probes are those whose latest deployment went
-  live, and a wake starts a failed sandbox only.
+  `deployment/FR-311/S1`: the hosts a deploy probes are the attached ones whose latest
+  deployment went live, and a wake starts a failed sandbox only.
   """
   use Lagrange.Platform.DataCase, async: true
   use Oban.Testing, repo: Lagrange.Platform.TestRepo
@@ -32,10 +32,13 @@ defmodule Lagrange.Hosting.PublishedHostsTest do
     live = environment(tenant, project, [@to_live])
     failed = environment(tenant, project, [@to_live, [:failed]])
     never = environment(tenant, project, [])
+    released = attach(tenant, live.environment)
+    Ash.update!(released, %{}, action: :detach, authorize?: false)
 
     hostnames = PublishedHosts.hostnames()
 
     assert live.hostname in hostnames
+    refute released.hostname in hostnames
     refute failed.hostname in hostnames
     refute never.hostname in hostnames
   end
@@ -97,6 +100,12 @@ defmodule Lagrange.Hosting.PublishedHostsTest do
         authorize?: false
       )
 
+    %{hostname: hostname} = attach(tenant, environment)
+    for path <- deployments, do: deploy(tenant, project, environment, path)
+    %{hostname: hostname, environment: environment}
+  end
+
+  defp attach(tenant, environment) do
     hostname = "published-#{System.unique_integer([:positive])}.example.com"
 
     Ash.create!(
@@ -105,9 +114,6 @@ defmodule Lagrange.Hosting.PublishedHostsTest do
       action: :attach,
       authorize?: false
     )
-
-    for path <- deployments, do: deploy(tenant, project, environment, path)
-    %{hostname: hostname, environment: environment}
   end
 
   defp deploy(tenant, project, environment, path) do

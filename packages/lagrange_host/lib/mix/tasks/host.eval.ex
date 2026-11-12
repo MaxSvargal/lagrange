@@ -9,8 +9,9 @@ defmodule Mix.Tasks.Host.Eval do
       mix host.eval FILE.exs [--host NAME] [--dry-run] [--json]
       mix host.eval -e EXPRESSION [--host NAME] [--dry-run] [--json]
 
-  The code travels as one argument, so it stays under the kernel's 128 KiB per argument.
-  `--dry-run` prints the command and runs nothing. Exits 1 when the evaluation fails or
+  The code travels on the command's standard input, never its arguments, so no other
+  account on either machine reads it from the process table and no argument limit bounds
+  it. `--dry-run` prints the command and runs nothing. Exits 1 when the evaluation fails or
   no slot serves.
   """
   use Mix.Task
@@ -31,7 +32,7 @@ defmodule Mix.Tasks.Host.Eval do
     root = File.cwd!()
     config = LagrangeHost.load(root)
     {name, code} = code(opts, args)
-    command = LagrangeHost.host_command(config, :eval) ++ [code]
+    command = LagrangeHost.host_command(config, :eval)
 
     if opts[:dry_run] do
       Report.dry_run(
@@ -43,7 +44,7 @@ defmodule Mix.Tasks.Host.Eval do
         opts
       )
     else
-      remote = Keyword.put(deps, :into, Report.stream(opts))
+      remote = deps |> Keyword.put(:into, Report.stream(opts)) |> Keyword.put(:stdin, code)
 
       case LagrangeHost.Remote.run(config, root, opts[:host], command, remote) do
         {:ok, 0} ->

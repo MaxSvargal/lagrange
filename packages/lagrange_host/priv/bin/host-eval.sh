@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Evaluates the Elixir expression in $1 on the serving slot's node, as the serving
-# account, on the slot's own environment (deployment/FR-313), and prints what it
-# prints. Exits 2 when no slot serves. Runs as root on the host; `mix host.eval`
-# and `host-health.sh` run it. LAGRANGE_PRODUCT names the product.
+# Evaluates the Elixir code on its standard input on the serving slot's node, as
+# the serving account, on the slot's own environment (deployment/FR-313), and
+# prints what it prints. The node reads the code from this script's standard
+# input, so it never appears in an argument list. Exits 2 when no slot serves.
+# Runs as root on the host; `mix host.eval` and `host-health.sh` run it.
+# LAGRANGE_PRODUCT names the product.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
@@ -12,7 +14,6 @@ DEPLOYED="${LAGRANGE_DEPLOYED:-/opt/$PRODUCT/deployed}"
 SLOT_ENV="${LAGRANGE_SLOT_ENV:-/etc/$PRODUCT}"
 ENV_FILE="${LAGRANGE_ENV_FILE:-/etc/$PRODUCT/$PRODUCT.env}"
 AS="${LAGRANGE_AS_PATH:-/usr/local/bin/lagrange-as}"
-ask="${1:?host-eval: pass the expression to evaluate}"
 
 current="$(readlink -f "$DEPLOYED/current" || true)"
 slot=""
@@ -41,4 +42,5 @@ fi
 set +a
 unset ERL_FLAGS ERL_ZFLAGS
 
-exec "$AS" -n -e "$serve" "$DEPLOYED/slot-$slot/bin/$PRODUCT" rpc "$ask"
+exec "$AS" -n -e "$serve" "$DEPLOYED/slot-$slot/bin/$PRODUCT" rpc \
+	'Code.eval_string(IO.read(:stdio, :eof), [], file: "host-eval")'
