@@ -1,6 +1,7 @@
 # protects: coding-loop/FR-045 the watch deploys a stable base to staging and records it as a ref and a tag
 # protects: coding-loop/FR-046 a failed staging deploy rolls back when the new release serves and holds staging deploys only
 # protects: coding-loop/FR-309 the staging deploy runs the product's command
+# protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
 
@@ -101,15 +102,66 @@ defmodule Lagrange.Loop.StagingTest do
   defp tag(root, name), do: git!(root, ["tag", "-l", "--format=%(contents)", name])
   defp today, do: Calendar.strftime(later(31), "%Y-%m-%d")
 
-  # A grader that reports the commit it ran on and answers `passed`.
+  # A grader that reports the commit it ran on and answers `passed`; a red
+  # answer names a failing step, as a gate run that graded the tree does.
   defp grader(passed) do
     test = self()
 
     fn dir ->
       send(test, {:graded, git!(dir, ["rev-parse", "HEAD"])})
-      %{passed: passed, findings: []}
+
+      if passed,
+        do: %{passed: true, failing: [], findings: []},
+        else: %{
+          passed: false,
+          failing: ["format"],
+          findings: [%{step: "format", message: "lib/a.ex is not formatted"}]
+        }
     end
   end
+
+  # A `mix gatehouse.run` stand-in: in a checkout without `deps/` it fails
+  # before any step as mix does, else it passes one step.
+  @gate_script """
+  #!/bin/sh
+  if [ ! -d deps ]; then
+    echo 'Unchecked dependencies for environment test:'
+    echo '* jason (Hex package)'
+    echo '  the dependency is not available, run "mix deps.get"'
+    exit 1
+  fi
+  echo '{"name":"format","status":"ok","findings":[]}'
+  """
+
+  defp mix_gate(dir) do
+    path = Path.join(dir, "gate.sh")
+    File.write!(path, @gate_script)
+    File.chmod!(path, 0o755)
+    test = self()
+
+    fn scratch ->
+      send(test, {:graded, git!(scratch, ["rev-parse", "HEAD"])})
+      Lagrange.Loop.Gate.check(scratch, "prepush", "main", command: [path])
+    end
+  end
+
+  # The scripted host, where `mix deps.get` also fills `deps/` as mix does.
+  defp fetching(answers) do
+    run = host(answers)
+
+    fn argv, dir, env ->
+      if argv == ["mix", "deps.get"], do: File.mkdir_p!(Path.join(dir, "deps"))
+      run.(argv, dir, env)
+    end
+  end
+
+  defp prepared(runs, dir),
+    do:
+      for(
+        {["mix" | args], ^dir, env} <- runs,
+        {"MIX_ENV", "test"} in env,
+        do: Enum.join(args, " ")
+      )
 
   describe "a stable base" do
     test "coding-loop/FR-045/S1 a quiet green base deploys and is recorded as the ref and a tag",
@@ -188,6 +240,67 @@ defmodule Lagrange.Loop.StagingTest do
       assert_received {:graded, ^h}
       assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
       assert tag(root, "staging-#{today()}-1") =~ "landed: fixture"
+    end
+
+    test "coding-loop/FR-320/S1 a fresh scratch worktree is prepared before prepush grades it",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      scratch = Path.join(Path.dirname(root), "worktrees/staging")
+      refute File.exists?(scratch)
+
+      assert {:deployed, %{commit: ^h}} =
+               staging_tick(root, [], cmd: fetching(@deployed), grade: mix_gate(dir)).staging
+
+      assert_received {:graded, ^h}
+      assert ["deps.get", "compile", "gatehouse.githooks"] = prepared(ran(), scratch)
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+    end
+
+    test "coding-loop/FR-320/S2 a failed preparation records no verdict and is retried after a backoff",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 0]")
+      h = head(root)
+      now = DateTime.utc_now()
+      unfetchable = [{["mix", "deps.get"], {"** (Mix) could not reach hex.pm\n", 1}}]
+
+      assert {:waiting, reason} =
+               staging_tick(root, unfetchable, now: now, grade: grader(true)).staging
+
+      assert reason =~ "preparing the scratch worktree"
+      assert reason =~ "mix deps.get"
+      assert reason =~ "could not reach hex.pm"
+      refute_received {:graded, _}
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+      assert length(for {["mix", "deps.get"], _, _} <- ran(), do: 1) == 1
+      assert Staging.held(root) == nil
+      assert staging_items(root) == []
+
+      assert {:waiting, reason} =
+               staging_tick(root, unfetchable, now: DateTime.add(now, 60), grade: grader(true)).staging
+
+      assert reason =~ "next try"
+      assert ran() == []
+
+      assert {:deployed, %{commit: ^h}} =
+               staging_tick(root, @deployed, now: DateTime.add(now, 6 * 60), grade: grader(true)).staging
+
+      assert_received {:graded, ^h}
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+    end
+
+    test "coding-loop/FR-320/S3 a gate run that ends before any step records no verdict",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+
+      assert {:waiting, reason} = staging_tick(root, [], grade: mix_gate(dir)).staging
+
+      assert_received {:graded, ^h}
+      assert reason =~ "before any step"
+      assert reason =~ "the dependency is not available"
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+      assert deploys(ran()) == []
     end
 
     test "coding-loop/FR-045/S5 with no staging host nothing deploys", %{dir: dir} do

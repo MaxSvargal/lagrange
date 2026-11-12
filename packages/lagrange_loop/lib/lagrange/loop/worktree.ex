@@ -43,16 +43,25 @@ defmodule Lagrange.Loop.Worktree do
     with {:ok, _} <- Git.run(path, ["switch", branch]), do: :ok
   end
 
-  @doc "Prepares a checkout as `testing/FR-1003` prepares a session's: deps, compile, git hooks."
-  @spec prepare(Path.t()) :: :ok | {:error, term()}
-  def prepare(path) do
+  @doc """
+  Prepares a checkout as `testing/FR-1003` prepares a session's: deps,
+  compile, git hooks. Option `:cmd` (`fn argv, dir, env -> {output,
+  status} end`) runs each mix command in place of `System.cmd/3`.
+  """
+  @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
+  def prepare(path, opts \\ []) do
+    run = opts[:cmd] || (&mix/3)
+
     Enum.reduce_while(@prepare, :ok, fn args, :ok ->
-      case System.cmd("mix", args, cd: path, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true) do
+      case run.(["mix" | args], path, [{"MIX_ENV", "test"}]) do
         {_, 0} -> {:cont, :ok}
         {out, _} -> {:halt, {:error, {:prepare, Enum.join(args, " "), out}}}
       end
     end)
   end
+
+  defp mix([exe | args], dir, env),
+    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
 
   @doc "Commits everything the worktree holds as the runner (`coding-loop/FR-007`); the new commit's sha."
   @spec commit(Path.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
