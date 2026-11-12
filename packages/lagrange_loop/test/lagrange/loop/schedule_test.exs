@@ -76,4 +76,20 @@ defmodule Lagrange.Loop.ScheduleTest do
     assert Enum.map(order, &elem(&1, 0)) == ["1.1", "1.2", "1.3"]
     assert ahead(loop) == []
   end
+
+  @tag scenario: "coding-loop/FR-348/S5"
+  test "the dry-run plan shows the runner's order", %{dir: dir} do
+    affinity = repo!(Path.join(dir, "affinity"), %{"c" => %{tasks: tasks(@s1)}})
+
+    assert Lagrange.Loop.Plan.text(affinity, ["c"], base: "main") =~
+             ~r/session 1 on \S+: c 1\.1, c 1\.3\nsession 2 on \S+: c 1\.2\n/
+
+    overlap =
+      repo!(Path.join(dir, "overlap"), %{"c" => %{tasks: tasks(@s1)}},
+        config: "[batch_rule: :overlap]"
+      )
+
+    assert Lagrange.Loop.Plan.text(overlap, ["c"], base: "main") =~
+             ~r/session 1 on \S+: c 1\.1\nsession 2 on \S+: c 1\.2\nsession 3 on \S+: c 1\.3\n/
+  end
 end
