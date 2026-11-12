@@ -209,26 +209,45 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec withdraw(Path.t(), Path.t()) :: [struct()]
   def withdraw(root, tree) do
-    for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
-        run.state == :waiting,
+    for run <- waiting(root),
         {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
-        task.id == run.task do
-      Ash.create!(
-        Event,
-        %{
-          loop_id: run.loop_id,
-          task_run_id: run.id,
-          repo_root: root,
-          change: run.change,
-          task: run.task,
-          kind: "skipped",
-          data: %{"task" => run.task, "reason" => reason, "withdrawn" => run.id}
-        },
-        action: :record
-      )
+        task.id == run.task,
+        do: withdrawn(root, run, reason)
+  end
 
-      Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
-    end
+  @doc """
+  Withdraws the other waiting runs of `run`'s group (`coding-loop/FR-313`):
+  its change and task with an ask of the shape of `ask`, each ending as
+  `withdraw/2` ends a run, with the reason `answered through RUN`. The
+  withdrawn runs.
+  """
+  @spec withdraw_group(Path.t(), struct(), String.t() | nil) :: [struct()]
+  def withdraw_group(root, run, ask) do
+    key = group_key(%{run | ask: ask})
+    reason = "answered through #{String.slice(run.id, 0, 8)}"
+
+    for other <- waiting(root),
+        other.id != run.id,
+        group_key(other) == key,
+        do: withdrawn(root, other, reason)
+  end
+
+  defp withdrawn(root, run, reason) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: run.loop_id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "skipped",
+        data: %{"task" => run.task, "reason" => reason, "withdrawn" => run.id}
+      },
+      action: :record
+    )
+
+    Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
   end
 
   @doc """

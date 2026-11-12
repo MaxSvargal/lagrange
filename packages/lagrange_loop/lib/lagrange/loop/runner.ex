@@ -1961,7 +1961,9 @@ defmodule Lagrange.Loop.Runner do
         "scr" => file
       })
 
+      asked = run.ask
       run = Ash.update!(run, %{}, action: :resume)
+      Inbox.withdraw_group(root, run, asked)
 
       case bring_base(st, run.change, if(rewrite, do: nil, else: run.ref)) do
         :ok ->
