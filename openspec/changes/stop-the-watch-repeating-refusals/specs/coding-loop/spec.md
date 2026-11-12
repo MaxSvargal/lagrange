@@ -116,3 +116,108 @@ missing" that the preflight already gives, not a validation failure.
 - **GIVEN** a base commit whose change C fails `openspec validate --strict`, and the loop's checkout holding an older, valid copy of C in its working tree
 - **WHEN** the preflight runs for C with the base as its start commit
 - **THEN** it returns one reason "C fails openspec validate --strict", and no temporary directory of the run is left
+
+### Requirement: `coding-loop/FR-316` - a plan run never lowers a status and never plans work already planned
+
+The watch SHALL NOT start a plan run for a change whose status is past
+`approved`, for a change whose `tasks.md` holds a ticked task, or for an
+approved change that already holds `tasks.md`, whether or not it has a
+`design.md`; `plan: ready` SHALL NOT override a ticked task. Under
+`plan_approval: :auto` the plan run of `coding-loop/FR-027` stays for an
+approved change with no `tasks.md`. A plan run SHALL NOT write a status
+lower than the one the change has at the run's start commit. When the
+reviewer of `coding-loop/FR-027` blocks a plan of an approved change, the
+run SHALL keep the status, SHALL land nothing on the base, SHALL keep the
+plan on its branch `plan/<change>/<run>`, and SHALL open one question for
+the person that names the branch and the reviewer's findings; this
+replaces `coding-loop/FR-027`'s landing as a draft for a change that was
+approved.
+
+#### Scenario: an approved change with tasks and no design is not planned {#coding-loop/FR-316/S1}
+- **GIVEN** under `plan_approval: :auto` an approved fixture change holding `proposal.md`, `specs/`, a contract and a `tasks.md` with one ticked and one open task, and no `design.md`
+- **WHEN** the watch ticks three times
+- **THEN** it starts no plan run of the change and creates no `Loop` row of kind `plan`
+
+#### Scenario: a blocked plan keeps the approval {#coding-loop/FR-316/S2}
+- **GIVEN** an approved change with no `tasks.md` under `plan_approval: :auto` and a reviewer that blocks the plan with one finding
+- **WHEN** its plan run ends
+- **THEN** the base's `.openspec.yaml` of the change still reads `status: approved`, the base head is the commit the run started from, the branch `plan/<change>/<run>` holds the plan, and one open question names that branch and the finding
+
+#### Scenario: no status is lowered {#coding-loop/FR-316/S3}
+- **GIVEN** a plan run of a change whose status at the start commit is `approved`, and a planner turn that writes `status: draft` into its `.openspec.yaml`
+- **WHEN** the run lands its plan
+- **THEN** the landed `.openspec.yaml` reads `status: approved`, and a `status_kept` run event names the status the turn wrote
+
+### Requirement: `coding-loop/FR-317` - plan output reaches the base only through the landing
+
+A plan run SHALL commit only on its own branch, and its commits SHALL
+reach the base branch only through the landing of `coding-loop/FR-032`,
+as one merge commit whose second parent is the run's branch. No other
+code path of the watch or of a plan run SHALL commit, reset or update a
+ref on the base branch.
+
+#### Scenario: one merge per landed plan {#coding-loop/FR-317/S1}
+- **GIVEN** an approved change with no `tasks.md` whose plan run the reviewer passes
+- **WHEN** the run ends
+- **THEN** the base moved by exactly one merge commit whose first parent is the start commit and whose second parent is the tip of `plan/<change>/<run>`, and `git log --first-parent` of the base shows no other new commit
+
+#### Scenario: a run that does not land leaves the base alone {#coding-loop/FR-317/S2}
+- **GIVEN** a plan run whose landing fails its gate
+- **WHEN** the run ends
+- **THEN** the base ref is the start commit and the run has a `plan_not_landed` event
+
+### Requirement: `coding-loop/FR-318` - a diverged local base is one inbox item
+
+When the loop's local base branch and its upstream have diverged
+(`coding-loop/FR-268`), the watch SHALL keep one open inbox item for the
+orchestrator per base branch, keyed `diverged:<branch>`, naming the
+branch's and the upstream's commits, the count of commits only on each
+side and the subjects of up to five local-only commits, and updated in
+place while the divergence lasts. It SHALL close the item on the first
+tick that finds the branch equal to, behind or ahead only of its
+upstream. `mix lagrange.loop status` SHALL print the same facts on one
+line while the item is open. The watch SHALL go on reading the local
+branch, as `coding-loop/FR-268` says.
+
+#### Scenario: divergence opens one item {#coding-loop/FR-318/S1}
+- **GIVEN** a loop checkout whose `main` holds two commits its upstream lacks and whose upstream gained one commit
+- **WHEN** the watch ticks twice
+- **THEN** one open item keyed `diverged:main` names both commits, `2` local and `1` upstream and the two local subjects, no second item exists, and `status` prints a line holding `diverged`
+
+#### Scenario: the item closes when the divergence ends {#coding-loop/FR-318/S2}
+- **GIVEN** the open item of `coding-loop/FR-318/S1`
+- **WHEN** the local commits are reset away by a person so `main` is behind its upstream, and the watch ticks
+- **THEN** `main` is fast-forwarded by `coding-loop/FR-268`, the item is closed, and `status` prints no `diverged` line
+
+### Requirement: `coding-loop/FR-319` - the watch reads a product's loop settings only with the code of the same commit
+
+Before the watch moves its checkout onto a new base commit
+(`coding-loop/FR-268`) it SHALL compare the Lagrange pin in that
+commit's `mix.lock` with the pin of the code its BEAM runs. When they
+differ it SHALL NOT move the checkout, SHALL NOT evaluate that commit's
+`.gatehouse.exs`, and SHALL start no loop, no plan run and no staging
+deploy; it SHALL keep one open inbox item for the orchestrator keyed
+`pin:<branch>` naming both pins and the commit; it SHALL then move the
+checkout, run `mix deps.get`, and exit with status 75 so its service
+starts it on the new pin, the restart path of `coding-loop/FR-310`
+(change `restart-the-watch-on-new-code`). A `deps.get` that fails SHALL
+leave the checkout on the old commit, keep the item with the command's
+last lines, and retry on the next tick, with no exit. Settings that the
+running code cannot read SHALL be one reason in the tick and the same
+inbox item, not a raise that ends the BEAM. The started watch SHALL
+close the item on its first tick at the new pin.
+
+#### Scenario: a new pin stops the watch before it reads the settings {#coding-loop/FR-319/S1}
+- **GIVEN** a fixture product checkout whose BEAM runs Lagrange pin A, and a base commit that pins B and adds a `staging: [deploy: ...]` key pin A does not know
+- **WHEN** the watch ticks with a `deps.get` seam that succeeds
+- **THEN** no `ArgumentError` is raised, the `:start` seam is never called, one open item keyed `pin:main` names A, B and the commit, the checkout is at the new commit after the `deps.get` seam ran, and the watch exits with `{:shutdown, 75}`
+
+#### Scenario: a failed fetch keeps the old code running {#coding-loop/FR-319/S2}
+- **GIVEN** the repository of `coding-loop/FR-319/S1` and a `deps.get` seam that fails with "could not fetch"
+- **WHEN** the watch ticks twice
+- **THEN** the checkout stays on the old commit, the watch does not exit, the same single item holds "could not fetch", and the seam ran once per tick
+
+#### Scenario: unreadable settings are a reason, not a crash {#coding-loop/FR-319/S3}
+- **GIVEN** a checkout at the running pin whose `.gatehouse.exs` holds a `loop:` key the code rejects
+- **WHEN** the watch ticks
+- **THEN** the tick returns with the rejection as its one waiting reason, starts nothing, the item names the key, and the watch keeps ticking

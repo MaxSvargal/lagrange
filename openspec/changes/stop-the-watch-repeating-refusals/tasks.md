@@ -31,6 +31,33 @@
   Fault-injection: `validate/2` is run with `cd: root` again, and then the archive is taken from `HEAD` instead of the start commit; each makes S1 refuse with "Unknown item".
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs`.
 
-## 5. Gates
+## 5. A plan keeps its status and lands only by the landing
 
-- [ ] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-315` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 5.1 Write `coding-loop/FR-316/S1` first in `packages/lagrange_loop/test/lagrange/loop/plan_status_test.exs` over the fixture repository of `plan_approval_test.exs`; red on `main`, where `Roadmap.planned?/3` needs `design.md` and `plan?/2` plans the approved change every tick. Then make `plan?/2` skip a change past `approved`, one with a ticked task and an approved one holding `tasks.md`, by design D7. Verify S1, `plan_approval_test.exs` and `unlanded_plan_test.exs`. Oracle: three ticks create no `Loop` row of kind `plan`; removing `tasks.md` from the fixture makes the next tick plan it.
+  Fault-injection: `plan?/2` checks only for a ticked task, and then `plan: ready` is allowed to override a ticked task.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/plan_status_test.exs`.
+- [ ] 5.2 Write `coding-loop/FR-316/S2` and `S3` first in the same file with a scripted reviewer that blocks and a planner turn that writes `status: draft`; red on `main`, where `PlanRun.draft/4` writes `status: draft` and lands it. Then keep the start status and leave a blocked plan on its branch by design D7. Verify S2, S3 and `plan_test.exs`. Oracle: in S2 `git show <base>:openspec/changes/<c>/.openspec.yaml` reads `status: approved`, the base head equals the start commit, `plan/<c>/<run>` exists and one open question names it; in S3 the landed file reads `approved` and a `status_kept` event names `draft`.
+  Fault-injection: `draft/4` is restored for approved changes, and then the blocked plan is landed with status kept.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/plan_status_test.exs`.
+- [ ] 5.3 Write `coding-loop/FR-317/S1` and `S2` first in the same file; they pass on `main` and guard the landing path. Verify both. Oracle: `git rev-list --first-parent <start>..<base>` is exactly the merge, whose parents are the start commit and the branch tip; with a red landing gate the base ref equals the start commit and a `plan_not_landed` event exists.
+  Fault-injection: `PlanRun.land/4` commits the plan in the root checkout on the base branch instead of the worktree, and then the landing merges with `--ff`; each changes the parents the test asserts.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/plan_status_test.exs`.
+
+## 6. A diverged base is reported
+
+- [ ] 6.1 Write `coding-loop/FR-318/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs` over its two-clone fixture; red on `main`, where `Git.follow/2` only prints "kept local". Then return the divergence from `Git.fetch_base/2`, keep the `diverged:` item in the tick and print it in `status` by design D8. Verify S1, S2 and the file's `coding-loop/FR-268` scenarios. Oracle: after two ticks exactly one open `Item` keyed `diverged:main` holds both shas, `2`, `1` and both local subjects, and `status` output holds `diverged`; after the reset and a tick the item has `closed_at` and `status` has no such line.
+  Fault-injection: the item key carries the local sha so each tick opens a new item, and then the close step is removed.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/base_follow_test.exs`.
+
+## 7. Settings and code from one commit
+
+- [ ] 7.1 Write `coding-loop/FR-319/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_pin_test.exs` with a fixture product whose `mix.lock` pins a fake Lagrange sha, a `:pin` seam for the running pin and a `:deps_get` seam; S1 red on `main`, where the tick fast-forwards the checkout and `Config.load/1` raises. Then compare pins before the fast-forward and exit 75 after `deps.get` by design D9, reusing the exit and unit restart of `coding-loop/FR-310`. Verify S1, S2 and `watch_unit_test.exs`. Oracle: in S1 `catch_exit/1` is `{:shutdown, 75}`, the `:start` seam was never called, one `pin:main` item names both shas, and the checkout HEAD is the new commit only after the seam ran; in S2 HEAD stays old, no exit, one item holds "could not fetch".
+  Fault-injection: the pin check runs after the fast-forward, so `Config.load/1` raises first, and then the watch exits before `deps.get`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_pin_test.exs`.
+- [ ] 7.2 Write `coding-loop/FR-319/S3` first in the same file; red on `main`, where the raise ends the tick. Then catch the settings' `ArgumentError` in `Watch.tick/2` into one waiting reason and the item by design D9. Verify S3. Oracle: `tick/2` returns, its waiting list holds the rejected key, the `:start` seam was never called, and a second tick runs.
+  Fault-injection: the rescue is removed, and then it returns an empty decision with no reason and no item.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_pin_test.exs`.
+
+## 8. Gates
+
+- [ ] 8.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-319` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
