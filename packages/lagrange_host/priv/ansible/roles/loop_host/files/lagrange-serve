@@ -23,14 +23,21 @@ row="$1" src="$2"
 case "$row" in '' | *[!a-z0-9_-]*) fail "$row is no row name" 2 ;; esac
 [ -r "$etc/$row/serve.conf" ] || fail "row $row serves no staging on this host ($etc/$row/serve.conf)" 2
 . "$etc/$row/serve.conf"
-[ -x "$src/bin/$SERVE_RELEASE" ] || fail "$src holds no release bin/$SERVE_RELEASE" 2
+# Under sudo the release is read with the caller's rights, so root copies only what the caller
+# could read itself; root then unpacks it and owns the copy.
+as_caller() {
+  if [ -n "${SUDO_USER:-}" ]; then runuser -u "$SUDO_USER" -- "$@"; else "$@"; fi
+}
+as_caller test -x "$src/bin/$SERVE_RELEASE" || fail "$src holds no release bin/$SERVE_RELEASE the caller can run" 2
 
 releases="$SERVE_ROOT/releases"
 current="$SERVE_ROOT/current"
 last="$(ls -1 "$releases" | sed -n 's/^\([0-9]\{6\}\)-.*/\1/p' | sort -n | tail -n 1)"
 name="$(printf '%06d-%s' "$((10#${last:-0} + 1))" "$(date -u +%Y%m%dT%H%M%SZ)")"
 
-cp -R "$src" "$releases/$name.new"
+mkdir "$releases/$name.new"
+as_caller tar -C "$src" -cf - . | tar -C "$releases/$name.new" --no-same-owner --no-same-permissions -xf - ||
+  { rm -rf "${releases:?}/$name.new"; fail "$src could not be read as ${SUDO_USER:-the caller}" 2; }
 chown -R root:root "$releases/$name.new"
 mv "$releases/$name.new" "$releases/$name"
 

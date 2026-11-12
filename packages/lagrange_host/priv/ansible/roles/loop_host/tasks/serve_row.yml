@@ -56,7 +56,8 @@
       }
       make db_owner hex
       make db_app hex
-      make basic_auth
+      # bcrypt (caddy hash-password) takes at most 72 bytes: 64 hex characters fit.
+      make basic_auth hex
       {% for name in lagrange_serve.generate | default([]) %}
       make env.{{ name }}
       {% endfor %}
@@ -86,7 +87,8 @@
   community.postgresql.postgresql_user:
     name: "{{ lagrange_serve_db }}_{{ item }}"
     password: "{{ lagrange_serve_values['db_' ~ item] }}"
-    update_password: "{{ 'always' if lagrange_serve_made.stdout is search('db_' ~ item) else 'on_create' }}"
+    # A secret made this run sets the password; otherwise the role keeps its own.
+    no_password_changes: "{{ lagrange_serve_made.stdout is not search('db_' ~ item) }}"
     role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_serve_pg_port }}"

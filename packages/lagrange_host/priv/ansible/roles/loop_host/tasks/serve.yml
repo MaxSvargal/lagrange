@@ -120,4 +120,3 @@
   when:
     - lagrange_serve_edge_changed | bool
     - lagrange_serve_caddy_started is not changed
-

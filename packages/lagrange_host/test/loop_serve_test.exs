@@ -274,7 +274,8 @@ defmodule LagrangeHost.LoopServeTest do
 
       File.write!(
         Path.join(bin, "caddy"),
-        "#!/bin/sh\nIFS= read -r p || exit 1\necho \"#{@hash}\"\n"
+        # Like caddy hash-password: bcrypt refuses a password over 72 bytes.
+        "#!/bin/sh\nIFS= read -r p || exit 1\n[ ${#p} -le 72 ] || exit 1\necho \"#{@hash}\"\n"
       )
 
       File.chmod!(Path.join(bin, "caddy"), 0o755)
@@ -305,7 +306,7 @@ defmodule LagrangeHost.LoopServeTest do
                ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash)
 
       assert File.read!(Path.join(secrets, "db_app")) =~ ~r/\A[0-9a-f]{64}\z/
-      assert byte_size(File.read!(Path.join(secrets, "basic_auth"))) == 88
+      assert byte_size(File.read!(Path.join(secrets, "basic_auth"))) == 64
       first = env.()
 
       assert run.() == ""
@@ -314,7 +315,8 @@ defmodule LagrangeHost.LoopServeTest do
 
     test "a database password changes only when its secret was made this run" do
       roles = task("serve_row.yml", "owner role")["community.postgresql.postgresql_user"]
-      assert roles["update_password"] =~ "else 'on_create'"
+      assert roles["no_password_changes"] =~ "is not search('db_' ~ item)"
+      refute Map.has_key?(roles, "update_password")
 
       grants = task("serve_row.yml", "app role connects")
       assert grants["when"] == "lagrange_serve_db_made is changed"
