@@ -38,6 +38,7 @@ defmodule Ops.Gates do
     "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
+    "role_render" => :reads,
     "package_tests" => :reads,
     "tree_guards" => :writes,
     "quarantine" => :reads,
@@ -63,6 +64,7 @@ defmodule Ops.Gates do
     "openspec.check",
     "shellcheck",
     "ansible_lint",
+    "role_render",
     "gettext",
     "ash_codegen",
     "deps.audit"
@@ -504,6 +506,21 @@ defmodule Ops.Gates do
         run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,
         after: [],
         fix: {:edit, "each file:line above"}
+      ),
+      step(
+        "role_render",
+        "each Molecule scenario's roles render with no undefined name, with no container (`testing/FR-1004`)",
+        command: "mix host.scenarios render",
+        paths: [
+          "packages/*/priv/ansible/**",
+          "packages/lagrange_host/priv/bin/render-roles.py",
+          "packages/lagrange_host/lib/lagrange_host/molecule/render.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.scenarios.ex"
+        ],
+        run: fn _argv -> Mix.Task.run("host.scenarios", ["render"]) end,
+        fix:
+          {:edit,
+           "each file:line above, or list the name under `provisioner.lagrange_render_unbound` in that scenario's molecule.yml with who sets it"}
       ),
       step(
         "package_tests",

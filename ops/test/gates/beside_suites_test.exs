@@ -81,7 +81,14 @@ defmodule Ops.Gates.BesideSuitesTest do
   test "S3 every step that starts a build or a script, and does not slot itself, holds a slot" do
     slotted = for step <- Ops.Gates.list(:prepush), step.slot == "step", do: step.name
 
-    for name <- ["packages compile alone", "gettext", "ash_codegen", "ansible_lint", "canary"],
+    for name <- [
+          "packages compile alone",
+          "gettext",
+          "ash_codegen",
+          "ansible_lint",
+          "role_render",
+          "canary"
+        ],
         do: assert(name in slotted)
 
     refute "sobelow" in slotted

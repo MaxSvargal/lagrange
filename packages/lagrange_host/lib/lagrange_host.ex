@@ -183,6 +183,14 @@ defmodule LagrangeHost do
   @spec priv() :: Path.t()
   def priv, do: Application.app_dir(:lagrange_host, "priv")
 
+  @doc """
+  The demo product root the package ships: an `ops/host.exs` naming release `demo` and an
+  `ops/ansible` holding the package's pin. `mix host.rehearse` runs a package's scenario
+  against it from a checkout without `ops/host.exs` (`deployment/FR-226`).
+  """
+  @spec demo_root() :: Path.t()
+  def demo_root, do: Path.join(priv(), "demo")
+
   @doc "The roles path Ansible searches: the product's roles, this package's, then every other package's."
   @spec roles_path(config(), Path.t()) :: String.t()
   def roles_path(config, root),
