@@ -8,7 +8,9 @@ defmodule Gatehouse.Verdicts do
   `failed`), `commit`, `at` and `failed`, each failed step with its first
   finding; an `openspec.check` row adds `base`, the fork commit it read
   the diff from, `actor` and `source`, the check build
-  (`testing/FR-1172`). The last row of a tree and gate is its verdict,
+  (`testing/FR-1172`); a `precommit` row adds `base`, the ref it compared
+  against, and `base_source`, where that ref came from (`testing/FR-1215`).
+  The last row of a tree and gate is its verdict,
   so a rebase or an amend that keeps the tree keeps it.
   """
   @moduledoc tier: :public

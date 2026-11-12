@@ -533,6 +533,7 @@ defmodule Gatehouse.Gates do
     root = Config.root()
     free = Keyword.take(opts, [:free])
     refuse_below_floor(gate, [root: root] ++ free)
+    say_base(root)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
@@ -605,10 +606,29 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
   def record_tree_pass(root, checked) do
-    if checked != nil and tree_hash(root) == checked,
-      do: Gatehouse.Verdicts.record(root, %{tree: checked, gate: "precommit", status: "ok"})
+    if checked != nil and tree_hash(root) == checked do
+      {base, source} = Gatehouse.Base.resolve(root)
+
+      Gatehouse.Verdicts.record(root, %{
+        tree: checked,
+        gate: "precommit",
+        status: "ok",
+        base: base,
+        base_source: Gatehouse.Base.source_label(source)
+      })
+    end
 
     :ok
+  end
+
+  # The base a run compares against and where it came from, once per run,
+  # with a warning when an override differs from the repository's setting
+  # (`testing/FR-1215`).
+  defp say_base(root) do
+    Mix.shell().info(Gatehouse.Base.describe(root))
+
+    if warning = Gatehouse.Base.override_warning(root),
+      do: Mix.shell().error(warning)
   end
 
   @doc false
