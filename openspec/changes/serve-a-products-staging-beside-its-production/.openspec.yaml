@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: platform
 depends_on: [host-owns-the-machine, deploy-a-stable-base-to-staging]
 blast_radius: coupled
