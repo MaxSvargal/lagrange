@@ -81,6 +81,42 @@ Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work
 moving.
 
+## Parallel work
+
+1. **Default to parallel.** At the start of every turn list the open work
+   and split it into independent items: no shared files, no item needs
+   another's result. Start every independent item in the same message: a
+   sub-agent per local item, a background command per gate or server
+   step. Never run in sequence what can run side by side, and never wait
+   idle on one item while another could move.
+2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
+   test run, a release build) run on the loop host (`lagrange-prepush`,
+   the loop's own gates) and are imported, not rerun, on the workstation.
+   The workstation runs at most one heavy gate at a time; reads, reviews,
+   drafts and edits run there beside it.
+3. **One writer per worktree.** Agents that only read may share a
+   checkout; two writers never touch the same files. Each writer gets its
+   own lane.
+4. **Match the model to the work.** Mechanical lanes (inventories,
+   greps, gate reruns, ticking records) run on the cheaper tier; design,
+   drafts and reviews on the coder tier.
+5. **Brief like a peer:** goal, what is ruled out, files, what done looks
+   like, a reply length cap. Do not hand an agent your conclusion to
+   confirm.
+6. **Do not poll.** Background work notifies on completion; while it
+   runs, do the proactive pass.
+7. **Batch landings.** Collect the ready lanes and drafts and prove them
+   with one `prepush` on the merged tree, not one per lane.
+8. **Measure and optimise as you go.** Each turn note the slowest step
+   and any waste you saw (a gate rerun, a repeated refusal, a duplicate
+   inbox item, a retry on unchanged input). Turn the largest into a draft
+   change in the same turn, with the measurement as evidence.
+9. **Autonomy.** A step a standing grant of the person covers runs
+   without asking. An item waiting on the person never blocks the rest:
+   park it in the question batch and keep the other items moving. End a
+   turn with what was started and what is running, not with a question
+   about process.
+
 ## Decide or ask
 
 **Process questions are yours. Decide them with best practice and never
@@ -222,6 +258,7 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools, or run a coder yourself for a change
   the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
+- Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
 
