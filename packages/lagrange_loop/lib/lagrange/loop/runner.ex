@@ -44,6 +44,7 @@ defmodule Lagrange.Loop.Runner do
     Rehearsal,
     Reviewer,
     RolePrompt,
+    Schedule,
     Skills,
     Spend,
     Tasks,
@@ -316,7 +317,10 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
 
-  defp run_tasks(st, [task | rest], done) do
+  defp run_tasks(st, tasks, done) do
+    {task, rest, ahead} = next_task(st, tasks)
+    st = Map.put(st, :ahead, if(ahead != [], do: ahead))
+
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
         {st, outcome} = run_task(st, task)
@@ -900,15 +904,7 @@ defmodule Lagrange.Loop.Runner do
           reason
 
         session ->
-          Batch.refusal(
-            session.batch,
-            task,
-            entry[:model],
-            :line,
-            session_cap(st, session),
-            st.config[:batch_rule],
-            st.config[:batch_affinity]
-          ) ||
+          join_refusal(st, session, task, entry[:model]) ||
             Batch.over_budget(
               session.peak,
               task.estimate || mean(session),
@@ -939,6 +935,32 @@ defmodule Lagrange.Loop.Runner do
 
         {Map.put(%{st | session: session}, :started, started + 1), :new}
     end
+  end
+
+  defp join_refusal(st, session, task, model) do
+    Batch.refusal(
+      session.batch,
+      task,
+      model,
+      :line,
+      session_cap(st, session),
+      st.config[:batch_rule],
+      st.config[:batch_affinity]
+    )
+  end
+
+  # The next task to run and the earlier open tasks of its change it runs
+  # ahead of (`coding-loop/FR-348`).
+  defp next_task(st, tasks) do
+    batch =
+      case st.session do
+        %{ended: nil, batch: batch} -> batch
+        _ -> nil
+      end
+
+    Schedule.next(tasks, batch, st.config[:batch_rule], fn task ->
+      is_nil(join_refusal(st, st.session, task, coder_entry(st, task.change)[:model]))
+    end)
   end
 
   defp arm(true, started), do: if(rem(started, 2) == 0, do: "one", else: "config")
@@ -1241,6 +1263,7 @@ defmodule Lagrange.Loop.Runner do
       "effort" => entry[:effort],
       "session" => turn.session_id,
       "arm" => Map.get(st.session, :arm),
+      "ahead_of" => Map.get(st, :ahead),
       "new_session" => is_nil(a.resume),
       "input" => figures.input,
       "cache_creation" => figures.cache_creation,
