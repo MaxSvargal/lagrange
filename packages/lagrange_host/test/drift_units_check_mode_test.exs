@@ -20,6 +20,7 @@ defmodule LagrangeHost.DriftUnitsCheckModeTest do
 
     File.write!(systemctl, """
     #!/bin/sh
+    printf '%s\\n' "$*" >> '#{argv_log(dir)}'
     for a; do
       case $a in
         show) printf 'LoadState=not-found\\nActiveState=inactive\\nSubState=dead\\nUnitFileState=\\n'; exit 0 ;;
@@ -31,6 +32,8 @@ defmodule LagrangeHost.DriftUnitsCheckModeTest do
     File.chmod!(systemctl, 0o755)
     bin
   end
+
+  defp argv_log(dir), do: Path.join(dir, "systemctl.argv")
 
   defp check(dir) do
     File.write!(Path.join(dir, "play.yml"), """
@@ -65,5 +68,9 @@ defmodule LagrangeHost.DriftUnitsCheckModeTest do
     assert {out, 0} = check(dir)
     assert out =~ "changed: [localhost] => (item=path)"
     refute out =~ "Could not find the requested service"
+
+    calls = dir |> argv_log() |> File.read!() |> String.split("\n", trim: true)
+    assert calls != []
+    assert Enum.reject(calls, &(&1 =~ ~r/\benable\b.*\.(timer|path)\b/)) == calls
   end
 end
