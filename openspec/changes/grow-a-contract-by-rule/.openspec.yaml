@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: process
 depends_on: [approve-small-work-by-a-standing-rule, queue-every-persons-decision-in-one-place, let-an-accepted-scr-rewrite-the-task-it-covers]
 blast_radius: coupled

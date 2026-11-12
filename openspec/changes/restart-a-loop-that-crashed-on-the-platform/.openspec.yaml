@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: platform
 depends_on: [restart-the-watch-on-new-code, stop-the-watch-repeating-refusals]
 blast_radius: contained
