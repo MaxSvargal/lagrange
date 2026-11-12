@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Inbox do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Tasks}
+  alias Lagrange.Loop.{Config, Spend, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -123,14 +123,23 @@ defmodule Lagrange.Loop.Inbox do
   @spec entries(Path.t(), [map()]) :: [map()]
   def entries(root, rows) do
     asks =
-      for run <- TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
-          run.state == :waiting do
+      for group <- groups(root) do
+        [run | others] = Enum.sort_by(group, & &1.inserted_at, {:desc, DateTime})
+
+        reason =
+          if others == [],
+            do: run.ask,
+            else:
+              "#{run.ask} (#{length(group)} runs wait on this ask; also " <>
+                Enum.map_join(others, ", ", &String.slice(&1.id, 0, 8)) <>
+                "; one answer settles all)"
+
         %{
           addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           change: run.change,
           task: run.task,
-          reason: run.ask,
+          reason: reason,
           evidence: "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
         }
       end
@@ -167,6 +176,28 @@ defmodule Lagrange.Loop.Inbox do
 
     asks ++ own ++ drafts
   end
+
+  # The waiting runs of `root` grouped by change, task and ask shape
+  # (`coding-loop/FR-313`), oldest group first.
+  defp groups(root) do
+    root
+    |> waiting()
+    |> Enum.group_by(&group_key/1)
+    |> Map.values()
+    |> Enum.sort_by(
+      fn runs -> Enum.min_by(runs, & &1.inserted_at, DateTime).inserted_at end,
+      DateTime
+    )
+  end
+
+  defp waiting(root) do
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state == :waiting)
+    |> Ash.read!()
+  end
+
+  defp group_key(run), do: {run.change, run.task, run.ask && Spend.shape(run.ask)}
 
   defp scr?(ask), do: is_binary(ask) and String.starts_with?(ask, "change request filed:")
 

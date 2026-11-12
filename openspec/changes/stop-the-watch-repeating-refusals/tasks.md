@@ -12,7 +12,7 @@
 
 ## 2. One ask, one answer
 
-- [ ] 2.1 Write `coding-loop/FR-313/S1` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/inbox_same_ask_test.exs` with waiting `TaskRun` rows; S1 red on `main`, where `entries/2` returns four entries. Then group asks in `Inbox.entries/2` by design D4. Verify S1, S3 and the inbox tests. Oracle: S1 returns two entries for C, one whose reason names `3 runs` and the two older short ids and whose evidence is the newest run's log; S3 returns two entries.
+- [x] 2.1 Write `coding-loop/FR-313/S1` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/inbox_same_ask_test.exs` with waiting `TaskRun` rows; S1 red on `main`, where `entries/2` returns four entries. Then group asks in `Inbox.entries/2` by design D4. Verify S1, S3 and the inbox tests. Oracle: S1 returns two entries for C, one whose reason names `3 runs` and the two older short ids and whose evidence is the newest run's log; S3 returns two entries.
   Fault-injection: the group key drops the task, and then the shape keeps digits so asks that differ in a token count are not grouped.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/inbox_same_ask_test.exs`.
 - [ ] 2.2 Write `coding-loop/FR-313/S2` first in the same file with the recorded agent turns of the answer tests; red on `main`, where the two other runs stay waiting. Then add `Inbox.withdraw_group/3` and call it from `Runner.answer/4` by design D4. Verify S2, S3 and the runner answer tests. Oracle: the two other runs have state not `:waiting` and the ask `withdrawn: answered through <id>`, one `skipped` event each with `withdrawn` set, and the other change's run is still `:waiting`.
