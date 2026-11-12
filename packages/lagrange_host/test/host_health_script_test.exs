@@ -72,7 +72,7 @@ defmodule LagrangeHost.HostHealthScriptTest do
   end
 
   test "each question the script asks is Elixir the release can read", ctx do
-    for list <- [[], ["failed"], ["starting"], ["alerts"]] do
+    for list <- [[], ["failed"], ["starting"], ["alerts"], ["published"]] do
       assert {_, 0} = ask(ctx, list)
       [_node, command] = asked(ctx)
       [_, expression] = String.split(command, " rpc ", parts: 2)

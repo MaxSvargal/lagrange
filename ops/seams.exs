@@ -24,6 +24,10 @@
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>
         "runs in a product, and the kernel depends on this package, not the reverse",
+    "packages/lagrange_host/lib/lagrange_host/published.ex" =>
+      "an operator's mix task that requests the operator's own published hosts " <>
+        "after a deploy; it never runs in a product, and the kernel depends on " <>
+        "this package, not the reverse",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
       "an operator's mix task that refreshes a checked-in catalog; it never " <>
         "runs in a product",
@@ -194,6 +198,7 @@
   },
   "req_through_http" => [
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex",
+    "packages/lagrange_host/lib/lagrange_host/published.ex",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",

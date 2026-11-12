@@ -19,6 +19,8 @@ defmodule LagrangeHost do
     checkout, in place of `runtime` (`deployment/FR-267`).
   * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
+  * `published_sample` -- how many published hostnames `host.deploy` requests after a
+    cutover, `:all` or a count (`deployment/FR-311`).
 
   The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
   product's roles first, then the package's, then those of every other package that keeps a
@@ -38,7 +40,8 @@ defmodule LagrangeHost do
     pin: "ops/ansible/tools.pin",
     push_tags: [],
     status: "/usr/local/bin/lagrange-status",
-    settle: 120
+    settle: 120,
+    published_sample: :all
   }
 
   @type config :: %{
@@ -50,7 +53,8 @@ defmodule LagrangeHost do
           pin: String.t(),
           push_tags: [String.t()],
           status: String.t(),
-          settle: non_neg_integer()
+          settle: non_neg_integer(),
+          published_sample: :all | pos_integer()
         }
 
   @doc """
@@ -132,12 +136,15 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status | :capabilities | :health) :: [String.t()]
+  @spec host_command(config(), :status | :capabilities | :health | :eval) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
 
-  def host_command(config, action) when action in [:capabilities, :health] do
+  def host_command(config, action) when action in [:capabilities, :health, :eval] do
     script =
-      Map.fetch!(%{capabilities: "probe-capabilities.sh", health: "host-health.sh"}, action)
+      Map.fetch!(
+        %{capabilities: "probe-capabilities.sh", health: "host-health.sh", eval: "host-eval.sh"},
+        action
+      )
 
     [
       "sudo",

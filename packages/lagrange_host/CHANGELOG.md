@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix host.deploy` requests the published hostnames after its cutover and fails on a 5xx other than the starting or not-published page (`deployment/FR-311`, `published_sample` in `ops/host.exs`), and refuses a HEAD `origin`'s default branch lacks unless `--allow-unmerged` (`FR-312`). `mix host.eval` evaluates an `.exs` in the serving release through the new `priv/bin/host-eval.sh` (`FR-313`); `mix host.sites [--wake]` requests and wakes the published sites in batches (`FR-314`). The health answer needs `Lagrange.Hosting.PublishedHosts` in the release: deploy the product on this Lagrange.
 - `mix host.deploy` appends one `host` row to the lessons journal when a deploy
   fails, degrades or meets a health finding, where Gatehouse is loaded and the
   product commits `openspec/lessons.tsv` (`verification/FR-1014`).
