@@ -30,7 +30,7 @@
 
 ## 5. The reviewer's turn
 
-- [ ] 5.1 Write `coding-loop/FR-284/S1` and `coding-loop/FR-284/S2` first in `packages/lagrange_loop/test/lagrange/loop/reviewer_turn_test.exs`; red while the reviewer asks again after an error and records no turn. Then apply D5 in `Reviewer`, `Runner.review/3` and `PlanRun.judge/6`. Verify S1, S2 and `reviewer_test.exs`. {tokens: 35000}
+- [x] 5.1 Write `coding-loop/FR-284/S1` and `coding-loop/FR-284/S2` first in `packages/lagrange_loop/test/lagrange/loop/reviewer_turn_test.exs`; red while the reviewer asks again after an error and records no turn. Then apply D5 in `Reviewer`, `Runner.review/3` and `PlanRun.judge/6`. Verify S1, S2, `finish_test.exs` and `plan_approval_test.exs`. {tokens: 35000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/reviewer.ex -- ask/4 runs with no budget or slot and retries an error (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/reviewer_turn_test.exs -- a reviewer turn runs once under the budget and the slot and is recorded
 

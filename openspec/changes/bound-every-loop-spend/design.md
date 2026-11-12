@@ -87,7 +87,9 @@ overflow note, adds the answer, and resumes nothing.
 `ctx.machine` (the runner and plan run give the profile's turns
 directory and `lanes`), returns each turn's figures as `:turns`, and
 does not ask again when the turn returned `{:error, _}`. The runner and
-the plan run record each as a `turn` event with role `reviewer`.
+the plan run record each as a `turn` event with role `reviewer`; a
+failed turn parks the finish naming the error. The status metrics read
+coder sessions only, so they skip reviewer turns.
 
 ### D6. The session's running total
 

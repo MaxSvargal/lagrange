@@ -207,7 +207,7 @@ defmodule Lagrange.Loop.Status do
   @doc "The figures of `events` (`kind`, `data`, `loop_id`, `change`), in order."
   @spec metrics([map()]) :: map()
   def metrics(events) do
-    turns = Enum.filter(events, &(&1.kind == "turn"))
+    turns = Enum.filter(events, &(&1.kind == "turn" and &1.data["role"] != "reviewer"))
     closed = Enum.filter(events, &(&1.kind == "closed"))
     sessions = sessions(turns, closed)
     recent = Enum.take(closed, -@window)

@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Progress do
         else:
           "#{Enum.sum(for k <- ~w(input cache_creation cache_read output), do: d[k] || 0)} tokens"
 
-    "  coder turn ended: #{tokens}"
+    "  #{if d["role"] == "reviewer", do: "reviewer", else: "coder"} turn ended: #{tokens}"
   end
 
   def line("check", %{"passed" => true}), do: "  check passed"

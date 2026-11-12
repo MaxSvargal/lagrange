@@ -393,7 +393,8 @@ defmodule Lagrange.Loop.Runner do
           agent: st.agent,
           agent_opts: st.agent_opts,
           limit_notify: limit_notify(st, change),
-          pool: Accounts.pool(st.profile)
+          pool: Accounts.pool(st.profile),
+          machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]}
         },
         Map.new(st.review)
       )
@@ -406,6 +407,7 @@ defmodule Lagrange.Loop.Runner do
       )
 
     Enum.each(v[:denials] || [], &record(st, nil, change, "tool_denied", &1))
+    Enum.each(v.turns, &record(st, nil, change, "turn", &1))
     blocking = Enum.filter(v.findings, & &1.blocking)
 
     record(st, nil, change, "reviewed", %{
@@ -414,12 +416,16 @@ defmodule Lagrange.Loop.Runner do
       "blocking" => length(blocking),
       "session" => v.session,
       "model" => v.model,
-      "round" => k.rounds + 1
+      "round" => k.rounds + 1,
+      "error" => v[:error]
     })
 
     cond do
       v.verdict == :pass ->
         archive(st, change, k)
+
+      v.verdict == :unknown and is_binary(v[:error]) ->
+        park(st, change, "the reviewer's turn failed: #{v.error}", "review:unknown")
 
       v.verdict == :unknown ->
         park(st, change, "the reviewer answered unknown twice, in two sessions", "review:unknown")

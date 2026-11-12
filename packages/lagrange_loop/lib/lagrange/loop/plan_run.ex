@@ -148,6 +148,7 @@ defmodule Lagrange.Loop.PlanRun do
       end
 
     st = %{loop: loop, root: root}
+    for t <- (review && review[:turns]) || [], do: Runner.record(st, nil, change, "turn", t)
 
     if reasons != [] do
       Inbox.open(root, %{
@@ -213,6 +214,7 @@ defmodule Lagrange.Loop.PlanRun do
 
   defp judge(root, worktree, change, config, settings, opts) do
     radius = Tasks.radius(worktree, change)
+    profile = profile(root, opts)
 
     ctx =
       Map.merge(
@@ -221,7 +223,8 @@ defmodule Lagrange.Loop.PlanRun do
           radius: radius,
           agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
           agent_opts: Keyword.get(opts, :agent_opts, []),
-          pool: Accounts.pool(profile(root, opts))
+          pool: Accounts.pool(profile),
+          machine: profile && {HostProfile.turns_dir(profile), config[:lanes]}
         },
         Map.new(Keyword.get(opts, :review, []))
       )
