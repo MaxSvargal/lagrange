@@ -13,6 +13,7 @@ defmodule Gatehouse.GateSlot do
   kernel frees it when the process dies. The slots are the ports from
   `GATEHOUSE_HEAVY_PORT` (47047) less 100 downwards. A record beside each
   port names its holder for a waiter to print; the port alone decides.
+  The light slots are the two ports below those.
   """
 
   @port 47_047
@@ -23,11 +24,15 @@ defmodule Gatehouse.GateSlot do
   @count_env "GATEHOUSE_GATE_SLOTS"
   @heavy_env "GATEHOUSE_HEAVY_RUN"
   @retry_ms 500
+  @light_slots 2
 
   @doc """
   An alias function running `command` (a task and its arguments) under a
   slot, with the alias's own arguments appended. `heavy: true` takes only
   the pool's first slots, all but one when it holds two or more.
+  `light: true` is for a command that runs no test suite and compiles little
+  (`openspec.check`): it takes one of #{@light_slots} slots of its own, so it
+  never queues behind a heavy gate run.
   """
   @spec alias(String.t(), keyword()) :: ([String.t()] -> term())
   def alias(command, opts \\ []) do
@@ -45,7 +50,7 @@ defmodule Gatehouse.GateSlot do
     if inside?() do
       fun.()
     else
-      case take(label, Keyword.get(opts, :heavy, false), false) do
+      case take(label, kind(opts), false) do
         {:ok, socket, port} -> held(socket, port, label, fun)
         :unbound -> fun.()
       end
@@ -83,14 +88,14 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  defp take(label, heavy?, noted?) do
-    ports = ports(heavy?)
+  defp take(label, kind, noted?) do
+    ports = ports(kind)
 
     case Enum.reduce_while(ports, :held, &bind/2) do
       :held ->
         unless noted?, do: IO.puts(:stderr, waiting(label, ports))
         Process.sleep(@retry_ms)
-        take(label, heavy?, true)
+        take(label, kind, true)
 
       {:error, port, reason} ->
         IO.puts(
@@ -113,9 +118,19 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  defp ports(heavy?) do
+  defp kind(opts) do
+    cond do
+      Keyword.get(opts, :light, false) -> :light
+      Keyword.get(opts, :heavy, false) -> :heavy
+      true -> :gate
+    end
+  end
+
+  defp ports(:light), do: for(index <- 0..(@light_slots - 1), do: first() - @below - index)
+
+  defp ports(kind) do
     count = count()
-    usable = if heavy? and count > 1, do: count - 1, else: count
+    usable = if kind == :heavy and count > 1, do: count - 1, else: count
     for index <- 0..(usable - 1), do: first() - index
   end
 

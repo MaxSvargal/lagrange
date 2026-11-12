@@ -3,7 +3,7 @@ defmodule Ops.GateSlotAliasesTest do
   use ExUnit.Case, async: true
 
   @mix_exs Path.expand("../../mix.exs", __DIR__)
-  @light ~w(precommit test.affected test.contracts test.tiers test.live openspec.check)
+  @light ~w(precommit test.affected test.contracts test.tiers test.live)
   @heavy ~w(prepush test.lanes gatehouse.handback)
 
   defp aliases do
@@ -37,6 +37,7 @@ defmodule Ops.GateSlotAliasesTest do
         assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
       end
 
+      assert {:slot, ["openspec.check", [light: true]]} = rows["openspec.check"]
       assert {:slot, ["gatehouse.run precommit"]} = rows["precommit"]
       assert {:slot, ["gatehouse.lanes --set contracts"]} = rows["test.contracts"]
     end
