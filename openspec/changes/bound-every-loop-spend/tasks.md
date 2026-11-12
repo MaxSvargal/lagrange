@@ -48,7 +48,7 @@
 
 ## 8. The session across a restart
 
-- [ ] 8.1 Write `coding-loop/FR-287/S1` first in `packages/lagrange_loop/test/lagrange/loop/restart_session_test.exs`; red while the restarted loop opens a new session. Then add `TaskRun` `:note_session` and resume it in `start_task/3` by D8. Verify S1 and `watch_test.exs`. {tokens: 30000}
+- [x] 8.1 Write `coding-loop/FR-287/S1` first in `packages/lagrange_loop/test/lagrange/loop/restart_session_test.exs`; red while the restarted loop opens a new session. Then add `TaskRun` `:note_session` and resume it in `start_task/3` by D8. Verify S1 and `watch_test.exs`. {tokens: 30000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- start_task/3 picks the session without the running run's (the code before this task)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/restart_session_test.exs -- exit 75 after a turn resumes the session
 

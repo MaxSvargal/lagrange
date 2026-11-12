@@ -46,6 +46,12 @@ defmodule Lagrange.Loop.Store.TaskRun do
       require_atomic?(false)
     end
 
+    update :note_session do
+      description("Records the session of the running task's last turn (`coding-loop/FR-287`).")
+      accept([:session_id])
+      require_atomic?(false)
+    end
+
     update :resume do
       description("Resumes a parked task with a person's answer.")
       change(transition_state(:running))

@@ -724,29 +724,47 @@ defmodule Lagrange.Loop.Runner do
   defp start_task(st, task, switched) do
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
+    running = running(st, task)
 
     {st, mode} =
-      if Map.get(st, :mode) == :plan,
-        do: plan_session(st, task, entry),
-        else: session_for(st, task, entry)
+      cond do
+        running ->
+          session = %{
+            id: running.session_id,
+            model: entry,
+            batch: Batch.new(task, entry[:model], :line),
+            peak: 0,
+            sizes: [],
+            ended: nil
+          }
+
+          {%{st | session: session}, :same}
+
+        Map.get(st, :mode) == :plan ->
+          plan_session(st, task, entry)
+
+        true ->
+          session_for(st, task, entry)
+      end
 
     radius = st.radius[task.change]
 
     run =
-      Ash.create!(
-        TaskRun,
-        %{
-          loop_id: st.loop.id,
-          repo_root: st.root,
-          change: task.change,
-          task: task.id,
-          branch: st.branches[task.change],
-          model: entry[:model],
-          radius: radius,
-          session_id: st.session.id
-        },
-        action: :start
-      )
+      running ||
+        Ash.create!(
+          TaskRun,
+          %{
+            loop_id: st.loop.id,
+            repo_root: st.root,
+            change: task.change,
+            task: task.id,
+            branch: st.branches[task.change],
+            model: entry[:model],
+            radius: radius,
+            session_id: st.session.id
+          },
+          action: :start
+        )
 
     skill = skill(st, run, task)
 
@@ -849,6 +867,14 @@ defmodule Lagrange.Loop.Runner do
       nil -> entry
       name -> Keyword.put(entry, :model, name)
     end
+  end
+
+  defp running(st, task) do
+    TaskRun
+    |> Ash.Query.for_read(:of_loop, %{loop_id: st.loop.id})
+    |> Ash.read!()
+    |> Enum.filter(&(&1.state == :running and &1.change == task.change and &1.task == task.id))
+    |> Enum.find(&is_binary(&1.session_id))
   end
 
   defp session_for(st, task, entry) do
@@ -1035,6 +1061,12 @@ defmodule Lagrange.Loop.Runner do
         session = Map.put(session, :spent, prior + calls)
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
+
+        run =
+          if run.session_id == turn.session_id,
+            do: run,
+            else: Ash.update!(run, %{session_id: turn.session_id}, action: :note_session)
+
         a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
         a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
         check = run_check(st, task)
