@@ -196,7 +196,44 @@ defmodule LagrangeHost.Inventory do
              path
            ),
          :ok <- loop_group(var(vars, "lagrange_loop_group"), var(vars, "lagrange_tenants"), path),
+         :ok <-
+           serving(
+             rows.repos,
+             var(vars, "lagrange_loop_group"),
+             var(vars, "lagrange_tenants"),
+             path
+           ),
          do: {:ok, rows}
+  end
+
+  # A serving row's account is not the loop group, and a host whose host play owns the edge
+  # and the firewall for tenants serves no loop row (`deployment/FR-345`).
+  defp serving(repos, group, tenants, path) do
+    group = group || loop_default("lagrange_loop_group")
+
+    Enum.find_value(repos, :ok, fn
+      %{"name" => name, "serve" => serve} ->
+        user = LagrangeHost.LoopRows.serve_user(name, serve)
+
+        cond do
+          user == group ->
+            {:error,
+             "#{path}: row #{name} of lagrange_loop_repos serves as #{user}, which is the loop " <>
+               "group; set serve.user to another account name"}
+
+          is_list(tenants) and tenants != [] ->
+            {:error,
+             "#{path}: row #{name} of lagrange_loop_repos has serve, and this loop host lists " <>
+               "lagrange_tenants, whose host play owns Caddy and the firewall; serve the " <>
+               "staging as a tenant or drop serve"}
+
+          true ->
+            nil
+        end
+
+      _row ->
+        nil
+    end)
   end
 
   defp loop_group(group, tenants, path) when is_list(tenants) do

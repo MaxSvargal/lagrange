@@ -1,8 +1,14 @@
 ## 1. Serving a row (deployment)
 
-- [ ] 1.1 Write `deployment/FR-345/S3` first in `packages/lagrange_host/test/`, then add the `serve:` checks of D7 to `LagrangeHost.LoopRows.check/1`; verify S3 and the existing loop-row tests; oracle: letting a `generate` name through the credential regex only when it is uppercase still refuses `TOKEN_SIGNING_SECRET`.
-- [ ] 1.2 Add `roles/loop_host/tasks/serve.yml` (D1-D5): account, database and roles, generated secrets, basic-auth hash, Caddy site, firewall include, unit and slice; import it last in `tasks/main.yml`; render the templates in a test that asserts S1's Caddy site (basic auth, noindex, proxy target) and the unit's user and limits; oracle: a Caddyfile without `basic_auth` fails the render test.
-- [ ] 1.3 Add `files/lagrange-serve` and its sudoers template (D6); write `deployment/FR-346/S1` and `S2` as a shell test with a fake release dir and a fake probe; oracle: skipping the swap back leaves `current` on the broken release in S2.
+- [x] 1.1 Write `deployment/FR-345/S3` first in `packages/lagrange_host/test/`, then add the `serve:` checks of D7 to `LagrangeHost.LoopRows.check/1`; verify S3 and the existing loop-row tests; oracle: letting a `generate` name through the credential regex only when it is uppercase still refuses `TOKEN_SIGNING_SECRET`.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_rows.ex -- `generate?` also refused names the credential regex matches
+  Caught-by: packages/lagrange_host/test/loop_serve_test.exs -- "a generate entry that is no env name is refused, and secret names pass" (TOKEN_SIGNING_SECRET refused)
+- [x] 1.2 Add `roles/loop_host/tasks/serve.yml` (D1-D5): account, database and roles, generated secrets, basic-auth hash, Caddy site, firewall include, unit and slice; import it last in `tasks/main.yml`; render the templates in a test that asserts S1's Caddy site (basic auth, noindex, proxy target) and the unit's user and limits; oracle: a Caddyfile without `basic_auth` fails the render test.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/serve-site.caddy.j2 -- `basic_auth {` replaced by `route {`
+  Caught-by: packages/lagrange_host/test/loop_serve_test.exs -- "the site asks for basic auth, says noindex and proxies to the row's port"
+- [x] 1.3 Add `files/lagrange-serve` and its sudoers template (D6); write `deployment/FR-346/S1` and `S2` as a shell test with a fake release dir and a fake probe; oracle: skipping the swap back leaves `current` on the broken release in S2.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve -- `ln -sfn "$previous" "$current"` on a failed probe replaced by `:`
+  Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "a release that never answers puts current back on the last one and exits 1"
 - [ ] 1.4 Extend the Molecule scenario the loop host uses (or add `loop_serve`) for S1 and S2 of FR-345: 401 without credentials, second converge unchanged; run it once.
 
 ## 2. Product deploy command (coding-loop)
@@ -14,5 +20,5 @@
 
 ## 3. Docs and gates
 
-- [ ] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
+- [x] 3.1 `packages/lagrange_host/usage-rules/hosts.md`: a short section on serving a row's staging.
 - [ ] 3.2 Run `mix precommit` and `mix openspec.check`.

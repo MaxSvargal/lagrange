@@ -66,3 +66,20 @@ lagrange_docker_buildx_apt: ""
 # that is not disposable sets it false and the steps that would write that kernel are
 # skipped (design D3a, D5a). Every other task, and every file the steps read, runs.
 lagrange_kernel_apply: true
+
+# The rows whose `serve:` the host serves as a staging behind basic auth (`deployment/FR-345`, `deployment/FR-346`).
+lagrange_serve_rows: "{{ lagrange_loop_repos | selectattr('serve', 'defined') | list }}"
+lagrange_serve_etc: /etc/lagrange/serve
+lagrange_serve_opt: /opt
+lagrange_serve_home: /var/lib
+lagrange_serve_script: /usr/local/sbin/lagrange-serve
+lagrange_serve_sudoers: /etc/sudoers.d/lagrange-serve
+lagrange_serve_units: /etc/systemd/system
+lagrange_serve_slice: lagrange-serve.slice
+lagrange_serve_memory_max: 2G
+lagrange_serve_cpu_weight: 20
+lagrange_serve_io_weight: 20
+lagrange_serve_pg_port: 5432
+lagrange_serve_pg_host: 127.0.0.1
+lagrange_serve_caddyfile: /etc/caddy/Caddyfile
+lagrange_serve_sites: /etc/caddy/serve
