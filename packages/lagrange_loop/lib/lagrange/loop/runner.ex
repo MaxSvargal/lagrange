@@ -24,6 +24,8 @@ defmodule Lagrange.Loop.Runner do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.{
     Accounts,
     Batch,
@@ -880,9 +882,12 @@ defmodule Lagrange.Loop.Runner do
   defp running(st, task) do
     TaskRun
     |> Ash.Query.for_read(:of_loop, %{loop_id: st.loop.id})
-    |> Ash.read!()
-    |> Enum.filter(&(&1.state == :running and &1.change == task.change and &1.task == task.id))
-    |> Enum.find(&is_binary(&1.session_id))
+    |> Ash.Query.filter(
+      state == :running and change == ^task.change and task == ^task.id and
+        not is_nil(session_id)
+    )
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
   end
 
   defp session_for(st, task, entry) do
