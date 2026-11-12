@@ -36,12 +36,12 @@ defmodule Lagrange.Hosting.Workers.RestartApplication do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id} = args, priority: priority}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id} = args} = job) do
     {:ok, first_down_at, _offset} = DateTime.from_iso8601(args["first_down_at"])
 
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
       {:ok, %{state: :running} = record} ->
-        Lagrange.Hosting.StartGate.run(priority, :application, fn ->
+        Lagrange.Hosting.StartGate.run(job, :application, fn ->
           locked(record, first_down_at)
         end)
 

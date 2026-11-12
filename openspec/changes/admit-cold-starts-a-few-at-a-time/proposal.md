@@ -16,20 +16,26 @@ started it again: a request-driven start had one attempt.
   application start of the cold-start, capacity-wait, gateway-loss restart,
   application start and application restart jobs passes. At most `limit`
   (3) run at once; the rest wait their turn, lowest priority number first
-  and an application start before a sandbox start of the same priority, and
-  after 15 s of waiting their job snoozes and stays queued.
+  and an application start before a sandbox start of the same priority, a
+  job's priority number falling by one each minute it has been queued; after
+  15 s of waiting their job snoozes and stays queued.
 - With `memory_floor_mb` set, a start snoozes while the host's
-  `MemAvailable` is under it.
-- Each start held back emits `[:lagrange, :hosting, :start_gate, :queued]`
-  and logs one line naming its kind, priority and the gate's counts.
-- `Lagrange.Hosting.Config.start_gate/0` reads both settings from
+  `MemAvailable` is under it, until its job has been queued 5 minutes; then
+  it starts and emits `[:lagrange, :hosting, :start_gate, :floor_passed]`.
+- Each start held back emits `[:lagrange, :hosting, :start_gate, :queued]`;
+  a line is logged when starts begin to queue or memory falls under the
+  floor.
+- `StartGate` reads both settings from
   `config :lagrange_hosting, Lagrange.Hosting.StartGate`; the operator sets
   them with `LAGRANGE_SANDBOX_START_LIMIT` and
   `LAGRANGE_SANDBOX_START_MEMORY_FLOOR_MB`.
-- A request-driven cold start that fails by a host cause goes back to
-  `starting` and retries with backoff (8, 16, 32, 64 s), five attempts in
-  all, so the visitor keeps the starting page. A tenant-cause failure is
-  unchanged.
+- A visitor's cold start (`visitor: true`) that fails by a host cause goes
+  back to `starting`, its failure cleared by `SandboxRecord`'s new
+  `:retry_start`, and retries with backoff (8, 16, 32, 64 s), five attempts
+  in all, so the visitor keeps the starting page. A tenant-cause failure,
+  and a warm start's failure, end at once.
+- `ColdStartWorker`'s uniqueness keys on `owed` and `visitor` beside the
+  environment, so an owed relaunch keeps its 20 attempts.
 
 The requirement is `sandbox/FR-313`, added to the `hosting` capability.
 

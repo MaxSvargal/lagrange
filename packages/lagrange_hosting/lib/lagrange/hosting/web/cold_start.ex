@@ -245,7 +245,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   # Every request in a herd calls this; `ColdStartWorker`'s unique index makes
   # it one job.
   defp wake(conn, environment_id) do
-    case ColdStartWorker.request(environment_id) do
+    case ColdStartWorker.request(environment_id, visitor: true) do
       {:ok, _job} ->
         starting(conn)
 

@@ -20,10 +20,10 @@ defmodule Lagrange.Hosting.Workers.RestartSandbox do
   def restart(sandbox_id), do: %{"sandbox_id" => sandbox_id} |> new() |> Oban.insert()
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}, priority: priority}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}} = job) do
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
       {:ok, %{state: state} = record} when state in [:running, :starting] ->
-        Lagrange.Hosting.StartGate.run(priority, :sandbox, fn -> stop_and_start(record) end)
+        Lagrange.Hosting.StartGate.run(job, :sandbox, fn -> stop_and_start(record) end)
 
       _stopped_or_gone ->
         :ok

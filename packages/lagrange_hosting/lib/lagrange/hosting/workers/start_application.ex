@@ -25,10 +25,10 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}, priority: priority}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}} = job) do
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
       {:ok, %{state: :running} = record} ->
-        Lagrange.Hosting.StartGate.run(priority, :application, fn -> start(record) end)
+        Lagrange.Hosting.StartGate.run(job, :application, fn -> start(record) end)
 
       _stopped_or_gone ->
         :ok
