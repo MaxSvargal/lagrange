@@ -36,6 +36,8 @@ defmodule Lagrange.Loop.Watch do
           locks: [String.t()],
           apps: [String.t()],
           tasks: non_neg_integer(),
+          ticked: boolean(),
+          tasks_file: boolean(),
           specs: boolean(),
           state: atom(),
           person: [String.t()],
@@ -304,6 +306,9 @@ defmodule Lagrange.Loop.Watch do
   defp plan?(r, ctx) do
     cond do
       MapSet.member?(ctx.planning, r.id) -> false
+      r.status not in [nil, "draft", "approved"] -> false
+      Map.get(r, :ticked, false) -> false
+      r.status == "approved" and Map.get(r, :tasks_file, false) -> false
       r.plan_ready -> true
       r.planned or not r.specs -> false
       ctx.plan_approval == :auto -> r.status == "approved"
@@ -408,6 +413,7 @@ defmodule Lagrange.Loop.Watch do
 
     for row <- roadmap.changes, change = by_id[row.id] do
       keys = Locks.contract_keys(view, change.dir, settings)
+      all = Tasks.all(view, row.id)
 
       %{
         id: row.id,
@@ -420,7 +426,9 @@ defmodule Lagrange.Loop.Watch do
         stream: Metadata.text(change.metadata, "stream"),
         locks: Locks.of(keys, row.exclusive),
         apps: apps(keys),
-        tasks: length(Tasks.open(view, row.id)),
+        tasks: Enum.count(all, &Tasks.runnable?/1),
+        ticked: Enum.any?(all, &(&1.box == :ticked)),
+        tasks_file: File.exists?(Path.join([view, change.dir, "tasks.md"])),
         specs: File.dir?(Path.join([view, change.dir, "specs"])),
         state: row.state,
         person: Escalation.reasons(view, settings, change),
