@@ -228,7 +228,13 @@ defmodule Lagrange.Loop.Watch do
         do: {[], []},
         else: rows |> Enum.filter(&plan?(&1, ctx)) |> Enum.split_with(&parked[&1.id])
 
+    {plan_refused, plan_rows} = Enum.split_with(plan_rows, &refused(ctx, &1.id, "plan"))
     {plan_rows, plan_claimed} = Enum.split_with(plan_rows, &is_nil(ctx[:claimed][&1.id]))
+
+    waiting =
+      for r <- plan_refused, !List.keymember?(waiting, r.id, 0), reduce: waiting do
+        acc -> [{r.id, refused(ctx, r.id, "plan")} | acc]
+      end
 
     waiting =
       for r <- plan_parked, !List.keymember?(waiting, r.id, 0), reduce: waiting do
@@ -694,6 +700,7 @@ defmodule Lagrange.Loop.Watch do
     |> Enum.map(fn {change, loops} ->
       {change, Enum.max_by(loops, & &1.inserted_at, DateTime)}
     end)
+    |> Enum.reject(fn {_change, loop} -> loop.outcome == :refused end)
     |> Enum.reject(fn {change, loop} ->
       loop.id in released or changed?(root, loop.commit, commit, change)
     end)

@@ -119,4 +119,44 @@ defmodule Lagrange.Loop.WatchRefusalTest do
     watch(root, DateTime.add(last, 4 * 3600 + 60), fn -> @unknown end)
     assert started?()
   end
+
+  @tag scenario: "coding-loop/FR-312/S3"
+  test "a changed change or reason starts at once", %{dir: dir} do
+    root = fixture(dir)
+    refuse_once(root)
+    t = refuse_once(root)
+
+    write!(root, "openspec/changes/c/tasks.md", tasks(["1.1 Do the work again {tokens: 1000}"]))
+    git!(root, ["commit", "-q", "-am", "c: tasks"])
+
+    watch(root, DateTime.add(t, 60), fn -> "fails openspec validate --strict: Missing spec" end)
+    assert started?()
+    t2 = last_refusal(root)
+
+    decision = watch(root, DateTime.add(t2, 60), fn -> nil end)
+    refute started?()
+    assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
+    assert reason =~ "Missing spec"
+    assert reason =~ "1 identical"
+
+    assert reason =~
+             t2 |> DateTime.add(900) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  end
+
+  @tag scenario: "coding-loop/FR-312/S4"
+  test "a refused plan run is retried after its backoff", %{dir: dir} do
+    root = fixture(dir, %{"c" => unplanned("status: approved\n")})
+
+    watch(root, DateTime.utc_now(), fn -> @unknown end)
+    assert started?("plan")
+    t = last_refusal(root)
+
+    decision = watch(root, DateTime.add(t, 10 * 60), fn -> @unknown end)
+    assert decision.plan == []
+    assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
+    refute reason =~ "without landing"
+    assert reason =~ "Unknown item"
+
+    assert watch(root, DateTime.add(t, 16 * 60), fn -> @unknown end).plan == ["c"]
+  end
 end
