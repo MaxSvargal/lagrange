@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `.gatehouse.exs` accepts `skills:`, read by `mix
+  gatehouse.openspec.skills` (`coding-loop/FR-380`).
 - `priv/mix/gate_slot.exs` moves a plain `mix precommit` to the loop host
   (`testing/FR-1247`, `Gatehouse.GateSlot.Offload`). With `handback:
   [host:, path:, remote:]` in `.gatehouse.exs`, a run that waited `tests:
