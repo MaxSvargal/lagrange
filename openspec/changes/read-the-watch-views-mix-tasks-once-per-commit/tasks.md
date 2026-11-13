@@ -1,0 +1,13 @@
+## 1. Measure
+
+- [ ] 1.1 {tokens: 30000} With a counting `git` first on the PATH, run one `Lagrange.Loop.Watch.tick/2` on a fixture repository with 1, 5 and 20 waiting runs and record in design.md, with `MEASURED <date>` and the load, the `git` calls by subcommand and the tick's wall time. Verify the record names all three counts. {no-behavior: measurement only}
+
+## 2. Times and reading
+
+- [ ] 2.1 {tokens: 60000} Write `coding-loop/FR-418/S1` first in `packages/lagrange_loop/test/lagrange/loop/watch_tick_timing_test.exs`; red on the base (no phase times). Then time the phases by design D3. Verify S1 and `watch_test.exs`. Oracle: a summary that prints `tick` alone fails S1.
+- [ ] 2.2 {tokens: 90000} After 2.1, write `coding-loop/FR-417/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/watch_defined_cache_test.exs`; S1 and S2 red on the base (10 and 2 greps). Then pass the set through `Ready.tasks/4`, `Tasks.pick/3` and `Inbox.withdraw/3` and keep it per commit by design D1 and D2. Verify S1 to S4, `ready_test.exs` and `ready_skip_test.exs`. Oracle: a key of the view path alone passes S1 and S2 and fails S3; a memo inside `Ready` keyed by tree path fails S4.
+- [ ] 2.3 {tokens: 20000} After 2.2, repeat 1.1 and record the counts beside the first ones in design.md. Verify an unmoved base shows 0 `git grep`. {no-behavior: measurement only}
+
+## 3. Gates
+
+- [ ] 3.1 {tokens: 20000} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate read-the-watch-views-mix-tasks-once-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs}
