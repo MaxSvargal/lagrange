@@ -171,7 +171,8 @@ defmodule Gatehouse.Handback do
     trial_build = Path.join(dir, "_build")
     if File.dir?(build) and not File.dir?(trial_build), do: clone_build(build, trial_build)
     if File.dir?(build), do: relink(build, trial_build)
-    if File.dir?(deps), do: clone_contents(deps, Path.join(dir, "deps"))
+    trial_deps = Path.join(dir, "deps")
+    if File.dir?(deps) and :ok == File.mkdir_p(trial_deps), do: clone(deps <> "/.", trial_deps)
 
     env =
       for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
@@ -345,13 +346,6 @@ defmodule Gatehouse.Handback do
     for entry <- File.ls!(from),
         entry != Slot.name(),
         do: clone(Path.join(from, entry), Path.join(to, entry))
-  end
-
-  # A real directory, not a link: Mix reports every hex dependency of a
-  # linked `deps/` as not locked. `from` may itself be a link.
-  defp clone_contents(from, to) do
-    File.mkdir_p!(to)
-    clone(from <> "/.", to)
   end
 
   defp clone(from, to) do
