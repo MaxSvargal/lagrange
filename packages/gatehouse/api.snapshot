@@ -332,6 +332,7 @@ fun Gatehouse.Tests.Risk.changed/1
 fun Gatehouse.Tests.Risk.groups/3
 fun Gatehouse.Tests.Risk.named/2
 fun Gatehouse.Tests.Risk.order/2
+fun Gatehouse.Tests.Risk.pooled/0
 fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Speed.after_suite/3

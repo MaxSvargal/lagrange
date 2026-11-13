@@ -397,6 +397,7 @@ defmodule Gatehouse.Tests.Lanes do
     stop = :atomics.new(1, [])
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
+    partitions = partition_pool(lanes)
 
     {runs, _tasks} =
       lanes
@@ -436,6 +437,8 @@ defmodule Gatehouse.Tests.Lanes do
               send(slots, {:give, self()})
               :not_started
             else
+              {env, partition} = take_partition(partitions, index, app_dir, env)
+
               # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
               {began, {status, peak, watched}} =
                 Gatehouse.HeavyRun.slot("lane #{name}", fn seat ->
@@ -453,6 +456,7 @@ defmodule Gatehouse.Tests.Lanes do
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 and not keep_going?, do: :atomics.put(stop, 1, 1)
+              give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
               if status == 0, do: record_lane(root, lane_key, began)
@@ -483,7 +487,7 @@ defmodule Gatehouse.Tests.Lanes do
 
           {name,
            retry_failures(
-             Enum.at(lanes, index),
+             assigned(partitions, index, Enum.at(lanes, index)),
              table,
              {root, dir, lane_tmp(dir, index)},
              reruns,
@@ -491,6 +495,7 @@ defmodule Gatehouse.Tests.Lanes do
            )}
       end)
 
+    Agent.stop(partitions)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
@@ -611,6 +616,62 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     send(slots, {:take, self(), Gatehouse.Budget.cost("lane"), :sized})
+  end
+
+  # testing/FR-1243, design D3: the partition numbers each directory's
+  # running items hold, the fixed ones its lanes name held throughout.
+  defp partition_pool(lanes) do
+    fixed =
+      for {_name, dir, args, env} <- lanes,
+          is_list(args),
+          {_, value} <- [List.keyfind(env, "MIX_TEST_PARTITION", 0)],
+          {number, ""} <- [Integer.parse(value)],
+          reduce: %{} do
+        held -> Map.update(held, dir, MapSet.new([number]), &MapSet.put(&1, number))
+      end
+
+    {:ok, pool} = Agent.start_link(fn -> %{held: fixed, assigned: %{}} end)
+    pool
+  end
+
+  # A pooled item's `env` with the lowest partition no running item of its
+  # directory holds, and that number; any other's `env` as it is.
+  defp take_partition(pool, index, dir, env) do
+    if List.keyfind(env, "MIX_TEST_PARTITION", 0) == {"MIX_TEST_PARTITION", Risk.pooled()} do
+      number =
+        Agent.get_and_update(pool, fn state ->
+          held = Map.get(state.held, dir, MapSet.new())
+          number = Enum.find(Stream.iterate(1, &(&1 + 1)), &(not MapSet.member?(held, &1)))
+
+          {number,
+           %{
+             held: Map.put(state.held, dir, MapSet.put(held, number)),
+             assigned: Map.put(state.assigned, index, number)
+           }}
+        end)
+
+      {List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"}), number}
+    else
+      {env, nil}
+    end
+  end
+
+  defp give_partition(_pool, _dir, nil), do: :ok
+
+  defp give_partition(pool, dir, number),
+    do:
+      Agent.update(pool, &update_in(&1, [:held, dir], fn held -> MapSet.delete(held, number) end))
+
+  # The lane at `index` under the partition it ran with, for its reruns alone.
+  defp assigned(pool, index, {name, dir, args, env} = lane) do
+    case Agent.get(pool, & &1.assigned[index]) do
+      nil ->
+        lane
+
+      number ->
+        {name, dir, args,
+         List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"})}
+    end
   end
 
   # A green lane given a run file whose log counts a passing test and whose
@@ -1140,14 +1201,24 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   @doc """
-  The selected files of each base lane's directory, one set per rank
-  (`Gatehouse.Tests.Risk`), each split across as many lanes as its
-  partitions by recorded duration, each lane its own `MIX_TEST_PARTITION`,
-  longest first. A lane with no file is dropped; the
-  serial lane takes only the machine-global files, by name, in at most
-  #{@machine_global} partitions. Every lane gets the budget's `--max-cases`.
+  The step's queue (`testing/FR-1243`, design D3 and D4): the selected files
+  of each base lane's directory, one set per rank (`Gatehouse.Tests.Risk`),
+  each cut by recorded duration into the fewest items predicted at most the
+  step's share, the predicted total over the pinned lanes at once, else the
+  machine's slots, or one file an item. The queue runs by rank and then
+  longest first. A plain item's `MIX_TEST_PARTITION` is
+  `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
+  lane, a directory's machine-global files of a rank are one item of their
+  own with no partition. A lane with no file is dropped; the serial lane
+  takes only the machine-global files, by name, in at most #{@machine_global}
+  partitions. Every lane gets the budget's `--max-cases`.
   """
-  def affected_lanes(table, root, selection) do
+  def affected_lanes(table, root, selection), do: affected_lanes(table, root, selection, [])
+
+  # The queue with `cap:` in place of the lanes at once the share divides
+  # by. Public for its test, which sets the cap.
+  @doc false
+  def affected_lanes(table, root, selection, opts) do
     partitions = partitions(table)
     lanes = table.base_lanes()
     dirs = lanes |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
@@ -1172,61 +1243,126 @@ defmodule Gatehouse.Tests.Lanes do
     files = Map.new(Affected.lane_files(lanes, selection, held_tests, serial))
     held = Enum.flat_map(call(table, :held_tags, [], []), &["--exclude", "#{&1}"])
 
-    Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
-      files = files[name]
+    max_cases = max_cases(table)
 
-      {count, args, tier} =
-        case table.split(name) do
-          :serial ->
-            {min(serial_partitions(partitions), @machine_global), held, :machine_global}
+    groups =
+      Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
+        files = files[name]
 
-          :partitioned ->
-            {partitions, args ++ held, :plain}
+        {count, args, tier} =
+          case table.split(name) do
+            :serial ->
+              {min(serial_partitions(partitions), @machine_global), held, :machine_global}
 
-          :single ->
-            {1, args ++ held, :plain}
-        end
+            _plain ->
+              {nil, args ++ held, :plain}
+          end
 
-      partitioned? = min(count, length(files)) > 1
-      ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
+        relative =
+          for {test, ms} <- durations[tier],
+              into: %{},
+              do: {Path.relative_to(test, app_dir), ms}
 
-      for {rank, files} <- ranked,
-          name = if(match?([_], ranked), do: name, else: Risk.named(name, rank)),
-          lane <-
-            rank_lanes({name, app_dir, args, env}, files, min(count, length(files)), %{
-              root: root,
-              durations: durations[tier],
-              max_cases: max_cases(table),
+        weighted =
+          Affected.async_weighted(relative, files, Path.expand(app_dir, root), max_cases)
+
+        ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
+        partitioned? = count != nil and min(count, length(files)) > 1
+
+        for {rank, files} <- ranked,
+            name = if(match?([_], ranked), do: name, else: Risk.named(name, rank)),
+            {name, kind, files} <- kinds(name, count, files, app_dir, serial, selection),
+            do: %{
+              lane: {name, app_dir, with_max_cases(args, max_cases), env},
+              rank: rank,
+              kind: kind,
+              files: files,
+              weighted: weighted,
               partitioned?: partitioned?
-            }),
-          do: lane
+            }
+      end)
+
+    total = groups |> Enum.map(&predicted(&1.files, &1.weighted)) |> Enum.sum()
+    cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
+    share = max(div(total, max(cap, 1)), 1)
+    recorded = Store.durations(store, :lane)
+
+    groups
+    |> Enum.flat_map(&items(&1, share))
+    |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane} ->
+      {rank, -Map.get(recorded, Affected.lane_key(app_dir, args), predicted), elem(lane, 0)}
     end)
-    |> Affected.longest_first(Store.durations(store, :lane))
+    |> Enum.map(&elem(&1, 2))
   end
 
-  # testing/FR-1073: one rank's files of a base lane, split across `count`
-  # lanes. A lane of a partitioned base lane keeps its partition, so it
-  # runs after, never beside, that partition's lane of another rank.
-  defp rank_lanes({name, app_dir, args, env}, files, count, run) do
-    groups = split(files, run.root, app_dir, run.durations, count, run.max_cases)
+  # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
+  defp queue_cap(table),
+    do: pinned(table, :at_once, "GATEHOUSE_TEST_LANES") || Gatehouse.HeavyRun.machine_slots()
 
-    for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
+  # One rank's files of a base lane by how they run: the serial lane's in
+  # its fixed partitions; with no serial lane, a directory's machine-global
+  # files apart, with no partition, since a partition turns them off.
+  defp kinds(name, count, files, _app_dir, _serial, _selection) when is_integer(count),
+    do: [{name, {:fixed, min(count, length(files))}, files}]
+
+  defp kinds(name, nil, files, _app_dir, serial, _selection) when serial != nil,
+    do: [{name, :pooled, files}]
+
+  defp kinds(name, nil, files, app_dir, nil, selection) do
+    machine_global = Map.get(selection, :machine_global, MapSet.new())
+
+    {alone, pooled} =
+      Enum.split_with(files, &MapSet.member?(machine_global, Settings.in_app(app_dir, &1)))
+
+    for {name, kind, files} <- [
+          {name, :pooled, pooled},
+          {"#{name}-machine-global", :alone, alone}
+        ],
+        files != [],
+        do: {name, kind, files}
+  end
+
+  defp predicted([], _weighted), do: 0
+  defp predicted(files, weighted), do: files |> Affected.balanced(weighted, 1) |> hd() |> elem(0)
+
+  # testing/FR-1243: a group's items, `{rank, predicted, lane}`. A pooled
+  # group is cut into the fewest items predicted at most `share`, or one
+  # file an item; its items take their partition when they start. A
+  # serial lane's items keep their fixed partitions and run after, never
+  # beside, that partition's item of another rank.
+  defp items(%{lane: {name, app_dir, args, env}} = group, share) do
+    bins =
+      case group.kind do
+        {:fixed, count} -> Affected.balanced(group.files, group.weighted, count)
+        :pooled -> cut(group.files, group.weighted, share)
+        :alone -> Affected.balanced(group.files, group.weighted, 1)
+      end
+
+    count = length(bins)
+
+    for {{predicted, files}, index} <- Enum.with_index(bins, 1) do
       lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
       Mix.shell().info("  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s")
-      lane_args = with_max_cases(args, run.max_cases) ++ files
-      lane_env = if run.partitioned?, do: [{"MIX_TEST_PARTITION", "#{index}"} | env], else: env
-      {predicted, {lane, app_dir, lane_args, lane_env}}
+
+      lane_env =
+        case group.kind do
+          :pooled -> [{"MIX_TEST_PARTITION", Risk.pooled()} | env]
+          {:fixed, _} when group.partitioned? -> [{"MIX_TEST_PARTITION", "#{index}"} | env]
+          _alone -> env
+        end
+
+      {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}}
     end
   end
 
-  defp split(files, root, app_dir, durations, count, max_cases) do
-    durations =
-      for {test, ms} <- durations, into: %{}, do: {Path.relative_to(test, app_dir), ms}
+  defp cut(files, weighted, share) do
+    from = max(div(predicted(files, weighted) + share - 1, share), 1)
 
-    weighted =
-      Affected.async_weighted(durations, files, Path.expand(app_dir, root), max_cases)
-
-    Affected.balanced(files, weighted, count)
+    Enum.find_value(from..length(files)//1, Affected.balanced(files, weighted, length(files)), fn
+      count ->
+        bins = Affected.balanced(files, weighted, count)
+        if Enum.all?(bins, fn {ms, _files} -> ms <= share end), do: bins
+    end)
   end
 
   @doc """
