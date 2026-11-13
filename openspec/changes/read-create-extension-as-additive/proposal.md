@@ -42,6 +42,11 @@ None.
 
 ## Consumers
 
-- RESHER, Axonn, Reelsberry: a migration that creates an extension
-  passes the check and publishes. Cost: none. Escape hatch: none needed;
-  only this one form changes.
+- RESHER: `priv/repo/migrations/20261111120000_baseline.exs` creates
+  `citext` with `CREATE EXTENSION IF NOT EXISTS`; such a migration passes
+  the check and publishes.
+- Axonn and Reelsberry: their next migration that creates an extension
+  passes the same way.
+
+Cost: none.
+Escape hatch: none needed; only this one form changes.
