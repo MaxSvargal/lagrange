@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop run CHANGE --dry-run      # the plan and the first prompt, no agent
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
+      mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
       mix lagrange.loop answer RUN TEXT           # answers a parked task's ask
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
       mix lagrange.loop plan CHANGE [--note TEXT] # runs a plan run of CHANGE now
@@ -69,6 +70,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `--read-only` writes nothing, not even the client file the hand-off
   hook reads.
 
+  Every command that acts (`answer`, `approve`, `priority`, `pause`,
+  `resume`, `claim`, `release`, `plan`, `limits --turns` and `run`
+  without `--loop` or `--dry-run`) and every ledger write records the
+  person (`LAGRANGE_PERSON`, else the Unix account), the surface (`cli`)
+  and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log --person NAME`
+  lists them. A ledger write is refused under `GATEHOUSE_ACTOR` `agent`
+  or `runner`.
+
   `setup` creates and migrates the database, then writes the OS service
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
   user agent, a `systemd` user unit, or nothing for `none`. The unit
@@ -126,6 +135,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     profile = HostProfile.load!(File.cwd!())
     Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
+    if act = act(rest, opts), do: with_repo(fn -> record_act(act) end)
+    person = opts[:person]
 
     case rest do
       ["setup"] ->
@@ -143,6 +154,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["log"] when staging ->
         with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(File.cwd!())) end)
+
+      ["log"] when is_binary(person) ->
+        with_repo(fn -> acts(person) end)
 
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
@@ -270,6 +284,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
     do: if(!opts[:loop] and !opts[:dry_run], do: "run")
 
   defp intervention(_rest, _opts), do: nil
+
+  # The commands that act (`coding-loop/FR-197`). Reads record nothing, and
+  # the ledger records its own writes.
+  @acts ~w(answer approve priority pause resume claim release plan)
+
+  defp act(["run" | [_ | _] = changes], opts),
+    do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
+
+  defp act(["limits"], opts), do: if(t = opts[:turns], do: {"limits", "--turns #{t}"})
+  defp act([command | args], _opts) when command in @acts, do: {command, Enum.join(args, " ")}
+  defp act(_rest, _opts), do: nil
+
+  defp record_act({command, subject}),
+    do: Lagrange.Loop.Orchestrator.act(File.cwd!(), command, subject)
+
+  defp acts(person) do
+    case Lagrange.Loop.Orchestrator.acts(File.cwd!(), person) do
+      [] -> Mix.shell().info("no act of #{person}")
+      lines -> Enum.each(lines, &Mix.shell().info(&1))
+    end
+  end
 
   defp intervene(command) do
     Ash.create!(

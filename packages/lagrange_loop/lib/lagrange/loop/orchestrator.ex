@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.Orchestrator do
   The orchestrator's ledger and brief (`coding-loop/FR-196`): `put/5`,
   `done/4` and `list/2` over `Lagrange.Loop.Store.LedgerEntry`, each write
   under the person, surface and session that made it (`coding-loop/FR-197`),
-  and `brief/2`, the one picture every client reads.
+  `act/4` and `acts/2`, the record of every other act under the same three,
+  `client/1`, which refuses a coder and the runner, and `brief/2`, the one
+  picture every client reads.
   """
   @moduledoc tier: :internal
 
@@ -35,6 +37,10 @@ defmodule Lagrange.Loop.Orchestrator do
   @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
   def put(root, kind, key, text, opts \\ []) do
+    with :ok <- client("ledger put"), do: write(root, kind, key, text, opts)
+  end
+
+  defp write(root, kind, key, text, opts) do
     by = by(opts)
 
     result =
@@ -76,14 +82,81 @@ defmodule Lagrange.Loop.Orchestrator do
   def done(root, kind, key, opts \\ []) do
     closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done"}
 
-    case entry(root, kind, key) do
-      nil ->
-        {:error, "no #{kind} entry #{key} in the ledger"}
+    with :ok <- client("ledger done") do
+      case entry(root, kind, key) do
+        nil ->
+          {:error, "no #{kind} entry #{key} in the ledger"}
 
-      entry ->
-        state = Map.get(closing, kind)
-        put(root, kind, key, entry.text, Keyword.merge(opts, state: state, data: entry.data))
+        entry ->
+          state = Map.get(closing, kind)
+          write(root, kind, key, entry.text, Keyword.merge(opts, state: state, data: entry.data))
+      end
     end
+  end
+
+  @doc """
+  `:ok` when the caller may act as an orchestrator client: a coder
+  (`GATEHOUSE_ACTOR=agent`) or the runner (`runner`) may not write the
+  ledger or hand off, so `command` is refused for them.
+  """
+  @spec client(String.t()) :: :ok | {:error, String.t()}
+  def client(command) do
+    case Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR")) do
+      :person ->
+        :ok
+
+      actor ->
+        {:error,
+         "GATEHOUSE_ACTOR is #{actor}: a coder or the runner is not an orchestrator client, so #{command} is refused"}
+    end
+  end
+
+  @doc """
+  Records the act `command` on `subject` in `root` under the person,
+  surface and session of `opts`, as `put/5` takes them: one `act` event.
+  """
+  @spec act(Path.t(), String.t(), String.t(), keyword()) :: :ok
+  def act(root, command, subject, opts \\ []) do
+    by = by(opts)
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "act",
+        data: %{
+          "command" => command,
+          "subject" => subject,
+          "person" => by.person,
+          "surface" => by.surface,
+          "session" => by.session
+        }
+      },
+      action: :record
+    )
+
+    :ok
+  end
+
+  @doc "The acts and ledger writes of `person` in `root`, oldest first, one line each."
+  @spec acts(Path.t(), String.t()) :: [String.t()]
+  def acts(root, person) do
+    Event
+    |> Ash.Query.filter(repo_root == ^root and kind in ["act", "ledger"])
+    |> Ash.Query.filter(data[:person] == ^person)
+    |> Ash.Query.sort(inserted_at: :asc, seq: :asc)
+    |> Ash.read!()
+    |> Enum.map(fn event ->
+      d = event.data
+      session = if s = d["session"], do: " session #{s}", else: ""
+
+      what =
+        if event.kind == "act",
+          do: String.trim("#{d["command"]} #{d["subject"]}"),
+          else: "ledger #{d["act"]} #{d["entry"]} rev #{d["rev"]}"
+
+      "#{at(event.inserted_at)} #{d["person"]} #{d["surface"]}#{session}: #{what}"
+    end)
   end
 
   @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
