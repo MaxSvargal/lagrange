@@ -1,6 +1,9 @@
 ## 1. Preflight
 
-- [ ] 1.1 Write `testing/FR-1236/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs` with fixture checkouts, a fake browser cache and a closed port; S1 is red on the base, where the gate starts its steps. Then add the preflight of design D1 to D5 as step 0, reusing the `testing/FR-1212` checks. Verify S1 to S4. Oracle: checking only that `node_modules` exists passes S1; a serial preflight without per-check timeouts exceeds 10 seconds in S3.
+- [x] 1.1 Write `testing/FR-1236/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs` with fixture checkouts, a fake browser cache and a closed port; S1 is red on the base, where the gate starts its steps. Then add the preflight of design D1 to D5 as step 0, reusing the `testing/FR-1212` checks. Verify S1 to S4. Oracle: checking only that `node_modules` exists passes S1; a serial preflight without per-check timeouts exceeds 10 seconds in S3.
+  - Verified: `mix test test/gatehouse/gate_preflight_test.exs` passes S1 to S4.
+  - Fault-injection: the lock-against-install comparison disabled (existence of node_modules only).
+  - Caught-by: `testing/FR-1236/S1` tests in `gate_preflight_test.exs` (3 of 10 fail).
 
 ## 2. Static mode check
 

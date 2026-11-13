@@ -532,7 +532,7 @@ defmodule Gatehouse.Gates do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
     free = Keyword.take(opts, [:free])
-    refuse_below_floor(gate, [root: root] ++ free)
+    refuse_below_floor(gate, [root: root] ++ free ++ Keyword.take(opts, [:preflight]))
     say_base(root)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
@@ -571,11 +571,28 @@ defmodule Gatehouse.Gates do
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
 
+  # The inputs a prepush needs, named in seconds before its first step
+  # (`testing/FR-1236`).
+  defp preflight(:prepush, root, opts) do
+    case Gatehouse.Preflight.run([root: root, gate: :prepush] ++ opts) do
+      {:ok, line} ->
+        Mix.shell().info(line)
+
+      {:gaps, lines} ->
+        Mix.shell().error(Enum.join(lines, "\n"))
+        exit({:shutdown, @tempfail})
+    end
+  end
+
+  defp preflight(_gate, _root, _opts), do: :ok
+
   defp refuse_below_floor(gate, opts) do
     with {:environment, _kind, line} <- Gatehouse.Disk.check(gate, opts) do
       Mix.shell().error(line)
       exit({:shutdown, @tempfail})
     end
+
+    preflight(gate, opts[:root], Keyword.take(opts, [:free]) ++ Keyword.get(opts, :preflight, []))
   end
 
   # The thunk that runs `steps` for `gate`: scoped by the diff for a
