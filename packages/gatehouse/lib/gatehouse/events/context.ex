@@ -127,7 +127,7 @@ defmodule Gatehouse.Events.Context do
 
   @doc false
   def git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+    case System.cmd(Gatehouse.Executable.command("git"), args, cd: root, stderr_to_stdout: true) do
       {out, 0} -> {:ok, String.trim(out)}
       _ -> :error
     end

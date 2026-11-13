@@ -1,5 +1,9 @@
 defmodule Lagrange.Loop.Git do
-  @moduledoc "The git commands the loop runs, each naming its checkout with `-C`."
+  @moduledoc """
+  The git commands the loop runs, each naming its checkout with `-C`. The
+  git executable is found once per `PATH` value (`Gatehouse.Executable`),
+  not searched for on every command.
+  """
   @moduledoc tier: :internal
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
@@ -10,7 +14,9 @@ defmodule Lagrange.Loop.Git do
   def run(dir, args, opts \\ []) do
     env = Keyword.get(opts, :env, [])
 
-    case System.cmd("git", ["-C", dir | args], env: env, stderr_to_stdout: true) do
+    git = Gatehouse.Executable.command("git")
+
+    case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
       {out, 0} -> {:ok, String.trim(out)}
       {out, status} -> {:error, {status, out}}
     end
