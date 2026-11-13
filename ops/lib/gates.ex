@@ -377,17 +377,14 @@ defmodule Ops.Gates do
     ]
   end
 
-  # Templates, fixtures and deployed files keep mode 100644 on purpose: the
-  # role that deploys one sets its mode, and a fixture is read, not run
-  # (`testing/FR-1237`). A script anywhere else must be 100755.
+  # Rendered, sourced and data files keep mode 100644 on purpose; every other
+  # script must be 100755 (`testing/FR-1237`). Exception rule asked for in
+  # openspec/changes/fail-a-gate-in-seconds-on-a-missing-input/scr/001 (SCR-001).
   @shebang_allow [
-    "openspec/changes/archive/**",
-    "**/*.j2",
-    "**/test/fixtures/**",
-    "packages/lagrange_host/priv/ansible/**",
-    "packages/lagrange_host/priv/molecule/**",
-    "packages/lagrange_hosting/priv/ansible/**",
-    "packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh"
+    "packages/lagrange_host/priv/ansible/roles/*/templates/*.j2",
+    "packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh",
+    "packages/lagrange_host/test/fixtures/nftables/*.conf",
+    "packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf"
   ]
 
   defp shebang_mode do

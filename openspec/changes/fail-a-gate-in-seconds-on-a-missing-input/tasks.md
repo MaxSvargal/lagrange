@@ -23,3 +23,10 @@
 
 - [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
   - Verified: precommit (pc5 green), ids (0 collisions), openspec.check and openspec validate --strict all exit 0.
+
+## 5. Modes of the existing scripts
+
+- [x] 5.1 Set mode 100755 on the 8 tracked scripts that are executed directly and shrink the `shebang_mode` allow-list in `ops/lib/gates.ex` to the 18 rendered, sourced or data files, named in `scr/001-templates-keep-mode-100644.md`. {no-behavior: file modes and an allow-list}
+  - Verified: `Gatehouse.ShebangMode.run/2` with the new allow-list returns `:ok` on the tree.
+  - Fault-injection: `lagrange-status` set back to 100644 with `git update-index --chmod=-x`.
+  - Caught-by: `shebang_mode` (`Gatehouse.ShebangMode.run/2`) reported that file with the fixing command; the existing `shebang_mode_test.exs` covers the same rule.
