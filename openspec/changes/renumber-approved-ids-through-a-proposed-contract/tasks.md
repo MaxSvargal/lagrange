@@ -6,7 +6,7 @@
 ## 2. Ids-only approval
 
 - [ ] 2.1 After `remove-the-places-agents-get-stuck` 3.3 lands, write `verification/FR-1112/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs`; S1 is red with no `--ids-only`. Then add `:ids_only` to `Gatehouse.OpenSpec.Approve` and `--ids-only` to its mix task by design D2 and D3. Verify S1 to S3 and the existing approval tests. Fault-injection plan: compare the two contracts after deleting every `id:` line; S2's changed `test:` path still fails, but a map that renames one id to an unrelated one passes, so S1's fixture holds two scenarios and asserts each maps by its heading. Oracle: an approval that ignores the actor passes S1 and S2 and fails S3.
-- [ ] 2.2 (attended) Record the person's decision on `hand-back-a-lane-after-a-trial-merge` SCR-001: if accepted, its owner regenerates `verification/FR-1031/S2` to defer to `verification/FR-1111`; if refused, this change narrows to in-progress changes and says so in its proposal. Verify `openspec validate hand-back-a-lane-after-a-trial-merge --strict`. {no-behavior: a person's decision recorded; no logic}
+- [ ] 2.2 {person: person/001-record-the-person-s-decision-on.md} Record the person's decision on `hand-back-a-lane-after-a-trial-merge` SCR-001: if accepted, its owner regenerates `verification/FR-1031/S2` to defer to `verification/FR-1111`; if refused, this change narrows to in-progress changes and says so in its proposal. Verify `openspec validate hand-back-a-lane-after-a-trial-merge --strict`. {no-behavior: a person's decision recorded; no logic}
 
 ## 3. Gates
 
