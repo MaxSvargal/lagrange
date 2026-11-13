@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Orchestrator do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Git}
+  alias Lagrange.Loop.{Config, Decide, Git}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, Subject, TaskRun}
 
   @subjects ["lanes", "limits", "priority"]
@@ -414,8 +414,8 @@ defmodule Lagrange.Loop.Orchestrator do
             |> Ash.Query.filter(state == :waiting)
             |> Ash.read!(),
           do:
-            {run.inserted_at, run.id, "orchestrator",
-             "orchestrator ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})"}
+            {run.inserted_at, run.id, Decide.addressee(root, run),
+             "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})"}
 
     items =
       for item <- items(root, :waiting) do
@@ -444,7 +444,7 @@ defmodule Lagrange.Loop.Orchestrator do
     kinds = ["notice", "digest"]
 
     Item
-    |> Ash.Query.filter(repo_root == ^root and is_nil(closed_at))
+    |> Ash.Query.filter(repo_root == ^root and is_nil(closed_at) and is_nil(target))
     |> then(fn query ->
       if which == :notices,
         do: Ash.Query.filter(query, kind in ^kinds),
@@ -503,7 +503,13 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Ash.read_one!()
   end
 
-  defp by(opts) do
+  @doc """
+  The person, surface and session an act of `opts` is recorded under:
+  `:person` (default `person/0`), `:surface` (default `cli`) and
+  `:session` (default `LAGRANGE_SESSION_ID`).
+  """
+  @spec by(keyword()) :: %{person: String.t(), surface: String.t(), session: String.t() | nil}
+  def by(opts) do
     %{
       person: Keyword.get_lazy(opts, :person, &person/0),
       surface: Keyword.get(opts, :surface, "cli"),

@@ -135,7 +135,7 @@ defmodule Lagrange.Loop.Inbox do
                 "; one answer settles all)"
 
         %{
-          addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
+          addressee: Lagrange.Loop.Decide.addressee(root, run),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           change: run.change,
           task: run.task,

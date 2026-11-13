@@ -6,8 +6,8 @@ defmodule Lagrange.Loop.OrchestratorActsTest do
 
   import ExUnit.CaptureIO
 
-  alias Lagrange.Loop.{Orchestrator, Priority}
-  alias Lagrange.Loop.Store.LedgerEntry
+  alias Lagrange.Loop.{Decide, Orchestrator, Priority}
+  alias Lagrange.Loop.Store.{Item, LedgerEntry}
 
   defp fixture(dir) do
     root = repo!(dir, %{"c1" => planned(), "c2" => planned()})
@@ -20,14 +20,27 @@ defmodule Lagrange.Loop.OrchestratorActsTest do
 
   defp lines(out), do: String.split(out, "\n", trim: true)
 
+  defp short(item), do: String.slice(item.id, 0, 8)
+
+  defp question!(root, reason) do
+    Ash.create!(
+      Item,
+      %{repo_root: root, kind: "question", addressee: "orchestrator", reason: reason},
+      action: :open
+    )
+  end
+
   @tag scenario: "coding-loop/FR-197/S4"
   test "who did what is recorded per person", %{dir: dir} do
     root = fixture(dir)
+    q1 = question!(root, "which table holds the rows?")
+    q2 = question!(root, "which lane lands first?")
 
     # ann through the MCP surface: the calls its tools make.
-    :ok =
-      Orchestrator.act(root, "priority", "c1 2", person: "ann", surface: "mcp", session: "s-ann")
-
+    ann = [person: "ann", surface: "mcp", session: "s-ann"]
+    :ok = Orchestrator.act(root, "decide", short(q1), ann)
+    {:ok, :decided, :ok} = Decide.decide(root, {:item, q1.id}, "rows", ann)
+    :ok = Orchestrator.act(root, "priority", "c1 2", ann)
     {:ok, _} = Priority.set(root, "c1", 2, actor: :person)
 
     {:ok, _} =
@@ -35,19 +48,27 @@ defmodule Lagrange.Loop.OrchestratorActsTest do
 
     # bo through the command line.
     LagrangeTestKit.Env.with_env(%{"LAGRANGE_PERSON" => "bo", "LAGRANGE_SESSION_ID" => nil})
+    loop!(root, "decide", [short(q2), "lane x"])
     loop!(root, "priority", ["c2", "3"])
     loop!(root, "ledger", ["put", "decision", "d2", "c2 next"])
 
     ann = lines(loop!(root, "log", ["--person", "ann"]))
     bo = lines(loop!(root, "log", ["--person", "bo"]))
 
-    assert [priority, decision] = ann
+    assert [decide, priority, decision] = ann
+    assert decide =~ "ann mcp session s-ann: decide #{short(q1)}"
     assert priority =~ "ann mcp session s-ann: priority c1 2"
     assert decision =~ "ann mcp: ledger put decision d1 rev 0"
-    assert [priority, decision] = bo
+    assert [decide, priority, decision] = bo
+    assert decide =~ "bo cli: decide #{short(q2)} lane x"
     assert priority =~ "bo cli: priority c2 3"
     assert decision =~ "bo cli: ledger put decision d2 rev 0"
     refute Enum.any?(ann, &(&1 =~ "bo")) or Enum.any?(bo, &(&1 =~ "ann"))
+
+    assert %{decided_by: "ann", decided_surface: "mcp", decided_session: "s-ann"} =
+             Ash.get!(Item, q1.id)
+
+    assert %{decided_by: "bo", decided_surface: "cli"} = Ash.get!(Item, q2.id)
   end
 
   @tag scenario: "coding-loop/FR-197/S5"

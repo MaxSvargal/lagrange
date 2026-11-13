@@ -11,6 +11,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
       mix lagrange.loop answer RUN TEXT           # answers a parked task's ask
+      mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
+      mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
       mix lagrange.loop plan CHANGE [--note TEXT] # runs a plan run of CHANGE now
       mix lagrange.loop roadmap [--json]          # the roadmap gatehouse.openspec.roadmap prints
@@ -70,13 +72,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `--read-only` writes nothing, not even the client file the hand-off
   hook reads.
 
-  Every command that acts (`answer`, `approve`, `priority`, `pause`,
-  `resume`, `claim`, `release`, `plan`, `limits --turns` and `run`
-  without `--loop` or `--dry-run`) and every ledger write records the
-  person (`LAGRANGE_PERSON`, else the Unix account), the surface (`cli`)
-  and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log --person NAME`
-  lists them. A ledger write is refused under `GATEHOUSE_ACTOR` `agent`
-  or `runner`.
+  Every command that acts (`answer`, `approve`, `decide`, `escalate`,
+  `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
+  --turns` and `run` without `--loop` or `--dry-run`) and every ledger
+  write records the person (`LAGRANGE_PERSON`, else the Unix account), the
+  surface (`cli`) and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log
+  --person NAME` lists them. A ledger write is refused under
+  `GATEHOUSE_ACTOR` `agent` or `runner`.
+
+  `answer`, `decide`, `escalate` and `approve` of a planned draft decide
+  their item once (`coding-loop/FR-206`): the first valid act wins, its
+  repeat by the same person reports `already applied`, and any other later
+  act is refused with `already decided by NAME at TIME` and an
+  `item_conflict` event. `--by orchestrator` may not decide an item
+  addressed to the person.
 
   `setup` creates and migrates the database, then writes the OS service
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
@@ -174,8 +183,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Mix.Task.rerun("gatehouse.openspec.roadmap", if(opts[:json], do: ["--json"], else: []))
 
       ["approve" | [_ | _] = names] ->
-        by = if b = opts[:by], do: ["--by", b], else: []
-        Mix.Task.rerun("gatehouse.openspec.approve", names ++ by ++ ["--commit"])
+        with_repo(fn -> approve(names, opts) end)
+
+      ["decide", id, answer] ->
+        with_repo(fn -> decide(id, answer, opts, profile) end)
+
+      ["escalate", id] ->
+        with_repo(fn -> escalate(id, opts) end)
 
       ["priority", change, value] ->
         priority(change, value, opts)
@@ -245,7 +259,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator"
         )
     end
   end
@@ -287,7 +301,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # The commands that act (`coding-loop/FR-197`). Reads record nothing, and
   # the ledger records its own writes.
-  @acts ~w(answer approve priority pause resume claim release plan)
+  @acts ~w(answer approve decide escalate priority pause resume claim release plan)
 
   defp act(["run" | [_ | _] = changes], opts),
     do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
@@ -759,15 +773,105 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp answer(run, text, opts, profile) do
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+    runner = [agent_opts: agent_opts, profile: profile]
 
-    case Runner.answer(File.cwd!(), run, text, agent_opts: agent_opts, profile: profile) do
-      {:ok, outcome} ->
+    case Lagrange.Loop.Decide.decide(
+           File.cwd!(),
+           {:run, run},
+           text,
+           actor(opts) ++ [runner: runner]
+         ) do
+      {:ok, :decided, {:ok, outcome}} ->
         Mix.shell().info("run #{run}: #{outcome}")
         code = Runner.exit_code(outcome)
         if code != 0, do: exit({:shutdown, code})
 
+      {:ok, :already_applied} ->
+        Mix.shell().info("run #{run}: already applied")
+
       {:error, reason} ->
         Mix.raise(reason)
+    end
+  end
+
+  # `decide ID ANSWER` (`coding-loop/FR-206`): an inbox item by its id, else
+  # a parked run's ask.
+  defp decide(id, answer, opts, profile) do
+    if Lagrange.Loop.Decide.target(File.cwd!(), id) == {:run, id} do
+      answer(id, answer, opts, profile)
+    else
+      case Lagrange.Loop.Decide.decide(File.cwd!(), {:item, id}, answer, actor(opts)) do
+        {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")
+        {:ok, :already_applied} -> Mix.shell().info("item #{id}: already applied")
+        {:error, reason} -> Mix.raise(reason)
+      end
+    end
+  end
+
+  defp escalate(id, opts) do
+    root = File.cwd!()
+
+    case Lagrange.Loop.Decide.escalate(root, Lagrange.Loop.Decide.target(root, id), actor(opts)) do
+      {:ok, _item} -> Mix.shell().info("#{id}: addressed to the person")
+      {:error, reason} -> Mix.raise(reason)
+    end
+  end
+
+  defp actor(opts), do: [by: if(opts[:by] == "orchestrator", do: :orchestrator, else: :person)]
+
+  # The drafts among `names` that wait for approval are decided one at a
+  # time first (`coding-loop/FR-206/S5`): an approval another client already
+  # won is refused, and only the winners and the other names reach the one
+  # approval commit. A failed commit clears the winners' decisions.
+  defp approve(names, opts) do
+    root = File.cwd!()
+    head = Git.run!(root, ["rev-parse", "HEAD"])
+    view = Watch.view(root, head, [])
+
+    drafts =
+      for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)),
+          r.state == :awaiting_approval,
+          into: %{},
+          do: {r.id, r}
+
+    targets =
+      for name <- names, r = drafts[name] do
+        version =
+          case Git.run(root, ["rev-parse", "HEAD:openspec/changes/#{name}/proposal.md"]) do
+            {:ok, blob} -> String.trim(blob)
+            _ -> head
+          end
+
+        addressee = if r.person == [], do: "orchestrator", else: "person"
+        {name, {:approval, name, version}, addressee}
+      end
+
+    won =
+      Enum.reduce(targets, [], fn {name, target, addressee}, won ->
+        decide_opts = actor(opts) ++ [addressee: addressee, effect: fn _, _ -> :ok end]
+
+        case Lagrange.Loop.Decide.decide(root, target, "approve", decide_opts) do
+          {:ok, :decided, _} ->
+            [target | won]
+
+          refused ->
+            Enum.each(won, &Lagrange.Loop.Decide.undecide(root, &1))
+
+            reason =
+              if refused == {:ok, :already_applied}, do: "already applied", else: elem(refused, 1)
+
+            Mix.raise("#{name}: #{reason}")
+        end
+      end)
+
+    by = if b = opts[:by], do: ["--by", b], else: []
+
+    try do
+      Mix.Task.rerun("gatehouse.openspec.approve", names ++ by ++ ["--commit"])
+    rescue
+      error ->
+        Enum.each(won, &Lagrange.Loop.Decide.undecide(root, &1))
+        reraise error, __STACKTRACE__
     end
   end
 end
