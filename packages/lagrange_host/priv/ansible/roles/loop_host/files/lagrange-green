@@ -2,9 +2,11 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359).
 #
 # Prove the mirror's main whole with every tier and move green forward on a pass:
-#   lagrange-green MIRROR PREPUSH_HELPER
+#   lagrange-green MIRROR PREPUSH_HELPER [REPO]
 #
-# Run by the account's nightly lagrange-green-full.service. A tip MIRROR/lagrange-green-full already
+# REPO names the repository marked prepush whose settings and clones the helper uses (deployment/FR-360);
+# without it the helper takes the first one. Run by the account's nightly lagrange-green-full.service, once per
+# repository marked prepush. A tip MIRROR/lagrange-green-full already
 # names is not proved again. Each proof writes SHA and `passed` or `failed LOG` there; a failure, a
 # refused start or a green that is not an ancestor of SHA leaves green and writes SHA and the log path
 # or reason to MIRROR/lagrange-green-failed. A start refused because every seat is busy waits for a
@@ -15,8 +17,8 @@
 # could not move (`green-move`, red).
 set -uo pipefail
 
-[ $# -eq 2 ] || { printf 'usage: lagrange-green MIRROR PREPUSH_HELPER\n' >&2; exit 2; }
-mirror="$1" helper="$2"
+[ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
+mirror="$1" helper="$2" repo="${3:-}"
 marker="$mirror/lagrange-green-failed"
 full="$mirror/lagrange-green-full"
 lock="$mirror/lagrange-green.lock.d"
@@ -47,7 +49,7 @@ red_row() {
 }
 
 attempts=0
-until started="$("$helper" main "$sha" --nightly 2>&1)"; do
+until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
   running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
   attempts=$((attempts + 1))
   if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then

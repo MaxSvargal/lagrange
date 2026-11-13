@@ -2,10 +2,11 @@ defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
   each change validates strictly in an extract of the `openspec/` tree of
-  `start.base`, never in the checkout (`coding-loop/FR-315`), the base ref
-  exists, the tools the settings name are on `PATH`, the coder's
-  environment holds no variable `forbidden_env` matches (named, never its
-  value), the loop's database answers, the checkout provides
+  `start.base` and the in-tree targets of its symlinks, never in the
+  checkout (`coding-loop/FR-315`), the base ref exists, the tools the
+  settings name are on `PATH`, the coder's environment holds no variable
+  `forbidden_env` matches (named, never its value), the loop's database
+  answers, the checkout provides
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
   has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
   runs no finish gate and refuses nothing over the state of the base

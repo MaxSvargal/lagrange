@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # reason to refuse.
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
   # protects: coding-loop/FR-386 the extract resolves in-repository links, never outside ones, and a refusal names its first finding on line one.
+  # protects: a schema `openspec/schemas` links to elsewhere in the base resolves in the extract.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
@@ -206,5 +207,49 @@ defmodule Lagrange.Loop.PreflightTest do
     assert [reason] = preflight(root)
     [first | _] = String.split(reason, "\n")
     assert first =~ ~r/^c fails openspec validate --strict: \S/
+  end
+
+  @minimal Path.expand(
+             "../../../../gatehouse_openspec/priv/openspec/schemas/lagrange-minimal",
+             __DIR__
+           )
+
+  @tag scenario: "coding-loop/FR-386/S1"
+  @tag skip: @openspec_cli
+  test "a schema that openspec/schemas links to elsewhere in the base resolves in the extract",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    schema = Path.join(root, "tools/schemas/fixture-minimal")
+    File.mkdir_p!(schema)
+    File.cp_r!(Path.join(@minimal, "templates"), Path.join(schema, "templates"))
+
+    File.write!(
+      Path.join(schema, "schema.yaml"),
+      @minimal
+      |> Path.join("schema.yaml")
+      |> File.read!()
+      |> String.replace("name: lagrange-minimal", "name: fixture-minimal")
+    )
+
+    write!(
+      root,
+      "openspec/changes/c/.openspec.yaml",
+      "schema: fixture-minimal\nskip_specs: true\n"
+    )
+
+    File.ln_s!("../tools/schemas", Path.join(root, "openspec/schemas"))
+    write!(root, "openspec/changes/c/proposal.md", @proposal)
+
+    write!(
+      root,
+      "openspec/changes/c/tasks.md",
+      "## 1. Work\n\n- [ ] 1.1 Do it. Verify: a test.\n"
+    )
+
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "c"])
+    assert git!(root, ["ls-tree", "HEAD", "openspec/schemas"]) =~ "120000"
+
+    assert preflight(root) == []
   end
 end

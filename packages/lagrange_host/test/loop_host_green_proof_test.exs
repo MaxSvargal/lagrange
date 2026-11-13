@@ -1,3 +1,4 @@
+# protects: the one nightly lagrange-green-full service of an account proves the main of every repository marked prepush, each in its own clone with its own settings, and a red one does not stop the next
 # protects: the loop_host play installs lagrange-green and the nightly lagrange-green-full timer and service for a repository marked prepush, removes the mirror hook and the green path, service and retry timer units, and a push of main starts no proof (deployment/FR-258/S1, S5, deployment/FR-295/S3); lagrange-green proves the mirror's main tip once with `lagrange-prepush main SHA --nightly`, records the verdict in lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-295/S2 to S4)
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: true
@@ -158,16 +159,11 @@ exit 0
     )
   end
 
-  defp exec_start(dir, unit) do
-    "ExecStart=" <> command =
-      dir
-      |> units()
-      |> Path.join(unit)
-      |> File.read!()
-      |> String.split("\n")
-      |> Enum.find(&String.starts_with?(&1, "ExecStart="))
-
-    command
+  # Each ExecStart= command of the unit, without systemd's `-` prefix.
+  defp exec_starts(dir, unit) do
+    for "ExecStart=" <> command <-
+          dir |> units() |> Path.join(unit) |> File.read!() |> String.split("\n"),
+        do: String.trim_leading(command, "-")
   end
 
   defp prove(dir, mirror) do
@@ -379,7 +375,7 @@ exit 0
              ) ==
                "../lagrange-green-full.timer"
 
-      command = exec_start(dir, "lagrange-green-full.service")
+      [command] = exec_starts(dir, "lagrange-green-full.service")
       assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
       assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
 
@@ -408,6 +404,47 @@ exit 0
       landed = commit(dir, "%{b: 1}\n")
       assert {_, 0} = push(dir, ["#{landed}:refs/heads/main", "#{landed}:refs/heads/green"])
       assert ref(mirror, "main") == landed
+    end
+  end
+
+  describe "two repositories marked prepush" do
+    @two [
+      %{"name" => "demo", "branch" => "develop", "prepush" => true},
+      %{"name" => "other", "branch" => "develop", "prepush" => true}
+    ]
+
+    test "the one nightly unit proves the main of each repository in its own clone, and a second converge settles",
+         %{tmp_dir: dir} do
+      demo = seed_mirror(dir)
+      first = git(~w(rev-parse develop), cd: demo)
+      {_, 0} = push(dir, ["develop:refs/heads/main", "develop:refs/heads/green"])
+      other = Path.join(dir, "srv/git/other.git")
+      git(~w(init --bare --initial-branch=develop #{other}))
+      tip = commit(dir, "%{other: 1}\n")
+
+      git(~w(push #{other} develop develop:refs/heads/main develop:refs/heads/green),
+        cd: work(dir)
+      )
+
+      {out, code} = converge(dir, @two)
+      assert code == 0, out
+      {out, 0} = converge(dir, @two)
+      assert out =~ "changed=0", out
+
+      commands = exec_starts(dir, "lagrange-green-full.service")
+      assert length(commands) == 2, Enum.join(commands, "\n")
+      assert Enum.at(commands, 0) =~ "demo.git" and Enum.at(commands, 1) =~ "other.git"
+
+      unit = File.read!(Path.join(units(dir), "lagrange-green-full.service"))
+      assert length(Regex.scan(~r/^ExecStart=-/m, unit)) == 2, unit
+
+      for command <- commands do
+        assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
+      end
+
+      assert File.read!(full(demo)) == "#{first}\tpassed\n"
+      assert File.read!(full(other)) == "#{tip}\tpassed\n"
+      assert ref(other, "green") == tip
     end
   end
 end

@@ -1,10 +1,10 @@
-# protects: a molecule prepare that installs the pinned PostgreSQL major installs it at the services.env version, so a newer PGDG release cannot make the databases role refuse a downgrade in the converge (deployment/FR-053)
+# protects: a molecule prepare that installs the pinned PostgreSQL major installs it at the services.env version, so a newer PGDG release cannot move the scenario off the pinned version the converge is meant to prove (deployment/FR-053)
 defmodule LagrangeHost.MoleculePreparePinsTest do
   @moduledoc """
-  The databases role installs `postgresql-<major>=<LAGRANGE_POSTGRES_APT>` and refuses to
-  downgrade a newer package. A prepare playbook that installs the pinned major without the
-  pinned version takes whatever PGDG serves that day, and the scenario breaks on the next
-  minor release. Each prepare is read here, without a container.
+  The databases role installs `postgresql-<major>=<LAGRANGE_POSTGRES_APT>` and keeps a newer
+  package it finds. A prepare playbook that installs the pinned major without the pinned
+  version takes whatever PGDG serves that day, and the scenario stops proving the pin on the
+  next minor release. Each prepare is read here, without a container.
   """
   use ExUnit.Case, async: true
 
