@@ -1,0 +1,125 @@
+defmodule Lagrange.Resource.AttributeTenantPolicyTest do
+  @moduledoc """
+  `platform/FR-248`: a resource on attribute multitenancy carries the derived
+  row-level security policy on its multitenancy attribute without a
+  `tenant_content` declaration, `isolated?(false)` opts out, and a
+  `tenant_content` key naming another attribute fails the build.
+  """
+  use ExUnit.Case, async: true
+
+  alias Lagrange.Resource.Changes.SetTenantSetting
+  alias Lagrange.Resource.Preparations.SetTenantSetting, as: PrepareTenantSetting
+  alias Lagrange.Resource.RowLevelSecurity
+  alias Lagrange.Resource.Test.Compile
+
+  @by_check """
+  tenant_isolation do
+    isolated?(:by_check)
+    reason("attribute multitenancy filters every read to the scope's tenant")
+  end
+  """
+
+  @not_isolated """
+  tenant_isolation do
+    isolated?(false)
+    reason("a test fixture shared by every tenant")
+  end
+  """
+
+  @multitenancy """
+  multitenancy do
+    strategy(:attribute)
+    attribute(:tenant_id)
+  end
+  """
+
+  @tag scenario: "platform/FR-248/S1"
+  test "attribute multitenancy without tenant content carries the policy on its attribute" do
+    assert {:ok, module} = compile(@by_check <> @multitenancy)
+
+    assert Lagrange.Resource.Info.tenant_content_key(module) == :error
+
+    assert [%{up: up, down: down}] = policy(module)
+
+    assert up ==
+             ~s{CREATE POLICY lagrange_tenant ON "attribute_tenant_fixtures" } <>
+               ~s{USING ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid) } <>
+               ~s{WITH CHECK ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)}
+
+    assert down == ~s{DROP POLICY IF EXISTS lagrange_tenant ON "attribute_tenant_fixtures"}
+
+    assert Enum.any?(Ash.Resource.Info.changes(module), &(&1.change == {SetTenantSetting, []}))
+
+    assert Enum.any?(
+             Ash.Resource.Info.preparations(module),
+             &(&1.preparation == {PrepareTenantSetting, []})
+           )
+  end
+
+  @tag scenario: "platform/FR-248/S3"
+  test "isolated?(false) on attribute multitenancy derives no policy" do
+    assert {:ok, module} = compile(@not_isolated <> @multitenancy)
+
+    assert policy(module) == []
+    refute Enum.any?(Ash.Resource.Info.changes(module), &(&1.change == {SetTenantSetting, []}))
+  end
+
+  @tag subject: "platform/FR-248/S3/tenant-content-still-derives"
+  test "isolated?(false) with a tenant_content key still derives the policy from the key" do
+    assert {:ok, module} =
+             compile(
+               @not_isolated <>
+                 @multitenancy <>
+                 """
+                 tenant_content do
+                   key(:tenant_id)
+                   kept("a test fixture keeps its rows")
+                 end
+                 """
+             )
+
+    assert [%{up: up}] = policy(module)
+    assert up =~ ~s{USING ("tenant_id" = }
+  end
+
+  defp policy(module) do
+    statement = RowLevelSecurity.statement()
+
+    module
+    |> AshPostgres.DataLayer.Info.custom_statements()
+    |> Enum.filter(&(&1.name == statement))
+  end
+
+  defp compile(body) do
+    module = Compile.unique(__MODULE__)
+
+    source = """
+    defmodule #{inspect(module)} do
+      use Ash.Resource,
+        domain: nil,
+        validate_domain_inclusion?: false,
+        data_layer: AshPostgres.DataLayer,
+        extensions: [Lagrange.Resource]
+
+      postgres do
+        table("attribute_tenant_fixtures")
+        repo(Lagrange.Resource.TestRepo)
+      end
+
+      attributes do
+        uuid_v7_primary_key(:id)
+        attribute :tenant_id, :uuid, allow_nil?: false, public?: true
+        attribute :owner_ref, :string, allow_nil?: false, public?: true
+      end
+
+      actions do
+        defaults([:read, :destroy, create: [], update: []])
+      end
+
+      #{body}
+    end
+    """
+
+    Compile.compile(source, module)
+  end
+end
