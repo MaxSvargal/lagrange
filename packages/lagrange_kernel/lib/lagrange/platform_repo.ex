@@ -13,8 +13,60 @@ defmodule Lagrange.Platform.Repo do
   Each Ash transaction starts by setting the tenant its action recorded, for
   the row-level security policies (`platform/FR-078`), and `with_tenant/2`
   runs a function in a transaction with the tenant set.
+
+  `<Repo>.TenantReads` runs `all`, `one` and `exists?` of a query whose
+  `data_layer` context names a tenant in a transaction with that tenant set,
+  and delegates every other function to the repo (`platform/FR-249`).
   """
   @moduledoc tier: :extension
+
+  @reads [all: 1, all: 2, one: 1, one: 2, exists?: 1, exists?: 2]
+
+  @doc false
+  def __after_compile__(env, _bytecode) do
+    repo = env.module
+    body = {:__block__, [], [reads(repo) | delegates(repo)]}
+    Module.create(repo.__tenant_reads__(), body, Macro.Env.location(env))
+  end
+
+  defp delegates(repo) do
+    for {name, arity} <- repo.__info__(:functions), {name, arity} not in @reads do
+      args = Macro.generate_arguments(arity, __MODULE__)
+      quote do: defdelegate(unquote(name)(unquote_splicing(args)), to: unquote(repo))
+    end
+  end
+
+  defp reads(repo) do
+    quote do
+      @moduledoc "The reads of `#{inspect(unquote(repo))}` in their tenant's transaction (`platform/FR-249`)."
+      @moduledoc tier: :internal
+
+      def all(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).all(queryable, opts) end)
+
+      def one(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).one(queryable, opts) end)
+
+      def exists?(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).exists?(queryable, opts) end)
+
+      defp in_tenant(
+             %{__ash_bindings__: %{context: %{data_layer: %{tenant: tenant}}}},
+             fun
+           )
+           when not is_nil(tenant) do
+        {:ok, result} =
+          unquote(repo).transaction(fn ->
+            Lagrange.Resource.RowLevelSecurity.set(unquote(repo), tenant)
+            fun.()
+          end)
+
+        result
+      end
+
+      defp in_tenant(_queryable, fun), do: fun.()
+    end
+  end
 
   defmacro __using__(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app)
@@ -40,6 +92,11 @@ defmodule Lagrange.Platform.Repo do
           fun.()
         end)
       end
+
+      @after_compile Lagrange.Platform.Repo
+
+      @doc false
+      def __tenant_reads__, do: __MODULE__.TenantReads
 
       @impl Ecto.Repo
       def init(type, config) do
