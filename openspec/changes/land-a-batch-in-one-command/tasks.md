@@ -10,7 +10,10 @@
 - [x] 2.1 Write `coding-loop/FR-357/S1` to `S3` first in `ops/test/land_plan_test.exs` with fixture repositories; S1 is red on the base, where `mix lagrange.land` has no `--plan`. Then add the forecast and packing of design D1 and D2. Verify S1 to S3. Oracle: packing by conflict alone puts A and B together in S1; ignoring `.gitattributes` splits S2.
   Fault-injection: ops/lib/land_plan.ex -- `apart?/4` reduced to the conflict test alone; `drivers` set to an empty set (merge attributes ignored)
   Caught-by: ops/test/land_plan_test.exs:43 -- "two lanes on one prose file go to different batches and the plan moves no ref"; :57 -- "lanes that share only a path with a merge driver share a batch"
-- [ ] 2.2 Write `coding-loop/FR-358/S1` to `S3` first in `packages/gatehouse/test/gatehouse/merge_drivers_test.exs` with real `git merge` runs in temp repositories; S1 is red on the base. Then add the `tasks` and `regenerate` drivers, the `.gitattributes` lines of design D3 and their `mix setup` registration. Verify S1 to S3. Oracle: a `tasks` driver that keeps either side on any conflict passes S1 and fails S2.
+- [x] 2.2 Write `coding-loop/FR-358/S1` to `S3` first in `packages/gatehouse/test/gatehouse/merge_drivers_test.exs` with real `git merge` runs in temp repositories; S1 is red on the base. Then add the `tasks` and `regenerate` drivers, the `.gitattributes` lines of design D3 and their `mix setup` registration. Verify S1 to S3. Oracle: a `tasks` driver that keeps either side on any conflict passes S1 and fails S2.
+  Fault-injection: packages/gatehouse/lib/gatehouse/merge_drivers.ex -- `pick/1` keeps the ours side of any task block (key check and `block/3` fallback removed); `write_all/2` skips the writer
+  Caught-by: packages/gatehouse/test/gatehouse/merge_drivers_test.exs:72 -- "a task reworded on both sides stays in conflict"; :110 -- "a task ticked on both sides with different notes stays in conflict"; :130 -- "a snapshot both sides changed is its writer's output on the merged tree"
+  Note: a tick resolves per task block (the task line and the indented lines under it), so a tick that adds its `Fault-injection:` and `Caught-by:` lines still merges (:98).
 
 ## 3. The command
 

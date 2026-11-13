@@ -12,3 +12,12 @@ packages/lagrange_kernel/priv/templates/extension/CHANGELOG.md merge=union
 
 # The lessons ledger only grows; both sides of a merge keep their rows (verification/FR-1015).
 openspec/lessons.tsv merge=union
+
+# Hot bookkeeping files of parallel lanes (coding-loop/FR-358); `mix setup`
+# registers the `tasks` and `regenerate` drivers. The measurements ledger
+# only grows; a tick on each side of a tasks.md is kept; a snapshot keeps the
+# base side and the landing rewrites it from its writer on the merged tree.
+docs/agents/measurements.md merge=union
+openspec/changes/*/tasks.md merge=tasks
+packages/*/api.snapshot merge=regenerate
+packages/*/test_kit.snapshot merge=regenerate
