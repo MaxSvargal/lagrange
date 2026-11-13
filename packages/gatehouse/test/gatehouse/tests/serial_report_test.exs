@@ -60,9 +60,6 @@ defmodule Gatehouse.Tests.SerialReportTest do
 
   @tag subject: "testing/FR-1245/S1"
   test "S1: the task reads the cases the lanes recorded", ctx do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-
     Mix.Tasks.Gatehouse.Durations.run(["--serial", "--root", ctx.dir, "--store", ctx.store])
 
     assert_received {:mix_shell, :info, [first]}
@@ -73,9 +70,6 @@ defmodule Gatehouse.Tests.SerialReportTest do
 
   @tag subject: "testing/FR-1245/S2"
   test "S2: the step prints the five rows that bounded it, for the files it ran", ctx do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-
     for n <- 1..6 do
       file = "apps/a/test/extra#{n}_test.exs"
       fixture(ctx.dir, file, false, false)
@@ -99,8 +93,6 @@ defmodule Gatehouse.Tests.SerialReportTest do
 
   @tag subject: "testing/FR-1245/S3"
   test "S3: an empty store reports nothing and fails nothing", %{tmp_dir: dir} do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
     empty = Path.join(dir, "empty/x-passes")
 
     assert :ok == Mix.Tasks.Gatehouse.Durations.run(["--serial", "--root", dir, "--store", empty])
