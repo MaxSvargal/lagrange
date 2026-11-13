@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.RolePromptTest do
   # and the same bytes for the same inputs on every host.
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Loop.{HostProfile, Prompt, RolePrompt}
 
