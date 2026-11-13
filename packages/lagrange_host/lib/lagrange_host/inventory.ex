@@ -179,7 +179,8 @@ defmodule LagrangeHost.Inventory do
 
   # The rows of a loop host's `lagrange_loop_owner`, `lagrange_loop_repos` and
   # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`), with a loop
-  # group that is no listed tenant's account (`deployment/FR-297`).
+  # group that is no listed tenant's account (`deployment/FR-297`), and a loop cluster whose
+  # connections fit (`deployment/FR-376`).
   @doc false
   @spec loop_rows(LagrangeHost.config(), Path.t()) ::
           {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
@@ -203,6 +204,7 @@ defmodule LagrangeHost.Inventory do
              var(vars, "lagrange_tenants"),
              path
            ),
+         :ok <- LagrangeHost.LoopConnections.check(&var(vars, &1), path),
          do: {:ok, rows}
   end
 

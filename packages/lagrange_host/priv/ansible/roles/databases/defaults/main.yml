@@ -15,3 +15,19 @@ lagrange_tenant_cache_mb: "{{ (lagrange_total_mb | int) // 8 }}"
 lagrange_platform_max_connections: 100
 lagrange_platform_work_mb: 16
 lagrange_tenant_work_mb: 8
+
+# The loop cluster's connections (`deployment/FR-376`, `deployment/FR-377`). `max_connections` is what a cluster
+# this converge creates gets, and what the budget counts for one it found: set it to that cluster's own value.
+lagrange_loop_db_max_connections: 200
+lagrange_loop_db_reserve: 20
+# What a loop run and a watch hold (`coding-loop/FR-387`), the one-off commands' share, the turns an account row
+# without `turns` counts for, and what one heavy run's gate needs free.
+lagrange_loop_db_run_pool: 2
+lagrange_loop_db_watch_pool: 4
+lagrange_loop_db_commands: 16
+lagrange_loop_db_account_turns: 16
+lagrange_loop_db_gate_need: 16
+# The loop database's CONNECTION LIMIT, so the loop cannot take what the gates' databases need, and the loop
+# owner's idle_session_timeout, which closes a session left idle; a loop pool pings its own.
+lagrange_loop_db_conn_limit: "{{ ((lagrange_loop_claude_accounts | default([]) or [{}]) | map(attribute='turns', default=none) | map('default', lagrange_loop_db_account_turns, true) | map('int') | sum) * (lagrange_loop_db_run_pool | int) + (lagrange_loop_repos | default([]) | selectattr('watch', 'defined') | selectattr('watch', 'true') | rejectattr('checkout', 'false') | list | length) * (lagrange_loop_db_watch_pool | int) + (lagrange_loop_db_commands | int) }}"
+lagrange_loop_db_idle_session_timeout: 15min

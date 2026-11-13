@@ -18,7 +18,7 @@
 
 ## 2. The budget at load (`deployment/FR-376`)
 
-- [ ] 2.1 Write `deployment/FR-376/S1` to `S3` first in
+- [x] 2.1 Write `deployment/FR-376/S1` to `S3` first in
   `packages/lagrange_host/test/loop_connections_test.exs`; red with no
   budget. Then add `LagrangeHost.LoopConnections` and the databases
   role's defaults, and call its check from the inventory's loop rows

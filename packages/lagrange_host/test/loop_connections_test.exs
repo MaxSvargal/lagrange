@@ -1,0 +1,108 @@
+# protects: a loop host declaration whose loops, watches, gates and staging would hold more of the loop cluster's connections than it keeps free is refused before any command runs, naming every figure; a host inside its budget passes (deployment/FR-376)
+defmodule LagrangeHost.LoopConnectionsTest do
+  use ExUnit.Case, async: true
+
+  @loop_rows "ops/ansible/inventory/group_vars/all/loop.yml"
+
+  # The dev server's rows on 2026-11-13: two accounts of 16 turns, two watching
+  # repositories, three heavy runs and a staging with a pool of 5.
+  @dev_server """
+  lagrange_loop_owner: {name: dev1}
+  lagrange_loop_claude_accounts:
+    - {name: dev1, turns: 16}
+    - {name: dev2, user: dev2, turns: 16}
+  lagrange_loop_heavy_runs: 3
+  lagrange_loop_repos:
+    - {name: lagrange, branch: main, watch: true}
+    - name: resher
+      branch: main
+      watch: true
+      serve:
+        domain: resher.example.org
+        port: 4950
+        release: resher
+        migrate: Resher.Release.migrate()
+        env: {POOL_SIZE: "5"}
+  """
+
+  defp load(root, rows) do
+    File.cp_r!(Path.join(__DIR__, "fixtures/loop_host"), root)
+    File.write!(Path.join(root, @loop_rows), rows)
+    LagrangeHost.load(root)
+  end
+
+  describe "deployment/FR-376/S1" do
+    @describetag scenario: "deployment/FR-376/S1"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "the dev server's rows fit a cluster of 400", %{tmp_dir: root} do
+      assert %{kind: :loop_host} =
+               load(root, @dev_server <> "lagrange_loop_db_max_connections: 400\n")
+    end
+
+    test "the same rows with a pool of ten per run are refused naming every figure", %{
+      tmp_dir: root
+    } do
+      rows =
+        @dev_server <>
+          "lagrange_loop_db_max_connections: 400\nlagrange_loop_db_run_pool: 10\n"
+
+      error = assert_raise ArgumentError, fn -> load(root, rows) end
+
+      for figure <- [
+            "budget 397 exceeds 380",
+            "the loop database 344",
+            "max_connections 400",
+            "reserve 20",
+            "32 turns x 10",
+            "2 watches x 4",
+            "16 for commands",
+            "3 heavy runs x 16",
+            "staging 5"
+          ],
+          do: assert(error.message =~ figure, error.message)
+    end
+  end
+
+  describe "deployment/FR-376/S2" do
+    @describetag scenario: "deployment/FR-376/S2"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "rows that name no figure fit the cluster the role makes", %{tmp_dir: root} do
+      assert %{kind: :loop_host} =
+               load(root, """
+               lagrange_loop_owner: {name: dev1}
+               lagrange_loop_claude_accounts:
+                 - {name: dev1}
+                 - {name: dev2}
+               lagrange_loop_repos:
+                 - {name: lagrange, branch: main, watch: true}
+               """)
+    end
+
+    test "the dev server's rows on the default cluster pass, and with 64 turns they are refused",
+         %{tmp_dir: root} do
+      assert %{kind: :loop_host} = load(Path.join(root, "a"), @dev_server)
+
+      rows = String.replace(@dev_server, "turns: 16", "turns: 32")
+      error = assert_raise ArgumentError, fn -> load(Path.join(root, "b"), rows) end
+      assert error.message =~ "lagrange_loop_db_max_connections", error.message
+    end
+  end
+
+  describe "deployment/FR-376/S3" do
+    @describetag scenario: "deployment/FR-376/S3"
+
+    test "a serve without POOL_SIZE counts Ecto's default of ten" do
+      inputs = %{
+        "lagrange_loop_claude_accounts" => [%{"name" => "dev1", "turns" => 4}],
+        "lagrange_loop_repos" => [
+          %{"name" => "shop", "serve" => %{"env" => %{}}},
+          %{"name" => "web", "serve" => %{"env" => %{"POOL_SIZE" => 3}}}
+        ]
+      }
+
+      assert %{staging: 13, owner: 24} = LagrangeHost.LoopConnections.budget(&inputs[&1])
+    end
+  end
+end
