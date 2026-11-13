@@ -1,6 +1,6 @@
 ## Why
 
-`serve-a-loop-rows-staging-from-the-loop-host` (not yet landed; this change lands after it) lets a product replace
+`serve-a-loop-rows-staging-from-the-loop-host` lets a product replace
 `mix host.deploy` in the loop's staging deploy with its own command
 (`coding-loop/FR-309`). A product that serves from the loop host still has to
 write that command: RESHER's `scripts/staging-deploy.sh` builds a Phoenix
