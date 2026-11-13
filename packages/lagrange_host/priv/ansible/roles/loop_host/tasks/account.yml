@@ -109,10 +109,13 @@
     loop_var: lagrange_prepush_row
     label: "{{ lagrange_prepush_row.name }}"
 
-- name: The facts of the nightly proof and the legacy settings name the first prepush repository again
+- name: The legacy settings name the first prepush repository again
   ansible.builtin.set_fact:
     lagrange_acct_prepush_repo: "{{ lagrange_acct_prepush_rows[0].name }}"
-    lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_rows[0].name }}.git"
+  when: lagrange_acct_prepush_rows | length > 0
+
+- name: The nightly whole proof of every prepush repository
+  ansible.builtin.include_tasks: green_full.yml
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: Each repository, one checkout and one loop per product

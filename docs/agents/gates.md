@@ -91,8 +91,8 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`main` is proved whole each night** (`deployment/FR-258`,
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
-  runs `lagrange-prepush main <tip> --nightly`, which is `mix prepush` and
-  then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
+  runs, for each repository marked prepush in turn, `lagrange-prepush <repo>
+  main <tip> --nightly`, which is `mix prepush` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
   only; a failure writes the log path to `lagrange-green-failed` in the
   mirror, which `mix lagrange.loop status` shows as `Red main:`
   (`coding-loop/FR-238`), and holds no landing. Each run records its verdict
