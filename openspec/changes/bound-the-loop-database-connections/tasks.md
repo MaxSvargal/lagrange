@@ -50,7 +50,7 @@
 
 ## 4. Close
 
-- [ ] 4.1 Run `mix precommit`, `openspec validate
+- [x] 4.1 Run `mix precommit`, `openspec validate
   bound-the-loop-database-connections --strict`, `mix
   gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Done when
   all are green.
