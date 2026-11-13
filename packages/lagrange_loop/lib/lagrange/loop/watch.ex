@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.Watch do
   dependencies are archived, whose locks are free and that no one else
   claims (`coding-loop/FR-241`), again from its branch when its loops were
   only orphaned (`coding-loop/FR-015`), and a plan run for each change that needs
-  a plan. Last, it hands the base head to the staging deploy
+  a plan. Each tick also returns a task run left `running` with no process
+  behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). With `systemd-run` on the
   path and the user manager answering, each loop runs in its own transient
   user unit and counts as live while the unit is active (`coding-loop/FR-262`).
@@ -21,7 +22,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Git, Inbox, Locks}
-  alias Lagrange.Loop.{Pin, PriorityHold, Refusals, Spend, StreamCost, Tasks}
+  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -99,6 +100,7 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
     orphans(root, path(opts), config)
+    Reap.reap(root)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
     live = live(root)

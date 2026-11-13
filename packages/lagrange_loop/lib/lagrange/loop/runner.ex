@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.Runner do
     Preflight,
     Progress,
     Prompt,
+    Reap,
     Rehearsal,
     Reviewer,
     RolePrompt,
@@ -2037,11 +2038,13 @@ defmodule Lagrange.Loop.Runner do
       file = scr_of(run.ask)
       if restored, do: record(st, run, run.change, "worktree_restored", restored)
 
-      record(st, run, run.change, "answered", %{
-        "task" => run.task,
-        "answer" => text,
-        "scr" => file
-      })
+      record(
+        st,
+        run,
+        run.change,
+        "answered",
+        Map.merge(%{"task" => run.task, "answer" => text, "scr" => file}, Reap.mark())
+      )
 
       asked = run.ask
       run = Ash.update!(run, %{}, action: :resume)
