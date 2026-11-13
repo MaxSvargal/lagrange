@@ -82,6 +82,29 @@ defmodule Lagrange.Resource.AttributeTenantPolicyTest do
     assert up =~ ~s{USING ("tenant_id" = }
   end
 
+  @tag scenario: "platform/FR-248/S4"
+  test "a tenant_content key and a multitenancy attribute that differ fail the build, naming both" do
+    module = Compile.unique(__MODULE__)
+
+    assert {:error, %Spark.Error.DslError{} = error} =
+             compile(
+               @by_check <>
+                 @multitenancy <>
+                 """
+                 tenant_content do
+                   key(:owner_ref)
+                   kept("a test fixture keeps its rows")
+                 end
+                 """,
+               module
+             )
+
+    message = Exception.message(error)
+    assert message =~ inspect(module)
+    assert message =~ ":owner_ref"
+    assert message =~ ":tenant_id"
+  end
+
   defp policy(module) do
     statement = RowLevelSecurity.statement()
 
@@ -90,9 +113,7 @@ defmodule Lagrange.Resource.AttributeTenantPolicyTest do
     |> Enum.filter(&(&1.name == statement))
   end
 
-  defp compile(body) do
-    module = Compile.unique(__MODULE__)
-
+  defp compile(body, module \\ Compile.unique(__MODULE__)) do
     source = """
     defmodule #{inspect(module)} do
       use Ash.Resource,

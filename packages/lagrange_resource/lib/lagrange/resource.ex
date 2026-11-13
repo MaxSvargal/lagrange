@@ -188,6 +188,7 @@ defmodule Lagrange.Resource do
       Lagrange.Resource.Verifiers.Observability,
       Lagrange.Resource.Verifiers.TenantIsolation,
       Lagrange.Resource.Verifiers.TenantContent,
+      Lagrange.Resource.Verifiers.TenantKey,
       Lagrange.Resource.Verifiers.StateGuard,
       Lagrange.Resource.Verifiers.TimeOrderedKey
     ]

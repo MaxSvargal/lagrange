@@ -5,7 +5,10 @@
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/transformers/row_level_security.ex -- the key taken from `tenant_content` only (the base transformer)
   Caught-by: packages/lagrange_resource/test/lagrange/resource/attribute_tenant_policy_test.exs -- "attribute multitenancy without tenant content carries the policy on its attribute"
   Result: replacing the `isolated?` comparison with `true` failed "isolated?(false) on attribute multitenancy derives no policy" alone.
-- [ ] 1.2 Write `platform/FR-248/S4` first in the same file (a fixture compiled with `Code.compile_string/1` inside `assert_raise Spark.Error.DslError`); red on the base. Then add the verifier of design D2 to `Lagrange.Resource`. Verify S4 and the package suite. Oracle: the error message names the resource, `owner_ref` and `tenant_id`; a verifier that compares only when both are UUIDs passes S4's text key silently. {tokens: 25000}
+- [x] 1.2 Write `platform/FR-248/S4` first in the same file (a fixture compiled with `Code.compile_string/1` inside `assert_raise Spark.Error.DslError`); red on the base. Then add the verifier of design D2 to `Lagrange.Resource`. Verify S4 and the package suite. Oracle: the error message names the resource, `owner_ref` and `tenant_id`; a verifier that compares only when both are UUIDs passes S4's text key silently. {tokens: 25000}
+  Verify: S4 passes; the `lagrange_resource` suite passes (66). On the base S4's fixture compiled. The fixture goes through `Lagrange.Resource.Test.Compile`, which runs `Code.compile_string/1` and returns the verifier's `Spark.Error.DslError` instead of raising it, as the package's other verifier tests do.
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/verifiers/tenant_key.ex -- the comparison also required the key attribute's type to be `Ash.Type.UUID`
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/attribute_tenant_policy_test.exs -- "a tenant_content key and a multitenancy attribute that differ fail the build, naming both"
 
 ## 2. The switch and the coverage check
 
