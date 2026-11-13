@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: tenancy/FR-016/S1
+    test: test/lagrange/tenancy/content_declared_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-016/S3
+    test: test/lagrange/tenancy/content_declared_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-016/S5
+    test: test/lagrange/tenancy/content_declared_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-016/S2
+    test: test/lagrange/engine/tenants/run_content_test.exs
+    app: lagrange_engine
+  - id: tenancy/FR-016/S4
+    test: test/lagrange/engine/tenants/run_content_test.exs
+    app: lagrange_engine
+  - id: tenancy/FR-035/S1
+    test: test/lagrange/tenancy/content_offboarding_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-035/S2
+    test: test/lagrange/tenancy/content_offboarding_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-035/S3
+    test: test/lagrange/resource/tenant_content_offboarding_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-035/S4
+    test: test/lagrange/resource/tenant_content_offboarding_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-036/S1
+    test: test/lagrange_test_kit/tenant_content_test.exs
+    app: lagrange_test_kit
+  - id: tenancy/FR-036/S2
+    test: test/lagrange_test_kit/tenant_content_test.exs
+    app: lagrange_test_kit
+  - id: tenancy/FR-036/S3
+    test: test/lagrange_test_kit/tenant_content_test.exs
+    app: lagrange_test_kit
+  - id: tenancy/FR-033/S1
+    test: test/lagrange/resource/tenant_content_test.exs
+    app: lagrange_resource

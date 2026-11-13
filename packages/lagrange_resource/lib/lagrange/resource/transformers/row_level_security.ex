@@ -1,7 +1,9 @@
 defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   @moduledoc """
-  Derives a tenant table's row-level security from its `tenant_content` key
-  (`platform/FR-078`): a `custom_statements` entry creating the policy, which
+  Derives a tenant table's row-level security from its attribute
+  multitenancy, unless the resource declares `isolated?(false)`, or else from
+  its `tenant_content` key (`platform/FR-078`, `platform/FR-248`): a
+  `custom_statements` entry creating the policy, which
   `mix ash.codegen` writes into a migration, and the change and preparation
   that set the action's tenant for its transaction.
   """
@@ -18,12 +20,22 @@ defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   @impl true
   def transform(dsl) do
     with AshPostgres.DataLayer <- Transformer.get_persisted(dsl, :data_layer),
-         key when not is_nil(key) <- Transformer.get_option(dsl, [:tenant_content], :key),
+         key when not is_nil(key) <- key(dsl),
          table when is_binary(table) <- Transformer.get_option(dsl, [:postgres], :table) do
       {:ok, dsl |> add_policy(table, key) |> add_setting()}
     else
       _not_a_tenant_table -> {:ok, dsl}
     end
+  end
+
+  defp key(dsl) do
+    attribute = Transformer.get_option(dsl, [:multitenancy], :attribute)
+
+    if Transformer.get_option(dsl, [:multitenancy], :strategy) == :attribute and
+         not is_nil(attribute) and
+         Transformer.get_option(dsl, [:tenant_isolation], :isolated?) != false,
+       do: attribute,
+       else: Transformer.get_option(dsl, [:tenant_content], :key)
   end
 
   defp add_policy(dsl, table, key) do

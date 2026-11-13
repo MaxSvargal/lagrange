@@ -105,7 +105,19 @@ end
 - `removed_with: relationship` deletes these rows with that parent.
   `kept: "reason"` instead keeps them. Never both.
 - A nullable key needs `unowned_rows: "reason"`.
-- Its row-level security policy reads the transaction-local setting
+
+## Row-level security
+
+An AshPostgres resource gets the derived `lagrange_tenant_policy` statement,
+which `mix ash.codegen` writes into its migration:
+
+- On `multitenancy` with `strategy :attribute`, the policy reads that
+  attribute, with or without `tenant_content`. `isolated?(false)` opts out:
+  the resource gets no policy.
+- Otherwise a `tenant_content` key gives the policy on that key.
+- A `tenant_content` key and a multitenancy attribute that differ fail the
+  build (`Lagrange.Resource.Verifiers.TenantKey`): name one attribute in both.
+- The policy reads the transaction-local setting
   `Lagrange.Resource.RowLevelSecurity.setting/0` names; the platform repo
   sets it from the action's tenant.
 

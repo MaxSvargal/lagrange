@@ -94,9 +94,10 @@ tenant's `state` or `plan` directly.
 ## Row-level security sits behind one switch
 
 Every tenant table carries a derived `lagrange_tenant` policy, generated into
-the migrations from its `tenant_content` key. It admits only rows of the
-transaction's `lagrange.tenant`, which the platform repo sets from the
-action's tenant, transaction-locally.
+the migrations from its attribute multitenancy, or else from its
+`tenant_content` key. It admits only rows of the transaction's
+`lagrange.tenant`, which the platform repo sets from the action's tenant,
+transaction-locally.
 
 ```elixir
 config :lagrange_kernel, :row_level_security, true
@@ -104,6 +105,12 @@ config :lagrange_kernel, :row_level_security, true
 MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
 ```
 
+- A resource on attribute multitenancy declaring `isolated?(false)` gets no
+  policy. A `tenant_content` key and a multitenancy attribute that differ
+  fail the build.
+- `Lagrange.Platform.RowLevelSecurity.tables/0` lists the table of every
+  resource of the configured domains that carries the policy; the switch and
+  `--check` act on those tables.
 - Off by default. The release applies the switch after its migrations;
   `mix lagrange.rls --enable | --disable | --check` does it by hand, and
   `--check` names a tenant table without its policy.

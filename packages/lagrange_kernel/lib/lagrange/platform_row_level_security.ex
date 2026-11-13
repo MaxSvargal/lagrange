@@ -18,11 +18,13 @@ defmodule Lagrange.Platform.RowLevelSecurity do
           unmigrated: [String.t()]
         }
 
-  @doc "The table of every tenant resource that carries the derived policy, sorted."
+  @doc """
+  The table of every resource of the configured domains that carries the
+  derived policy, sorted (`platform/FR-248`).
+  """
   @spec tables() :: [String.t()]
   def tables do
-    Lagrange.Tenancy.Content.resources()
-    |> Enum.map(fn {resource, _key} -> resource end)
+    Lagrange.Tenancy.Content.all_resources()
     |> Enum.filter(&policy?/1)
     |> Enum.map(&AshPostgres.DataLayer.Info.table/1)
     |> Enum.uniq()
