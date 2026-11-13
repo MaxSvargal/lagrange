@@ -74,6 +74,12 @@ defmodule Lagrange.Platform.TestSupport.TenantNote do
 
   actions do
     defaults([:read, :destroy, create: [:body], update: [:body]])
+
+    read :search do
+      argument(:text, :string, allow_nil?: false)
+      filter(expr(contains(body, ^arg(:text))))
+      pagination(keyset?: true, required?: false)
+    end
   end
 
   multitenancy do

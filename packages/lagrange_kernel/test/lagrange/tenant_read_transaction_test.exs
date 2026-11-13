@@ -6,10 +6,13 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
   # Sync: app_env, shared_sandbox -- it sets the row-level security switch, and enforcing alters every tenant table, locking it for every test until the sandbox rolls back.
   use Lagrange.Platform.DataCase, async: false
 
+  use Oban.Testing, repo: Lagrange.Platform.TestRepo
+
   import ExUnit.CaptureLog
 
   alias Lagrange.Platform.RowLevelSecurity
   alias Lagrange.Platform.TestSupport.Generators
+  alias Lagrange.Platform.TestSupport.NoteReader
   alias Lagrange.Platform.TestSupport.Notes
   alias Lagrange.Platform.TestSupport.TenantNote
   alias Lagrange.Platform.TestSupport.TenantNoteMark
@@ -24,6 +27,12 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
   defp no_tenant, do: TestRepo.query!("SELECT set_config('lagrange.tenant', '', true)")
 
   defp bodies({:ok, notes}), do: notes |> Enum.map(& &1.body) |> Enum.sort()
+
+  defp pages(page) do
+    no_tenant()
+    bodies = Enum.map(page.results, & &1.body)
+    if page.more?, do: bodies ++ pages(Ash.page!(page, :next)), else: bodies
+  end
 
   defp mark(note, points, scope),
     do: Ash.create!(TenantNoteMark, %{note_id: note.id, points: points}, scope: scope)
@@ -83,6 +92,41 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
 
       assert Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn -> answers(ctx.scope_a) end) ==
                off
+    end
+
+    @tag subject: "platform/FR-249/S3"
+    test "a text search paged by keyset and streamed holds every matching row of the tenant once",
+         ctx do
+      found = for i <- 1..7, do: "found-a-#{i}"
+      Enum.each(found, &Notes.create_note!(&1, scope: ctx.scope_a))
+      Enum.each(["found-b-1", "found-b-2"], &Notes.create_note!(&1, scope: ctx.scope_b))
+      no_tenant()
+
+      search = Ash.Query.for_read(TenantNote, :search, %{text: "found"}, scope: ctx.scope_a)
+
+      {paged, streamed} =
+        Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
+          first = Ash.read!(search, scope: ctx.scope_a, page: [limit: 3])
+
+          streamed =
+            search
+            |> Ash.stream!(scope: ctx.scope_a, batch_size: 3, stream_with: :keyset)
+            |> Stream.each(fn _note -> no_tenant() end)
+            |> Enum.map(& &1.body)
+
+          {pages(first), streamed}
+        end)
+
+      assert Enum.sort(paged) == found
+      assert Enum.sort(streamed) == found
+    end
+
+    @tag subject: "platform/FR-249/S4"
+    test "a tenant worker's scoped perform reads its tenant's rows", ctx do
+      assert {:ok, ["a-1", "a-2"]} =
+               Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
+                 perform_job(NoteReader, %{"tenant_id" => ctx.a.id})
+               end)
     end
   end
 
