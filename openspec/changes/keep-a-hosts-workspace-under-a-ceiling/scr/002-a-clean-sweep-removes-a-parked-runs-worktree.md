@@ -106,10 +106,10 @@ Capabilities affected: coding-loop, deployment (the daily sweep of `deployment/F
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml
-- [ ] specs/coding-loop/spec.md
-- [ ] design.md (the sweep's inputs)
-- [ ] tasks.md (regenerate, do not hand-patch)
+- [x] contract.yaml
+- [x] specs/coding-loop/spec.md
+- [x] design.md (the sweep's inputs)
+- [x] tasks.md (regenerate, do not hand-patch)
 - [ ] tests for coding-loop/FR-352, coding-loop/FR-353
 
 ## Alternatives considered
@@ -128,6 +128,6 @@ Capabilities affected: coding-loop, deployment (the daily sweep of `deployment/F
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner, in chat)
+Date: 2026-11-13
+Rationale: accepted as recommended. A parked run's worktree is work in waiting; gc keeps it until its run is answered, abandoned or retired by `coding-loop/FR-177`.
