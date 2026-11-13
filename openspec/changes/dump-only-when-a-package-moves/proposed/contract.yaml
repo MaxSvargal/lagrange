@@ -13,3 +13,6 @@ scenarios:
   - id: deployment/FR-384/S2
     test: test/pg_live_cluster_test.exs
     app: lagrange_host
+  - id: deployment/FR-384/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
