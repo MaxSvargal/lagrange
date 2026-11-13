@@ -264,6 +264,7 @@ spec, approach or task.
    target of 80% of lanes within it over 7 days. Today's miss is about 15x.
 4. **Serial report size (`testing/FR-1245`).** Recommendation: 25 rows in
    the report (as `mix gatehouse.durations` prints today) and 5 in the step.
+   Decided 2026-11-13 by the orchestrator: 25 / 5
 5. **Nightly tiers target (`testing/FR-1246`).** Recommendation: the tier
    part of the nightly at **3 cores or more** CPU over wall with containers
    counted, and under **30 minutes** wall, from 47 minutes for the whole

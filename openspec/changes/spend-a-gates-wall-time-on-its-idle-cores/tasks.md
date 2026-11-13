@@ -16,7 +16,10 @@
 
 ## 4. The serial report (`testing/FR-1245`)
 
-- [ ] 4.1 Write `testing/FR-1245/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/serial_report_test.exs` over a temp store and fixture test files; red on the base, where `--serial` does not exist. Then add `mix gatehouse.durations --serial` (async read from the file as `Affected.async_weighted/4` reads it, the cases from the item's recorded `--max-cases`, a module fixture from `setup_all`) and the step's five rows. Verify S1 to S3. Fault-injection: rank async modules by their whole time; S1 orders 857, 626, 400 and fails. {tokens: 50000}
+- [x] 4.1 Write `testing/FR-1245/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/serial_report_test.exs` over a temp store and fixture test files; red on the base, where `--serial` does not exist. Then add `mix gatehouse.durations --serial` (async read from the file as `Affected.async_weighted/4` reads it, the cases from the item's recorded `--max-cases`, a module fixture from `setup_all`) and the step's five rows. Verify S1 to S3. Fault-injection: rank async modules by their whole time; S1 orders 857, 626, 400 and fails. {tokens: 50000}
+  - Verify: `mix test packages/gatehouse/test/gatehouse/tests/serial_report_test.exs` passes S1 to S3.
+  - Fault-injection: rank async modules by their whole time; S1 orders 857, 626, 400 and fails.
+  - Caught-by: `serial_report_test.exs` S1 (the rows test and the task test failed with the fault in place).
 
 ## 5. Tier scenarios side by side (`testing/FR-1246`)
 
