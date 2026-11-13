@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-13
+status: draft
+level: process
+depends_on: [rehearse-each-loop-tree-once, check-only-the-diffs-rehearsals-at-commit]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
