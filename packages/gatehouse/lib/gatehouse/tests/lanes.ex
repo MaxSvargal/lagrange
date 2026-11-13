@@ -244,7 +244,7 @@ defmodule Gatehouse.Tests.Lanes do
   """
   def run(lanes, selection, opts \\ []) do
     if Keyword.get(opts, :metered, true) do
-      meter = meter(opts[:table])
+      meter = meter()
 
       try do
         lanes |> run_lanes(selection, opts) |> with_load(meter, opts)
@@ -261,12 +261,15 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1242, design D6: the step's CPU over its wall time and its
   # seconds of idle cores beside a queue, for its `gate_step` event; a
   # ratio under `tests: [targets: [cpu_wall:]]` with such seconds warns.
-  defp meter(table) do
-    slots = lane_slots(table)
-    status = pool_status(slots)
+  # It reads the pool an earlier step started and starts none: starting one
+  # reads the budget, which asks `docker info`, and a tier whose preflight
+  # fails calls no `docker` (`testing/FR-1074/S1`). A pool this step starts
+  # counts from zero.
+  defp meter do
+    slots = Process.whereis(:gatehouse_lane_slots)
+    status = if slots, do: pool_status(slots), else: %{}
 
     %{
-      slots: slots,
       wall: System.monotonic_time(:millisecond),
       cgroup: Gatehouse.Budget.cpu_usage(),
       idle_queued: status[:idle_queued] || 0,
@@ -282,7 +285,8 @@ defmodule Gatehouse.Tests.Lanes do
     cpu =
       if meter.cgroup && cgroup, do: div(cgroup - meter.cgroup, 1000), else: lanes_cpu
 
-    status = pool_status(meter.slots)
+    slots = Process.whereis(:gatehouse_lane_slots)
+    status = if slots, do: pool_status(slots), else: %{}
     wall = System.monotonic_time(:millisecond) - meter.wall
 
     stats = %{
