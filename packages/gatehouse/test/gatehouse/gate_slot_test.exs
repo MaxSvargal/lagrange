@@ -19,7 +19,8 @@ defmodule Gatehouse.GateSlotTest do
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},
-      {"GATEHOUSE_HEAVY_RUN", nil}
+      {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
     ]
 
     {:ok, env: env, dir: dir}

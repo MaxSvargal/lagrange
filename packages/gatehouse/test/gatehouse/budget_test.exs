@@ -108,6 +108,7 @@ defmodule Gatehouse.BudgetTest do
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_TEST_PASSES", nil}
     ]
