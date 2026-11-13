@@ -1,0 +1,45 @@
+# The seats of `lagrange-lane-gate` for one repository: a clone of the mirror per seat and the settings the entry
+# reads (`deployment/FR-370`). The clones are the account's, apart from its loop checkout and its prepush clones.
+- name: Where the lane-gate clones, the logs and the shared recorded passes are
+  ansible.builtin.set_fact:
+    lagrange_acct_lane_gate_repo: "{{ lagrange_lane_gate_row.name }}"
+    lagrange_acct_lane_gate_path: "{{ lagrange_loop_lane_gate_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_lane_gate_row.name }}"
+    lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+    lagrange_acct_lane_gate_passes: "{{ lagrange_loop_mirror_root }}/{{ lagrange_lane_gate_row.name }}.passes"
+    lagrange_acct_lane_gate_held: "{{ (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_lane_gate_row.name) | first).stdout | default('') | length > 0 }}"
+
+- name: Where each lane-gate seat's clone is, the first at the base path and the others suffixed with their number
+  ansible.builtin.set_fact:
+    lagrange_acct_lane_gate_seat_paths: "{{ [lagrange_acct_lane_gate_path] + (range(2, (lagrange_loop_lane_gate_seats | int) + 1) | map('string') | map('regex_replace', '^', lagrange_acct_lane_gate_path ~ '-') | list) }}"
+
+- name: The directories above the lane-gate clones and the logs, created as the account
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: "{{ [lagrange_acct_lane_gate_path | dirname, lagrange_acct_logs] | unique }}"
+
+- name: The recorded-pass directory the lane-gate clones share with the prepush clones (`deployment/FR-263`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_lane_gate_passes }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+
+- name: The entry's settings, written from the row
+  ansible.builtin.template:
+    src: lane-gate.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/lane-gate-{{ lagrange_acct_lane_gate_repo }}.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
+- name: A missing lane-gate clone, one per seat, is made from the mirror, as the account, when the mirror holds a branch
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--no-checkout', lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_lane_gate_repo ~ '.git', item] }}"
+    creates: "{{ item }}/.git"
+  loop: "{{ lagrange_acct_lane_gate_seat_paths }}"
+  when: lagrange_acct_lane_gate_held | bool

@@ -178,6 +178,14 @@ converting tests (proposal, Non-Goals).
   precommit's tree is usually uncommitted. *Alternative:* `rsync` the
   worktree. Rejected: it copies `_build` and `deps` unless filtered, and a
   bundle carries exactly the tree.
+  *Host side, as built (task 6.1):* the seats are the rows marked prepush,
+  or with `lane_gate: true`, unless `lane_gate: false`; each seat is a clone
+  under `~/lane-gate` and a lock directory naming its holder's pid, so a
+  holder that dies frees its seat and its unit is stopped. "Idle cores" is
+  the core count less the one-minute load: one read, no sample window, and
+  on the loop host's measured 91% idle at load 5 it is 11 of 16, so the
+  floor of 4 refuses only a host that is really busy. The seats share the
+  prepush clones' recorded passes (`deployment/FR-263`).
 
 ## Enforcement
 
@@ -277,3 +285,7 @@ spec, approach or task.
    floor of **4** idle cores with **2** lane-gate seats. Metric: the p90
    wait of a lane's `mix precommit` for a gate slot under **2 minutes**
    while the host had idle cores, from 12-25 minutes today.
+   Decided 2026-11-13 by the orchestrator: as recommended. Offload once the
+   local slot wait passes 60 s or the one-minute load exceeds the core
+   count; the host's floor is 4 free cores and it holds 2 lane-gate seats;
+   the metric is the p90 local slot wait under 2 minutes.
