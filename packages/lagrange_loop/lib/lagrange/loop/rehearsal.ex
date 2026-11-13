@@ -6,10 +6,16 @@ defmodule Lagrange.Loop.Rehearsal do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Runner, Status, Worktree}
+  require Ash.Query
+
+  alias Lagrange.Loop.{Config, Git, Repo, Runner, Status, Worktree}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @lib "packages/lagrange_loop/lib"
   @families ~w(haiku sonnet opus)
+  @sandbox {__MODULE__, :sandbox}
+  @marker ".lagrange-rehearsal"
+  @scratch_path ~r{/lagrange-rehearsal-\d+/product/?$}
 
   @doc """
   Rehearses `change` of the checkout at `root`: `{:ok, :converged, path}`,
@@ -35,25 +41,105 @@ defmodule Lagrange.Loop.Rehearsal do
       try do
         product = scratch!(scratch, model)
 
-        result =
-          Runner.run(
-            product,
-            ["rehearsal"],
-            [
-              agent_opts: Keyword.put(agent_opts, :executable, executable),
-              check: &check/4,
-              prepare: false,
-              preflight: false,
-              land: false,
-              worktrees: Path.join(scratch, "worktrees")
-            ] ++ Keyword.take(opts, [:agent, :profile, :progress])
-          )
+        # The scratch loop's rows live only inside the sandbox and are rolled back with it, so
+        # the host's loop database never holds a rehearsal run (`coding-loop/FR-378`).
+        sandbox(fn ->
+          result =
+            Runner.run(
+              product,
+              ["rehearsal"],
+              [
+                agent_opts: Keyword.put(agent_opts, :executable, executable),
+                check: &check/4,
+                prepare: false,
+                preflight: false,
+                land: false,
+                worktrees: Path.join(scratch, "worktrees")
+              ] ++ Keyword.take(opts, [:agent, :profile, :progress])
+            )
 
-        record(root, change, result, product, version, model, tree)
+          record(root, change, result, product, version, model, tree)
+        end)
       after
         File.rm_rf(scratch)
       end
     end
+  end
+
+  @doc """
+  Runs `fun` in the rehearsal sandbox: one transaction of the loop's
+  database that is rolled back when `fun` returns or raises, so nothing it
+  writes reaches the database (`coding-loop/FR-378`). Returns `fun`'s value.
+  """
+  @spec sandbox((-> value)) :: value when value: term()
+  def sandbox(fun) do
+    # The rollback must reach a transaction the sandbox opened itself.
+    if Repo.in_transaction?(),
+      do: raise(ArgumentError, "the rehearsal sandbox opens its own transaction")
+
+    key = {@sandbox, make_ref()}
+    previous = Process.put(@sandbox, true)
+
+    try do
+      # `Ash.transact/3` drops the notifications queued in a transaction it rolls back.
+      {:error, _rolled_back} =
+        Ash.transact(
+          Loop,
+          fn ->
+            Process.put(key, {:value, fun.()})
+            Ash.DataLayer.rollback(Loop, :rehearsal_sandbox)
+          end,
+          timeout: :infinity,
+          return_notifications?: true
+        )
+
+      {:value, value} = Process.delete(key)
+      value
+    after
+      Process.delete(key)
+      if previous, do: Process.put(@sandbox, previous), else: Process.delete(@sandbox)
+    end
+  end
+
+  @doc "Whether the calling process writes inside the rehearsal sandbox (`coding-loop/FR-378`)."
+  @spec sandboxed?() :: boolean()
+  def sandboxed?, do: Process.get(@sandbox) == true and Repo.in_transaction?()
+
+  @doc """
+  Whether `root` is the scratch repository of a rehearsal: it holds the
+  rehearsal marker, or its path is that of a default scratch directory
+  (`coding-loop/FR-378`).
+  """
+  @spec scratch?(Path.t() | nil) :: boolean()
+  def scratch?(nil), do: false
+  def scratch?(root), do: scratch_path?(root) or File.exists?(Path.join(root, @marker))
+
+  @doc "Whether `root` has the path of a default rehearsal scratch repository."
+  @spec scratch_path?(Path.t()) :: boolean()
+  def scratch_path?(root), do: Regex.match?(@scratch_path, root)
+
+  @doc """
+  The rows a rehearsal left in the loop's database before
+  `coding-loop/FR-378`: `{resource, record}` of every loop, task run, event
+  and inbox item whose repository root is a default scratch path that is
+  gone (`coding-loop/FR-379`). A scratch directory that still exists is kept.
+  """
+  @spec leftovers() :: [{module(), struct()}]
+  def leftovers do
+    for resource <- [Event, Item, TaskRun, Loop],
+        row <-
+          resource |> Ash.Query.filter(contains(repo_root, "lagrange-rehearsal-")) |> Ash.read!(),
+        scratch_path?(row.repo_root),
+        not File.exists?(row.repo_root),
+        do: {resource, row}
+  end
+
+  @doc "Destroys `leftovers/0`'s rows; returns them (`coding-loop/FR-379`)."
+  @spec purge() :: [{module(), struct()}]
+  def purge do
+    rows = leftovers()
+    Enum.each(rows, fn {_resource, row} -> Ash.destroy!(row) end)
+    rows
   end
 
   @doc """
@@ -166,6 +252,7 @@ defmodule Lagrange.Loop.Rehearsal do
     ]
     """)
 
+    File.write!(Path.join(product, @marker), "a rehearsal scratch repository\n")
     File.write!(Path.join(change, "proposal.md"), "# rehearsal\n")
 
     File.write!(

@@ -29,6 +29,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
+      mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
@@ -85,7 +86,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     unprioritized: :boolean,
     stream: :string,
     change: :string,
-    days: :integer
+    days: :integer,
+    rehearsals: :boolean
   ]
 
   @impl Mix.Task
@@ -173,7 +175,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> limits(opts, profile) end)
 
       ["gc"] ->
-        with_repo(fn -> gc(opts) end)
+        with_repo(fn -> if opts[:rehearsals], do: gc_rehearsals(opts), else: gc(opts) end)
 
       ["react"] ->
         with_repo(fn -> react() end)
@@ -192,7 +194,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
         )
     end
   end
@@ -480,6 +482,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     for alert <- Lagrange.Loop.IdleRedAlarm.check(root: root),
         do: Mix.shell().info("alerted #{alert.key}: #{alert.text}")
+  end
+
+  defp gc_rehearsals(opts) do
+    rows =
+      if opts[:dry_run],
+        do: Lagrange.Loop.Rehearsal.leftovers(),
+        else: Lagrange.Loop.Rehearsal.purge()
+
+    verb = if opts[:dry_run], do: "would remove", else: "removed"
+
+    for {resource, group} <- Enum.group_by(rows, &elem(&1, 0)) |> Enum.sort() do
+      Mix.shell().info(
+        "#{verb} #{length(group)} #{Ash.Resource.Info.short_name(resource)} rows of rehearsals"
+      )
+    end
+
+    if rows == [], do: Mix.shell().info("no rehearsal rows to remove")
   end
 
   defp gc(opts) do

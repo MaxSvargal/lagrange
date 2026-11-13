@@ -37,6 +37,12 @@ defmodule Lagrange.Loop.Store.TaskRun do
     create :start do
       description("Starts the run of one task.")
       accept([:loop_id, :repo_root, :change, :task, :branch, :session_id, :model, :radius])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+    end
+
+    destroy :destroy do
+      description("Removes a task run a rehearsal left behind (`coding-loop/FR-379`).")
+      primary?(true)
     end
 
     update :park do
