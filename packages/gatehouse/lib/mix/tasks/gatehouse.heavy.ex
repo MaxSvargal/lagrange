@@ -3,19 +3,21 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   @shortdoc "Queues a heavy run, waits on one or lists the queue"
   @moduledoc """
   The door to the machine's heavy-run queue (`Gatehouse.HeavyRun.Queue`,
-  `testing/FR-1239` and `testing/FR-1240`).
+  `testing/FR-1239` to `testing/FR-1241`).
 
       mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
       mix gatehouse.heavy status
+      mix gatehouse.heavy boot
       mix gatehouse.heavy -- molecule test -s push_deploy
 
   `enqueue` prints the run's id at once; runs start in the order they were
   enqueued as seats free, a run with `--after` only once that run ended, and
   `--timeout` counts from the start. `wait` exits with the run's status and
-  prints its log's last 40 lines, or exits 124 at the deadline. A bare command
-  is `enqueue` then `wait`, printing the log as it grows; inside a heavy run it
-  runs at once.
+  prints its log's last 40 lines, 75 for a run lost to a reboot or a killed
+  runner, 124 at the deadline. `boot` is the pass a host runs at start. A bare
+  command is `enqueue` then `wait`, printing the log as it grows; inside a
+  heavy run it runs at once.
   """
   use Mix.Task
 
@@ -23,7 +25,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   alias Gatehouse.HeavyRun.Queue
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] -- COMMAND [ARGS] | " <>
-           "wait ID [--deadline MIN] | status | -- COMMAND [ARGS]"
+           "wait ID [--deadline MIN] | status | boot | -- COMMAND [ARGS]"
 
   @impl Mix.Task
   def run(["enqueue" | args]) do
@@ -42,6 +44,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   end
 
   def run(["status"]), do: IO.puts(Queue.status())
+  def run(["boot"]), do: Queue.boot()
   def run(["--" | command]), do: run_command(command)
   def run([]), do: Mix.raise(@usage)
   def run(command), do: run_command(command)

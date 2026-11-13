@@ -32,7 +32,7 @@ defmodule Gatehouse.HeavyQueueFixture do
       signal: listen()
     }
 
-    on_exit(fn -> for pid <- runner_pids(context), do: kill(pid) end)
+    on_exit(fn -> kill_runners(context) end)
     context
   end
 
@@ -60,11 +60,10 @@ defmodule Gatehouse.HeavyQueueFixture do
     end
   end
 
-  def runner_pids(context) do
-    for path <- Path.wildcard(Path.join(context.queue, "*.json")),
-        %{"pid" => pid} when is_binary(pid) <- [path |> File.read!() |> JSON.decode!()],
-        do: pid
-  end
+  # Every runner of the queue, by the ticket path in its arguments, so a
+  # runner still starting, before it wrote its pid into its ticket, dies too.
+  def kill_runners(context),
+    do: System.cmd("pkill", ["-9", "-f", context.queue], stderr_to_stdout: true)
 
   def kill(pid), do: System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true)
 

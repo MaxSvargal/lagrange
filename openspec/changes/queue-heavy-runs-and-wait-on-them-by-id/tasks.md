@@ -6,7 +6,9 @@
 - [x] 1.2 After 1.1, write `testing/FR-1240/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_wait_test.exs`; S1 is red on the base. Then add `wait`, `status` and the admission timeout of design D3 and D4, and make `mix gatehouse.heavy -- CMD` enqueue and wait (D6). Verify S1 to S3. Oracle: a timeout set at enqueue ends S2's run at minute 30 of its wait.
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/queue.ex -- `execute/2` counted the run's deadline from enqueue (the time in the queue taken off the timeout), so a run that waited longer than its timeout was stopped at once
   Caught-by: packages/gatehouse/test/gatehouse/heavy_wait_test.exs:64 -- "the timeout counts from admission, not from enqueue"
-- [ ] 1.3 After 1.2, write `testing/FR-1241/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_reboot_test.exs`, a reboot simulated by killing every run and calling the boot entry; S1 is red on the base. Then add the boot pass of design D5. Verify S1 and S2. Oracle: a boot pass that requeues `running` tickets reruns A in S1.
+- [x] 1.3 After 1.2, write `testing/FR-1241/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_reboot_test.exs`, a reboot simulated by killing every run and calling the boot entry; S1 is red on the base. Then add the boot pass of design D5. Verify S1 and S2. Oracle: a boot pass that requeues `running` tickets reruns A in S1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/queue.ex -- `tend/2` on `boot?` put a `running` ticket whose runner is gone back to `queued` instead of `lost`, so the boot pass gave A a new runner
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_reboot_test.exs:29 -- "after a reboot the running run is lost and the queue runs in order"
 
 ## 2. The host
 

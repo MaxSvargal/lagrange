@@ -1,14 +1,14 @@
 defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc """
-  Heavy runs queued first come, first served (`testing/FR-1239` and
-  `testing/FR-1240`). A run is a ticket, `ID.json` in the queue directory
+  Heavy runs queued first come, first served (`testing/FR-1239` to
+  `testing/FR-1241`). A run is a ticket, `ID.json` in the queue directory
   beside the seat records, and a runner started at enqueue: it waits until its
   ticket is the oldest admissible one and a seat is free, takes the seat as
   `Gatehouse.HeavyRun` does, runs the command with its timeout counted from
   then, and writes the exit code into the ticket. Every reader and writer of
   the tickets holds the queue lock, the loopback port 31 below the first seat,
-  so the kernel frees it with its holder. A ticket is `queued`, `running` or
-  `ended`.
+  so the kernel frees it with its holder. A ticket is `queued`, `running`,
+  `ended` or `lost`.
   """
   @moduledoc tier: :internal
 
@@ -18,8 +18,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   @poll_ms 1_000
   @lock_retry_ms 20
   @lock_offset 31
+  @launch_grace_s 30
   @keep_s 7 * 24 * 3600
   @kill_grace_ms 10_000
+  @lost_exit 75
   @timeout_exit 124
   @tail_lines 40
 
@@ -75,9 +77,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc """
-  Blocks until run `id` ends and returns its exit code, or 124 at
-  `deadline_ms:`, which leaves the run where it is. It prints the last 40
-  lines of the run's log, or with `follow: true` the whole log as it grows.
+  Blocks until run `id` ends and returns its exit code, 75 for a `lost` run or
+  124 at `deadline_ms:`, which leaves the run where it is. It prints the last
+  40 lines of the run's log, or with `follow: true` the whole log as it grows.
   """
   @spec wait(String.t(), keyword()) :: {:ok, integer()} | {:error, String.t()}
   def wait(id, opts \\ []) do
@@ -90,14 +92,15 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp watch(queue, id, deadline, offset) do
-    ticket = locked(queue, fn -> queue |> tend() |> Enum.find(&(&1["id"] == id)) end)
+    ticket = locked(queue, fn -> queue |> tend(false) |> Enum.find(&(&1["id"] == id)) end)
     offset = follow(queue, id, offset)
 
     cond do
-      ticket["state"] == "ended" ->
+      ticket["state"] in ["ended", "lost"] ->
         if offset == nil, do: IO.write(tail(queue, id))
+        code = if ticket["state"] == "lost", do: @lost_exit, else: ticket["exit"]
         IO.puts(:stderr, "heavy run #{id}: #{ending(ticket)}")
-        ticket["exit"]
+        code
 
       deadline && now_ms() >= deadline ->
         IO.puts(:stderr, "heavy run #{id}: still #{ticket["state"]} at the deadline")
@@ -109,6 +112,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
+  defp ending(%{"state" => "lost"}), do: "lost, its runner died before it ended"
   defp ending(%{"timed_out" => true} = ticket), do: "timed out, exit #{ticket["exit"]}"
   defp ending(ticket), do: "exit #{ticket["exit"]}"
 
@@ -149,7 +153,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @spec status() :: String.t()
   def status do
     queue = dir()
-    tickets = locked(queue, fn -> tend(queue) end)
+    tickets = locked(queue, fn -> tend(queue, false) end)
     now = System.os_time(:microsecond)
     running = Enum.filter(tickets, &(&1["state"] == "running"))
     queued = Enum.filter(tickets, &(&1["state"] == "queued"))
@@ -174,6 +178,19 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp since(now, then) do
     seconds = div(now - then, 1_000_000)
     "#{div(seconds, 60)}m #{String.pad_leading(Integer.to_string(rem(seconds, 60)), 2, "0")}s"
+  end
+
+  @doc """
+  The boot pass (`testing/FR-1241`): in every queue of this account a run
+  whose runner is gone is `lost`, and every queued run gets its runner back.
+  """
+  @spec boot() :: :ok
+  def boot do
+    for queue <- Path.wildcard(Path.join(Records.state_dir(), "gatehouse/queue-*")),
+        File.dir?(queue),
+        do: locked(queue, fn -> tend(queue, true) end)
+
+    :ok
   end
 
   @doc false
@@ -214,7 +231,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp admit(queue, id) do
-    tickets = tend(queue)
+    tickets = tend(queue, false)
     mine = Enum.find(tickets, &(&1["id"] == id))
 
     cond do
@@ -314,13 +331,37 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # Under the queue lock: tickets ended a week ago go.
-  defp tend(queue) do
+  # Under the queue lock: a running ticket whose runner is gone is `lost`,
+  # tickets ended a week ago go, and the first admissible ticket gets its
+  # runner back if it has none; on `boot?` every queued ticket does, one
+  # launched just before the reboot too. A second runner of a ticket finds
+  # the first's pid when it claims and leaves.
+  defp tend(queue, boot?) do
     now = System.os_time(:second)
-    for ticket <- tickets(queue), kept?(queue, ticket, now), do: ticket
+
+    tickets =
+      for ticket <- tickets(queue), kept?(queue, ticket, now) do
+        if ticket["state"] == "running" and not alive?(ticket) do
+          lost = Map.merge(ticket, %{"state" => "lost", "ended" => System.os_time(:microsecond)})
+          :ok = write(queue, lost)
+          lost
+        else
+          ticket
+        end
+      end
+
+    stalled = if boot?, do: queued(tickets), else: List.wrap(next(tickets))
+
+    for ticket <- stalled,
+        boot? or not starting?(ticket, now),
+        not alive?(ticket),
+        do: launch(queue, ticket)
+
+    tickets(queue)
   end
 
-  defp kept?(queue, %{"state" => "ended", "ended" => ended} = ticket, now) do
+  defp kept?(queue, %{"state" => state, "ended" => ended} = ticket, now)
+       when state in ["ended", "lost"] do
     if now - div(ended, 1_000_000) > @keep_s do
       File.rm(ticket_path(queue, ticket["id"]))
       File.rm(log_path(queue, ticket["id"]))
@@ -332,9 +373,14 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp kept?(_queue, _ticket, _now), do: true
 
+  defp starting?(%{"pid" => pid, "launched" => launched}, now) when pid in [nil, ""],
+    do: now - launched < @launch_grace_s
+
+  defp starting?(_ticket, _now), do: false
+
   defp queued(tickets), do: Enum.filter(tickets, &(&1["state"] == "queued"))
 
-  # The oldest queued ticket whose `after` run has ended or is gone.
+  # The oldest queued ticket whose `after` run has ended, is lost or is gone.
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 
