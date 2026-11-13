@@ -12,7 +12,9 @@ names its worktree `gatehouse-handback-<os pid>-<n>`, and
 ### D1. Git is the source, the store a hint
 
 gc lists `git worktree list --porcelain` and takes every worktree on a
-`plan/` or `loop/` branch. The store only says which runs are live.
+`plan/` or `loop/` branch. The store says which runs are live and which
+worktrees are in use by a `waiting` or `stalled` task run (SCR-002); those
+are kept and listed as `parked`, whatever their cleanliness or age.
 
 ### D2. Liveness from the unit first
 

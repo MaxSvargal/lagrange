@@ -19,10 +19,16 @@ scenarios:
   - id: coding-loop/FR-352/S4
     test: test/lagrange/loop/gc_base_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-352/S5
+    test: test/lagrange/loop/gc_base_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-353/S1
     test: test/lagrange/loop/gc_ttl_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-353/S2
+    test: test/lagrange/loop/gc_ttl_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-353/S3
     test: test/lagrange/loop/gc_ttl_test.exs
     app: lagrange_loop
   - id: testing/FR-1232/S1
