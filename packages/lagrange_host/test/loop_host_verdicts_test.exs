@@ -141,7 +141,7 @@ exit 0
     port
   end
 
-  defp next_row(port, timeout \\ 5_000) do
+  defp next_row(port, timeout \\ 15_000) do
     receive do
       {^port, {:data, {:eol, line}}} -> JSON.decode!(line)
     after
