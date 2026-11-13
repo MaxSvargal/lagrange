@@ -1,6 +1,6 @@
 # SCR-002: the brief's section list has no place for notices and digests, while its cap scenario drops notices
 
-Status: proposed
+Status: accepted
 
 Recommended: add a notices section, holding the open `notice` and `digest` items, between the waiting items and the holds, and keep those items out of the waiting section.
 
@@ -67,6 +67,6 @@ Leave notices out of the brief and change S5 to drop only decisions. Rejected: a
      otherwise set `Status:` to accepted, rejected or superseded and fill
      them, with `Superseded-by: <SCR path or change>` for superseded. -->
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended; notices and digests get their own section between the waiting items and the holds, inside the state hash. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14). The next lane applies the replacement to the change spec delta before task 3.1.
