@@ -11,7 +11,9 @@ defmodule Gatehouse.Preflight do
 
   Options: `root:`, `gate:`, `free:`, `database:` as `{host, port}` (else
   `preflight: [database: ...]` in `.gatehouse.exs`, `DATABASE_URL`, `PGHOST`),
-  `browsers_path:` and `timeout:` in ms.
+  `browsers_path:`, `timeout:` in ms and `steps:`, the run's `Gatehouse.Step`s:
+  with them, an unlocked Playwright `package.json` is required only when a
+  step lists its directory in `npm`; without them, every one is.
   """
   @moduledoc tier: :internal
 
@@ -79,7 +81,8 @@ defmodule Gatehouse.Preflight do
   defp checks(root, opts) do
     [
       {"deps", &late(&1, "deps", "mix deps.get"), fn -> deps(root) end},
-      {"npm", &late(&1, "node_modules", "npm ci --prefix <dir>"), fn -> npm(root) end},
+      {"npm", &late(&1, "node_modules", "npm ci --prefix <dir>"),
+       fn -> npm(root, needed(opts[:steps])) end},
       {"browser", &late(&1, "browser cache", "npm exec playwright install chromium"),
        fn -> browser(root, opts) end},
       {"database", &late(&1, "test database#{at(target(root, opts))}", "start the test database"),
@@ -142,12 +145,17 @@ defmodule Gatehouse.Preflight do
 
   defp relative(dir), do: if(dir == ".", do: ".", else: dir)
 
-  defp npm(root) do
+  # The package directories the run's steps use, or `:all` when the caller
+  # names no steps.
+  defp needed(nil), do: :all
+  defp needed(steps), do: steps |> Enum.flat_map(&(Map.get(&1, :npm) || [])) |> Enum.uniq()
+
+  defp npm(root, needed) do
     locked = lock_dirs(root)
 
     gaps =
       Enum.flat_map(locked, &lock_gap(root, &1)) ++
-        Gatehouse.Preflight.Unlocked.gaps(root, locked)
+        Gatehouse.Preflight.Unlocked.gaps(root, locked, needed)
 
     cond do
       gaps != [] -> {:gaps, gaps}

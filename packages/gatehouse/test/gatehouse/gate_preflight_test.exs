@@ -31,6 +31,12 @@ defmodule Gatehouse.GatePreflightTest do
     end
   end
 
+  # The same step, run with the node_modules of `assets/`.
+  defmodule BrowserGate do
+    @moduledoc false
+    def steps(gate), do: Enum.map(Gate.steps(gate), &%{&1 | npm: ["assets"]})
+  end
+
   setup %{tmp_dir: dir} do
     {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
     {:ok, port} = :inet.port(socket)
@@ -75,7 +81,7 @@ defmodule Gatehouse.GatePreflightTest do
     GitFixture.repo!(dir, files)
   end
 
-  defp prepush(opts), do: Gates.main(:prepush, [gates: Gate], opts)
+  defp prepush(opts, gate \\ Gate), do: Gates.main(:prepush, [gates: gate], opts)
   defp ran?(dir), do: File.exists?(Path.join(dir, "marker"))
 
   @tag scenario: "testing/FR-1236/S1"
@@ -136,9 +142,26 @@ defmodule Gatehouse.GatePreflightTest do
       assert line =~ "no package-lock.json is tracked"
       assert line =~ "npm install --prefix assets"
 
-      assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+      assert catch_exit(prepush([free: 40 * @gib], BrowserGate)) == {:shutdown, 75}
+      assert_received {:mix_shell, :error, [text]}
+      assert text =~ "assets/node_modules/#{dep} is missing"
       refute ran?(dir)
     end
+  end
+
+  @tag scenario: "testing/FR-1236/S4"
+  test "a run with no step that uses the unlocked Playwright package starts without it", %{
+    dir: dir
+  } do
+    GitFixture.repo!(dir, %{
+      "assets/package.json" => JSON.encode!(%{"devDependencies" => %{"playwright" => "1.50.0"}}),
+      "a.txt" => "a\n"
+    })
+
+    prepush(free: 40 * @gib)
+
+    assert ran?(dir)
+    refute_received {:mix_shell, :error, [_text]}
   end
 
   @tag scenario: "testing/FR-1236/S2"

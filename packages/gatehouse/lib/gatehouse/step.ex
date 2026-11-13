@@ -18,6 +18,10 @@ defmodule Gatehouse.Step do
   the machine with the suites' lanes instead of adding to them. `suites` marks
   a step that runs test suites: in a push gate it may need the steps whose
   output it reads and no more, so the steps it does not read run beside it.
+
+  `npm` lists the package directories (each holding a `package.json`) whose
+  `node_modules` the step runs; the preflight of a run requires an unlocked
+  package only when a step of that run lists its directory (`testing/FR-1236`).
   """
   @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
@@ -35,7 +39,8 @@ defmodule Gatehouse.Step do
     suites: false,
     scope: nil,
     paths: nil,
-    guards: nil
+    guards: nil,
+    npm: []
   ]
 
   @type fix :: {:run, String.t()} | {:command, String.t()} | {:edit, String.t()} | nil
@@ -53,6 +58,7 @@ defmodule Gatehouse.Step do
           suites: boolean(),
           scope: String.t() | nil,
           paths: [String.t()] | nil,
-          guards: :isolation | :security | nil
+          guards: :isolation | :security | nil,
+          npm: [String.t()]
         }
 end

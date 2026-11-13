@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Gatehouse.Step` gains `npm`, the package directories whose
+  `node_modules` the step runs; a prepush preflight requires an unlocked
+  Playwright `package.json` only when a step of the run lists its directory
+  (`testing/FR-1236`).
 - `.gatehouse.exs` accepts `skills:`, read by `mix
   gatehouse.openspec.skills` (`coding-loop/FR-380`).
 - `priv/mix/gate_slot.exs` moves a plain `mix precommit` to the loop host

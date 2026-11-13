@@ -40,3 +40,8 @@
   - Verified: `gate_preflight_test.exs` 13 tests pass, 3 of them new.
   - Fault-injection: the `Gatehouse.Preflight.Unlocked.gaps/2` call replaced by an empty list.
   - Caught-by: `testing/FR-1236/S1` "a Playwright dependency with no tracked lock and no node_modules is a gap" in `gate_preflight_test.exs` (fails).
+
+- [x] 5.4 The unlocked-Playwright check of 5.3 requires only the inputs of the steps the run executes: `Gatehouse.Step` gains `npm`, the package directories whose `node_modules` the step runs, and the gate passes its step list to the preflight, so a run with no step listing `packages/lagrange_browser/priv/template-recorder` starts without its `node_modules`. The lock and browser checks keep covering every tracked lock, as the requirement text says; narrowing those is proposed in `scr/002-require-only-the-inputs-of-the-steps-that-run.md`.
+  - Verified: `gate_preflight_test.exs` 14 tests pass, 1 of them new; `gates_test.exs` and `gates_since_test.exs` pass.
+  - Fault-injection: the run's step list reduced to no `npm` directories (`needed/1` returning `[]`), and the `dir in needed` filter bypassed.
+  - Caught-by: `testing/FR-1236/S1` "a Playwright dependency with no tracked lock and no node_modules is a gap" (the browser-step prepush) and `testing/FR-1236/S4` "a run with no step that uses the unlocked Playwright package starts without it" in `gate_preflight_test.exs` (each fails).

@@ -539,12 +539,17 @@ defmodule Gatehouse.Gates do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
     free = Keyword.take(opts, [:free])
-    refuse_below_floor(gate, [root: root] ++ free ++ Keyword.take(opts, [:preflight]))
+    steps = steps(gate, config)
+
+    refuse_below_floor(
+      gate,
+      [root: root, steps: steps] ++ free ++ Keyword.take(opts, [:preflight])
+    )
+
     say_base(root)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
-    steps = steps(gate, config)
 
     step_opts = [
       changed: since(gate, root, opts[:since]),
@@ -616,7 +621,11 @@ defmodule Gatehouse.Gates do
       exit({:shutdown, @tempfail})
     end
 
-    preflight(gate, opts[:root], Keyword.take(opts, [:free]) ++ Keyword.get(opts, :preflight, []))
+    preflight(
+      gate,
+      opts[:root],
+      Keyword.take(opts, [:free, :steps]) ++ Keyword.get(opts, :preflight, [])
+    )
   end
 
   # The thunk that runs `steps` for `gate`: scoped by the diff for a
