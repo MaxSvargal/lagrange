@@ -6,7 +6,7 @@
 ## 2. Host
 
 - [ ] 2.1 Write `deployment/FR-246/S1` to `S5` first in `packages/lagrange_host/test/host_digest_test.exs` over a fixture host repository, two fixture tenants' rights files, a stubbed entry script that records the account it ran as, a fixed clock and a recording `command`; red with no `digest` role. Then add the `lagrange_digest` key, the `digest` role with its timer, service and the collector `/usr/local/libexec/lagrange-digest`, and the unprivileged account the command runs as, by design D3 to D5. Verify S1 to S5. Fault-injection plan: keep the day's sends in memory; S2's restart sends again. Oracle: marking a failed send as sent passes S1 to S3 and fails S4.
-- [ ] 2.2 (attended, `{person: machine}`) On the team host with two tenants and two persons, set `lagrange_digest` with a command that writes to a file, wait for one morning's run, and record each message's sections and the wall time of the collector as `MEASURED` in the design. Verify each person got one message. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 2.1}
+- [ ] 2.2 {person: person/001-on-the-team-host-with-two.md} On the team host with two tenants and two persons, set `lagrange_digest` with a command that writes to a file, wait for one morning's run, and record each message's sections and the wall time of the collector as `MEASURED` in the design. Verify each person got one message. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 2.1}
 
 ## 3. Gates
 
