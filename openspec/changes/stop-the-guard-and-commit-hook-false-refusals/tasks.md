@@ -13,4 +13,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-guard-and-commit-hook-false-refusals --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-guard-and-commit-hook-false-refusals --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
