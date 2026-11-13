@@ -473,6 +473,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           {:worktree, path} -> "#{verb} worktree #{path}"
           {:branch, b} -> "#{verb} branch #{b}"
           {:interrupted, id} -> "interrupted: loop #{id} (its runner is gone; kept)"
+          {:parked, run, id, ask} -> "parked: run #{run} of loop #{id} waits on: #{ask} (kept)"
         end
       )
     end
