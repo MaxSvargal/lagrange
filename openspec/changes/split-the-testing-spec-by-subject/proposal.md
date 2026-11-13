@@ -12,7 +12,7 @@ read-only to a lane, so only a change can move requirements.
 
 - **Three new capabilities** receive 92 living requirements, each kept
   with its id (`testing/FR-NNN`), text and scenarios byte for byte:
-  - `gate-runs` (31 requirements, 34383 bytes of blocks): how gates run,
+  - `gates` (31 requirements, 34383 bytes of blocks): how gates run,
     record a pass, hand back and share a machine.
   - `test-isolation` (25, 35161 bytes): a test waits on events, owns its
     processes and shares, and is quarantined when it flips.
@@ -42,7 +42,7 @@ read-only to a lane, so only a change can move requirements.
 
 ### New Capabilities
 
-- `gate-runs`: gate runs, passes, hand-backs, hooks and machine slots.
+- `gates`: gate runs, passes, hand-backs, hooks and machine slots.
 - `test-isolation`: determinism, waits, process and share lifecycle,
   quarantine.
 - `test-kit`: the test kit, case templates, fixtures and generated-app

@@ -2,189 +2,189 @@
 
 ### Requirement: `testing/FR-902` — every test lane passes its share of the cases
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-902` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-902` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-903` — a seed-repeat run holds a unit per test VM and compiles once
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-903` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-903` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-904` — a runaway test VM is stopped and named
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-904` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-904` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-937` — a machine-wide share refuses a whole claim
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-937` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-937` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1009` — a fresh checkout's first test run has its dependencies
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1009` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1009` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-924` — a check that could not run is not a pass
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-924` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-924` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-925` — the push gate does not depend on one machine's hook
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-925` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-925` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-933` — a container a gate removes takes its volumes with it
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-933` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-933` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1002` — installing the gates points git at their hooks
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1002` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1002` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1043` - a push to main that removes a package a product still names is refused
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1043` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1043` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1044` - a change that breaks a product without a Breaking entry is named
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1044` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1044` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1052` - the package surface step reuses what an unchanged file told it
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1052` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1052` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1054` - the boundary step reports a violation without a forced recompile
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1054` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1054` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1111` - a pass proven in another checkout is imported when its tree is this one's
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1111` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1111` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1119` - precommit runs the whole-tree guards a diff can break
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1119` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1119` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1053` - a no-op compile rewrites no build file
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1053` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1053` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1033` - the commit gate runs beside the agent
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1033` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1033` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1034` - a lane ends with a trial merge
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1034` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1034` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1035` - a checkout runs its own agent hooks
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1035` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1035` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1036` - a lane's brief comes from its change
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1036` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1036` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1172` - a process check the tree already passed is not run again
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1172` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1172` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1176` - a product in the Lagrange tree is built from the commit under test
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1176` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1176` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1171` - the telemetry rule reads no product configuration
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1171` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1171` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1184` - a prepared worktree has the checkout's asset dependencies
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1184` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1184` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1191` - `mix gatehouse.passed.record GATE` records a gate's pass for HEAD
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1191` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1191` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1181` - gate runs on one machine take a slot from one pool
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1181` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1181` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1214` - the base resolves with its source
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1214` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1214` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1215` - a diff gate names its base source
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1215` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1215` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1216` - hooks read the base from one command
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1216` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1216` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1210` - the handback's workstation run takes no heavy slot
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1210` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1210` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-1211` - the handback's heavy tiers run on the loop host
 
-**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gate-runs` capability with its id, text and scenarios unchanged.
+**Reason**: Its subject is how gates run, record and hand back, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 
-**Migration**: None: `testing/FR-1211` is held by `openspec/specs/gate-runs/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
+**Migration**: None: `testing/FR-1211` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
 ### Requirement: `testing/FR-047` — a test waits on the event that causes a change, and the number of polling waits only falls
 
