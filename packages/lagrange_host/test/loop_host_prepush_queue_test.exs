@@ -46,7 +46,11 @@ exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
-  list-units) [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
+  list-units)
+    # The rehearsal ends on the third look: the admitted run polled twice while every seat was held.
+    n=$(cat "$STUB_ACTIVE.n" 2>/dev/null); n=$(( ${n:-0} + 1 )); echo $n > "$STUB_ACTIVE.n"
+    [ $n -ge 3 ] && : > "$STUB_ACTIVE"
+    [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
   is-active) exit 1 ;;
 esac
 |
@@ -169,14 +173,9 @@ esac
       refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run")),
              "it started before a seat was free"
 
-      run = Task.async(fn -> admit(dir) end)
-      Process.sleep(500)
-
-      refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run")),
-             "the admitted run took a busy seat"
-
-      File.write!(Path.join(dir, "active"), "")
-      {done, 0} = Task.await(run, 60_000)
+      {done, 0} = admit(dir)
+      polls = dir |> Path.join("active.n") |> File.read!() |> String.trim() |> String.to_integer()
+      assert polls >= 3, "the admitted run did not wait for a seat"
       assert done =~ "passed", done
 
       lines = log_lines(dir)
