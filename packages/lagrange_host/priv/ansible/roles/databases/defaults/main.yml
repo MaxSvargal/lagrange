@@ -15,3 +15,17 @@ lagrange_tenant_cache_mb: "{{ (lagrange_total_mb | int) // 8 }}"
 lagrange_platform_max_connections: 100
 lagrange_platform_work_mb: 16
 lagrange_tenant_work_mb: 8
+
+# deployment/FR-373, deployment/FR-374: whole-cluster dumps under a root-only directory, one
+# subdirectory per kind, the newest of each cluster kept.
+lagrange_pg_dump_bin: /usr/local/sbin/lagrange-pg-dumps
+lagrange_pg_dump_dir: /var/backups/lagrange/postgresql
+lagrange_pg_dump_keep: 3
+lagrange_pg_dump_daily_keep: 7
+lagrange_pg_dump_daily_schedule: "*-*-* 02:10:00 UTC"
+# Prints a data directory's database directories (the numeric entries of base/) on one line
+# and its tablespace count on the next; exits 3 when the directory has no base/.
+lagrange_pg_dbdirs_sh: >-
+  d="$1"; [ -d "$d/base" ] || { echo "$d has no base directory" >&2; exit 3; };
+  ls -1A "$d/base" | grep -E '^[0-9]+$' | sort -n | tr '\n' ' '; echo;
+  ls -1A "$d/pg_tblspc" 2>/dev/null | grep -cE '^[0-9]+$' || true

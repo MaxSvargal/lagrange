@@ -14,9 +14,14 @@ defmodule LagrangeHost.LoopHostClusterTest do
     "pg_lsclusters" => ~S|#!/bin/sh
 cat "$STUB_CLUSTERS"
 |,
-    "pg_upgradecluster" => ~S|#!/bin/sh
-echo "pg_upgradecluster $@" >> "$STUB_LOG"
-|,
+    "pg_upgradecluster" => ~S"""
+    #!/bin/sh
+    echo "pg_upgradecluster $@" >> "$STUB_LOG"
+    old=$(awk -v v="$5" -v n="$6" '$1 == v && $2 == n {print $6}' "$STUB_CLUSTERS")
+    mkdir -p "$STUB_DATA/$2/$6"
+    cp -R "$old/base" "$STUB_DATA/$2/$6/base"
+    echo "$2  $6  5432 online postgres $STUB_DATA/$2/$6 /dev/null" >> "$STUB_CLUSTERS"
+    """,
     "pg_dropcluster" => ~S|#!/bin/sh
 echo "pg_dropcluster $@" >> "$STUB_LOG"
 |,
@@ -42,6 +47,7 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
     File.mkdir_p!(data)
     File.write!(Path.join(data, "PG_VERSION"), String.duplicate("x", 4096))
     File.mkdir_p!(Path.join(dir, "etc/17/main"))
+    for oid <- ~w(1 4 5 16384), do: File.mkdir_p!(Path.join([data, "base", oid]))
 
     rows =
       for {version, name, port, state} <- clusters do
@@ -97,6 +103,7 @@ printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n
           {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
           {"STUB_CLUSTERS", Path.join(dir, "clusters")},
           {"STUB_LOG", Path.join(dir, "log")},
+          {"STUB_DATA", Path.join(dir, "data")},
           {"STUB_FREE_KB", to_string(opts[:free_kb] || 100_000_000)},
           {"PATH", bin <> ":" <> System.get_env("PATH")}
         ]

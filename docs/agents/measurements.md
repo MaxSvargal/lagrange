@@ -69,3 +69,7 @@ MEASURED 2026-11-07, Ubuntu 24.04 dev server, Docker, Molecule in a systemd cont
 ## From the load flakes (`name-the-load-flakes-and-fix-them-at-their-causes`)
 
 MEASURED 2026-11-06, 14 shared schedulers, `mix gatehouse.flake --repeat 20` (`testing/FR-1047`): heavy run S5 (task 3.1, 19 of 20) and the archive index property (SCR-005) reproduced, then 20 of 20 after their fixes; the per-run `:tmp_dir` (task 3.6) 20 of 20 in two side-by-side copies; H1, H3 to H8 not reproduced on the base. Records: `2026.md`.
+
+## From the loop host's lost cluster (`keep-the-live-cluster`)
+
+MEASURED 2026-11-13 on the loop host: a minor PostgreSQL pin bump (18.6 to 18.7) ran the `databases` role's `pg_dropcluster --stop 18 main` on the live named cluster `main`, losing the loop and staging databases with no dump to restore; the turn limit fell back to 11 and was set to 32 by hand. Record: `keep-the-live-cluster` design, "Context".
