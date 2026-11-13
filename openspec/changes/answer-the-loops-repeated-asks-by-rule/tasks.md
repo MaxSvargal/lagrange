@@ -1,6 +1,9 @@
 ## 1. Announce and hold
 
-- [ ] 1.1 Write `coding-loop/FR-362/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/ask_row_test.exs` with a temp verdict stream; S1 is red on the base, where a park writes no row. Then append the `ask` and `closed` rows from `park_kept/6`, `answer` and `withdrawn/3`. Verify S1, S2 and the existing parking tests. Oracle: a row written only on the inbox read misses S1's timing; a `closed` row missing on withdraw fails S2 for a withdrawn run.
+- [x] 1.1 Write `coding-loop/FR-362/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/ask_row_test.exs` with a temp verdict stream; S1 is red on the base, where a park writes no row. Then append the `ask` and `closed` rows from `park_kept/6`, `answer` and `withdrawn/3`. Verify S1, S2 and the existing parking tests. Oracle: a row written only on the inbox read misses S1's timing; a `closed` row missing on withdraw fails S2 for a withdrawn run.
+  Verify: `MIX_ENV=test mix test test/lagrange/loop/ask_row_test.exs` in `packages/lagrange_loop` (3 tests, 0 failures); `mix precommit` exit 0. The rows are written by the `TaskRun` `:park`, `:resume` and `:fault` actions (`Lagrange.Loop.Store.Announce`), so every park path writes one.
+  Fault-injection: dropping the `:park` hook fails S1 and S2; dropping the `:fault` hook fails S2 on `closed[copy.id]["how"] == "withdrawn"`.
+  Caught-by: `ask_row_test.exs` `coding-loop/FR-362/S1`, `coding-loop/FR-362/S2`.
 - [ ] 1.2 Write `coding-loop/FR-363/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/parked_task_hold_test.exs`; S1 is red on the base, where a new run starts a session on task 2.1. Then add the store read of design D1 before `run_task` and the fold count of D2. Verify S1 to S3 and the `coding-loop/FR-313` tests. Oracle: holding by change alone, not task, holds X's other tasks and fails S1's second change setup; a fold that replaces the item drops `raised` and fails S2.
 
 ## 2. Rule answers

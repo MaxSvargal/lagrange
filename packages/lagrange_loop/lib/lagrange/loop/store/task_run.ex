@@ -43,6 +43,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
       description("Parks the task on an ask a person answers.")
       accept([:ask, :ref, :session_id])
       change(transition_state(:waiting))
+      change({Lagrange.Loop.Store.Announce, on: :park})
       require_atomic?(false)
     end
 
@@ -55,6 +56,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
     update :resume do
       description("Resumes a parked task with a person's answer.")
       change(transition_state(:running))
+      change({Lagrange.Loop.Store.Announce, on: :resume})
       require_atomic?(false)
     end
 
@@ -83,6 +85,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
       description("Ends the task on a harness fault.")
       accept([:ask])
       change(transition_state(:failed))
+      change({Lagrange.Loop.Store.Announce, on: :fault})
       require_atomic?(false)
     end
 
