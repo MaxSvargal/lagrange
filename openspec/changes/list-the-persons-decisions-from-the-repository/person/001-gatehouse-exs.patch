@@ -3,6 +3,7 @@ Closes: let-an-agent-rewrite-a-test-under-review 2.2, keep-repository-text-in-en
 Not in it: validate-the-platforms-prompts 2.5. Lagrange's precommit steps are listed in `Ops.Gates` (`ops/lib/gates.ex`), not in this file, and `mix gatehouse.prompt_names` does not exist yet (task 2.1); see that change's SCR-001.
 Covers: openspec/changes/let-an-agent-rewrite-a-test-under-review/tasks.md#2.2
 Covers: openspec/changes/keep-repository-text-in-english/tasks.md#4.2
+Blast-radius: contained
 
 --- a/.gatehouse.exs
 +++ b/.gatehouse.exs
