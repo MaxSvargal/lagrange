@@ -21,6 +21,12 @@ defmodule Lagrange.Loop.Store.Item do
     create :open do
       description("Opens an item.")
       accept([:repo_root, :kind, :addressee, :change, :task, :reason, :evidence, :key, :data])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+    end
+
+    destroy :destroy do
+      description("Removes an item a rehearsal left behind (`coding-loop/FR-379`).")
+      primary?(true)
     end
 
     update :close do
