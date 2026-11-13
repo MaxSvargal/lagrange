@@ -307,7 +307,7 @@ touches it, and a migrated row is its old row plus its band.
 ### Notes from the implementation
 
 - `.gatehouse.exs` is protected, so the bands, the hot set and the spec
-  cap wait on `patches/declare-bands-tiers-and-spec-cap.patch` (task
+  cap wait on `person/001-declare-bands-tiers-and-spec-cap.patch` (task
   6.2). Until a person applies it every row keeps `{0, 0}` and nothing
   is hot.
 - `Gatehouse.OpenSpec.SpecBytes` reads one `spec_cap:` when it is set
