@@ -158,8 +158,8 @@ defmodule Lagrange.Loop.Agent.Cli do
           event ->
             events = [event | events]
 
-            with context when is_integer(context) <- Stream.call_context(event),
-                 :halt <- on_call.(context) do
+            with {id, context} <- Stream.call(event),
+                 :halt <- on_call.(context, id) do
               stop(port)
               {Enum.reverse(events), :halted, true}
             else

@@ -2,11 +2,14 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   @moduledoc """
   A coder that plays a script instead of a model: each turn takes the next
   step, writes its files into the worktree, reports its calls' usage as
-  `stream-json` events (calling `on_call` per call, as the CLI adapter
-  does) and ends with its closing note. Every request is logged.
+  `stream-json` events (calling `on_call` per event with the call's
+  context and message id, as the CLI adapter does) and ends with its
+  closing note. Every request is logged.
 
   A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
-  `calls:` (contexts, or `{context, tools}`; default `[1000]`), `output:`
+  `calls:` (contexts, or `{context, tools}`; default `[1000]`), `blocks:`
+  (events per call, one message id, as the CLI streams content blocks;
+  default 1), `output:`
   (tokens per call, default 100), `note:` (a map, or `:none`),
   `soft_note:` (the note when the stable-point message reached the
   turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
@@ -94,33 +97,44 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
             context -> {context, if(edits? and i == last, do: ["Edit"], else: ["Read"])}
           end
 
-        event = %{
-          "type" => "assistant",
-          "session_id" => session,
-          "message" => %{
-            "id" => "msg-#{session}-#{System.unique_integer([:positive])}",
-            "usage" => %{
-              "input_tokens" => context,
-              "output_tokens" => Map.get(step, :output, 100)
-            },
-            "content" =>
-              Enum.map(
-                tools,
-                &%{
-                  "type" => "tool_use",
-                  "id" => "tu-#{System.unique_integer([:positive])}",
-                  "name" => &1
-                }
-              )
-          }
-        }
+        id = "msg-#{session}-#{System.unique_integer([:positive])}"
+        blocks = Map.get(step, :blocks, 1)
+
+        uses =
+          Enum.map(
+            tools,
+            &%{
+              "type" => "tool_use",
+              "id" => "tu-#{System.unique_integer([:positive])}",
+              "name" => &1
+            }
+          )
 
         soft = soft or soft_seen?(request)
 
-        case request.on_call.(context) do
-          :halt -> {:halt, {[event | events], true, soft}}
-          :cont -> {:cont, {[event | events], false, soft or soft_seen?(request)}}
-        end
+        # One event per content block, as the CLI streams them; the last block holds the tool uses.
+        Enum.reduce_while(1..blocks, {:cont, {events, false, soft}}, fn block, {_, acc} ->
+          {events, _halted, soft} = acc
+
+          event = %{
+            "type" => "assistant",
+            "session_id" => session,
+            "message" => %{
+              "id" => id,
+              "usage" => %{
+                "input_tokens" => context,
+                "output_tokens" => Map.get(step, :output, 100)
+              },
+              "content" =>
+                if(block == blocks, do: uses, else: [%{"type" => "text", "text" => "block"}])
+            }
+          }
+
+          case request.on_call.(context, id) do
+            :halt -> {:halt, {:halt, {[event | events], true, soft}}}
+            :cont -> {:cont, {:cont, {[event | events], false, soft or soft_seen?(request)}}}
+          end
+        end)
       end)
 
     events =

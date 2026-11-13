@@ -61,7 +61,7 @@ defmodule Lagrange.Loop.AccountsTest do
       resume: resume,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
   defp opts(profile, extra \\ []) do
