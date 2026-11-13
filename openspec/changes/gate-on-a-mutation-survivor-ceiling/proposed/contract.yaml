@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1214/S1
+    test: test/gatehouse/mutation/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1214/S2
+    test: test/gatehouse/mutation/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1214/S3
+    test: test/gatehouse/steps_test.exs
+    app: gatehouse
+  - id: verification/FR-1214/S4
+    test: test/gatehouse/mutation/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1214/S5
+    test: test/gatehouse/steps_test.exs
+    app: gatehouse
+  - id: verification/FR-1215/S1
+    test: test/gatehouse/mutation/cli_test.exs
+    app: gatehouse
+  - id: verification/FR-1215/S2
+    test: test/gatehouse/mutation/cli_test.exs
+    app: gatehouse
+  - id: verification/FR-1215/S3
+    test: test/gatehouse/mutation/cli_test.exs
+    app: gatehouse
+  - id: verification/FR-1215/S4
+    test: test/gatehouse/mutation/cli_test.exs
+    app: gatehouse
+  - id: verification/FR-1216/S1
+    test: test/gatehouse/mutation_test.exs
+    app: gatehouse
+  - id: verification/FR-1216/S2
+    test: test/gatehouse/mutation_test.exs
+    app: gatehouse
+  - id: verification/FR-020/S1
+    test: test/gatehouse/steps_test.exs
+    app: gatehouse
