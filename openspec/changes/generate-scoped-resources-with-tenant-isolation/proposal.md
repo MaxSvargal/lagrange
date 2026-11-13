@@ -77,14 +77,23 @@ block in the template.
 Escape hatch: delete the extension and the block from the generated file;
 the application keeps Ash's filter and its checks.
 
+## Follow-ups
+
+- `enforce-row-security-in-generated-apps` (named, not drafted): bring the
+  switch of `platform/FR-078` (`Lagrange.Platform.RowLevelSecurity`, today in
+  `lagrange_kernel`) to a generated application, so the policy this change
+  creates is enforced there. Until it lands the policy is inert, and the
+  generated application's usage rules say so.
+- `SCR-001` (`scr/001-name-the-extension-library-in-fr-014.md`): rewords
+  `platform/FR-014` for the new dependency. Proposed, undecided.
+
 ## Non-Goals
 
 - The derivation itself, the compile-time key check and `tables/0`
   (FR-248).
-- Turning enforcement on in a generated application. The switch
-  (`Lagrange.Platform.RowLevelSecurity`) lives in `lagrange_kernel`, which a
-  generated application does not depend on; the policy is created and stays
-  inert until a product adds the switch.
+- Turning enforcement on in a generated application: the follow-up above.
+  The switch lives in `lagrange_kernel`, which a generated application does
+  not depend on; the policy is created and stays inert.
 - `tenant_content` on generated resources: what is erased or exported when
   an organization leaves is the application's decision.
 - Account-scoped and visitor-scoped entities.
