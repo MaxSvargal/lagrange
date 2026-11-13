@@ -247,7 +247,7 @@ defmodule Gatehouse.SourceRulesTest do
   end
 
   describe "test hygiene rows" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "testing/FR-053/S4"
     test "the ceiling only falls, and a count over its row is reported, not failed", %{
       tmp_dir: dir

@@ -7,7 +7,7 @@ defmodule LagrangeHost.HostScenariosRenderTest do
 
   alias Mix.Tasks.Host.Scenarios
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   setup %{tmp_dir: root} do

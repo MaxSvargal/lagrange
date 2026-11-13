@@ -6,7 +6,7 @@ defmodule LagrangeHost.HostLoopTopologyTest do
   @switch System.get_env("LAGRANGE_TOPOLOGY_CONTAINER") in ["1", "true"]
 
   @moduletag :topology_container
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(90)
   @moduletag skip: if(@switch, do: false, else: "LAGRANGE_TOPOLOGY_CONTAINER is not set")
 

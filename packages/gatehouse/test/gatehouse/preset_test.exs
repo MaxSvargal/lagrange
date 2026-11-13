@@ -3,7 +3,7 @@ defmodule Gatehouse.PresetTest do
 
   alias Gatehouse.{Brief, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp brief(dir) do
     Brief.main(["--gates"], dir)

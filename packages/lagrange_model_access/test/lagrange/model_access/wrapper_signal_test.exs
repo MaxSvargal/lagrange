@@ -10,7 +10,7 @@ defmodule Lagrange.ModelAccess.WrapperSignalTest do
 
   @harness Path.expand("../../fixtures/wrapper/signal.c", __DIR__)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     binary = Path.join(dir, "signal")

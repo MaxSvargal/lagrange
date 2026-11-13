@@ -3,7 +3,7 @@ defmodule Gatehouse.ShellcheckStepTest do
 
   alias Gatehouse.{Config, GitFixture, Result}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fake """
   #!/bin/sh
@@ -64,6 +64,33 @@ defmodule Gatehouse.ShellcheckStepTest do
     assert argv =~ "-S\nwarning"
     assert argv =~ "scripts/run.sh"
     refute argv =~ "scripts/old.sh"
+  end
+
+  @tag scenario: "testing/FR-1259/S2"
+  test "a whole run reads a tracked extension-less file with a shell shebang", %{tmp_dir: dir} do
+    repo = Path.join(dir, "repo")
+    File.mkdir_p!(repo)
+
+    GitFixture.repo!(repo, %{
+      "scripts/run.sh" => "#!/bin/sh\necho ok\n",
+      "files/lane-gate" => "#!/usr/bin/env bash\necho ok\n",
+      "files/tool" => "#!/usr/bin/env python3\nprint(1)\n",
+      "files/notes.txt" => "#!/bin/sh\n"
+    })
+
+    fake = fake_shellcheck(dir)
+
+    assert :ok =
+             Config.with_override(:shellcheck, fake, fn ->
+               Gatehouse.Shellcheck.run(repo, [])
+               :ok
+             end)
+
+    argv = File.read!(Path.join(dir, "bin/argv"))
+    assert argv =~ "scripts/run.sh"
+    assert argv =~ "files/lane-gate"
+    refute argv =~ "files/tool"
+    refute argv =~ "notes.txt"
   end
 
   test "with no shellcheck and no Docker the step fails naming how to install it", %{

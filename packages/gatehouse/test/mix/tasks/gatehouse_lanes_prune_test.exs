@@ -6,7 +6,7 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
   alias Gatehouse.{Config, GitFixture}
   alias Mix.Tasks.Gatehouse.Lanes.Prune
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
 

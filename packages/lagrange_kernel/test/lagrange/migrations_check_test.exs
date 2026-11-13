@@ -12,7 +12,7 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
 
   alias Mix.Tasks.Lagrange.Migrations.Check
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @drop_notes """
   defmodule Shop.Repo.Migrations.DropNotes do

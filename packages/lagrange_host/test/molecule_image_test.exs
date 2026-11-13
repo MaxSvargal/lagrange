@@ -6,7 +6,7 @@ defmodule LagrangeHost.MoleculeImageTest do
   alias LagrangeHost.Molecule
   alias LagrangeHost.Molecule.Image
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     roles = Path.join(root, "roles")

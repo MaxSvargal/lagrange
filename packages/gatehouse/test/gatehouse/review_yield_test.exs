@@ -4,7 +4,7 @@ defmodule Gatehouse.ReviewYieldTest do
 
   alias Gatehouse.Review.{Finding, Yield}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp finding(line, rule \\ "blast.removed") do
     Finding.new!(

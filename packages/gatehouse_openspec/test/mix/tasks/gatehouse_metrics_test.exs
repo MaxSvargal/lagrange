@@ -60,7 +60,7 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
     end)
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1134/S1"
   test "a missed target does not fail", %{tmp_dir: root} do
     repo!(root, at(-30, 0))
@@ -81,7 +81,7 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
     assert out =~ ~r/escaped per 10 landings\s+2\.0\s+target 1\.0\s+MISSED/
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1134/S2"
   test "targets only tighten without a change", %{tmp_dir: root} do
     repo!(root, at(-30, 0))
@@ -101,7 +101,7 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
     assert File.read!(path) =~ "lead_time_median\tlower\t70\tsome-change\n"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1134/S2"
   test "raising a metric with no row names the targets file, not a module attribute", %{
     tmp_dir: root
@@ -117,7 +117,7 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
     assert File.read!(path) == "lead_time_median\tlower\t60\tthis-change\n"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1134/S3"
   test "a thin week and the data line", %{tmp_dir: root} do
     repo!(root, at(-30, 0))
@@ -145,7 +145,7 @@ defmodule Mix.Tasks.Gatehouse.MetricsTest do
              ~r/events 86; .*actor inferred 23%; .*excluded 4; test rows skipped 10;/
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1134/S4"
   test "several repositories", %{tmp_dir: root} do
     [a, b] = for name <- ~w(a b), do: Path.join(root, name)

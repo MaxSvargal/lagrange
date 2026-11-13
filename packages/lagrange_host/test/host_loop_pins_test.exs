@@ -6,7 +6,7 @@ defmodule LagrangeHost.HostLoopPinsTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fixtures Path.expand("fixtures", __DIR__)
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

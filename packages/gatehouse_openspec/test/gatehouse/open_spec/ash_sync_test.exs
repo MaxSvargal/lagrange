@@ -42,7 +42,7 @@ defmodule Gatehouse.OpenSpec.AshSyncTest do
 
   alias Gatehouse.OpenSpec.AshSync
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @start "<!-- ash-derived:start domain=Shop.SalesOrders -->"
   @stop "<!-- ash-derived:end -->"

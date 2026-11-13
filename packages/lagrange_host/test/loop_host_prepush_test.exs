@@ -6,7 +6,7 @@ defmodule LagrangeHost.LoopHostPrepushTest do
 
   import Bitwise
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   import LagrangeHost.LoopHostCase

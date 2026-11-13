@@ -11,7 +11,7 @@ defmodule LagrangeHost.LocalPlayTest do
 
   alias LagrangeHost.LocalPlay
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
 
   describe "local?/1" do

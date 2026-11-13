@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.LaneNewBaseTest do
 
   alias Gatehouse.OpenSpec.LaneNew
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")

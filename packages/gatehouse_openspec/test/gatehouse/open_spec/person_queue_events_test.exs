@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueEventsTest do
 
   alias Gatehouse.OpenSpec.PersonQueue
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @proposal """
   ## Why

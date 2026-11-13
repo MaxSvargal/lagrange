@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.RaiseDecidedTest do
   alias Gatehouse.Bookkeeping.Raises
   alias Gatehouse.OpenSpec.RaiseDecided
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @row "docs/agents/conventions.md"
 

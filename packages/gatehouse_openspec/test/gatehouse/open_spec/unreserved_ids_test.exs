@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.UnreservedIdsTest do
 
   alias Gatehouse.OpenSpec.{IdClaims, IdNext, UnreservedIds}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp fixture!(root, remote? \\ false) do
     repo = Path.join(root, "repo")

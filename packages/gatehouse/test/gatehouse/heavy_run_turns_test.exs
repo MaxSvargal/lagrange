@@ -8,7 +8,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
 
   alias Gatehouse.HeavyRun.Turns
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @gib 1024 * 1024 * 1024

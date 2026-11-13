@@ -2,7 +2,7 @@ defmodule Lagrange.ConfigKeysCoverReadsTest do
   @moduledoc "Every `LAGRANGE_*` variable a runtime package reads has an owning row (`platform/FR-228`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @packages Path.expand("../../..", __DIR__)
   @suite_and_tooling ~w(

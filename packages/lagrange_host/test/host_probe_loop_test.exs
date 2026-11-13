@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fixtures Path.expand("fixtures", __DIR__)
 
@@ -159,7 +159,7 @@ defmodule LagrangeHost.HostProbeLoopTest do
   # Runs the task in `root` with a remote that executes each ssh command locally against the stubs.
   defp probe(dir, root, args) do
     runner = fn "ssh", [_target, command], opts ->
-      env = [{"STUB_DIR", dir}, {"STUB_LOG", Path.join(dir, "log")}]
+      env = [{"STUB_DIR", dir}, {"STUB_LOG", Path.join(dir, "log")}, {"CLAUDE_CONFIG_DIR", nil}]
       path = Path.join(dir, "sudo") <> ":" <> System.get_env("PATH")
 
       System.cmd("sh", ["-c", command],

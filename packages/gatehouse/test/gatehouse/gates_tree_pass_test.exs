@@ -4,7 +4,7 @@ defmodule Gatehouse.GatesTreePassTest do
 
   alias Gatehouse.Verdicts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: repo} do
     git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)

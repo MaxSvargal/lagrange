@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostWithoutScriptsTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "deployment/FR-267/S1"
 
   @inventory """

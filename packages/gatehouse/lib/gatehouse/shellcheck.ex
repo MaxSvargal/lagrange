@@ -1,8 +1,8 @@
 defmodule Gatehouse.Shellcheck do
   @moduledoc """
   The `shellcheck` step (`testing/FR-1133`): `shellcheck -S warning` on the
-  scripts the planner names, or on every tracked `.sh` file when it names
-  none. The local binary runs it, else the `koalaman/shellcheck:stable`
+  scripts the planner names, or on every tracked `.sh` file and extension-less
+  file with a shell shebang when it names none. The local binary runs it, else the `koalaman/shellcheck:stable`
   image when Docker answers; with neither the step fails with how to
   install it.
   """
@@ -10,6 +10,7 @@ defmodule Gatehouse.Shellcheck do
   alias Gatehouse.Config
 
   @image "koalaman/shellcheck:stable"
+  @shebang ~r{\A#![ \t]*(?:\S*/)?(?:env[ \t]+(?:-\S+[ \t]+)?)?(?:ba|da|k)?sh(?:[ \t]|\r?\n|\z)}
   @args ["-S", "warning", "-x", "-f", "gcc"]
 
   @doc "Runs shellcheck under `root` on `argv`'s scripts, or on every tracked one when `argv` is empty."
@@ -24,9 +25,20 @@ defmodule Gatehouse.Shellcheck do
   defp scripts(_root, [_ | _] = argv), do: argv
 
   defp scripts(root, []) do
-    {out, 0} = System.cmd(Config.override(:git) || "git", ~w(ls-files -z -- *.sh), cd: root)
-    String.split(out, <<0>>, trim: true)
+    {out, 0} = System.cmd(Config.override(:git) || "git", ~w(ls-files -z), cd: root)
+
+    out
+    |> String.split(<<0>>, trim: true)
+    |> Enum.filter(fn path ->
+      String.ends_with?(path, ".sh") or
+        (Path.extname(path) == "" and shebang?(File.read(Path.join(root, path))))
+    end)
   end
+
+  @doc "Whether a file read as `{:ok, text}` starts with an `sh`, `bash`, `dash` or `ksh` shebang."
+  @spec shebang?({:ok, binary()} | {:error, term()}) :: boolean()
+  def shebang?({:ok, text}), do: Regex.match?(@shebang, text)
+  def shebang?(_error), do: false
 
   defp runner do
     cond do

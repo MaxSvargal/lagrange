@@ -1,7 +1,7 @@
 defmodule Gatehouse.PassImportTreeTest do
   @moduledoc "A pass is imported by the tree of its commit, whatever the checkout holds (`testing/FR-1233`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.{Gates, PassImport}
 

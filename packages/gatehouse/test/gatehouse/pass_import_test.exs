@@ -1,7 +1,7 @@
 defmodule Gatehouse.PassImportTest do
   @moduledoc "A pass proven in another checkout is imported (`testing/FR-1111`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.{Gates, PassImport}
 

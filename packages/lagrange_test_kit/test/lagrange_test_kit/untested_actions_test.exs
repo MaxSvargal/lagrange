@@ -14,7 +14,7 @@ defmodule LagrangeTestKit.UntestedActionsTest do
   alias KitTest.Jottings, as: Notes
   alias Mix.Tasks.LagrangeTestKit.UntestedActions
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @caller """
   defmodule Shop.NotesTest do

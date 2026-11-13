@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.VerdictClassTest do
 
   alias Lagrange.Loop.{VerdictClass, Verdicts}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp row(id, fields) do
     [gate, commit, _run] = String.split(id, ":")
