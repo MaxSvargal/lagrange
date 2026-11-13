@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` and `mix openspec.check` green.
+- [x] 2.1 `mix precommit` and `mix openspec.check` green.

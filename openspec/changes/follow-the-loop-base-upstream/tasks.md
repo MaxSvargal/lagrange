@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate follow-the-loop-base-upstream --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate follow-the-loop-base-upstream --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
