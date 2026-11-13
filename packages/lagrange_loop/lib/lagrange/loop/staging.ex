@@ -13,6 +13,11 @@ defmodule Lagrange.Loop.Staging do
   (`coding-loop/FR-309`): exit 0 deploys, the digest is the output's last
   line `digest VALUE` or `none`, and a failure never rolls back.
 
+  With `staging: [release: [row:, dir:]]` it runs the release build, then
+  `sudo -n /usr/local/sbin/lagrange-serve ROW DIR` on the worktree's `dir`
+  (`coding-loop/FR-398`): the digest is the head, a failed build or install
+  holds staging and never rolls back (`coding-loop/FR-399`).
+
   The head is stable when no hold `staging` or `all` is set, no revert or
   landing is in progress, something landed since the ref, no landing
   came within `quiet_minutes`, and `prepush` passed on its tree: read
@@ -38,6 +43,7 @@ defmodule Lagrange.Loop.Staging do
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @ref "refs/deploy/staging"
+  @serve ["sudo", "-n", "/usr/local/sbin/lagrange-serve"]
   @gate "prepush"
   @hold "staging"
   @tail 20
@@ -432,18 +438,23 @@ defmodule Lagrange.Loop.Staging do
     env = Git.runner_env()
     deployed = Git.commit(root, @ref)
 
-    product = staging[:deploy]
-    argv = product || ["mix", "host.deploy", "--host", host, "--json"]
+    release = staging[:release]
+    product = staging[:deploy] || release
+    argv = staging[:deploy] || ["mix", "host.deploy", "--host", host, "--json"]
 
     with {:ok, _} <- step(run, "deps", ["mix", "deps.get"], dir, env),
-         {:ok, out} <- step(run, "deploy", argv, dir, env),
+         {:ok, out} <- install(run, release, argv, dir, env),
          {:ok, smokes} <- smoke(run, staging[:smoke] || [], dir, env) do
       Git.run!(root, ["update-ref", @ref, head])
 
       tag =
         tag!(root, head, opts[:now], [
           "commit: #{head}",
-          "digest: #{if product, do: last_digest(out), else: digest(out)}",
+          "digest: #{cond do
+            release -> head
+            product -> last_digest(out)
+            true -> digest(out)
+          end}",
           "called by: runner"
           | Enum.map(landed(root, deployed, head), &("landed: " <> &1)) ++
               Enum.map(smokes, fn {command, status} -> "smoke: #{command} exited #{status}" end)
@@ -463,6 +474,18 @@ defmodule Lagrange.Loop.Staging do
       {:error, failure} ->
         rollback = if !product and rollback?(failure), do: rollback(run, host, dir, env)
         failed(root, head, Map.put(failure, :rollback, rollback))
+    end
+  end
+
+  # The release setting (`coding-loop/FR-398`): the product's build, then the
+  # loop host's installer on the built directory; no setting runs `argv`.
+  defp install(run, nil, argv, dir, env), do: step(run, "deploy", argv, dir, env)
+
+  defp install(run, release, _argv, dir, env) do
+    env = env ++ release[:env]
+
+    with {:ok, _} <- step(run, "build", release[:build], dir, env) do
+      step(run, "serve", @serve ++ [release[:row], Path.join(dir, release[:dir])], dir, env)
     end
   end
 

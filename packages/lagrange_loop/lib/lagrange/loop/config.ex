@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.Config do
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
   (default 30), `smoke:`, the commands run after a staging deploy
   (`coding-loop/FR-045`), and `deploy:`, the argv run in place of
-  `mix host.deploy` (`coding-loop/FR-309`). `health:` holds `stall_minutes:` (default 30),
+  `mix host.deploy` (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`,
+  `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
   `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
   (default 1) and `tail_lines:` (default 40), the thresholds of the
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
@@ -89,7 +90,8 @@ defmodule Lagrange.Loop.Config do
     health: []
   ]
 
-  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil]
+  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
+  @release [build: ["mix", "release", "--overwrite"], env: []]
   @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
 
   @skills [
@@ -173,10 +175,55 @@ defmodule Lagrange.Loop.Config do
         raise ArgumentError,
               "loop: [staging: [deploy: #{inspect(section[:deploy])}]] is not a command's argv, a non-empty list of strings"
 
+      reason = release_refusal(section) ->
+        raise ArgumentError, "loop: [staging: [release: ...]] " <> reason
+
       true ->
-        Keyword.update!(section, :host, &(&1 && to_string(&1)))
+        section
+        |> Keyword.update!(:host, &(&1 && to_string(&1)))
+        |> Keyword.update!(:release, &(&1 && Keyword.merge(@release, &1)))
     end
   end
+
+  # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
+  # release directory inside the worktree, the build argv and its env pairs.
+  defp release_refusal(section), do: release_refusal(section[:release], section[:deploy])
+
+  defp release_refusal(nil, _deploy), do: nil
+
+  defp release_refusal(release, deploy) do
+    release = if Keyword.keyword?(release), do: release, else: nil
+
+    cond do
+      is_nil(release) ->
+        "is not a keyword list"
+
+      deploy != nil ->
+        "cannot be set together with deploy:"
+
+      Keyword.keys(release) -- [:row, :dir, :build, :env] != [] ->
+        "takes only row:, dir:, build: and env:"
+
+      not (is_binary(release[:row]) and release[:row] =~ ~r/^[a-z][a-z0-9-]*$/) ->
+        "needs row:, a lowercase account name"
+
+      not (is_binary(release[:dir]) and release[:dir] != "" and
+             Path.type(release[:dir]) == :relative and ".." not in Path.split(release[:dir])) ->
+        "needs dir:, a path inside the worktree"
+
+      not (Keyword.get(release, :build, ["mix", "release", "--overwrite"]) |> argv?()) ->
+        "build: is not a command's argv"
+
+      not (Keyword.get(release, :env, [])
+           |> Enum.all?(&match?({a, b} when is_binary(a) and is_binary(b), &1))) ->
+        "env: is not a list of {name, value} string pairs"
+
+      true ->
+        nil
+    end
+  end
+
+  defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)
