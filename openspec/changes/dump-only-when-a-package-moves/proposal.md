@@ -24,13 +24,15 @@ installed version equal to the pin, so the test file never saw the case.
   does not.
 - **A converge on a host that keeps a newer build is `ok` and writes no
   dump.**
+- **The pin is a floor.** The install task never downgrades a package
+  installed above its pin, and the read-back accepts an installed version
+  equal to or higher than the pin (design D3).
 
 ## Non-Goals
 
-- What the install task and the read-back do with a newer build. The
-  read-back still asserts equality with the pin; whether a newer build
-  should be accepted there is a separate choice for a person (design.md,
-  D3).
+- Downgrading a newer build to the pin. A downgrade of a running
+  PostgreSQL server risks the cluster's data; a person who wants the pin
+  exact removes the newer package by hand.
 - The dump script, its rotation, and the daily dump (`deployment/FR-374`).
 
 ## Capabilities

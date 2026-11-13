@@ -12,7 +12,7 @@ two are changes. The dump command prints `dumped ...`, which sets `changed`.
 **Goals:** dump exactly when a package would be installed or raised; keep a
 converge on a stable host free of changes and dumps.
 
-**Non-Goals:** the downgrade policy of the install task (D3).
+**Non-Goals:** downgrading a newer build (D3).
 
 ## Decisions
 
@@ -30,10 +30,14 @@ The test plays `package_dump.yml` with the installed version equal to the
 pin, older, absent, and newer. Equal and newer write no dump and report no
 change; older and absent dump once. The newer case is the one missing today.
 
-### D3. The newer build is left to a person
+### D3. The pin is a floor
 
 With a newer build installed, the install task and the read-back
-(`item.stdout == item.item.want`) may still act or fail. Which of "accept a
-newer build", "downgrade after a dump" or "refuse" is right changes what a
-pin means, so it is not decided here; the hand-back names it. This change
-only stops the dump from claiming a change that did not happen.
+(`item.stdout == item.item.want`) acted on a pin as an exact version. Three
+choices were open: accept a newer build, downgrade after a dump, or refuse.
+The pin is made a floor: the install task skips a package that dpkg sorts
+at or above its pin, and the read-back passes when the installed version is
+not lower than the pin. A downgrade of a running PostgreSQL server risks
+the cluster's data and runs against the distribution's security updates; a
+refusal would make every converge on such a host fail. Decided on
+2026-11-14 by the orchestrator for the owner under standing permission 13.
