@@ -164,6 +164,13 @@ fun Gatehouse.Lessons.record/3
 fun Gatehouse.Lessons.scrub/1
 fun Gatehouse.Lessons.scrub/2
 fun Gatehouse.Lessons.write/2
+fun Gatehouse.MergeDrivers.config/1
+fun Gatehouse.MergeDrivers.main/1
+fun Gatehouse.MergeDrivers.regenerate/2
+fun Gatehouse.MergeDrivers.regenerate/3
+fun Gatehouse.MergeDrivers.register/2
+fun Gatehouse.MergeDrivers.tasks/3
+fun Gatehouse.MergeDrivers.tasks/4
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
@@ -406,6 +413,7 @@ module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
 module Gatehouse.Lessons
+module Gatehouse.MergeDrivers
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
 module Gatehouse.Preset

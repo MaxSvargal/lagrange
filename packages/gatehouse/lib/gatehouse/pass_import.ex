@@ -28,7 +28,8 @@ defmodule Gatehouse.PassImport do
 
   @doc """
   Records the remote pass of `gate` for `commit` locally when the remote row's
-  tree equals the local tree of `commit` and the local tree is clean at it.
+  tree equals `commit^{tree}` (`testing/FR-1233`); a checkout elsewhere is not
+  read, one at `commit` must be clean there (`testing/FR-1111`).
   """
   @spec import_pass(String.t(), String.t(), remote, Path.t(), keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
@@ -67,7 +68,9 @@ defmodule Gatehouse.PassImport do
   end
 
   defp check_clean(root, sha, commit) do
-    if Gates.clean_head(root) == sha,
+    {head, _} = System.cmd("git", ["rev-parse", "--verify", "-q", "HEAD"], cd: root)
+
+    if String.trim(head) != sha or Gates.clean_head(root) == sha,
       do: :ok,
       else:
         {:error,
@@ -98,7 +101,8 @@ defmodule Gatehouse.PassImport do
 
       true ->
         {:error,
-         "#{remote.target} recorded #{sha} with another tree than this checkout's #{tree}; run `mix #{gate}` here"}
+         "#{remote.target} recorded #{sha} with another tree (#{Enum.join(Enum.uniq(rows), ", ")}) " <>
+           "than its tree here, #{tree}; run `mix #{gate}` here"}
     end
   end
 
