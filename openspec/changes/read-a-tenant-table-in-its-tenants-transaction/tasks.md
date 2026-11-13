@@ -23,5 +23,5 @@
 ## 3. Cost and rules
 
 - [x] 3.1 Measure a list read of 50 rows and an `Ash.count` on `TenantNote`, 200 runs each, with the switch off and on, on the local Postgres 17, and record the medians with `MEASURED <date>` in this change's design, Risks. {no-behavior: measurement} Verify the numbers are in design.md with the command that produced them. {tokens: 15000}
-- [ ] 3.2 Update the row-level security section of `packages/lagrange_kernel/usage-rules/tenancy.md`: a read outside a transaction runs in its tenant's transaction, `with_tenant/2` remains for raw queries and for a parent without the policy that aggregates over a tenant child. {no-behavior: documentation} Verify `mix precommit`. {tokens: 8000}
+- [x] 3.2 Update the row-level security section of `packages/lagrange_kernel/usage-rules/tenancy.md`: a read outside a transaction runs in its tenant's transaction, `with_tenant/2` remains for raw queries and for a parent without the policy that aggregates over a tenant child. {no-behavior: documentation} Verify `mix precommit`. {tokens: 8000}
 - [ ] 3.3 Run `mix precommit`, `mix openspec.check` and `openspec validate read-a-tenant-table-in-its-tenants-transaction --strict`. {no-behavior: gates} Verify each exits 0. {tokens: 8000}

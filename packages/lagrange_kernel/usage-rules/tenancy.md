@@ -107,9 +107,16 @@ MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
 - Off by default. The release applies the switch after its migrations;
   `mix lagrange.rls --enable | --disable | --check` does it by hand, and
   `--check` names a tenant table without its policy.
-- With it on, a read outside a transaction sees no tenant row and logs a
-  warning naming the resource: wrap it in `with_tenant/2`. Run the suite with
-  `LagrangeTestKit.RowLevelSecurity.enforced/3` over
+- With it on, an Ash read with a tenant outside a transaction runs in its
+  tenant's transaction through the platform repo's `TenantReads`: lists,
+  keyset reads, streams, counts, aggregates and `exists?` alike. Give the
+  read its scope when it is built (`Ash.Query.for_read/4` with `scope:`); a
+  query prepared without a tenant is not routed later.
+- `with_tenant/2` remains for a raw query and for a parent without the
+  policy that loads an aggregate over a tenant child: without it the child
+  rows are not counted. A repo that is not a platform repo still logs a
+  warning naming the resource for a read outside a transaction.
+- Run the suite with `LagrangeTestKit.RowLevelSecurity.enforced/3` over
   `Lagrange.Platform.RowLevelSecurity.tables/0` before switching it on.
 - Never `SET` the tenant for a session: a pooled connection would carry it to
   the next checkout.
