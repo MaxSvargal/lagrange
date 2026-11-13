@@ -5,7 +5,10 @@
 # run of body lines that holds a longer line. Trailers, indented lines,
 # lines whose overflow is one token (a URL), comments and the
 # `commit --verbose` diff stay as typed; words never change. Merge, revert
-# and autosquash subjects are left alone. One line per repair goes to
+# and autosquash subjects are left alone. A subject over 72 characters with a
+# space at or before column 68 is cut there, ends " ...", and its rest opens the
+# body as a "... " line (verification/FR-1208); a subject with no such space
+# stays for the check. One line per repair goes to
 # stderr. It never refuses: what needs judgment is the checks' to refuse.
 set -eu
 
@@ -77,7 +80,27 @@ awk -v width=72 -v repairs="$repairs" '
     s = line[subject]
     if (s ~ /^[a-z]/) { s = toupper(substr(s, 1, 1)) substr(s, 2); said("subject capitalised") }
     if (s ~ /[^.]\.$/) { s = substr(s, 1, length(s) - 1); said("final period dropped from the subject") }
+    folded = ""
+    if (length(s) > width) {
+      cut = 0
+      for (p = 68; p >= 2; p--) if (substr(s, p, 1) == " ") { cut = p; break }
+      if (cut > 0) {
+        folded = substr(s, cut + 1)
+        s = substr(s, 1, cut - 1)
+        sub(/ +$/, "", s)
+        s = s " ..."
+        sub(/^ +/, "", folded)
+        said("subject folded into the body")
+      }
+    }
     print s
+    if (folded != "") {
+      print ""
+      count = 1
+      marker = ""
+      unit[1] = "... " folded
+      flush()
+    }
 
     # The line after the subject must be blank; the checks judge it as typed.
     if (subject + 1 <= last) print line[subject + 1]
