@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-364/S1
+    test: test/mail_role_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-364/S2
+    test: test/mail_role_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-364/S3
+    test: test/mail_role_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-364/S4
+    test: test/mail_role_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-365/S1
+    test: test/host_mail_records_test.exs
+    app: lagrange_host
+  - id: deployment/FR-365/S2
+    test: test/host_mail_records_test.exs
+    app: lagrange_host
+  - id: accounts/FR-085/S1
+    test: test/lagrange/mailer/relay_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-085/S2
+    test: test/lagrange/mailer/relay_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-085/S3
+    test: test/lagrange/mailer/relay_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-085/S4
+    test: test/lagrange/mailer/relay_test.exs
+    app: lagrange_kernel
