@@ -1,0 +1,3 @@
+## 1. Preflight resolves in-repository links
+
+- [ ] 1.1 Write `coding-loop/FR-386/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs` over a fixture repository whose `openspec/schemas` is a link to a schema directory elsewhere in the repository; S1 and S3 red on the base. Then add the link resolution and the first-line finding of design D1 and D2 to `Lagrange.Loop.Preflight`. Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/preflight_test.exs`. Oracle: S1 returns no reason; S2 finds no outside file in the extract; S3 reads the finding on line one.
