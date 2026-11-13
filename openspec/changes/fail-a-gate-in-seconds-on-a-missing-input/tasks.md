@@ -7,7 +7,10 @@
 
 ## 2. Static mode check
 
-- [ ] 2.1 Write `testing/FR-1237/S1` and `S2` first in `packages/gatehouse/test/gatehouse/shebang_mode_test.exs` with a temp repository; S1 is red on the base. Then add the `shebang_mode` step of design D6 to the static tier and to the Lagrange step list. Verify S1 and S2. Oracle: reading the work tree's mode instead of the index passes S1 on a checkout where the file was `chmod`-ed but not staged.
+- [x] 2.1 Write `testing/FR-1237/S1` and `S2` first in `packages/gatehouse/test/gatehouse/shebang_mode_test.exs` with a temp repository; S1 is red on the base. Then add the `shebang_mode` step of design D6 to the static tier and to the Lagrange step list. Verify S1 and S2. Oracle: reading the work tree's mode instead of the index passes S1 on a checkout where the file was `chmod`-ed but not staged.
+  - Verified: `mix test test/gatehouse/shebang_mode_test.exs` passes S1 and S2; `mix gatehouse.table` finds a fix for the step.
+  - Fault-injection: the mode read from the work tree instead of the index.
+  - Caught-by: `testing/FR-1237/S1` "it reads the index, not the work tree" in `shebang_mode_test.exs`.
 
 ## 3. First red at once
 

@@ -31,6 +31,7 @@ defmodule Ops.Gates do
     "source_rules" => :reads,
     "text" => :reads,
     "readonly" => :reads,
+    "shebang_mode" => :reads,
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
@@ -376,6 +377,26 @@ defmodule Ops.Gates do
     ]
   end
 
+  # Templates, fixtures and deployed files keep mode 100644 on purpose: the
+  # role that deploys one sets its mode, and a fixture is read, not run
+  # (`testing/FR-1237`). A script anywhere else must be 100755.
+  @shebang_allow [
+    "openspec/changes/archive/**",
+    "**/*.j2",
+    "**/test/fixtures/**",
+    "packages/lagrange_host/priv/ansible/**",
+    "packages/lagrange_host/priv/molecule/**",
+    "packages/lagrange_hosting/priv/ansible/**",
+    "packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh"
+  ]
+
+  defp shebang_mode do
+    %{
+      Gatehouse.Steps.step(:shebang_mode)
+      | run: fn _argv -> Gatehouse.ShebangMode.run(@root, allow: @shebang_allow) end
+    }
+  end
+
   # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
   # the globs of `Ops.DocLinks`.
   defp doc_links do
@@ -475,6 +496,7 @@ defmodule Ops.Gates do
       },
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
+      shebang_mode(),
       prompt_names(),
       doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
