@@ -15,7 +15,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/commit_msg_text_test.exs -- "a Cyrillic body line is refused and an English message passes"
   Fault-injection: packages/gatehouse/priv/githooks/commit-msg-text -- replaced the `cyrillic: :forbid` test with `true`
   Caught-by: packages/gatehouse/test/gatehouse/commit_msg_text_test.exs -- "with the rule off a Cyrillic message passes"
-- [ ] 2.2 (attended) A person applies `patches/commit-msg.patch` to `.githooks/commit-msg` (`git apply openspec/changes/keep-repository-text-in-english/patches/commit-msg.patch`): it counts the subject in characters and calls the helper.
+- [ ] 2.2 {person: person/001-commit-msg.patch} A person applies `person/001-commit-msg.patch` to `.githooks/commit-msg` (`git apply openspec/changes/keep-repository-text-in-english/person/001-commit-msg.patch`): it counts the subject in characters and calls the helper.
   Deferred: `.githooks/` is protected from agents in this workspace; the patch is checked with `git apply --check`.
 
 ## 3. Clean the tree
@@ -29,11 +29,11 @@
 
 ## 4. Left for a person
 
-- [ ] 4.1 (attended) Translate the Cyrillic examples in `openspec/specs/agents/spec.md` (the deliverable naming scenario: name the non-Latin product in prose, or write it as escapes) and `openspec/specs/assets/spec.md` (the download scenarios naming non-Latin file names), through an SCR or a change delta, with the archived copy in `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md`; then drop their two `text: [allow:]` entries.
+- [ ] 4.1 {person: person/002-translate-the-cyrillic-examples-in-openspec.md} Translate the Cyrillic examples in `openspec/specs/agents/spec.md` (the deliverable naming scenario: name the non-Latin product in prose, or write it as escapes) and `openspec/specs/assets/spec.md` (the download scenarios naming non-Latin file names), through an SCR or a change delta, with the archived copy in `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md`; then drop their two `text: [allow:]` entries.
   Deferred: `openspec/specs/**` is read-only to agents.
   Carried by `translate-the-agents-and-assets-specs` (owner, 2026-11-05: one change translates the two specs and the archived copy with zero change in meaning). That change's archive commit applies its MODIFIED deltas, rewrites the archived copy and drops the two entries; tick this task in that commit (its task 2.3).
   SCR-001 (`scr/001-two-specs-hold-cyrillic-examples.md`) is answered by the same change: its proposed replacement (escapes, archived copy follows, the two entries go) is what that change does, with an English gloss after each escape.
-- [ ] 4.2 (attended) A person adds `".gatehouse.exs"` to `readonly:` in `.gatehouse.exs`, so only a person changes `text: [allow:]` (design D5).
+- [ ] 4.2 {person: person/003-a-person-adds-gatehouse-exs-to.md} A person adds `".gatehouse.exs"` to `readonly:` in `.gatehouse.exs`, so only a person changes `text: [allow:]` (design D5).
   Deferred: an agent's own diff edits `.gatehouse.exs`, so the `readonly` step would refuse it.
 
 ## 5. Gates

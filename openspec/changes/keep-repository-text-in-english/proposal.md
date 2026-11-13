@@ -22,7 +22,7 @@ counts bytes.
   `packages/gatehouse/priv/githooks/commit-msg-text`, refuses a message with
   Cyrillic in its subject or body and names the line. Lagrange's
   `.githooks/commit-msg` calls it and counts the subject in characters (a
-  person applies `patches/commit-msg.patch`: `.githooks/` is protected from
+  person applies `person/001-commit-msg.patch`: `.githooks/` is protected from
   agents).
 - **An allowlist a person owns.** `text: [allow: [{glob, reason}]]` in
   `.gatehouse.exs`. An entry needs a reason; an entry that covers no
