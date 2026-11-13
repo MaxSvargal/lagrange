@@ -2,10 +2,11 @@ defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
   each change validates strictly in an extract of the `openspec/` tree of
-  `start.base`, never in the checkout (`coding-loop/FR-315`), the base ref
-  exists, the tools the settings name are on `PATH`, the coder's
-  environment holds no variable `forbidden_env` matches (named, never its
-  value), the loop's database answers, the checkout provides
+  `start.base` and the in-tree targets of its symlinks, never in the
+  checkout (`coding-loop/FR-315`), the base ref exists, the tools the
+  settings name are on `PATH`, the coder's environment holds no variable
+  `forbidden_env` matches (named, never its value), the loop's database
+  answers, the checkout provides
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
   has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
   runs no finish gate and refuses nothing over the state of the base
@@ -82,7 +83,13 @@ defmodule Lagrange.Loop.Preflight do
     tar = dir <> ".tar"
 
     try do
-      case Git.run(root, ["archive", "--format=tar", "-o", tar, ref, "openspec"]) do
+      case Git.run(root, [
+             "archive",
+             "--format=tar",
+             "-o",
+             tar,
+             ref | linked(root, ref, ["openspec"])
+           ]) do
         {:ok, _} -> :ok = :erl_tar.extract(String.to_charlist(tar), cwd: String.to_charlist(dir))
         {:error, _} -> :ok
       end
@@ -91,6 +98,48 @@ defmodule Lagrange.Loop.Preflight do
     after
       File.rm_rf!(dir)
       File.rm(tar)
+    end
+  end
+
+  defp linked(root, ref, paths) do
+    targets =
+      for {link, sha} <- links(root, ref, paths),
+          {:ok, target} <- [Git.run(root, ["cat-file", "blob", sha])],
+          {:ok, path} <- [inside(Path.dirname(link), target)],
+          !Enum.any?(paths, &(path == &1 or String.starts_with?(path, &1 <> "/"))),
+          match?({:ok, _}, Git.run(root, ["cat-file", "-e", "#{ref}:#{path}"])),
+          uniq: true,
+          do: path
+
+    if targets == [], do: paths, else: linked(root, ref, paths ++ targets)
+  end
+
+  defp links(root, ref, paths) do
+    case Git.run(root, ["ls-tree", "-r", ref | paths]) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n"),
+            ["120000 blob " <> sha, link] <- [String.split(line, "\t", parts: 2)],
+            do: {link, sha}
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp inside(dir, target) do
+    target
+    |> Path.split()
+    |> Enum.reduce_while(Path.split(dir), fn
+      "/", _ -> {:halt, :outside}
+      ".", acc -> {:cont, acc}
+      "..", [] -> {:halt, :outside}
+      "..", acc -> {:cont, List.delete_at(acc, -1)}
+      part, acc -> {:cont, acc ++ [part]}
+    end)
+    |> case do
+      :outside -> :error
+      [] -> :error
+      parts -> {:ok, Path.join(parts)}
     end
   end
 
