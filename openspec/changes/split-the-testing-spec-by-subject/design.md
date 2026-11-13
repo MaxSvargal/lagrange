@@ -62,7 +62,7 @@ The ids, per capability:
 
 An open change that MODIFIES a requirement this change removes would name
 an id its capability no longer holds. The scan of 2026-11-13 over
-`openspec/changes/*/specs/**` found ten, which stay in `testing`:
+`openspec/changes/*/specs/**` found ten, which stay in `testing`. It was rerun on 0d7a4bad5 and over every `lane/*` branch on 2026-11-14 (including `idle-seat`, `ash-builder-calls`, `gate-hygiene`, `handback-deps`): the same ten, and no lane touches a moved id:
 
 | Id | Open change that edits it |
 |---|---|
