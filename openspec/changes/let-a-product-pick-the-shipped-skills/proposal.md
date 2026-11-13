@@ -92,11 +92,13 @@ None.
 - RESHER: `skills: [only: ["lagrange-lane-protocol"]]` in
   `.gatehouse.exs`; one install drops the hand-added rows and the
   tracked `lagrange-loop` entry; the operator runs `--role operator` in
-  the checkout. Cost: one key, two commands, one commit. Escape hatch:
-  without the key nothing changes but the MCP entry.
+  the checkout.
+  Cost: one key, two commands, one commit.
+  Escape hatch: without the key nothing changes but the MCP entry.
 - Axonn, Reelsberry: their next loop-role install removes the tracked
-  `lagrange-loop` entry. Cost: the operator runs `--role operator` once
-  per checkout. Escape hatch: `claude mcp add` by hand, as at user scope.
+  `lagrange-loop` entry.
+  Cost: the operator runs `--role operator` once per checkout.
+  Escape hatch: `claude mcp add` by hand, as at user scope.
 
 ## Evidence
 

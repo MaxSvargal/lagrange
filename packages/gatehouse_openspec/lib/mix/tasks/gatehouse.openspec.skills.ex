@@ -1,22 +1,22 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
   use Boundary, classify_to: Gatehouse.OpenSpec
-  @shortdoc "Installs the shipped skills for Claude Code and Cursor"
+  @shortdoc "Installs the shipped skills for agent harnesses"
   @moduledoc """
-  Copies every skill shipped in `priv/claude_plugin/skills/` into the
-  folders Claude Code and Cursor read, and, at project scope once the
-  loop's mix task loads, adds the `lagrange-loop` MCP entry to
-  `.mcp.json` and `.cursor/mcp.json`. What it writes is recorded in
-  `.gatehouse/skills.json`; a file it did not write, or one edited since,
-  is reported and left, and the run exits non-zero.
+  Copies the skills of `priv/claude_plugin/skills/` into each harness's
+  skills folder (`claude`, `cursor`, `codex`, `agents`), one copy per
+  folder. `--role loop` (the default) installs the skills declared under
+  `skills: [only: [...]]` of `.gatehouse.exs`, all when none are, recorded
+  in `.gatehouse/skills.json`. `--role operator` installs the other skills
+  and the `lagrange-loop` MCP entry as local-only files, recorded in
+  `.gatehouse/skills.local.json` and listed in `.git/info/exclude`. A
+  foreign, edited or tracked target is left and the run exits non-zero.
 
-      mix gatehouse.openspec.skills --agents claude,cursor
-      mix gatehouse.openspec.skills --agents cursor --scope user
+      mix gatehouse.openspec.skills --agents claude
+      mix gatehouse.openspec.skills --role operator --agents claude,codex
       mix gatehouse.openspec.skills --agents claude,cursor --check
       mix gatehouse.openspec.skills --agents claude,cursor --uninstall
 
-  `--scope project` (the default) writes under the current directory,
-  `--scope user` under the home directory. With both agents in a scope
-  only `.claude/skills/` is written: Cursor reads it too.
+  `--scope user` writes under the home directory instead of the current one.
   """
   use Mix.Task
 
@@ -26,13 +26,20 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
   def run(argv) do
     {opts, _, invalid} =
       OptionParser.parse(argv,
-        strict: [agents: :string, scope: :string, check: :boolean, uninstall: :boolean]
+        strict: [
+          agents: :string,
+          scope: :string,
+          role: :string,
+          check: :boolean,
+          uninstall: :boolean
+        ]
       )
 
     if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
 
     agents = parse_agents(opts[:agents] || "claude")
     scope = parse_scope(opts[:scope] || "project")
+    role = parse_role(opts[:role] || "loop")
 
     mode = parse_mode(opts)
     Mix.Task.run("loadpaths")
@@ -41,6 +48,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
       SkillsInstall.run(mode,
         root: if(scope == :user, do: System.user_home!(), else: File.cwd!()),
         agents: agents,
+        role: role,
+        declared: SkillsInstall.declared(Gatehouse.Config.root()),
         scope: scope,
         source: Path.join(:code.priv_dir(:gatehouse_openspec), "claude_plugin/skills"),
         loop?: Mix.Task.get("lagrange.loop") != nil
@@ -83,6 +92,10 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
         Mix.raise("unknown agent #{inspect(name)}; known: #{Enum.join(Map.keys(known), ", ")}")
     end
   end
+
+  defp parse_role("loop"), do: :loop
+  defp parse_role("operator"), do: :operator
+  defp parse_role(other), do: Mix.raise("unknown role #{inspect(other)}; use loop or operator")
 
   defp parse_scope("project"), do: :project
   defp parse_scope("user"), do: :user
