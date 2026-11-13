@@ -13,7 +13,7 @@
 
 ## 2. Close
 
-- [ ] 2.1 Run `mix precommit`, `openspec validate
+- [x] 2.1 Run `mix precommit`, `openspec validate
   hold-the-loop-limit-above-open-sessions --strict`, `mix
   gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Done when
   all are green.

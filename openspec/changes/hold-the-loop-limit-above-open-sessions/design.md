@@ -39,7 +39,7 @@ loop database's share. A role test asserts the rendered limit equals
   gates' databases need until the old sessions end. That is the cost
   of not locking out the loop; the notice names it.
 
-## Open Questions
+## Notes
 
-- The headroom is `lagrange_loop_db_reserve` (20). Options: (a) reuse
-  it; (b) a separate variable. Recommendation: (a).
+- Decision: the headroom stays `lagrange_loop_db_reserve` (20); no separate variable.
+- `deployment/FR-380` and `deployment/FR-381` were reserved by repeated `id_next` runs while this change was written and are unused. They stay reserved for future use.
