@@ -97,13 +97,23 @@
 - name: The proof slice above the loop's sessions, and the memory ceiling of both
   ansible.builtin.include_tasks: slices.yml
 
-- name: The repository the owner proves with prepush, the row marked prepush
+- name: The repositories the owner proves with prepush, every row marked prepush (`deployment/FR-360`)
   ansible.builtin.set_fact:
+    lagrange_acct_prepush_rows: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | list }}"
     lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | first | default('') }}"
 
-- name: The prepush clone, the logs directory and the helper's settings
+- name: Each prepush repository's clones, the logs directory and the helper's settings
   ansible.builtin.include_tasks: prepush.yml
-  when: lagrange_acct_prepush_repo != ''
+  loop: "{{ lagrange_acct_prepush_rows }}"
+  loop_control:
+    loop_var: lagrange_prepush_row
+    label: "{{ lagrange_prepush_row.name }}"
+
+- name: The facts of the nightly proof and the legacy settings name the first prepush repository again
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_repo: "{{ lagrange_acct_prepush_rows[0].name }}"
+    lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_rows[0].name }}.git"
+  when: lagrange_acct_prepush_rows | length > 0
 
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml

@@ -1,6 +1,9 @@
 ## 1. Seats per repository
 
-- [ ] 1.1 Write `deployment/FR-360/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_repos_test.exs`, rendering the role's templates for an account with two `prepush: true` rows and driving `lagrange-prepush` with a stubbed `mix`; S1 is red on the base, where only the first row gets settings. Then render settings and seats per row (design D1) and run the row's `assets:` steps at run start. Verify S1, S2 and `loop_host_prepush_test.exs`. Oracle: keeping `| first` passes the Lagrange half of S1 and fails RESHER's.
+- [x] 1.1 Write `deployment/FR-360/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_repos_test.exs`, rendering the role's templates for an account with two `prepush: true` rows and driving `lagrange-prepush` with a stubbed `mix`; S1 is red on the base, where only the first row gets settings. Then render settings and seats per row (design D1) and run the row's `assets:` steps at run start. Verify S1, S2 and `loop_host_prepush_test.exs`. Oracle: keeping `| first` passes the Lagrange half of S1 and fails RESHER's.
+  - Verified: `loop_host_prepush_repos_test.exs` (5 tests) and `loop_host_prepush_test.exs` pass, 36 of 36 (2026-11-13).
+  - Fault-injection: the base role (one `| first` row) / Caught-by: S1 and S2, red on the base before the change (3 of 5 failed).
+  - The `assets:` steps are inlined in `lagrange-prepush` (`PREPUSH_ASSETS`); `prepare-a-products-browser-tier-on-a-loop-host` is not on this base, see the hand-back.
 - [ ] 1.2 After 1.1, write `deployment/FR-361/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_queue_test.exs` with a fake queue and a fake gate wrapper; S1 is red on the base, where a busy host refuses. Then enqueue, wrap and write the verdict row (design D2, D3). Verify S1 and S2. Oracle: calling the product alias directly records no pass in S1.
 
 ## 2. Stage from the verdict

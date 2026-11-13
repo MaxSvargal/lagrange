@@ -2,7 +2,9 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#                                         REPO names a repository marked prepush (settings in
+#                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers`
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
@@ -18,6 +20,10 @@ set -euo pipefail
 die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
 
 conf="${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}"
+# A first argument naming a repository with its own settings file selects it (deployment/FR-360).
+if [ -z "${LAGRANGE_PREPUSH_CONF:-}" ] && [ $# -ge 2 ] && [ "${1#-}" = "$1" ] && [ -r "$HOME/.config/lagrange/prepush-$1.env" ]; then
+  conf="$HOME/.config/lagrange/prepush-$1.env"; shift
+fi
 [ -r "$conf" ] || die "no $conf; this account has no repository marked prepush, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
@@ -90,7 +96,7 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
 branch="$1" since="${3:-}" nightly=""
 [ "$since" = --nightly ] && since="" nightly=1
 
@@ -164,16 +170,23 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
-    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6
+    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 assets=$7
+    # The assets steps of the row (deployment/FR-360/S2): npm ci when the lock file changed since the last good one, then the browser.
+    prepare_assets() {
+      ( cd "$assets" && lock="$(cksum < package-lock.json)" \
+        && { [ "$(cat node_modules/.lagrange-lock 2>/dev/null)" = "$lock" ] || { npm ci && mkdir -p node_modules && printf "%s\n" "$lock" > node_modules/.lagrange-lock; }; } \
+        && npx playwright install chromium-headless-shell )
+    }
     # Every branch of the mirror, the base included: the gates diff against the local base branch, and a
     # base older than the mirrors names changes this branch never made.
     ( git fetch -q --update-head-ok origin "$branch" "+refs/heads/*:refs/heads/*" \
       && git checkout -q --detach "$sha" \
-      && git clean -fdxq -e deps -e _build \
+      && git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} \
       && mix deps.get \
+      && { [ -z "$assets" ] || prepare_assets; } \
       && mix prepush ${since:+--since "$since"} \
       && { [ -z "$nightly" ] || LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; } ) > "$log" 2>&1
     echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly"
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${PREPUSH_ASSETS:-}"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
