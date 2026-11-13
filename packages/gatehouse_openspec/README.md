@@ -51,28 +51,40 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.hygiene [--check]` | gives each living requirement an id and each scenario an anchor; reports requirements over five normative sentences |
 | `mix gatehouse.openspec.archive_ready CHANGE [--verify]` | exits 1 printing each reason the change cannot be archived (`archive_ready: [verify:]` names the grader) |
 | `mix gatehouse.openspec.scenario_skeleton ID [--action Mod.fun]` | prints a keyed test for a scenario that fails until written |
-| `mix gatehouse.openspec.skills [--agents claude,cursor] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for Claude Code and Cursor (see below) |
+| `mix gatehouse.openspec.skills [--role loop\|operator] [--agents claude,cursor,codex,agents] [--scope project\|user] [--check\|--uninstall]` | installs the shipped skills for agent harnesses (see below) |
 | `mix gatehouse.openspec.ash_verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
 
-## Skills for Claude Code and Cursor
+## Skills for agent harnesses
 
 The plugin carries its skills under `priv/claude_plugin/skills/`, the one
 source. `mix gatehouse.openspec.skills` copies them where each agent
-reads skills: `.claude/skills/` for Claude Code, `.cursor/skills/` for
-Cursor alone. With both agents in one scope only `.claude/skills/` is
-written, because Cursor reads it too. `--scope user` writes under the home
-directory instead of the project.
+reads skills: `.claude/skills/` for Claude Code (`claude`),
+`.cursor/skills/` for Cursor (`cursor`), `.agents/skills/` for Codex CLI
+(`codex`) and any client of the shared convention (`agents`). One copy
+per folder; Cursor gets none of its own when `.claude/skills/` or
+`.agents/skills/` is written, since it reads both. `--scope user` writes
+under the home directory instead of the project.
 
-Every file it writes is recorded with its SHA-256 in
-`.gatehouse/skills.json`. A rerun writes nothing; a shipped update reaches
-a copy nobody touched. A file it did not write, or one edited since, is
-reported and left, and the run exits non-zero. `--check` names drift
-(`missing`, `outdated`, `edited`, `foreign`) and writes nothing.
-`--uninstall` removes only its own unchanged files.
+Two roles split the shipped skills. `--role loop` (the default) installs
+what the product declares in `.gatehouse.exs`, `skills: [only:
+["lagrange-lane-protocol"]]`, or every skill when it declares none, and
+records it in the tracked `.gatehouse/skills.json`: loop sessions and
+clones get these. `--role operator` installs the rest as local-only
+files, recorded in `.gatehouse/skills.local.json` and listed in a marked
+block of `.git/info/exclude`; a target git tracks is reported `tracked`
+and left.
 
-At project scope, once `mix lagrange.loop` loads, it also adds the
-`lagrange-loop` MCP server to `.mcp.json` and `.cursor/mcp.json`, keeping
-any other server; at user scope it prints the `claude mcp add` line.
+A rerun writes nothing; a shipped update reaches a copy nobody touched.
+A file it did not write, or one edited since, is reported and left, and
+the run exits non-zero. A recorded file the role no longer wants is
+removed while it matches its record. `--check` names drift (`missing`,
+`outdated`, `edited`, `foreign`, `stale`, `tracked`, `unexcluded`) and
+writes nothing. `--uninstall` removes only its own unchanged files.
+
+At project scope, once `mix lagrange.loop` loads, the operator role also
+adds the `lagrange-loop` MCP server to `.mcp.json` and `.cursor/mcp.json`,
+keeping any other server, and writes `.codex/config.toml` when it is
+missing; at user scope it prints the `claude mcp add` line.
 
 ## Process defaults
 

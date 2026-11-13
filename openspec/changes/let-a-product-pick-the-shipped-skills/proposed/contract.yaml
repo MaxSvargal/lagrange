@@ -1,0 +1,51 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-128/S4
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-131/S1
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-131/S2
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-131/S3
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-131/S4
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-131/S5
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-380/S1
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-380/S2
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-380/S3
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-380/S4
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-383/S1
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-383/S2
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-383/S3
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-383/S4
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
