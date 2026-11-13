@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1279/S1
+    test: test/gatehouse/source_rules/tmp_dir_tag_test.exs
+    app: gatehouse
+  - id: testing/FR-1279/S2
+    test: test/gatehouse/source_rules/tmp_dir_tag_test.exs
+    app: gatehouse
+  - id: testing/FR-1280/S1
+    test: test/gatehouse/source_rules/tmp_dir_tag_test.exs
+    app: gatehouse
+  - id: testing/FR-1280/S2
+    test: test/gatehouse/source_rules/tmp_dir_tag_test.exs
+    app: gatehouse
