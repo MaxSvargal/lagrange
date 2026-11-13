@@ -163,9 +163,11 @@ defmodule Gatehouse.OpenSpec.ObligationLockTest do
 
   property "a one-character edit in a normative sentence or a scenario clause changes the row" do
     check all(
-            sentences <- body(),
+            required <- sentence(true),
+            others <- body(),
+            at <- StreamData.integer(0..length(others)),
+            sentences = List.insert_at(others, at, required),
             normative = Enum.filter(sentences, &(&1 =~ "SHALL")),
-            normative != [],
             pick <- StreamData.integer(0..(length(normative) - 1))
           ) do
       base = row(requirement(sentences))
