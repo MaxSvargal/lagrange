@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1250/S1
+    test: test/gatehouse/tests/repeat_base_test.exs
+    app: gatehouse
+  - id: testing/FR-1250/S2
+    test: test/gatehouse/tests/repeat_base_test.exs
+    app: gatehouse
+  - id: testing/FR-1250/S3
+    test: test/gatehouse/tests/repeat_base_test.exs
+    app: gatehouse
+  - id: testing/FR-1251/S1
+    test: test/gatehouse/tests/repeat_base_test.exs
+    app: gatehouse
+  - id: testing/FR-1251/S2
+    test: test/mix/tasks/gatehouse_handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1251/S3
+    test: test/gatehouse/tests/repeat_base_test.exs
+    app: gatehouse
