@@ -30,3 +30,8 @@
   - Verified: `Gatehouse.ShebangMode.run/2` with the new allow-list returns `:ok` on the tree.
   - Fault-injection: `lagrange-status` set back to 100644 with `git update-index --chmod=-x`.
   - Caught-by: `shebang_mode` (`Gatehouse.ShebangMode.run/2`) reported that file with the fixing command; the existing `shebang_mode_test.exs` covers the same rule.
+
+- [x] 5.2 A local preflight check gets a 10 s ceiling; only the database probe keeps the 2 s timeout, so a loaded machine does not turn `git ls-files` or `df` into a gap that stops unrelated gate tests.
+  - Verified: `gate_preflight_test.exs` and `gates_since_test.exs` pass; `mix gatehouse.handback` failed on `GatesSinceTest` before this and not after.
+  - Fault-injection: the local ceiling set back to the 2 s timeout, with a check that sleeps 3 s.
+  - Caught-by: `testing/FR-1236` timeout scenario in `gate_preflight_test.exs` still holds for the database; the local-ceiling case is covered by `gates_since_test.exs` under load only.

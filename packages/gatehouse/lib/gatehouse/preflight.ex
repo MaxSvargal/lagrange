@@ -18,6 +18,7 @@ defmodule Gatehouse.Preflight do
   alias Gatehouse.{Config, Disk}
 
   @timeout_ms 2_000
+  @local_ms 10_000
   @postgres_ssl_request <<8::32, 80_877_103::32>>
 
   @type gap :: {input :: String.t(), fix :: String.t()}
@@ -31,19 +32,19 @@ defmodule Gatehouse.Preflight do
 
     checks = checks(root, opts)
 
+    # A local check shares a loaded machine with the gate, so it gets a wider
+    # ceiling than the database probe, which crosses the network.
+    tasks = Enum.map(checks, fn {name, _late, fun} -> {name, Task.async(fun)} end)
+
     results =
-      checks
-      |> Task.async_stream(fn {_name, _late, fun} -> fun.() end,
-        timeout: timeout,
-        on_timeout: :kill_task,
-        ordered: true,
-        max_concurrency: 16
-      )
-      |> Enum.zip(checks)
-      |> Enum.map(fn
-        {{:ok, result}, {name, _late, _fun}} -> {name, result}
-        {{:exit, _}, {name, late, _fun}} -> {name, {:gaps, [late.(timeout)]}}
-      end)
+      for {{name, task}, {_name, late, _fun}} <- Enum.zip(tasks, checks) do
+        limit = if name == "database", do: timeout, else: max(timeout, @local_ms)
+
+        case Task.yield(task, limit) || Task.shutdown(task, :brutal_kill) do
+          {:ok, result} -> {name, result}
+          _ -> {name, {:gaps, [late.(limit)]}}
+        end
+      end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
 
