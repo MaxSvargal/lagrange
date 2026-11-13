@@ -108,11 +108,33 @@ shown to be the cause:
    held as `signed_out` on every account at once, which matches "both
    accounts at the same minute" as well as a real sign-out would.
 
-Evidence to collect (a task, not a guess): the loop turns' raw
-`authentication_failed` events at 09:55Z, `.credentials.json` mtimes and
-`expiresAt` per account against 09:44Z, and a controlled run of `claude
-auth status --json` against a loop turn in flight on a rehearsal
-account.
+Evidence from the host, reported by the coordinator on 2026-11-13
+(file times there are MSK, UTC+3; converted here):
+
+- `/home/dev1/.claude/.credentials.json` mtime 06:26:42Z and
+  `/home/dev2/.claude/.credentials.json` mtime 06:26:47Z: both refreshed
+  3h18m before the converge (09:44Z) and not touched since. Neither the
+  converge nor the 09:55Z turns rewrote credentials. dev1's `expiresAt`
+  is about 4 hours ahead at the time of the report, so it had not expired.
+- `plugins/known_marketplaces.json`: dev2 at 09:42:57Z (inside the
+  converge), dev1 at 10:28Z (a later probe). `installed_plugins.json` and
+  `settings.json` date from 2026-11-08. The converge rewrote the
+  marketplace list under each account's config directory and nothing else
+  there.
+- At 10:15Z to 10:20Z one-turn `claude -p` probes passed on both accounts,
+  with and without `CLAUDE_CONFIG_DIR`.
+
+Reading: candidate 1 (a refresh racing a turn) is unlikely, because the
+credentials file did not change. Candidates 2 and 3 remain. Candidate 2
+is narrowed to the marketplace write, since only
+`known_marketplaces.json` changed; whether a rewritten marketplace list
+can make a running CLI report a lost sign-in is not shown. Candidate 3 is
+not tested by this evidence.
+
+Still to collect (task 3.1, not a guess): the raw `authentication_failed`
+events of the loop turns at 09:55Z. They say whether the CLI reported a
+failed authentication (candidate 3) or "Not logged in" (a missing or
+unreadable credentials file).
 
 ## Risks
 

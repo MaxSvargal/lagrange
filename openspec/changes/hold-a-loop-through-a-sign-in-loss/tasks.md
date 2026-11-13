@@ -10,7 +10,7 @@
 
 ## 3. The cause
 
-- [ ] 3.1 On the loop host, collect the evidence of design Q1: raw `authentication_failed` events of the 09:55Z turns, `.credentials.json` mtimes and `expiresAt` per account against 09:44Z, and one controlled `claude auth status --json` run beside a turn in flight on a rehearsal account. Record the findings in the design and answer Q1. Verify the design names one cause or says none was found. {person: person/001-find-what-signed-the-cli-out.md} {no-behavior: a recorded investigation; no logic}
+- [ ] 3.1 On the loop host, collect the raw `authentication_failed` or "Not logged in" events of the 09:55Z coder turns of dev1 and dev2 (the credentials and marketplace evidence is already in design Q1). Record the findings in the design and answer Q1. Verify the design names one cause or says none was found. {person: person/001-find-what-signed-the-cli-out.md} {no-behavior: a recorded investigation; no logic}
 
 ## 4. Gates
 

@@ -1,12 +1,13 @@
-Recommended: run the evidence steps of task 3.1 on dev1 at the next quiet hour, then answer design Q1
+Recommended: read the raw stream events of the 09:55Z turns on dev1, then answer design Q1
 Blast-radius: contained
 Command: none, then add a `Done: <YYYY-MM-DD> <who>` line here
 
 # Find what signed the agent CLI out after the 2026-11-13 converge
 
-Task 3.1 of tasks.md. On the loop host, collect: the raw
-`authentication_failed` events of the coder turns at about 09:55Z, the
-`.credentials.json` mtime and `expiresAt` of each Claude account against
-the converge at 09:44Z, and the effect of one `claude auth status --json`
-run beside a turn in flight on a rehearsal account. Write what you find
-into design.md under Q1, or write that no cause was found.
+Task 3.1 of tasks.md. The credentials and marketplace evidence is
+already recorded in design Q1: neither account's `.credentials.json`
+changed after 06:26Z, and the converge rewrote only
+`plugins/known_marketplaces.json`. What is left is the raw events of the
+coder turns at about 09:55Z on dev1 and dev2: whether they carry
+`"error": "authentication_failed"` or the text "Not logged in". Write
+what you find into design.md under Q1, or write that no cause was found.
