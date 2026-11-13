@@ -1,4 +1,6 @@
 defmodule Lagrange.Loop.SubscriptionLimitTest do
+  # guards: the turn-start stamps are read from the same OS clock the hold uses,
+  # so "not before the reset" cannot fail on clock skew between two clocks.
   # protects: a coder turn the agent CLI refuses for the plan's usage limit
   # holds the loops of its account until the reset, spends no repair,
   # leaves the loops of another account running and resumes the session.
@@ -37,7 +39,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     ]
   end
 
-  defp now_s, do: System.system_time(:second)
+  # The module under test reads the OS wall clock (`DateTime.utc_now/0`), so the
+  # test reads the same clock. `System.system_time/1` is the Erlang clock, which
+  # drifts from the OS clock by milliseconds under load.
+  defp now_s, do: System.os_time(:second)
 
   # A refusal whose reset lies `seconds` after the turn that reads it, told to the test as
   # `{:reset, at}`: a reset taken when the test starts may be past by the time a slow turn
@@ -51,7 +56,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   end
 
   defp stamp(request),
-    do: send(self(), {:turn_at, System.system_time(:millisecond), request.resume})
+    do: send(self(), {:turn_at, System.os_time(:millisecond), request.resume})
 
   test "a rejected rate_limit_event reads as a refusal of its kind with the reset time" do
     assert %{kind: :quota, resets_at: 1_700_000_000} =
