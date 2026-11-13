@@ -1,0 +1,15 @@
+## 1. Claim and release for a named branch
+
+- [ ] 1.1 Write `coding-loop/FR-391/S1` to `S7` first in `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`; red while `claim` and `release` take no `--branch`. Then add the flag to both in `Mix.Tasks.Lagrange.Loop` (usage text included), a claimant checked by branch alone and a name check in `Claims`, and a claim that records no checkout. Verify the test file and `claims_test.exs`. {tokens: 60000}
+  Fault-injection: the name check is removed, and then the ownership test compares the host again.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`.
+
+## 2. Claims in status and inbox
+
+- [ ] 2.1 Write `coding-loop/FR-392/S1` to `S3` first in the same file; red while `status` and `inbox` name no claim. Then add a listing with details to `Claims`, the claims section and the `claims` JSON list to `Status`, and the `claim` rows to `Inbox`, leaving the loop's own claims and lapsed ones out. Verify the test file and the status and inbox tests. {tokens: 50000}
+  Fault-injection: the loop's own claim is listed in `inbox`, and then a lapsed claim is listed.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` and `openspec validate claim-a-change-for-a-named-branch --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
