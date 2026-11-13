@@ -25,4 +25,5 @@
 
 - [x] 3.1 Update the row-level security section of `packages/lagrange_kernel/usage-rules/tenancy.md` and `packages/lagrange_resource/usage-rules/tenant_isolation.md`: the policy comes from attribute multitenancy or the `tenant_content` key, `isolated?(false)` opts out, two different attributes fail the build. {no-behavior: documentation} Verify `mix precommit` passes its doc steps. {tokens: 8000}
   Verify: `mix precommit` exits 0 and its doc steps pass. `tenant_isolation.md` gains a "Row-level security" section with the derivation rules and the setting; `tenancy.md` names both sources, the opt-out, the build failure and what `tables/0` lists.
-- [ ] 3.2 Run `mix precommit`, `mix openspec.check` and `openspec validate derive-row-security-from-tenant-isolation --strict`. {no-behavior: gates} Verify each exits 0. {tokens: 8000}
+- [x] 3.2 Run `mix precommit`, `mix openspec.check` and `openspec validate derive-row-security-from-tenant-isolation --strict`. {no-behavior: gates} Verify each exits 0. {tokens: 8000}
+  Verify: `mix precommit` (on the 3.1 tree), `mix openspec.check` and `openspec validate derive-row-security-from-tenant-isolation --strict` each exit 0.
