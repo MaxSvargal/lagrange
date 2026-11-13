@@ -8,7 +8,9 @@
 
 ## 2. Every read path
 
-- [ ] 2.1 Write `platform/FR-249/S2` first in the same file, with a test fixture child of `TenantNote` and its test migration under `packages/lagrange_kernel/test/support/`; red until the facade covers `one/2` and `exists?/2`. Then complete the facade's read functions. Verify S2. Oracle: each of the four answers equals the answer with the switch off; a facade wrapping `all/2` only answers the count with 0 and fails S2. {tokens: 35000}
+- [x] 2.1 Write `platform/FR-249/S2` first in the same file, with a test fixture child of `TenantNote` and its test migration under `packages/lagrange_kernel/test/support/`; red until the facade covers `one/2` and `exists?/2`. Then complete the facade's read functions. Verify S2. Oracle: each of the four answers equals the answer with the switch off; a facade wrapping `all/2` only answers the count with 0 and fails S2. {tokens: 35000}
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_repo.ex -- the facade wrapped `all/1,2` only and delegated `one/1,2` and `exists?/1,2` to the repo
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "counts, a sum, existence and a loaded aggregate answer over the tenant's rows only" (count 0, sum nil, exists false)
 - [ ] 2.2 Write `platform/FR-249/S3` and `S4` first in the same file (a keyset-paged read, `Ash.stream!`, and a `Lagrange.Tenancy.Workers.TenantWorker` test worker run with `Oban.Testing.perform_job/3`). Verify S3 and S4 on the facade of 2.1, fixing what they find. Oracle: S3's pages hold every matching row of tenant A once; a facade that drops the context on the second page returns an empty second page and fails S3. {tokens: 35000}
 - [ ] 2.3 Write `platform/FR-249/S5` first in the same file, counting `BEGIN` through the repo's `[:query]` telemetry with the switch off. Verify S5 and S1 together. Oracle: with the switch off the read issues one query; a preparation that routes regardless of the switch fails S5. {tokens: 20000}
 

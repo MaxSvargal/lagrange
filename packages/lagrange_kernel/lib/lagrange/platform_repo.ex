@@ -20,7 +20,7 @@ defmodule Lagrange.Platform.Repo do
   """
   @moduledoc tier: :extension
 
-  @reads [all: 1, all: 2]
+  @reads [all: 1, all: 2, one: 1, one: 2, exists?: 1, exists?: 2]
 
   @doc false
   def __after_compile__(env, _bytecode) do
@@ -39,6 +39,12 @@ defmodule Lagrange.Platform.Repo do
 
         def all(queryable, opts \\ []),
           do: in_tenant(queryable, fn -> unquote(repo).all(queryable, opts) end)
+
+        def one(queryable, opts \\ []),
+          do: in_tenant(queryable, fn -> unquote(repo).one(queryable, opts) end)
+
+        def exists?(queryable, opts \\ []),
+          do: in_tenant(queryable, fn -> unquote(repo).exists?(queryable, opts) end)
 
         unquote_splicing(delegates)
 

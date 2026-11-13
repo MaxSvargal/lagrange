@@ -61,6 +61,17 @@ defmodule Lagrange.Platform.TestSupport.TenantNote do
     create_timestamp(:inserted_at)
   end
 
+  relationships do
+    has_many :marks, Lagrange.Platform.TestSupport.TenantNoteMark do
+      destination_attribute(:note_id)
+      public?(true)
+    end
+  end
+
+  aggregates do
+    count(:mark_count, :marks, public?: true)
+  end
+
   actions do
     defaults([:read, :destroy, create: [:body], update: [:body]])
   end

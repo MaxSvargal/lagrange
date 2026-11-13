@@ -11,6 +11,8 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
   alias Lagrange.Platform.RowLevelSecurity
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Platform.TestSupport.Notes
+  alias Lagrange.Platform.TestSupport.TenantNote
+  alias Lagrange.Platform.TestSupport.TenantNoteMark
   alias Lagrange.Platform.TestRepo
   alias LagrangeTestKit.RowLevelSecurity, as: Enforce
 
@@ -23,13 +25,35 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
 
   defp bodies({:ok, notes}), do: notes |> Enum.map(& &1.body) |> Enum.sort()
 
+  defp mark(note, points, scope),
+    do: Ash.create!(TenantNoteMark, %{note_id: note.id, points: points}, scope: scope)
+
+  defp answers(scope) do
+    for answer <- [
+          fn -> Ash.count!(TenantNote, scope: scope) end,
+          fn -> Ash.aggregate!(TenantNoteMark, {:total, :sum, field: :points}, scope: scope) end,
+          fn -> Ash.exists?(TenantNote, scope: scope) end,
+          fn ->
+            [scope: scope, load: [:mark_count]]
+            |> Notes.list_notes!()
+            |> Map.new(&{&1.body, &1.mark_count})
+          end
+        ] do
+      no_tenant()
+      answer.()
+    end
+  end
+
   describe "with row-level security on" do
     setup do
       {a, scope_a} = Generators.Tenancy.tenant_with_scope()
       {b, scope_b} = Generators.Tenancy.tenant_with_scope()
-      {:ok, _} = Notes.create_note("a-1", scope: scope_a)
+      {:ok, a1} = Notes.create_note("a-1", scope: scope_a)
       {:ok, _} = Notes.create_note("a-2", scope: scope_a)
-      {:ok, _} = Notes.create_note("b-1", scope: scope_b)
+      {:ok, b1} = Notes.create_note("b-1", scope: scope_b)
+      mark(a1, 3, scope_a)
+      mark(a1, 4, scope_a)
+      mark(b1, 10, scope_b)
       switch_on()
       no_tenant()
       %{a: a, b: b, scope_a: scope_a, scope_b: scope_b}
@@ -46,6 +70,19 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
         end)
 
       refute log =~ @outside
+    end
+
+    @tag subject: "platform/FR-249/S2"
+    test "counts, a sum, existence and a loaded aggregate answer over the tenant's rows only",
+         ctx do
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: false)
+      off = answers(ctx.scope_a)
+      assert off == [2, %{total: 7}, true, %{"a-1" => 2, "a-2" => 0}]
+
+      switch_on()
+
+      assert Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn -> answers(ctx.scope_a) end) ==
+               off
     end
   end
 
