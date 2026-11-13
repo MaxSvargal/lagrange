@@ -38,7 +38,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
-      mix lagrange.loop brief --orchestrator      # the one picture every orchestrator client reads
+      mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -62,8 +62,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
   KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
   characters, and a `decision` is never edited. `brief --orchestrator`
-  prints the loops, lanes, merge queue, waiting items, holds, open plan and
-  latest decisions, ending with a `state-hash:` line over that body.
+  prints the loops, lanes, merge queue, waiting items, notices, holds, open
+  plan and latest decisions, capped at `loop: [orchestrator:
+  [brief_bytes:]]`, then a `state-hash:` line over that body and the
+  presence line; `--json` prints the three as one object, and
+  `--read-only` writes nothing, not even the client file the hand-off
+  hook reads.
 
   `setup` creates and migrates the database, then writes the OS service
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
@@ -105,7 +109,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     person: :string,
     state: :string,
     data: :string,
-    orchestrator: :boolean
+    orchestrator: :boolean,
+    read_only: :boolean
   ]
 
   @impl Mix.Task
@@ -501,7 +506,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp brief(opts) do
     brief = Lagrange.Loop.Orchestrator.brief(File.cwd!(), Keyword.take(opts, [:base]))
-    Mix.shell().info(String.trim_trailing(brief.text))
+
+    if opts[:json],
+      do:
+        Mix.shell().info(
+          JSON.encode!(%{body: brief.body, state_hash: brief.hash, presence: brief.presence})
+        ),
+      else: Mix.shell().info(String.trim_trailing(brief.text))
   end
 
   defp claim(change) do

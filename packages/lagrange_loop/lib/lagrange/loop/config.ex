@@ -12,7 +12,10 @@ defmodule Lagrange.Loop.Config do
   (default 1) and `tail_lines:` (default 40), the thresholds of the
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`).
+  profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
+  holds `brief_bytes:` (default 8192), the cap of the brief's body, and
+  `presence_minutes:` (default 30), the window of its presence line
+  (`coding-loop/FR-196`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -86,11 +89,13 @@ defmodule Lagrange.Loop.Config do
     change_spend: 3,
     session_spend: 20,
     staging: [],
-    health: []
+    health: [],
+    orchestrator: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil]
   @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
+  @orchestrator [brief_bytes: 8192, presence_minutes: 30]
 
   @skills [
     code: "openspec-apply-change",
@@ -116,6 +121,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> plan_approval!()
     |> batching!()
   end
@@ -186,6 +192,19 @@ defmodule Lagrange.Loop.Config do
         value != nil or key in [:unit_retries, :tail_lines] do
       raise ArgumentError,
             "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
+    end
+
+    section
+  end
+
+  # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
+  # and the minutes within which an act names its person on the presence line.
+  defp orchestrator!(section) do
+    section = Keyword.validate!(section, @orchestrator)
+
+    for {key, value} <- section, not (is_integer(value) and value > 0) do
+      raise ArgumentError,
+            "loop: [orchestrator: [#{key}: #{inspect(value)}]] is not a positive whole number"
     end
 
     section

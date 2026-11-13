@@ -6,11 +6,66 @@ defmodule Lagrange.Loop.OrchestratorTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.Orchestrator
-  alias Lagrange.Loop.Store.{LedgerEntry, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, LedgerEntry, Loop, TaskRun}
 
-  defp fixture(dir) do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+  defp fixture(dir, config \\ "[]") do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: config)
     File.cd!(root, fn -> File.cwd!() end)
+  end
+
+  defp body(out), do: out |> String.split("state-hash:") |> hd()
+  defp hash_line(out), do: Regex.run(~r/^state-hash: .*$/m, out)
+
+  defp seed_loop!(root, change) do
+    loop = Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main"}, action: :start)
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: change,
+          task: "1.1",
+          branch: "loop/#{change}"
+        },
+        action: :start
+      )
+
+    {loop, run}
+  end
+
+  defp item!(root, kind, addressee, reason, data \\ %{}) do
+    Ash.create!(
+      Item,
+      %{repo_root: root, kind: kind, addressee: addressee, reason: reason, data: data},
+      action: :open
+    )
+  end
+
+  defp acted!(root, person, at) do
+    Ash.Seed.seed!(Event, %{
+      repo_root: root,
+      kind: "ledger",
+      data: %{"person" => person},
+      inserted_at: at
+    })
+  end
+
+  defp entry!(root, kind, key, state, text, at) do
+    Ash.Seed.seed!(LedgerEntry, %{
+      repo_root: root,
+      kind: kind,
+      key: key,
+      state: state,
+      text: text,
+      data: %{},
+      person: "ann",
+      surface: "cli",
+      rev: 0,
+      inserted_at: at,
+      updated_at: at
+    })
   end
 
   defp loop!(root, cmd, args) do
@@ -38,6 +93,127 @@ defmodule Lagrange.Loop.OrchestratorTest do
     assert out =~ "decision d1 rev 0 by ann: x before y: y needs x's table"
     assert out =~ "plan p1 open rev 0 by ann: land x, then ask q2"
     assert out =~ ~r/^state-hash: [0-9a-f]{16}$/m
+  end
+
+  @tag scenario: "coding-loop/FR-196/S2"
+  test "the picture survives a restart", %{dir: dir} do
+    root = fixture(dir)
+    at = ~U[2026-11-07 10:00:00.000000Z]
+
+    # Five entries of one instant, written in reverse key order.
+    for key <- ["e", "d", "c", "b", "a"],
+        do: entry!(root, "lane", key, "running", "lane/#{key}", at)
+
+    {:ok, _} = Orchestrator.put(root, "merge", "a", "after b", person: "ann")
+    {:ok, _} = Orchestrator.put(root, "decision", "d1", "a first", person: "ann")
+    {:ok, _} = Orchestrator.put(root, "plan", "p1", "land a", person: "ann")
+    {_, one} = seed_loop!(root, "c")
+    seed_loop!(root, "c2")
+    Ash.update!(one, %{ask: "which table?"}, action: :park)
+    item!(root, "question", "person", "pick a name", %{"recommended" => "stock"})
+
+    first = Orchestrator.brief(root)
+    second = Orchestrator.brief(root)
+
+    assert first.body == second.body
+    assert first.hash == second.hash
+    assert first.body =~ "lane a running rev 0 by ann: lane/a\n  lane b running"
+    assert first.body =~ "lane d running rev 0 by ann: lane/d\n  lane e running"
+    assert first.body =~ "waiting (2: orchestrator 1, person 1):"
+    assert first.body =~ "orchestrator ask c 1.1"
+    assert first.body =~ "pick a name; recommended: stock"
+  end
+
+  @tag scenario: "coding-loop/FR-196/S3"
+  test "a client that joins mid-run sees what an old one sees", %{dir: dir} do
+    root = fixture(dir)
+    {_, run} = seed_loop!(root, "c")
+    {:ok, _} = Orchestrator.put(root, "lane", "x", "lane/x", person: "ann")
+
+    ann = as("ann", fn -> loop!(root, "brief", ["--orchestrator"]) end)
+    bo = as("bo", fn -> loop!(root, "brief", ["--orchestrator", "--read-only"]) end)
+    assert body(ann) == body(bo)
+    assert hash_line(ann) == hash_line(bo)
+
+    json = JSON.decode!(loop!(root, "brief", ["--orchestrator", "--json"]))
+    assert json["body"] == body(ann)
+    assert ["state-hash: #{json["state_hash"]}"] == hash_line(ann)
+
+    Ash.update!(run, %{}, action: :converge)
+
+    ann2 = as("ann", fn -> loop!(root, "brief", ["--orchestrator"]) end)
+    bo2 = as("bo", fn -> loop!(root, "brief", ["--orchestrator"]) end)
+    assert body(ann2) == body(bo2)
+    assert hash_line(ann2) == hash_line(bo2)
+    refute hash_line(ann2) == hash_line(ann)
+  end
+
+  @tag scenario: "coding-loop/FR-196/S4"
+  test "presence stays outside the hashed body", %{dir: dir} do
+    root = fixture(dir, "[orchestrator: [presence_minutes: 30]]")
+    now = ~U[2026-11-07 12:00:00.000000Z]
+    acted!(root, "bo", DateTime.add(now, -5, :minute))
+    acted!(root, "ann", DateTime.add(now, -40, :minute))
+
+    first = Orchestrator.brief(root, now: now)
+    later = Orchestrator.brief(root, now: DateTime.add(now, 10, :minute))
+
+    assert first.presence == "present: bo 5m ago"
+    assert later.presence == "present: bo 15m ago"
+    assert first.body == later.body
+    assert first.hash == later.hash
+    refute first.body =~ "present:"
+    assert String.ends_with?(first.text, "state-hash: #{first.hash}\npresent: bo 5m ago\n")
+  end
+
+  @tag scenario: "coding-loop/FR-196/S5"
+  test "a body over the cap drops old rows, not waiting items", %{dir: dir} do
+    root = fixture(dir, "[orchestrator: [brief_bytes: 4096]]")
+    at = ~U[2026-11-07 10:00:00.000000Z]
+
+    for n <- 1..300, do: item!(root, "notice", "person", "notice #{n} of the watch")
+
+    for n <- 1..200 do
+      key = "d" <> String.pad_leading("#{n}", 3, "0")
+      entry!(root, "decision", key, nil, "decision #{n} with its reason", DateTime.add(at, n))
+    end
+
+    waiting = for n <- 1..3, do: "waiting item #{n} " <> String.duplicate("w", 100)
+    for reason <- waiting, do: item!(root, "question", "person", reason)
+
+    brief = Orchestrator.brief(root)
+
+    assert byte_size(brief.body) <= 4096
+    assert brief.body =~ ~r/notices:\n(  .*\n)*  \+\d+ more: mix lagrange\.loop inbox\n/
+
+    assert brief.body =~
+             ~r/decisions:\n(  .*\n)*  \+\d+ more: mix lagrange\.loop ledger list --kind decision\n/
+
+    for reason <- waiting, do: assert(brief.body =~ reason)
+    assert brief.body =~ "notice 300 of the watch"
+    assert brief.body =~ "decision 200 with its reason"
+    refute brief.body =~ "notice 1 of the watch\n"
+    refute brief.body =~ "over the cap"
+  end
+
+  @tag scenario: "coding-loop/FR-196/S6"
+  test "open entries alone exceed the cap", %{dir: dir} do
+    root = fixture(dir, "[orchestrator: [brief_bytes: 1024]]")
+    plans = for n <- 1..3, do: "#{n} " <> String.duplicate("p", 270)
+
+    for {text, n} <- Enum.with_index(plans),
+        do: {:ok, _} = Orchestrator.put(root, "plan", "p#{n}", text)
+
+    waiting = for n <- 1..3, do: "waiting #{n} " <> String.duplicate("w", 300)
+    for reason <- waiting, do: item!(root, "question", "orchestrator", reason)
+    item!(root, "notice", "person", "a notice the cap drops")
+
+    brief = Orchestrator.brief(root)
+
+    for text <- plans ++ waiting, do: assert(brief.body =~ text)
+    refute brief.body =~ "a notice the cap drops"
+    assert brief.body =~ "+1 more: mix lagrange.loop inbox"
+    assert brief.body =~ "over the cap of 1024 bytes"
   end
 
   @tag scenario: "coding-loop/FR-196/S7"

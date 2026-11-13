@@ -103,32 +103,133 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   @doc """
-  The brief of `root` (`coding-loop/FR-196`): `%{body:, hash:, text:}`,
-  where `body` is a pure function of the loop database and the base ref
-  and `text` is the body, its `state-hash:` line and what follows it.
-  Options: `:base` (default the gatehouse base).
+  The brief of `root` (`coding-loop/FR-196`): `%{body:, hash:, presence:,
+  text:}`. `body` is a pure function of the loop database and the base
+  ref, capped at `loop: [orchestrator: [brief_bytes:]]`; `hash` is its
+  `state-hash:`; `presence` names who acted within `presence_minutes` and
+  stays outside the hash; `text` is the three as printed. Options:
+  `:base` (default the gatehouse base), `:now` (the presence line's clock,
+  default the current time).
   """
-  @spec brief(Path.t(), keyword()) :: %{body: String.t(), hash: String.t(), text: String.t()}
+  @spec brief(Path.t(), keyword()) :: %{
+          body: String.t(),
+          hash: String.t(),
+          presence: String.t(),
+          text: String.t()
+        }
   def brief(root, opts \\ []) do
     base = opts[:base] || Gatehouse.Base.ref(root)
     sha = Git.commit(root, base) || ""
     config = base_config(root, sha)
+    settings = config[:orchestrator]
 
-    body =
-      [
-        header(root, base, sha, config),
-        section("loops", loops(root)),
-        section("lanes", open_entries(root, "lane")),
-        section("merge queue", open_entries(root, "merge")),
-        section("waiting", waiting(root)),
-        section("holds and budget", holds(root) ++ [budget(config)]),
-        section("plan", open_entries(root, "plan")),
-        section("decisions", decisions(root))
-      ]
-      |> Enum.join("\n")
+    sections = [
+      part("loops", loops(root), "mix lagrange.loop status"),
+      part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
+      part(
+        "merge queue",
+        open_entries(root, "merge"),
+        "mix lagrange.loop ledger list --kind merge"
+      ),
+      waiting(root),
+      part("notices", notices(root), "mix lagrange.loop inbox"),
+      part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
+      part("plan", open_entries(root, "plan"), nil),
+      decisions(root)
+    ]
 
+    body = capped(header(root, base, sha, config), sections, settings[:brief_bytes])
     hash = hash(body)
-    %{body: body, hash: hash, text: body <> "state-hash: #{hash}\n"}
+    presence = presence(root, opts[:now] || DateTime.utc_now(), settings[:presence_minutes])
+
+    %{
+      body: body,
+      hash: hash,
+      presence: presence,
+      text: body <> "state-hash: #{hash}\n" <> presence <> "\n"
+    }
+  end
+
+  # A section: its title, its rows oldest first, the command that lists
+  # them all (`nil`: its rows are never dropped), how many rows are left
+  # out, and the fixed lines after the rows.
+  defp part(title, rows, more, tail \\ []),
+    do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # Drops the oldest row of the droppable section with the most rows until
+  # the body fits. Waiting items and open plan entries stay, and a body they
+  # alone keep over the cap says so.
+  defp capped(header, sections, cap) do
+    body = render(header, sections)
+
+    case byte_size(body) <= cap || victim(sections) do
+      true ->
+        body
+
+      nil ->
+        body <>
+          "over the cap of #{cap} bytes: waiting items and open plan entries are kept whole\n"
+
+      index ->
+        capped(header, List.update_at(sections, index, &drop_oldest/1), cap)
+    end
+  end
+
+  defp victim(sections) do
+    sections
+    |> Enum.with_index()
+    |> Enum.reduce(nil, fn
+      {%{more: more, rows: [_ | _] = rows}, index}, best when is_binary(more) ->
+        if best == nil or length(rows) > elem(best, 1), do: {index, length(rows)}, else: best
+
+      _, best ->
+        best
+    end)
+    |> case do
+      nil -> nil
+      {index, _} -> index
+    end
+  end
+
+  defp drop_oldest(%{rows: [_ | rows]} = section),
+    do: %{section | rows: rows, hidden: section.hidden + 1}
+
+  defp render(header, sections), do: Enum.join([header | Enum.map(sections, &section/1)], "\n")
+
+  defp section(%{rows: [], hidden: 0, tail: []} = section), do: "#{section.title}:\n  (none)\n"
+
+  defp section(section) do
+    more = if section.hidden > 0, do: ["+#{section.hidden} more: #{section.more}"], else: []
+
+    "#{section.title}:\n" <>
+      Enum.map_join(section.rows ++ more ++ section.tail, "", &"  #{&1}\n")
+  end
+
+  # The people whose acts the events record within `minutes` before `now`,
+  # the latest first, each with the age of their last act.
+  defp presence(root, now, minutes) do
+    since = DateTime.add(now, -minutes * 60, :second)
+
+    people =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        inserted_at >= ^since and inserted_at <= ^now and not is_nil(data[:person])
+      )
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.read!()
+      |> Enum.group_by(& &1.data["person"])
+      |> Enum.map(fn {person, [last | _]} -> {DateTime.diff(now, last.inserted_at), person} end)
+      |> Enum.sort()
+
+    case people do
+      [] ->
+        "present: none within #{minutes}m"
+
+      _ ->
+        "present: " <>
+          Enum.map_join(people, ", ", fn {age, person} -> "#{person} #{div(age, 60)}m ago" end)
+    end
   end
 
   defp header(root, base, sha, config) do
@@ -136,7 +237,7 @@ defmodule Lagrange.Loop.Orchestrator do
 
     revs =
       Subject
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(repo_root == ^root)
       |> Ash.read!()
       |> Map.new(&{&1.subject, &1.rev})
 
@@ -168,20 +269,17 @@ defmodule Lagrange.Loop.Orchestrator do
     )
   end
 
-  defp section(title, []), do: "#{title}:\n  (none)\n"
-  defp section(title, rows), do: "#{title}:\n" <> Enum.map_join(rows, "", &"  #{&1}\n")
-
   defp loops(root) do
     runs =
       TaskRun
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(repo_root == ^root)
       |> Ash.Query.filter(state in [:running, :waiting])
       |> Ash.Query.sort(inserted_at: :asc, id: :asc)
       |> Ash.read!()
       |> Enum.group_by(& &1.loop_id)
 
     Loop
-    |> Ash.Query.for_read(:live, %{repo_root: root})
+    |> Ash.Query.filter(repo_root == ^root and is_nil(outcome))
     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
     |> Ash.read!()
     |> Enum.map(fn loop ->
@@ -206,18 +304,30 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Enum.map(&line/1)
   end
 
+  # The ten latest decisions, oldest first; the rest count as left out.
   defp decisions(root) do
-    root
-    |> sorted("decision", [])
-    |> Enum.take(-@decisions)
-    |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})")
+    query =
+      LedgerEntry
+      |> Ash.Query.filter(repo_root == ^root)
+      |> Ash.Query.filter(kind == "decision")
+
+    rows =
+      query
+      |> Ash.Query.sort(inserted_at: :desc, key: :desc)
+      |> Ash.Query.limit(@decisions)
+      |> Ash.read!()
+      |> Enum.reverse()
+      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})")
+
+    section = part("decisions", rows, "mix lagrange.loop ledger list --kind decision")
+    %{section | hidden: Ash.count!(query) - length(rows)}
   end
 
   # Oldest first by stored time, then key: two entries of one instant keep
   # one order in every run.
   defp sorted(root, kind, closed) do
     LedgerEntry
-    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(repo_root == ^root)
     |> Ash.Query.filter(kind == ^kind and (is_nil(state) or state not in ^closed))
     |> Ash.Query.sort(inserted_at: :asc, key: :asc)
     |> Ash.read!()
@@ -227,35 +337,61 @@ defmodule Lagrange.Loop.Orchestrator do
     asks =
       for run <-
             TaskRun
-            |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+            |> Ash.Query.filter(repo_root == ^root)
             |> Ash.Query.filter(state == :waiting)
             |> Ash.read!(),
           do:
-            {run.inserted_at, run.id,
+            {run.inserted_at, run.id, "orchestrator",
              "orchestrator ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})"}
 
     items =
-      for item <-
-            Item
-            |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-            |> Ash.Query.filter(kind not in ["notice", "digest"])
-            |> Ash.read!() do
-        at = Enum.join(Enum.reject([item.change, item.task], &is_nil/1), " ")
+      for item <- items(root, :waiting) do
         recommended = if r = item.data["recommended"], do: "; recommended: #{r}", else: ""
-        evidence = if item.evidence, do: " (#{item.evidence})", else: ""
 
-        {item.inserted_at, item.id,
-         "#{item.addressee} #{item.kind} #{at} since #{at(item.inserted_at)}: #{item.reason}#{recommended}#{evidence}"}
+        {item.inserted_at, item.id, item.addressee,
+         "#{item.addressee} #{item_line(item, recommended)}"}
       end
 
-    (asks ++ items)
-    |> Enum.sort_by(fn {time, id, _} -> {DateTime.to_unix(time, :microsecond), id} end)
-    |> Enum.map(&elem(&1, 2))
+    rows = Enum.sort_by(asks ++ items, fn {time, id, _, _} -> {stamp(time), id} end)
+
+    counts =
+      rows
+      |> Enum.frequencies_by(&elem(&1, 2))
+      |> Enum.sort()
+      |> Enum.map_join(", ", fn {addressee, n} -> "#{addressee} #{n}" end)
+
+    title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
+    part(title, Enum.map(rows, &elem(&1, 3)), nil)
   end
+
+  defp notices(root), do: Enum.map(items(root, :notices), &item_line(&1, ""))
+
+  # Open items oldest first: those that wait on a decision, or the notices.
+  defp items(root, which) do
+    kinds = ["notice", "digest"]
+
+    Item
+    |> Ash.Query.filter(repo_root == ^root and is_nil(closed_at))
+    |> then(fn query ->
+      if which == :notices,
+        do: Ash.Query.filter(query, kind in ^kinds),
+        else: Ash.Query.filter(query, kind not in ^kinds)
+    end)
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.read!()
+  end
+
+  defp item_line(item, recommended) do
+    head = Enum.join(Enum.reject([item.kind, item.change, item.task], &is_nil/1), " ")
+    evidence = if item.evidence, do: " (#{item.evidence})", else: ""
+    "#{head} since #{at(item.inserted_at)}: #{item.reason}#{recommended}#{evidence}"
+  end
+
+  defp stamp(time), do: DateTime.to_unix(time, :microsecond)
 
   defp holds(root) do
     Hold
-    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(is_nil(lifted_at))
     |> Ash.Query.filter(is_nil(repo_root) or repo_root == ^root)
     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
     |> Ash.read!()
