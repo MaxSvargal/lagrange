@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-14
-status: draft
+status: approved
 level: platform
 depends_on: [fit-the-test-kits-to-a-products-roles-and-members]
 blast_radius: coupled
