@@ -97,6 +97,29 @@ one-connection pool, as `platform/FR-078/S4` is tested.
   a list read and a count on the fixture with the switch off and on, and
   records the numbers in the change's design before RESHER drops its
   wrapper. A per-screen transaction is the follow-up if they matter.
+
+  MEASURED 2026-11-13, local Postgres server 18.6 (the repo's minimum is
+  17; the local container runs 18.6), host load average 17 to 25 from other
+  lanes. 50 rows of one tenant in `TenantNote`; `Notes.list_notes!/1` and
+  `Ash.count!/2` with the tenant's scope, 20 warm-up runs then the median
+  of 200 timed with `:timer.tc/1`, in the order off, on, off, on, twice:
+
+  | Read | Switch off (us) | Switch on (us) |
+  |---|---|---|
+  | list of 50, round 1 | 958, 1012 | 2008, 2675 |
+  | list of 50, round 2 | 546, 883 | 2175, 3602 |
+  | count, round 1 | 636, 623 | 2014, 2724 |
+  | count, round 2 | 431, 834 | 2618, 1883 |
+
+  The switch adds about 1 to 2.7 ms per read here. The test sandbox turns
+  the read's transaction into a savepoint, so the three extra statements are
+  `SAVEPOINT`, `set_config` and `RELEASE`; outside the sandbox they are
+  `BEGIN`, `set_config` and `COMMIT`. Command: a temporary, uncommitted
+  ExUnit file in `packages/lagrange_kernel/test/lagrange/` holding the loop
+  above, run with `cd packages/lagrange_kernel && MIX_DEPS_PATH="$PWD/../../deps"
+  mix test <that file>`. The load makes the spread wide; a quiet host and a
+  pool outside the sandbox give the figure RESHER should weigh before it
+  drops `InTenant`.
 - [A parent without the policy aggregates over a tenant child] -> its
   answer counts no child row with the switch on. The task's test proves the
   case it supports (a tenant parent); the usage rules tell a product to give
