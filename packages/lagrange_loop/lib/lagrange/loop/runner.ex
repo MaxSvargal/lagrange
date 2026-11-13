@@ -1598,6 +1598,16 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
+        # `coding-loop/FR-377`: a halt at the context budget writes no note; one fresh session
+        # from the kept tree, and a second such halt asks.
+        kind == "hard" and is_nil(note) and kept_ok and a.continues == 0 and
+            st.config[:repairs] > 0 ->
+          {"continue",
+           "the turn halted at the context budget with no closing note and the kept tree holds #{length(check.findings)} blocking findings; one fresh session continues"}
+
+        kind == "hard" and is_nil(note) and a.continues > 0 ->
+          {"choose", "the task halted at the context budget again with no closing note"}
+
         not is_integer(rest) ->
           {"choose", "no estimate of the rest"}
 
