@@ -42,6 +42,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
       mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
+      mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
+      mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -71,6 +73,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
   presence line; `--json` prints the three as one object, and
   `--read-only` writes nothing, not even the client file the hand-off
   hook reads.
+
+  `handoff --check` answers `due: compaction`, `due: context`, `due:
+  landings` or `due: none` with its figures (`coding-loop/FR-198`), from
+  the facts the session reports: `--compacted`, `--context-tokens N` and
+  `--since TIME`, the session's start, after which the `landed` events are
+  counted; `loop: [orchestrator: [handoff:]]` holds the triggers.
+  `handoff --reason R --next TEXT` writes the `plan` entry
+  `next:<person>`, then prints the brief's `state-hash:` and a `resume:`
+  line, the command that starts a fresh session from the brief. It takes
+  no lock and is refused to a coder or the runner.
 
   Every command that acts (`answer`, `approve`, `decide`, `escalate`,
   `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
@@ -128,7 +140,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
     state: :string,
     data: :string,
     orchestrator: :boolean,
-    read_only: :boolean
+    read_only: :boolean,
+    check: :boolean,
+    compacted: :boolean,
+    context_tokens: :integer,
+    since: :string,
+    next: :string
   ]
 
   @impl Mix.Task
@@ -257,9 +274,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["brief"] when orchestrator ->
         with_repo(fn -> brief(opts) end)
 
+      ["handoff"] ->
+        with_repo(fn -> handoff(opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -562,6 +582,45 @@ defmodule Mix.Tasks.Lagrange.Loop do
           JSON.encode!(%{body: brief.body, state_hash: brief.hash, presence: brief.presence})
         ),
       else: Mix.shell().info(String.trim_trailing(brief.text))
+  end
+
+  # `coding-loop/FR-198`: `--check` answers from the facts the session
+  # reports; otherwise the hand-off writes `next:<person>` and prints the
+  # state hash and the resume command.
+  defp handoff(opts) do
+    root = File.cwd!()
+    base = Keyword.take(opts, [:base])
+
+    if opts[:check] do
+      facts = %{
+        compacted: opts[:compacted] == true,
+        context_tokens: opts[:context_tokens],
+        since: since!(opts[:since])
+      }
+
+      {_due, line} = Lagrange.Loop.ClientHandoff.check(root, facts, base)
+      Mix.shell().info(line)
+    else
+      reason = opts[:reason] || Mix.raise("handoff: --reason R is required, or --check")
+      next = opts[:next] || Mix.raise("handoff: --next TEXT is required, or --check")
+
+      case Lagrange.Loop.ClientHandoff.hand_off(root, reason, next, base) do
+        {:ok, %{hash: hash, resume: resume}} ->
+          Mix.shell().info("state-hash: #{hash}\nresume: #{resume}")
+
+        {:error, reason} ->
+          Mix.raise("handoff: " <> reason)
+      end
+    end
+  end
+
+  defp since!(nil), do: nil
+
+  defp since!(text) do
+    case DateTime.from_iso8601(text) do
+      {:ok, at, _offset} -> at
+      _ -> Mix.raise("handoff: --since #{inspect(text)} is not an ISO 8601 time")
+    end
   end
 
   defp claim(change) do

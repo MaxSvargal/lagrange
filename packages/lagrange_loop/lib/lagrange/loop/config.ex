@@ -15,7 +15,9 @@ defmodule Lagrange.Loop.Config do
   profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
-  (`coding-loop/FR-196`).
+  (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
+  landings:]` (defaults true, 250000 and 5, each `nil` for off), the
+  triggers of `handoff --check` (`coding-loop/FR-198`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -95,7 +97,8 @@ defmodule Lagrange.Loop.Config do
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil]
   @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
-  @orchestrator [brief_bytes: 8192, presence_minutes: 30]
+  @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
+  @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
   @skills [
     code: "openspec-apply-change",
@@ -199,12 +202,36 @@ defmodule Lagrange.Loop.Config do
 
   # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
   # and the minutes within which an act names its person on the presence line.
+  # `handoff:` (`coding-loop/FR-198`) holds the three hand-off triggers, each
+  # `nil` for off: `on_compaction:` a boolean, `context_tokens:` and
+  # `landings:` positive whole numbers.
   defp orchestrator!(section) do
     section = Keyword.validate!(section, @orchestrator)
 
-    for {key, value} <- section, not (is_integer(value) and value > 0) do
+    for {key, value} <- section, key != :handoff, not (is_integer(value) and value > 0) do
       raise ArgumentError,
             "loop: [orchestrator: [#{key}: #{inspect(value)}]] is not a positive whole number"
+    end
+
+    Keyword.update!(section, :handoff, &handoff!/1)
+  end
+
+  defp handoff!(section) do
+    section = Keyword.validate!(section, @handoff)
+
+    for {key, value} <- section, value != nil do
+      valid =
+        if key == :on_compaction, do: is_boolean(value), else: is_integer(value) and value > 0
+
+      if not valid do
+        kind =
+          if key == :on_compaction,
+            do: "true, false or nil",
+            else: "a positive whole number or nil"
+
+        raise ArgumentError,
+              "loop: [orchestrator: [handoff: [#{key}: #{inspect(value)}]]] is not #{kind}"
+      end
     end
 
     section

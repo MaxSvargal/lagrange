@@ -478,6 +478,17 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   # The settings as the base ref holds them, read through git, not the worktree.
+  @doc """
+  The validated `loop:` section the brief of `root` reads: the one
+  committed at the base (`:base`, default `Gatehouse.Base.ref/1`), the
+  defaults when the base has none.
+  """
+  @spec config(Path.t(), keyword()) :: keyword()
+  def config(root, opts \\ []) do
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    base_config(root, Git.commit(root, base) || "")
+  end
+
   defp base_config(root, sha) do
     with true <- sha != "",
          {:ok, source} <- Git.run(root, ["show", "#{sha}:.gatehouse.exs"]),
