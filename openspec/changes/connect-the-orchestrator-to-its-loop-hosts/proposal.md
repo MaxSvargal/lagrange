@@ -48,6 +48,16 @@ the one store for orchestration state
   the orchestrator (questions as text with a pick, person commands run
   after a yes, an exact base in each lane brief, react to every verdict,
   one prepush per batch) live in one person's memory directory.
+- **Questions only when asked for.** The owner asked on 2026-11-14
+  (translated from Russian):
+
+  > The orchestrator skill must not only propose next moves, options and
+  > decisions, but also ask questions and be proactive.
+
+  The skill writes
+  a question batch only in its opening; an unanswered spec change
+  request, a draft only a person can approve, a missing consent or a
+  red verdict's cause waits until the operator happens to ask.
 
 ## What Changes
 
@@ -87,6 +97,14 @@ the one store for orchestration state
   `references/practices.md` holds each working rule with its evidence (a
   decision, a lesson row or a `MEASURED` figure), and a check keeps every
   rule sourced.
+- **The orchestrator asks, unprompted** (`coding-loop/FR-416`). Each
+  report cycle ends with a numbered question batch when anything waits
+  on the operator or a decision is open, each question with its
+  context, a pick and the consequence of each option, as text while
+  work goes on. An observation that needs a person's choice raises its
+  own question; a matter a standing grant or an earlier answer settles
+  is not asked; an unanswered important question returns once per
+  session opening, not every turn.
 
 ## Non-Goals
 
@@ -110,21 +128,24 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: eight requirements are added, `coding-loop/FR-404` to
-  `coding-loop/FR-411`.
+- `coding-loop`: nine requirements are added, `coding-loop/FR-404` to
+  `coding-loop/FR-411` and `coding-loop/FR-416`.
 
 ## Consumers
 
-- RESHER (`.mcp.json` holds a hand-written entry today), Axonn and
-  Reelsberry operators: one `mix lagrange_gen.install` run per clone and
-  one `hosts add` per server.
-  - Cost: the install's notice and one question at the first session.
+- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.install.ex` and the
+  orchestrator skill, for RESHER (`.mcp.json` holds a hand-written entry
+  today), Axonn and Reelsberry operators: one `mix lagrange_gen.install`
+  run per clone and one `hosts add` per server.
+  - Cost: the install's notice and one question at the first session per
+    operator; a question batch at the end of a report cycle when a
+    decision is open.
   - Escape hatch: `--agents` narrows the harnesses; with no host the
     skill runs local-only as today.
 - The owner's current sessions: the hand-registered `lagrange-loop` MCP
   entry is replaced by the one `hosts add` writes.
   - Cost: one `hosts add` per server.
-  - Escape hatch: `LAGRANGE_HOSTS` for a session.
+  - Escape hatch: `LAGRANGE_HOSTS` overrides the hosts for a session.
 
 ## Impact
 

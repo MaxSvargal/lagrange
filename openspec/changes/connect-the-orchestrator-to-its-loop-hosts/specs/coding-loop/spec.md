@@ -201,3 +201,35 @@ SHALL point at the file and stay under its 300 lines.
 - **GIVEN** the shipped skill
 - **WHEN** the plugin test runs
 - **THEN** every practice has an evidence line whose lesson rows exist, and `SKILL.md` has fewer than 300 lines
+
+### Requirement: `coding-loop/FR-416` - the orchestrator asks the operator questions unprompted
+
+The orchestrator skill SHALL end each report cycle with a question batch
+when anything waits on the operator or when it finds an open decision:
+an unanswered spec change request, a draft only a person can approve, or
+a missing fact such as a download consent, a licence or a target. Each
+question SHALL be numbered and carry its context, the orchestrator's
+pick and the consequence of each option, as text in the message and
+never as a dialog that blocks the session; the orchestrator SHALL keep
+working on everything the answers do not block. It SHALL raise a
+question unprompted when an observation needs a person's choice: the
+cause of a red verdict, a metric missing its target, a lane that stalls.
+It SHALL NOT ask what a standing grant or an earlier answer settles, and
+SHALL act on that source and log it instead. An important question left
+unanswered SHALL be repeated once at each session opening, and not in
+every turn.
+
+#### Scenario: open decisions end the cycle as a numbered batch {#coding-loop/FR-416/S1}
+- **GIVEN** a live-tier session over a fixture host with an unanswered spec change request, a draft awaiting a person's approval and a lane blocked on a download consent
+- **WHEN** the orchestrator ends its report cycle
+- **THEN** the message ends with three numbered questions, each with its context, a pick and the consequence of each option, no blocking dialog opens, and the transcript shows work continuing on an item none of the answers blocks
+
+#### Scenario: an observation raises a question nobody asked for {#coding-loop/FR-416/S2}
+- **GIVEN** a live-tier session whose dashboard shows a metric missing its target and a lane with no commit for longer than its budget
+- **WHEN** the operator says nothing after the opening
+- **THEN** the next report cycle asks one question per observation, naming its source figure, and asks none about a matter a standing grant in the fixture settles
+
+#### Scenario: an unanswered question is repeated once per opening {#coding-loop/FR-416/S3}
+- **GIVEN** the transcript of S1 with question 1 unanswered across five turns and then a new session
+- **WHEN** the eval counts where question 1 appears
+- **THEN** it appears in the first cycle of S1 and once in the new session's opening, and in none of the turns between
