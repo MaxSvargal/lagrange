@@ -1,0 +1,66 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1217/S1
+    test: test/gatehouse/open_spec/ash_verify_vocabulary_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1217/S2
+    test: test/gatehouse/open_spec/ash_verify_vocabulary_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1217/S3
+    test: test/gatehouse/open_spec/ash_verify_vocabulary_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1218/S1
+    test: test/gatehouse/open_spec/ash_verify_facts_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1218/S2
+    test: test/gatehouse/open_spec/ash_verify_facts_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1218/S3
+    test: test/gatehouse/open_spec/ash_verify_facts_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1219/S1
+    test: test/gatehouse/open_spec/ash_verify_implicit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1219/S2
+    test: test/gatehouse/open_spec/ash_verify_implicit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1219/S3
+    test: test/gatehouse/open_spec/ash_verify_implicit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1220/S1
+    test: test/gatehouse/open_spec/ash_verify_creep_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1220/S2
+    test: test/gatehouse/open_spec/ash_verify_creep_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1220/S3
+    test: test/gatehouse/open_spec/ash_verify_creep_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1220/S4
+    test: test/gatehouse/open_spec/ash_verify_creep_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1221/S1
+    test: test/gatehouse/open_spec/ash_verify_coverage_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1221/S2
+    test: test/gatehouse/open_spec/ash_verify_coverage_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1221/S3
+    test: test/gatehouse/open_spec/ash_verify_coverage_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1222/S1
+    test: test/gatehouse/open_spec/ash_sync_table_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1222/S2
+    test: test/gatehouse/open_spec/ash_sync_table_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1222/S3
+    test: test/gatehouse/open_spec/ash_sync_table_test.exs
+    app: gatehouse_openspec
