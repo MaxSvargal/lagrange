@@ -70,3 +70,4 @@ Leave notices out of the brief and change S5 to drop only decisions. Rejected: a
 By: person
 Date: 2026-11-14
 Rationale: accepted as recommended; notices and digests get their own section between the waiting items and the holds, inside the state hash. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14). The next lane applies the replacement to the change spec delta before task 3.1.
+Applied: 2026-11-14, the replacement text to `coding-loop/FR-196` in this change's `specs/coding-loop/spec.md`, and `coding-loop/FR-196/S5` now names the notices section between the waiting items and the holds and keeps notices out of the waiting items.

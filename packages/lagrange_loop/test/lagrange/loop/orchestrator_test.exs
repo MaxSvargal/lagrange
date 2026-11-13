@@ -194,6 +194,11 @@ defmodule Lagrange.Loop.OrchestratorTest do
     assert brief.body =~ "decision 200 with its reason"
     refute brief.body =~ "notice 1 of the watch\n"
     refute brief.body =~ "over the cap"
+
+    [_, waiting_section] = String.split(brief.body, ~r/^waiting \(/m, parts: 2)
+    [waiting_rows, after_waiting] = String.split(waiting_section, "\nnotices:\n", parts: 2)
+    refute waiting_rows =~ "notice"
+    assert after_waiting =~ ~r/\A(  .*\n)*\nholds and budget:\n/
   end
 
   @tag scenario: "coding-loop/FR-196/S6"

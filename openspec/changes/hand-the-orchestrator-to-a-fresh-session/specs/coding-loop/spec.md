@@ -17,7 +17,8 @@ in this order, a header (project, base sha, the settings the cycle uses
 with a hash, and the `rev` of each steerable subject of
 `coding-loop/FR-207`), the loops and lanes, the merge queue, the items
 that wait on a decision with their addressee, age and, when they carry
-one, recommended answer, the holds and the budget block, and the open
+one, recommended answer, the open notices and digests, which wait on no
+decision, the holds and the budget block, and the open
 `plan` entries with the latest decisions, ending with a `state-hash:`
 line over the body. The body SHALL be a pure function of the database and
 the base ref: rows sort by stored times and keys, the body holds no
@@ -53,9 +54,9 @@ and open no file of the worktree.
 - **THEN** the line outside the body names `bo` with his age (5m, then 15m) and not `ann`, and the two bodies and `state-hash:` lines are equal
 
 #### Scenario: a body over the cap drops old rows, not waiting items {#coding-loop/FR-196/S5}
-- **GIVEN** 300 notices, 200 decisions, 3 waiting items and `brief_bytes` of 4096
+- **GIVEN** 300 open notices, 200 decisions, 3 waiting items and `brief_bytes` of 4096
 - **WHEN** `brief --orchestrator` runs
-- **THEN** the notice and decision sections end with `+N more:` naming the command that lists them, the three waiting items are printed whole, and the body is no longer than 4096 bytes
+- **THEN** the notices section, between the waiting items and the holds, and the decisions section end with `+N more:` naming the command that lists them, the three waiting items are printed whole and no notice is among them, and the body is no longer than 4096 bytes
 
 #### Scenario: open entries alone exceed the cap {#coding-loop/FR-196/S6}
 - **GIVEN** waiting items and open `plan` entries whose text alone is longer than `brief_bytes`
