@@ -4,7 +4,10 @@
   - Verified: `loop_host_prepush_repos_test.exs` (5 tests) and `loop_host_prepush_test.exs` pass, 36 of 36 (2026-11-13).
   - Fault-injection: the base role (one `| first` row) / Caught-by: S1 and S2, red on the base before the change (3 of 5 failed).
   - The `assets:` steps are inlined in `lagrange-prepush` (`PREPUSH_ASSETS`); `prepare-a-products-browser-tier-on-a-loop-host` is not on this base, see the hand-back.
-- [ ] 1.2 After 1.1, write `deployment/FR-361/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_queue_test.exs` with a fake queue and a fake gate wrapper; S1 is red on the base, where a busy host refuses. Then enqueue, wrap and write the verdict row (design D2, D3). Verify S1 and S2. Oracle: calling the product alias directly records no pass in S1.
+- [x] 1.2 After 1.1, write `deployment/FR-361/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_queue_test.exs` with a fake queue and a fake gate wrapper; S1 is red on the base, where a busy host refuses. Then enqueue, wrap and write the verdict row (design D2, D3). Verify S1 and S2. Oracle: calling the product alias directly records no pass in S1.
+  - Verified: `loop_host_prepush_queue_test.exs` S1 and S2 pass; with the repos and old prepush tests 38 of 38 (2026-11-13).
+  - Fault-injection: `lagrange-prepush` runs the alias without the gate wrapper (`if false` for the wrapper) / Caught-by: S1 and S2 (0 of 2 passed).
+  - Queue mode is on only when `lagrange_loop_prepush_queue` is set (`PREPUSH_QUEUE`), because `deployment/FR-256/S3` and `FR-317/S1` still require a refusal on busy seats; see the hand-back.
 
 ## 2. Stage from the verdict
 

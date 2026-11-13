@@ -46,6 +46,10 @@ lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
+# The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
+# Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
+# empty, a start with every seat busy is refused (`deployment/FR-256`).
+lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
