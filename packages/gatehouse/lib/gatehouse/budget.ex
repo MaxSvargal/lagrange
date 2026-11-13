@@ -201,6 +201,21 @@ defmodule Gatehouse.Budget do
     |> Enum.min(fn -> nil end)
   end
 
+  @doc """
+  The CPU microseconds the run's own control group has used (`cpu.stat`
+  `usage_usec` under `root`), nil off Linux or without the unified
+  hierarchy (`testing/FR-1242`, design D6).
+  """
+  @spec cpu_usage(Path.t()) :: non_neg_integer() | nil
+  def cpu_usage(root \\ "/") do
+    with {:unix, :linux} <- if(root == "/", do: :os.type(), else: {:unix, :linux}),
+         [group | _] <- cgroup_chain(root),
+         {:ok, text} <- File.read(Path.join([root, "sys/fs/cgroup", group, "cpu.stat"])),
+         [_, usec] <- Regex.run(~r/^usage_usec (\d+)$/m, text),
+         do: String.to_integer(usec),
+         else: (_ -> nil)
+  end
+
   # The run's group and each ancestor, the run's own first, as paths
   # relative to the cgroup mount; the root group alone without a v2 line.
   defp cgroup_chain(root) do

@@ -8,7 +8,10 @@
   Verified: S1, S2, S4, `lanes_test.exs` and `risk_order_test.exs` green. S1's GIVEN of 5 idle of 16 already admits a second lane under the headroom of 2, so the test's busy phase reads 2 idle; the scenario's wording needs a change request.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `room/2` counts `map_size(held)` instead of the lanes in the settle window against the idle cores; S1 admits four, not five, and fails
   Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:67 -- "cores that free mid-step start more lanes"
-- [ ] 1.3 After 1.2, write `testing/FR-1242/S5` first in `live_admission_test.exs`; red on the base, which records no ratio. Then split the progress line into running and waiting lanes with the idle cores, sum each lane's CPU in `Gatehouse.Tests.Watch`, read the cgroup's `cpu.stat` on Linux, and write the ratio and the idle-while-queued seconds into the step's `gate_step` event with the `warned` outcome against `tests: [targets: [cpu_wall:]]` (design D6). Verify S2 and S5 and `gates_test.exs`. Fault-injection: count idle seconds while the queue is empty too; the second step of S5 warns and fails. {tokens: 60000}
+- [x] 1.3 After 1.2, write `testing/FR-1242/S5` first in `live_admission_test.exs`; red on the base, which records no ratio. Then split the progress line into running and waiting lanes with the idle cores, sum each lane's CPU in `Gatehouse.Tests.Watch`, read the cgroup's `cpu.stat` on Linux, and write the ratio and the idle-while-queued seconds into the step's `gate_step` event with the `warned` outcome against `tests: [targets: [cpu_wall:]]` (design D6). Verify S2 and S5 and `gates_test.exs`. Fault-injection: count idle seconds while the queue is empty too; the second step of S5 warns and fails. {tokens: 60000}
+  Verified: S2, S5 and `gates_test.exs` green. The `cpu_wall` target has no default until task 7.1 measures one; a project without it gets the ratio and the idle-while-queued seconds, and no warning on the ratio.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the pool's `tick/2` counts idle seconds with an empty queue too; S5's second step warns and fails
+  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:119 -- "idle cores beside a queue warn the step"
 
 ## 2. One queue (`testing/FR-1243`)
 

@@ -87,15 +87,57 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     idle = reader(1)
     pool = pool(idle)
 
-    lane(pool, :running)
+    running = lane(pool, :running)
     assert started(200) == [:running]
-    lane(pool, :a)
-    lane(pool, :b)
+    a = lane(pool, :a)
+    b = lane(pool, :b)
     assert started(400) == []
 
     ref = make_ref()
     send(pool, {:status, self(), ref})
-    assert_receive {^ref, %{held: [_], waiting: [_, _], idle: 1}}
+    assert_receive {^ref, %{held: [^running], waiting: [^a, ^b], idle: 1}}
+
+    line = Lanes.progress_line(pool, [{"r", running}, {"a", a}, {"b", b}], 60)
+    assert line == "  [60s] running: r; waiting: a, b; 1 idle core"
+  end
+
+  # The step's clock is injected, so 300 s of a queue beside idle cores pass at once.
+  defp clock do
+    {:ok, agent} = Agent.start_link(fn -> 0 end)
+    agent
+  end
+
+  defp step_load(pool, clock) do
+    Agent.update(clock, fn _ -> 300_000 end)
+    ref = make_ref()
+    send(pool, {:status, self(), ref})
+    assert_receive {^ref, %{idle_queued: idle_queued}}
+    %{cpu_ms: 1_020_000, wall_ms: 600_000, idle_queued_ms: idle_queued}
+  end
+
+  @tag scenario: "testing/FR-1242/S5"
+  test "idle cores beside a queue warn the step" do
+    queued_clock = clock()
+    queued = pool(reader(8), cap: 1, clock: fn -> Agent.get(queued_clock, & &1) end)
+    lane(queued, :running)
+    lane(queued, :a)
+    lane(queued, :b)
+    assert started(200) == [:running]
+
+    assert {:warned, detail, %{"cpu_wall" => 1.7, "idle_queued_seconds" => 300}} =
+             Lanes.step_load(step_load(queued, queued_clock), 6)
+
+    assert detail =~ "1.7 cores"
+    assert detail =~ "target of 6"
+    assert detail =~ "300 s"
+
+    empty_clock = clock()
+    empty = pool(reader(8), clock: fn -> Agent.get(empty_clock, & &1) end)
+    lane(empty, :running)
+    assert started(200) == [:running]
+
+    assert {:ok, %{"cpu_wall" => 1.7, "idle_queued_seconds" => 0}} =
+             Lanes.step_load(step_load(empty, empty_clock), 6)
   end
 
   @tag scenario: "testing/FR-1242/S4"
@@ -145,5 +187,25 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     assert_receive {:started, :b, 2}, 300
     lane(pool, :c)
     refute_receive {:started, :c, _}, 300
+  end
+
+  @tag :tmp_dir
+  test "a step's CPU time reads from its control group and its lanes' samples",
+       %{tmp_dir: root} do
+    group = "/system.slice/lagrange-prepush-1.service"
+    File.mkdir_p!(Path.join(root, "proc/self"))
+    File.write!(Path.join(root, "proc/self/cgroup"), "0::#{group}\n")
+    File.mkdir_p!(Path.join([root, "sys/fs/cgroup", group]))
+
+    File.write!(
+      Path.join([root, "sys/fs/cgroup", group, "cpu.stat"]),
+      "usage_usec 1234567\nuser_usec 1000000\n"
+    )
+
+    assert Gatehouse.Budget.cpu_usage(root) == 1_234_567
+
+    assert Gatehouse.Tests.Watch.cpu_ms("01:02:03") == 3_723_000
+    assert Gatehouse.Tests.Watch.cpu_ms("1-00:00:01") == 86_401_000
+    assert Gatehouse.Tests.Watch.cpu_ms("0:01.50") == 1_500
   end
 end

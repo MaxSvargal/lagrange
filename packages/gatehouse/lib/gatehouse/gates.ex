@@ -225,16 +225,16 @@ defmodule Gatehouse.Gates do
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
 
-    {status, message, peak} =
+    {status, message, peak, stats} =
       case Gatehouse.Capped.run(fn -> attempt(step, argv) end, cap, sample: true) do
-        {:ok, {status, message}, peak} ->
-          {status, message, peak}
+        {:ok, {{status, message}, stats}, peak} ->
+          {status, message, peak, stats}
 
         {:killed, peak} ->
-          {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak}
+          {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak, %{}}
 
         {:exit, reason} ->
-          {:failed, "exited: #{inspect(reason)}", 0}
+          {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
@@ -248,11 +248,18 @@ defmodule Gatehouse.Gates do
       seconds: seconds,
       message: message,
       peak: peak,
-      kind: kind
+      kind: kind,
+      stats: stats
     }
   end
 
+  # A step that ran test lanes leaves its load fields in its process.
   defp attempt(step, argv) do
+    outcome = outcome(step, argv)
+    {outcome, Process.delete(:gatehouse_step_stats) || %{}}
+  end
+
+  defp outcome(step, argv) do
     case step.run.(argv) do
       {:error, message} -> {:failed, message}
       {:warned, detail} -> {:warned, detail}

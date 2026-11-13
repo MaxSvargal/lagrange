@@ -118,6 +118,8 @@ defmodule Gatehouse.Catches do
       "seconds" => Float.round(result.seconds / 1, 1)
     }
 
+    data = Map.merge(data, result.stats || %{})
+
     data = if tree, do: Map.put(data, "tree", tree), else: data
 
     if is_binary(result.message) and result.status in [:warned, :skipped, :failed],

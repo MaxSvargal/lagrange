@@ -243,6 +243,133 @@ defmodule Gatehouse.Tests.Lanes do
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
   def run(lanes, selection, opts \\ []) do
+    if Keyword.get(opts, :metered, true) do
+      meter = meter(opts[:table])
+
+      try do
+        lanes |> run_lanes(selection, opts) |> with_load(meter, opts)
+      rescue
+        error ->
+          with_load(:ok, meter, opts)
+          reraise error, __STACKTRACE__
+      end
+    else
+      run_lanes(lanes, selection, opts)
+    end
+  end
+
+  # testing/FR-1242, design D6: the step's CPU over its wall time and its
+  # seconds of idle cores beside a queue, for its `gate_step` event; a
+  # ratio under `tests: [targets: [cpu_wall:]]` with such seconds warns.
+  defp meter(table) do
+    slots = lane_slots(table)
+
+    %{
+      slots: slots,
+      wall: System.monotonic_time(:millisecond),
+      cgroup: Gatehouse.Budget.cpu_usage(),
+      idle_queued: pool_status(slots)[:idle_queued] || 0
+    }
+  end
+
+  defp with_load(result, meter, opts) do
+    root = Keyword.get(opts, :root, Gatehouse.Config.root())
+    lanes_cpu = drain_cpu(0)
+    cgroup = Gatehouse.Budget.cpu_usage()
+
+    cpu =
+      if meter.cgroup && cgroup, do: div(cgroup - meter.cgroup, 1000), else: lanes_cpu
+
+    stats = %{
+      cpu_ms: cpu,
+      wall_ms: System.monotonic_time(:millisecond) - meter.wall,
+      idle_queued_ms: (pool_status(meter.slots)[:idle_queued] || 0) - meter.idle_queued
+    }
+
+    target = Settings.get(root).targets[:cpu_wall]
+
+    {verdict, data} =
+      case step_load(stats, target) do
+        {:warned, detail, data} -> {detail, data}
+        {:ok, data} -> {nil, data}
+      end
+
+    Process.put(:gatehouse_step_stats, data)
+
+    Mix.shell().info(
+      "  CPU over wall #{data["cpu_wall"]} cores, #{data["idle_queued_seconds"]} s of idle cores beside waiting lanes"
+    )
+
+    case {verdict, result} do
+      {nil, result} -> result
+      {detail, {:warned, more}} -> {:warned, more <> "\n" <> detail}
+      {detail, _ok} -> {:warned, detail}
+    end
+  end
+
+  defp drain_cpu(sum) do
+    receive do
+      {:lane_cpu, ms} -> drain_cpu(sum + ms)
+    after
+      0 -> sum
+    end
+  end
+
+  # A step's load verdict over `stats` (`cpu_ms`, `wall_ms`, `idle_queued_ms`)
+  # and the `target` cores (`testing/FR-1242`): `{:warned, detail, data}` when
+  # lanes waited beside idle cores and the ratio fell below the target, else
+  # `{:ok, data}`; `data` the `gate_step` fields. Public for its test.
+  @doc false
+  def step_load(%{cpu_ms: cpu, wall_ms: wall, idle_queued_ms: idle_queued}, target) do
+    ratio = if wall > 0, do: Float.round(cpu / wall, 1), else: 0.0
+    seconds = div(max(idle_queued, 0), 1000)
+    data = %{"cpu_wall" => ratio, "idle_queued_seconds" => seconds}
+
+    if is_number(target) and seconds > 0 and ratio < target do
+      {:warned,
+       "CPU over wall #{ratio} cores, below the target of #{target}, with #{seconds} s of " <>
+         "idle cores beside waiting lanes", data}
+    else
+      {:ok, data}
+    end
+  end
+
+  defp pool_status(slots) do
+    ref = make_ref()
+    send(slots, {:status, self(), ref})
+
+    receive do
+      {^ref, status} -> status
+    after
+      1_000 -> %{}
+    end
+  end
+
+  # The progress line: the `pending` lanes (`{name, pid}`) the pool `slots`
+  # holds apart from those still waiting, and its idle cores
+  # (`testing/FR-1242`). Public for its test.
+  @doc false
+  def progress_line(slots, pending, elapsed) do
+    case pool_status(slots) do
+      %{held: held, idle: idle} ->
+        {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
+
+        "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
+          idle_text(idle)
+
+      _none ->
+        "  [#{elapsed}s] still running: #{names(pending)}"
+    end
+  end
+
+  defp names([]), do: "none"
+  defp names(lanes), do: Enum.map_join(lanes, ", ", &elem(&1, 0))
+
+  defp idle_text(nil), do: ""
+  defp idle_text(1), do: "; 1 idle core"
+  defp idle_text(cores), do: "; #{cores} idle cores"
+
+  defp run_lanes(lanes, selection, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
@@ -317,7 +444,8 @@ defmodule Gatehouse.Tests.Lanes do
                      ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
                      [
                        cd: Path.expand(app_dir, root),
-                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)]
+                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
+                       cpu: peaks
                      ],
                      rss_cap
                    )}
@@ -342,7 +470,7 @@ defmodule Gatehouse.Tests.Lanes do
     statuses =
       runs
       |> Enum.map(fn {name, _log, task} -> {name, task} end)
-      |> await_side_by_side(started, [])
+      |> await_side_by_side(slots, started, [])
       |> Map.new()
 
     statuses =
@@ -430,7 +558,10 @@ defmodule Gatehouse.Tests.Lanes do
         rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
 
         rest
-        |> run(selection, Keyword.merge(opts, compile: false, alone_reruns: reruns))
+        |> run(
+          selection,
+          Keyword.merge(opts, compile: false, alone_reruns: reruns, metered: false)
+        )
         |> under_load(under_load, reruns)
 
       true ->
@@ -804,52 +935,68 @@ defmodule Gatehouse.Tests.Lanes do
       held: %{},
       waiting: :queue.new(),
       recent: [],
-      timer: nil
+      timer: nil,
+      clock: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end),
+      idle_queued: 0,
+      last: nil
     }
 
     spawn(fn ->
       idle = if state.idle == :sample, do: Gatehouse.Budget.idle_reader(), else: state.idle
-      pool_loop(%{state | idle: idle})
+      pool_loop(%{state | idle: idle, last: state.clock.()})
     end)
   end
 
   defp pool_loop(state) do
     receive do
-      {:take, lane, cost, :sized} ->
-        state |> enqueue({lane, cost, true}) |> admit() |> pool_loop()
-
-      {:take, lane, cost} ->
-        state |> enqueue({lane, cost, false}) |> admit() |> pool_loop()
-
-      {:take, lane} ->
-        send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
-        pool_loop(state)
-
-      {:give, lane} when is_map_key(state.held, lane) ->
-        Process.demonitor(elem(state.held[lane], 0), [:flush])
-        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
-
-      {:DOWN, _ref, :process, lane, _reason} when is_map_key(state.held, lane) ->
-        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
-
-      {:DOWN, _ref, :process, _lane, _reason} ->
-        pool_loop(state)
-
-      {:withdraw, lane, ref} ->
-        send(lane, {ref, :withdrawn})
-
-        state
-        |> Map.update!(:waiting, &:queue.filter(fn {l, _, _} -> l != lane end, &1))
-        |> pool_loop()
-
-      {:status, from, ref} ->
-        send(from, {ref, status(state)})
-        pool_loop(state)
-
-      :recheck ->
-        %{state | timer: nil} |> admit() |> pool_loop()
+      message -> state |> tick() |> handle(message) |> pool_loop()
     end
   end
+
+  # testing/FR-1242: the time a lane waited while at least the headroom and
+  # one more core sat idle, so a step can say its queue left cores unused.
+  defp tick(state) do
+    now = state.clock.()
+    cores = idle_cores(state)
+
+    idle_queued =
+      if :queue.is_empty(state.waiting) or cores == nil or cores < state.headroom + 1,
+        do: state.idle_queued,
+        else: state.idle_queued + max(now - state.last, 0)
+
+    %{state | idle_queued: idle_queued, last: now}
+  end
+
+  defp handle(state, {:take, lane, cost, :sized}),
+    do: state |> enqueue({lane, cost, true}) |> admit()
+
+  defp handle(state, {:take, lane, cost}), do: state |> enqueue({lane, cost, false}) |> admit()
+
+  defp handle(state, {:take, lane}) do
+    send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
+    state
+  end
+
+  defp handle(state, {:give, lane}) when is_map_key(state.held, lane) do
+    Process.demonitor(elem(state.held[lane], 0), [:flush])
+    state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+  end
+
+  defp handle(state, {:DOWN, _ref, :process, lane, _reason}) when is_map_key(state.held, lane),
+    do: state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+
+  defp handle(state, {:withdraw, lane, ref}) do
+    send(lane, {ref, :withdrawn})
+    Map.update!(state, :waiting, &:queue.filter(fn {l, _, _} -> l != lane end, &1))
+  end
+
+  defp handle(state, {:status, from, ref}) do
+    send(from, {ref, status(state)})
+    state
+  end
+
+  defp handle(state, :recheck), do: %{state | timer: nil} |> admit()
+  defp handle(state, _other), do: state
 
   defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
 
@@ -857,7 +1004,8 @@ defmodule Gatehouse.Tests.Lanes do
     %{
       held: Map.keys(state.held),
       waiting: for({lane, _, _} <- :queue.to_list(state.waiting), do: lane),
-      idle: idle_cores(state)
+      idle: idle_cores(state),
+      idle_queued: state.idle_queued
     }
   end
 
@@ -865,7 +1013,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp idle_cores(state), do: state.idle.() || state.seed
 
   defp admit(state) do
-    now = System.monotonic_time(:millisecond)
+    now = state.clock.()
 
     state = %{
       state
@@ -1159,9 +1307,9 @@ defmodule Gatehouse.Tests.Lanes do
   defp serial_partitions(1), do: 1
   defp serial_partitions(partitions), do: div(partitions * 3, 2)
 
-  defp await_side_by_side([], _started, done), do: done
+  defp await_side_by_side([], _slots, _started, done), do: done
 
-  defp await_side_by_side(pending, started, done) do
+  defp await_side_by_side(pending, slots, started, done) do
     results =
       pending
       |> Enum.map(fn {_app, task} -> task end)
@@ -1183,11 +1331,11 @@ defmodule Gatehouse.Tests.Lanes do
       elapsed = System.monotonic_time(:second) - started
 
       Mix.shell().info(
-        "  [#{elapsed}s] still running: #{Enum.map_join(running, ", ", &elem(&1, 0))}"
+        progress_line(slots, Enum.map(running, fn {name, task} -> {name, task.pid} end), elapsed)
       )
     end
 
-    await_side_by_side(running, started, done)
+    await_side_by_side(running, slots, started, done)
   end
 
   defp report_side_by_side(lane, _log, :not_started) do
