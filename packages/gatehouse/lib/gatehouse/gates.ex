@@ -204,7 +204,7 @@ defmodule Gatehouse.Gates do
 
       {:run, argv} ->
         ctx.before_step.(step)
-        timed(step, argv, ctx)
+        timed(step, step.args ++ argv, ctx)
     end
   end
 

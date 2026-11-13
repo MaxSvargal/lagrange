@@ -1,6 +1,9 @@
 ## 1. Scope from argv
 
-- [ ] 1.1 Write `coding-loop/FR-360/S1` and `S2` first in `ops/test/loop_rehearsal_scope_test.exs` with a fixture repository; S2 is red on the base, where `LAGRANGE_PREPUSH=1` switches the scope. Then make the step take `--scope` (design D3) and delete the environment branch. Verify S1, S2 and the existing `loop.rehearsal` tests. Oracle: keeping the environment fallback passes S1 and fails S2.
+- [x] 1.1 Write `coding-loop/FR-360/S1` and `S2` first in `ops/test/loop_rehearsal_scope_test.exs` with a fixture repository; S2 is red on the base, where `LAGRANGE_PREPUSH=1` switches the scope. Then make the step take `--scope` (design D3) and delete the environment branch. Verify S1, S2 and the existing `loop.rehearsal` tests. Oracle: keeping the environment fallback passes S1 and fails S2.
+  - Verified: `mix test ops/test/loop_rehearsal_scope_test.exs` 6 passed (S1, S2 and the existing scope tests).
+  - Fault-injection: `parse_scope/1` falls back to `LAGRANGE_PREPUSH` when no `--scope` is given.
+  - Caught-by: `coding-loop/FR-360/S2` in `ops/test/loop_rehearsal_scope_test.exs` (5 of 6 passed; S1 stays green).
 
 ## 2. Mirror base and pass line
 

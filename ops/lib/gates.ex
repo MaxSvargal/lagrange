@@ -153,7 +153,7 @@ defmodule Ops.Gates do
     [compile | rest] = checks()
 
     static =
-      ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
+      ([compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
              command: "openspec.check --all",
@@ -492,7 +492,7 @@ defmodule Ops.Gates do
         "loop.rehearsal",
         "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
         command: "Ops.LoopRehearsal.run/1",
-        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
@@ -772,6 +772,12 @@ defmodule Ops.Gates do
     }
 
   defp fail_late_deprecations(step), do: step
+
+  # The prepush list judges every open change; the scope is an argument of the
+  # step, so the step run alone with the same arguments judges the same set
+  # (`coding-loop/FR-360`).
+  defp all_scope(%Step{name: "loop.rehearsal"} = step), do: %{step | args: ["--scope", "all"]}
+  defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

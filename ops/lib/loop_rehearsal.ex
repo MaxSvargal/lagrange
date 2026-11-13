@@ -19,16 +19,56 @@ defmodule Ops.LoopRehearsal do
   @doc "The step's outcome over `root`; `base:` defaults to the resolved base."
   @spec run(Path.t(), keyword()) :: :ok | {:error, String.t()} | {:skipped, String.t()}
   def run(root, opts \\ []) do
+    case judge(root, opts) do
+      {:ok, _report} -> :ok
+      other -> other
+    end
+  end
+
+  @doc """
+  The scope a step's arguments name (`coding-loop/FR-360`): `--scope all` or
+  `--scope touched`, `touched` when absent. The environment decides nothing.
+  """
+  @spec parse_scope([String.t()]) :: {:ok, :all | :touched} | {:error, String.t()}
+  def parse_scope(argv) do
+    case OptionParser.parse(argv, strict: [scope: :string]) do
+      {[], _args, []} -> {:ok, :touched}
+      {[scope: "all"], _args, []} -> {:ok, :all}
+      {[scope: "touched"], _args, []} -> {:ok, :touched}
+      _other -> {:error, "loop.rehearsal takes `--scope all` or `--scope touched`"}
+    end
+  end
+
+  @doc """
+  The step as the gate runs it over `argv`: the outcome with a report of the
+  scope and the number of changes judged (`testing/FR-1235`).
+  """
+  @spec step(Path.t(), [String.t()]) ::
+          {:ok, map()} | {:error, String.t()} | {:skipped, String.t()}
+  def step(root, argv) do
+    with {:ok, scope} <- parse_scope(argv), do: judge(root, scope: scope)
+  end
+
+  @doc "Like `run/2`, with `{:ok, %{scope:, judged:, note:}}` for a pass."
+  @spec judge(Path.t(), keyword()) ::
+          {:ok, map()} | {:error, String.t()} | {:skipped, String.t()}
+  def judge(root, opts \\ []) do
     base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
+    scope = scope(opts)
 
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base),
          {:ok, fork} <- Base.fork(root, base) do
       paths = Enum.map(changes, &elem(&1, 1))
 
-      if Enum.any?(paths, &accounting?/1),
-        do: verdict(root, names(root, fork, paths, scope(opts))),
-        else: :ok
+      if Enum.any?(paths, &accounting?/1) do
+        names = names(root, fork, paths, scope)
+
+        with :ok <- verdict(root, names),
+             do: {:ok, %{scope: scope, judged: length(names), note: nil}}
+      else
+        {:ok, %{scope: scope, judged: 0, note: "the diff touches no loop accounting file"}}
+      end
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
@@ -95,11 +135,7 @@ defmodule Ops.LoopRehearsal do
 
   defp accounting?(_path), do: false
 
-  defp scope(opts),
-    do:
-      Keyword.get_lazy(opts, :scope, fn ->
-        if System.get_env("LAGRANGE_PREPUSH") == "1", do: :all, else: :touched
-      end)
+  defp scope(opts), do: Keyword.get(opts, :scope, :touched)
 
   defp changes_in(paths) do
     for "openspec/changes/" <> rest <- paths,
