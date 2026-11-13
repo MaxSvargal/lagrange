@@ -17,7 +17,10 @@
 
 ## 3. The command
 
-- [ ] 3.1 After 1.1, 2.1 and 2.2, write `coding-loop/FR-359/S1` to `S4` first in `ops/test/land_batch_test.exs` with a local bare remote, a stubbed queue and stubbed prepush verdicts; S1 is red on the base, where the command stops at the push string. Then add the queued prepush, the import, `--push` with the lease of design D6 and the bisection call. Verify S1 to S4 and the existing `Ops.Land` tests. Oracle: a push without leases overwrites the moved main in S2; a step run in the caller's checkout changes its status in S1.
+- [x] 3.1 After 1.1, 2.1 and 2.2, write `coding-loop/FR-359/S1` to `S4` first in `ops/test/land_batch_test.exs` with a local bare remote, a stubbed queue and stubbed prepush verdicts; S1 is red on the base, where the command stops at the push string. Then add the queued prepush, the import, `--push` with the lease of design D6 and the bisection call. Verify S1 to S4 and the existing `Ops.Land` tests. Oracle: a push without leases overwrites the moved main in S2; a step run in the caller's checkout changes its status in S1.
+  Fault-injection: ops/lib/land_batch.ex -- `push_args/3` with `--force` and no leases; `merge/2` run in the caller's checkout; `prepush/2` green on any waited status
+  Caught-by: ops/test/land_batch_test.exs:141 -- "main moved during the prepush is merged and proved once more before the push"; :154 -- "a second move stops the landing naming both heads and pushes nothing"; :108 -- "a green batch rehearses in one turn, imports its pass and lands"; :191 -- "the verdict is the waited run's status, not the queueing step's"
+  Note: the bisection lives in `Ops.Land.Batch` (FR-1221 has no implementation on the base); the queue adapter calls `mix gatehouse.heavy enqueue`/`wait` of the draft heavy-queue change, which the base lacks.
 - [ ] 3.2 After 3.1, replace the landing paragraph of the `lagrange-lane-protocol` skill and `docs/agents/gates.md` with one line naming `mix lagrange.land`. Verify `mix openspec.check` passes its prompt-names check. {no-behavior: text only}
 
 ## 4. Gates

@@ -208,7 +208,8 @@ defmodule Ops.Land do
     end
   end
 
-  defp deps(mix, dir, before, env) do
+  @doc false
+  def deps(mix, dir, before, env) do
     {out, _} = cmd(dir, ["diff", "--name-only", before, "HEAD"], env)
 
     out
@@ -229,17 +230,21 @@ defmodule Ops.Land do
     end)
   end
 
-  defp run_mix(mix, cwd, args, env) do
+  @doc false
+  def run_mix(mix, cwd, args, env) do
     {_, status} =
       System.cmd(mix, args,
         cd: cwd,
-        env: Enum.map(@unset, &{&1, nil}) ++ env,
+        env: child_env(env),
         into: IO.stream(:stdio, :line),
         stderr_to_stdout: true
       )
 
     status
   end
+
+  @doc false
+  def child_env(env), do: Enum.map(@unset, &{&1, nil}) ++ env
 
   defp head(dir, env) do
     {out, _} = cmd(dir, ["rev-parse", "HEAD"], env)
