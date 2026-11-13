@@ -1,30 +1,36 @@
 ## Why
 
-`openspec/specs/bytes.ceiling` holds one row per living spec, and
-`mix gatehouse.openspec.bytes` reports a spec over its row. On `main`
-only `testing` is over (160060 against 160000), and
-`split-the-testing-capability` is the approved answer for it. A trial
-archive of the 21 changes whose tasks are done (`ops/scripts/archive-
-ready.sh`, 2026-11-06) leaves six more specs over their rows, and the new
-`coding-loop` spec with no row at all:
+Living specs have one readability cap, `spec_cap: 160_000` in
+`.gatehouse.exs` (`verification/FR-071`, owner decision 1). The per-spec
+rows of `openspec/specs/bytes.ceiling` that this change was drafted
+against are gone (commit `cfccdbbbf`), and `mix gatehouse.openspec.bytes`
+now reports a spec over the cap. The sizes below were re-measured on this
+tree (`0d7a4bad5`, 2026-11-14), replacing the 2026-11-06 trial archive.
 
-| Spec | Bytes after the trial | Row | Over by |
-|---|---|---|---|
-| `accounts` | 101096 | 89000 | 12096 |
-| `engine` | 68559 | 54000 | 14559 |
-| `model-access` | 100571 | 95000 | 5571 |
-| `platform` | 128683 | 121000 | 7683 |
-| `verification` | 113153 | 105000 | 8153 |
-| `web-shell` | 17257 | 14000 | 3257 |
-| `testing` | 169532 | 160000 | 9532 |
+On this tree only `testing` is over the cap, and
+`split-the-testing-capability` is the approved answer for it. The six
+specs this change drafted a split for are under the cap:
 
-The owner decided on 2026-11-05 that a spec over its row is split by
-subject and its row is not raised (`split-the-testing-capability`,
-Why). The same decision applies to the six, and doing it spec by spec in
-the order each one is crossed repeats the work of that change six times.
-Open changes keep touching them: 1 on `accounts`, 10 on `engine`, 3 on
-`model-access`, 19 on `platform`, 29 on `verification` and 5 on
-`web-shell` as of 2026-11-06.
+| Spec | Bytes now | Headroom under 160000 |
+|---|---|---|
+| `accounts` | 101768 | 58232 |
+| `engine` | 72754 | 87246 |
+| `model-access` | 101353 | 58647 |
+| `platform` | 139834 | 20166 |
+| `verification` | 157980 | 2020 |
+| `web-shell` | 17275 | 142725 |
+| `testing` | 199913 | over by 39913 (not this change's) |
+| `coding-loop` | 103729 | 56271 |
+
+Only `verification` is close: 2020 bytes of headroom, and 58 open changes
+add to it (127 open change-spec pairs touch the six specs on this tree,
+against 67 on 2026-11-06). The owner decided on 2026-11-05 that a spec
+over its limit is split by subject and the limit is not raised
+(`split-the-testing-capability`, Why). This change applies the same
+subject split to the six before they cross the cap, so the splitting is
+done once and not six times in the order each is crossed. Task 1.1 asks
+the owner whether to do it now, for `verification` and `platform` only,
+or not at all.
 
 ## What Changes
 
@@ -32,17 +38,22 @@ Open changes keep touching them: 1 on `accounts`, 10 on `engine`, 3 on
   and with the script of `split-the-testing-capability` (its D1, D2 and
   D4): every moved requirement keeps its id, its text and its scenarios
   byte for byte, so no citation, tag, lock digest or baseline row
-  changes. Candidates, measured on the trial archive:
+  changes. Candidates, measured on this tree:
 
 | From | New capability | Subject | Requirements | Bytes | Leaves |
 |---|---|---|---|---|---|
-| `accounts` | `messaging` | mail the platform sends and what a person chooses to be told, over mail and chat | FR-006 to FR-009, FR-011, FR-012, FR-031, FR-032, FR-035, FR-036, FR-040 to FR-046, FR-048 | 29077 | 72019 |
-| `engine` | `flows` | what a flow declares and a run records for a person, a subject and a deadline | FR-552 to FR-555, FR-557, FR-558, FR-561 to FR-563, FR-570, FR-571, FR-573 | 14091 | 54468 |
-| `engine` | `artifacts` | artifact types, their keys and reuse | FR-399, FR-401, FR-402, FR-404, FR-405 | 8726 | 45742 |
-| `model-access` | `media-access` | media providers, jobs and their cost | FR-036, FR-045 to FR-049, FR-055, FR-056 | 10887 | 89684 |
-| `platform` | `upgrades` | the release set, pin bumps, the starter and the notice an upgrade gives | FR-015, FR-037, FR-065, FR-074 to FR-076, FR-079, FR-080, FR-090, FR-100, FR-101 | 16003 | 112680 |
-| `verification` | `spec-process` | what is checked about the specs, locks, archive and roadmap | FR-058, FR-070 to FR-080, FR-1011, FR-1012 | 18551 | 94602 |
-| `web-shell` | `screens` | declared screens | FR-410, FR-413 to FR-417 | 4514 | 12743 |
+| `accounts` | `messaging` | mail the platform sends and what a person chooses to be told, over mail and chat | FR-006 to FR-009, FR-011, FR-012, FR-031, FR-032, FR-035, FR-036, FR-040 to FR-046, FR-048 | 29173 | 72595 |
+| `engine` | `flows` | what a flow declares and a run records for a person, a subject and a deadline | FR-552 to FR-555, FR-557, FR-558, FR-561 to FR-563, FR-570, FR-571, FR-573 | 14204 | 58550 |
+| `engine` | `artifacts` | artifact types, their keys and reuse | FR-399, FR-401, FR-402, FR-404, FR-405 | 8726 | 63913 (49824 with `flows`) |
+| `model-access` | `media-access` | media providers, jobs and their cost | FR-036, FR-045 to FR-049, FR-055, FR-056 | 10887 | 90466 |
+| `platform` | `upgrades` | the release set, pin bumps, the starter and the notice an upgrade gives | FR-015, FR-037, FR-065, FR-074 to FR-076, FR-079, FR-080, FR-090, FR-100, FR-101 | 16628 | 123206 |
+| `verification` | `spec-process` | what is checked about the specs, locks, archive and roadmap | FR-058, FR-070 to FR-080, FR-1011, FR-1012 | 19250 | 138730 |
+| `web-shell` | `screens` | declared screens | FR-410, FR-425 to FR-429 | 4514 | 12761 |
+
+  The `web-shell` ids differ from the 2026-11-06 draft, which listed
+  `FR-413` to `FR-417`. Those ids now belong to
+  `let-the-product-word-the-shell`; the declared-screens requirements
+  hold `FR-425` to `FR-429`, and the 4514 bytes are unchanged.
 
 - **A new requirement goes where its subject lives.** One sentence in
   `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-
@@ -50,16 +61,24 @@ Open changes keep touching them: 1 on `accounts`, 10 on `engine`, 3 on
   `split-the-testing-capability` task 2.2 adds, tells a spec lane to
   write a requirement of a moved subject under the new capability, with
   an id from `mix gatehouse.openspec.id_next <capability>`.
-- **Every new capability gets its row**, at its size rounded up, and
-  each source row is lowered by `mix gatehouse.openspec.bytes --write`.
-  `coding-loop`, which the archive of `install-the-skills-into-claude-
-  code-and-cursor` creates, gets one too.
+- **No per-spec rows are written.** The single `spec_cap` covers every
+  new capability, so the archive adds no `bytes.ceiling` row.
+
+## Ordering
+
+This change is ordered after `let-the-product-word-the-shell`. Both touch
+`web-shell`: that change adds `web-shell/FR-413` to `FR-415` and `FR-418`
+(and a second draft change adds `FR-416` and `FR-417`), and this change
+moves `FR-410` and `FR-425` to `FR-429` out. The ids do not collide, but
+both edit `specs/web-shell/` and the move script's `--check` must read the
+spec after the wording requirements have landed. Do not start task 2.1
+before that change has archived.
 
 ## Non-Goals
 
 - `testing` and the `gates` capability: `split-the-testing-capability`
   owns them, and this change touches neither delta nor script.
-- Renumbering, rewording, or a new ceiling number for any spec.
+- Renumbering, rewording, or a new cap number for any spec.
 - Choosing the subjects for good. The table is the proposal; the owner
   confirms the names in task 1.1 before any delta is written, since a
   capability name is read by every product that cites an id.
@@ -78,7 +97,7 @@ Open changes keep touching them: 1 on `accounts`, 10 on `engine`, 3 on
 
 ## Impact
 
-- The six living specs, seven new ones and `openspec/specs/bytes.ceiling`
-  (at archive); `lanes.md`; and the `specs/<capability>/` deltas of the
-  open changes that add to a moved subject (design D3).
+- The six living specs and seven new ones (at archive); `lanes.md`; and
+  the `specs/<capability>/` deltas of the open changes that add to a
+  moved subject (design D3).
 - No code and no test: ids, text and tags do not change.

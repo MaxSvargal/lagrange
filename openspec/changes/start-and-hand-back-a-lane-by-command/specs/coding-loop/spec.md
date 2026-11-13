@@ -1,48 +1,5 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-152` - stopping a lane never removes work the base lacks
-
-`mix gatehouse.lane.stop NAME`, for the lane `mix gatehouse.lane.new
-NAME` made, or `mix gatehouse.lane.stop PATH`, SHALL remove the lane's
-worktree with `git worktree remove` and then its branch with `git branch -d` when the worktree is clean, by the
-test of `testing/FR-1060`, and either the base holds the lane's work by
-that requirement's test or the branch has no commit the base lacks. It
-SHALL never pass `--force` to `git worktree remove` nor `-D` to `git
-branch`. Otherwise it SHALL exit 1, remove nothing, and name each commit
-the base lacks (sha and subject) and each unclean path. When neither the
-worktree nor the branch exists it SHALL exit 0 printing that the lane is
-already stopped.
-
-#### Scenario: a landed lane {#coding-loop/FR-152/S1}
-- **GIVEN** a lane whose branch was merged into the base with a merge commit, and whose worktree holds only ignored files besides its tracked ones
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** it exits 0 and the worktree directory and the branch are gone
-
-#### Scenario: unmerged commits {#coding-loop/FR-152/S2}
-- **GIVEN** a clean lane with one commit `a1b2c3d Add the reader` the base lacks
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** it exits 1 naming `a1b2c3d` and `Add the reader`, and the worktree, its files and the branch remain
-
-#### Scenario: uncommitted work {#coding-loop/FR-152/S3}
-- **GIVEN** a landed lane whose worktree holds an untracked, not ignored `lib/new.ex`
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** it exits 1 naming `lib/new.ex`, and the file remains
-
-#### Scenario: an empty lane {#coding-loop/FR-152/S4}
-- **GIVEN** a clean lane started from the base with no commit of its own, and the base moved ahead since
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** it exits 0 and the worktree and branch are gone
-
-#### Scenario: never forced {#coding-loop/FR-152/S5}
-- **GIVEN** a landed lane that becomes dirty after the command read it, and a `git` that records its argument lists
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** no recorded call holds `--force` or `-D`, the dirty file remains, and the command exits 1 naming the worktree git refused
-
-#### Scenario: already stopped {#coding-loop/FR-152/S6}
-- **GIVEN** no worktree and no branch for the lane C
-- **WHEN** `mix gatehouse.lane.stop C` runs
-- **THEN** it exits 0 and prints that the lane is already stopped
-
 ### Requirement: `coding-loop/FR-153` - a lane's hand-back is a file its state writes, so a refused call loses nothing
 
 Each lane SHALL have a report file `lagrange/handback.json` under its
@@ -96,7 +53,7 @@ start each lane with `mix gatehouse.lane.new`, to read `mix
 gatehouse.lane.report PATH` when a lane's agent ends, whether its final
 message holds a hand-back or not, to resume a lane only to send it
 findings or a task, never to ask for its report, and to remove a lane
-with `mix gatehouse.lane.stop` and never with `git worktree remove`
+with `mix gatehouse.lane.done` and never with `git worktree remove`
 directly. The lane protocol skill SHALL direct a lane to run `mix
 gatehouse.lane.note` for each decision, question, base finding and
 blocker at the moment it arises, and SHALL say that the final message's
@@ -105,9 +62,46 @@ hand-back is a summary of the report, not its only copy.
 #### Scenario: the orchestrator's lane reference {#coding-loop/FR-154/S1}
 - **GIVEN** the shipped `lagrange-orchestrator/references/lanes.md` and `lagrange-reviewer/references/landing.md`
 - **WHEN** a test reads them
-- **THEN** they name `mix gatehouse.lane.new`, `mix gatehouse.lane.report` and `mix gatehouse.lane.stop`, say a lane is not resumed to obtain a report, and hold no `git worktree add` or `git worktree remove` line
+- **THEN** they name `mix gatehouse.lane.new`, `mix gatehouse.lane.report` and `mix gatehouse.lane.done`, say a lane is not resumed to obtain a report, and hold no `git worktree add` or `git worktree remove` line
 
 #### Scenario: the lane protocol {#coding-loop/FR-154/S2}
 - **GIVEN** the shipped `lagrange-lane-protocol/SKILL.md` and `references/handback.md`
 - **WHEN** a test reads them
 - **THEN** they name `mix gatehouse.lane.note` with its four kinds, and the file stays under 200 lines with no Cyrillic
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-257` — a landed lane is removed in one command
+
+`mix gatehouse.lane.done NAME|PATH [--branch BRANCH]` SHALL remove the
+worktree `mix gatehouse.lane.new NAME` made (or the one at PATH) and its
+branch (`lane/NAME` unless `--branch` names another) only when the branch
+is an ancestor of the local `origin/main`. Otherwise it SHALL name the
+branch's commits `origin/main` lacks and remove nothing. A worktree with
+uncommitted files SHALL be kept, and the command SHALL exit 1 naming each
+unclean path. It SHALL never pass `--force` to `git worktree remove`.
+When neither the worktree nor the branch exists it SHALL exit 0 printing
+that the lane is already removed.
+
+#### Scenario: a merged lane is removed {#coding-loop/FR-257/S1}
+- **WHEN** `lane/one` is an ancestor of `origin/main` and the command runs for `one`
+- **THEN** its worktree and branch are gone and other lanes are untouched
+
+#### Scenario: an unmerged lane is refused {#coding-loop/FR-257/S2}
+- **WHEN** `lane/two` has a commit `origin/main` lacks and the command runs for `two`
+- **THEN** it fails naming that commit, and the worktree and branch remain
+
+#### Scenario: uncommitted work is named and kept {#coding-loop/FR-257/S3}
+- **GIVEN** a landed lane whose worktree holds an untracked, not ignored `lib/new.ex`, and a `git` that records its argument lists
+- **WHEN** `mix gatehouse.lane.done C` runs
+- **THEN** it exits 1 naming `lib/new.ex`, the file remains, and no recorded call holds `--force`
+
+#### Scenario: a lane is removed by its path {#coding-loop/FR-257/S4}
+- **GIVEN** a clean landed lane at a path P outside the default lanes directory
+- **WHEN** `mix gatehouse.lane.done P` runs
+- **THEN** it exits 0 and the worktree at P and its branch are gone
+
+#### Scenario: already removed {#coding-loop/FR-257/S5}
+- **GIVEN** no worktree and no branch for the lane C
+- **WHEN** `mix gatehouse.lane.done C` runs
+- **THEN** it exits 0 and prints that the lane is already removed

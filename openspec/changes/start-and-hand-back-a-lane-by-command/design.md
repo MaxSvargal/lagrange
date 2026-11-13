@@ -7,8 +7,7 @@ Related changes, and what each leaves to this one:
   once-per-lock preparation. This change adds no start of its own.
 - `keep-lanes-from-filling-the-disk` adds `Gatehouse.Disk` with the
   `handback` floor (`testing/FR-1057`) and `mix gatehouse.lanes.prune`
-  with its held-and-clean test (`testing/FR-1060`). The stop is the one-lane form of the prune
-  and calls the same test, so the two cannot disagree on what is safe to remove.
+  with its held-and-clean test (`testing/FR-1060`). `mix gatehouse.lane.done` is the one-lane removal and the prune is the bulk form.
 - `hand-back-a-lane-after-a-trial-merge` (`testing/FR-1034`) owns `mix
   gatehouse.handback` and the verdict record keyed by tree. The report
   reads that record and the hand-back writes the report.
@@ -33,16 +32,20 @@ and a worktree ready to commit in, so the skills name it and this change
 adds no start. Rejected: a second, idempotent start command (two ways to
 start a lane, and the first one is in use).
 
-### D2. The stop calls the prune's test and only safe git verbs
+### D2. The stop is `mix gatehouse.lane.done`, extended
 
-`Gatehouse.OpenSpec.Lane.stop/2` resolves the lane's path and branch from the
-lane's name or from the path, runs the held-and-clean test of
-`testing/FR-1060` for that one worktree, and on success runs `git
-worktree remove PATH` and `git branch -d BRANCH`. Both refuse by
-themselves when the tree is dirty or the branch unmerged, so a race
-between the test and the removal ends in a refusal, never a loss
-(`coding-loop/FR-152/S5`). An empty lane, whose branch head is an
-ancestor of the base, passes `-d` by git's own rule.
+`mix gatehouse.lane.done` (`coding-loop/FR-257`) already removes a lane
+whose branch is an ancestor of the local `origin/main`. An empty lane
+and a landed lane both pass that test, so the base test stays. This
+change adds to `Gatehouse.OpenSpec.LaneDone.remove/3`: a path in place of
+the name; the unclean paths of a kept worktree, from `git status
+--porcelain`, named in the refusal; and exit 0 with "already removed"
+when neither the worktree nor the branch exists. `git worktree remove`
+stays without `--force`, so a race between the test and the removal ends
+in git's refusal, never a loss (`coding-loop/FR-257/S3`). `git branch
+-D` stays, because it runs only after the ancestor test passed (`-d`
+checks against HEAD, not the base). Rejected: a separate `lane.stop`
+(two commands for one removal).
 
 ### D3. The report lives in the worktree's private git directory
 
@@ -70,14 +73,14 @@ adds the task fields from `Gatehouse.OpenSpec.TaskLedger` and the id
 fields from `Gatehouse.OpenSpec.Ids` over the diff between the merge-base
 and the head, each stamped with the head it was computed at. A hand-back
 write keeps those two fields as they are, so a reader can see when they
-lag the head. The stop lives in `gatehouse_openspec` too, beside `mix
+lag the head. `LaneDone` lives in `gatehouse_openspec` too, beside `mix
 gatehouse.lane.new`. Rejected: an optional call from
 `gatehouse` into `gatehouse_openspec` when loaded (a dependency in the
 wrong direction, hidden from `boundary`).
 
 ## Reuse record
 
-- The held-and-clean test of `testing/FR-1060` for the stop.
+- `Gatehouse.OpenSpec.LaneDone` and its ancestor test (`coding-loop/FR-257`), extended, for the stop.
 - `Gatehouse.OpenSpec.TaskLedger`, `Gatehouse.OpenSpec.Ids`, the verdict
   record and `mix gatehouse.handback` for the report.
 - `Gatehouse.Base` for the local base ref.
@@ -87,7 +90,7 @@ wrong direction, hidden from `boundary`).
 
 ## Enforcement
 
-- `coding-loop/FR-152`: tests in `gatehouse_openspec` over a fixture
+- `coding-loop/FR-257`: tests in `gatehouse_openspec` over a fixture
   repository with a linked worktree and a `git` shim on `PATH`
   that records its argument lists, as the handback tests do.
 - `coding-loop/FR-153`: the same fixture, reading the file under the
@@ -101,20 +104,20 @@ wrong direction, hidden from `boundary`).
 
 - [A lane removed by hand] a person who runs `git worktree remove`
   removes the report with it. The orchestrator reads the report before
-  any stop, and the landing queue copies what it needs.
-- [Base moved since start] `lane.stop` judges against the current base,
+  any `lane.done`, and the landing queue copies what it needs.
+- [Base moved since start] `lane.done` judges against the current base,
   so a lane landed into an older base and then reset is refused. That is
   the safe direction.
 
 ## Migration Plan
 
-The stop, then the report and
+The `lane.done` extension, then the report and
 notes, then the hand-back's write, then the skill text. Lanes started by
-hand keep working: the stop and the report read any worktree on a
+hand keep working: `lane.done` and the report read any worktree on a
 lane branch, wherever it is.
 
 ## Open Questions
 
-None open. The proposal's Q1 to Q3 were decided by the orchestrator on
+None open. The proposal's Q1 and Q2 were decided by the orchestrator on
 2026-11-06 as the proposal records them, and the tasks follow those
 answers.

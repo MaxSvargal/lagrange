@@ -26,11 +26,12 @@ lifecycle depends on an agent or a person doing many things right:
 - **A lane starts with `mix gatehouse.lane.new NAME`** (`testing/FR-1109`),
   which landed after this draft was written and does the five steps
   above. This change adds no start of its own.
-- **`mix gatehouse.lane.stop NAME` (`coding-loop/FR-152`).**
-  It removes the lane's worktree and branch when the base holds the
-  lane's work, or when the lane has none, and the worktree is clean,
-  never with `--force` or `-D`. Otherwise it refuses and names the
-  commits the base lacks or the unclean paths.
+- **`mix gatehouse.lane.done` is extended (`coding-loop/FR-257`, modified).**
+  It already removes a landed lane's worktree and branch. It now also
+  takes the lane's path, names each unclean path of a worktree it keeps,
+  and exits 0 saying the lane is already removed when neither exists. It
+  never passes `--force` to `git worktree remove`. This change adds no
+  separate `lane.stop`.
 - **A hand-back report the lane's state writes (`coding-loop/FR-153`).**
   Each lane has a report file in its worktree's private git directory,
   outside every commit. `mix gatehouse.lane.report` derives it from git
@@ -52,12 +53,12 @@ lifecycle depends on an agent or a person doing many things right:
 - Landing. `land-every-lane-through-one-queue` owns it; this change ends
   at the report.
 - Pruning lanes in bulk. `mix gatehouse.lanes.prune`
-  (`testing/FR-1060`) stays; `lane.stop` is the one-lane, explicit form
-  and uses the same held-and-clean test.
+  (`testing/FR-1060`) stays; `lane.done` stays the one-lane,
+  explicit form and `lanes.prune` the bulk form.
 - Changing the hand-back's fields. The report has the fields
   `lagrange-lane-protocol/references/handback.md` lists.
-- Recovering a lane's work from a removed worktree. A stop that removes
-  nothing unheld makes that unnecessary.
+- Recovering a lane's work from a removed worktree. `lane.done` removes
+  nothing the base lacks, so that is unnecessary.
 
 ## Metric
 
@@ -72,7 +73,7 @@ lifecycle depends on an agent or a person doing many things right:
   2026-11-06): that place; the orchestrator reads it before it stops the
   lane, and the landing queue copies the findings it needs into its own
   record.
-- **Q2. May `lane.stop` remove a lane that has commits the base lacks
+- **Q2. May `lane.done` remove a lane that has commits the base lacks
   when a person asks?** Decided (orchestrator, 2026-11-06): no flag for
   it. A person who wants that work gone runs `git worktree remove` and
   `git branch -D` themselves; the command's promise is that it never
@@ -89,8 +90,9 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop` (created by `run-a-change-through-a-coding-loop`): adds
-  `coding-loop/FR-152` to `coding-loop/FR-154`.
+- `coding-loop` (created by `run-a-change-through-a-coding-loop`): modifies
+  `coding-loop/FR-257` and adds `coding-loop/FR-153` and
+  `coding-loop/FR-154`.
 
 ## Impact
 
@@ -99,9 +101,10 @@ None.
   gatehouse.handback` (from `hand-back-a-lane-after-a-trial-merge`)
   writes through it.
 - `packages/gatehouse_openspec`, which depends on `gatehouse` and so can
-  read both: new `Gatehouse.OpenSpec.Lane`, `mix gatehouse.lane.stop` and `mix
-  gatehouse.lane.report`; they call the prune's test
-  (`keep-lanes-from-filling-the-disk`) and `Gatehouse.OpenSpec.TaskLedger`.
+  read both: new `Gatehouse.OpenSpec.Lane` and `mix gatehouse.lane.report`, which
+  call `Gatehouse.OpenSpec.TaskLedger`; `Gatehouse.OpenSpec.LaneDone` and
+  `mix gatehouse.lane.done` gain the path form, the unclean paths and the
+  already-removed answer.
 - `packages/gatehouse_openspec/priv/claude_plugin/skills/`: the
   orchestrator's `references/lanes.md`, the lane protocol's `SKILL.md`
   and `references/handback.md`.
@@ -109,5 +112,5 @@ None.
 ## Consumers
 
 - RESHER and Axonn orchestrators start their lanes by hand today with the
-  same five steps. Cost: two mix tasks in `gatehouse_openspec` and one in `gatehouse`. Escape hatch:
+  same five steps. Cost: one new mix task in `gatehouse_openspec`, one in `gatehouse`, and one extended. Escape hatch:
   every step stays a plain git or mix command a person can run alone.
