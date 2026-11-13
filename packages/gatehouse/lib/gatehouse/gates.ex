@@ -542,7 +542,7 @@ defmodule Gatehouse.Gates do
     step_opts = [
       changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
-      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
+      on_result: red_first(gate, root, Keyword.get(opts, :on_result, fn _result -> :ok end)),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
     ]
 
@@ -569,6 +569,23 @@ defmodule Gatehouse.Gates do
     if gate == :precommit, do: record_tree_pass(root, checked)
 
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
+  end
+
+  # A failing step is said and recorded as it ends, not at the summary
+  # (`testing/FR-1238`); its findings were printed by the step runner.
+  defp red_first(gate, root, on_result) do
+    fn result ->
+      if result.status == :failed do
+        Mix.shell().error(
+          "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; the gate goes on"
+        )
+
+        with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
+             do: Mix.shell().error(line)
+      end
+
+      on_result.(result)
+    end
   end
 
   # The inputs a prepush needs, named in seconds before its first step
