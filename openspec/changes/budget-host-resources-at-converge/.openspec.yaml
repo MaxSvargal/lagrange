@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-13
-status: draft
+status: approved
 level: platform
 depends_on: [queue-heavy-runs-and-wait-on-them-by-id, converge-a-loop-host-in-one-command]
 blast_radius: coupled
