@@ -711,7 +711,8 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
-  defp bring_base(st, change, kept) do
+  # On an answer (`on: :answer`) a conflict goes to the answer's turn (`coding-loop/FR-382`).
+  defp bring_base(st, change, kept, on \\ :task) do
     wt = st.worktree
     _ = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
@@ -719,42 +720,68 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
-        restore_kept(wt, kept)
+        restore_kept(st, change, kept, head)
 
       match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
-        restore_kept(wt, kept)
+        restore_kept(st, change, kept, head)
 
       true ->
-        with {:ok, _} <-
-               Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()),
-             to = Git.run!(wt, ["rev-parse", "HEAD"]),
-             :ok <- restore_kept(wt, kept) do
-          record(st, nil, change, "base_merged", %{
-            "base" => st.brings,
-            "commit" => base,
-            "from" => head,
-            "to" => to
-          })
+        case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
+          {:ok, _} ->
+            record(st, nil, change, "base_merged", %{
+              "base" => st.brings,
+              "commit" => base,
+              "from" => head,
+              "to" => Git.run!(wt, ["rev-parse", "HEAD"])
+            })
 
-          :ok
-        else
-          _conflict -> base_conflict(st, change, head)
+            restore_kept(st, change, kept, head)
+
+          {:error, _} ->
+            case {on, unmerged(wt)} do
+              {:answer, [_ | _] = paths} -> in_turn(st, change, "merge", paths, head)
+              _ -> base_conflict(st, change, head)
+            end
         end
     end
   end
 
-  defp restore_kept(_wt, nil), do: :ok
+  defp restore_kept(_st, _change, nil, _head), do: :ok
 
-  defp restore_kept(wt, kept) do
+  defp restore_kept(st, change, kept, head) do
+    wt = st.worktree
+
     with {:error, reason} <- Worktree.restore(wt, kept) do
-      dirty =
-        case Git.changed(wt) do
-          [] -> ""
-          paths -> "; uncommitted changes in " <> Enum.join(paths, ", ")
-        end
+      case unmerged(wt) do
+        [] ->
+          dirty =
+            case Git.changed(wt) do
+              [] -> ""
+              paths -> "; uncommitted changes in " <> Enum.join(paths, ", ")
+            end
 
-      {:error, "restore #{kept}: #{one_line(reason)}#{dirty}"}
+          {:error, "restore #{kept}: #{one_line(reason)}#{dirty}"}
+
+        paths ->
+          _ = Git.run(wt, ["cherry-pick", "--quit"])
+          Git.run!(wt, ["reset", "-q"])
+          in_turn(st, change, "kept", paths, head)
+      end
     end
+  end
+
+  defp unmerged(wt),
+    do:
+      wt |> Git.run!(["diff", "--name-only", "--diff-filter=U"]) |> String.split("\n", trim: true)
+
+  defp in_turn(st, change, kind, paths, head) do
+    record(st, nil, change, "base_conflict", %{
+      "base" => st.brings,
+      "paths" => paths,
+      "kind" => kind
+    })
+
+    {:conflict_in_turn, %{kind: kind, paths: paths, head: head}}
   end
 
   defp one_line({_status, out}) when is_binary(out), do: one_line(out)
@@ -766,16 +793,17 @@ defmodule Lagrange.Loop.Runner do
 
   defp base_conflict(st, change, head) do
     wt = st.worktree
-    out = Git.run!(wt, ["diff", "--name-only", "--diff-filter=U"])
-    paths = String.split(out, "\n", trim: true)
+    paths = unmerged(wt)
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
     record(st, nil, change, "base_conflict", %{"base" => st.brings, "paths" => paths})
+    {:conflict, conflict_ask(st, change, paths)}
+  end
 
-    {:conflict,
-     "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
-       Enum.join(paths, ", ") <>
-       "; merge #{st.brings} into the branch resolving these paths, then answer"}
+  defp conflict_ask(st, change, paths) do
+    "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
+      Enum.join(paths, ", ") <>
+      "; merge #{st.brings} into the branch resolving these paths, then answer"
   end
 
   defp start_task(st, task, switched) do
@@ -1168,22 +1196,29 @@ defmodule Lagrange.Loop.Runner do
             do: run,
             else: Ash.update!(run, %{session_id: turn.session_id}, action: :note_session)
 
-        a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
-        a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-        check = run_check(st, task)
-        st = %{st | last_check: check}
-
-        record(
-          st,
-          run,
-          task.change,
-          "check",
-          check_data(check) |> Map.put("attempt", length(a.turns))
-        )
-
-        a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
-        judge(st, run, task, a, turn, figures, check, before)
+        case left_conflict(st, a[:answer]) do
+          nil -> checked(st, run, task, a, turn, figures, before)
+          conflict -> parked_on_conflict(st, run, task, conflict, turn.session_id)
+        end
     end
+  end
+
+  defp checked(st, run, task, a, turn, figures, before) do
+    a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
+    a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
+    check = run_check(st, task)
+    st = %{st | last_check: check}
+
+    record(
+      st,
+      run,
+      task.change,
+      "check",
+      check_data(check) |> Map.put("attempt", length(a.turns))
+    )
+
+    a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
+    judge(st, run, task, a, turn, figures, check, before)
   end
 
   defp turn(st, a) do
@@ -2051,10 +2086,14 @@ defmodule Lagrange.Loop.Runner do
 
       kept = if rewrite || match?(%{"source" => "base"}, restored), do: nil, else: run.ref
 
-      case bring_base(st, run.change, kept) do
+      case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
         :ok ->
           Inbox.withdraw_group(root, run, asked)
           deliver(st, run, task, rewrite, text, file)
+
+        {:conflict_in_turn, conflict} ->
+          Inbox.withdraw_group(root, run, asked)
+          deliver(Map.put(st, :conflict, conflict), run, task, rewrite, text, file)
 
         {:error, reason} ->
           record(st, run, run.change, "verdict", %{
@@ -2124,12 +2163,15 @@ defmodule Lagrange.Loop.Runner do
 
   defp deliver(st, run, task, rewrite, text, file) do
     worktree = st.worktree
-    head = Git.run!(worktree, ["rev-parse", "HEAD"])
+    conflict = Map.get(st, :conflict)
+    head = if conflict, do: conflict.head, else: Git.run!(worktree, ["rev-parse", "HEAD"])
     fixed = Prompt.fields(worktree, task, st.config, st.session.model, 0)
     {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
 
     prompt =
       if match?(%{"source" => "base"}, st.restored), do: prompt <> "\n" <> gone(st), else: prompt
+
+    prompt = if conflict, do: prompt <> "\n" <> conflict_turn(st, run, conflict), else: prompt
 
     ctx = %{
       task: task,
@@ -2153,9 +2195,9 @@ defmodule Lagrange.Loop.Runner do
         start_peak: 0,
         first_pass: nil,
         turns: [],
-        scrs: scrs(worktree, run.change),
+        scrs: Enum.uniq(scrs(worktree, run.change) ++ kept_scrs(worktree, run)),
         ctx: ctx,
-        answer: %{head: head, text: text}
+        answer: %{head: head, text: text, conflict: conflict}
       })
 
     case outcome do
@@ -2167,6 +2209,72 @@ defmodule Lagrange.Loop.Runner do
       outcome ->
         {:ok, outcome}
     end
+  end
+
+  defp conflict_turn(st, run, %{kind: "merge", paths: paths}) do
+    wt = st.worktree
+
+    "The base #{st.brings} conflicts with the branch: the runner left its merge in progress " <>
+      "with conflicts in #{Enum.join(paths, ", ")}. Resolve these paths, stage them and commit " <>
+      "the merge with `git -C #{wt} commit --no-edit`; then put the task's kept diff back with " <>
+      "`git -C #{wt} cherry-pick --no-commit #{run.ref} && git -C #{wt} reset -q` " <>
+      "and go on with the task, leaving its changes uncommitted."
+  end
+
+  defp conflict_turn(_st, _run, %{kind: "kept", paths: paths}) do
+    "The task's kept diff conflicts with the branch: the runner put it back with conflict " <>
+      "markers in #{Enum.join(paths, ", ")} and nothing staged. Resolve the markers and go on " <>
+      "with the task, leaving its changes uncommitted."
+  end
+
+  defp kept_scrs(_wt, %{ref: nil}), do: []
+
+  defp kept_scrs(wt, run) do
+    dir = Path.join(["openspec", "changes", run.change, "scr"])
+
+    case Git.run(wt, ["diff", "--name-only", run.ref <> "^", run.ref, "--", dir]) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      {:error, _} -> []
+    end
+  end
+
+  # `coding-loop/FR-382`: the conflict an answer's turn took, if the turn left it.
+  defp left_conflict(st, %{conflict: %{} = conflict}) do
+    wt = st.worktree
+    base = Git.commit(wt, st.brings)
+
+    merged =
+      is_nil(base) or
+        match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"]))
+
+    if Git.commit(wt, "MERGE_HEAD") != nil or not merged or
+         Enum.any?(conflict.paths, &marked?(wt, &1)),
+       do: conflict
+  end
+
+  defp left_conflict(_st, _answer), do: nil
+
+  defp marked?(wt, path) do
+    case File.read(Path.join(wt, path)) do
+      {:ok, body} -> Regex.match?(~r/^(<{7}|>{7})( |$)/m, body)
+      {:error, _} -> false
+    end
+  end
+
+  defp parked_on_conflict(st, run, task, conflict, session_id) do
+    Git.run!(st.worktree, ["reset", "-q", "--hard", conflict.head])
+    Git.run!(st.worktree, ["clean", "-q", "-fd"])
+    ask = conflict_ask(st, task.change, conflict.paths)
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "waiting",
+      "ask" => ask,
+      "ref" => run.ref
+    })
+
+    Ash.update!(run, %{ask: ask, ref: run.ref, session_id: session_id}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
   end
 
   defp parked(root, prefix) do
