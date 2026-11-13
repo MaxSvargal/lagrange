@@ -16,7 +16,12 @@
 
 ## 2. Classify and act
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-354/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs` from fixture rows and failures files; S1 is red on the base, where no classifier exists. Then add the classifier of design D5 and D6. Verify S1 to S4. Oracle: dropping the first-run condition passes S1 and fails S3; dropping the load bound passes S4 only by luck of the fixture, so S4 keeps load 2 with timeouts present in another step.
+- [x] 2.1 After 1.1, write `coding-loop/FR-354/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs` from fixture rows and failures files; S1 is red on the base, where no classifier exists. Then add the classifier of design D5 and D6. Verify S1 to S4. Oracle: dropping the first-run condition passes S1 and fails S3; dropping the load bound passes S4 only by luck of the fixture, so S4 keeps load 2 with timeouts present in another step.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/verdict_class_test.exs` (7 tests, S1 to S4 green).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdict_class.ex -- the first-run condition dropped, so a rerun red with the same timeouts is load again
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs:105 -- "the rerun of a load red that is red again with the same timeouts is code" (and :121)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdict_class.ex -- the load bound dropped, so timeouts at load 2 are load
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs:165 -- "timeouts alone at load 2 are code: the load bound holds"
 - [ ] 2.2 After 2.1, write `coding-loop/FR-355/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs` with a fake heavy queue and a fake lane starter; S1 is red on the base. Then add `lagrange-react` (`mix lagrange.loop react`) with its cursor, the rules and the flake-ledger write. Verify S1 to S5. Oracle: moving the cursor before the action is recorded fails S5; keying the fix lane by commit alone starts two lanes for two gates and is caught by S4's item count.
 
 ## 3. The alarm
