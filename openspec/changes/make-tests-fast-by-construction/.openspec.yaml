@@ -6,3 +6,4 @@ depends_on: [report-cost-speed-and-quality-each-week, learn-from-each-incident, 
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 2
