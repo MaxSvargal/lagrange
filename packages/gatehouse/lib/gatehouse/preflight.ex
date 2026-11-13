@@ -1,0 +1,374 @@
+defmodule Gatehouse.Preflight do
+  @moduledoc """
+  The inputs a gate needs, checked in seconds before its first step
+  (`testing/FR-1236`): `deps` against `mix.lock`, each tracked
+  `package-lock.json` against its `node_modules`, the Playwright browser,
+  the test database, free disk and the `mise.toml` pins. The checks run side
+  by side with a 2-second timeout each; one that times out is a gap, and one
+  whose input the checkout does not declare is skipped. `run/1` returns
+  `{:ok, line}` or `{:gaps, lines}`: the `environment:` lines naming each
+  missing input and its repair command.
+
+  Options: `root:`, `gate:`, `free:`, `database:` as `{host, port}` (else
+  `preflight: [database: ...]` in `.gatehouse.exs`, `DATABASE_URL`, `PGHOST`),
+  `browsers_path:` and `timeout:` in ms.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.{Config, Disk}
+
+  @timeout_ms 2_000
+  @local_ms 10_000
+  @postgres_ssl_request <<8::32, 80_877_103::32>>
+
+  @type gap :: {input :: String.t(), fix :: String.t()}
+
+  @doc "Runs every check; the first element tells whether any input is missing."
+  @spec run(keyword()) :: {:ok, String.t()} | {:gaps, [String.t()]}
+  def run(opts \\ []) do
+    root = Keyword.get_lazy(opts, :root, &Config.root/0)
+    timeout = Keyword.get(opts, :timeout, @timeout_ms)
+    started = System.monotonic_time(:millisecond)
+
+    checks = checks(root, opts)
+
+    # A local check shares a loaded machine with the gate, so it gets a wider
+    # ceiling than the database probe, which crosses the network.
+    tasks = Enum.map(checks, fn {name, _late, fun} -> {name, Task.async(fun)} end)
+
+    results =
+      for {{name, task}, {_name, late, _fun}} <- Enum.zip(tasks, checks) do
+        limit = if name == "database", do: timeout, else: max(timeout, @local_ms)
+
+        case Task.yield(task, limit) || Task.shutdown(task, :brutal_kill) do
+          {:ok, result} -> {name, result}
+          _ -> {name, {:gaps, [late.(limit)]}}
+        end
+      end
+
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+
+    case Enum.flat_map(results, fn {_name, result} -> gaps(result) end) do
+      [] -> {:ok, ok_line(results, seconds)}
+      gaps -> {:gaps, gap_lines(gaps)}
+    end
+  end
+
+  defp gaps({:gaps, list}), do: list
+  defp gaps(_ok), do: []
+
+  defp ok_line(results, seconds) do
+    named =
+      Enum.map_join(results, ", ", fn
+        {name, :ok} -> name
+        {name, {:skip, why}} -> "#{name} (#{why})"
+      end)
+
+    "preflight: ok in #{:erlang.float_to_binary(seconds, decimals: 1)}s - #{named}"
+  end
+
+  defp gap_lines(gaps) do
+    noun = if length(gaps) == 1, do: "input", else: "inputs"
+
+    ["environment: preflight found #{length(gaps)} missing #{noun}, no step ran"] ++
+      Enum.map(gaps, fn {input, fix} -> "  #{input} - fix: #{fix}" end)
+  end
+
+  # `{name, on_timeout, fun}`: `fun` returns `:ok`, `{:skip, why}` or
+  # `{:gaps, [gap]}`; `on_timeout` makes the gap of a check that did not answer.
+  defp checks(root, opts) do
+    [
+      {"deps", &late(&1, "deps", "mix deps.get"), fn -> deps(root) end},
+      {"npm", &late(&1, "node_modules", "npm ci --prefix <dir>"), fn -> npm(root) end},
+      {"browser", &late(&1, "browser cache", "npm exec playwright install chromium"),
+       fn -> browser(root, opts) end},
+      {"database", &late(&1, "test database#{at(target(root, opts))}", "start the test database"),
+       fn -> database(root, opts) end},
+      {"disk", &late(&1, "free disk", "mix gatehouse.lanes.prune --dry-run"),
+       fn -> disk(root, opts) end},
+      {"mise", &late(&1, "mise.toml pins", "mise install"),
+       fn -> Gatehouse.Preflight.Mise.check(root) end}
+    ]
+  end
+
+  defp late(ms, input, fix), do: {"#{input} did not answer within #{ms} ms", fix}
+
+  defp at({host, port}), do: " at #{host}:#{port}"
+  defp at(nil), do: ""
+
+  ## deps
+
+  defp deps(root) do
+    case File.read(Path.join(root, "mix.lock")) do
+      {:ok, text} ->
+        names = Regex.scan(~r/^\s*"([a-z0-9_]+)": \{/m, text) |> Enum.map(&List.last/1)
+        missing = Enum.reject(names, &File.dir?(Path.join([root, "deps", &1])))
+
+        cond do
+          names == [] -> {:skip, "mix.lock names none"}
+          missing == [] -> :ok
+          true -> {:gaps, [{deps_input(missing, names), "mix deps.get"}]}
+        end
+
+      {:error, _} ->
+        {:skip, "no mix.lock"}
+    end
+  end
+
+  defp deps_input(missing, names) do
+    first = missing |> Enum.take(3) |> Enum.join(", ")
+
+    "deps/ lacks #{length(missing)} of #{length(names)} packages in mix.lock (#{first}#{if length(missing) > 3, do: ", ..."})"
+  end
+
+  ## npm: the lock against what npm ci installed, and the browser
+
+  defp lock_dirs(root) do
+    case System.cmd("git", ["ls-files", "-z", "--", "package-lock.json", "*/package-lock.json"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        out
+        |> String.split("\0", trim: true)
+        |> Enum.reject(&String.contains?(&1, "node_modules/"))
+        |> Enum.map(&Path.dirname/1)
+        |> Enum.sort()
+
+      _ ->
+        []
+    end
+  end
+
+  defp relative(dir), do: if(dir == ".", do: ".", else: dir)
+
+  defp npm(root) do
+    locked = lock_dirs(root)
+
+    gaps =
+      Enum.flat_map(locked, &lock_gap(root, &1)) ++
+        Gatehouse.Preflight.Unlocked.gaps(root, locked)
+
+    cond do
+      gaps != [] -> {:gaps, gaps}
+      locked == [] -> {:skip, "no package-lock.json"}
+      true -> :ok
+    end
+  end
+
+  defp lock_gap(root, dir) do
+    lock = Path.join([root, dir, "package-lock.json"])
+    installed = Path.join([root, dir, "node_modules", ".package-lock.json"])
+    fix = "npm ci --prefix #{relative(dir)}"
+    name = Path.join(relative(dir), "package-lock.json") |> String.replace_prefix("./", "")
+
+    cond do
+      not File.dir?(Path.join([root, dir, "node_modules"])) ->
+        [{"#{Path.dirname(name)}/node_modules is missing (#{name} is not installed)", fix}]
+
+      not File.regular?(installed) ->
+        [{"#{name} has no install record in node_modules", fix}]
+
+      true ->
+        with {:ok, wanted} <- packages(lock),
+             {:ok, have} <- packages(installed),
+             {a, b} <- fingerprints(wanted, have),
+             true <- a != b do
+          [
+            {"#{name} (#{short(a)}) differs from the install in node_modules (#{short(b)})", fix}
+          ]
+        else
+          {:error, why} -> [{"#{name} cannot be compared: #{why}", fix}]
+          _same -> []
+        end
+    end
+  end
+
+  defp short(hash), do: binary_part(hash, 0, 8)
+
+  defp packages(path) do
+    with {:ok, text} <- File.read(path),
+         {:ok, %{"packages" => %{} = packages}} <- JSON.decode(text) do
+      {:ok, packages}
+    else
+      _ -> {:error, "#{Path.basename(path)} is unreadable"}
+    end
+  end
+
+  # The hash of the lock's installable packages against the hash of what is
+  # installed from them. Optional packages are left out of both: npm skips
+  # those that do not fit the platform. A package installed that the lock does
+  # not name changes the installed side.
+  defp fingerprints(wanted, have) do
+    wanted = Map.reject(wanted, fn {key, entry} -> key == "" or entry["optional"] == true end)
+    installed = Map.delete(have, "")
+    extra? = Enum.any?(Map.keys(installed), &(not Map.has_key?(wanted, &1)))
+    installed_hash = installed |> Map.take(Map.keys(wanted)) |> hash()
+
+    {hash(wanted), if(extra?, do: installed_hash <> "+extra", else: installed_hash)}
+  end
+
+  defp hash(entries) do
+    entries
+    |> Enum.map(fn {key, entry} -> {key, entry["version"], entry["integrity"]} end)
+    |> Enum.sort()
+    |> :erlang.term_to_binary()
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+  end
+
+  defp browser(root, opts) do
+    needing =
+      for dir <- lock_dirs(root),
+          file = Path.join([root, dir, "node_modules", "playwright-core", "browsers.json"]),
+          File.regular?(file),
+          revision = chromium_revision(file),
+          do: {dir, revision}
+
+    case needing do
+      [] ->
+        {:skip, "no Playwright package installed"}
+
+      list ->
+        cache = browsers_path(root, list, opts)
+
+        case Enum.reject(list, fn {_dir, rev} ->
+               File.dir?(Path.join(cache, "chromium-#{rev}"))
+             end) do
+          [] ->
+            :ok
+
+          missing ->
+            {:gaps,
+             for {dir, rev} <- missing do
+               {"Playwright browser chromium-#{rev} is not in #{cache}",
+                "npm exec --prefix #{relative(dir)} -- playwright install chromium"}
+             end}
+        end
+    end
+  end
+
+  defp chromium_revision(file) do
+    with {:ok, text} <- File.read(file),
+         {:ok, %{"browsers" => browsers}} <- JSON.decode(text),
+         %{"revision" => revision} <- Enum.find(browsers, &(&1["name"] == "chromium")) do
+      to_string(revision)
+    else
+      _ -> nil
+    end
+  end
+
+  defp browsers_path(root, [{dir, _} | _], opts) do
+    case Keyword.get(opts, :browsers_path) || System.get_env("PLAYWRIGHT_BROWSERS_PATH") do
+      "0" -> Path.join([root, dir, "node_modules", "playwright-core", ".local-browsers"])
+      path when is_binary(path) and path != "" -> path
+      _ -> default_cache()
+    end
+  end
+
+  defp default_cache do
+    case :os.type() do
+      {:unix, :darwin} -> Path.expand("~/Library/Caches/ms-playwright")
+      _ -> Path.join(System.get_env("XDG_CACHE_HOME") || Path.expand("~/.cache"), "ms-playwright")
+    end
+  end
+
+  ## database
+
+  defp database(root, opts) do
+    case target(root, opts) do
+      nil ->
+        {:skip, "no database declared"}
+
+      {host, port} ->
+        case probe(host, port) do
+          :ok ->
+            :ok
+
+          {:error, why} ->
+            {:gaps,
+             [
+               {"test database at #{host}:#{port} does not answer (#{why})",
+                "start the database at #{host}:#{port}"}
+             ]}
+        end
+    end
+  end
+
+  defp target(root, opts) do
+    section = root |> section() |> Keyword.get(:database)
+
+    cond do
+      db = Keyword.get(opts, :database) -> db
+      section -> section
+      url = System.get_env("DATABASE_URL") -> from_url(url)
+      host = System.get_env("PGHOST") -> {host, port(System.get_env("PGPORT"))}
+      true -> nil
+    end
+  end
+
+  defp section(root) do
+    case Config.read(root)[:preflight] do
+      list when is_list(list) -> list
+      _ -> []
+    end
+  rescue
+    _ -> []
+  end
+
+  defp from_url(url) do
+    case URI.parse(url) do
+      %URI{host: host, port: port} when is_binary(host) -> {host, port || 5432}
+      _ -> nil
+    end
+  end
+
+  defp port(nil), do: 5432
+
+  defp port(text) do
+    case Integer.parse(text) do
+      {port, ""} -> port
+      _ -> 5432
+    end
+  end
+
+  # A TCP connect and the first exchange of the PostgreSQL protocol: the
+  # server answers an SSL request with one byte, whatever its configuration.
+  defp probe(host, port) do
+    case :gen_tcp.connect(String.to_charlist(host), port, [:binary, active: false], 1_500) do
+      {:ok, socket} ->
+        try do
+          with :ok <- :gen_tcp.send(socket, @postgres_ssl_request),
+               {:ok, <<answer>>} when answer in [?S, ?N] <- :gen_tcp.recv(socket, 1, 1_000) do
+            :ok
+          else
+            {:error, reason} -> {:error, "no PostgreSQL reply: #{inspect(reason)}"}
+            _other -> {:error, "not a PostgreSQL server"}
+          end
+        after
+          :gen_tcp.close(socket)
+        end
+
+      {:error, reason} ->
+        {:error, inspect(reason)}
+    end
+  end
+
+  ## disk
+
+  defp disk(root, opts) do
+    gate = Keyword.get(opts, :gate, :prepush)
+
+    case Disk.status(gate, Keyword.take(opts, [:free]) ++ [root: root]) do
+      {:environment, :disk, line} ->
+        {:gaps,
+         [
+           {String.replace_prefix(line, "environment: ", ""),
+            "mix gatehouse.lanes.prune --dry-run"}
+         ]}
+
+      _ok_or_unreadable ->
+        :ok
+    end
+  end
+end

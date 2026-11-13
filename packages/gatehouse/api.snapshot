@@ -39,6 +39,8 @@ fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
+fun Gatehouse.Catches.step_red/3
+fun Gatehouse.Catches.step_red/4
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2

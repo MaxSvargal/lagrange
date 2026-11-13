@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules` and `:shellcheck`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode` and `:shellcheck`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -305,6 +305,18 @@ defmodule Gatehouse.Steps do
       step({:dead_paths, Gatehouse.DeadPaths})
       | after: [],
         fix: {:edit, "the entry in the gate's configuration"}
+    }
+  end
+
+  def step(:shebang_mode) do
+    %Step{
+      name: "shebang_mode",
+      checks:
+        "a tracked file that starts with `#!` is committed at mode 100755 (`testing/FR-1237`)",
+      command: "Gatehouse.ShebangMode.run/1",
+      run: fn _argv -> Gatehouse.ShebangMode.run(Gatehouse.Config.root()) end,
+      after: [],
+      fix: {:edit, "each file above: run the `git update-index --chmod=+x` command it names"}
     }
   end
 

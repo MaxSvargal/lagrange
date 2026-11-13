@@ -1,0 +1,290 @@
+defmodule Gatehouse.GatePreflightTest do
+  @moduledoc """
+  `testing/FR-1236`: a prepush checks its inputs in seconds and starts no step
+  when one is missing.
+  """
+  # protects: a gate that fails after a long run on an input a check of seconds
+  # would have named (a lock newer than node_modules, a missing browser, a
+  # database that is down).
+  # Sync: it sets the gate root and the heavy-run port.
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.{Config, Gates, GitFixture, Preflight}
+
+  @moduletag :tmp_dir
+
+  @gib 1024 * 1024 * 1024
+
+  defmodule Gate do
+    @moduledoc false
+    def steps(_gate) do
+      [
+        %Gatehouse.Step{
+          name: "marker",
+          run: fn _ ->
+            File.write!(Path.join(Gatehouse.Config.root(), "marker"), "")
+            :ok
+          end,
+          fix: {:edit, "x"}
+        }
+      ]
+    end
+  end
+
+  setup %{tmp_dir: dir} do
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :gen_tcp.close(socket)
+
+    Config.put_override(:heavy_port, port)
+    Config.put_override(:disk_floor_env, :unset)
+    Config.put_override(:root, dir)
+    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+
+    on_exit(fn ->
+      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
+          do: Config.delete_override(key)
+    end)
+
+    {:ok, dir: dir, closed: port}
+  end
+
+  defp lock(packages) do
+    JSON.encode!(%{
+      "lockfileVersion" => 3,
+      "packages" => Map.merge(%{"" => %{"name" => "assets"}}, packages)
+    })
+  end
+
+  defp package(version), do: %{"version" => version, "integrity" => "sha512-#{version}"}
+
+  # A checkout with `assets/` whose lock names `lock_packages` and whose
+  # node_modules was installed from `installed`.
+  defp assets!(dir, lock_packages, installed, extra \\ %{}) do
+    files =
+      Map.merge(
+        %{
+          "assets/package-lock.json" => lock(lock_packages),
+          "assets/node_modules/.package-lock.json" => lock(installed),
+          ".gitignore" => "node_modules/\n_build/\n",
+          "a.txt" => "a\n"
+        },
+        extra
+      )
+
+    GitFixture.repo!(dir, files)
+  end
+
+  defp prepush(opts), do: Gates.main(:prepush, [gates: Gate], opts)
+  defp ran?(dir), do: File.exists?(Path.join(dir, "marker"))
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a lock that moved after the install ends the prepush at 75 before any step", %{dir: dir} do
+    assets!(dir, %{"node_modules/a" => package("2.0.0")}, %{"node_modules/a" => package("1.0.0")})
+
+    assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "environment:"
+    assert text =~ "assets/package-lock.json"
+    assert text =~ "npm ci --prefix assets"
+    refute ran?(dir)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a node_modules that is missing is named with the same repair", %{dir: dir} do
+    GitFixture.repo!(dir, %{
+      "assets/package-lock.json" => lock(%{"node_modules/a" => package("1.0.0")}),
+      "a.txt" => "a\n"
+    })
+
+    assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+    assert line =~ "node_modules is missing"
+    assert line =~ "npm ci --prefix assets"
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a tracked lock whose node_modules is missing ends the prepush at 75 before any step", %{
+    dir: dir
+  } do
+    GitFixture.repo!(dir, %{
+      "assets/package-lock.json" => lock(%{"node_modules/a" => package("1.0.0")}),
+      "a.txt" => "a\n"
+    })
+
+    assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "assets/node_modules is missing"
+    assert text =~ "npm ci --prefix assets"
+    refute ran?(dir)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a Playwright dependency with no tracked lock and no node_modules is a gap", %{dir: dir} do
+    for dep <- ["playwright", "@playwright/test"] do
+      File.rm_rf!(dir)
+      File.mkdir_p!(dir)
+
+      GitFixture.repo!(dir, %{
+        "assets/package.json" => JSON.encode!(%{"devDependencies" => %{dep => "1.50.0"}}),
+        "a.txt" => "a\n"
+      })
+
+      assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+      assert line =~ "assets/package.json depends on #{dep}"
+      assert line =~ "no package-lock.json is tracked"
+      assert line =~ "npm install --prefix assets"
+
+      assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+      refute ran?(dir)
+    end
+  end
+
+  @tag scenario: "testing/FR-1236/S2"
+  test "an unlocked Playwright dependency that is installed passes", %{dir: dir} do
+    GitFixture.repo!(dir, %{
+      "assets/package.json" => JSON.encode!(%{"dependencies" => %{"playwright" => "1.50.0"}}),
+      "assets/node_modules/playwright/package.json" => "{}",
+      ".gitignore" => "node_modules/\n",
+      "a.txt" => "a\n"
+    })
+
+    assert {:ok, _line} = Preflight.run(root: dir, free: 40 * @gib)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "mere existence of node_modules does not pass a lock that differs", %{dir: dir} do
+    assets!(dir, %{"node_modules/a" => package("2.0.0")}, %{"node_modules/a" => package("1.0.0")})
+
+    assert File.dir?(Path.join(dir, "assets/node_modules"))
+    assert {:gaps, _lines} = Preflight.run(root: dir, free: 40 * @gib)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a package installed that the lock no longer names is a gap", %{dir: dir} do
+    assets!(
+      dir,
+      %{"node_modules/a" => package("1.0.0")},
+      %{"node_modules/a" => package("1.0.0"), "node_modules/gone" => package("1.0.0")}
+    )
+
+    assert {:gaps, _lines} = Preflight.run(root: dir, free: 40 * @gib)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a missing deps directory is named with mix deps.get", %{dir: dir} do
+    GitFixture.repo!(dir, %{
+      "mix.lock" =>
+        ~s(%{\n  "jason": {:hex, :jason, "1.4.4", "x", [:mix], [], "hexpm", "y"},\n}\n),
+      "a.txt" => "a\n"
+    })
+
+    assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+    assert line =~ "deps/ lacks 1 of 1 packages"
+    assert line =~ "mix deps.get"
+  end
+
+  defp playwright!(dir, revision) do
+    File.mkdir_p!(Path.join(dir, "assets/node_modules/playwright-core"))
+
+    File.write!(
+      Path.join(dir, "assets/node_modules/playwright-core/browsers.json"),
+      JSON.encode!(%{
+        "browsers" => [
+          %{"name" => "chromium", "revision" => revision, "installByDefault" => true}
+        ]
+      })
+    )
+  end
+
+  @tag scenario: "testing/FR-1236/S2"
+  test "a browser revision absent from the cache is named with the install command", %{dir: dir} do
+    assets!(dir, %{}, %{})
+    playwright!(dir, "1148")
+    cache = Path.join(dir, "cache")
+    File.mkdir_p!(Path.join(cache, "chromium-1100"))
+
+    assert {:gaps, [_head, line]} =
+             Preflight.run(root: dir, free: 40 * @gib, browsers_path: cache)
+
+    assert line =~ "chromium-1148"
+    assert line =~ "playwright install chromium"
+  end
+
+  @tag scenario: "testing/FR-1236/S2"
+  test "the revision in the cache passes", %{dir: dir} do
+    assets!(dir, %{}, %{})
+    playwright!(dir, "1148")
+    cache = Path.join(dir, "cache")
+    File.mkdir_p!(Path.join(cache, "chromium-1148"))
+
+    assert {:ok, line} = Preflight.run(root: dir, free: 40 * @gib, browsers_path: cache)
+    assert line =~ "browser"
+  end
+
+  @tag scenario: "testing/FR-1236/S3"
+  test "a database that refuses connections ends the prepush at 75 within 10 seconds", %{
+    dir: dir,
+    closed: port
+  } do
+    GitFixture.repo!(dir, %{"a.txt" => "a\n"})
+
+    {micros, exit} =
+      :timer.tc(fn ->
+        catch_exit(prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]))
+      end)
+
+    assert exit == {:shutdown, 75}
+    assert micros < 10_000_000
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "127.0.0.1:#{port}"
+    refute ran?(dir)
+  end
+
+  @tag scenario: "testing/FR-1236/S3"
+  test "a check that does not answer in its timeout is a gap, and the checks run side by side", %{
+    dir: dir
+  } do
+    GitFixture.repo!(dir, %{"a.txt" => "a\n"})
+    {:ok, silent} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false)
+    {:ok, port} = :inet.port(silent)
+    # The listener accepts the connection into its backlog and never replies.
+    {micros, result} =
+      :timer.tc(fn ->
+        Preflight.run(root: dir, free: 40 * @gib, database: {"127.0.0.1", port}, timeout: 300)
+      end)
+
+    assert {:gaps, [_head, line]} = result
+    assert line =~ "127.0.0.1:#{port}"
+    assert micros < 2_000_000
+    :gen_tcp.close(silent)
+  end
+
+  @tag scenario: "testing/FR-1236/S4"
+  test "a prepared checkout passes, its line names each check, and the steps run", %{dir: dir} do
+    assets!(dir, %{"node_modules/a" => package("1.0.0")}, %{"node_modules/a" => package("1.0.0")})
+
+    {:ok, server} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false, reuseaddr: true)
+    {:ok, port} = :inet.port(server)
+    answer = Task.async(fn -> reply(server) end)
+
+    {micros, _} =
+      :timer.tc(fn -> prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]) end)
+
+    assert micros < 10_000_000
+    assert_received {:mix_shell, :info, ["preflight: ok" <> _ = line]}
+
+    for check <- ~w(deps npm browser database disk mise), do: assert(line =~ check)
+    assert ran?(dir)
+    Task.shutdown(answer, :brutal_kill)
+  end
+
+  defp reply(server) do
+    with {:ok, socket} <- :gen_tcp.accept(server, 5_000) do
+      {:ok, _request} = :gen_tcp.recv(socket, 8, 2_000)
+      :gen_tcp.send(socket, "N")
+      :gen_tcp.close(socket)
+    end
+  end
+end

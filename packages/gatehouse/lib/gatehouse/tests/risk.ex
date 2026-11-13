@@ -1,7 +1,8 @@
 defmodule Gatehouse.Tests.Risk do
   @moduledoc """
   Likely failures first (`testing/FR-1073`). Each selected test file gets a
-  rank: 0 when it failed in its last run, 1 when it or a file it references
+  rank: 0 when it failed in its last run or is itself in the change
+  (`testing/FR-1238`), 1 when it or a file it references
   directly is in the change, the reference distance to the nearest changed
   file after that, and `:last` with no reference path to the change. The
   change is every file changed since the merge base of `HEAD` and
@@ -21,11 +22,13 @@ defmodule Gatehouse.Tests.Risk do
   @spec ranks(%Graph{}, [Path.t()], Path.t(), [Path.t()]) :: %{Path.t() => rank()}
   def ranks(%Graph{} = graph, changed, store, tests) do
     distance = distances(graph, changed)
+    own = MapSet.new(changed, &Path.relative_to(&1, graph.root))
 
     Map.new(tests, fn test ->
       rank =
         cond do
           Store.failed?(store, test) -> 0
+          MapSet.member?(own, test) -> 0
           near = nearest(graph, distance, test) -> max(near, 1)
           true -> :last
         end

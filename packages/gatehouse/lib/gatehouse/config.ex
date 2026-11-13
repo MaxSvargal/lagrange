@@ -47,6 +47,7 @@ defmodule Gatehouse.Config do
     :prices_as_of,
     :lanes,
     :review,
+    :preflight,
     :handback,
     :extensions
   ]
