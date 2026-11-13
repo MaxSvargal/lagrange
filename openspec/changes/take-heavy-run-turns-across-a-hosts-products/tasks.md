@@ -1,6 +1,8 @@
 ## 1. The host seat
 
-- [ ] 1.1 Write `testing/FR-1231/S1` to `S3` first in `packages/gatehouse/test/gatehouse/host_heavy_seat_test.exs` with two OS processes on distinct product ports; S1 is red on the base, where both run at once. Then add the host seat of design D1 to `Gatehouse.HeavyRun.hold/2`, taken after the product port. Verify S1 to S3 and the existing `testing/FR-935` scenarios. Oracle: taking the host seat before the product port lets a waiting run hold a host seat and fails S1's order; a seat that survives its holder fails S3.
+- [x] 1.1 Write `testing/FR-1231/S1` to `S3` first in `packages/gatehouse/test/gatehouse/host_heavy_seat_test.exs` with two OS processes on distinct product ports; S1 is red on the base, where both run at once. Then add the host seat of design D1 to `Gatehouse.HeavyRun.hold/2`, taken after the product port. Verify S1 to S3 and the existing `testing/FR-935` scenarios. Oracle: taking the host seat before the product port lets a waiting run hold a host seat and fails S1's order; a seat that survives its holder fails S3.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- `hold/3` took the host seat before its product seat, so a run waiting for its own product held the host seat
+  Caught-by: packages/gatehouse/test/gatehouse/host_heavy_seat_test.exs:114 -- "a run waiting for its own product's seat holds no host seat"
 
 ## 2. The host
 

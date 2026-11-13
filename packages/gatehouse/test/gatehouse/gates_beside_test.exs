@@ -103,6 +103,7 @@ defmodule Gatehouse.GatesBesideTest do
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"XDG_STATE_HOME", dir}
     ]
 

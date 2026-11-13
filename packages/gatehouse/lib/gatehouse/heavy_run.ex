@@ -15,6 +15,12 @@ defmodule Gatehouse.HeavyRun do
   seat and the slots after it, for a test. Holding a seat, a run first refuses
   below the Docker VM's free-disk floor (`Gatehouse.HeavyRun.DockerDisk`,
   `testing/FR-945`).
+
+  A host that sets `GATEHOUSE_HOST_HEAVY_RUNS` bounds the heavy runs of every
+  product on it (`testing/FR-1231`): a run alone takes one of that many host
+  seats after its product's seat, the ports from `GATEHOUSE_HOST_HEAVY_PORT`
+  (47000) down, two apart, with their records in `/tmp` for every account to
+  read.
   """
 
   alias Gatehouse.HeavyRun.{DockerDisk, Turns}
@@ -26,6 +32,9 @@ defmodule Gatehouse.HeavyRun do
   @slots_env "GATEHOUSE_MACHINE_SLOTS"
   @wait_env "GATEHOUSE_HEAVY_WAIT_MS"
   @seat_env "GATEHOUSE_MACHINE_SLOT"
+  @host_port 47_000
+  @host_port_env "GATEHOUSE_HOST_HEAVY_PORT"
+  @host_runs_env "GATEHOUSE_HOST_HEAVY_RUNS"
   @slot_retry_ms 200
   @retry_ms 1_000
   @note_every_ms 60_000
@@ -42,15 +51,19 @@ defmodule Gatehouse.HeavyRun do
     if inside() do
       fun.()
     else
-      locked(seats(), label, Keyword.put_new_lazy(opts, :limit, &wait_limit/0), fn token ->
-        DockerDisk.check!()
-        System.put_env(@inside_env, token)
+      opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
-        try do
-          fun.()
-        after
-          System.delete_env(@inside_env)
-        end
+      locked(seats(), label, opts, fn token ->
+        host_seat(label, opts, fn ->
+          DockerDisk.check!()
+          System.put_env(@inside_env, token)
+
+          try do
+            fun.()
+          after
+            System.delete_env(@inside_env)
+          end
+        end)
       end)
     end
   end
@@ -70,9 +83,34 @@ defmodule Gatehouse.HeavyRun do
       end)
     else
       locked(seats(), label, [], fn _token ->
-        DockerDisk.check!()
-        fun.()
+        host_seat(label, [], fn ->
+          DockerDisk.check!()
+          fun.()
+        end)
       end)
+    end
+  end
+
+  # Taken after the product's seat, so no run holds a host seat while it waits
+  # for its own product; its wait is recorded by the product seat's alone.
+  defp host_seat(label, opts, fun) do
+    case host_seats() do
+      [] -> fun.()
+      ports -> locked(ports, label, Keyword.delete(opts, :root), fn _token -> fun.() end)
+    end
+  end
+
+  defp host_seats do
+    case Integer.parse(System.get_env(@host_runs_env, "")) do
+      {count, ""} when count > 0 -> for index <- 0..(count - 1), do: host_port() - 2 * index
+      _ -> []
+    end
+  end
+
+  defp host_port do
+    case Integer.parse(System.get_env(@host_port_env, "")) do
+      {port, ""} when port > 0 -> port
+      _ -> @host_port
     end
   end
 
@@ -150,7 +188,7 @@ defmodule Gatehouse.HeavyRun do
 
     case take(ports, label, nil, wait) do
       :ran_out ->
-        ran_out(hd(ports), label, opts, clock.() - wait.started)
+        ran_out(ports, label, opts, clock.() - wait.started)
 
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
@@ -171,7 +209,7 @@ defmodule Gatehouse.HeavyRun do
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out
         else
-          noted = note(hd(ports), label, noted)
+          noted = note(ports, label, noted)
           wait.sleep.(@retry_ms)
           take(ports, label, noted, wait)
         end
@@ -181,9 +219,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp ran_out(port, label, opts, ms) do
+  defp ran_out(ports, label, opts, ms) do
     waited(opts[:root], label, ms, %{"ran_out" => true})
-    message = "#{label} waited #{div(ms, 60_000)} min for #{holder(port)}"
+    message = "#{label} waited #{div(ms, 60_000)} min for #{holders(ports)}"
 
     case opts[:ran_out] do
       nil ->
@@ -233,9 +271,9 @@ defmodule Gatehouse.HeavyRun do
 
   defp listen(port), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false, backlog: 1)
 
-  defp note(port, label, noted) do
+  defp note(ports, label, noted) do
     now = System.monotonic_time(:millisecond)
-    holder = holder(port)
+    holder = holders(ports)
 
     case noted do
       {^holder, at} when now - at < @note_every_ms ->
@@ -246,6 +284,8 @@ defmodule Gatehouse.HeavyRun do
         {holder, now}
     end
   end
+
+  defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
 
   defp holder(port) do
     with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- read_record(port),
@@ -313,8 +353,28 @@ defmodule Gatehouse.HeavyRun do
 
     temporary = "#{path}.#{token}"
     File.write!(temporary, JSON.encode!(record))
-    File.rename!(temporary, path)
+    rename_record(temporary, path, port in host_seats())
     token
+  end
+
+  # A host seat's record left by another account's dead holder cannot be
+  # replaced in `/tmp`; the seat is still this run's, and a waiter names the
+  # port instead.
+  defp rename_record(temporary, path, host?) do
+    case File.rename(temporary, path) do
+      :ok ->
+        :ok
+
+      {:error, _reason} when host? ->
+        File.rm(temporary)
+
+      {:error, reason} ->
+        raise File.RenameError,
+          reason: reason,
+          action: "rename",
+          source: temporary,
+          destination: path
+    end
   end
 
   defp read_record(port) do
@@ -327,6 +387,10 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp record_path(port) do
+    if port in host_seats(), do: "/tmp/gatehouse-host-heavy-#{port}", else: state_record(port)
+  end
+
+  defp state_record(port) do
     state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
     Path.join(state, "gatehouse/heavy-#{port}")
   end

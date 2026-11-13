@@ -40,6 +40,7 @@ defmodule Gatehouse.HeavyRunTest do
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_HEAVY_RUNS", nil},
       {"GATEHOUSE_TEST_PASSES", nil}
     ]

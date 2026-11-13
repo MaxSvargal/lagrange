@@ -25,7 +25,8 @@ defmodule Gatehouse.HeavyRunDiskTest do
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
-      {"GATEHOUSE_HEAVY_RUN", nil}
+      {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
     ]
 
     {:ok, env: env, dir: dir}
