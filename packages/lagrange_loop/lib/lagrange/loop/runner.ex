@@ -268,6 +268,7 @@ defmodule Lagrange.Loop.Runner do
         else: pick(worktree, changes)
 
     {st, done} = skip(st, skipped)
+    {st, tasks, done} = hold_parked(st, tasks, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
     clean(st)
@@ -323,6 +324,38 @@ defmodule Lagrange.Loop.Runner do
 
     changes = skipped |> Enum.map(fn {task, _} -> task.change end) |> Enum.uniq()
     {%{st | held: Enum.into(changes, st.held)}, Enum.map(changes, &{&1, :waiting})}
+  end
+
+  # `coding-loop/FR-363`: a change one of whose picked tasks has a waiting
+  # run is held for this run on that run, read from the store, and no
+  # session starts on it; an answered run no longer waits, so it holds nothing.
+  defp hold_parked(st, tasks, done) do
+    waiting = Inbox.waiting(st.root)
+
+    parked =
+      tasks
+      |> Enum.group_by(& &1.change)
+      |> Enum.flat_map(fn {change, mine} ->
+        ids = Enum.map(mine, & &1.id)
+
+        case Enum.find(waiting, &(&1.change == change and &1.task in ids)) do
+          nil -> []
+          run -> [{change, run}]
+        end
+      end)
+
+    for {change, run} <- parked,
+        do:
+          record(st, nil, change, "held", %{
+            "task" => run.task,
+            "run" => run.id,
+            "reason" => "waits on #{String.slice(run.id, 0, 8)}"
+          })
+
+    held = Enum.map(parked, &elem(&1, 0))
+
+    {%{st | held: Enum.into(held, st.held)}, Enum.reject(tasks, &(&1.change in held)),
+     Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}

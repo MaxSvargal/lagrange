@@ -33,6 +33,14 @@ defmodule Lagrange.Loop.Store.Item do
       accept([:reason])
     end
 
+    update :fold do
+      description(
+        "Folds one more raise of an ask into its open item (`coding-loop/FR-363`): its reason and count."
+      )
+
+      accept([:reason, :data])
+    end
+
     read :in_repo do
       description("The open items of one repository, oldest first.")
       argument(:repo_root, :string, allow_nil?: false)
