@@ -6,3 +6,4 @@ depends_on: [ship-conformance-kits-with-dsl-packages, make-the-test-kits-catch-a
 blast_radius: coupled
 autonomy: attended
 stream: testing
+priority: 3
