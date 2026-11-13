@@ -1,0 +1,15 @@
+## 1. Gate runner
+
+- [ ] 1.1 Run `packages/lagrange_engine` and `packages/lagrange_kernel` suites with `ERL_AFLAGS="+S 2:2 +sbwt none +sbwtdcpu none +sbwtdio none"` under `mix gatehouse.flake --repeat 5` on the loop host and record each as `MEASURED` in the design. Verify every run passes or each failure has a named cause. {no-behavior: a measurement; the logic is graded by 1.2 to 1.4}
+- [ ] 1.2 Write `testing/FR-1284/S1` first in `packages/gatehouse/test/gatehouse/budget_schedulers_test.exs`, red while `child_env/2` adds no `+S`. Then add `Gatehouse.Budget.vm_flags/1` and the share by design D1 and D2. Verify S1 and `testing/FR-908/S1`. Fault-injection plan: drop the floor of two; S1's first case reads `+S 0:0`. Oracle: a share that ignores units passes the second case and fails the third.
+- [ ] 1.3 Write `testing/FR-1284/S2` first in the same file, red while a second `child_env` call in one VM takes the runner's own `+S` for the operator's. Then add the start-time snapshot by design D3. Verify S2. Fault-injection plan: read `ERL_AFLAGS` from the live env on each call; the lane call keeps the gate's `+S` and a test of two calls in one VM fails. Oracle: a snapshot that drops an operator's `+S 6:6` fails S2.
+- [ ] 1.4 Write `testing/FR-1284/S3` first in the same file, red while `vm_schedulers` is an unknown key. Then add the key and `GATEHOUSE_VM_SCHEDULERS` by design D4. Verify S3 and `Gatehouse.Config` tests. Fault-injection plan: let the env override only `:share`; the second case holds `+S`. Oracle: an off that also drops the busy-wait flags fails S3's first case.
+
+## 2. Loop
+
+- [ ] 2.1 Write `coding-loop/FR-419/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/vm_schedulers_test.exs` with a stand-in `mix` and agent CLI that print their env. Then pass `GATEHOUSE_SEATS` and `Gatehouse.Budget.vm_flags/1` from `Lagrange.Loop.Gate.check/4` (local, scoped and remote) and the agent CLI's turn env. Verify S1, S2 and `gate_check_test.exs`, `gate_remote_test.exs`. Fault-injection plan: set the env in `check/4`'s local branch only; the remote line in S1 lacks `ERL_AFLAGS`. Oracle: env set only for the gate fails S1's turn half.
+- [ ] 2.2 After the change lands on the loop host, read the VMs' flags, the run queue and `vmstat` context switches a second at a comparable load and record them as `MEASURED` in the design. Verify fewer switches a second than the 300k of 2026-11-14. {no-behavior: a measurement on the host}
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate bound-the-schedulers-of-gate-and-test-vms --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
