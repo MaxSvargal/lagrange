@@ -1,3 +1,6 @@
+Recommended: none
+Blast-radius: contained
+
 --- a/.githooks/commit-msg
 +++ b/.githooks/commit-msg
 @@ -12,9 +12,27 @@

@@ -1,3 +1,6 @@
+Recommended: none
+Blast-radius: contained
+
 diff --git a/.githooks/pre-commit b/.githooks/pre-commit
 new file mode 100755
 --- /dev/null
