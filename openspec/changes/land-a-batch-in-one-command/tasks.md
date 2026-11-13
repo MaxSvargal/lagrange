@@ -1,6 +1,9 @@
 ## 1. Import by tree
 
-- [ ] 1.1 Write `testing/FR-1233/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_import_tree_test.exs` with a fake remote row; S1 is red on the base, where `check_clean/3` refuses a dirty checkout. Then compare the remote tree with `COMMIT^{tree}` (design D5). Verify S1, S2 and `pass_import_test.exs`. Oracle: comparing with the working tree's hash passes S1 only when the checkout is clean; dropping the tree check passes S2.
+- [x] 1.1 Write `testing/FR-1233/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_import_tree_test.exs` with a fake remote row; S1 is red on the base, where `check_clean/3` refuses a dirty checkout. Then compare the remote tree with `COMMIT^{tree}` (design D5). Verify S1, S2 and `pass_import_test.exs`. Oracle: comparing with the working tree's hash passes S1 only when the checkout is clean; dropping the tree check passes S2.
+  Fault-injection: packages/gatehouse/lib/gatehouse/pass_import.ex -- `check_clean/3` run for every checkout (the base), and `tree in rows` replaced by `rows != []`
+  Caught-by: packages/gatehouse/test/gatehouse/pass_import_tree_test.exs:35 -- "a dirty checkout on another branch takes the pass of the commit's tree"; :55 -- "a remote tree that differs is refused naming both trees"
+  Note: `check_clean/3` still runs for a checkout at COMMIT, so `testing/FR-1111/S3` holds; scr/001 asks to retire it.
 
 ## 2. Forecast and drivers
 
