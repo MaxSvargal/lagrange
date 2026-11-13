@@ -298,6 +298,23 @@ defmodule Ops.LandTest do
     assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
   end
 
+  # guards: a rehearsal that rewrites its record unchanged commits nothing and does not
+  # stop the landing (a false red on an empty commit, 2026-11-13).
+  test "a rehearsal that leaves its record unchanged commits nothing and lands on", ctx do
+    git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])
+    put(ctx.main, "packages/lagrange_loop/lib/a.ex", "a")
+    put(ctx.main, "openspec/changes/x/rehearsal.txt", "tree: fresh\n")
+    commit(ctx.main, "loop")
+    git(ctx.main, ["switch", "-q", "main"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/loop"])
+
+    wt = Path.join(Path.dirname(ctx.wt), "land-loop")
+    assert File.read!(ctx.log) =~ "land-loop orchestrator lagrange.loop rehearse x\n"
+    refute git(wt, ["log", "--format=%s"]) =~ "Rehearse x"
+    assert "prepush" in steps(ctx)
+  end
+
   @tag scenario: "coding-loop/FR-266/S1"
   test "a change with no rehearsal is rehearsed with the stale ones", ctx do
     git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])

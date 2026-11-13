@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-346).
+# Managed by ops/ansible (role loop_host, deployment/FR-346, deployment/FR-359).
 #
 # Install a built release as a serving row's staging:
 #   lagrange-serve ROW DIR
@@ -8,10 +8,13 @@
 # account, points `current` at it and restarts the unit. When the release does not answer on the
 # row's port within the probe window, `current` goes back to the release it named before, the unit
 # restarts on it and the script exits 1. The three newest releases and the current one are kept.
+# Once the release has a name, the run is a row of the verdict stream (deployment/FR-359) when lagrange-verdict is
+# installed: `started`, then gate `serve` green or red with the exit code. The commit is the release's REVISION
+# file, else its name.
 set -euo pipefail
 
 if [ -n "${SUDO_USER:-}" ]; then
-  unset LAGRANGE_SERVE_ETC LAGRANGE_SERVE_PROBE_SECONDS
+  unset LAGRANGE_SERVE_ETC LAGRANGE_SERVE_PROBE_SECONDS SERVE_VERDICT LAGRANGE_VERDICTS
 fi
 etc="${LAGRANGE_SERVE_ETC:-/etc/lagrange/serve}"
 probe_seconds="${LAGRANGE_SERVE_PROBE_SECONDS:-60}"
@@ -34,6 +37,14 @@ releases="$SERVE_ROOT/releases"
 current="$SERVE_ROOT/current"
 last="$(ls -1 "$releases" | sed -n 's/^\([0-9]\{6\}\)-.*/\1/p' | sort -n | tail -n 1)"
 name="$(printf '%06d-%s' "$((10#${last:-0} + 1))" "$(date -u +%Y%m%dT%H%M%SZ)")"
+
+verdict="${SERVE_VERDICT:-$(command -v lagrange-verdict || true)}"
+commit="$(as_caller cat "$src/REVISION" 2>/dev/null | tr -cd "0-9a-zA-Z._-" || true)"
+commit="${commit:-$name}"
+if [ -n "$verdict" ]; then
+  "$verdict" started serve "$commit" "$name" repo="$row" || true
+  trap 'code=$?; "$verdict" end serve "$commit" "$name" "$code" repo="$row" || true' EXIT
+fi
 
 mkdir "$releases/$name.new"
 as_caller tar -C "$src" -cf - . | tar -C "$releases/$name.new" --no-same-owner --no-same-permissions -xf - ||
