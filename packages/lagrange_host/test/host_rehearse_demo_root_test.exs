@@ -19,14 +19,17 @@ defmodule LagrangeHost.HostRehearseDemoRootTest do
   end
 
   # Records each call. A collections install into the package's own tree is refused, so a
-  # stub never writes a stamp there; every other call succeeds.
-  defp runner(test) do
-    fn exe, args, opts ->
-      send(test, {:ran, exe, args, opts})
+  # stub never writes a stamp there; with `refuse_molecule: true` the `molecule test` call
+  # is refused too; every other call succeeds.
+  defp runner(test, opts \\ []) do
+    fn exe, args, run_opts ->
+      send(test, {:ran, exe, args, run_opts})
 
-      if exe == "uvx" and "ansible-galaxy" in args,
-        do: {"stub refuses the install", 1},
-        else: {"", 0}
+      cond do
+        exe == "uvx" and "ansible-galaxy" in args -> {"stub refuses the install", 1}
+        opts[:refuse_molecule] && exe == "uvx" && "molecule" in args -> {"stub refuses", 1}
+        true -> {"", 0}
+      end
     end
   end
 
@@ -55,10 +58,13 @@ defmodule LagrangeHost.HostRehearseDemoRootTest do
   test "deployment/FR-226/S1 a package scenario runs from a checkout without ops/host.exs",
        %{state: state, checkout: checkout} do
     fixture = fn name, _opts -> flunk("rehearsed #{name} as a fixture") end
-    deps = [root: checkout, runner: runner(self()), state: state, port: 2222, fixture: fixture]
+    runner = runner(self(), refuse_molecule: true)
+    deps = [root: checkout, runner: runner, state: state, port: 2222, fixture: fixture]
 
+    # A real install on this machine may have left a current stamp in the package's own
+    # `.collections`; then the install is skipped and the first `uvx` call is `molecule test`.
     assert {:raised, message} = rehearse("cohost", deps)
-    assert message =~ "collections failed"
+    assert message =~ "collections failed" or message =~ "molecule test -s cohost failed"
 
     calls = calls()
 
@@ -67,12 +73,11 @@ defmodule LagrangeHost.HostRehearseDemoRootTest do
                Enum.any?(args, &String.starts_with?(&1, "lagrange-molecule-cohost-"))
            end)
 
-    {_, galaxy, galaxy_opts} =
-      Enum.find(calls, fn {exe, args, _} -> exe == "uvx" and "ansible-galaxy" in args end)
+    {_, uvx, uvx_opts} = Enum.find(calls, fn {exe, _, _} -> exe == "uvx" end)
 
-    assert galaxy_opts[:cd] == Path.join(LagrangeHost.priv(), "ansible")
+    assert uvx_opts[:cd] == Path.join(LagrangeHost.priv(), "ansible")
 
-    assert ("ansible-core==" <> LagrangeHost.ansible_core(demo(), LagrangeHost.demo_root())) in galaxy
+    assert ("ansible-core==" <> LagrangeHost.ansible_core(demo(), LagrangeHost.demo_root())) in uvx
   end
 
   @tag subject: "deployment/FR-226/S1"
