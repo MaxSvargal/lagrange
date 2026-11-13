@@ -77,8 +77,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `handoff --check` answers `due: compaction`, `due: context`, `due:
   landings` or `due: none` with its figures (`coding-loop/FR-198`), from
   the facts the session reports: `--compacted`, `--context-tokens N` and
-  `--since TIME`, the session's start, after which the `landed` events are
-  counted; `loop: [orchestrator: [handoff:]]` holds the triggers.
+  `--since TIME`, the session's start (default: its first `brief`, from
+  the client file), after which the `landed` events are counted; `loop: [orchestrator: [handoff:]]` holds the triggers.
   `handoff --reason R --next TEXT` writes the `plan` entry
   `next:<person>`, then prints the brief's `state-hash:` and a `resume:`
   line, the command that starts a fresh session from the brief. It takes
@@ -574,7 +574,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp brief(opts) do
-    brief = Lagrange.Loop.Orchestrator.brief(File.cwd!(), Keyword.take(opts, [:base]))
+    root = File.cwd!()
+    brief = Lagrange.Loop.Orchestrator.brief(root, Keyword.take(opts, [:base]))
+
+    if !opts[:read_only],
+      do:
+        Lagrange.Loop.ClientHandoff.register(
+          root,
+          Lagrange.Env.get("LAGRANGE_SESSION_ID"),
+          Keyword.take(opts, [:base])
+        )
 
     if opts[:json],
       do:
@@ -595,7 +604,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       facts = %{
         compacted: opts[:compacted] == true,
         context_tokens: opts[:context_tokens],
-        since: since!(opts[:since])
+        since:
+          since!(opts[:since]) ||
+            Lagrange.Loop.ClientHandoff.started_at(root, Lagrange.Env.get("LAGRANGE_SESSION_ID"))
       }
 
       {_due, line} = Lagrange.Loop.ClientHandoff.check(root, facts, base)

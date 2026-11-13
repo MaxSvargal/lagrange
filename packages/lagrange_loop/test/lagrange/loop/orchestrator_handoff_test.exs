@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
   import ExUnit.CaptureIO
   require Ash.Query
 
-  alias Lagrange.Loop.{Decide, Orchestrator}
+  alias Lagrange.Loop.{ClientHandoff, Decide, Orchestrator}
   alias Lagrange.Loop.Store.{Event, Item, LedgerEntry}
 
   defp fixture(dir, config \\ "[]") do
@@ -33,7 +33,11 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     })
   end
 
-  defp hash_line(out), do: Regex.run(~r/^state-hash: [0-9a-f]{16}$/m, out)
+  defp client_file(root, session),
+    do: Path.join([root, ".git", "gatehouse", "orchestrator-client-" <> session])
+
+  defp hash_line(out),
+    do: Regex.run(~r/^state-hash: [0-9a-f]{16}$/m, out)
 
   @tag scenario: "coding-loop/FR-198/S1"
   test "a compaction is due", %{dir: dir} do
@@ -97,9 +101,13 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
   @tag scenario: "coding-loop/FR-198/S4"
   test "the hand-off prints the resume command", %{dir: dir} do
     root = fixture(dir)
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => "s-ann"})
 
     as("ann", fn ->
       loop!(root, ["ledger", "put", "plan", "p1", "land lane x"])
+      loop!(root, ["brief", "--orchestrator"])
+      assert File.exists?(client_file(root, "s-ann"))
+      File.write!(client_file(root, "s-ann") <> ".context", "")
 
       out =
         loop!(root, ["handoff", "--reason", "compaction", "--next", "land lane x, then ask q2"])
@@ -112,6 +120,9 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
       assert resume =~ "lagrange-orchestrator"
       assert resume =~ "mix lagrange.loop brief --orchestrator"
     end)
+
+    # The hand-off ends the session as a client: the hook is silent for it.
+    assert Path.wildcard(client_file(root, "s-ann") <> "*") == []
 
     assert %{text: "land lane x, then ask q2", person: "ann", state: "open"} =
              Ash.read_one!(Ash.Query.filter(LedgerEntry, kind == "plan" and key == "next:ann"))
@@ -138,6 +149,22 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     fresh = as("ann", fn -> loop!(root, ["brief", "--orchestrator"]) end)
 
     assert hash_line(fresh) == hash_line(handoff)
+
+    # The fresh session is the hook's client from its first brief, with
+    # the settings exported beside its file; a read-only brief writes none.
+    assert {:ok, at, _} =
+             DateTime.from_iso8601(String.trim(File.read!(client_file(root, "fresh"))))
+
+    assert DateTime.diff(DateTime.utc_now(), at) < 60
+    assert ClientHandoff.started_at(root, "fresh") == at
+
+    assert %{"on_compaction" => true, "context_tokens" => 250_000, "landings" => 5} =
+             JSON.decode!(File.read!(Path.join(root, ".git/gatehouse/orchestrator-handoff.json")))
+
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => "reader"})
+    loop!(root, ["brief", "--orchestrator", "--read-only"])
+    refute File.exists?(client_file(root, "reader"))
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => "fresh"})
     assert fresh =~ "plan next:ann open rev 0 by ann: land lane x, then ask q2"
 
     # A write since the hand-off shows in the hash.

@@ -58,6 +58,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/orchestrator-handoff.sh",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStop": [

@@ -86,10 +86,70 @@ defmodule Lagrange.Loop.ClientHandoff do
         action: :record
       )
 
+      release(root, by.session)
       brief = Orchestrator.brief(root, Keyword.take(opts, [:base]))
       {:ok, %{hash: brief.hash, resume: resume(root)}}
     end
   end
+
+  @doc """
+  Marks `session` of `root` an orchestrator client for the plugin's hook:
+  its client file `gatehouse/orchestrator-client-<session>` under the git
+  common directory, holding the time of its first brief, and beside it
+  `gatehouse/orchestrator-handoff.json`, the exported `handoff:` settings
+  the hook reads without Elixir. Nothing for a session with no id.
+  """
+  @spec register(Path.t(), String.t() | nil, keyword()) :: :ok
+  def register(root, session, opts \\ []) do
+    with path when is_binary(path) <- client_file(root, session) do
+      File.mkdir_p!(Path.dirname(path))
+      if not File.exists?(path), do: File.write!(path, DateTime.to_iso8601(now()) <> "\n")
+      settings = Map.new(Orchestrator.config(root, opts)[:orchestrator][:handoff])
+
+      File.write!(
+        Path.join(Path.dirname(path), "orchestrator-handoff.json"),
+        JSON.encode!(settings)
+      )
+    end
+
+    :ok
+  end
+
+  @doc "The time `session` of `root` first ran the brief, from its client file, or nil."
+  @spec started_at(Path.t(), String.t() | nil) :: DateTime.t() | nil
+  def started_at(root, session) do
+    with path when is_binary(path) <- client_file(root, session),
+         {:ok, text} <- File.read(path),
+         {:ok, at, _} <- DateTime.from_iso8601(String.trim(text)) do
+      at
+    else
+      _ -> nil
+    end
+  end
+
+  # A hand-off ends the session as a client: its file and the hook's
+  # once-per-trigger markers go, so the hook is silent for it.
+  defp release(root, session) do
+    with path when is_binary(path) <- client_file(root, session) do
+      Enum.each([path | Path.wildcard(path <> ".*")], &File.rm/1)
+    end
+  end
+
+  defp client_file(_root, session) when session in [nil, ""], do: nil
+
+  defp client_file(root, session) do
+    if session =~ ~r/^[A-Za-z0-9_-]+$/ do
+      case Lagrange.Loop.Git.run(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
+        {:ok, common} ->
+          Path.join([String.trim(common), "gatehouse", "orchestrator-client-" <> session])
+
+        _ ->
+          nil
+      end
+    end
+  end
+
+  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second)
 
   @doc "The command that starts a fresh agent session in `root` from the brief."
   @spec resume(Path.t()) :: String.t()
