@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.InboxSameAskTest do
   # protects: coding-loop/FR-313 copies of one ask are one inbox entry and
   # one answer.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

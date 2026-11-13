@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # turn: a forbidden variable named without its value; a red base is no
   # reason to refuse.
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
 

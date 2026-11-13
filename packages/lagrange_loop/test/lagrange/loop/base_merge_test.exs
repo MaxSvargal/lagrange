@@ -1,6 +1,6 @@
 # protects: the runner brings a moved base into the loop branch before a turn, and parks on a conflict
 defmodule Lagrange.Loop.BaseMergeTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Git, Runner}
 

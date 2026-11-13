@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.VerdictReactTest do
   # until it is repaired, a lost run reruns, a code red opens one item and
   # one fix lane per commit and gate, and an action that did not start is
   # retried by the next pass.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Verdicts, VerdictReact}
   alias Lagrange.Loop.Store.Hold

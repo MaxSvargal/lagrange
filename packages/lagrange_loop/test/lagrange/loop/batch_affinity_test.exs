@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.BatchAffinityTest do
   # overlaps it or when its best Jaccard index over apps and directory
   # prefixes reaches batch_affinity; :overlap keeps the old join test;
   # config load refuses a rule or threshold it does not know.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Batch
 

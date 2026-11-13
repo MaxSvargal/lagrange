@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.AnswerFaultTest do
   # protects: a person's answer that cannot reach the agent leaves its run
   # waiting as it was, branch and kept diff included, and a second answer
   # delivers it.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Agent.Cli
   alias Lagrange.Loop.Runner

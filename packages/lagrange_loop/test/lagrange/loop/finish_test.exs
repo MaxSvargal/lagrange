@@ -4,7 +4,7 @@
 # protects: coding-loop/FR-005 a blocked finish repair waits on a person and the answer resumes it
 # protects: coding-loop/FR-026the runner removes the worktree and branch it made once the change lands
 defmodule Lagrange.Loop.FinishTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Land, Runner}
   alias Lagrange.Loop.Store.TaskRun

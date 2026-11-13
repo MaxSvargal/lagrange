@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.SessionBudgetTest do
   # protects: a session's budget is its peak context per call, config load
   # refuses a budget a model cannot hold, the session rotates at a task
   # boundary by peak plus estimate, and every prompt states the budget left.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @tag scenario: "coding-loop/FR-052/S1"
   test "a task whose estimate does not fit under the peak starts a new session", %{dir: dir} do

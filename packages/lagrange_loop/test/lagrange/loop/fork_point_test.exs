@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-290 a loop diffs against the commit its worktree was cut from
 defmodule Lagrange.Loop.ForkPointTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @human "[plan_approval: :human, models: [coder: \"opus\", planner: \"opus\", fallback: \"sonnet\"]]"
   @proposed "[proposed_contract: \"proposed/contract.yaml\"]"

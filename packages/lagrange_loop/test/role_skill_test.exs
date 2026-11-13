@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.RoleSkillTest do
   # start without `lagrange-lane-protocol` refuses before a paid turn, and
   # a session's first event names each skill with its source and the hash
   # of its whole directory.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Config, Prompt, Skills}
 

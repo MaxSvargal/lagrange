@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.IdleRedAlarmTest do
   # on a later green row of its gate; work in flight is not idle; the
   # reactor pings its dead-man check every five minutes so a dead reactor
   # is reported without the host.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{IdleRedAlarm, Verdicts, VerdictReact}
 

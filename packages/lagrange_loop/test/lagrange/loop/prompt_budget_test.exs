@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-279 a session's prompt inlines a bounded share of the findings and a prompt over the budget parks blocked
 defmodule Lagrange.Loop.PromptBudgetTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Prompt, Worktree}
 

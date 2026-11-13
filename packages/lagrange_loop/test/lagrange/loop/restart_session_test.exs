@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-287 a restarted unit resumes the task's session
 defmodule Lagrange.Loop.RestartSessionTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.Loop
 

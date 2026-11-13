@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.TaskPickerTest do
   # protects: the loop takes open tasks in tasks.md order and starts no run
   # for a task that waits on someone.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Tasks
 

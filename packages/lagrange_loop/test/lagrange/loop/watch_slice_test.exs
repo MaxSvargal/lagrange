@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.WatchSliceTest do
   # protects: deployment/FR-349 the watch starts its run units and the staging prepush
   # in lagrange-runs.slice, and the watch's own unit stays out of it
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HostProfile, ServiceUnit, Watch}
 

@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-285 a session's total spend is bounded
 defmodule Lagrange.Loop.SessionSpendTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @tag scenario: "coding-loop/FR-285/S1"
   test "a session over its total halts and parks blocked", %{dir: dir} do

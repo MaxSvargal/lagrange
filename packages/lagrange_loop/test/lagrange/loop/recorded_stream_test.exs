@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.RecordedStreamTest do
   # protects: the session's peak and the stable-point channel rest on what
   # the real agent CLI's recorded streams show, not on assumptions about it.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Prompt
 

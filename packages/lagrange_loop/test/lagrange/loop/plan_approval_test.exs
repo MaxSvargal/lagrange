@@ -1,7 +1,7 @@
 # protects: coding-loop/FR-027 a plan lands approved under the person's rule only when nothing widens what the person approved
 # protects: coding-loop/FR-018 a plan run never approves its own change
 defmodule Lagrange.Loop.PlanApprovalTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 

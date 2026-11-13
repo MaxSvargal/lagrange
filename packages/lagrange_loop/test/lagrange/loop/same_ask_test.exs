@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-286 runs waiting on the same ask alert once and a repeated limit fault keeps one item
 defmodule Lagrange.Loop.SameAskTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Store.{Hold, Loop, TaskRun}

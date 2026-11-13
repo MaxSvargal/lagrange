@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.StoppedShortTest do
   # protects: a coder that stops below the soft share parks with its own
   # reason instead of a soft overflow, and an overflow with no estimate of
   # the rest parks for a choice instead of a split.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

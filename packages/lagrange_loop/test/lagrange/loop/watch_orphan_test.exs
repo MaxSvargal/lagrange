@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
   # protects: coding-loop/FR-015 a change whose loops were only orphaned
   # starts again from its branch, a bounded number of times, and a refused
   # loop does not count as run once the base moved.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Store.{Event, Loop}

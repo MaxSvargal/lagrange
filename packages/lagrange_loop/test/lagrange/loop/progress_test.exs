@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.ProgressTest do
   # protects: a loop run prints one short line per phase as the runner records it, and prints nothing when no sink is given (coding-loop/FR-236)
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Progress
 

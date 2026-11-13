@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.SkipTest do
   # protects: the unattended loop starts no run for a task a person does or one
   # that waits for an unlanded change, says why once, and goes on.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Status, Tasks}
 
