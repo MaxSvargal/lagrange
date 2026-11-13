@@ -124,11 +124,13 @@ defmodule Gatehouse.CommitMsgRepairTest do
     end
 
     @tag subject: "verification/FR-1100/S3"
-    test "a long subject and a past-tense subject are refused unchanged", %{tmp_dir: root} do
+    test "a one-token long subject and a past-tense subject are refused unchanged", %{
+      tmp_dir: root
+    } do
       fixture(root)
 
       for {typed, finding} <- [
-            {col(80, "Shorten") <> "\n", "subject is 80 characters"},
+            {"S" <> String.duplicate("x", 79) <> "\n", "subject is 80 characters"},
             {"Added a thing\n", "subject opens with \"Added\""}
           ] do
         assert {out, 1} = commit(root, typed)
@@ -136,6 +138,17 @@ defmodule Gatehouse.CommitMsgRepairTest do
         assert File.read!(Path.join(root, ".git/COMMIT_EDITMSG")) == typed
         assert last_line(out) =~ ~r/^fix: \S/
       end
+    end
+
+    @tag subject: "verification/FR-1208/S1"
+    test "an overlong subject of words is folded and the commit succeeds", %{tmp_dir: root} do
+      fixture(root)
+      typed = col(85, "Shorten") <> "\n\nBody line.\n"
+
+      assert {_out, 0} = commit(root, typed)
+      [subject, "", folded, "", "Body line." | _] = String.split(head_message(root), "\n")
+      assert String.length(subject) <= 72 and String.ends_with?(subject, " ...")
+      assert String.starts_with?(folded, "...")
     end
 
     # The repair capitalises every subject the lowercase check would name
@@ -149,7 +162,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
       cases = [
         {"\n\n", ["--cleanup=verbatim"], "commit_msg.subject_empty"},
-        {col(80, "Shorten") <> "\n", [], "commit_msg.subject_long"},
+        {"S" <> String.duplicate("x", 79) <> "\n", [], "commit_msg.subject_long"},
         {"Fix the parser..\n", [], "commit_msg.subject_period"},
         {"Added a thing\n", [], "commit_msg.subject_past_tense"},
         {"WIP on the parser\n", [], "commit_msg.subject_placeholder"},
