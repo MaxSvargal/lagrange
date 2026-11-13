@@ -23,7 +23,6 @@ defmodule Gatehouse.Config do
     :compile_connected,
     :memory,
     :skill_budget,
-    :skills,
     :complexity,
     :registries,
     :package_surface,

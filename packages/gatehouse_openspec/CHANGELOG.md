@@ -2,17 +2,6 @@
 
 ## Unreleased
 
-- `mix gatehouse.openspec.skills` installs only the skills a product
-  declares under `skills: [only: [...]]` of `.gatehouse.exs` (all when it
-  declares none) and removes a recorded skill no longer declared; `--check`
-  names such rows `stale` (`coding-loop/FR-380`). `--role operator`
-  installs the other shipped skills and the `lagrange-loop` MCP entry as
-  local-only files, recorded in `.gatehouse/skills.local.json` and listed
-  in `.git/info/exclude` (`coding-loop/FR-383`). The loop role no longer
-  writes the MCP entry and removes the one it recorded. Agents `codex`
-  (`.agents/skills/`, `.codex/config.toml`) and `agents` (`.agents/skills/`)
-  join `claude` and `cursor` (`let-a-product-pick-the-shipped-skills`).
-
 - `Gatehouse.OpenSpec.ReviewScope` is the scope source of `mix
   gatehouse.review` (`verification/FR-906`): it names each Ash resource the
   diff alters that the `contract.yaml` of its change (`--change`, else the

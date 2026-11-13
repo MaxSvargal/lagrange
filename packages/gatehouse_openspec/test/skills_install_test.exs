@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.SkillsInstallTest do
-  @moduledoc "`coding-loop/FR-128` to `FR-131`, `FR-380` and `FR-383`: the skills install for agent harnesses."
+  @moduledoc "`coding-loop/FR-128` to `coding-loop/FR-131`: the skills install for Claude Code and Cursor."
   use ExUnit.Case, async: true
   # guards: lib/gatehouse/open_spec/skills_install.ex
 
@@ -15,22 +15,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
     File.cp_r!(@shipped, source)
     project = Path.join(dir, "project")
     File.mkdir_p!(project)
-    # Its own repository, so the operator role never reaches the checkout around tmp/.
-    git(project, ["init", "-q"])
     {:ok, source: source, project: project}
-  end
-
-  defp git(root, args) do
-    {out, 0} =
-      System.cmd(
-        "git",
-        ~w(-c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null -c commit.gpgsign=false) ++
-          args,
-        cd: root,
-        stderr_to_stdout: true
-      )
-
-    out
   end
 
   defp run(ctx, mode, agents, extra \\ []) do
@@ -44,14 +29,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
   end
 
   defp path(ctx, rel), do: Path.join(ctx.project, rel)
-  defp record(ctx), do: record(ctx, ".gatehouse/skills.json")
-  defp record(ctx, rel), do: JSON.decode!(File.read!(path(ctx, rel)))["files"]
-  defp sha(text), do: :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
-
-  defp declare(ctx, names) do
-    File.write!(path(ctx, ".gatehouse.exs"), inspect(skills: [only: names]))
-    SkillsInstall.declared(ctx.project)
-  end
+  defp record(ctx), do: JSON.decode!(File.read!(path(ctx, ".gatehouse/skills.json")))["files"]
 
   defp shipped_files(ctx),
     do:
@@ -231,24 +209,22 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
       other = %{"command" => "node", "args" => ["other.js"]}
       File.write!(path(ctx, ".mcp.json"), JSON.encode!(%{"mcpServers" => %{"other" => other}}))
 
-      result = run(ctx, :install, [:claude, :cursor], role: :operator, loop?: true)
+      result = run(ctx, :install, [:claude, :cursor], loop?: true)
 
       assert result.reports == []
       claude = JSON.decode!(File.read!(path(ctx, ".mcp.json")))["mcpServers"]
       assert claude == %{"other" => other, "lagrange-loop" => @entry}
       cursor = JSON.decode!(File.read!(path(ctx, ".cursor/mcp.json")))["mcpServers"]
       assert cursor == %{"lagrange-loop" => @entry}
+      assert %{reports: []} = run(ctx, :check, [:claude, :cursor], loop?: true)
 
-      assert %{reports: []} =
-               run(ctx, :check, [:claude, :cursor], role: :operator, loop?: true)
-
-      run(ctx, :uninstall, [:claude, :cursor], role: :operator)
+      run(ctx, :uninstall, [:claude, :cursor])
       assert JSON.decode!(File.read!(path(ctx, ".mcp.json")))["mcpServers"] == %{"other" => other}
     end
 
     @tag scenario: "coding-loop/FR-131/S2"
     test "no loop, no entry", ctx do
-      result = run(ctx, :install, [:claude, :cursor], role: :operator)
+      result = run(ctx, :install, [:claude, :cursor])
 
       refute File.exists?(path(ctx, ".mcp.json"))
       refute File.exists?(path(ctx, ".cursor/mcp.json"))
@@ -265,7 +241,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
         JSON.encode!(%{"mcpServers" => %{"lagrange-loop" => mine}})
       )
 
-      result = run(ctx, :install, [:cursor], role: :operator, loop?: true)
+      result = run(ctx, :install, [:cursor], loop?: true)
 
       assert result.reports == [{:foreign, ".cursor/mcp.json#lagrange-loop"}]
 
@@ -274,248 +250,10 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
              ] == mine
     end
 
-    @tag scenario: "coding-loop/FR-131/S4"
-    test "the loop role removes the entry it recorded", ctx do
-      File.write!(
-        path(ctx, ".mcp.json"),
-        JSON.encode!(%{"mcpServers" => %{"lagrange-loop" => @entry}})
-      )
-
-      File.mkdir_p!(path(ctx, ".gatehouse"))
-
-      File.write!(
-        path(ctx, ".gatehouse/skills.json"),
-        JSON.encode!(%{"files" => %{".mcp.json#lagrange-loop" => sha(JSON.encode!(@entry))}})
-      )
-
-      result = run(ctx, :install, [:claude], loop?: true)
-
-      assert result.reports == []
-      assert {:removed, ".mcp.json#lagrange-loop"} in result.changed
-      refute File.exists?(path(ctx, ".mcp.json"))
-      refute Map.has_key?(record(ctx), ".mcp.json#lagrange-loop")
-    end
-
-    @tag scenario: "coding-loop/FR-131/S5"
-    test "Codex gets its own config file", ctx do
-      result = run(ctx, :install, [:codex], role: :operator, loop?: true)
-
-      assert result.reports == []
-      toml = File.read!(path(ctx, ".codex/config.toml"))
-      assert toml =~ "[mcp_servers.lagrange-loop]\n"
-      assert toml =~ ~s(command = "mix"\n)
-      assert toml =~ ~s(args = ["lagrange.loop", "mcp"]\n)
-
-      assert %{changed: [], reports: []} =
-               run(ctx, :install, [:codex], role: :operator, loop?: true)
-    end
-
     test "user scope writes no entry and says how to add one", ctx do
-      result = run(ctx, :install, [:claude], role: :operator, scope: :user, loop?: true)
+      result = run(ctx, :install, [:claude], scope: :user, loop?: true)
       refute File.exists?(path(ctx, ".mcp.json"))
       assert Enum.any?(result.notes, &(&1 =~ "claude mcp add lagrange-loop"))
-    end
-  end
-
-  describe "harnesses" do
-    @tag scenario: "coding-loop/FR-128/S4"
-    test "Codex and the shared folder get one copy", ctx do
-      result = run(ctx, :install, [:claude, :codex, :agents, :cursor])
-
-      assert result.reports == []
-
-      for dir <- ~w(.claude/skills .agents/skills) do
-        assert File.read!(path(ctx, "#{dir}/#{@skill}/SKILL.md")) ==
-                 File.read!(Path.join(ctx.source, "#{@skill}/SKILL.md"))
-      end
-
-      refute File.exists?(path(ctx, ".cursor/skills"))
-
-      shared =
-        record(ctx) |> Map.keys() |> Enum.filter(&String.starts_with?(&1, ".agents/skills/"))
-
-      assert Enum.sort(shared) == Enum.sort(Enum.map(shipped_files(ctx), &".agents/skills/#{&1}"))
-    end
-  end
-
-  describe "the product's declaration" do
-    @lane "lagrange-lane-protocol"
-    @reviewer "lagrange-reviewer"
-
-    @tag scenario: "coding-loop/FR-380/S1"
-    test "only the declared skills are installed", ctx do
-      declared = declare(ctx, [@lane])
-
-      assert %{reports: []} = run(ctx, :install, [:claude], declared: declared)
-
-      assert File.ls!(path(ctx, ".claude/skills")) == [@lane]
-
-      assert Enum.all?(
-               Map.keys(record(ctx)),
-               &String.starts_with?(&1, ".claude/skills/#{@lane}/")
-             )
-
-      assert %{reports: [], changed: []} = run(ctx, :check, [:claude], declared: declared)
-    end
-
-    @tag scenario: "coding-loop/FR-380/S2"
-    test "a skill no longer declared is removed", ctx do
-      run(ctx, :install, [:claude])
-      edited = ".claude/skills/#{@reviewer}/SKILL.md"
-      File.write!(path(ctx, edited), "mine\n", [:append])
-      File.rm_rf!(path(ctx, ".claude/skills/#{@skill}"))
-
-      result = run(ctx, :install, [:claude], declared: declare(ctx, [@lane]))
-
-      assert result.reports == [{:edited, edited}]
-      assert File.read!(path(ctx, edited)) =~ "mine"
-
-      assert Path.wildcard(path(ctx, ".claude/skills/#{@reviewer}/**/*"))
-             |> Enum.filter(&File.regular?/1) == [path(ctx, edited)]
-
-      refute Enum.any?(Map.keys(record(ctx)), &String.contains?(&1, @skill))
-      assert Map.has_key?(record(ctx), ".claude/skills/#{@lane}/SKILL.md")
-    end
-
-    @tag scenario: "coding-loop/FR-380/S3"
-    test "check tells a stale row from a missing file", ctx do
-      declared = declare(ctx, [@lane])
-      run(ctx, :install, [:claude], declared: declared)
-      File.rm!(path(ctx, ".claude/skills/#{@lane}/SKILL.md"))
-      row = ".claude/skills/#{@skill}/SKILL.md"
-
-      File.write!(
-        path(ctx, ".gatehouse/skills.json"),
-        JSON.encode!(%{"files" => Map.put(record(ctx), row, sha("shipped"))})
-      )
-
-      result = run(ctx, :check, [:claude], declared: declared)
-
-      assert Enum.sort(result.reports) == [
-               {:missing, ".claude/skills/#{@lane}/SKILL.md"},
-               {:stale, row}
-             ]
-    end
-
-    @tag scenario: "coding-loop/FR-380/S4"
-    test "an unknown name is refused", ctx do
-      declared = declare(ctx, ["lagrange-lane-protocl"])
-
-      assert_raise ArgumentError,
-                   ~r/lagrange-lane-protocl, not shipped.*lagrange-lane-protocol/,
-                   fn ->
-                     run(ctx, :install, [:claude], declared: declared)
-                   end
-
-      refute File.exists?(path(ctx, ".claude"))
-      refute File.exists?(path(ctx, ".gatehouse"))
-    end
-
-    test "no key declares every shipped skill", ctx do
-      assert SkillsInstall.declared(ctx.project) == nil
-      File.write!(path(ctx, ".gatehouse.exs"), "[skills: [only: :all]]")
-
-      assert_raise ArgumentError, ~r/list of skill names/, fn ->
-        SkillsInstall.declared(ctx.project)
-      end
-    end
-  end
-
-  describe "the operator role" do
-    @local ".gatehouse/skills.local.json"
-
-    defp operator_checkout(ctx) do
-      declared = declare(ctx, ["lagrange-lane-protocol"])
-      run(ctx, :install, [:claude, :codex], declared: declared, loop?: true)
-      git(ctx.project, ["add", "-A"])
-      git(ctx.project, ["commit", "-q", "-m", "loop skills"])
-      declared
-    end
-
-    defp exclude(ctx), do: path(ctx, ".git/info/exclude")
-
-    @tag scenario: "coding-loop/FR-383/S1"
-    test "the operator's files stay out of git", ctx do
-      declared = operator_checkout(ctx)
-      before = File.read!(path(ctx, ".gatehouse/skills.json"))
-
-      result =
-        run(ctx, :install, [:claude, :codex], role: :operator, declared: declared, loop?: true)
-
-      assert result.reports == []
-
-      for rel <- ~w(.claude/skills/#{@skill}/SKILL.md .agents/skills/lagrange-reviewer/SKILL.md
-                   .mcp.json .codex/config.toml) do
-        assert File.regular?(path(ctx, rel)), rel
-      end
-
-      local = record(ctx, @local)
-      assert Map.has_key?(local, ".claude/skills/#{@skill}/SKILL.md")
-      assert Map.has_key?(local, ".mcp.json#lagrange-loop")
-      assert Map.has_key?(local, ".codex/config.toml")
-      assert File.read!(path(ctx, ".gatehouse/skills.json")) == before
-      refute File.exists?(path(ctx, ".gitignore"))
-      assert git(ctx.project, ["status", "--porcelain", "--untracked-files=all"]) == ""
-    end
-
-    @tag scenario: "coding-loop/FR-383/S2"
-    test "check and uninstall work on the operator's files", ctx do
-      declared = operator_checkout(ctx)
-      opts = [role: :operator, declared: declared, loop?: true]
-      run(ctx, :install, [:claude, :codex], opts)
-      edited = ".claude/skills/#{@skill}/SKILL.md"
-      File.write!(path(ctx, edited), "mine\n", [:append])
-      File.write!(exclude(ctx), String.replace(File.read!(exclude(ctx)), "/.mcp.json\n", ""))
-      loop_before = File.read!(path(ctx, ".gatehouse/skills.json"))
-
-      check = run(ctx, :check, [:claude, :codex], opts)
-      assert Enum.sort(check.reports) == [{:edited, edited}, {:unexcluded, "/.mcp.json"}]
-
-      result = run(ctx, :uninstall, [:claude, :codex], opts)
-
-      assert result.reports == [{:edited, edited}]
-      assert File.exists?(path(ctx, edited))
-      refute File.exists?(path(ctx, ".claude/skills/#{@skill}/references"))
-      refute File.exists?(path(ctx, ".agents/skills/lagrange-reviewer"))
-      refute File.exists?(path(ctx, ".mcp.json"))
-      refute File.exists?(path(ctx, ".codex/config.toml"))
-      assert File.regular?(path(ctx, ".claude/skills/lagrange-lane-protocol/SKILL.md"))
-      assert File.read!(path(ctx, ".gatehouse/skills.json")) == loop_before
-      assert Map.keys(record(ctx, @local)) == [edited]
-    end
-
-    @tag scenario: "coding-loop/FR-383/S3"
-    test "a tracked target is left", ctx do
-      declared = declare(ctx, ["lagrange-lane-protocol"])
-      mine = JSON.encode!(%{"mcpServers" => %{"other" => %{"command" => "node"}}})
-      File.write!(path(ctx, ".mcp.json"), mine)
-      git(ctx.project, ["add", "-A"])
-      git(ctx.project, ["commit", "-q", "-m", "tracked mcp"])
-
-      result = run(ctx, :install, [:claude], role: :operator, declared: declared, loop?: true)
-
-      assert result.reports == [{:tracked, ".mcp.json#lagrange-loop"}]
-      assert File.read!(path(ctx, ".mcp.json")) == mine
-      assert File.regular?(path(ctx, ".claude/skills/#{@skill}/SKILL.md"))
-    end
-
-    @tag scenario: "coding-loop/FR-383/S4"
-    test "a skill moves between roles", ctx do
-      run(ctx, :install, [:claude])
-      declared = declare(ctx, ["lagrange-lane-protocol"])
-      key = ".claude/skills/#{@skill}/SKILL.md"
-
-      operator = run(ctx, :install, [:claude], role: :operator, declared: declared)
-
-      assert operator.reports == []
-      assert {:adopted, key} in operator.changed
-      assert Map.has_key?(record(ctx, @local), key)
-
-      loop = run(ctx, :install, [:claude], declared: declared)
-
-      assert loop.reports == []
-      assert File.regular?(path(ctx, key))
-      refute Map.has_key?(record(ctx), key)
     end
   end
 end
