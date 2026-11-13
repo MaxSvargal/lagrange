@@ -1,4 +1,5 @@
 Recommended: apply: the shipped principles template stops naming Axonn's tasks and the pawl harness; it names the product's own gates from its config, with a test (platform/FR-215) that keeps it so.
+Blast-radius: contained
 
 --- a/packages/gatehouse_openspec/priv/openspec/principles.md
 +++ b/packages/gatehouse_openspec/priv/openspec/principles.md

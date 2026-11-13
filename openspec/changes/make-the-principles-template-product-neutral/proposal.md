@@ -21,7 +21,7 @@ The owner approved the fix on 2026-11-05.
 - **A test keeps it so.** It fails when the template names a product or
   a task outside Lagrange's and the product conventions.
 - Every file named principles.md is read-only to an agent, so the
-  change ships its edit as `patches/template-principles.patch`, with the
+  change ships its edit as `person/001-template-principles.patch`, with the
   test and the test's `old_names` row; a person or the orchestrator
   applies it.
 
