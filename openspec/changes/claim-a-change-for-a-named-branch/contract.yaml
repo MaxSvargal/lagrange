@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-391/S1
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S2
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S3
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S4
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S5
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S6
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-391/S7
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-392/S1
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-392/S2
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-392/S3
+    test: test/lagrange/loop/claim_branch_test.exs
+    app: lagrange_loop
