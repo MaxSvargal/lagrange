@@ -1,4 +1,4 @@
-# protects: each loop account gets a login role that can create databases and holds no password, superuser or role creation, and owns a database named for the account, on the loop cluster's socket and port (deployment/FR-249/S2, S3, task 3.4); the loop database carries the connection limit the budget counts and the owner an idle_session_timeout (deployment/FR-377)
+# protects: each loop account gets a login role that can create databases and holds no password, superuser or role creation, and owns a database named for the account, on the loop cluster's socket and port (deployment/FR-249/S2, S3, task 3.4); the loop database carries the connection limit the budget counts and the owner an idle_session_timeout (deployment/FR-377); the limit never falls below the open sessions plus the reserve (deployment/FR-379)
 defmodule LagrangeHost.LoopHostRolesTest do
   use ExUnit.Case, async: true
 
@@ -19,10 +19,12 @@ defmodule LagrangeHost.LoopHostRolesTest do
       module = AnsibleModule(argument_spec=dict(
           name=dict(), role_attr_flags=dict(), password=dict(no_log=True), owner=dict(),
           login_unix_socket=dict(), port=dict(type='int'), db=dict(), state=dict(default='present'),
-          login_user=dict(), login_host=dict(), conn_limit=dict(), configuration=dict(type='dict'),
+          login_user=dict(), login_host=dict(), conn_limit=dict(), configuration=dict(type='dict'), query=dict(),
       ))
       with open(os.environ['STUB_LOG'], 'a') as log:
           log.write(json.dumps({'module': os.path.basename(__file__).split('.')[0], **module.params}) + '\n')
+      if os.path.basename(__file__).startswith('postgresql_query'):
+          module.exit_json(changed=False, query_result=[{'live': int(os.environ.get('STUB_LIVE', '0'))}])
       module.exit_json(changed=True)
 
   main()
@@ -34,7 +36,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
 
     File.mkdir_p!(modules)
 
-    for name <- ~w(postgresql_user postgresql_db) do
+    for name <- ~w(postgresql_user postgresql_db postgresql_query) do
       File.write!(Path.join(modules, name <> ".py"), @module)
     end
 
@@ -46,7 +48,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
     Path.join(dir, "collections")
   end
 
-  defp converge(dir, owner, vars \\ %{}) do
+  defp converge(dir, owner, vars \\ %{}, live \\ 0) do
     File.write!(Path.join(dir, "log"), "")
 
     File.write!(
@@ -89,7 +91,8 @@ defmodule LagrangeHost.LoopHostRolesTest do
           {"PYTHONDONTWRITEBYTECODE", "1"},
           {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
           {"ANSIBLE_COLLECTIONS_PATH", collection(dir)},
-          {"STUB_LOG", Path.join(dir, "log")}
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"STUB_LIVE", to_string(live)}
         ]
       )
 
@@ -168,6 +171,43 @@ defmodule LagrangeHost.LoopHostRolesTest do
 
       assert db["conn_limit"] ==
                to_string(LagrangeHost.LoopConnections.budget(fn _ -> nil end).owner)
+    end
+  end
+
+  @rows_88 %{
+    "lagrange_loop_claude_accounts" => [
+      %{"name" => "dev1", "turns" => 16},
+      %{"name" => "dev2", "user" => "dev2", "turns" => 16}
+    ],
+    "lagrange_loop_repos" => [
+      %{"name" => "lagrange", "watch" => true},
+      %{"name" => "resher", "watch" => true}
+    ]
+  }
+
+  describe "deployment/FR-379/S1 and S2" do
+    @describetag scenario: "deployment/FR-379/S1"
+
+    # protects: a converge never sets the loop database's limit below its open sessions plus the reserve (deployment/FR-379)
+    test "240 live sessions on a database whose computed limit is 88 keep the limit at live plus reserve",
+         %{tmp_dir: dir} do
+      {out, 0, calls} = converge(dir, "dev1", @rows_88, 240)
+
+      [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
+      assert db["conn_limit"] == "260", out
+      assert out =~ "will drop to the computed figure on a later converge", out
+      assert String.to_integer(db["conn_limit"]) >= 240 + 20
+
+      assert db["conn_limit"] ==
+               to_string(LagrangeHost.LoopConnections.budget(&@rows_88[&1], 240).owner)
+    end
+
+    test "few live sessions leave the computed limit and print no notice", %{tmp_dir: dir} do
+      {out, 0, calls} = converge(dir, "dev1", @rows_88, 10)
+
+      [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
+      assert db["conn_limit"] == "88", out
+      refute out =~ "will drop to the computed figure", out
     end
   end
 end

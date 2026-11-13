@@ -11,6 +11,9 @@ defmodule LagrangeHost.LoopConnections do
   `lagrange_loop_db_account_turns`; no row counts as one such account. A staging without
   `POOL_SIZE` in its `env` counts Ecto's default pool of ten.
 
+  A converge that finds more open sessions than that holds the limit at their count plus the reserve
+  (`deployment/FR-379`), and the budget it checks counts that figure.
+
   Each figure is the inventory's variable, else the databases role's default; the heavy runs
   default to the loop_host role's.
   """
@@ -33,9 +36,20 @@ defmodule LagrangeHost.LoopConnections do
           optional(atom()) => term()
         }
 
-  @doc false
-  @spec budget((String.t() -> term())) :: budget()
-  def budget(var) do
+  @doc """
+  The limit a converge sets: the computed one, or the sessions already open plus the reserve
+  when that is more (`deployment/FR-379`), so the converge never locks out a new session.
+  """
+  @spec transition_limit(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          non_neg_integer()
+  def transition_limit(computed, live, reserve), do: max(computed, live + reserve)
+
+  @doc """
+  The budget. `live` is the loop database's open sessions at a converge, 0 at load: the
+  database's share is then the transition limit, which the budget counts.
+  """
+  @spec budget((String.t() -> term()), non_neg_integer()) :: budget()
+  def budget(var, live \\ 0) do
     figures =
       Map.new(@figures, fn name ->
         key = "lagrange_loop_db_#{name}"
@@ -54,6 +68,8 @@ defmodule LagrangeHost.LoopConnections do
         nil -> turns * figures.run_pool + watches * figures.watch_pool + figures.commands
         limit -> int(limit)
       end
+
+    owner = if live > 0, do: transition_limit(owner, live, figures.reserve), else: owner
 
     staging = staging(repos)
 
