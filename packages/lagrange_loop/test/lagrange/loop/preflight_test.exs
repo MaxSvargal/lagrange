@@ -84,7 +84,7 @@ defmodule Lagrange.Loop.PreflightTest do
   end
 
   defp leftovers,
-    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-*"))
+    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-*"))
 
   @tag scenario: "coding-loop/FR-315/S1"
   @tag skip: @openspec_cli

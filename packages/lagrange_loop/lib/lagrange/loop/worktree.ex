@@ -109,10 +109,19 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
-  @doc "The tree of the worktree as it stands, untracked files included, the index untouched."
+  @doc """
+  The tree of the worktree as it stands, untracked files included, the index untouched. The
+  scratch index in the host's temp dir carries the OS process id, so loops on one host never
+  share it.
+  """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
-    index = Path.join(System.tmp_dir!(), "loop-index-#{System.unique_integer([:positive])}")
+    index =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
     if File.exists?(real), do: File.cp!(real, index)
     env = [{"GIT_INDEX_FILE", index}]
