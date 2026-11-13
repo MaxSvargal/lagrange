@@ -1156,17 +1156,23 @@ defmodule Lagrange.Loop.Runner do
     soft = round(budget * st.config[:soft_share])
     soft_file = st.soft
     total = session_total(st.config)
-    spent = :counters.new(1, [])
+    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
+    spent = :counters.new(2, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
+    # The message ids counted so far: the CLI streams one event per content block of a call
+    # (`coding-loop/FR-376`), and `Stream.calls/1` counts a call once by its id.
+    seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context ->
-      :counters.add(spent, 1, context)
+    on_call = fn context, id ->
+      if :ets.insert_new(seen, {id}), do: :counters.add(spent, 1, context)
 
       cond do
         context >= budget ->
+          :counters.put(spent, 2, 1)
           :halt
 
         total && :counters.get(spent, 1) >= total ->
+          :counters.put(spent, 2, 2)
           :halt
 
         context >= soft ->
@@ -1193,6 +1199,21 @@ defmodule Lagrange.Loop.Runner do
 
     lanes = st.config[:lanes]
 
+    try do
+      case account_turn(request, st, lanes) do
+        {:ok, turn} ->
+          wall = Enum.at([nil, :budget, :total], :counters.get(spent, 2))
+          {:ok, Map.put(turn, :halt, wall)}
+
+        other ->
+          other
+      end
+    after
+      :ets.delete(seen)
+    end
+  end
+
+  defp account_turn(request, st, lanes) do
     Accounts.turn(
       request,
       &st.agent.turn(&1, st.agent_opts),
@@ -1378,6 +1399,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp overflow(turn, figures, note, soft) do
     cond do
+      turn.halted and turn[:halt] == :total -> "total"
       turn.halted -> "hard"
       note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
@@ -1727,14 +1749,12 @@ defmodule Lagrange.Loop.Runner do
     if n = config[:session_spend], do: round(n * config[:session_tokens])
   end
 
-  defp over_total("hard", st) do
+  defp over_total("total", st) do
     spent = Map.get(st.session, :spent, 0)
     total = session_total(st.config)
 
-    if total && spent >= total,
-      do:
-        "the session's calls sum to #{spent} tokens, at or over session_spend #{st.config[:session_spend]} " <>
-          "times session_tokens = #{total}; split the task or answer with a narrower step"
+    "the session's calls sum to #{spent} tokens, at or over session_spend #{st.config[:session_spend]} " <>
+      "times session_tokens = #{total}; split the task or answer with a narrower step"
   end
 
   defp over_total(_kind, _st), do: nil

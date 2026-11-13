@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.ReviewerTurnTest do
 
     @impl true
     def turn(request, opts) do
-      send(opts[:test], {:review, File.ls!(opts[:slots]), request.on_call.(220_000)})
+      send(opts[:test], {:review, File.ls!(opts[:slots]), request.on_call.(220_000, "msg-1")})
       {:error, "the CLI crashed"}
     end
   end
