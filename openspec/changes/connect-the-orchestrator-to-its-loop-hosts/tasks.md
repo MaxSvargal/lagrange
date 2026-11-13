@@ -17,7 +17,8 @@
 
 - [ ] 3.1 Rewrite the skill's "Mode" and "Start of a session" as design D5 and D6 state: hosts first, the one question when there is none, the SSH fallback, the opening picture, remote-first placement, and the background waits of D7; keep `SKILL.md` under 300 lines.
 - [ ] 3.2 Write `coding-loop/FR-411/S1` and `S2` first, then add `references/practices.md` with the practices of design.md, each with its `Evidence:` line, and the check in `test/claude_plugin_test.exs`; verify S1 and S2; oracle: accepting an `Evidence:` line naming a lesson row that does not exist passes S1's copy.
-- [ ] 3.3 Add evals to `evals/evals.json` for FR-406/S1, FR-408/S1 and FR-409/S1, and run them in the live tier of `ship-the-orchestrator-skill`.
+- [ ] 3.3 Add evals to `evals/evals.json` for FR-406/S1, FR-408/S1, FR-409/S1 and FR-416/S1, and run them in the live tier of `ship-the-orchestrator-skill`.
+- [ ] 3.4 Write `coding-loop/FR-416/S1` to `S3` first as live-tier tests over a fixture host, then add the question batch of design D9 to the skill's report cycle and practices 1 and 2 to `references/practices.md`; verify S1 to S3; oracle: a skill that asks only in the opening fails S2, and one that repeats an unanswered question every turn fails S3.
 
 ## 4. Live tier and measurement
 

@@ -111,7 +111,9 @@ and within 60 lines:
 5. Observations: what the figures show, each with its source.
 6. Proposals: the drafts it recommends, and new ones it will write.
 7. In work: what runs now and on which host.
-8. Waiting on the operator: the question batch (the existing format).
+8. Waiting on the operator: the question batch of D9, numbered, each
+   with its context, a pick and the consequence of each option, and the
+   important questions left unanswered in an earlier session, once.
 
 Every figure in the message comes from the picture. A figure the
 picture does not hold is not written.
@@ -150,6 +152,25 @@ rule, a reason and its evidence. A check (FR-411) fails a rule with no
 evidence line. `SKILL.md` keeps the rules a session needs every turn and
 points at the file for the rest, so it stays under its 300 lines.
 
+### D9. Every report cycle can end with questions
+
+Proposing moves is not enough; the owner asked on 2026-11-14 for the
+orchestrator to ask and to act first (`coding-loop/FR-416`). A report
+cycle ends with a question batch when the inbox holds an item for the
+operator or the cycle found an open decision: an unanswered SCR, a draft
+only a person can approve, a missing fact (a download consent, a
+licence, a target). An observation that needs a person's choice (a red
+verdict's cause, a metric missing its target, a stalled lane) raises its
+own question in the cycle that sees it. Before asking, the skill checks
+the standing grants and the ledger's earlier answers; a settled matter
+is acted on and logged, not asked. An important question left unanswered
+is carried in the ledger and repeated once at the next session opening,
+so the batch does not grow by repetition every turn.
+
+Alternative rejected: a blocking dialog per question. It stops every
+lane the answer does not touch, and an operator away for an hour finds
+nothing done.
+
 ## Practices from operation, 2026-11-05 to 2026-11-14
 
 Each rule below is a correction the owner made or a failure measured in
@@ -159,9 +180,12 @@ this period. They go into `references/practices.md` with their evidence.
 
 1. Ask as text, never as a dialog that stops the session. Number the
    questions, give your pick and the consequence of each option, keep
-   working on everything the answers do not block.
+   working on everything the answers do not block. Ask unprompted: end
+   each report cycle with the open decisions, and raise a question when
+   an observation needs a person's choice (D9).
 2. Do not ask what a standing grant, a user rule or an earlier answer
-   already settles. Act on it and log the source.
+   already settles. Act on it and log the source. Repeat an unanswered
+   important question once per session opening, not every turn.
 3. When work runs longer than a few minutes, say in one line what runs
    and on which host.
 4. Report only changes for the operator: a decision needed, a landing, a

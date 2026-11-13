@@ -64,3 +64,12 @@ scenarios:
   - id: coding-loop/FR-411/S2
     test: test/claude_plugin_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-416/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-416/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-416/S3
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
