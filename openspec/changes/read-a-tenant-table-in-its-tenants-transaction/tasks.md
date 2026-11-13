@@ -13,10 +13,12 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "counts, a sum, existence and a loaded aggregate answer over the tenant's rows only" (count 0, sum nil, exists false)
 - [x] 2.2 Write `platform/FR-249/S3` and `S4` first in the same file (a keyset-paged read, `Ash.stream!`, and a `Lagrange.Tenancy.Workers.TenantWorker` test worker run with `Oban.Testing.perform_job/3`). Verify S3 and S4 on the facade of 2.1, fixing what they find. Oracle: S3's pages hold every matching row of tenant A once; a facade that drops the context on the second page returns an empty second page and fails S3. {tokens: 35000}
   Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_repo.ex -- the facade set the tenant on its first call in a process only (`unless Process.put(:fi_set, true)`), so a later page ran without it
-  Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "a text search paged by keyset and streamed holds every matching row of the tenant once" (pages held the first 3 of 7 rows)
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "a text search paged by keyset and streamed holds every matching row of the tenant once" (the keyset stream held the first 3 of 7 rows; rechecked in 2.3 after the explicit paged read was dropped for the builder-word guard)
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/preparations/set_tenant_setting.ex -- the routing branch disabled (`false and function_exported?(...)`)
   Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "a tenant worker's scoped perform reads its tenant's rows" (`{:ok, []}`)
-- [ ] 2.3 Write `platform/FR-249/S5` first in the same file, counting `BEGIN` through the repo's `[:query]` telemetry with the switch off. Verify S5 and S1 together. Oracle: with the switch off the read issues one query; a preparation that routes regardless of the switch fails S5. {tokens: 20000}
+- [x] 2.3 Write `platform/FR-249/S5` first in the same file, counting `BEGIN` through the repo's `[:query]` telemetry with the switch off. Verify S5 and S1 together. Oracle: with the switch off the read issues one query; a preparation that routes regardless of the switch fails S5. {tokens: 20000}
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/preparations/set_tenant_setting.ex -- `not RowLevelSecurity.enabled?() or` became `false or`, so the read routed with the switch off
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenant_read_transaction_test.exs -- "with the switch off a read issues its query and no BEGIN" (saw `begin`, `set_config`, the select and `commit`)
 
 ## 3. Cost and rules
 

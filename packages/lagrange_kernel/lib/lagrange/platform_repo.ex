@@ -25,47 +25,47 @@ defmodule Lagrange.Platform.Repo do
   @doc false
   def __after_compile__(env, _bytecode) do
     repo = env.module
-
-    delegates =
-      for {name, arity} <- repo.__info__(:functions), {name, arity} not in @reads do
-        args = Macro.generate_arguments(arity, __MODULE__)
-        quote do: defdelegate(unquote(name)(unquote_splicing(args)), to: unquote(repo))
-      end
-
-    body =
-      quote do
-        @moduledoc "The reads of `#{inspect(unquote(repo))}` in their tenant's transaction (`platform/FR-249`)."
-        @moduledoc tier: :internal
-
-        def all(queryable, opts \\ []),
-          do: in_tenant(queryable, fn -> unquote(repo).all(queryable, opts) end)
-
-        def one(queryable, opts \\ []),
-          do: in_tenant(queryable, fn -> unquote(repo).one(queryable, opts) end)
-
-        def exists?(queryable, opts \\ []),
-          do: in_tenant(queryable, fn -> unquote(repo).exists?(queryable, opts) end)
-
-        unquote_splicing(delegates)
-
-        defp in_tenant(
-               %{__ash_bindings__: %{context: %{data_layer: %{tenant: tenant}}}},
-               fun
-             )
-             when not is_nil(tenant) do
-          {:ok, result} =
-            unquote(repo).transaction(fn ->
-              Lagrange.Resource.RowLevelSecurity.set(unquote(repo), tenant)
-              fun.()
-            end)
-
-          result
-        end
-
-        defp in_tenant(_queryable, fun), do: fun.()
-      end
-
+    body = {:__block__, [], [reads(repo) | delegates(repo)]}
     Module.create(repo.__tenant_reads__(), body, Macro.Env.location(env))
+  end
+
+  defp delegates(repo) do
+    for {name, arity} <- repo.__info__(:functions), {name, arity} not in @reads do
+      args = Macro.generate_arguments(arity, __MODULE__)
+      quote do: defdelegate(unquote(name)(unquote_splicing(args)), to: unquote(repo))
+    end
+  end
+
+  defp reads(repo) do
+    quote do
+      @moduledoc "The reads of `#{inspect(unquote(repo))}` in their tenant's transaction (`platform/FR-249`)."
+      @moduledoc tier: :internal
+
+      def all(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).all(queryable, opts) end)
+
+      def one(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).one(queryable, opts) end)
+
+      def exists?(queryable, opts \\ []),
+        do: in_tenant(queryable, fn -> unquote(repo).exists?(queryable, opts) end)
+
+      defp in_tenant(
+             %{__ash_bindings__: %{context: %{data_layer: %{tenant: tenant}}}},
+             fun
+           )
+           when not is_nil(tenant) do
+        {:ok, result} =
+          unquote(repo).transaction(fn ->
+            Lagrange.Resource.RowLevelSecurity.set(unquote(repo), tenant)
+            fun.()
+          end)
+
+        result
+      end
+
+      defp in_tenant(_queryable, fun), do: fun.()
+    end
   end
 
   defmacro __using__(opts) do

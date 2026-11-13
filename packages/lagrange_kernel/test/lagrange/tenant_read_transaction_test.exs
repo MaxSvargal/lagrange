@@ -28,10 +28,12 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
 
   defp bodies({:ok, notes}), do: notes |> Enum.map(& &1.body) |> Enum.sort()
 
-  defp pages(page) do
-    no_tenant()
-    bodies = Enum.map(page.results, & &1.body)
-    if page.more?, do: bodies ++ pages(Ash.page!(page, :next)), else: bodies
+  defp collected do
+    receive do
+      {:sql, sql} -> [sql | collected()]
+    after
+      0 -> []
+    end
   end
 
   defp mark(note, points, scope),
@@ -104,21 +106,33 @@ defmodule Lagrange.Platform.TenantReadTransactionTest do
 
       search = Ash.Query.for_read(TenantNote, :search, %{text: "found"}, scope: ctx.scope_a)
 
-      {paged, streamed} =
+      # Each batch of three is one keyset-paged read of its own, after the
+      # setting was cleared, so a later batch must set its tenant again.
+      streamed =
         Enforce.enforced(TestRepo, RowLevelSecurity.tables(), fn ->
-          first = Ash.read!(search, scope: ctx.scope_a, page: [limit: 3])
-
-          streamed =
-            search
-            |> Ash.stream!(scope: ctx.scope_a, batch_size: 3, stream_with: :keyset)
-            |> Stream.each(fn _note -> no_tenant() end)
-            |> Enum.map(& &1.body)
-
-          {pages(first), streamed}
+          search
+          |> Ash.stream!(scope: ctx.scope_a, batch_size: 3, stream_with: :keyset)
+          |> Stream.each(fn _note -> no_tenant() end)
+          |> Enum.map(& &1.body)
         end)
 
-      assert Enum.sort(paged) == found
       assert Enum.sort(streamed) == found
+    end
+
+    @tag subject: "platform/FR-249/S5"
+    test "with the switch off a read issues its query and no BEGIN", ctx do
+      LagrangeTestKit.Config.with_config(:lagrange_kernel, row_level_security: false)
+      me = self()
+      event = TestRepo.config()[:telemetry_prefix] ++ [:query]
+      handler = fn _event, _measure, %{query: sql}, _ -> send(me, {:sql, sql}) end
+      :telemetry.attach("fr-249-s5", event, handler, nil)
+      on_exit(fn -> :telemetry.detach("fr-249-s5") end)
+
+      assert bodies(Notes.list_notes(scope: ctx.scope_a)) == ["a-1", "a-2"]
+      :telemetry.detach("fr-249-s5")
+
+      assert [select] = collected()
+      assert select =~ ~r/^SELECT/
     end
 
     @tag subject: "platform/FR-249/S4"
