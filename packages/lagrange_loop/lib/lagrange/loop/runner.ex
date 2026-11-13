@@ -362,28 +362,36 @@ defmodule Lagrange.Loop.Runner do
     Enum.reduce(changes, {st, done}, fn change, {st, done} ->
       mine = for {^change, outcome} <- done, do: outcome
 
-      if mine != [] and Enum.all?(mine, &(&1 == :converged)) do
-        st = switch(st, change) |> elem(0)
-
-        check = graded(st, st.worktree, change)
-        record(st, nil, change, "finish_gate", check_data(check))
-        shape = shape(st, change)
-
-        cond do
-          not (check.passed and shape) ->
-            {st, done ++ [{change, :waiting}]}
-
-          st.land and st.mode == :code ->
-            {st, outcome} = settle(st, change, %{repairs: 0, rounds: 0})
-            if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
-
-          true ->
-            {st, done}
-        end
+      with true <- mine != [] and Enum.all?(mine, &(&1 == :converged)),
+           {%{} = st, _} <- switch(st, change) do
+        finish_change(st, change, done)
       else
-        {st, done}
+        {:error, reason} ->
+          record(st, nil, change, "harness_fault", %{"reason" => reason})
+          {st, done ++ [{change, :waiting}]}
+
+        false ->
+          {st, done}
       end
     end)
+  end
+
+  defp finish_change(st, change, done) do
+    check = graded(st, st.worktree, change)
+    record(st, nil, change, "finish_gate", check_data(check))
+    shape = shape(st, change)
+
+    cond do
+      not (check.passed and shape) ->
+        {st, done ++ [{change, :waiting}]}
+
+      st.land and st.mode == :code ->
+        {st, outcome} = settle(st, change, %{repairs: 0, rounds: 0})
+        if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+
+      true ->
+        {st, done}
+    end
   end
 
   defp settle(st, change, k) do
@@ -652,7 +660,13 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp run_unheld(st, task) do
-    {st, switched} = switch(st, task.change)
+    case switch(st, task.change) do
+      {:error, ask} -> park_on_base(st, task, ask <> "; fix the worktree, then answer")
+      {st, switched} -> run_switched(st, task, switched)
+    end
+  end
+
+  defp run_switched(st, task, switched) do
     conflicts = Map.get(st, :base_conflicts, MapSet.new())
 
     if MapSet.member?(conflicts, task.change) do
@@ -833,9 +847,16 @@ defmodule Lagrange.Loop.Runner do
     from = st.branches[st.change]
     to = st.branches[change]
     cut_from_dependency(st, change, to)
-    :ok = Worktree.switch(st.worktree, to)
-    files = Worktree.differing(st.worktree, from, to)
-    {%{st | change: change, last_check: nil}, %{change: change, branch: to, files: files}}
+
+    case Worktree.switch(st.worktree, to) do
+      :ok ->
+        files = Worktree.differing(st.worktree, from, to)
+        {%{st | change: change, last_check: nil}, %{change: change, branch: to, files: files}}
+
+      {:error, reason} ->
+        {:error,
+         "the runner could not switch the worktree to #{to}: #{inspect(reason, limit: 5)}"}
+    end
   end
 
   defp cut_from_dependency(st, change, to) do
@@ -1943,7 +1964,8 @@ defmodule Lagrange.Loop.Runner do
   task's stable parts and starts it again in a new session from the
   partial notes, the kept diff staying under its ref. `{:ok, outcome}`.
   A harness fault on the answer's first turn leaves the run waiting as
-  it was and returns `{:error, text}` (`coding-loop/FR-250`).
+  it was and returns `{:error, text}` (`coding-loop/FR-250`). A missing
+  worktree is added back first (`coding-loop/FR-375`).
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -1955,7 +1977,9 @@ defmodule Lagrange.Loop.Runner do
          {:ok, profile} <- answer_profile(root, opts),
          loop = Ash.get!(Loop, run.loop_id),
          worktree = loop.worktree,
-         :ok = Worktree.switch(worktree, run.branch),
+         brings = Git.start_point(root, loop.base, [run.change]),
+         {:ok, restored} <- restore_worktree(root, loop, run, brings, opts),
+         :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
       config = HostProfile.on_host(profile, Config.load(root))
       radius = run.radius || :coupled
@@ -1967,7 +1991,8 @@ defmodule Lagrange.Loop.Runner do
         run: String.slice(loop.id, 0, 8),
         worktree: worktree,
         base: loop.base,
-        brings: Git.start_point(root, loop.base, [run.change]),
+        brings: brings,
+        restored: restored,
         config: config,
         coder: nil,
         profile: profile,
@@ -1992,6 +2017,7 @@ defmodule Lagrange.Loop.Runner do
       }
 
       file = scr_of(run.ask)
+      if restored, do: record(st, run, run.change, "worktree_restored", restored)
 
       record(st, run, run.change, "answered", %{
         "task" => run.task,
@@ -2003,7 +2029,9 @@ defmodule Lagrange.Loop.Runner do
       run = Ash.update!(run, %{}, action: :resume)
       Inbox.withdraw_group(root, run, asked)
 
-      case bring_base(st, run.change, if(rewrite, do: nil, else: run.ref)) do
+      kept = if rewrite || match?(%{"source" => "base"}, restored), do: nil, else: run.ref
+
+      case bring_base(st, run.change, kept) do
         :ok ->
           deliver(st, run, task, rewrite, text, file)
 
@@ -2021,11 +2049,54 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-375`: at the recorded path, from the branch, else the head the run
+  # parked on, else the base.
+  defp restore_worktree(root, loop, run, brings, opts) do
+    path = loop.worktree
+
+    if File.dir?(path) do
+      {:ok, nil}
+    else
+      _ = Git.run(root, ["worktree", "prune"])
+      prepare = [prepare: Keyword.get(opts, :prepare, true)]
+
+      {source, from, added} =
+        cond do
+          Git.commit(root, "refs/heads/" <> run.branch) ->
+            {"branch", run.branch, Worktree.checkout(root, path, run.branch, prepare)}
+
+          run.ref && Git.commit(root, run.ref) ->
+            {"ref", run.ref, Worktree.create(root, path, run.branch, run.ref <> "^", prepare)}
+
+          true ->
+            {"base", brings, Worktree.create(root, path, run.branch, brings, prepare)}
+        end
+
+      with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
+           do: {:ok, %{"source" => source, "from" => from, "worktree" => path}}
+    end
+  end
+
+  defp gone(st),
+    do:
+      "The run's earlier work is gone: its worktree, branch and kept diff were " <>
+        "removed, and the worktree starts again from the base #{st.brings}."
+
+  defp step(_name, :ok), do: :ok
+
+  defp step(name, {:error, {_status, out}}) when is_binary(out),
+    do: {:error, "answer: #{name}: #{String.trim(out)}"}
+
+  defp step(name, {:error, reason}), do: {:error, "answer: #{name}: #{inspect(reason, limit: 5)}"}
+
   defp deliver(st, run, task, rewrite, text, file) do
     worktree = st.worktree
     head = Git.run!(worktree, ["rev-parse", "HEAD"])
     fixed = Prompt.fields(worktree, task, st.config, st.session.model, 0)
     {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
+
+    prompt =
+      if match?(%{"source" => "base"}, st.restored), do: prompt <> "\n" <> gone(st), else: prompt
 
     ctx = %{
       task: task,
