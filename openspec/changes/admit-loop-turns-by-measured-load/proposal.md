@@ -11,6 +11,24 @@ The count says nothing about what the turns do to the machine. MEASURED
 - `mix prepush` runs in `prepush.slice` (`deployment/FR-294`) but kept no CPU
   share under that load: a proof that takes minutes unloaded took hours.
 
+The same gate step, on the same kind of tree, varies 7 to 10 times with the
+load it runs under. MEASURED 2026-11-14 on the loop host, from the per-step
+tables of the 12 most recent Lagrange `mix prepush` runs that wrote one:
+
+| Step | Shortest | Longest | Spread |
+| --- | --- | --- | --- |
+| `sobelow` | 153 s | 1563 s | 10.2x |
+| `boundary.packages` | 253 s | 1853 s | 7.3x |
+| `affected` | 65 s | 2552 s | 39x (its test set also varies) |
+| `gettext` | 62 s | 254 s | 4.1x |
+
+At the time of the snapshot the host had 16 cores, load average 116, 127 and
+132 (1, 5 and 15 minutes), a run queue of 94 to 136 in `vmstat`, 11 to 15%
+system time, 290 to 400 thousand context switches a second and CPU pressure
+(`cpu some`) at 70% over 300 s, with no IO bound (`io some` 2%). 53 BEAM VMs
+were up with 16 schedulers each: 848 scheduler threads on 16 cores. Most of
+a long step's wall time is therefore waiting for a core, not work.
+
 Earlier changes size the memory, the disk and the heavy-run seats. None bounds
 the run queue the turns create together.
 
@@ -61,3 +79,7 @@ Escape hatch: `loop: [load_per_core: nil]` turns the check off.
 Hours per week with one-minute load above 4 times the cores on the loop hosts,
 from `uptime` samples in the host's events: target under 2, from most of the
 day on 2026-11-14.
+
+A second figure follows from the first: the spread of one step's wall time
+across a week of `mix prepush` runs (longest over shortest, `sobelow` and
+`boundary.packages`): target under 3x, from 10.2x and 7.3x on 2026-11-14.
