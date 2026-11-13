@@ -1,0 +1,88 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1242/S1
+    test: test/gatehouse/tests/live_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1242/S2
+    test: test/gatehouse/tests/live_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1242/S3
+    test: test/gatehouse/budget_cgroup_test.exs
+    app: gatehouse
+  - id: testing/FR-1242/S4
+    test: test/gatehouse/tests/live_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1242/S5
+    test: test/gatehouse/tests/live_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1243/S1
+    test: test/gatehouse/tests/step_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1243/S2
+    test: test/gatehouse/tests/step_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1243/S3
+    test: test/gatehouse/tests/step_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1243/S4
+    test: test/gatehouse/tests/step_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1244/S1
+    test: test/gatehouse/tests/prediction_test.exs
+    app: gatehouse
+  - id: testing/FR-1244/S2
+    test: test/gatehouse/tests/prediction_test.exs
+    app: gatehouse
+  - id: testing/FR-1244/S3
+    test: test/gatehouse/tests/prediction_test.exs
+    app: gatehouse
+  - id: testing/FR-1244/S4
+    test: test/gatehouse/tests/prediction_test.exs
+    app: gatehouse
+  - id: testing/FR-1245/S1
+    test: test/gatehouse/tests/serial_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1245/S2
+    test: test/gatehouse/tests/serial_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1245/S3
+    test: test/gatehouse/tests/serial_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1246/S1
+    test: test/tier_scenario_items_test.exs
+    app: ops
+  - id: testing/FR-1246/S2
+    test: test/tier_scenario_items_test.exs
+    app: ops
+  - id: testing/FR-1246/S3
+    test: test/tier_scenario_items_test.exs
+    app: ops
+  - id: testing/FR-1247/S1
+    test: test/gatehouse/precommit_offload_test.exs
+    app: gatehouse
+  - id: testing/FR-1247/S2
+    test: test/gatehouse/precommit_offload_test.exs
+    app: gatehouse
+  - id: testing/FR-1247/S3
+    test: test/gatehouse/precommit_offload_test.exs
+    app: gatehouse
+  - id: testing/FR-1247/S4
+    test: test/gatehouse/precommit_offload_test.exs
+    app: gatehouse
+  - id: deployment/FR-370/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-370/S2
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-370/S3
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-370/S4
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host

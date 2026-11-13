@@ -361,6 +361,15 @@ defmodule Gatehouse.Tests.Lanes do
 
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
 
+    if selection,
+      do:
+        Gatehouse.Tests.SerialReport.print_step(
+          selection.tests,
+          root,
+          Store.default(root),
+          max_cases(table)
+        )
+
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
 
     # testing/FR-1006: a test that passes alone failed under load, and warns the run.
