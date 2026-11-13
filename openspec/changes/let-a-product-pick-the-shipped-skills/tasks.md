@@ -18,7 +18,7 @@
   Verify: `mix test test/skills_install_test.exs` 26 of 26, FR-383/S1 to S4 among them, each over its own `git init` checkout under `tmp/`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install/checkout.ex -- `lines/3` leaves out `.gatehouse/skills.local.json`
   Caught-by: packages/gatehouse_openspec/test/skills_install_test.exs:438 -- "the operator's files stay out of git"
-- [ ] 3.2 Update `packages/gatehouse_openspec/README.md`, `CHANGELOG.md`, the `mix gatehouse.openspec.skills` moduledoc and the install line of the `lagrange-orchestrator` skill to the roles, the declaration and the four agents. Verify `mix test test/claude_plugin_test.exs` and `ops/test/skill_names_test.exs` pass. {no-behavior: documentation; the behaviour is graded by 1.1 to 3.1} {tokens: 15000}
+- [x] 3.2 Update `packages/gatehouse_openspec/README.md`, `CHANGELOG.md`, the `mix gatehouse.openspec.skills` moduledoc and the install line of the `lagrange-orchestrator` skill to the roles, the declaration and the four agents. Verify `mix test test/claude_plugin_test.exs` and `ops/test/skill_names_test.exs` pass. {no-behavior: documentation; the behaviour is graded by 1.1 to 3.1} {tokens: 15000}
 
 ## 4. Gates
 
