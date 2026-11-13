@@ -1,7 +1,9 @@
 defmodule Lagrange.Loop.Store.Subject do
   @moduledoc """
-  A steerable subject of one repository (`coding-loop/FR-207`): `priority`,
-  `limits` or `lanes`, its value, its `rev` and who set it when.
+  A steerable subject of one repository (`coding-loop/FR-207`): the
+  `priority` order or the `limits`, its value, its `rev` and who set it
+  when. `:steer` raises the `rev` by 1 in the database, so a changeset
+  filtered on the `rev` read applies only while nobody else moved it.
   """
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
@@ -27,6 +29,12 @@ defmodule Lagrange.Loop.Store.Subject do
     create :open do
       description("Records a subject at rev 0.")
       accept([:repo_root, :subject, :value, :person])
+    end
+
+    update :steer do
+      description("Sets the value and the person and raises the rev by 1.")
+      accept([:value, :person])
+      change(atomic_update(:rev, expr(rev + 1)))
     end
   end
 

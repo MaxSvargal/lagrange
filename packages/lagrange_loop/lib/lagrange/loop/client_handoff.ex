@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.ClientHandoff do
           {:ok, %{hash: String.t(), resume: String.t()}} | {:error, String.t()}
   def hand_off(root, reason, next, opts \\ []) do
     by = Orchestrator.by(opts)
-    put_opts = [person: by.person, surface: by.surface, session: by.session]
+    put_opts = [person: by.person, surface: by.surface, session: by.session, rev: :current]
 
     with :ok <- Orchestrator.client("handoff"),
          {:ok, _entry} <- Orchestrator.put(root, "plan", "next:" <> by.person, next, put_opts) do

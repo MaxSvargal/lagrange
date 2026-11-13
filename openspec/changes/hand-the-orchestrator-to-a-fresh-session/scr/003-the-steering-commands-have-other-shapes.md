@@ -74,3 +74,4 @@ Keep `lanes` as a subject with no command, its `rev` always 0. Rejected: a subje
 By: person
 Date: 2026-11-14
 Rationale: accepted as recommended; the loop keeps `priority CHANGE N|none` and `limits --turns N|none`, both carry `--rev`, and `lanes` leaves the subject list until a command sets it. No interface is added. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14). The next lane applies the replacement to the change spec delta and tasks.md before task 4.1.
+Applied: 2026-11-14, the replacement text to `coding-loop/FR-207` in this change's `specs/coding-loop/spec.md`, `priority a,b` read as `priority a 1` in S1, S6 and S7, the S1 value as `b 1, a 2`, and task 4.1 without `lanes` and the list form.

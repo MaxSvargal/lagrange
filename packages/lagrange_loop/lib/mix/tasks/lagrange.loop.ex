@@ -17,7 +17,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop plan CHANGE [--note TEXT] # runs a plan run of CHANGE now
       mix lagrange.loop roadmap [--json]          # the roadmap gatehouse.openspec.roadmap prints
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
-      mix lagrange.loop priority CHANGE N|none [--by orchestrator]
+      mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
       mix lagrange.loop pause [--reason TEXT]     # holds every start
@@ -29,7 +29,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change over its spend
       mix lagrange.loop log --staging             # staging deploys, failures and holds
-      mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
+      mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
@@ -38,7 +38,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE [--model NAME]  # one real turn on a scratch repo, as CHANGE's rehearsal.txt
-      mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON]  # an orchestrator ledger entry
+      mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
       mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
@@ -91,6 +91,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
   surface (`cli`) and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log
   --person NAME` lists them. A ledger write is refused under
   `GATEHOUSE_ACTOR` `agent` or `runner`.
+
+  `priority`, `limits --turns` and `ledger put` on a known key steer with
+  a version (`coding-loop/FR-207`): `--rev R` is the `rev` the command
+  read in `brief` or `status`, and the command applies only at that `rev`;
+  else it is refused as `stale` with the subject's `rev`, value, person and
+  time and a `steer_stale` event. Its repeat by the same person, one `rev`
+  behind, reports `already applied`. With `--by orchestrator` the `rev` is
+  required; a person at the terminal may omit it.
 
   `answer`, `decide`, `escalate` and `approve` of a planned draft decide
   their item once (`coding-loop/FR-206`): the first valid act wins, its
@@ -145,7 +153,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     compacted: :boolean,
     context_tokens: :integer,
     since: :string,
-    next: :string
+    next: :string,
+    rev: :integer
   ]
 
   @impl Mix.Task
@@ -209,7 +218,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> escalate(id, opts) end)
 
       ["priority", change, value] ->
-        priority(change, value, opts)
+        with_repo(fn -> priority(change, value, opts) end)
 
       ["inbox"] ->
         with_repo(fn -> inbox() end)
@@ -279,7 +288,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -453,16 +462,30 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp priority(change, value, opts) do
-    by = if opts[:by] == "orchestrator", do: :orchestrator, else: :person
+    root = File.cwd!()
 
     with {:ok, value} <- Lagrange.Loop.Priority.parse(value),
-         {:ok, sha} <- Lagrange.Loop.Priority.set(File.cwd!(), change, value, by: by) do
-      Mix.shell().info("#{change}: priority #{value} in #{String.slice(sha, 0, 12)}")
+         {:ok, how, subject} <- Lagrange.Loop.Steer.priority(root, change, value, steer(opts)) do
+      case how do
+        :applied ->
+          sha = String.slice(Git.run!(root, ["rev-parse", "HEAD"]), 0, 12)
+
+          Mix.shell().info(
+            "#{change}: priority #{value} in #{sha}, priority at rev #{subject.rev}"
+          )
+
+        :already_applied ->
+          Mix.shell().info(
+            "#{change}: priority #{value} already applied, priority at rev #{subject.rev}"
+          )
+      end
     else
       :error -> Mix.raise("priority takes a non-negative integer or none")
       {:error, reason} -> Mix.raise(reason)
     end
   end
+
+  defp steer(opts), do: Keyword.take(opts, [:rev, :by])
 
   defp inbox do
     root = File.cwd!()
@@ -553,7 +576,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     state = if s = opts[:state], do: [state: s], else: []
 
-    case Lagrange.Loop.Orchestrator.put(File.cwd!(), kind, key, text, data ++ state) do
+    case Lagrange.Loop.Orchestrator.put(
+           File.cwd!(),
+           kind,
+           key,
+           text,
+           data ++ state ++ steer(opts)
+         ) do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
       {:error, reason} -> Mix.raise("ledger put: " <> reason)
     end
@@ -667,8 +696,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp limits(opts, profile) do
     case opts[:turns] do
       nil -> :ok
-      "none" -> Lagrange.Loop.Limits.set_turns(nil)
-      n -> Lagrange.Loop.Limits.set_turns(String.to_integer(n))
+      "none" -> steer_limits(nil, opts)
+      n -> steer_limits(String.to_integer(n), opts)
     end
 
     case Lagrange.Loop.Limits.turns() do
@@ -685,6 +714,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       n ->
         Mix.shell().info("turns: #{n}")
+    end
+  end
+
+  defp steer_limits(turns, opts) do
+    case Lagrange.Loop.Steer.limits(File.cwd!(), turns, steer(opts)) do
+      {:ok, :applied, subject} ->
+        Mix.shell().info("limits at rev #{subject.rev}")
+
+      {:ok, :already_applied, subject} ->
+        Mix.shell().info("limits already applied at rev #{subject.rev}")
+
+      {:error, reason} ->
+        Mix.raise(reason)
     end
   end
 
@@ -779,7 +821,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(Status.json(root, profile))),
-      else: Mix.shell().info(Status.report(root, profile))
+      else: Mix.shell().info(revs(root) <> Status.report(root, profile))
+  end
+
+  # `coding-loop/FR-207`: the rev a steering command carries.
+  defp revs(root) do
+    revs = Lagrange.Loop.Steer.revs(root)
+    "Rev: " <> Enum.map_join(revs, ", ", fn {subject, rev} -> "#{subject} #{rev}" end) <> "\n\n"
   end
 
   defp loop(changes, opts, profile) do

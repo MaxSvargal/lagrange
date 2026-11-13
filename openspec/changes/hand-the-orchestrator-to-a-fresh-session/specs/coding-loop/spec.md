@@ -167,12 +167,12 @@ refused as a later act. Each refused later act SHALL append an
 
 ### Requirement: `coding-loop/FR-207` - a steering command carries the version it read, and a stale one is refused with the fresh state
 
-Each steerable subject, namely the `priority` list, the `limits`, the
-`lanes` count and each ledger entry, SHALL have a `rev`, an integer from
-0 that each accepted change raises by 1, printed by `brief` and `status`.
-A steering command (`priority`, `limits`, `lanes`, `ledger put` on a known
-key) from the MCP server or with `--by orchestrator` SHALL carry the
-`rev` it read and SHALL apply only if it equals the subject's current
+Each steerable subject, namely the `priority` order (the open changes
+that carry a priority, in that order), the `limits` and each ledger entry,
+SHALL have a `rev`, an integer from 0 that each accepted change raises by
+1, printed by `brief` and `status`. A steering command (`priority CHANGE
+N|none`, `limits --turns N|none`, `ledger put` on a known key) from the
+MCP server or with `--by orchestrator` SHALL carry the `rev` it read and SHALL apply only if it equals the subject's current
 `rev`; otherwise it SHALL be refused as `stale`, naming the subject, the
 current `rev` and value, the person who set it and when, and SHALL change
 nothing; and without a `rev` it SHALL be refused naming the missing
@@ -185,9 +185,9 @@ subjects SHALL NOT conflict. `pause`, `resume` and `stop` SHALL stay as
 `steer_stale` event naming the subject and the person.
 
 #### Scenario: a stale steer is refused with the fresh state {#coding-loop/FR-207/S1}
-- **GIVEN** `priority` at `rev` 3, set by `bo` ten minutes ago to `[b, a]`, and `ann`'s command carrying `rev` 2
-- **WHEN** `ann` runs `priority a,b`
-- **THEN** it is refused as `stale` naming `priority`, `rev` 3, `[b, a]`, `bo` and the time, and the list is unchanged
+- **GIVEN** `priority` at `rev` 3, set by `bo` ten minutes ago to `b 1, a 2`, and `ann`'s command carrying `rev` 2
+- **WHEN** `ann` runs `priority a 1`
+- **THEN** it is refused as `stale` naming `priority`, `rev` 3, `b 1, a 2`, `bo` and the time, and the order is unchanged
 
 #### Scenario: a matching rev applies and raises it {#coding-loop/FR-207/S2}
 - **GIVEN** `priority` at `rev` 3
@@ -210,11 +210,11 @@ subjects SHALL NOT conflict. `pause`, `resume` and `stop` SHALL stay as
 - **THEN** it succeeds with `already applied`, `priority` stays at `rev` 4, and no `steer_stale` event is appended
 
 #### Scenario: no rev from a chat is refused {#coding-loop/FR-207/S6}
-- **WHEN** the MCP tool `priority` is called without a `rev`, then the command line runs `priority a,b --by orchestrator` without `--rev`
-- **THEN** both are refused naming the missing `rev`, and the list is unchanged
+- **WHEN** the MCP tool `priority` is called without a `rev`, then the command line runs `priority a 1 --by orchestrator` without `--rev`
+- **THEN** both are refused naming the missing `rev`, and the order is unchanged
 
 #### Scenario: a person at a terminal may omit it {#coding-loop/FR-207/S7}
-- **WHEN** a person runs `priority a,b` on the command line with no `--by` and no `--rev`
+- **WHEN** a person runs `priority a 1` on the command line with no `--by` and no `--rev`
 - **THEN** it applies to the current `rev` and raises it by 1
 
 #### Scenario: a ledger entry is a subject too {#coding-loop/FR-207/S8}

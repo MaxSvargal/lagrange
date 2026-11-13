@@ -10,11 +10,11 @@ defmodule Lagrange.Loop.Orchestrator do
   @moduledoc tier: :internal
 
   require Ash.Query
+  import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Git}
-  alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, Subject, TaskRun}
+  alias Lagrange.Loop.{Config, Decide, Git, Steer}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
-  @subjects ["lanes", "limits", "priority"]
   @decisions 10
 
   @doc "The person acting: `LAGRANGE_PERSON` when set, else the Unix account."
@@ -32,12 +32,23 @@ defmodule Lagrange.Loop.Orchestrator do
   Writes the `kind` entry `key` of `root` with `text`: a new key at rev 0
   in its kind's first state, a known one with its state, text and data
   replaced and its rev raised. Options: `:state`, `:data`, `:person`,
-  `:surface` (default `cli`), `:session` (default `LAGRANGE_SESSION_ID`).
+  `:surface` (default `cli`), `:session` (default `LAGRANGE_SESSION_ID`),
+  and `:rev`, the entry's `rev` the command read (`coding-loop/FR-207`):
+  on a known key it applies only at that `rev`, else it is refused as
+  `stale` with the entry's state. A command from the MCP server or with
+  `by: :orchestrator` must carry it on a known key; `rev: :current` acts
+  on the current one.
   """
   @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
   def put(root, kind, key, text, opts \\ []) do
-    with :ok <- client("ledger put"), do: write(root, kind, key, text, opts)
+    with :ok <- client("ledger put"),
+         :ok <- known_rev(root, kind, key, opts),
+         do: write(root, kind, key, text, opts)
+  end
+
+  defp known_rev(root, kind, key, opts) do
+    if entry(root, kind, key), do: Steer.required("ledger put #{kind} #{key}", opts), else: :ok
   end
 
   defp write(root, kind, key, text, opts) do
@@ -70,10 +81,43 @@ defmodule Lagrange.Loop.Orchestrator do
             |> Map.put(:state, Keyword.get(opts, :state, entry.state))
             |> Map.put(:data, Keyword.get(opts, :data, entry.data))
 
-          entry |> Ash.Changeset.for_update(:revise, attrs) |> Ash.update()
+          revise(root, entry, attrs, by, opts[:rev])
       end
 
     recorded(root, result, by, "put")
+  end
+
+  defp revise(_root, entry, attrs, _by, rev) when not is_integer(rev),
+    do: entry |> Ash.Changeset.for_update(:revise, attrs) |> Ash.update()
+
+  defp revise(root, entry, attrs, by, read) do
+    entry
+    |> Ash.Changeset.for_update(:revise, attrs)
+    |> Ash.Changeset.filter(expr(rev == ^read))
+    |> Ash.update()
+    |> case do
+      {:ok, entry} ->
+        {:ok, entry}
+
+      {:error, error} ->
+        if Steer.stale?(error), do: stale(root, entry, attrs, by, read), else: {:error, error}
+    end
+  end
+
+  defp stale(root, entry, attrs, by, read) do
+    fresh = Ash.get!(LedgerEntry, entry.id)
+
+    same =
+      Map.take(fresh, [:text, :state, :data, :person]) ==
+        Map.take(attrs, [:text, :state, :data, :person])
+
+    if read == fresh.rev - 1 and same do
+      {:ok, fresh}
+    else
+      subject = "#{fresh.kind} #{fresh.key}"
+      Steer.record_stale(root, subject, by, read, fresh.rev)
+      {:error, Steer.stale_text(subject, fresh.rev, fresh.text, fresh.person, fresh.updated_at)}
+    end
   end
 
   @doc "Moves the `kind` entry `key` of `root` to its kind's closing state, with the options of `put/5`."
@@ -308,13 +352,7 @@ defmodule Lagrange.Loop.Orchestrator do
   defp header(root, base, sha, config) do
     settings = settings(config)
 
-    revs =
-      Subject
-      |> Ash.Query.filter(repo_root == ^root)
-      |> Ash.read!()
-      |> Map.new(&{&1.subject, &1.rev})
-
-    rev = Enum.map_join(@subjects, ", ", &"#{&1} #{Map.get(revs, &1, 0)}")
+    rev = Enum.map_join(Steer.revs(root), ", ", fn {subject, rev} -> "#{subject} #{rev}" end)
 
     """
     brief of #{Path.basename(root)} on #{base} #{String.slice(sha, 0, 12)}
@@ -553,5 +591,6 @@ defmodule Lagrange.Loop.Orchestrator do
 
   defp reason(%{errors: [_ | _] = errors}), do: Enum.map_join(errors, "; ", &reason/1)
   defp reason(%{message: message}) when is_binary(message), do: message
+  defp reason(text) when is_binary(text), do: text
   defp reason(error), do: Exception.message(error)
 end
