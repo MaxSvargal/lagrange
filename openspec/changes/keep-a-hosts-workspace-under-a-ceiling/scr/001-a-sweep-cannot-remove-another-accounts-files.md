@@ -1,6 +1,6 @@
 # SCR-001: a sweep cannot remove files another loop account owns and leaves a half-deleted tree
 
-Status: proposed
+Status: accepted
 
 Recommended: remove another loop account's files by running the removal as that account through `lagrange-as`, and report what stays instead of leaving a partial tree.
 
@@ -149,6 +149,6 @@ the handback trial and shadow reaper of `testing/FR-1232`)
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: the owner in the orchestrator chat
+Date: 2026-11-13
+Rationale: accepted whole: removal runs via lagrange-as as the owning account, the sweep reports what it could not remove, the role fixes ownership. Applied by the orchestrator under standing permission 12; blast radius coupled but contained to this change. contract.yaml change is carried in a patch.

@@ -32,8 +32,10 @@ it; gc lists attic refs older than 30 days for deletion by
 
 A trial worktree whose embedded OS pid is not alive is reaped; a shadow
 is reaped when its `.git` file points at a missing checkout or its
-mtime is older than 2 days. Both go through `git worktree remove
---force` and then `rm -rf` for the unregistered ones.
+mtime is older than 2 days. Both go through the gc removal of
+`coding-loop/FR-352`: files of another loop account are removed through
+`lagrange-as`, and a trial or shadow that still holds a file nobody can
+remove is kept and reported.
 
 ### D5. The host side is role work
 
