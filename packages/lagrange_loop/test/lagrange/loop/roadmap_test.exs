@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.RoadmapTest do
   import ExUnit.CaptureIO
   import Lagrange.Loop.Case, only: [repo!: 2, planned: 0, planned: 1, unplanned: 0, git!: 2]
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "coding-loop/FR-039/S1 roadmap prints what gatehouse.openspec.roadmap --json prints",
        %{tmp_dir: dir} do
