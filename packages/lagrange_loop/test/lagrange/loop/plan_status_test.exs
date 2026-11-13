@@ -1,7 +1,7 @@
 # protects: coding-loop/FR-316 a plan run never lowers a status and never plans work already planned
 # protects: coding-loop/FR-317 plan output reaches the base only through the landing
 defmodule Lagrange.Loop.PlanStatusTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

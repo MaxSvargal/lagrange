@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.BatchRuleArmsTest do
   # rule and recording its arm; batch_rule: :overlap alone restores the old
   # order with no arm; status compares the rule arms and names the removal
   # rule once each arm holds 6 sessions and 10 closed tasks.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

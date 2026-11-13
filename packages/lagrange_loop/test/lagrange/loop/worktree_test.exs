@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.WorktreeTest do
   # protects: a change runs in its own worktree and branch, cut from the
   # configured base or a run's branch, one runner commit per passing task.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Worktree
 

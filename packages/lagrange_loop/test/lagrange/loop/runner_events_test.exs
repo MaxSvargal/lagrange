@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.RunnerEventsTest do
   # protects: the loop's turns, repairs, verdicts and outcomes reach the shared event envelope under actor loop, and the gates it runs carry its change and task (verification/FR-1127; coding-loop/FR-168)
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Gate
 

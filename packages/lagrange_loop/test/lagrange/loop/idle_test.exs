@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-025 an idle watch sends one digest per base commit
 defmodule Lagrange.Loop.IdleTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   defp fixture(dir) do
     log = Path.join(dir, "on_wait.log")

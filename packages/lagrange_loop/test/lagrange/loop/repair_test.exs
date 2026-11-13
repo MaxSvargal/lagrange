@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.RepairTest do
   # protects: a failed check resumes the coder's own session up to
   # `repairs`, then one restart in a new session on the fallback model with
   # a failure summary, then a park that lets the next task run.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   defp red(n), do: %{write: %{"lib/r#{n}.ex" => "RED"}, delete: ["lib/r#{n - 1}.ex"]}
 

@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-280 the watch plans a change once while its plan run waits on an answer
 defmodule Lagrange.Loop.ParkedPlanTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @models "models: [coder: \"opus\", planner: \"opus\", reviewer: \"sonnet\", fallback: \"sonnet\"]"
 

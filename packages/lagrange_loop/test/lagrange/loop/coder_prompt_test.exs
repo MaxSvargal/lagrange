@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
   # change and task before the handoff, falls back to built-in text as a
   # run event, every prompt's fixed text says the runner commits, and each
   # task commit is the shared task commit's message, made as the runner.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
 

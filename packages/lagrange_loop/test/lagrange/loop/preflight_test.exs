@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # reason to refuse.
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
   # protects: coding-loop/FR-386 the extract resolves in-repository links, never outside ones, and a refusal names its first finding on line one.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
 
@@ -85,7 +85,7 @@ defmodule Lagrange.Loop.PreflightTest do
   end
 
   defp leftovers,
-    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-*"))
+    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-*"))
 
   @tag scenario: "coding-loop/FR-315/S1"
   @tag skip: @openspec_cli

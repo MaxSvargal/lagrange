@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.LimitsMemoryTest do
   # protects: coding-loop/FR-321 with no turn limit set the default is the smaller of the
   # cores and the memory runs may hold over the profile's run_memory, and the runs in
   # flight are counted over every watch's run units on the host.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HostProfile, Limits, Watch}
 

@@ -15,7 +15,8 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
   the request, run before the files are written) and `replay:` (recorded
   `stream-json` events the turn reports instead of its own, each call's
-  context passed to `on_call`).
+  context passed to `on_call`; or a function of the request that returns
+  them when the turn runs, for events that hold a time relative to it).
   """
 
   @behaviour Lagrange.Loop.Agent
@@ -56,6 +57,12 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       end)
 
     if fun = step[:run], do: fun.(request)
+
+    step =
+      case step[:replay] do
+        replay when is_function(replay, 1) -> %{step | replay: replay.(request)}
+        _ -> step
+      end
 
     read_only? =
       is_binary(request[:tools]) and not String.contains?(request[:tools], ["Edit", "Write"])

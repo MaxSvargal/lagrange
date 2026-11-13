@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.ScheduleTest do
   # task by its affinity to the open batch, never before a task it depends
   # on (a marker, a task number in its text, a shared path or an empty write
   # set), names the tasks it ran ahead of, and the dry-run plan agrees.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @batch "packages/lagrange_loop/lib/lagrange/loop/batch.ex"
   @plan "packages/lagrange_loop/lib/lagrange/loop/plan.ex"

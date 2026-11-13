@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-281 a plan run that did not land runs once per change text
 defmodule Lagrange.Loop.UnlandedPlanTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @models "models: [coder: \"opus\", planner: \"opus\", reviewer: \"sonnet\", fallback: \"sonnet\"]"
 

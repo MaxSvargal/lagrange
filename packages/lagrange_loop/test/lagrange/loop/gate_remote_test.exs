@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.GateRemoteTest do
   # protects: a profile's verify_host runs the run's gates over ssh with the
   # output and exit status unchanged, and a host ssh cannot reach parks the
   # run with the command to fix it, never running the gate here instead.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 

@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.WatchPinTest do
   # protects: coding-loop/FR-319 the watch reads a product's loop settings
   # only with the code of the same commit.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Git, Inbox}
 

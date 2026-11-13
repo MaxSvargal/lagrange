@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-288 the finish rehearses once per tree
 defmodule Lagrange.Loop.RehearseOnceTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @lib "packages/lagrange_loop/lib/lagrange/loop/runner.ex"

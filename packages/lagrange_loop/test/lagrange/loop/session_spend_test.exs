@@ -1,7 +1,7 @@
 # protects: coding-loop/FR-285 a session's total spend is bounded
 # protects: coding-loop/FR-376 the spend cap counts each call once, by message id
 defmodule Lagrange.Loop.SessionSpendTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 

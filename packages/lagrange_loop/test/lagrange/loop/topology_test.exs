@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.TopologyTest do
   # protects: testing/FR-1189 the watch, its loops, the landing and the green proof keep the topology's invariants under injected faults
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

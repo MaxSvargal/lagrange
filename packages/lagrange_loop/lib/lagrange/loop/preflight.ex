@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.Preflight do
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
   has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
   runs no finish gate and refuses nothing over the state of the base
-  (`coding-loop/FR-032`). Each failed check is one reason.
+  (`coding-loop/FR-032`). Each failed check is one reason. The extract in
+  the host's temp dir carries the OS process id, so loops on one host
+  never share it.
 
   Options replace a check for a test: `:validate` (`fn dir, change ->
   :ok | {:error, text} end`, `dir` the extract) and `:database`
@@ -77,7 +79,12 @@ defmodule Lagrange.Loop.Preflight do
   end
 
   defp extracted(root, ref, fun) do
-    dir = Path.join(System.tmp_dir!(), "loop-preflight-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-preflight-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(dir)
     tar = dir <> ".tar"
 

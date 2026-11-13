@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-284 a reviewer turn runs under the coder's guards and is recorded
 defmodule Lagrange.Loop.ReviewerTurnTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HostProfile, Runner}
 

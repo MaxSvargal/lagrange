@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-016 locks from the contracts, exclusive runs, pause and priority bound what the watch starts
 defmodule Lagrange.Loop.LocksTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.{Hold, Loop}
 

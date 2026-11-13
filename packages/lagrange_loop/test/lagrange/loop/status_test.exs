@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StatusTest do
   # guards: the loop's settings load as a gatehouse section, and status in
   # one repository lists only that repository's runs.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

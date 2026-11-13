@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.RecordedTurnTest do
   # protects: a coder turn recorded on a server host replays through the
   # real agent CLI adapter and the runner, so its accounting is checked
   # on any machine in seconds.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.ReplayCli
 

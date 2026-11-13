@@ -38,6 +38,10 @@ MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned 
 
 MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.handback` 401 s, a second on the same lock 253 s, adding 34,856 KiB of used blocks; the slot holds 2.2 GiB by `du`. Record: `prepare-a-worktree-once-per-lock` tasks.md, 4.1.
 
+### The loop package's suite ([`testing-runs.md`](testing-runs.md), "What bounds a hung test")
+
+MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit

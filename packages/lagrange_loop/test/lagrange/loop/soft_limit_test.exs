@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.SoftLimitTest do
   # protects: an overflowing task gets the stable-point message, keeps its
   # diff under its run's ref, commits a stable part, and ends in continue
   # or split by its rest's estimate; status counts the outcomes per kind.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Runner, Status}
 

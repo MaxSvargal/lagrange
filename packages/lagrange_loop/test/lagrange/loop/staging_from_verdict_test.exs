@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-361 a green prepush row of a product's main stages it once per commit from the verdict, whether or not the row is watched, a failed deploy holds staging and opens an item, and a row older than the staged commit deploys nothing
 defmodule Lagrange.Loop.StagingFromVerdictTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Staging}
   alias Lagrange.Loop.Store.Event
