@@ -8,19 +8,23 @@ defmodule Lagrange.Loop.Gc do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Git, Worktree}
-  alias Lagrange.Loop.Store.Loop
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Loop, TaskRun}
 
   @parked [:waiting, :stalled]
 
   @doc """
   What `gc` would do in `root` against the local branch `base`:
-  `{:worktree, path}`, `{:branch, name}` and `{:interrupted, loop_id}`.
+  `{:worktree, path}`, `{:branch, name}`, `{:interrupted, loop_id}` and
+  `{:parked, run, loop_id, ask}`, the ask's first line.
   """
   @spec plan(Path.t(), String.t()) :: [tuple()]
   def plan(root, base) do
     loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     branches = local_branches(root)
-    {kept, ended, interrupted} = sort(loops)
+    parked = parked_runs(root)
+    {kept, ended, interrupted} = sort(loops, parked)
     keep = MapSet.new(Enum.flat_map(kept ++ interrupted, &own_branches/1))
 
     worktrees =
@@ -32,7 +36,13 @@ defmodule Lagrange.Loop.Gc do
           b in Enum.flat_map(ended, &own_branches/1) or merged_loop_branch?(root, b, base),
           do: {:branch, b}
 
-    worktrees ++ gone ++ Enum.map(interrupted, &{:interrupted, &1.id})
+    held =
+      for l <- kept, run <- Map.get(parked, l.id, []) do
+        {:parked, String.slice(run.id, 0, 8), l.id,
+         run.ask |> to_string() |> String.split("\n") |> hd()}
+      end
+
+    worktrees ++ gone ++ Enum.map(interrupted, &{:interrupted, &1.id}) ++ held
   end
 
   @doc "Applies `plan`'s removals in `root`; interrupted runs are left in place."
@@ -43,15 +53,23 @@ defmodule Lagrange.Loop.Gc do
     :ok
   end
 
-  defp sort(loops) do
+  defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->
       cond do
-        l.outcome in @parked -> {[l | kept], ended, interrupted}
+        l.outcome in @parked or Map.has_key?(parked, l.id) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) and alive?(l.owner) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) -> {kept, ended, [l | interrupted]}
         true -> {kept, [l | ended], interrupted}
       end
     end)
+  end
+
+  defp parked_runs(root) do
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state in ^@parked)
+    |> Ash.read!()
+    |> Enum.group_by(& &1.loop_id)
   end
 
   defp alive?(nil), do: false
