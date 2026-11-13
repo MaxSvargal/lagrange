@@ -1,3 +1,6 @@
+Recommended: none
+Blast-radius: coupled
+
 --- a/packages/gatehouse_openspec/priv/openspec/principles.md
 +++ b/packages/gatehouse_openspec/priv/openspec/principles.md
 @@ -44,7 +44,7 @@
