@@ -22,7 +22,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs:105 -- "the rerun of a load red that is red again with the same timeouts is code" (and :121)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdict_class.ex -- the load bound dropped, so timeouts at load 2 are load
   Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_class_test.exs:165 -- "timeouts alone at load 2 are code: the load bound holds"
-- [ ] 2.2 After 2.1, write `coding-loop/FR-355/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs` with a fake heavy queue and a fake lane starter; S1 is red on the base. Then add `lagrange-react` (`mix lagrange.loop react`) with its cursor, the rules and the flake-ledger write. Verify S1 to S5. Oracle: moving the cursor before the action is recorded fails S5; keying the fix lane by commit alone starts two lanes for two gates and is caught by S4's item count.
+- [x] 2.2 After 2.1, write `coding-loop/FR-355/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs` with a fake heavy queue and a fake lane starter; S1 is red on the base. Then add `lagrange-react` (`mix lagrange.loop react`) with its cursor, the rules and the flake-ledger write. Verify S1 to S5. Oracle: moving the cursor before the action is recorded fails S5; keying the fix lane by commit alone starts two lanes for two gates and is caught by S4's item count.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/verdict_react_test.exs` (7 tests, S1 to S5 green).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdict_react.ex -- the acted key saved before the action ran, so a failed queue is never retried
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs:221 -- "a load rerun that could not be queued is queued by the next pass, once" (and :231)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdict_react.ex -- the fix lane keyed by commit alone
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs:208 -- "code reds of one commit in two gates open an item and a fix lane each"
 
 ## 3. The alarm
 
