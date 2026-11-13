@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `.gatehouse.exs` accepts `skills:`, read by `mix
+  gatehouse.openspec.skills` (`coding-loop/FR-380`).
 - `mix gatehouse.handback` hands the heavy tiers to a loop host
   (`testing/FR-1210`, `testing/FR-1211`). With `handback: [host:, path:,
   remote:, fast:]` in `.gatehouse.exs` the trial-merge worktree runs only
