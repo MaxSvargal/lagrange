@@ -111,6 +111,20 @@ defmodule Ops.LoopRehearsalScopeTest do
     refute out =~ "rehearse y"
   end
 
+  # protects: the step reports how many changes it judged and in what scope
+  test "a pass reports the scope and the count, 0 with the reason", %{tmp_dir: dir} do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, "README.md", "x\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    put!(dir, "README.md", "y\n")
+
+    assert {:ok, %{scope: :all, judged: 0, unit: "changes", note: note}} =
+             Ops.LoopRehearsal.step(dir, ["--scope", "all"])
+
+    assert note =~ "no loop accounting file"
+  end
+
   defp land!(dir, trailer) do
     git!(dir, ["init", "-q", "-b", "main"])
     put!(dir, @runner, "defmodule Runner, do: nil\n")

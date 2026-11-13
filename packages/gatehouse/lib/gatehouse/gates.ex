@@ -254,15 +254,46 @@ defmodule Gatehouse.Gates do
 
   defp attempt(step, argv) do
     case step.run.(argv) do
-      {:error, message} -> {:failed, message}
-      {:warned, detail} -> {:warned, detail}
-      {:skipped, reason} -> {:skipped, reason}
-      _ -> {:ok, nil}
+      {:ok, %{judged: _, scope: _} = report} ->
+        Mix.shell().info(judged_line(step, report))
+        {:ok, nil}
+
+      {:error, message} ->
+        {:failed, message}
+
+      {:warned, detail} ->
+        {:warned, detail}
+
+      {:skipped, reason} ->
+        {:skipped, reason}
+
+      _ ->
+        {:ok, nil}
     end
   rescue
     error -> {:failed, Exception.message(error)}
   catch
     :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+  end
+
+  # The line of a step that judged a set of items (`testing/FR-1235`): its
+  # scope and how many it judged; a step that judged none says "0" and why.
+  @doc false
+  @spec judged_line(Step.t(), map()) :: String.t()
+  def judged_line(%Step{name: name}, %{judged: judged, scope: scope} = report) do
+    unit = Map.get(report, :unit, "items")
+    reason = if judged == 0 and report[:note], do: ": " <> report.note, else: ""
+    "#{name}: scope #{scope}, #{judged} #{unit} judged#{reason}"
+  end
+
+  # The closing line of a green gate (`testing/FR-1235`): the base commit and
+  # where it came from, and the tree the verdict is about.
+  @doc false
+  @spec pass_line(atom() | String.t(), Path.t()) :: String.t()
+  def pass_line(gate, root) do
+    tree = tree_hash(root)
+    suffix = if tree, do: ", tree #{String.slice(tree, 0, 12)}", else: ""
+    "#{gate}: green on base #{Gatehouse.Base.named(root)}#{suffix}"
   end
 
   @doc false
@@ -653,11 +684,15 @@ defmodule Gatehouse.Gates do
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
   def scope(_gate, _opts), do: nil
 
-  defp say_pass(gate, nil, _opts, start, root),
-    do: say_recorded(gate, start, record_commit(gate, start, root))
+  defp say_pass(gate, nil, _opts, start, root) do
+    Mix.shell().info(pass_line(gate, root))
+    say_recorded(gate, start, record_commit(gate, start, root))
+  end
 
-  defp say_pass(gate, _changed, opts, _start, _root),
-    do: Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
+  defp say_pass(gate, _changed, opts, _start, root) do
+    Mix.shell().info(pass_line(gate, root))
+    Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
+  end
 
   defp since(:precommit, _root, _ref), do: nil
   defp since(_gate, _root, nil), do: nil

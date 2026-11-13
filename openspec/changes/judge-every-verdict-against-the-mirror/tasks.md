@@ -11,7 +11,10 @@
   - Verified: base_mirror_test, base_ref_test, base_source_test, gates_diff_base_test and pass_import_test, 36 passed (run with the support fixture loaded; the package suite needs the gate runner).
   - Fault-injection: the not-behind check skipped (local branch compared only); the fetch-age gate ignored (never fetches).
   - Caught-by: `testing/FR-1234/S1` and the fetch-again test (2 of 6 failed); `testing/FR-1234/S3` plus both (3 of 6 failed).
-- [ ] 2.2 After 1.1 and 2.1, write `testing/FR-1235/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_line_test.exs`; S1 is red on the base. Then print the base, scope and count of design D4. Verify S1 and S2. Oracle: printing the count only when non-zero fails S2.
+- [x] 2.2 After 1.1 and 2.1, write `testing/FR-1235/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_line_test.exs`; S1 is red on the base. Then print the base, scope and count of design D4. Verify S1 and S2. Oracle: printing the count only when non-zero fails S2.
+  - Verified: pass_line_test (4), base_mirror_test and base_source_test, 13 passed together; ops loop_rehearsal_scope_test 7 passed.
+  - Fault-injection: the judged line printed only when the count is above 0.
+  - Caught-by: `testing/FR-1235/S2` in `pass_line_test.exs` (3 of 4 passed).
 
 ## 3. Gates
 

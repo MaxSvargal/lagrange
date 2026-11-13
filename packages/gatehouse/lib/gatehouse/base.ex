@@ -87,6 +87,32 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc """
+  The base a pass line names (`testing/FR-1235`): `REF at COMMIT` and where
+  the ref came from, the mirror's fetch time, or "no mirror".
+  """
+  @spec named(Path.t()) :: String.t()
+  def named(root \\ Config.root()) do
+    case Config.override(:base_mirror) do
+      %{} = mirror ->
+        "#{mirror.ref} at #{short(mirror.commit)} (mirror of #{mirror.branch}, from #{mirror.source}, fetched #{mirror.fetched})"
+
+      other ->
+        {ref, source} = resolve(root)
+
+        commit =
+          case git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]) do
+            {:ok, sha} -> short(sha)
+            {:error, _} -> "unknown"
+          end
+
+        suffix = if other == :none, do: ", no mirror", else: ""
+        "#{ref} at #{commit} (from #{source_label(source)}#{suffix})"
+    end
+  end
+
+  defp short(sha), do: String.slice(sha, 0, 9)
+
   @fetch_ttl 600
 
   @doc """

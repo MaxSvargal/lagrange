@@ -65,9 +65,15 @@ defmodule Ops.LoopRehearsal do
         names = names(root, fork, paths, scope)
 
         with :ok <- verdict(root, names),
-             do: {:ok, %{scope: scope, judged: length(names), note: nil}}
+             do: {:ok, %{scope: scope, judged: length(names), unit: "changes", note: nil}}
       else
-        {:ok, %{scope: scope, judged: 0, note: "the diff touches no loop accounting file"}}
+        {:ok,
+         %{
+           scope: scope,
+           judged: 0,
+           unit: "changes",
+           note: "the diff touches no loop accounting file"
+         }}
       end
     else
       reason when is_binary(reason) -> {:skipped, reason}
