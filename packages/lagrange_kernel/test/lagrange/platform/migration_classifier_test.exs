@@ -15,6 +15,7 @@ defmodule Lagrange.Platform.MigrationClassifierTest do
              MigrationClassifier.classify(migration("IF NOT EXISTS "))
   end
 
+  @tag subject: "Lagrange.Platform.MigrationClassifier/unguarded-extension-is-unclassifiable"
   test "an unguarded extension is unclassifiable" do
     assert {:ok, [%{category: :unclassifiable}]} = MigrationClassifier.classify(migration(""))
   end
