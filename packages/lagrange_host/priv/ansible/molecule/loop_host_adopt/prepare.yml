@@ -17,7 +17,7 @@
       changed_when: true
 
     # The pinned major at the pinned version, as a host the roles converged holds it: an
-    # unpinned install takes whatever PGDG serves today, and the role refuses to downgrade it.
+    # unpinned install takes whatever PGDG serves today, and the role keeps that newer build.
     # The older major stays unpinned, at the newest minor a real host would have: when its
     # minor is from a later PGDG release than the pin, pg_upgrade fails on settings the pinned
     # server does not know yet (17.12 against 18.6), and the pin is due for a bump.
