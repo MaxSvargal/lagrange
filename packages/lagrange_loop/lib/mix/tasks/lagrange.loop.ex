@@ -28,6 +28,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none]   # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
+      mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
@@ -174,6 +175,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["gc"] ->
         with_repo(fn -> gc(opts) end)
 
+      ["react"] ->
+        with_repo(fn -> react() end)
+
       ["claim", change] ->
         claim(change)
 
@@ -188,7 +192,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--dry-run] | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
         )
     end
   end
@@ -458,6 +462,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
       n ->
         Mix.shell().info("turns: #{n}")
     end
+  end
+
+  # `coding-loop/FR-355`, `coding-loop/FR-356`: one reactor pass over the verdict stream, then the idle check.
+  defp react do
+    root = File.cwd!()
+
+    for {key, what} <- Lagrange.Loop.VerdictReact.pass(root: root) do
+      case what do
+        {:error, reason} ->
+          Mix.shell().error("#{key}: not acted, retried next pass: #{inspect(reason)}")
+
+        text ->
+          Mix.shell().info("#{key}: #{text}")
+      end
+    end
+
+    for alert <- Lagrange.Loop.IdleRedAlarm.check(root: root),
+        do: Mix.shell().info("alerted #{alert.key}: #{alert.text}")
   end
 
   defp gc(opts) do

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-359).
+#
+# Print the host's verdict stream, one JSON row per line, each row id once:
+#   lagrange-verdicts [--after ID] [--follow]
+#
+# --after ID begins after the row ID (one a reader printed last); --follow keeps printing rows as they land, so a
+# reader that reconnects with the last id it printed misses none. A second row with an id already printed is
+# dropped, so a writer that retried is read once. The stream is $LAGRANGE_VERDICTS, default
+# /var/lib/lagrange/verdicts/stream.jsonl.
+set -uo pipefail
+
+stream="${LAGRANGE_VERDICTS:-/var/lib/lagrange/verdicts/stream.jsonl}"
+die() { printf 'lagrange-verdicts: %s\n' "$*" >&2; exit 2; }
+
+after="" follow=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --after) [ $# -ge 2 ] && [ -n "$2" ] || die "--after needs a row id"; after="$2"; shift 2 ;;
+    --follow) follow=1; shift ;;
+    *) die "usage: lagrange-verdicts [--after ID] [--follow]" ;;
+  esac
+done
+
+if [ -n "$after" ] && ! grep -qF "\"id\":\"$after\"," "$stream" 2>/dev/null; then
+  die "no row $after in $stream"
+fi
+
+# Rows whose id was seen are dropped; with --after, nothing prints until the row ID went by.
+filter='
+  {
+    if (!match($0, /"id":"[^"]*"/)) next
+    id = substr($0, RSTART + 6, RLENGTH - 7)
+    if (seen[id]++) next
+    if (!started) { if (id == after) started = 1; next }
+    print
+    fflush()
+  }'
+
+started=1
+[ -z "$after" ] || started=0
+
+if [ -n "$follow" ]; then
+  [ -e "$stream" ] || { mkdir -p "$(dirname "$stream")" && touch "$stream"; } || die "no stream at $stream"
+  tail -n +1 -F "$stream" 2>/dev/null > >(awk -v after="$after" -v started="$started" "$filter") &
+  tail_pid=$!
+  # A reader that is stopped stops its tail; awk ends with the tail's output.
+  trap '[ "$tail_pid" -gt 0 ] && kill "$tail_pid" 2>/dev/null; exit 0' TERM INT HUP
+  wait "$tail_pid"
+else
+  [ -e "$stream" ] || exit 0
+  awk -v after="$after" -v started="$started" "$filter" "$stream"
+fi

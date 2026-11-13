@@ -1,0 +1,14 @@
+# Written by the loop_host role (deployment/FR-359); a hand edit is restored.
+# At boot, a run an earlier boot started and never ended is written `lost`, naming this boot.
+[Unit]
+Description=Write lost rows for the loop host runs an earlier boot left unfinished
+After=local-fs.target
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+Environment=LAGRANGE_VERDICTS={{ lagrange_loop_verdicts_stream }}
+ExecStart={{ lagrange_loop_verdict }} boot
+
+[Install]
+WantedBy=multi-user.target

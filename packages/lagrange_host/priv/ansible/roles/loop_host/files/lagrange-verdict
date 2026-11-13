@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-359).
+#
+# Append one row to the host's verdict stream:
+#   lagrange-verdict started GATE SHA RUN [KEY=VALUE ...]   the run began
+#   lagrange-verdict end GATE SHA RUN EXIT [KEY=VALUE ...]  the run ended with EXIT: 0 green, 130 cancelled, else red
+#   lagrange-verdict boot [BOOT_ID]                         write `lost` for each run of an earlier boot that never ended
+#
+# KEY is one of repo, base, log, failed (comma list), steps_from (a log whose `NAME  FAILED` lines name the failed
+# steps), started_at, rerun_of and status (overrides the status EXIT gives). Each row is one JSON line under 4 KiB,
+# written by a single write to a file opened for append, so two writers never interleave. The row id is
+# GATE:SHA:RUN; a `started` row's id ends in `/started`. Only the run's own end writes its verdict: a command
+# that queues a run and returns writes nothing.
+#
+# The stream is $LAGRANGE_VERDICTS, default /var/lib/lagrange/verdicts/stream.jsonl.
+set -uo pipefail
+
+stream="${LAGRANGE_VERDICTS:-/var/lib/lagrange/verdicts/stream.jsonl}"
+
+die() { printf 'lagrange-verdict: %s\n' "$*" >&2; exit 2; }
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+boot_id() {
+  if [ -n "${LAGRANGE_VERDICT_BOOT:-}" ]; then printf '%s' "$LAGRANGE_VERDICT_BOOT"
+  elif [ -r /proc/sys/kernel/random/boot_id ]; then tr -d '\n-' < /proc/sys/kernel/random/boot_id
+  else printf 'unknown'
+  fi
+}
+
+load() {
+  local l=""
+  if [ -n "${LAGRANGE_VERDICT_LOAD:-}" ]; then l="$LAGRANGE_VERDICT_LOAD"
+  elif [ -r /proc/loadavg ]; then l="$(cut -d' ' -f1 /proc/loadavg)"
+  else l="$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}')"
+  fi
+  case "$l" in '' | *[!0-9.]*) printf null ;; *) printf '%s' "$l" ;; esac
+}
+
+turns() {
+  local t="${LAGRANGE_VERDICT_TURNS:-${GATEHOUSE_HOST_HEAVY_RUNS:-}}"
+  [ -n "$t" ] || t="$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)"
+  case "$t" in '' | *[!0-9]*) printf null ;; *) printf '%s' "$t" ;; esac
+}
+
+# A JSON string of $1: backslash and quote escaped, control characters dropped.
+str() {
+  local s="${1//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  printf '"%s"' "$(printf '%s' "$s" | tr -d '\000-\037')"
+}
+
+# A JSON array of the comma list $1.
+list() {
+  local out="" item
+  local IFS=,
+  for item in $1; do
+    [ -n "$item" ] || continue
+    out="${out:+$out,}$(str "$item")"
+  done
+  printf '[%s]' "$out"
+}
+
+# The steps a gate log names as failed: the summary's `  NAME  FAILED` rows and a lane's `  NAME FAILED (...)`.
+steps_from() {
+  [ -r "$1" ] || return 0
+  sed -n 's/^  \([^ ][^ ]*\)  *FAILED.*/\1/p' "$1" | awk '!seen[$0]++' | paste -sd, -
+}
+
+# One write of the line $1 to the file opened for append: the shell's printf may write a long line in pieces, so the
+# line goes to a temp file first and cat, reading it in one read under 4 KiB, appends it in one write.
+append() {
+  [ "${#1}" -lt 4096 ] || die "row of ${#1} bytes is over 4 KiB"
+  mkdir -p "$(dirname "$stream")" 2>/dev/null || true
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/lagrange-verdict.XXXXXX")" || die "no temp file"
+  printf '%s\n' "$1" > "$tmp" && cat "$tmp" >> "$stream"
+  local code=$?
+  rm -f "$tmp"
+  [ "$code" -eq 0 ] || die "could not append to $stream"
+}
+
+KEYS="repo base log failed steps_from started_at rerun_of status"
+for k in $KEYS; do eval "kv_$k="; done
+parse_kv() {
+  local pair key
+  for pair; do
+    key="${pair%%=*}"
+    case " $KEYS " in *" $key "*) ;; *) die "unknown field $pair" ;; esac
+    [ "$key" != "$pair" ] || die "unknown field $pair"
+    eval "kv_$key=\${pair#*=}"
+  done
+}
+
+opt() { eval "printf %s \"\${kv_$1:-}\""; }
+set_opt() { eval "kv_$1=\$2"; }
+
+row() {
+  local kind="$1" gate="$2" sha="$3" run="$4" status="$5" exit_code="$6" failed="$7"
+  local id="$gate:$sha:$run"
+  [ "$kind" = verdict ] || id="$id/$kind"
+  local line
+  line="{\"row\":$(str "$kind"),\"id\":$(str "$id"),\"run\":$(str "$gate:$sha:$run")"
+  line="$line,\"repo\":$(str "$(opt repo)"),\"gate\":$(str "$gate"),\"commit\":$(str "$sha"),\"base\":$(str "$(opt base)")"
+  line="$line,\"status\":$(str "$status"),\"failed\":$(list "$failed"),\"exit\":${exit_code:-null}"
+  line="$line,\"log\":$(str "$(opt log)"),\"started_at\":$(str "$(opt started_at)"),\"ended_at\":$(str "${8:-}")"
+  line="$line,\"load\":$(load),\"turns\":$(turns),\"boot\":$(str "$(boot_id)"),\"rerun_of\":$(str "$(opt rerun_of)")}"
+  # A row over 4 KiB keeps its first failed steps only.
+  if [ "${#line}" -ge 4096 ] && [ -n "$failed" ]; then
+    row "$kind" "$gate" "$sha" "$run" "$status" "$exit_code" "$(printf '%s' "$failed" | cut -d, -f1-20)" "${8:-}"
+    return
+  fi
+  append "$line"
+}
+
+# The value of string field $1 in JSON row $2, as this script writes it.
+field() { printf '%s' "$2" | sed -n "s/.*\"$1\":\"\\([^\"]*\\)\".*/\\1/p"; }
+
+case "${1:-}" in
+  started)
+    [ $# -ge 4 ] || die "usage: lagrange-verdict started GATE SHA RUN [KEY=VALUE ...]"
+    gate="$2" sha="$3" run="$4"
+    shift 4
+    parse_kv "$@"
+    [ -n "$(opt started_at)" ] || set_opt started_at "$(now)"
+    row started "$gate" "$sha" "$run" started "" "" ""
+    ;;
+  end)
+    [ $# -ge 5 ] || die "usage: lagrange-verdict end GATE SHA RUN EXIT [KEY=VALUE ...]"
+    gate="$2" sha="$3" run="$4" code="$5"
+    shift 5
+    case "$code" in '' | *[!0-9]*) die "exit '$code' is not an exit code" ;; esac
+    parse_kv "$@"
+    case "$code" in 0) status=green ;; 130) status=cancelled ;; *) status=red ;; esac
+    [ -z "$(opt status)" ] || status="$(opt status)"
+    failed="$(opt failed)"
+    if [ -z "$failed" ] && [ -n "$(opt steps_from)" ]; then failed="$(steps_from "$(opt steps_from)")"; fi
+    row verdict "$gate" "$sha" "$run" "$status" "$code" "$failed" "$(now)"
+    ;;
+  boot)
+    [ $# -le 2 ] || die "usage: lagrange-verdict boot [BOOT_ID]"
+    current="${2:-$(boot_id)}"
+    [ -r "$stream" ] || exit 0
+    ended="$(sed -n 's/^{"row":"verdict","id":"\([^"]*\)".*/\1/p' "$stream" | sort -u)"
+    grep '^{"row":"started",' "$stream" | while IFS= read -r line; do
+      run="$(field run "$line")"
+      [ "$(field boot "$line")" != "$current" ] || continue
+      printf '%s\n' "$ended" | grep -qxF "$run" && continue
+      gate="${run%%:*}" rest="${run#*:}"
+      sha="${rest%%:*}" id="${rest#*:}"
+      for k in repo base log started_at; do set_opt "$k" "$(field "$k" "$line")"; done
+      LAGRANGE_VERDICT_BOOT="$current" row verdict "$gate" "$sha" "$id" lost "" "" "$(now)"
+      ended="$ended
+$run"
+    done
+    ;;
+  *)
+    die "usage: lagrange-verdict started GATE SHA RUN [KEY=VALUE ...] | end GATE SHA RUN EXIT [KEY=VALUE ...] | boot [BOOT_ID]"
+    ;;
+esac
