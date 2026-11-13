@@ -7,8 +7,9 @@ defmodule Ops.Land do
   `green` was the merged `main`), then `origin/main` fetched again: when it
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
-  lock's directory before the prepush (`coding-loop/FR-255`). Before it, `mix lagrange.loop rehearse` runs for each open change whose
-  `rehearsal.txt` is stale or missing (`coding-loop/FR-266`) and the file is committed (`coding-loop/FR-246`). It returns
+  lock's directory before the prepush (`coding-loop/FR-255`). Before it, one `mix lagrange.loop rehearse` runs over
+  every open change whose `rehearsal.txt` is stale or missing (`coding-loop/FR-266`) and
+  one commit holds their files (`coding-loop/FR-246`, `coding-loop/FR-351`). It returns
   the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
@@ -92,28 +93,32 @@ defmodule Ops.Land do
     end
   end
 
+  # One rehearsal turn serves every pending change and one commit holds
+  # their records (`coding-loop/FR-351`).
   defp rehearse(mix, dir, env) do
-    Enum.reduce_while(LoopRehearsal.pending(dir), :ok, fn name, :ok ->
-      with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse", name], env),
-           :ok <- git(dir, ["add", "openspec/changes/#{name}/rehearsal.txt"], env, "git add"),
-           :ok <-
-             git(
-               dir,
-               ["commit", "-q", "-m", "Rehearse #{name}", "-m", "On the landed tree."],
-               env,
-               "commit rehearsal"
-             ) do
-        {:cont, :ok}
-      else
-        status when is_integer(status) ->
-          {:halt,
-           {:error,
-            "`mix lagrange.loop rehearse #{name}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}}
+    case LoopRehearsal.pending(dir) do
+      [] -> :ok
+      names -> rehearse(mix, dir, env, names)
+    end
+  end
 
-        error ->
-          {:halt, error}
-      end
-    end)
+  defp rehearse(mix, dir, env, names) do
+    files = Enum.map(names, &"openspec/changes/#{&1}/rehearsal.txt")
+    subject = "Rehearse #{length(names)} open change" <> if(length(names) == 1, do: "", else: "s")
+    body = "On the landed tree, one turn for:\n\n" <> Enum.map_join(names, "\n", &"- #{&1}")
+
+    with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse" | names], env),
+         :ok <- git(dir, ["add" | files], env, "git add"),
+         :ok <- git(dir, ["commit", "-q", "-m", subject, "-m", body], env, "commit rehearsal") do
+      :ok
+    else
+      status when is_integer(status) ->
+        {:error,
+         "`mix lagrange.loop rehearse #{Enum.join(names, " ")}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}
+
+      error ->
+        error
+    end
   end
 
   defp since(dir, env) do

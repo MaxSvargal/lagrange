@@ -6,7 +6,9 @@
 
 ## 2. The land
 
-- [ ] 2.1 Write `coding-loop/FR-351/S3` first in `ops/test/land_rehearsal_once_test.exs`; red while `Ops.Land.rehearse/3` runs one `rehearse` and one commit per change. Then run one `rehearse` over `LoopRehearsal.pending/2` and one commit (design D3). Verify S3 and the existing land tests. Oracle: one commit per change fails S3 on the commit count.
+- [x] 2.1 Write `coding-loop/FR-351/S3` first in `ops/test/land_rehearsal_once_test.exs`; red while `Ops.Land.rehearse/3` runs one `rehearse` and one commit per change. Then run one `rehearse` over `LoopRehearsal.pending/2` and one commit (design D3). Verify S3 and the existing land tests. Oracle: one commit per change fails S3 on the commit count.
+  Fault-injection: ops/lib/land.ex -- keep the one rehearse run but commit each change's rehearsal.txt in its own "Rehearse NAME" commit
+  Caught-by: ops/test/land_rehearsal_once_test.exs -- coding-loop/FR-351/S3 finds two Rehearse commits where it expects one
 
 ## 3. Gates
 
