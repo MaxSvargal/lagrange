@@ -22,4 +22,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run the package's suite, `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate let-a-product-pick-the-shipped-skills --strict`. Verify each exits 0 or reports only findings that fail on the base alone. {no-behavior: gate runs; no logic} {tokens: 20000}
+- [x] 4.1 Run the package's suite, `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate let-a-product-pick-the-shipped-skills --strict`. Verify each exits 0 or reports only findings that fail on the base alone. {no-behavior: gate runs; no logic} {tokens: 20000}
+  Verify: package suite 696 passed; `mix precommit` EXIT 0 (SkillsInstall split into `Checkout` and `Store` to stay under the complexity ceiling); `mix gatehouse.openspec.ids` 0 collisions; `openspec validate --strict` valid; `mix openspec.check` reports, beyond the base's spec bytes and person files, only this draft's status and its ticks without an approved contract, which the person's approval clears.
