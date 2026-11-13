@@ -13,7 +13,6 @@ option challenge_resource
 option event_sinks
 option passkey_resource
 option relying_party
-option sender
 option test_database
 option urgent?
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
