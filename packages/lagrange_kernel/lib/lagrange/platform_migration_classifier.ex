@@ -253,11 +253,18 @@ defmodule Lagrange.Platform.MigrationClassifier do
   defp sql_category(sql) do
     normalised = sql |> String.trim() |> String.upcase()
 
-    if Regex.match?(~r/\ACREATE\s+(UNIQUE\s+)?INDEX\s/, normalised) and
-         not String.contains?(normalised, "DROP") do
-      :additive
-    else
-      :unclassifiable
+    cond do
+      String.contains?(normalised, "DROP") ->
+        :unclassifiable
+
+      Regex.match?(~r/\ACREATE\s+(UNIQUE\s+)?INDEX\s/, normalised) ->
+        :additive
+
+      Regex.match?(~r/\ACREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+[\w"]+\s*;?\z/, normalised) ->
+        :additive
+
+      true ->
+        :unclassifiable
     end
   end
 

@@ -38,6 +38,23 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
   end
   """
 
+  @tag scenario: "deployment/FR-072/S4"
+  @tag subject: "deployment/FR-072/S4/an-extension-created-if-absent-passes-the-check"
+  test "an execute creating an extension if it is absent is additive and passes", %{tmp_dir: dir} do
+    shop(dir, %{}, %{"20261101000001_add_vector.exs" => extension_migration("IF NOT EXISTS ")})
+
+    in_shop(dir, [])
+  end
+
+  @tag scenario: "deployment/FR-072/S5"
+  @tag subject: "deployment/FR-072/S5/an-extension-created-without-the-guard-is-refused"
+  test "an execute creating an extension without IF NOT EXISTS is still refused", %{tmp_dir: dir} do
+    shop(dir, %{}, %{"20261101000001_add_vector.exs" => extension_migration("")})
+
+    error = assert_raise Mix.Error, fn -> in_shop(dir, []) end
+    assert error.message =~ "unclassifiable: `execute"
+  end
+
   @tag scenario: "deployment/FR-235/S1"
   @tag subject: "deployment/FR-235/S1/a-product-s-unmarked-drop"
   test "a new unmarked drop fails naming the migration and the operation", %{tmp_dir: dir} do
@@ -208,6 +225,17 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
 
   defp in_shop(dir, argv) do
     Mix.Project.in_project(:shop, dir, fn _module -> Check.run(argv) end)
+  end
+
+  defp extension_migration(guard) do
+    """
+    defmodule Shop.Repo.Migrations.AddVector do
+      use Ecto.Migration
+
+      def up, do: execute("CREATE EXTENSION #{guard}vector", "DROP EXTENSION vector")
+      def down, do: execute("DROP EXTENSION vector")
+    end
+    """
   end
 
   defp migration(body, marked?) do

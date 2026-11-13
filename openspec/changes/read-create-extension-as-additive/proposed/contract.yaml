@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-072/S4
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-072/S5
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-072/S6
+    test: test/lagrange/platform/migration_classifier_test.exs
+    app: lagrange_kernel
