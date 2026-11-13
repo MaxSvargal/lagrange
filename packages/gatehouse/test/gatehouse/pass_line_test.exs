@@ -96,6 +96,14 @@ defmodule Gatehouse.PassLineTest do
              "loop.rehearsal: scope touched, 0 changes judged: the diff touches no loop accounting file"
   end
 
+  @tag scenario: "testing/FR-1235/S1"
+  test "a green precommit prints the closing line too", %{work: work, head: head} do
+    out = run_step(work, %{scope: :touched, judged: 1, unit: "changes", note: nil})
+
+    assert out =~
+             ~r/precommit: green on base main at #{String.slice(head, 0, 9)} \(from .*\), tree [0-9a-f]{12}/
+  end
+
   test "a step that reports no count prints no judged line", %{work: work} do
     refute run_step(work, nil) =~ "judged"
   end

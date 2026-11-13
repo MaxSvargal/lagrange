@@ -617,6 +617,10 @@ defmodule Gatehouse.Gates do
     report(Atom.to_string(gate), results)
     if gate == :precommit, do: record_tree_pass(root, checked)
 
+    if gate == :precommit and
+         Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment])),
+       do: Mix.shell().info(pass_line(gate, root))
+
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
 
