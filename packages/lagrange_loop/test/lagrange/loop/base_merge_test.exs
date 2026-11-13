@@ -122,35 +122,6 @@ defmodule Lagrange.Loop.BaseMergeTest do
     assert Git.commit(wt, "MERGE_HEAD") == nil
   end
 
-  @tag scenario: "coding-loop/FR-253/S3"
-  test "a base that conflicts with the kept diff keeps the answer's run waiting, nothing lost",
-       %{dir: dir} do
-    root = root!(dir)
-
-    steps = [
-      %{write: %{"lib/app.ex" => "wip\n", @scr => "evidence: needs the base"}},
-      %{write: %{"lib/b.ex" => "b"}}
-    ]
-
-    {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], steps)
-    wt = worktree(loop)
-    head = git!(wt, ["rev-parse", "HEAD"])
-    run = parked_run(loop)
-    land!(root, "lib/app.ex", "main side\n")
-
-    assert {:ok, :waiting} = answer(root, run, script)
-
-    assert length(ScriptedAgent.requests(script)) == 2
-    again = Ash.get!(Lagrange.Loop.Store.TaskRun, run.id)
-    assert again.state == :waiting
-    assert again.ask =~ "lib/app.ex"
-    assert again.ref == run.ref
-    assert git!(wt, ["rev-parse", "HEAD"]) == head
-    assert Git.changed(wt) == []
-    assert git!(wt, ["show", "#{run.ref}:lib/app.ex"]) == "wip"
-    assert events(loop, "base_merged") == []
-  end
-
   @tag scenario: "coding-loop/FR-253/S4"
   test "a base that did not move is not merged and records nothing", %{dir: dir} do
     root = root!(dir)

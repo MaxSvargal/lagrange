@@ -1,15 +1,42 @@
 ## 1. Preflight
 
-- [ ] 1.1 Write `testing/FR-1236/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs` with fixture checkouts, a fake browser cache and a closed port; S1 is red on the base, where the gate starts its steps. Then add the preflight of design D1 to D5 as step 0, reusing the `testing/FR-1212` checks. Verify S1 to S4. Oracle: checking only that `node_modules` exists passes S1; a serial preflight without per-check timeouts exceeds 10 seconds in S3.
+- [x] 1.1 Write `testing/FR-1236/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs` with fixture checkouts, a fake browser cache and a closed port; S1 is red on the base, where the gate starts its steps. Then add the preflight of design D1 to D5 as step 0, reusing the `testing/FR-1212` checks. Verify S1 to S4. Oracle: checking only that `node_modules` exists passes S1; a serial preflight without per-check timeouts exceeds 10 seconds in S3.
+  - Verified: `mix test test/gatehouse/gate_preflight_test.exs` passes S1 to S4.
+  - Fault-injection: the lock-against-install comparison disabled (existence of node_modules only).
+  - Caught-by: `testing/FR-1236/S1` tests in `gate_preflight_test.exs` (3 of 10 fail).
 
 ## 2. Static mode check
 
-- [ ] 2.1 Write `testing/FR-1237/S1` and `S2` first in `packages/gatehouse/test/gatehouse/shebang_mode_test.exs` with a temp repository; S1 is red on the base. Then add the `shebang_mode` step of design D6 to the static tier and to the Lagrange step list. Verify S1 and S2. Oracle: reading the work tree's mode instead of the index passes S1 on a checkout where the file was `chmod`-ed but not staged.
+- [x] 2.1 Write `testing/FR-1237/S1` and `S2` first in `packages/gatehouse/test/gatehouse/shebang_mode_test.exs` with a temp repository; S1 is red on the base. Then add the `shebang_mode` step of design D6 to the static tier and to the Lagrange step list. Verify S1 and S2. Oracle: reading the work tree's mode instead of the index passes S1 on a checkout where the file was `chmod`-ed but not staged.
+  - Verified: `mix test test/gatehouse/shebang_mode_test.exs` passes S1 and S2; `mix gatehouse.table` finds a fix for the step.
+  - Fault-injection: the mode read from the work tree instead of the index.
+  - Caught-by: `testing/FR-1237/S1` "it reads the index, not the work tree" in `shebang_mode_test.exs`.
 
 ## 3. First red at once
 
-- [ ] 3.1 Write `testing/FR-1238/S1` and `S2` first in `packages/gatehouse/test/gatehouse/first_red_test.exs` with stub steps of set durations; S1 is red on the base, where findings print at the summary. Then add the step-end publish and the `affected` order of design D7. Verify S1, S2 and the keep-going tests of `gates/FR-019`. Oracle: publishing after the slowest step ends fails S1's timing.
+- [x] 3.1 Write `testing/FR-1238/S1` and `S2` first in `packages/gatehouse/test/gatehouse/first_red_test.exs` with stub steps of set durations; S1 is red on the base, where findings print at the summary. Then add the step-end publish and the `affected` order of design D7. Verify S1, S2 and the keep-going tests of `gates/FR-019`. Oracle: publishing after the slowest step ends fails S1's timing.
+  - Verified: `first_red_test.exs` S1 and S2 pass; `gates_test.exs`, `gates_outcome_test.exs` and `risk_order_test.exs` (keep-going and rank order) still pass.
+  - Fault-injection: the step-end publish disabled, and a changed test file ranked 1 like its neighbours.
+  - Caught-by: `testing/FR-1238/S1` and `testing/FR-1238/S2` in `first_red_test.exs` (both fail).
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  - Verified: precommit (pc5 green), ids (0 collisions), openspec.check and openspec validate --strict all exit 0.
+
+## 5. Modes of the existing scripts
+
+- [x] 5.1 Set mode 100755 on the 8 tracked scripts that are executed directly and shrink the `shebang_mode` allow-list in `ops/lib/gates.ex` to the 18 rendered, sourced or data files, named in `scr/001-templates-keep-mode-100644.md`. {no-behavior: file modes and an allow-list}
+  - Verified: `Gatehouse.ShebangMode.run/2` with the new allow-list returns `:ok` on the tree.
+  - Fault-injection: `lagrange-status` set back to 100644 with `git update-index --chmod=-x`.
+  - Caught-by: `shebang_mode` (`Gatehouse.ShebangMode.run/2`) reported that file with the fixing command; the existing `shebang_mode_test.exs` covers the same rule.
+
+- [x] 5.2 A local preflight check gets a 10 s ceiling; only the database probe keeps the 2 s timeout, so a loaded machine does not turn `git ls-files` or `df` into a gap that stops unrelated gate tests.
+  - Verified: `gate_preflight_test.exs` and `gates_since_test.exs` pass; `mix gatehouse.handback` failed on `GatesSinceTest` before this and not after.
+  - Fault-injection: the local ceiling set back to the 2 s timeout, with a check that sleeps 3 s.
+  - Caught-by: `testing/FR-1236` timeout scenario in `gate_preflight_test.exs` still holds for the database; the local-ceiling case is covered by `gates_since_test.exs` under load only.
+
+- [x] 5.3 A tracked `package.json` that depends on `playwright` or `@playwright/test` with no tracked `package-lock.json` and no `node_modules/<dep>` fails the preflight, naming the file and `npm install --prefix <dir>`; the tracked-lock case with no `node_modules` ends the prepush at 75 with `npm ci --prefix assets`.
+  - Verified: `gate_preflight_test.exs` 13 tests pass, 3 of them new.
+  - Fault-injection: the `Gatehouse.Preflight.Unlocked.gaps/2` call replaced by an empty list.
+  - Caught-by: `testing/FR-1236/S1` "a Playwright dependency with no tracked lock and no node_modules is a gap" in `gate_preflight_test.exs` (fails).

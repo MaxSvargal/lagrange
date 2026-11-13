@@ -25,10 +25,22 @@ defmodule Lagrange.Loop.Worktree do
   def create(repo, path, branch, from, opts \\ []) do
     File.mkdir_p!(Path.dirname(path))
 
-    with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]) do
-      LaneNew.node_modules(repo, path)
-      if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
-    end
+    with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]),
+         do: placed(repo, path, opts)
+  end
+
+  @doc "Adds a worktree at `path` on the existing `branch`, prepared as `create/5` prepares one."
+  @spec checkout(Path.t(), Path.t(), String.t(), keyword()) :: :ok | {:error, term()}
+  def checkout(repo, path, branch, opts \\ []) do
+    File.mkdir_p!(Path.dirname(path))
+
+    with {:ok, _} <- Git.run(repo, ["worktree", "add", path, branch]),
+         do: placed(repo, path, opts)
+  end
+
+  defp placed(repo, path, opts) do
+    LaneNew.node_modules(repo, path)
+    if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
   end
 
   @doc "Adds a branch `branch` from `from` in `repo` without checking it out."

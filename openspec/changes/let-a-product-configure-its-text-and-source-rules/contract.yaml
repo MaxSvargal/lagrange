@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1223/S1
+    test: test/gatehouse/text_forbid_test.exs
+    app: gatehouse
+  - id: verification/FR-1223/S2
+    test: test/gatehouse/text_forbid_test.exs
+    app: gatehouse
+  - id: verification/FR-1223/S3
+    test: test/gatehouse/text_forbid_test.exs
+    app: gatehouse
+  - id: verification/FR-1223/S4
+    test: test/gatehouse/text_forbid_test.exs
+    app: gatehouse
+  - id: verification/FR-1224/S1
+    test: test/gatehouse/source_rules/test_headers_test.exs
+    app: gatehouse
+  - id: verification/FR-1224/S2
+    test: test/gatehouse/source_rules/test_headers_test.exs
+    app: gatehouse
+  - id: verification/FR-1224/S3
+    test: test/gatehouse/source_rules/test_headers_test.exs
+    app: gatehouse
+  - id: verification/FR-1225/S1
+    test: test/gatehouse/source_rules/comment_ratio_test.exs
+    app: gatehouse
+  - id: verification/FR-1225/S2
+    test: test/gatehouse/source_rules/comment_ratio_test.exs
+    app: gatehouse
+  - id: verification/FR-1225/S3
+    test: test/gatehouse/source_rules/comment_ratio_test.exs
+    app: gatehouse

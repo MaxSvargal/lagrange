@@ -23,6 +23,7 @@ defmodule Gatehouse.Config do
     :compile_connected,
     :memory,
     :skill_budget,
+    :skills,
     :complexity,
     :registries,
     :package_surface,
@@ -46,6 +47,7 @@ defmodule Gatehouse.Config do
     :prices_as_of,
     :lanes,
     :review,
+    :preflight,
     :handback,
     :extensions
   ]

@@ -532,7 +532,7 @@ defmodule Gatehouse.Gates do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
     free = Keyword.take(opts, [:free])
-    refuse_below_floor(gate, [root: root] ++ free)
+    refuse_below_floor(gate, [root: root] ++ free ++ Keyword.take(opts, [:preflight]))
     say_base(root)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
@@ -542,7 +542,7 @@ defmodule Gatehouse.Gates do
     step_opts = [
       changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
-      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
+      on_result: red_first(gate, root, Keyword.get(opts, :on_result, fn _result -> :ok end)),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
     ]
 
@@ -571,11 +571,45 @@ defmodule Gatehouse.Gates do
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
 
+  # A failing step is said and recorded as it ends, not at the summary
+  # (`testing/FR-1238`); its findings were printed by the step runner.
+  defp red_first(gate, root, on_result) do
+    fn result ->
+      if result.status == :failed do
+        Mix.shell().error(
+          "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; the gate goes on"
+        )
+
+        with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
+             do: Mix.shell().error(line)
+      end
+
+      on_result.(result)
+    end
+  end
+
+  # The inputs a prepush needs, named in seconds before its first step
+  # (`testing/FR-1236`).
+  defp preflight(:prepush, root, opts) do
+    case Gatehouse.Preflight.run([root: root, gate: :prepush] ++ opts) do
+      {:ok, line} ->
+        Mix.shell().info(line)
+
+      {:gaps, lines} ->
+        Mix.shell().error(Enum.join(lines, "\n"))
+        exit({:shutdown, @tempfail})
+    end
+  end
+
+  defp preflight(_gate, _root, _opts), do: :ok
+
   defp refuse_below_floor(gate, opts) do
     with {:environment, _kind, line} <- Gatehouse.Disk.check(gate, opts) do
       Mix.shell().error(line)
       exit({:shutdown, @tempfail})
     end
+
+    preflight(gate, opts[:root], Keyword.take(opts, [:free]) ++ Keyword.get(opts, :preflight, []))
   end
 
   # The thunk that runs `steps` for `gate`: scoped by the diff for a

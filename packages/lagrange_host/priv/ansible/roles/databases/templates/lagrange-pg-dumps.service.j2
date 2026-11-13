@@ -1,0 +1,10 @@
+# Written by the databases role (deployment/FR-374); a hand edit is restored.
+[Unit]
+Description=Dump each PostgreSQL cluster of the loop host and check the dump restores
+After=postgresql.service
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart={{ lagrange_pg_dump_bin }} {{ lagrange_pg_dump_dir }} daily {{ lagrange_pg_dump_daily_keep }} --check

@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-13
+status: approved
+level: platform
+blast_radius: contained
+autonomy: attended
+stream: coding-loop

@@ -15,4 +15,8 @@ if config_env() == :test do
     pool_size: 10
 
   config :logger, level: :warning
+
+  # A test never appends to the host's verdict stream (`coding-loop/FR-362`);
+  # a test that reads one names its own through `LAGRANGE_VERDICTS`.
+  config :lagrange_loop, verdicts: :off
 end

@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: Lagrange.Loop.Prompt.note_schema(),
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
   defp executable!(path, body) do
@@ -160,7 +160,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
     for req <- [request, %{request | resume: "id"}] do
@@ -180,7 +180,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
     args = Cli.args(request, "id")

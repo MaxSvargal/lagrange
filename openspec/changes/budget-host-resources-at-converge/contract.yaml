@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-378/S1
+    test: test/loop_budget_test.exs
+    app: lagrange_host
+  - id: deployment/FR-378/S2
+    test: test/loop_budget_test.exs
+    app: lagrange_host
+  - id: deployment/FR-378/S3
+    test: test/loop_budget_test.exs
+    app: lagrange_host
+  - id: testing/FR-1252/S1
+    test: test/gatehouse/heavy_run_need_test.exs
+    app: gatehouse
+  - id: testing/FR-1252/S2
+    test: test/gatehouse/heavy_run_need_test.exs
+    app: gatehouse
+  - id: testing/FR-1253/S1
+    test: test/mix/tasks/lagrange_db_preflight_need_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-1253/S2
+    test: test/mix/tasks/lagrange_db_preflight_need_test.exs
+    app: lagrange_kernel

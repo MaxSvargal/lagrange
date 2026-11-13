@@ -137,6 +137,12 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
+  [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
+  above the cores, runs on the host's `lagrange-lane-gate` on its exact
+  working tree and records the host's pass as the tree's verdict; a busy or
+  silent host leaves it waiting locally after one line.
+  `GATEHOUSE_LOCAL_ONLY=1` keeps it local.
 - `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
   gate tables, generated on demand and never committed; edit a package's
   `mix.exs` description or a context's `@moduledoc`, not a row.

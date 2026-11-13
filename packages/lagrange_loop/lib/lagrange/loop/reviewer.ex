@@ -77,7 +77,7 @@ defmodule Lagrange.Loop.Reviewer do
       schema: @schema,
       tools: @tools,
       env: [],
-      on_call: fn context -> if context >= budget, do: :halt, else: :cont end
+      on_call: fn context, _id -> if context >= budget, do: :halt, else: :cont end
     }
 
     result =

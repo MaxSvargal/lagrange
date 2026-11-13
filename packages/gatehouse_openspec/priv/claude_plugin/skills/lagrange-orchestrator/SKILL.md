@@ -38,9 +38,11 @@ mode. Otherwise run `mix help lagrange.loop` in the product: if it
 prints the task, use loop mode through `mix lagrange.loop`. Never mix: in
 loop mode do not spawn coders for a change the loop runs.
 
-Outside the plugin (Cursor, or a Claude Code project without the
-marketplace), `mix gatehouse.openspec.skills --agents claude,cursor`
-installs this skill and, once the loop exists, the `lagrange-loop` entry.
+Outside the plugin (Cursor, Codex, or a Claude Code project without the
+marketplace), `mix gatehouse.openspec.skills --role operator --agents
+claude,codex` installs this skill, unless the product ships it to its
+loop sessions, and, once the loop exists, the `lagrange-loop` entry, as
+files git ignores in this checkout only.
 
 ## Start of a session
 

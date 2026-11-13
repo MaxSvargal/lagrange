@@ -180,6 +180,23 @@
       ansible.builtin.assert:
         that: not loop_fresh.stat.exists
 
+    # deployment/FR-370/S1: the idempotence step is the second converge that changes nothing
+    - name: The lane-gate entry, its settings and both seats' clones of the demo row
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test -x /usr/local/bin/lagrange-lane-gate
+          env=/home/dev1/.config/lagrange/lane-gate-demo.env
+          grep -qx 'LANE_GATE_SEATS=2' "$env"
+          grep -qx 'LANE_GATE_FLOOR=4' "$env"
+          grep -qx 'LANE_GATE_CLONE=/home/dev1/lane-gate/demo' "$env"
+          sudo -u dev1 git -C /home/dev1/lane-gate/demo rev-parse --git-dir
+          sudo -u dev1 git -C /home/dev1/lane-gate/demo-2 rev-parse --git-dir
+          test ! -e /home/dev1/lane-gate/demo-3
+          test ! -e /home/dev1/.config/lagrange/lane-gate-fresh.env
+      changed_when: false
+
     # testing/FR-1189 : the topology suite's container variant
     - name: The mirror's green is main or behind it, and the owner's clone holds no local commit on main
       ansible.builtin.shell:

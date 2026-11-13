@@ -1,0 +1,67 @@
+# deployment/FR-372: when the newest older major's cluster of this name holds databases and the
+# pinned major's one is absent or holds none, the older one is upgraded into the pinned major
+# (`upgrade.yml`) instead of an empty cluster being created beside it.
+- name: The clusters of this name on the pinned major and older ones, oldest first
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v v={{ lagrange_pg_version }} -v n={{ lagrange_dbc.name }}
+      '$2 == n && ($1 + 0) <= (v + 0)' | sort -k1,1n
+    executable: /bin/bash
+  register: lagrange_up_rows
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The pinned major's cluster of this name and the newest older one
+  ansible.builtin.set_fact:
+    lagrange_up_target: >-
+      {{ lagrange_up_rows.stdout_lines | map('split') | selectattr('0', 'equalto', lagrange_pg_version | string) | list | first | default([]) }}
+    lagrange_up_older: >-
+      {{ lagrange_up_rows.stdout_lines | map('split') | rejectattr('0', 'equalto', lagrange_pg_version | string) | list | last | default([]) }}
+
+- name: The databases the older cluster holds
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_up_older[5] }}"]
+  register: lagrange_up_older_dbs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_up_older | length > 0
+
+- name: The databases the pinned major's cluster holds
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_up_target[5] }}"]
+  register: lagrange_up_target_now
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_up_target | length > 0
+
+- name: Whether the older cluster is upgraded instead of an empty one created
+  ansible.builtin.set_fact:
+    lagrange_up_needed: >-
+      {{ lagrange_up_older | length > 0
+      and lagrange_up_older_dbs.rc == 0
+      and ((lagrange_up_older_dbs.stdout_lines[0] | default('')).split() | length > 3
+           or (lagrange_up_older_dbs.stdout_lines[1] | default('0')) | int > 0)
+      and (lagrange_up_target | length == 0
+           or (lagrange_up_target_now.rc == 0
+               and (lagrange_up_target_now.stdout_lines[0] | default('')).split() | length <= 3
+               and (lagrange_up_target_now.stdout_lines[1] | default('1')) | int == 0)) }}
+
+- name: An older cluster whose databases cannot be read is not passed over
+  ansible.builtin.assert:
+    that: lagrange_up_older | length == 0 or lagrange_up_older_dbs.rc == 0
+    fail_msg: >-
+      {{ lagrange_up_older[0] | default('') }}/{{ lagrange_dbc.name }} at {{ lagrange_up_older[5] | default('') }}:
+      its databases cannot be read ({{ lagrange_up_older_dbs.stderr | default('') }}), so
+      {{ lagrange_pg_version }}/{{ lagrange_dbc.name }} is not created beside it; check the data
+      directory, then converge again
+    quiet: true
+
+- name: The older cluster is upgraded into the pinned major
+  ansible.builtin.import_tasks: upgrade.yml
+  vars:
+    lagrange_up_from: "{{ lagrange_up_older }}"
+  when: lagrange_up_needed | bool

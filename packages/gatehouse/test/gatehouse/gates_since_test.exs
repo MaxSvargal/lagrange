@@ -5,7 +5,7 @@ defmodule Gatehouse.GatesSinceTest do
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
 
