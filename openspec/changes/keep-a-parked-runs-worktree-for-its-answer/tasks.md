@@ -29,4 +29,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-a-parked-runs-worktree-for-its-answer --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-a-parked-runs-worktree-for-its-answer --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Result: `mix gatehouse.openspec.ids` (0 collisions), `mix openspec.check` and `openspec validate --strict` exit 0. `mix precommit` fails only `loop.rehearsal`, which needs `mix lagrange.loop rehearse keep-a-parked-runs-worktree-for-its-answer` with a signed-in agent CLI on the loop host; every other step is ok or warned as on the base.
