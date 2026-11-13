@@ -1,26 +1,20 @@
 defmodule Gatehouse.HeavyRun do
   @moduledoc """
   Heavy runs on this machine take turns (`testing/FR-935`): a full suite, a
-  push gate, a Molecule scenario or an image build. A run holds one seat, a
-  listening loopback port, so the kernel frees it when its holder dies, and no
-  sleeper can keep it past the work. There is one seat unless
-  `GATEHOUSE_HEAVY_RUNS` names more; the extra seats are the ports below the
-  first, two apart. A record beside the port says who holds it, for a waiter
-  to print; the port alone decides. A light run, such as a lane's
-  `mix precommit`, takes no seat and waits on none.
+  push gate, a Molecule scenario or an image build. A run holds a seat, a
+  loopback port the kernel frees when its holder dies: one seat unless
+  `GATEHOUSE_HEAVY_RUNS` names more, the ports below the first, two apart. A
+  record beside the port names the holder for a waiter; the port alone
+  decides. A light run, such as `mix precommit`, takes no seat.
 
   `hold/2` is a whole run, `turn/2` one scenario or image build and `slot/2` a
-  test lane's seat (`testing/FR-901`); a run's turns take one of its turn
-  slots, past the lane slots (`testing/FR-1094`). `GATEHOUSE_HEAVY_PORT` moves the first
-  seat and the slots after it, for a test. Holding a seat, a run first refuses
-  below the Docker VM's free-disk floor (`Gatehouse.HeavyRun.DockerDisk`,
-  `testing/FR-945`).
-
-  A host that sets `GATEHOUSE_HOST_HEAVY_RUNS` bounds the heavy runs of every
-  product on it (`testing/FR-1231`): a run alone takes one of that many host
-  seats after its product's seat, the ports from `GATEHOUSE_HOST_HEAVY_PORT`
-  (47000) down, two apart, with their records in `/tmp` for every account to
-  read.
+  test lane's seat (`testing/FR-901`); turns take slots past the lane slots
+  (`testing/FR-1094`). `GATEHOUSE_HEAVY_PORT` moves the first seat, for a test.
+  A run first refuses below the Docker VM's free-disk floor
+  (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`). Under
+  `GATEHOUSE_HOST_HEAVY_RUNS` a run alone then takes one of that many seats
+  shared by every product on the host, from `GATEHOUSE_HOST_HEAVY_PORT` (47000)
+  down, their records in `/tmp` (`testing/FR-1231`).
   """
 
   alias Gatehouse.HeavyRun.{DockerDisk, Records, Turns}

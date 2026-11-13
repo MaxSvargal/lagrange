@@ -11,13 +11,12 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
       mix gatehouse.heavy boot
       mix gatehouse.heavy -- molecule test -s push_deploy
 
-  `enqueue` prints the run's id at once; runs start in the order they were
-  enqueued as seats free, a run with `--after` only once that run ended, and
-  `--timeout` counts from the start. `wait` exits with the run's status and
-  prints its log's last 40 lines, 75 for a run lost to a reboot or a killed
-  runner, 124 at the deadline. `boot` is the pass a host runs at start. A bare
-  command is `enqueue` then `wait`, printing the log as it grows; inside a
-  heavy run it runs at once.
+  `enqueue` prints the run's id; runs start in enqueue order as seats free, one
+  with `--after` once that run ended, its `--timeout` counted from the start.
+  `wait` exits with the run's status and prints its log's last 40 lines: 75
+  for a run lost to a reboot or a killed runner, 124 at the deadline. `boot` is
+  a host's start pass. A bare command is `enqueue` then `wait`, following the
+  log; inside a heavy run it runs at once.
   """
   use Mix.Task
 
