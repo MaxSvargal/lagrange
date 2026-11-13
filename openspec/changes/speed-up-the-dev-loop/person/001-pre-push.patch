@@ -1,4 +1,5 @@
 Recommended: apply: after a recorded prepush pass, the hook starts the non-blocking canary detached, once the push lands (design.md Decision 6, task 6.2). Until it is applied, the push gate's canary step keeps building every product.
+Blast-radius: coupled
 
 --- a/.githooks/pre-push
 +++ b/.githooks/pre-push
