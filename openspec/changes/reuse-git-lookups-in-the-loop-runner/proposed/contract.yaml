@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-414/S1
+    test: test/lagrange/loop/git_cache_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-415/S1
+    test: test/lagrange/loop/snapshot_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-415/S2
+    test: test/lagrange/loop/snapshot_reuse_test.exs
+    app: lagrange_loop
