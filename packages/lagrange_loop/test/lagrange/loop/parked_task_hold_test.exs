@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-363 a task with a waiting run starts no session in a later run, and a repeated ask is one counted item
 defmodule Lagrange.Loop.ParkedTaskHoldTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Runner}
   alias Lagrange.Loop.Store.{Item, Loop, TaskRun}

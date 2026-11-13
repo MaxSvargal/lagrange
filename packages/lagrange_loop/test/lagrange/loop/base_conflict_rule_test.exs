@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-364 a base-conflict ask a tool resolves is answered by a gated rule merge, any other stays
 defmodule Lagrange.Loop.BaseConflictRuleTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{AskStream, Git, Inbox}
 

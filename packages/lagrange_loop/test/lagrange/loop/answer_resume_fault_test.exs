@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-381 an answer that fails after it resumed the run returns the run to waiting with its ask and ref, names the failed step in one line and loses no uncommitted change
 defmodule Lagrange.Loop.AnswerResumeFaultTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
   alias Lagrange.Loop.Store.TaskRun

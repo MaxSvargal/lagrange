@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone
 defmodule Lagrange.Loop.WatchReapTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}

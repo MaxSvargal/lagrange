@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-375 an answer to a run whose worktree a sweep removed adds it back from the branch, else the kept ref's parent, else the base, and the answer's turn starts
 defmodule Lagrange.Loop.AnswerWorktreeTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
 

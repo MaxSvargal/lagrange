@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-362 a parked run's ask is a verdict stream row when it is raised, and its answer or withdrawal closes it
 defmodule Lagrange.Loop.AskRowTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{AskStream, Runner}
   alias Lagrange.Loop.Store.{Loop, TaskRun}

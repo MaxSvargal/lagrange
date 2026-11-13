@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-377 a note-less halt at the context budget continues once in a fresh session
 defmodule Lagrange.Loop.OverflowContinueTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 

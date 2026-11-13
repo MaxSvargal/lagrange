@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-382 an answer hands a base or kept-diff conflict to its coder's turn, and parks again with the tree reset when the turn leaves it
 defmodule Lagrange.Loop.AnswerConflictTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Git, Runner}
   alias Lagrange.Loop.Store.TaskRun

@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.RepoHoldersTest do
   # needs, whatever Ecto's default pool, and names itself in
   # `application_name`, so a host counting backends can tell which process
   # holds them (coding-loop/FR-387, coding-loop/FR-388).
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Ecto.Adapters.SQL
 
