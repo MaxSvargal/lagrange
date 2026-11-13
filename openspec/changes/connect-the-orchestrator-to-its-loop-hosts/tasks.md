@@ -1,0 +1,27 @@
+## 0. Order
+
+- [ ] 0.1 Before this change starts, land `drive-a-loop-from-a-chat-within-limits` task 1.2 (the loop's MCP server) and `hand-the-orchestrator-to-a-fresh-session` (the brief); their priorities are set ahead of this change. Verify: both are `implemented` or their tasks named here are ticked on the base this change starts from.
+
+## 1. Hosts and the install
+
+- [ ] 1.1 Write `coding-loop/FR-404/S1` to `S4` first, then add `hosts`, `hosts add`, `hosts check` and `hosts remove` to `mix lagrange.loop` over a `Lagrange.Loop.Hosts` module, with the SSH call behind a behaviour the tests script; verify S1 to S4; oracle: keying by the root path when an origin exists fails S2, and accepting a target with a password fails S4.
+- [ ] 1.2 Install Codex on a scratch account and record where it loads repository skills and how it reads user-scope MCP servers; correct design D3 if they differ, then add the `codex` target to `Gatehouse.OpenSpec.SkillsInstall`. Verify: a `MEASURED` line with the Codex version, and the scratch Codex session lists `lagrange-orchestrator`.
+- [ ] 1.3 Write `coding-loop/FR-405/S1` to `S3` first, then make `mix lagrange_gen.install` compose the skills install with detection and `--agents`, and keep the per-host MCP entries from `hosts add` and `hosts remove`; verify S1 to S3; oracle: writing the entries into `.mcp.json` of the product fails S2.
+
+## 2. The picture
+
+- [ ] 2.1 Write `coding-loop/FR-407/S1` to `S3` first, then add `dashboard [--json]` composing the existing commands read-only, with `unavailable` sections and the 24 KB cap; verify S1 to S3; oracle: falling back to the previous friction report fails S2, and cutting the oldest drafts instead of keeping the newest fails S3.
+- [ ] 2.2 Add `hosts` and `dashboard` to the loop's MCP tool list and to `references/tools.md`; verify the name check of `coding-loop/FR-121` passes over the shipped skill.
+
+## 3. The skill
+
+- [ ] 3.1 Rewrite the skill's "Mode" and "Start of a session" as design D5 and D6 state: hosts first, the one question when there is none, the SSH fallback, the opening picture, remote-first placement, and the background waits of D7; keep `SKILL.md` under 300 lines.
+- [ ] 3.2 Write `coding-loop/FR-411/S1` and `S2` first, then add `references/practices.md` with the practices of design.md, each with its `Evidence:` line, and the check in `test/claude_plugin_test.exs`; verify S1 and S2; oracle: accepting an `Evidence:` line naming a lesson row that does not exist passes S1's copy.
+- [ ] 3.3 Add evals to `evals/evals.json` for FR-406/S1, FR-408/S1 and FR-409/S1, and run them in the live tier of `ship-the-orchestrator-skill`.
+
+## 4. Live tier and measurement
+
+- [ ] 4.1 Write `coding-loop/FR-406/S1`, `S2`, `FR-408/S1`, `S2`, `FR-409/S1`, `S2` and `FR-410/S1` as live-tier tests over a fixture host; verify each.
+- [ ] 4.2 Run the install and a first session in Claude Code, Cursor and Codex on a scratch product against the staging loop host; record which harness reached the opening picture and how.
+- [ ] 4.3 Measure the time from the operator's first message to the opening picture with one reachable host; record it as `MEASURED` against the proposal's 120 s target.
+- [ ] 4.4 Run `mix precommit` and `openspec validate connect-the-orchestrator-to-its-loop-hosts --strict`.
