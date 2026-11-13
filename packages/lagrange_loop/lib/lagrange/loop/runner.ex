@@ -14,7 +14,9 @@ defmodule Lagrange.Loop.Runner do
   (an `Lagrange.Loop.Agent`, default `Lagrange.Loop.Agent.Cli`),
   `:agent_opts`, `:check` (`fn dir, gate, base, opts -> check end`, opts
   holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
-  `:prepare` (default true), `:preflight` (options of
+  `:prepare` (default true), `:refetch` (`fn dir -> :ok | {:error, reason}
+  end`, refetching a rule merge's dependencies, default
+  `Lagrange.Loop.Worktree.prepare/1` when preparing), `:preflight` (options of
   `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
@@ -28,6 +30,8 @@ defmodule Lagrange.Loop.Runner do
 
   alias Lagrange.Loop.{
     Accounts,
+    AskStream,
+    BaseRule,
     Batch,
     Config,
     Finish,
@@ -251,6 +255,7 @@ defmodule Lagrange.Loop.Runner do
       prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
+      refetch: opts[:refetch] || if(Keyword.get(opts, :prepare, true), do: &Worktree.prepare/1),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress]
     }
@@ -695,14 +700,69 @@ defmodule Lagrange.Loop.Runner do
         :ok ->
           start_task(st, task, switched)
 
-        {:conflict, ask} ->
-          st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
-          park_on_base(st, task, ask)
+        {:conflict, ask, paths} ->
+          case by_rule(st, task, paths) do
+            {:answered, answer} ->
+              rule_answered(st, task, switched, ask, answer)
+
+            {:left, note} ->
+              st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
+              park_on_base(st, task, ask <> "; " <> note)
+          end
       end
     end
   end
 
+  # `coding-loop/FR-364`: the platform's answer to a base conflict a tool
+  # resolves, gated by the product's commit gate on the merged tree.
+  defp by_rule(st, task, paths) do
+    gate = st.config[:gate]
+
+    BaseRule.attempt(st.worktree, st.brings, paths,
+      refetch: Map.get(st, :refetch),
+      gate: fn dir ->
+        check = st.check.(dir, gate, st.base, gate_opts(st, task.change, task.id))
+        trace(st, task.change, task.id, gate, check)
+        check
+      end
+    )
+  end
+
+  # The ask is raised and answered at once, so its row, its answer and its
+  # audit row name the rule; the task then runs on the merged branch.
+  defp rule_answered(st, task, switched, ask, %{rule: rule, rules: rules, merge: merge}) do
+    paths = rules |> Map.keys() |> Enum.sort()
+    run = parked_on_base(st, task, ask)
+
+    text =
+      "rule:#{rule} merged #{st.brings} into the branch at #{merge}; Answered-By: rule:#{rule}"
+
+    record(st, run, task.change, "answered", %{
+      "task" => task.id,
+      "answer" => text,
+      "answered_by" => "rule:" <> rule
+    })
+
+    record(st, run, task.change, "rule_answered", %{
+      "task" => task.id,
+      "rule" => rule,
+      "rules" => rules,
+      "paths" => paths,
+      "merge" => merge
+    })
+
+    AskStream.rule_answered(run, rule, paths, merge)
+    run = Ash.update!(run, %{}, action: :resume)
+    Inbox.withdraw_group(st.root, run, ask)
+    start_task(st, task, switched, run)
+  end
+
   defp park_on_base(st, task, ask) do
+    _run = parked_on_base(st, task, ask)
+    {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  defp parked_on_base(st, task, ask) do
     run =
       Ash.create!(
         TaskRun,
@@ -725,7 +785,6 @@ defmodule Lagrange.Loop.Runner do
     })
 
     Ash.update!(run, %{ask: ask}, action: :park)
-    {%{st | session: nil, last_check: nil}, :waiting}
   end
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
@@ -775,10 +834,11 @@ defmodule Lagrange.Loop.Runner do
     {:conflict,
      "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
        Enum.join(paths, ", ") <>
-       "; merge #{st.brings} into the branch resolving these paths, then answer"}
+       "; merge #{st.brings} into the branch resolving these paths, then answer", paths}
   end
 
-  defp start_task(st, task, switched) do
+  # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
+  defp start_task(st, task, switched, given \\ nil) do
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
     running = running(st, task)
@@ -808,6 +868,7 @@ defmodule Lagrange.Loop.Runner do
 
     run =
       running ||
+        (given && Ash.update!(given, %{session_id: st.session.id}, action: :note_session)) ||
         Ash.create!(
           TaskRun,
           %{
@@ -2040,7 +2101,7 @@ defmodule Lagrange.Loop.Runner do
         :ok ->
           deliver(st, run, task, rewrite, text, file)
 
-        {:conflict, ask} ->
+        {:conflict, ask, _paths} ->
           record(st, run, run.change, "verdict", %{
             "task" => run.task,
             "verdict" => "waiting",

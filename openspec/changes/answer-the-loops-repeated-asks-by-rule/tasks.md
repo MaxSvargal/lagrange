@@ -11,7 +11,10 @@
 
 ## 2. Rule answers
 
-- [ ] 2.1 After 1.2, write `coding-loop/FR-364/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/base_conflict_rule_test.exs` with fixture repositories carrying `.gitattributes` drivers and a stubbed gate; S1 is red on the base, where the ask waits. Then add the rule of design D3 to D5. Verify S1 to S4. Oracle: qualifying an ask when any one path has a driver merges `runner.ex` in S3; answering before the gate passes S1 and fails S4.
+- [x] 2.1 After 1.2, write `coding-loop/FR-364/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/base_conflict_rule_test.exs` with fixture repositories carrying `.gitattributes` drivers and a stubbed gate; S1 is red on the base, where the ask waits. Then add the rule of design D3 to D5. Verify S1 to S4. Oracle: qualifying an ask when any one path has a driver merges `runner.ex` in S3; answering before the gate passes S1 and fails S4.
+  Verify: `MIX_ENV=test mix test test/lagrange/loop/base_conflict_rule_test.exs` (4 tests, 0 failures); the whole `packages/lagrange_loop` suite (422 passed); `mix precommit` green except `loop.rehearsal`, which needs a rehearsal of lib tree `838352c44bc5b1c2a71195be3755f55316ff289e` on a host with the agent token.
+  Fault-injection: qualifying the ask when any one path is covered (`Enum.all?` over nil rules in `BaseRule.attempt/4`) fails S3 on `"no rule covers lib/lagrange/loop/runner.ex"`; skipping the gate in `BaseRule.merge/5` fails S4, which converges instead of waiting.
+  Caught-by: `base_conflict_rule_test.exs` `coding-loop/FR-364/S3`, `coding-loop/FR-364/S4`.
 
 ## 3. Gates
 
