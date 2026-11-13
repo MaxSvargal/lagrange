@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- `priv/mix/gate_slot.exs` moves a plain `mix precommit` to the loop host
+  (`testing/FR-1247`, `Gatehouse.GateSlot.Offload`). With `handback:
+  [host:, path:, remote:]` in `.gatehouse.exs`, a run that waited `tests:
+  [offload_wait:]` seconds (60) for a local slot, or that finds the
+  one-minute load above the cores, commits its working tree through a copy
+  of the index (no branch, index or stash entry changes), bundles it over
+  the newest commit the `remote:` mirror holds and pipes it to `ssh HOST
+  lagrange-lane-gate REPO` (`REPO` is `handback: [repo:]` or the last
+  segment of `path:`). The host's output streams and its status is the
+  command's; a pass is recorded as the tree's `precommit` verdict, so the
+  next local run reports it passed. A busy host (exit 75), one that does not
+  answer (255) or one that refuses prints one line and the run waits for
+  its local slot; each run asks once. `GATEHOUSE_LOCAL_ONLY=1` keeps every
+  run local.
+
 - `mix gatehouse.handback` hands the heavy tiers to a loop host
   (`testing/FR-1210`, `testing/FR-1211`). With `handback: [host:, path:,
   remote:, fast:]` in `.gatehouse.exs` the trial-merge worktree runs only

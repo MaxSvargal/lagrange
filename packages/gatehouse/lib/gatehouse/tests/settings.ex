@@ -6,7 +6,9 @@ defmodule Gatehouse.Tests.Settings do
   file, the pass store's name, the lane table and the parts a gate splits
   the selection into, the tags that key a test (`key_tags:`, the first
   one a test holds wins), when a test is flaky (`flake:`), and the project's
-  tier file (`tiers:`).
+  tier file (`tiers:`). `offload_wait:` (seconds, 60) is how long a plain
+  `mix precommit` waits for a local gate slot before it asks the loop host
+  (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`).
   """
 
   defstruct [
@@ -49,7 +51,9 @@ defmodule Gatehouse.Tests.Settings do
     rule_tests: nil,
     tiers: "ops/tiers.exs",
     key_tags: [:subject, :scenario],
-    flake: @flake
+    flake: @flake,
+    # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
+    offload_wait: 60
   ]
 
   @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."

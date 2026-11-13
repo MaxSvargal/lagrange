@@ -186,6 +186,25 @@ converting tests (proposal, Non-Goals).
   on the loop host's measured 91% idle at load 5 it is 11 of 16, so the
   floor of 4 refuses only a host that is really busy. The seats share the
   prepush clones' recorded passes (`deployment/FR-263`).
+  *Workstation side, as built (task 6.2):* only a plain `mix precommit`
+  (the alias with no arguments) moves, and once per run. The commit is not
+  `git stash create`: that leaves untracked files out, so its tree is not
+  the tree a precommit verdict is keyed on (`Gatehouse.Gates.tree_hash/1`)
+  and a new file would be missing on the host. It is `git commit-tree` on
+  HEAD over a tree written from a copy of the index after `git add -A`,
+  the same tree the verdict keys; like `stash create` it touches no branch,
+  index or stash. A bundle needs a ref, so the commit gets a
+  `refs/gatehouse/lane-gate/*` ref that is deleted as soon as the bundle
+  is written. The base is the merge base of HEAD and the mirror's branch
+  heads that this clone holds. The pass is not imported with `mix
+  gatehouse.passed.import`, which keys a pass by commit and runs in the
+  compiled project, while the gate slot runs before compile: when the
+  host's `runs tree` line names the tree sent, the slot appends that tree's
+  `precommit` verdict row (`testing/FR-1033`, with `from:` naming the
+  host), the row `mix precommit` reads to report a tree passed (S2). The
+  wait is `tests: [offload_wait:]`, which `Gatehouse.Tests.Settings` now
+  accepts; the product is `handback: [repo:]` or the last segment of
+  `handback: [path:]`.
 
 ## Enforcement
 
