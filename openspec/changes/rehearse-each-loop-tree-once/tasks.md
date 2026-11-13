@@ -1,6 +1,8 @@
 ## 1. One turn
 
-- [ ] 1.1 Write `coding-loop/FR-351/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearsal_once_test.exs` with a fake agent that counts its starts; S1 is red on the base, where `rehearse` takes one change. Then let `Rehearsal.run/3` take a list and write each record (design D1, D2), and add `rehearse CHANGE...` and `--stale` to `mix lagrange.loop`. Verify S1, S2 and the existing `coding-loop/FR-246` scenarios. Oracle: running the turn once per change fails S1 on the start count; writing records before the outcome is known fails S2.
+- [x] 1.1 Write `coding-loop/FR-351/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearsal_once_test.exs` with a fake agent that counts its starts; S1 is red on the base, where `rehearse` takes one change. Then let `Rehearsal.run/3` take a list and write each record (design D1, D2), and add `rehearse CHANGE...` and `--stale` to `mix lagrange.loop`. Verify S1, S2 and the existing `coding-loop/FR-246` scenarios. Oracle: running the turn once per change fails S1 on the start count; writing records before the outcome is known fails S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex -- run one turn per change of the list; then, separately, write each rehearsal.txt before the turn runs
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rehearsal_once_test.exs -- coding-loop/FR-351/S1 fails because the second start of the agent finds no recorded turn; coding-loop/FR-351/S2 finds the early record in place of the old one
 
 ## 2. The land
 
