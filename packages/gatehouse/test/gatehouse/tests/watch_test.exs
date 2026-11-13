@@ -4,7 +4,7 @@ defmodule Gatehouse.Tests.WatchTest do
 
   alias Gatehouse.Tests.Watch
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "a closed port's queued exit status is the result", %{tmp_dir: dir} do
     port = make_ref()

@@ -39,7 +39,7 @@ defmodule Gatehouse.ReviewTest do
   alias Gatehouse.Review.Finding
   alias Gatehouse.ReviewTest.{Loud, Missing, Quiet}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp review(dir, sources, opts \\ []) do
     Review.run(

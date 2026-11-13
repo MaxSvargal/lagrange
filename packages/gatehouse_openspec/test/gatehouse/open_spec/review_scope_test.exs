@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ReviewScopeTest do
   alias Gatehouse.OpenSpec.ReviewScope
   alias Gatehouse.Review.{Diff, Finding}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp git!(dir, args) do
     {out, 0} =

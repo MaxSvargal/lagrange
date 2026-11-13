@@ -4,7 +4,7 @@ defmodule LagrangeHost.LoopHostUnitRestartTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @unit "lagrange-loop-demo.service"

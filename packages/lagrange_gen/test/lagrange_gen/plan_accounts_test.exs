@@ -85,7 +85,7 @@ defmodule LagrangeGen.PlanAccountsTest do
     Rewrite.Source.get(source, :content)
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-238/S1"
   test "platform/FR-238/S1 an entity moved to its organization is neither seeded nor claimed",
        %{tmp_dir: dir} do
@@ -97,7 +97,7 @@ defmodule LagrangeGen.PlanAccountsTest do
     assert "priv/repo/seeds/design.exs" in changed(igniter)
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-238/S2"
   test "platform/FR-238/S2 an unchanged plan changes no account file", %{tmp_dir: dir} do
     igniter = apply_plan(app(), plan("visitor"), dir)
@@ -105,7 +105,7 @@ defmodule LagrangeGen.PlanAccountsTest do
     assert Enum.filter(changed(igniter), &String.starts_with?(&1, "lib/test/accounts/")) == []
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "platform/FR-237/S3"
   test "platform/FR-237/S3 gen.plan names an edited claim it keeps", %{tmp_dir: dir} do
     files =

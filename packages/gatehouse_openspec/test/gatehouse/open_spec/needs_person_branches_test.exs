@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.NeedsPersonBranchesTest do
   alias Gatehouse.OpenSpec.PersonBranches
   alias Mix.Tasks.Gatehouse.NeedsPerson
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @today ~D[2026-11-06]
   @scr "openspec/changes/a/scr/001-x.md"
 

@@ -5,7 +5,7 @@ defmodule Gatehouse.ReportedEdgeTest do
 
   alias Gatehouse.Gates
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Edges do
     @moduledoc false

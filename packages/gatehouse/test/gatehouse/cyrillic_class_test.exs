@@ -1,7 +1,7 @@
 defmodule Gatehouse.CyrillicClassTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.Text
 

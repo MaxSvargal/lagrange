@@ -6,7 +6,7 @@ defmodule Gatehouse.EnvironmentTest do
   alias Gatehouse.{Catches, Config, Gates, GitFixture, Memory, Result, Step, Verdicts}
   alias Mix.Tasks.Gatehouse.Run
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @mib 1024 * 1024
   @gib 1024 * @mib

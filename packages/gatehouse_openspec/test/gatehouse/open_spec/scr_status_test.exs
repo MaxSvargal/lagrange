@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ScrStatusTest do
 
   alias Gatehouse.OpenSpec.{PersonQueue, ScrStatus}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp scr(status, decision \\ nil) do
     """

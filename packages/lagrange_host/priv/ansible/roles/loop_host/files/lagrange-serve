@@ -25,6 +25,7 @@ fail() { printf 'lagrange-serve: %s\n' "$1" >&2; exit "${2:-1}"; }
 row="$1" src="$2"
 case "$row" in '' | *[!a-z0-9_-]*) fail "$row is no row name" 2 ;; esac
 [ -r "$etc/$row/serve.conf" ] || fail "row $row serves no staging on this host ($etc/$row/serve.conf)" 2
+# shellcheck source=/dev/null
 . "$etc/$row/serve.conf"
 # Under sudo the release is read with the caller's rights, so root copies only what the caller
 # could read itself; root then unpacks it and owns the copy.
@@ -86,7 +87,7 @@ until answers; do
 done
 
 kept="$(readlink "$current")"
-ls -1 "$releases" | grep -v '\.new$' | sort -r | tail -n +4 | while read -r old; do
+find "$releases" -mindepth 1 -maxdepth 1 ! -name '*.new' -exec basename {} \; | sort -r | tail -n +4 | while read -r old; do
   [ "releases/$old" = "$kept" ] || rm -rf "${releases:?}/$old"
 done
 printf 'lagrange-serve: %s serves %s\n' "$row" "$name"

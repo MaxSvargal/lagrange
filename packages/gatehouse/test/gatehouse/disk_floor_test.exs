@@ -5,7 +5,7 @@ defmodule Gatehouse.DiskFloorTest do
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @mib 1024 * 1024
   @gib 1024 * @mib

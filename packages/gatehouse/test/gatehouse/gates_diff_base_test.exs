@@ -8,7 +8,7 @@ defmodule Gatehouse.GatesDiffBaseTest do
 
   alias Gatehouse.{Config, Gates, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     repo!(dir, %{"lib/a.ex" => "a\n", "docs/readme.md" => "r\n"})

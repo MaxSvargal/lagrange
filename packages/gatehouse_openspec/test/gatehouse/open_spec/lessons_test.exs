@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.LessonsTest do
 
   alias Gatehouse.OpenSpec.Lessons
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @delta """
   ## ADDED Requirements

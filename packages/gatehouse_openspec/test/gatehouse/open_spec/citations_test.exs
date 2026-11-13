@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.CitationsTest do
 
   alias Gatehouse.OpenSpec.Citations
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     put(

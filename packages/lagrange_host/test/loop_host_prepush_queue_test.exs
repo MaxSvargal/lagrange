@@ -3,7 +3,7 @@ defmodule LagrangeHost.LoopHostPrepushQueueTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   import LagrangeHost.LoopHostCase

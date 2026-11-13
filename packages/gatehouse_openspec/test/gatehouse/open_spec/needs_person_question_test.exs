@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.NeedsPersonQuestionTest do
 
   alias Mix.Tasks.Gatehouse.NeedsPerson
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @today ~D[2026-11-06]
 
   @patch """

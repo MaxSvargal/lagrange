@@ -6,7 +6,7 @@ defmodule Gatehouse.Tests.FlakeEventsTest do
 
   alias Gatehouse.Events
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @flip """
   defmodule FlipTest do

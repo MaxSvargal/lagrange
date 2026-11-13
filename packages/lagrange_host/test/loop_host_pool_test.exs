@@ -4,7 +4,7 @@ defmodule LagrangeHost.LoopHostPoolTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import LagrangeHost.LoopHostCase
   import LagrangeHost.LoopHostCheckoutsCase

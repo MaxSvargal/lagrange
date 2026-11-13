@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.HygieneTest do
 
   alias Gatehouse.OpenSpec.Hygiene
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     cwd = File.cwd!()

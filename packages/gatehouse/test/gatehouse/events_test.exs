@@ -8,7 +8,7 @@ defmodule Gatehouse.EventsTest do
 
   alias Gatehouse.{Catches, Events, Gates, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @lane_file %{
     "change" => "x",

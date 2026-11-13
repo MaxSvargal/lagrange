@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginFormatOnEditTest do
 
   @script Path.expand("../priv/claude_plugin/scripts/format-on-edit.sh", __DIR__)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")

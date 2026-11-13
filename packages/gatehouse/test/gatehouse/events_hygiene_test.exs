@@ -9,7 +9,7 @@ defmodule Gatehouse.EventsHygieneTest do
 
   alias Gatehouse.{Catches, Events, Gates, Result, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @trace """
   ** (MatchError) no match of right hand side value at /Users/someone/lagrange/lib/a.ex:12

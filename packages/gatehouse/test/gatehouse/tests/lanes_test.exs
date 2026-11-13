@@ -390,7 +390,7 @@ defmodule Gatehouse.Tests.LanesTest do
       refute File.exists?(Path.join(root, "tmp/old"))
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a lane runs its suite with no actor, whatever env it is handed",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "actor")
@@ -407,7 +407,7 @@ defmodule Gatehouse.Tests.LanesTest do
       assert File.read!(out) == "unset"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a lane's Python writes no bytecode beside the checkout's sources",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "bytecode")

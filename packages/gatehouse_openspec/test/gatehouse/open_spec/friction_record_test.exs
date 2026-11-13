@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.FrictionRecordTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @package Path.expand("../../..", __DIR__)
 

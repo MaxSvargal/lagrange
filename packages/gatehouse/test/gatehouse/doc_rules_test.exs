@@ -142,7 +142,7 @@ defmodule Gatehouse.DocRulesTest do
   end
 
   describe "byte rows against a base" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     import Gatehouse.DocsRepo, only: [sized: 1]
 

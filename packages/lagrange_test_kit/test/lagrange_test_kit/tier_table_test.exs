@@ -8,7 +8,7 @@ defmodule Mix.Tasks.LagrangeTestKit.TierTableTest do
 
   alias Mix.Tasks.LagrangeTestKit.TierTable
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tiers [
     %{tag: :soak, needs: "nothing, time", turned_on: "`SOAK=1`", runs_in: "the web lane"},

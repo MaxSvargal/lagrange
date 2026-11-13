@@ -4,7 +4,7 @@ defmodule LagrangeHost.SiteCohostMoleculeTest do
   use ExUnit.Case, async: true
 
   @moduletag :integration_docker
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(90)
 
   @fixture Path.expand("fixtures/site_cohost", __DIR__)

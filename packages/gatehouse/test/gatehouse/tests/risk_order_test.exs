@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
   alias Gatehouse.Tests.{Affected, Closure, Lanes, Recorder, Risk, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Table do
     @behaviour Gatehouse.Tests.Lanes.Table

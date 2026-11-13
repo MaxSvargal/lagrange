@@ -78,6 +78,8 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended, no text changes; the tasks go to a host lane.
+The orchestrator decided for the owner under standing permission 13 (full
+autonomy, granted in chat on 2026-11-14).

@@ -9,7 +9,7 @@ defmodule Mix.Tasks.LagrangeGen.CheckCommentsTest do
 
   alias Mix.Tasks.LagrangeGen.CheckComments
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "platform/FR-217/S1"
   @tag subject: "platform/FR-217/S1/a-comment-about-the-generator"

@@ -64,7 +64,7 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
     assert report.lanes["lane/x"].first_pass == %{total: 3, first: 1, adjusted: 2}
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1130/S3"
   test "lead time and rework", %{tmp_dir: root} do
     repo!(root, "2026-11-02T08:00:00Z")

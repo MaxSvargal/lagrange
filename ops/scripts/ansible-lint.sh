@@ -15,9 +15,13 @@ fi
 hash="$(shasum -a 256 requirements.yml | cut -d' ' -f1)"
 if [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then
   fresh=".collections.$$-$RANDOM"
-  trap 'rm -rf "$fresh"' EXIT
-  uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
-    ansible-galaxy collection install -r requirements.yml -p "$fresh" --force >&2 || exit 2
+  install_log="$(mktemp)" || exit 2
+  trap 'rm -rf "$fresh" "$install_log"' EXIT
+  if ! uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
+    ansible-galaxy collection install -r requirements.yml -p "$fresh" --force >"$install_log" 2>&1; then
+    cat "$install_log" >&2
+    exit 2
+  fi
   printf %s "$hash" >"$fresh/.requirements.sha256"
   if ! perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$fresh" .collections &&
     [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then

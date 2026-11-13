@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.PersonFilesTest do
 
   alias Gatehouse.OpenSpec.PersonFiles
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @diff """
   diff --git a/.gatehouse.exs b/.gatehouse.exs
