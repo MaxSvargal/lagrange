@@ -107,6 +107,8 @@ where they say more, follow them too.
   Start it with `systemd-run --user`.
 - Never cite or describe a script you could not read.
 - Send long output to a file and read its tail, not the whole stream.
+- A subagent waits with Monitor and calls no session tools (a subagent has none).
+- Quote any shell word with `*`, `=` or `[` (`'--include=*.ex'`, `'a[0]'`): zsh refuses an unquoted one.
 - No Python. English only in the repository.
 
 ## Text
