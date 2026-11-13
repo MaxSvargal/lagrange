@@ -1,7 +1,7 @@
 ## 1. Classify
 
-- [ ] 1.1 Write `coding-loop/FR-324/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`; red while `crashed/2` records no class. Then classify in `Watch.guarded/5` and store `class` and the code identity on the `crashed` event and the loop. Verify the test file and `watch_test.exs`. {tokens: 35000}
-  Fault-injection: the class is always `change`, and then it is `platform` for every exception.
+- [ ] 1.1 Write `coding-loop/FR-324/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`; red while `crashed/2` records no class. Then classify in `Watch.guarded/5` and store `class` and the code identity on the `crashed` event and the loop. Verify the test file and `watch_test.exs`. {tokens: 35000}
+  Fault-injection: the class is always `change`, then it is `platform` for every exception, and then `KeyError` is left off the platform list.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`.
 
 ## 2. Restart

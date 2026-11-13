@@ -1,6 +1,6 @@
 # SCR-001: a KeyError raised in a loop module is classed `change`, so the crash of 2026-11-11 would still end its loops failed
 
-Status: proposed
+Status: accepted
 
 Recommended: add `KeyError` to the exceptions of `coding-loop/FR-324` that are class `platform` when the first stacktrace frame is a module of the Lagrange packages.
 
@@ -100,6 +100,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: the owner in the orchestrator chat
+Date: 2026-11-13
+Rationale: accepted as proposed. Applied by the orchestrator under standing permission 12; blast radius contained. contract.yaml change is carried in a patch.

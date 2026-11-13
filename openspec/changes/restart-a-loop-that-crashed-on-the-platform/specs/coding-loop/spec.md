@@ -4,8 +4,8 @@
 
 `Watch.guarded/5` SHALL record, with the `crashed` event and on the loop,
 a `class`. The class SHALL be `platform` when the exception is an
-`UndefinedFunctionError`, a `FunctionClauseError` or a `:badfun` error whose
-first stacktrace frame is a module of the Lagrange packages, when the run's
+`UndefinedFunctionError`, a `FunctionClauseError`, a `KeyError` or a
+`:badfun` error whose first stacktrace frame is a module of the Lagrange packages, when the run's
 process ended with reason `:killed`, or when the loop's unit ended with
 result `oom-kill` or `signal` (`coding-loop/FR-273`). Every other
 exception SHALL be class `change`. A crash of class `change` SHALL end the
@@ -20,6 +20,11 @@ loop `failed` and the change SHALL stay finished for the watch, as before.
 - **GIVEN** a run that raises `RuntimeError` "boom"
 - **WHEN** `Watch.guarded/5` rescues it
 - **THEN** the class is `change`, the loop is `failed`, and the next tick says the watch does not start the change again
+
+#### Scenario: a missing key in a loop module is a platform crash {#coding-loop/FR-324/S3}
+- **GIVEN** a run that raises `KeyError` for key `:proofs` with first frame `Lagrange.Loop.Preflight.shared/2`
+- **WHEN** `Watch.guarded/5` rescues it
+- **THEN** the `crashed` event and the loop carry class `platform`
 
 ### Requirement: `coding-loop/FR-325` - a platform crash is started again on changed code or after a backoff, at most three times
 
