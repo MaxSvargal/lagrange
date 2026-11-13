@@ -100,7 +100,7 @@ defmodule Ops.Layers do
       for {file, modules, _, _} <- parsed,
           module <- modules,
           into: %{},
-          do: {module, owner(file, declaration)}
+          do: {module, {owner(file, declaration), file}}
 
     exported =
       MapSet.new(
@@ -115,7 +115,10 @@ defmodule Ops.Layers do
       for {file, _, references, _} <- parsed,
           from = owner(file, declaration),
           module <- references -- reached(declaration, file),
-          kind = kind(from, Map.get(defined, module), public?.(module)),
+          {to, to_file} = Map.get(defined, module, {nil, nil}),
+          kind =
+            kind(from, to, public?.(module)) ||
+              incubating_kind(from, to, file, to_file, public?.(module), declaration),
           kind != nil,
           uniq: true do
         {kind, file, module}
@@ -127,7 +130,16 @@ defmodule Ops.Layers do
           {module, :undocumented} <- tiers,
           do: {:undocumented, file, module}
 
-    (references ++ undocumented)
+    unfit =
+      for {dir, problem} <-
+            Gatehouse.Graph.Layers.incubating_problems(
+              root,
+              declaration[:incubating] || %{},
+              declaration[:layers]
+            ),
+          do: {:incubating_package, dir, problem}
+
+    (references ++ undocumented ++ unfit)
     |> Enum.sort()
     |> tap(fn _ -> Gatehouse.SourceCache.save() end)
   end
@@ -196,6 +208,15 @@ defmodule Ops.Layers do
 
   defp statements({:__block__, _, list}), do: list
   defp statements(single), do: [single]
+
+  defp incubating_kind({:product, key} = from, from, file, to_file, public?, declaration) do
+    incubating = declaration[:incubating] || %{}
+
+    if incubating |> Map.values() |> Enum.member?(key),
+      do: Gatehouse.Graph.Layers.incubating_kind(file, to_file, public?, incubating)
+  end
+
+  defp incubating_kind(_from, _to, _file, _to_file, _public?, _declaration), do: nil
 
   defp kind(from, to, public?), do: Gatehouse.Graph.Layers.kind(from, to, public?, @rules)
 end
