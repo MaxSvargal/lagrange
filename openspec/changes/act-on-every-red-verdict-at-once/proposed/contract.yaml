@@ -1,0 +1,63 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-359/S1
+    test: test/loop_host_verdicts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-359/S2
+    test: test/loop_host_verdicts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-359/S3
+    test: test/loop_host_verdicts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-359/S4
+    test: test/loop_host_verdicts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-359/S5
+    test: test/loop_host_verdicts_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-354/S1
+    test: test/lagrange/loop/verdict_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-354/S2
+    test: test/lagrange/loop/verdict_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-354/S3
+    test: test/lagrange/loop/verdict_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-354/S4
+    test: test/lagrange/loop/verdict_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-355/S1
+    test: test/lagrange/loop/verdict_react_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-355/S2
+    test: test/lagrange/loop/verdict_react_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-355/S3
+    test: test/lagrange/loop/verdict_react_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-355/S4
+    test: test/lagrange/loop/verdict_react_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-355/S5
+    test: test/lagrange/loop/verdict_react_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-356/S1
+    test: test/lagrange/loop/idle_red_alarm_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-356/S2
+    test: test/lagrange/loop/idle_red_alarm_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-356/S3
+    test: test/lagrange/loop/idle_red_alarm_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-356/S4
+    test: test/lagrange/loop/idle_red_alarm_test.exs
+    app: lagrange_loop

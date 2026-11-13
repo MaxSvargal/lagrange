@@ -1,0 +1,13 @@
+## 1. Seats per repository
+
+- [ ] 1.1 Write `deployment/FR-360/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_repos_test.exs`, rendering the role's templates for an account with two `prepush: true` rows and driving `lagrange-prepush` with a stubbed `mix`; S1 is red on the base, where only the first row gets settings. Then render settings and seats per row (design D1) and run the row's `assets:` steps at run start. Verify S1, S2 and `loop_host_prepush_test.exs`. Oracle: keeping `| first` passes the Lagrange half of S1 and fails RESHER's.
+- [ ] 1.2 After 1.1, write `deployment/FR-361/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_queue_test.exs` with a fake queue and a fake gate wrapper; S1 is red on the base, where a busy host refuses. Then enqueue, wrap and write the verdict row (design D2, D3). Verify S1 and S2. Oracle: calling the product alias directly records no pass in S1.
+
+## 2. Stage from the verdict
+
+- [ ] 2.1 After 1.2, write `coding-loop/FR-361/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/staging_from_verdict_test.exs` with a fake deploy command; S1 is red on the base, where an unwatched row is never staged. Then add the stream entry of design D4 and D5. Verify S1 to S3 and the existing staging tests. Oracle: keying the deploy by row id deploys twice when the tick and the row both fire.
+- [ ] 2.2 After 2.1, set the RESHER row's deploy command and `prepush: true` on staging, converge, and record under this task the first automatic RESHER staging deploy with its commit and duration, `MEASURED <date>`. {no-behavior: host configuration and a measurement}
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate prove-and-stage-a-products-main-on-the-platform --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

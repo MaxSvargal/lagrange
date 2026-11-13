@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-360/S1
+    test: test/loop_rehearsal_scope_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-360/S2
+    test: test/loop_rehearsal_scope_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1234/S1
+    test: test/gatehouse/base_mirror_test.exs
+    app: gatehouse
+  - id: testing/FR-1234/S2
+    test: test/gatehouse/base_mirror_test.exs
+    app: gatehouse
+  - id: testing/FR-1234/S3
+    test: test/gatehouse/base_mirror_test.exs
+    app: gatehouse
+  - id: testing/FR-1235/S1
+    test: test/gatehouse/pass_line_test.exs
+    app: gatehouse
+  - id: testing/FR-1235/S2
+    test: test/gatehouse/pass_line_test.exs
+    app: gatehouse

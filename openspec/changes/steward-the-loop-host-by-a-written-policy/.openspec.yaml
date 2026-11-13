@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-13
+status: draft
+level: process
+depends_on: [act-on-every-red-verdict-at-once, answer-the-loops-repeated-asks-by-rule, land-a-batch-in-one-command, prove-and-stage-a-products-main-on-the-platform]
+blast_radius: critical
+autonomy: attended
+stream: gates

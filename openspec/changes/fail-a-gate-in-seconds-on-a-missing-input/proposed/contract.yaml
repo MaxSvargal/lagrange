@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1236/S1
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1236/S2
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1236/S3
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1236/S4
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1237/S1
+    test: test/gatehouse/shebang_mode_test.exs
+    app: gatehouse
+  - id: testing/FR-1237/S2
+    test: test/gatehouse/shebang_mode_test.exs
+    app: gatehouse
+  - id: testing/FR-1238/S1
+    test: test/gatehouse/first_red_test.exs
+    app: gatehouse
+  - id: testing/FR-1238/S2
+    test: test/gatehouse/first_red_test.exs
+    app: gatehouse

@@ -1,0 +1,12 @@
+## 1. Scope from argv
+
+- [ ] 1.1 Write `coding-loop/FR-360/S1` and `S2` first in `ops/test/loop_rehearsal_scope_test.exs` with a fixture repository; S2 is red on the base, where `LAGRANGE_PREPUSH=1` switches the scope. Then make the step take `--scope` (design D3) and delete the environment branch. Verify S1, S2 and the existing `loop.rehearsal` tests. Oracle: keeping the environment fallback passes S1 and fails S2.
+
+## 2. Mirror base and pass line
+
+- [ ] 2.1 Write `testing/FR-1234/S1` to `S3` first in `packages/gatehouse/test/gatehouse/base_mirror_test.exs` with a local bare remote and an injected fetch age; S1 is red on the base, where the stale `main` is used. Then add the fetch, the age and the refusal of design D1 and D2 for recorded gates. Verify S1 to S3, `base_ref_test.exs` and `base_source_test.exs`. Oracle: comparing with the local branch instead of the upstream ref passes S1; ignoring the age passes S3.
+- [ ] 2.2 After 1.1 and 2.1, write `testing/FR-1235/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_line_test.exs`; S1 is red on the base. Then print the base, scope and count of design D4. Verify S1 and S2. Oracle: printing the count only when non-zero fails S2.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate judge-every-verdict-against-the-mirror --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

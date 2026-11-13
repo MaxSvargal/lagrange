@@ -1,0 +1,17 @@
+## 1. Import by tree
+
+- [ ] 1.1 Write `testing/FR-1233/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_import_tree_test.exs` with a fake remote row; S1 is red on the base, where `check_clean/3` refuses a dirty checkout. Then compare the remote tree with `COMMIT^{tree}` (design D5). Verify S1, S2 and `pass_import_test.exs`. Oracle: comparing with the working tree's hash passes S1 only when the checkout is clean; dropping the tree check passes S2.
+
+## 2. Forecast and drivers
+
+- [ ] 2.1 Write `coding-loop/FR-357/S1` to `S3` first in `ops/test/land_plan_test.exs` with fixture repositories; S1 is red on the base, where `mix lagrange.land` has no `--plan`. Then add the forecast and packing of design D1 and D2. Verify S1 to S3. Oracle: packing by conflict alone puts A and B together in S1; ignoring `.gitattributes` splits S2.
+- [ ] 2.2 Write `coding-loop/FR-358/S1` to `S3` first in `packages/gatehouse/test/gatehouse/merge_drivers_test.exs` with real `git merge` runs in temp repositories; S1 is red on the base. Then add the `tasks` and `regenerate` drivers, the `.gitattributes` lines of design D3 and their `mix setup` registration. Verify S1 to S3. Oracle: a `tasks` driver that keeps either side on any conflict passes S1 and fails S2.
+
+## 3. The command
+
+- [ ] 3.1 After 1.1, 2.1 and 2.2, write `coding-loop/FR-359/S1` to `S4` first in `ops/test/land_batch_test.exs` with a local bare remote, a stubbed queue and stubbed prepush verdicts; S1 is red on the base, where the command stops at the push string. Then add the queued prepush, the import, `--push` with the lease of design D6 and the bisection call. Verify S1 to S4 and the existing `Ops.Land` tests. Oracle: a push without leases overwrites the moved main in S2; a step run in the caller's checkout changes its status in S1.
+- [ ] 3.2 After 3.1, replace the landing paragraph of the `lagrange-lane-protocol` skill and `docs/agents/gates.md` with one line naming `mix lagrange.land`. Verify `mix openspec.check` passes its prompt-names check. {no-behavior: text only}
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate land-a-batch-in-one-command --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

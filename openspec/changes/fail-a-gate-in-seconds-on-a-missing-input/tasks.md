@@ -1,0 +1,15 @@
+## 1. Preflight
+
+- [ ] 1.1 Write `testing/FR-1236/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs` with fixture checkouts, a fake browser cache and a closed port; S1 is red on the base, where the gate starts its steps. Then add the preflight of design D1 to D5 as step 0, reusing the `testing/FR-1212` checks. Verify S1 to S4. Oracle: checking only that `node_modules` exists passes S1; a serial preflight without per-check timeouts exceeds 10 seconds in S3.
+
+## 2. Static mode check
+
+- [ ] 2.1 Write `testing/FR-1237/S1` and `S2` first in `packages/gatehouse/test/gatehouse/shebang_mode_test.exs` with a temp repository; S1 is red on the base. Then add the `shebang_mode` step of design D6 to the static tier and to the Lagrange step list. Verify S1 and S2. Oracle: reading the work tree's mode instead of the index passes S1 on a checkout where the file was `chmod`-ed but not staged.
+
+## 3. First red at once
+
+- [ ] 3.1 Write `testing/FR-1238/S1` and `S2` first in `packages/gatehouse/test/gatehouse/first_red_test.exs` with stub steps of set durations; S1 is red on the base, where findings print at the summary. Then add the step-end publish and the `affected` order of design D7. Verify S1, S2 and the keep-going tests of `gates/FR-019`. Oracle: publishing after the slowest step ends fails S1's timing.
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
