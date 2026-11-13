@@ -1,0 +1,19 @@
+## 1. Prove the move
+
+- [ ] 1.1 Add `ops/scripts/check_split.exs` that reads `openspec/specs/testing/spec.md` and this change's four deltas and checks that every ADDED block equals the living block byte for byte, every REMOVED id has exactly one ADDED block, no id is in two capabilities, and none of the 26 ids of `split-the-testing-capability` is moved. Verify `elixir ops/scripts/check_split.exs split-the-testing-spec-by-subject` exits 0. Oracle: one changed word in a block of `specs/test-kit/spec.md` makes it exit non-zero and name the id; a block with its trailing blank line trimmed is reported as a byte difference.
+- [ ] 1.2 Rescan the open changes: for each `openspec/changes/*/specs/*/spec.md` outside the archive, list the `testing/FR-*` ids it ADDS or MODIFIES that this change removes. Verify the list is exactly the ten ids of design D3, and a new hit stays in `testing` and is added to that table. Oracle: a draft that modifies a moved id and is not in the table is named by the scan.
+
+## 2. Archive in a scratch worktree
+
+- [ ] 2.1 In a scratch worktree, run `openspec archive split-the-testing-spec-by-subject --yes`, then `mix gatehouse.openspec.lock --write`. Verify the sorted id-and-digest pairs of `openspec/specs/obligations.lock` equal those on the base, and `wc -c` of the four specs reports `testing` below 90000 and each new spec below 60000, all under the 160000 `spec_cap:`. Oracle: a block the archive re-wraps changes its digest, so the sets differ by that id.
+- [ ] 2.2 Verify the sorted ids of `openspec/specs/**/spec.md` equal the base's, that `mix gatehouse.openspec.ids` reports 0 collisions and no misfiled id, and that `mix gatehouse.openspec.check` reports no `SpecBytes` finding. Oracle: a REMOVED entry with no ADDED block drops an id from the set, which the comparison names.
+- [ ] 2.3 Prove no citation dangles. Collect the `testing/FR-NNN` ids named in `packages`, `ops`, `docs` and `.gatehouse.exs` and the `unlinked_scenarios.baseline` rows. Verify the count of files naming a moved id is 241 on the base and in the scratch worktree, the diff of the two file lists is empty, and every cited id is held by a living spec (`mix gatehouse.openspec.ids` source-citation step, `testing/FR-298`). Oracle: removing one moved block from the archived spec makes the step name each file that cites it.
+
+## 3. Writers
+
+- [ ] 3.1 Add one sentence to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md`: a requirement about a gate run goes under `specs/gate-runs/`, one about determinism or isolation under `specs/test-isolation/`, one about the kit or its fixtures under `specs/test-kit/`, each with an id from `mix gatehouse.openspec.id_next` for that capability. Verify `mix gatehouse.doc_rules` reports no new finding. Oracle: the sentence written with a rule word and no check tag is reported.
+
+## 4. Gates
+
+- [ ] 4.1 In the archive commit, write each new spec's Purpose and rerun `mix gatehouse.openspec.lock --write`. Verify the lock diff changes no digest.
+- [ ] 4.2 Run `openspec validate split-the-testing-spec-by-subject --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `mix precommit` and `mix gatehouse.openspec.approve split-the-testing-spec-by-subject --by orchestrator --check`.
