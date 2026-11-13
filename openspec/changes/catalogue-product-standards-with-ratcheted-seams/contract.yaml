@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1255/S1
+    test: test/gatehouse/standards_test.exs
+    app: gatehouse
+  - id: verification/FR-1255/S2
+    test: test/gatehouse/standards_test.exs
+    app: gatehouse
+  - id: verification/FR-1256/S1
+    test: test/gatehouse/standards_ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1256/S2
+    test: test/gatehouse/standards_ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1257/S1
+    test: test/gatehouse/standards_report_test.exs
+    app: gatehouse
+  - id: verification/FR-1257/S2
+    test: test/gatehouse/standards_report_test.exs
+    app: gatehouse

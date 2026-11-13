@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1273/S1
+    test: test/gatehouse/source_rules/ash_way_bypass_test.exs
+    app: gatehouse
+  - id: testing/FR-1273/S2
+    test: test/gatehouse/source_rules/ash_way_bypass_test.exs
+    app: gatehouse
+  - id: testing/FR-1273/S3
+    test: test/gatehouse/source_rules/ash_way_bypass_test.exs
+    app: gatehouse
+  - id: testing/FR-1273/S4
+    test: test/gatehouse/source_rules/ash_way_bypass_test.exs
+    app: gatehouse
+  - id: testing/FR-1274/S1
+    test: test/gatehouse/source_rules/ash_way_opt_in_test.exs
+    app: gatehouse
+  - id: testing/FR-1274/S2
+    test: test/gatehouse/source_rules/ash_way_opt_in_test.exs
+    app: gatehouse

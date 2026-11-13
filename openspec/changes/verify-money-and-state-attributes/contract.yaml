@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-256/S1
+    test: test/lagrange/resource/amount_types_test.exs
+    app: lagrange_resource
+  - id: platform/FR-256/S2
+    test: test/lagrange/resource/amount_types_test.exs
+    app: lagrange_resource
+  - id: platform/FR-256/S3
+    test: test/lagrange/resource/amount_types_test.exs
+    app: lagrange_resource
+  - id: platform/FR-257/S1
+    test: test/lagrange/resource/state_machine_only_test.exs
+    app: lagrange_resource
+  - id: platform/FR-257/S2
+    test: test/lagrange/resource/state_machine_only_test.exs
+    app: lagrange_resource
