@@ -143,15 +143,16 @@ defmodule Gatehouse.Preflight do
   defp relative(dir), do: if(dir == ".", do: ".", else: dir)
 
   defp npm(root) do
-    case lock_dirs(root) do
-      [] ->
-        {:skip, "no package-lock.json"}
+    locked = lock_dirs(root)
 
-      dirs ->
-        case Enum.flat_map(dirs, &lock_gap(root, &1)) do
-          [] -> :ok
-          gaps -> {:gaps, gaps}
-        end
+    gaps =
+      Enum.flat_map(locked, &lock_gap(root, &1)) ++
+        Gatehouse.Preflight.Unlocked.gaps(root, locked)
+
+    cond do
+      gaps != [] -> {:gaps, gaps}
+      locked == [] -> {:skip, "no package-lock.json"}
+      true -> :ok
     end
   end
 

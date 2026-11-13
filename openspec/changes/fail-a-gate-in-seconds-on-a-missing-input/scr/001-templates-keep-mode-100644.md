@@ -1,6 +1,6 @@
 # SCR-001: scripts that are rendered, sourced or read keep mode 100644
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add an exception rule to `testing/FR-1237` for files that are rendered, sourced or read as data.
 

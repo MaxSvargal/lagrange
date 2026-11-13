@@ -104,6 +104,56 @@ defmodule Gatehouse.GatePreflightTest do
   end
 
   @tag scenario: "testing/FR-1236/S1"
+  test "a tracked lock whose node_modules is missing ends the prepush at 75 before any step", %{
+    dir: dir
+  } do
+    GitFixture.repo!(dir, %{
+      "assets/package-lock.json" => lock(%{"node_modules/a" => package("1.0.0")}),
+      "a.txt" => "a\n"
+    })
+
+    assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "assets/node_modules is missing"
+    assert text =~ "npm ci --prefix assets"
+    refute ran?(dir)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
+  test "a Playwright dependency with no tracked lock and no node_modules is a gap", %{dir: dir} do
+    for dep <- ["playwright", "@playwright/test"] do
+      File.rm_rf!(dir)
+      File.mkdir_p!(dir)
+
+      GitFixture.repo!(dir, %{
+        "assets/package.json" => JSON.encode!(%{"devDependencies" => %{dep => "1.50.0"}}),
+        "a.txt" => "a\n"
+      })
+
+      assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+      assert line =~ "assets/package.json depends on #{dep}"
+      assert line =~ "no package-lock.json is tracked"
+      assert line =~ "npm install --prefix assets"
+
+      assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+      refute ran?(dir)
+    end
+  end
+
+  @tag scenario: "testing/FR-1236/S2"
+  test "an unlocked Playwright dependency that is installed passes", %{dir: dir} do
+    GitFixture.repo!(dir, %{
+      "assets/package.json" => JSON.encode!(%{"dependencies" => %{"playwright" => "1.50.0"}}),
+      "assets/node_modules/playwright/package.json" => "{}",
+      ".gitignore" => "node_modules/\n",
+      "a.txt" => "a\n"
+    })
+
+    assert {:ok, _line} = Preflight.run(root: dir, free: 40 * @gib)
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
   test "mere existence of node_modules does not pass a lock that differs", %{dir: dir} do
     assets!(dir, %{"node_modules/a" => package("2.0.0")}, %{"node_modules/a" => package("1.0.0")})
 

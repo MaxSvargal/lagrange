@@ -35,3 +35,8 @@
   - Verified: `gate_preflight_test.exs` and `gates_since_test.exs` pass; `mix gatehouse.handback` failed on `GatesSinceTest` before this and not after.
   - Fault-injection: the local ceiling set back to the 2 s timeout, with a check that sleeps 3 s.
   - Caught-by: `testing/FR-1236` timeout scenario in `gate_preflight_test.exs` still holds for the database; the local-ceiling case is covered by `gates_since_test.exs` under load only.
+
+- [x] 5.3 A tracked `package.json` that depends on `playwright` or `@playwright/test` with no tracked `package-lock.json` and no `node_modules/<dep>` fails the preflight, naming the file and `npm install --prefix <dir>`; the tracked-lock case with no `node_modules` ends the prepush at 75 with `npm ci --prefix assets`.
+  - Verified: `gate_preflight_test.exs` 13 tests pass, 3 of them new.
+  - Fault-injection: the `Gatehouse.Preflight.Unlocked.gaps/2` call replaced by an empty list.
+  - Caught-by: `testing/FR-1236/S1` "a Playwright dependency with no tracked lock and no node_modules is a gap" in `gate_preflight_test.exs` (fails).
