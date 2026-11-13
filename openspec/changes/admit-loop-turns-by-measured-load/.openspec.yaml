@@ -6,3 +6,4 @@ depends_on: [budget-each-loops-machine-share]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop
+priority: 1
