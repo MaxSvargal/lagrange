@@ -1,6 +1,6 @@
 ## 1. The loop's pool and name (`coding-loop/FR-387`, `coding-loop/FR-388`)
 
-- [ ] 1.1 Write `coding-loop/FR-387/S1`, `S2` and `coding-loop/FR-388/S1`
+- [x] 1.1 Write `coding-loop/FR-387/S1`, `S2` and `coding-loop/FR-388/S1`
   first in `packages/lagrange_loop/test/lagrange/loop/repo_holders_test.exs`;
   red on `main`, where every process holds Ecto's ten. Then add
   the repository child's start options to `mix lagrange.loop`

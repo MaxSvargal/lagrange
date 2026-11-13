@@ -66,6 +66,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
+  @repo_child :lagrange_loop_repo_child
+  @pool_sizes %{run: 2, watch: 4, command: 2}
+
   @switches [
     force: :boolean,
     base: :string,
@@ -98,6 +101,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stream = opts[:stream]
     change = opts[:change]
     profile = HostProfile.load!(File.cwd!())
+    Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
 
     case rest do
@@ -195,6 +199,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
           "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
         )
     end
+  end
+
+  @doc false
+  @spec repo_child([String.t()], keyword()) :: {module(), keyword()}
+  def repo_child(rest, opts) do
+    repo = Path.basename(File.cwd!())
+
+    {role, name} =
+      case rest do
+        ["run", change | _] ->
+          {:run, Enum.join(["run" | List.wrap(opts[:loop])] ++ [change], ":")}
+
+        ["watch" | _] ->
+          {:watch, "watch:" <> repo}
+
+        [command | _] ->
+          {:command, "#{command}:#{repo}"}
+
+        [] ->
+          {:command, repo}
+      end
+
+    {Lagrange.Loop.Repo,
+     pool_size: Map.fetch!(@pool_sizes, role),
+     parameters: [application_name: "lagrange-loop:" <> name]}
   end
 
   defp intervention(["answer", _, _], _opts), do: "answer"
@@ -513,7 +542,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
 
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
-    {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, path, :up, all: true))
+    with_repo(fn -> Ecto.Migrator.run(repo, path, :up, all: true) end)
     Mix.shell().info("the loop's database is ready")
 
     case ServiceUnit.write(profile, HostProfile.os_env()) do
@@ -526,7 +555,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
     if !Process.whereis(Lagrange.Loop.Repo) do
-      {:ok, _} = Supervisor.start_link([Lagrange.Loop.Repo], strategy: :one_for_one)
+      {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
     end
 
     fun.()
