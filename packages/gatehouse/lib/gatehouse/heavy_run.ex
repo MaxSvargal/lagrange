@@ -23,7 +23,7 @@ defmodule Gatehouse.HeavyRun do
   read.
   """
 
-  alias Gatehouse.HeavyRun.{DockerDisk, Turns}
+  alias Gatehouse.HeavyRun.{DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -32,9 +32,6 @@ defmodule Gatehouse.HeavyRun do
   @slots_env "GATEHOUSE_MACHINE_SLOTS"
   @wait_env "GATEHOUSE_HEAVY_WAIT_MS"
   @seat_env "GATEHOUSE_MACHINE_SLOT"
-  @host_port 47_000
-  @host_port_env "GATEHOUSE_HOST_HEAVY_PORT"
-  @host_runs_env "GATEHOUSE_HOST_HEAVY_RUNS"
   @slot_retry_ms 200
   @retry_ms 1_000
   @note_every_ms 60_000
@@ -91,26 +88,62 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  @doc """
+  Takes a free seat and a free host seat for `label` without waiting, for
+  the queue's admission (`Gatehouse.HeavyRun.Queue`): the token marks the
+  run's children, and `release` frees both.
+  """
+  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | :busy
+  def admit(label) do
+    with {socket, port} <- Enum.find_value(seats(), &seize/1) || :busy,
+         {:ok, host} <- admit_host(socket) do
+      token = Records.write(port, label)
+      host_port = host && elem(host, 1)
+      if host_port, do: Records.write(host_port, label)
+
+      {:ok, token,
+       fn ->
+         for {held, at} <- [{socket, port}, host], held do
+           File.rm(Records.path(at))
+           :gen_tcp.close(held)
+         end
+
+         :ok
+       end}
+    end
+  end
+
+  defp admit_host(socket) do
+    case Records.host_seats() do
+      [] ->
+        {:ok, nil}
+
+      ports ->
+        case Enum.find_value(ports, &seize/1) do
+          nil ->
+            :gen_tcp.close(socket)
+            :busy
+
+          host ->
+            {:ok, host}
+        end
+    end
+  end
+
+  @doc false
+  @spec inside?() :: boolean()
+  def inside?, do: inside() != nil
+
+  @doc false
+  @spec record_wait(Path.t(), String.t(), non_neg_integer()) :: :ok
+  def record_wait(root, label, ms), do: waited(root, label, ms)
+
   # Taken after the product's seat, so no run holds a host seat while it waits
   # for its own product; its wait is recorded by the product seat's alone.
   defp host_seat(label, opts, fun) do
-    case host_seats() do
+    case Records.host_seats() do
       [] -> fun.()
       ports -> locked(ports, label, Keyword.delete(opts, :root), fn _token -> fun.() end)
-    end
-  end
-
-  defp host_seats do
-    case Integer.parse(System.get_env(@host_runs_env, "")) do
-      {count, ""} when count > 0 -> for index <- 0..(count - 1), do: host_port() - 2 * index
-      _ -> []
-    end
-  end
-
-  defp host_port do
-    case Integer.parse(System.get_env(@host_port_env, "")) do
-      {port, ""} when port > 0 -> port
-      _ -> @host_port
     end
   end
 
@@ -192,12 +225,12 @@ defmodule Gatehouse.HeavyRun do
 
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
-        token = write_record(port, label)
+        token = Records.write(port, label)
 
         try do
           fun.(token)
         after
-          File.rm(record_path(port))
+          File.rm(Records.path(port))
           :gen_tcp.close(socket)
         end
     end
@@ -288,7 +321,7 @@ defmodule Gatehouse.HeavyRun do
   defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
 
   defp holder(port) do
-    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- read_record(port),
+    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- Records.read(port),
          true <- alive?(pid) do
       "#{label} (pid #{pid}, in #{dir}, since #{since})"
     else
@@ -302,7 +335,7 @@ defmodule Gatehouse.HeavyRun do
 
   defp inside?(seat) do
     with token when is_binary(token) <- System.get_env(@inside_env),
-         %{"token" => ^token} <- read_record(seat),
+         %{"token" => ^token} <- Records.read(seat),
          {:error, :eaddrinuse} <- listen(seat) do
       true
     else
@@ -331,67 +364,12 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp port do
+  @doc false
+  @spec port() :: pos_integer()
+  def port do
     case Gatehouse.Config.override(:heavy_port) || System.get_env(@port_env) do
       nil -> @port
       port -> String.to_integer(to_string(port))
     end
-  end
-
-  defp write_record(port, label) do
-    token = "#{System.pid()}-#{System.os_time()}"
-    path = record_path(port)
-    File.mkdir_p!(Path.dirname(path))
-
-    record = %{
-      token: token,
-      label: label,
-      pid: System.pid(),
-      dir: File.cwd!(),
-      since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    }
-
-    temporary = "#{path}.#{token}"
-    File.write!(temporary, JSON.encode!(record))
-    rename_record(temporary, path, port in host_seats())
-    token
-  end
-
-  # A host seat's record left by another account's dead holder cannot be
-  # replaced in `/tmp`; the seat is still this run's, and a waiter names the
-  # port instead.
-  defp rename_record(temporary, path, host?) do
-    case File.rename(temporary, path) do
-      :ok ->
-        :ok
-
-      {:error, _reason} when host? ->
-        File.rm(temporary)
-
-      {:error, reason} ->
-        raise File.RenameError,
-          reason: reason,
-          action: "rename",
-          source: temporary,
-          destination: path
-    end
-  end
-
-  defp read_record(port) do
-    with {:ok, text} <- File.read(record_path(port)),
-         {:ok, record} <- JSON.decode(text) do
-      record
-    else
-      _ -> nil
-    end
-  end
-
-  defp record_path(port) do
-    if port in host_seats(), do: "/tmp/gatehouse-host-heavy-#{port}", else: state_record(port)
-  end
-
-  defp state_record(port) do
-    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
-    Path.join(state, "gatehouse/heavy-#{port}")
   end
 end

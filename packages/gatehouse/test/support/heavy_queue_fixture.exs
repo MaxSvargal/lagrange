@@ -1,0 +1,126 @@
+defmodule Gatehouse.HeavyQueueFixture do
+  @moduledoc false
+  # A heavy-run queue on its own ports and state directory. A run's command
+  # writes its pid to `pid-NAME`, prints `NAME-out`, connects to the test's
+  # loopback listener and sends its name, so the test receives the start as
+  # a message in the order the runs started. A holding command then ends
+  # with its exit code once the test answers on that socket, or when the
+  # test's process exits and the socket closes.
+
+  import ExUnit.Assertions
+  import ExUnit.Callbacks
+
+  def queue(dir, runs \\ 1) do
+    # The queue lock is 31 below the first seat; the block holds both.
+    port = Gatehouse.Ports.free_block(40) + 33
+    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
+    File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
+
+    env = [
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
+      {"XDG_STATE_HOME", dir},
+      {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
+    ]
+
+    context = %{
+      dir: dir,
+      env: env,
+      queue: Path.join(dir, "gatehouse/queue-#{port}"),
+      signal: listen()
+    }
+
+    on_exit(fn -> for pid <- runner_pids(context), do: kill(pid) end)
+    context
+  end
+
+  # The listener stays with the test's process; an acceptor hands each
+  # command's socket to it, so `{:tcp, socket, "NAME\n"}` arrives there.
+  defp listen do
+    {:ok, listener} =
+      :gen_tcp.listen(0, [:binary, ip: {127, 0, 0, 1}, active: false, packet: :line])
+
+    {:ok, port} = :inet.port(listener)
+    test = self()
+    spawn_link(fn -> accept(listener, test) end)
+    port
+  end
+
+  defp accept(listener, test) do
+    case :gen_tcp.accept(listener) do
+      {:ok, socket} ->
+        :ok = :gen_tcp.controlling_process(socket, test)
+        :ok = :inet.setopts(socket, active: true)
+        accept(listener, test)
+
+      {:error, _} ->
+        :ok
+    end
+  end
+
+  def runner_pids(context) do
+    for path <- Path.wildcard(Path.join(context.queue, "*.json")),
+        %{"pid" => pid} when is_binary(pid) <- [path |> File.read!() |> JSON.decode!()],
+        do: pid
+  end
+
+  def kill(pid), do: System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true)
+
+  def script(context, name, opts \\ []) do
+    code = Keyword.get(opts, :exit, 0)
+    sleep = Keyword.get(opts, :sleep)
+
+    wait =
+      cond do
+        sleep -> "sleep #{sleep}"
+        Keyword.get(opts, :hold, true) -> "read -r _ <&3"
+        true -> ":"
+      end
+
+    "echo $$ > pid-#{name}; echo #{name}-out; " <>
+      "exec 3<>/dev/tcp/127.0.0.1/#{context.signal}; echo #{name} >&3; #{wait}; exit #{code}"
+  end
+
+  defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+  def heavy(context, args) do
+    script = """
+    Application.ensure_all_started(:mix)
+    Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
+    Mix.Tasks.Gatehouse.Heavy.run(#{inspect(args)})
+    """
+
+    System.cmd("elixir", code_path() ++ ["-e", script],
+      cd: context.dir,
+      env: context.env,
+      stderr_to_stdout: true
+    )
+  end
+
+  def enqueue(context, name, opts \\ [], flags \\ []) do
+    command = ["--", "/bin/bash", "-c", script(context, name, opts)]
+    {output, 0} = heavy(context, ["enqueue"] ++ flags ++ command)
+    output |> String.split("\n", trim: true) |> List.last() |> String.trim()
+  end
+
+  @doc "Asserts the next run to start is `name` and returns its socket."
+  def assert_started(name, timeout \\ 30_000) do
+    assert_receive {:tcp, socket, line}, timeout
+    assert line == name <> "\n", "expected #{name} to start next, got #{String.trim(line)}"
+    socket
+  end
+
+  @doc "Refutes that any run starts within `timeout` ms."
+  def refute_started(timeout \\ 2_000), do: refute_receive({:tcp, _, _}, timeout)
+
+  @doc "Lets a holding run end."
+  def release(socket), do: :ok = :gen_tcp.send(socket, "go\n")
+
+  def ticket(context, id),
+    do: context.queue |> Path.join("#{id}.json") |> File.read!() |> JSON.decode!()
+
+  def command_pid(context, name),
+    do: context.dir |> Path.join("pid-#{name}") |> File.read!() |> String.trim()
+end
