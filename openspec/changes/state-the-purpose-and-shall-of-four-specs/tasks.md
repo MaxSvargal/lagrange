@@ -1,0 +1,4 @@
+## 1. The four specs
+
+- [ ] 1.1 At archive, replace the `## Purpose` of `openspec/specs/engine/spec.md`, `openspec/specs/testing/spec.md` and `openspec/specs/web-shell/spec.md` with the sentences of design D1, and run `mix gatehouse.openspec.lock --write` in the same archive commit. Verify `openspec validate engine --type spec --strict`, the same for `testing` and `web-shell`, and `openspec validate model-access --type spec --strict` each exit 0. {no-behavior: prose in three specs; the validator is the grade}
+- [ ] 1.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate state-the-purpose-and-shall-of-four-specs --strict` and, after the archive, `openspec validate --all --strict`. Verify each exits 0 and the last reports 0 failed. {no-behavior: gate runs; no logic}
