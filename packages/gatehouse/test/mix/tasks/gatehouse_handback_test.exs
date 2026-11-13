@@ -218,6 +218,16 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              Handback.run(ctx.lane, command: ["sh", "-c", "test -f deps/x/mix.exs"])
   end
 
+  test "the tree's deps/ is a real directory, which Mix needs to find hex deps locked", ctx do
+    shared = Path.join(ctx.dir, "shared/deps")
+    File.mkdir_p!(Path.join(shared, "x"))
+    File.write!(Path.join(shared, "x/mix.exs"), "")
+    File.ln_s!(shared, Path.join(ctx.lane, "deps"))
+
+    checks = "test -d deps && test ! -L deps && test -f deps/x/mix.exs"
+    assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
+  end
+
   # The base gains a path dependency the lane takes, so a compile of the
   # merged tree builds `dep` once and, on a build kept at its path, never again.
   defp with_path_dep!(ctx) do

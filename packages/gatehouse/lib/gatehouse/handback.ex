@@ -5,7 +5,7 @@ defmodule Gatehouse.Handback do
   base into a throwaway worktree of the lane's head, renumbers the lane's
   draft ids the base took (`verification/FR-1031`, through the `handback/3`
   of each extension `.gatehouse.exs` names), runs the whole-tree
-  checks there with the lane's `deps/` and a clone of its `_build/`, records
+  checks there with a clone of the lane's `deps/` and a clone of its `_build/`, records
   the verdict under the merged tree's hash in `Gatehouse.Verdicts` and
   removes the throwaway worktree. The lane's own worktree is left as it was,
   but for the renumbering commit and the hand-back's slot under its ignored
@@ -171,7 +171,7 @@ defmodule Gatehouse.Handback do
     trial_build = Path.join(dir, "_build")
     if File.dir?(build) and not File.dir?(trial_build), do: clone_build(build, trial_build)
     if File.dir?(build), do: relink(build, trial_build)
-    if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
+    if File.dir?(deps), do: clone_contents(deps, Path.join(dir, "deps"))
 
     env =
       for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
@@ -345,6 +345,13 @@ defmodule Gatehouse.Handback do
     for entry <- File.ls!(from),
         entry != Slot.name(),
         do: clone(Path.join(from, entry), Path.join(to, entry))
+  end
+
+  # A real directory, not a link: Mix reports every hex dependency of a
+  # linked `deps/` as not locked. `from` may itself be a link.
+  defp clone_contents(from, to) do
+    File.mkdir_p!(to)
+    clone(from <> "/.", to)
   end
 
   defp clone(from, to) do
