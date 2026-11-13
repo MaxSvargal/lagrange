@@ -1,6 +1,6 @@
 # SCR-001: two of the named hand stopgaps are already gone, and three unnamed ones remain
 
-Status: proposed
+Status: accepted
 
 Recommended: rescope tasks 1.1 and 1.2 to verification, and add tasks 1.4 and 1.5 for the hand-written loop unit, the failed orphan units and the scratch scripts.
 
@@ -70,6 +70,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission; the owner approved the attended converge window on 2026-11-13)
+Date: 2026-11-13
+Rationale: the inventory shows two stopgaps already replaced by roles; the tasks now verify that and retire the hand unit, orphan units and scratch scripts.
