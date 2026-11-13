@@ -31,7 +31,12 @@
 
 ## 3. The alarm
 
-- [ ] 3.1 After 2.2, write `coding-loop/FR-356/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with an injected clock and a recording sender; S1 is red on the base. Then add the idle check, the hourly repeat, the clear and the dead-man ping of design D8. Verify S1 to S4. Oracle: an idle check that ignores queued runs fails S2; a repeat keyed by repository instead of row sends twice in S1.
+- [x] 3.1 After 2.2, write `coding-loop/FR-356/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with an injected clock and a recording sender; S1 is red on the base. Then add the idle check, the hourly repeat, the clear and the dead-man ping of design D8. Verify S1 to S4. Oracle: an idle check that ignores queued runs fails S2; a repeat keyed by repository instead of row sends twice in S1.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/idle_red_alarm_test.exs` (6 tests, S1 to S4 green).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex -- the idle check ignored queued reruns
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs:113 -- "a load red whose rerun is queued is not idle"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex -- the inbox item of a red row alarmed apart from its row, and no hourly spacing
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs:91 -- "a code red standing idle from 03:00 alerts once at 03:15 and not again before 04:15"
 - [ ] 3.2 After 3.1, install the alerting send and one healthchecks check per loop host in the `loop_host` role. Verify the role's Molecule scenario and one test alert on staging recorded under this task. {no-behavior: role configuration and one delivery check}
 
 ## 4. Gates
