@@ -1,13 +1,14 @@
 defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc """
-  Heavy runs queued first come, first served (`testing/FR-1239`). A run is a
-  ticket, `ID.json` in the queue directory beside the seat records, and a
-  runner started at enqueue: it waits until its ticket is the oldest
-  admissible one and a seat is free, takes the seat as `Gatehouse.HeavyRun`
-  does, runs the command, and writes the exit code into the ticket. Every
-  reader and writer of the tickets holds the queue lock, the loopback port 31
-  below the first seat, so the kernel frees it with its holder. A ticket is
-  `queued`, `running` or `ended`.
+  Heavy runs queued first come, first served (`testing/FR-1239` and
+  `testing/FR-1240`). A run is a ticket, `ID.json` in the queue directory
+  beside the seat records, and a runner started at enqueue: it waits until its
+  ticket is the oldest admissible one and a seat is free, takes the seat as
+  `Gatehouse.HeavyRun` does, runs the command with its timeout counted from
+  then, and writes the exit code into the ticket. Every reader and writer of
+  the tickets holds the queue lock, the loopback port 31 below the first seat,
+  so the kernel frees it with its holder. A ticket is `queued`, `running` or
+  `ended`.
   """
   @moduledoc tier: :internal
 
@@ -18,6 +19,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   @lock_retry_ms 20
   @lock_offset 31
   @keep_s 7 * 24 * 3600
+  @kill_grace_ms 10_000
+  @timeout_exit 124
+  @tail_lines 40
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -25,8 +29,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   @doc """
   Records a run and starts its runner, returning its id at once. `after:` an
-  id of a run that must end first; `root:` the checkout its wait event and
-  disk floor are read in.
+  id of a run that must end first; `timeout_ms:` the run's time from its
+  admission; `root:` the checkout its wait event and disk floor are read in.
   """
   @spec enqueue([String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def enqueue(command, opts \\ [])
@@ -61,12 +65,115 @@ defmodule Gatehouse.HeavyRun.Queue do
       "root" => opts[:root],
       "env" => env_names(),
       "after" => opts[:after],
+      "timeout_ms" => opts[:timeout_ms],
       "enqueued" => now,
       "state" => "queued"
     }
 
     launch(queue, ticket)
     id
+  end
+
+  @doc """
+  Blocks until run `id` ends and returns its exit code, or 124 at
+  `deadline_ms:`, which leaves the run where it is. It prints the last 40
+  lines of the run's log, or with `follow: true` the whole log as it grows.
+  """
+  @spec wait(String.t(), keyword()) :: {:ok, integer()} | {:error, String.t()}
+  def wait(id, opts \\ []) do
+    queue = dir()
+    deadline = opts[:deadline_ms] && now_ms() + opts[:deadline_ms]
+
+    if read(queue, id),
+      do: {:ok, watch(queue, id, deadline, if(opts[:follow], do: 0))},
+      else: {:error, "no run with id #{id}"}
+  end
+
+  defp watch(queue, id, deadline, offset) do
+    ticket = locked(queue, fn -> queue |> tend() |> Enum.find(&(&1["id"] == id)) end)
+    offset = follow(queue, id, offset)
+
+    cond do
+      ticket["state"] == "ended" ->
+        if offset == nil, do: IO.write(tail(queue, id))
+        IO.puts(:stderr, "heavy run #{id}: #{ending(ticket)}")
+        ticket["exit"]
+
+      deadline && now_ms() >= deadline ->
+        IO.puts(:stderr, "heavy run #{id}: still #{ticket["state"]} at the deadline")
+        @timeout_exit
+
+      true ->
+        Process.sleep(@poll_ms)
+        watch(queue, id, deadline, offset)
+    end
+  end
+
+  defp ending(%{"timed_out" => true} = ticket), do: "timed out, exit #{ticket["exit"]}"
+  defp ending(ticket), do: "exit #{ticket["exit"]}"
+
+  defp follow(_queue, _id, nil), do: nil
+
+  defp follow(queue, id, offset) do
+    case File.open(log_path(queue, id), [:read, :binary]) do
+      {:ok, file} ->
+        {:ok, _} = :file.position(file, offset)
+        text = IO.binread(file, :eof)
+        File.close(file)
+
+        case text do
+          text when is_binary(text) ->
+            IO.write(text)
+            offset + byte_size(text)
+
+          _ ->
+            offset
+        end
+
+      {:error, _} ->
+        offset
+    end
+  end
+
+  defp tail(queue, id) do
+    case File.read(log_path(queue, id)) do
+      {:ok, text} ->
+        text |> String.split("\n") |> Enum.take(-(@tail_lines + 1)) |> Enum.join("\n")
+
+      {:error, _} ->
+        ""
+    end
+  end
+
+  @doc "The holders with their run time, then the queue in admission order."
+  @spec status() :: String.t()
+  def status do
+    queue = dir()
+    tickets = locked(queue, fn -> tend(queue) end)
+    now = System.os_time(:microsecond)
+    running = Enum.filter(tickets, &(&1["state"] == "running"))
+    queued = Enum.filter(tickets, &(&1["state"] == "queued"))
+
+    holders =
+      for ticket <- running,
+          do: "  #{ticket["id"]}  running #{since(now, ticket["admitted"])}  #{label(ticket)}"
+
+    waiting =
+      for {ticket, index} <- Enum.with_index(queued, 1) do
+        after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
+
+        "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{label(ticket)}"
+      end
+
+    Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
+  end
+
+  defp none([]), do: ["  none"]
+  defp none(lines), do: lines
+
+  defp since(now, then) do
+    seconds = div(now - then, 1_000_000)
+    "#{div(seconds, 60)}m #{String.pad_leading(Integer.to_string(rem(seconds, 60)), 2, "0")}s"
   end
 
   @doc false
@@ -168,17 +275,42 @@ defmodule Gatehouse.HeavyRun.Queue do
         env: [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}]
       ])
 
-    collect(port)
+    deadline = ticket["timeout_ms"] && now_ms() + ticket["timeout_ms"]
+    collect(port, deadline)
   end
 
-  defp collect(port) do
+  defp collect(port, deadline) do
     receive do
       {^port, {:data, data}} ->
         IO.binwrite(data)
-        collect(port)
+        collect(port, deadline)
 
       {^port, {:exit_status, status}} ->
         {status, %{}}
+    after
+      remaining(deadline) ->
+        IO.puts("heavy run: the run's timeout passed; stopping it")
+        {:os_pid, pid} = Port.info(port, :os_pid)
+        System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
+        stopped(port, pid)
+    end
+  end
+
+  defp remaining(nil), do: :infinity
+  defp remaining(deadline), do: max(deadline - now_ms(), 0)
+
+  defp stopped(port, pid) do
+    receive do
+      {^port, {:data, data}} ->
+        IO.binwrite(data)
+        stopped(port, pid)
+
+      {^port, {:exit_status, _status}} ->
+        {@timeout_exit, %{"timed_out" => true}}
+    after
+      @kill_grace_ms ->
+        System.cmd("kill", ["-KILL", Integer.to_string(pid)], stderr_to_stdout: true)
+        stopped(port, pid)
     end
   end
 
@@ -339,4 +471,6 @@ defmodule Gatehouse.HeavyRun.Queue do
         raise "cannot take the heavy run queue lock on port #{port}: #{:inet.format_error(reason)}"
     end
   end
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
 end

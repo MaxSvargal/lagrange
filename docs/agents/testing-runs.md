@@ -21,6 +21,11 @@ COMMAND`, never a process that only sleeps on the port. A host that sets
 `GATEHOUSE_HOST_HEAVY_RUNS` bounds every product's heavy runs together: after
 its own seat a run takes a host seat, a port from `GATEHOUSE_HOST_HEAVY_PORT`
 (47000) down, and a waiter prints each host seat's holder (`testing/FR-1231`).
+`mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] -- COMMAND` queues a
+run and prints its id at once; runs start first come, first served
+(`testing/FR-1239`). `mix gatehouse.heavy wait ID` exits with the run's status
+and prints its log's tail, `mix gatehouse.heavy status` lists the holders and
+the queue, and `--timeout` counts from the start (`testing/FR-1240`).
 Inside a run, its
 container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
 Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
