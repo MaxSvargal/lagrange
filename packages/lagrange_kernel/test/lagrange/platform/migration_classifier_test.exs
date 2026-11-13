@@ -9,7 +9,7 @@ defmodule Lagrange.Platform.MigrationClassifierTest do
   alias Lagrange.Platform.MigrationClassifier
 
   @tag scenario: "deployment/FR-072/S6"
-  @tag subject: "deployment/FR-072/S6/a-publish-applies-the-guarded-extension"
+  @tag subject: "deployment/FR-072/S6/a-guarded-extension-is-additive"
   test "a guarded extension is additive" do
     assert {:ok, [%{category: :additive}]} =
              MigrationClassifier.classify(migration("IF NOT EXISTS "))
