@@ -718,10 +718,10 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
-        :ok = restore_kept(wt, kept)
+        restore_kept(wt, kept)
 
       match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
-        :ok = restore_kept(wt, kept)
+        restore_kept(wt, kept)
 
       true ->
         with {:ok, _} <-
@@ -743,7 +743,25 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp restore_kept(_wt, nil), do: :ok
-  defp restore_kept(wt, kept), do: Worktree.restore(wt, kept)
+
+  defp restore_kept(wt, kept) do
+    with {:error, reason} <- Worktree.restore(wt, kept) do
+      dirty =
+        case Git.changed(wt) do
+          [] -> ""
+          paths -> "; uncommitted changes in " <> Enum.join(paths, ", ")
+        end
+
+      {:error, "restore #{kept}: #{one_line(reason)}#{dirty}"}
+    end
+  end
+
+  defp one_line({_status, out}) when is_binary(out), do: one_line(out)
+
+  defp one_line(out) when is_binary(out),
+    do: out |> String.split("\n", trim: true) |> Enum.map_join("; ", &String.trim/1)
+
+  defp one_line(reason), do: inspect(reason, limit: 5)
 
   defp base_conflict(st, change, head) do
     wt = st.worktree
@@ -2027,15 +2045,30 @@ defmodule Lagrange.Loop.Runner do
 
       asked = run.ask
       run = Ash.update!(run, %{}, action: :resume)
-      Inbox.withdraw_group(root, run, asked)
 
       kept = if rewrite || match?(%{"source" => "base"}, restored), do: nil, else: run.ref
 
       case bring_base(st, run.change, kept) do
         :ok ->
+          Inbox.withdraw_group(root, run, asked)
           deliver(st, run, task, rewrite, text, file)
 
+        {:error, reason} ->
+          record(st, run, run.change, "verdict", %{
+            "task" => run.task,
+            "verdict" => "waiting",
+            "ask" => asked,
+            "ref" => run.ref,
+            "reason" => reason
+          })
+
+          Ash.update!(run, %{ask: asked, ref: run.ref, session_id: run.session_id}, action: :park)
+
+          {:error, "answer: #{reason}; run #{String.slice(run.id, 0, 8)} still waits on its ask"}
+
         {:conflict, ask} ->
+          Inbox.withdraw_group(root, run, asked)
+
           record(st, run, run.change, "verdict", %{
             "task" => run.task,
             "verdict" => "waiting",
@@ -2084,10 +2117,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp step(_name, :ok), do: :ok
 
-  defp step(name, {:error, {_status, out}}) when is_binary(out),
-    do: {:error, "answer: #{name}: #{String.trim(out)}"}
-
-  defp step(name, {:error, reason}), do: {:error, "answer: #{name}: #{inspect(reason, limit: 5)}"}
+  defp step(name, {:error, reason}), do: {:error, "answer: #{name}: #{one_line(reason)}"}
 
   defp deliver(st, run, task, rewrite, text, file) do
     worktree = st.worktree
