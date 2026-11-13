@@ -150,10 +150,12 @@ defmodule Ops.LoopRehearsal do
        "the diff changes the loop's accounting under #{@loop} and names no change: " <>
          "give the commit a `Change:` trailer and run mix lagrange.loop rehearse CHANGE"}
 
+  # A name whose change directory is gone and was not archived (a change the
+  # diff deleted) has nothing to rehearse, as in `pending/2`.
   defp verdict(root, names) do
     tree = tree(root)
 
-    case Enum.reject(names, &(tree != nil and recorded(root, &1) == tree)) do
+    case Enum.reject(names, &(gone?(root, &1) or (tree != nil and recorded(root, &1) == tree))) do
       [] ->
         :ok
 
@@ -164,6 +166,11 @@ defmodule Ops.LoopRehearsal do
              "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}"
          end)}
     end
+  end
+
+  defp gone?(root, name) do
+    not File.dir?(Path.join(root, "openspec/changes/#{name}")) and
+      Path.wildcard(Path.join(root, "openspec/changes/archive/????-??-??-#{name}")) == []
   end
 
   defp recorded(root, name) do

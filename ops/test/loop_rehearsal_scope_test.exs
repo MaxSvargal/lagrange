@@ -98,4 +98,42 @@ defmodule Ops.LoopRehearsalScopeTest do
     assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
     assert text =~ "names no change"
   end
+
+  # A branch that changes the runner, rehearses its open change `x` on this
+  # tree and deletes change `gone`, whose name its trailers and paths still
+  # carry.
+  defp deleted!(dir, archived) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+    put!(dir, "openspec/changes/x/tasks.md", "- [ ] 1.1 Do\n")
+    put!(dir, "openspec/changes/gone/tasks.md", "- [ ] 1.1 Do\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    File.rm_rf!(Path.join(dir, "openspec/changes/gone"))
+    if archived, do: stale(dir, "archive/2026-11-01-gone")
+    commit!(dir, "gone 1.1: drop\n\nChange: gone\nTask: 1.1")
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    tree = Ops.LoopRehearsal.tree(dir)
+    put!(dir, "openspec/changes/x/rehearsal.txt", "cli: 1\nmodel: m\ntree: #{tree}\n")
+    commit!(dir, "x 1.1: do\n\nChange: x\nTask: 1.1")
+    dir
+  end
+
+  @tag scenario: "coding-loop/FR-246/S6"
+  test "prepush skips a change the diff deleted with no archived copy, as pending/1 does",
+       %{tmp_dir: dir} do
+    deleted!(dir, false)
+
+    assert Ops.LoopRehearsal.pending(dir, base: "main") == []
+    assert Ops.LoopRehearsal.run(dir, base: "main", scope: :all) == :ok
+  end
+
+  @tag scenario: "coding-loop/FR-246/S4"
+  test "prepush still judges a deleted change whose archived copy is stale", %{tmp_dir: dir} do
+    deleted!(dir, true)
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :all)
+    assert text =~ "rehearse gone"
+    refute text =~ "rehearse x"
+  end
 end
