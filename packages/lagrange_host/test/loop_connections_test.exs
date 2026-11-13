@@ -1,4 +1,4 @@
-# protects: a loop host declaration whose loops, watches, gates and staging would hold more of the loop cluster's connections than it keeps free is refused before any command runs, naming every figure; a host inside its budget passes (deployment/FR-376)
+# protects: a loop host declaration whose loops, watches, gates and staging would hold more of the loop cluster's connections than it keeps free is refused before any command runs, naming every figure; a host inside its budget passes (deployment/FR-376); open sessions above the computed limit raise the limit the budget counts (deployment/FR-379)
 defmodule LagrangeHost.LoopConnectionsTest do
   use ExUnit.Case, async: true
 
@@ -103,6 +103,19 @@ defmodule LagrangeHost.LoopConnectionsTest do
       }
 
       assert %{staging: 13, owner: 24} = LagrangeHost.LoopConnections.budget(&inputs[&1])
+    end
+  end
+
+  describe "deployment/FR-379/S3" do
+    @describetag scenario: "deployment/FR-379/S3"
+
+    test "open sessions above the computed limit raise the limit the budget counts" do
+      inputs = %{"lagrange_loop_claude_accounts" => [%{"name" => "dev1", "turns" => 4}]}
+
+      assert %{owner: 24} = LagrangeHost.LoopConnections.budget(&inputs[&1])
+      assert %{owner: 24} = LagrangeHost.LoopConnections.budget(&inputs[&1], 4)
+      assert %{owner: 260, budget: budget} = LagrangeHost.LoopConnections.budget(&inputs[&1], 240)
+      assert budget == 260 + 2 * 16
     end
   end
 end
