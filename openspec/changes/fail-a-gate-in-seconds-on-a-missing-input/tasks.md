@@ -21,4 +21,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fail-a-gate-in-seconds-on-a-missing-input --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  - Verified: precommit (pc5 green), ids (0 collisions), openspec.check and openspec validate --strict all exit 0.
