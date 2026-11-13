@@ -21,8 +21,8 @@
   Fault-injection: ops/lib/land_batch.ex -- `push_args/3` with `--force` and no leases; `merge/2` run in the caller's checkout; `prepush/2` green on any waited status
   Caught-by: ops/test/land_batch_test.exs:141 -- "main moved during the prepush is merged and proved once more before the push"; :154 -- "a second move stops the landing naming both heads and pushes nothing"; :108 -- "a green batch rehearses in one turn, imports its pass and lands"; :191 -- "the verdict is the waited run's status, not the queueing step's"
   Note: the bisection lives in `Ops.Land.Batch` (FR-1221 has no implementation on the base); the queue adapter calls `mix gatehouse.heavy enqueue`/`wait` of the draft heavy-queue change, which the base lacks.
-- [ ] 3.2 After 3.1, replace the landing paragraph of the `lagrange-lane-protocol` skill and `docs/agents/gates.md` with one line naming `mix lagrange.land`. Verify `mix openspec.check` passes its prompt-names check. {no-behavior: text only}
+- [x] 3.2 After 3.1, replace the landing paragraph of the `lagrange-lane-protocol` skill and `docs/agents/gates.md` with one line naming `mix lagrange.land`. Verify `mix openspec.check` passes its prompt-names check. {no-behavior: text only}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate land-a-batch-in-one-command --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate land-a-batch-in-one-command --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

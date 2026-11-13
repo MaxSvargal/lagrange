@@ -58,11 +58,7 @@ where they say more, follow them too.
   rest of the gate runs after it and records a verdict. A commit on top
   of a red verdict is refused with its findings: fix them and
   `git commit --amend`.
-- End the lane with one `mix precommit` once everything is committed.
-  Never run `mix gatehouse.handback` or `mix prepush` in a lane: the
-  orchestrator lands finished lanes in batches with `mix lagrange.land`,
-  which merges them onto the base and runs one prepush on the merged
-  tree.
+- End the lane with one `mix precommit`; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
