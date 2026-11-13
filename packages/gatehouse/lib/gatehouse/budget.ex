@@ -30,7 +30,13 @@ defmodule Gatehouse.Budget do
           docker: %{memory: non_neg_integer(), cpus: pos_integer()} | nil,
           db_connections: pos_integer() | nil
         }
-  @type plan :: %{units: pos_integer(), cases: pos_integer(), reason: String.t()}
+  @type plan :: %{
+          units: pos_integer(),
+          cases: pos_integer(),
+          idle: pos_integer(),
+          db_cases: pos_integer() | nil,
+          reason: String.t()
+        }
 
   defp disk do
     with {bytes, _volume} <- Gatehouse.Disk.reading(Gatehouse.Config.root()), do: bytes
@@ -91,6 +97,8 @@ defmodule Gatehouse.Budget do
     %{
       units: units,
       cases: cases,
+      idle: idle_cpus(inputs),
+      db_cases: inputs.db_connections && div(inputs.db_connections, @db_pool),
       reason: "lanes #{units} (#{why}), cases #{cases} each of #{total_cases}#{pinned}"
     }
   end
@@ -112,9 +120,12 @@ defmodule Gatehouse.Budget do
   defp disk_bound(_inputs, _opts), do: nil
 
   defp total_cases(inputs) do
-    cpu = max(div(idle_cpus(inputs) * 3, 2), @min_cases)
+    cpu = lane_cases(idle_cpus(inputs))
     if inputs.db_connections, do: min(cpu, div(inputs.db_connections, @db_pool)), else: cpu
   end
+
+  @doc "The cases `idle` cores run: a case and a half a core, at least #{@min_cases} (`testing/FR-901`)."
+  def lane_cases(idle), do: max(div(idle * 3, 2), @min_cases)
 
   defp idle_cpus(inputs) do
     case inputs[:idle] do
@@ -240,9 +251,45 @@ defmodule Gatehouse.Budget do
          else: (_ -> nil)
   end
 
-  defp stat_idle do
+  @doc """
+  Starts a sampler of this machine's idle cores, linked to the caller, and
+  returns a reader of its latest reading, nil before the first
+  (`testing/FR-1242`, design D1). Linux reads `/proc/stat` twice 1 s
+  apart, again and again; macOS the `top -l 2` reading every 5 s. No
+  reader call waits on a reading.
+  """
+  @spec idle_reader(pos_integer()) :: (-> non_neg_integer() | nil)
+  def idle_reader(cpus \\ System.schedulers_online()) do
+    cell = :atomics.new(1, signed: true)
+    :atomics.put(cell, 1, -1)
+    spawn_link(fn -> sample(cell, cpus) end)
+
+    fn ->
+      case :atomics.get(cell, 1) do
+        -1 -> nil
+        cores -> cores
+      end
+    end
+  end
+
+  defp sample(cell, cpus) do
+    began = System.monotonic_time(:millisecond)
+
+    {idle, cadence} =
+      case :os.type() do
+        {:unix, :linux} -> {stat_idle(1_000), 1_000}
+        {:unix, :darwin} -> {top_idle(), 5_000}
+        _ -> {nil, 5_000}
+      end
+
+    if is_float(idle), do: :atomics.put(cell, 1, round(cpus * idle))
+    Process.sleep(max(cadence - (System.monotonic_time(:millisecond) - began), 0))
+    sample(cell, cpus)
+  end
+
+  defp stat_idle(gap \\ 250) do
     with {:ok, [idle0, all0]} <- stat(),
-         :ok <- Process.sleep(250),
+         :ok <- Process.sleep(gap),
          {:ok, [idle1, all1]} <- stat(),
          true <- all1 > all0,
          do: (idle1 - idle0) / (all1 - all0),

@@ -294,14 +294,16 @@ defmodule Gatehouse.Tests.Lanes do
         lane_key = is_list(lane_args) && Affected.lane_key(app_dir, lane_args)
 
         before = after_lane && Map.fetch!(tasks, after_lane)
+        planned = sized_cases(table)
 
         task =
           Task.async(fn ->
             take_after(before, slots)
 
-            receive do
-              :slot -> :ok
-            end
+            command =
+              receive do
+                {:slot, cases} -> resize(command, cases, planned)
+              end
 
             if :atomics.get(stop, 1) == 1 do
               send(slots, {:give, self()})
@@ -331,7 +333,9 @@ defmodule Gatehouse.Tests.Lanes do
           end)
 
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
-        if before == nil, do: send(slots, {:take, task.pid, Gatehouse.Budget.cost("lane")})
+        if before == nil,
+          do: send(slots, {:take, task.pid, Gatehouse.Budget.cost("lane"), :sized})
+
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
 
@@ -475,7 +479,7 @@ defmodule Gatehouse.Tests.Lanes do
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
 
-    send(slots, {:take, self(), Gatehouse.Budget.cost("lane")})
+    send(slots, {:take, self(), Gatehouse.Budget.cost("lane"), :sized})
   end
 
   # A green lane given a run file whose log counts a passing test and whose
@@ -738,7 +742,7 @@ defmodule Gatehouse.Tests.Lanes do
       nil ->
         plan = budget(table)
         Mix.shell().info("budget: " <> plan.reason)
-        pid = slot_pool(units: plan.units)
+        pid = slot_pool(pool_opts(table, plan))
 
         try do
           Process.register(pid, :gatehouse_lane_slots)
@@ -754,33 +758,75 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
+  # machine cap bounds the pool and live idle cores admit, the plan's
+  # reading seeding them.
+  defp pool_opts(table, plan) do
+    if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
+      [units: plan.units]
+    else
+      [
+        cap: Gatehouse.HeavyRun.machine_slots(),
+        idle: :sample,
+        seed: plan.idle,
+        headroom: Settings.get().headroom,
+        db_cases: plan.db_cases
+      ]
+    end
+  end
+
+  # The lane pool (`testing/FR-901`, `testing/FR-1242`, design D1). `units:`
+  # pins a fixed ceiling, as a pinned lane count does. Unpinned, `cap:` (the
+  # machine's slots) bounds it and `idle:` (a reader of idle cores, or
+  # `:sample` for this machine's sampler, `seed:` standing in until its first
+  # reading) admits a lane only while the idle cores, less one per lane in
+  # the settle window and one for it, stay at least one above `headroom:`.
+  # Free memory less `reserve:` and the costs in the settle window must
+  # cover a lane's cost either way, and one lane always starts when none
+  # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
+  # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
+  # start (nil without a reading), the cases of the held lanes together
+  # within `db_cases:`; a plain take is answered `:slot`.
   @doc false
   def slot_pool(opts) do
+    units = Keyword.get(opts, :units)
+
     state = %{
-      units: Keyword.fetch!(opts, :units),
+      cap: Keyword.get(opts, :cap, units),
+      idle: if(units, do: nil, else: Keyword.get(opts, :idle)),
+      seed: Keyword.get(opts, :seed),
+      headroom: Keyword.get(opts, :headroom, 2),
+      db_cases: Keyword.get(opts, :db_cases),
       free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
       reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
       settle: Keyword.get(opts, :settle, 30_000),
       recheck: Keyword.get(opts, :recheck, 2_000),
       held: %{},
       waiting: :queue.new(),
-      recent: []
+      recent: [],
+      timer: nil
     }
 
-    spawn(fn -> pool_loop(state) end)
+    spawn(fn ->
+      idle = if state.idle == :sample, do: Gatehouse.Budget.idle_reader(), else: state.idle
+      pool_loop(%{state | idle: idle})
+    end)
   end
 
   defp pool_loop(state) do
     receive do
+      {:take, lane, cost, :sized} ->
+        state |> enqueue({lane, cost, true}) |> admit() |> pool_loop()
+
       {:take, lane, cost} ->
-        state |> Map.update!(:waiting, &:queue.in({lane, cost}, &1)) |> admit() |> pool_loop()
+        state |> enqueue({lane, cost, false}) |> admit() |> pool_loop()
 
       {:take, lane} ->
         send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
         pool_loop(state)
 
       {:give, lane} when is_map_key(state.held, lane) ->
-        Process.demonitor(state.held[lane], [:flush])
+        Process.demonitor(elem(state.held[lane], 0), [:flush])
         state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
 
       {:DOWN, _ref, :process, lane, _reason} when is_map_key(state.held, lane) ->
@@ -793,13 +839,30 @@ defmodule Gatehouse.Tests.Lanes do
         send(lane, {ref, :withdrawn})
 
         state
-        |> Map.update!(:waiting, &:queue.filter(fn {l, _} -> l != lane end, &1))
+        |> Map.update!(:waiting, &:queue.filter(fn {l, _, _} -> l != lane end, &1))
         |> pool_loop()
 
+      {:status, from, ref} ->
+        send(from, {ref, status(state)})
+        pool_loop(state)
+
       :recheck ->
-        state |> admit() |> pool_loop()
+        %{state | timer: nil} |> admit() |> pool_loop()
     end
   end
+
+  defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
+
+  defp status(state) do
+    %{
+      held: Map.keys(state.held),
+      waiting: for({lane, _, _} <- :queue.to_list(state.waiting), do: lane),
+      idle: idle_cores(state)
+    }
+  end
+
+  defp idle_cores(%{idle: nil}), do: nil
+  defp idle_cores(state), do: state.idle.() || state.seed
 
   defp admit(state) do
     now = System.monotonic_time(:millisecond)
@@ -813,27 +876,54 @@ defmodule Gatehouse.Tests.Lanes do
       {:empty, _} ->
         state
 
-      {{:value, {lane, cost}}, waiting} ->
-        if room?(state, cost) do
-          send(lane, :slot)
+      {{:value, {lane, cost, sized?}}, waiting} ->
+        case room(state, cost) do
+          {:ok, cases} ->
+            send(lane, if(sized?, do: {:slot, cases}, else: :slot))
 
-          admit(%{
-            state
-            | waiting: waiting,
-              held: Map.put(state.held, lane, Process.monitor(lane)),
-              recent: [{now, cost} | state.recent]
-          })
-        else
-          Process.send_after(self(), :recheck, state.recheck)
-          state
+            admit(%{
+              state
+              | waiting: waiting,
+                held: Map.put(state.held, lane, {Process.monitor(lane), cases}),
+                recent: [{now, cost} | state.recent]
+            })
+
+          :wait ->
+            recheck(state)
         end
     end
   end
 
-  defp room?(%{held: held}, _cost) when map_size(held) == 0, do: true
-  defp room?(%{held: held, units: units}, _cost) when map_size(held) >= units, do: false
+  # One recheck timer at a time, however many takes were refused.
+  defp recheck(%{timer: nil} = state),
+    do: %{state | timer: Process.send_after(self(), :recheck, state.recheck)}
 
-  defp room?(state, cost) do
+  defp recheck(state), do: state
+
+  defp room(state, cost) do
+    cores = idle_cores(state)
+    settling = length(state.recent)
+
+    cases =
+      cores && min(Gatehouse.Budget.lane_cases(max(cores - settling, 0)), db_room(state))
+
+    cond do
+      map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
+      state.cap && map_size(state.held) >= state.cap -> :wait
+      not memory?(state, cost) -> :wait
+      cores == nil -> {:ok, nil}
+      cores - settling - 1 >= state.headroom + 1 and cases >= 2 -> {:ok, cases}
+      true -> :wait
+    end
+  end
+
+  defp db_room(%{db_cases: nil}), do: :infinity
+
+  defp db_room(state) do
+    state.db_cases - Enum.sum(for {_lane, {_ref, cases}} <- state.held, do: cases || 0)
+  end
+
+  defp memory?(state, cost) do
     case state.free.() do
       nil -> true
       free -> free - state.reserve - Enum.sum(Enum.map(state.recent, &elem(&1, 1))) >= cost
@@ -1035,6 +1125,30 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp single({name, app_dir, args, env}, max_cases),
     do: {name, app_dir, with_max_cases(args, max_cases), env}
+
+  # `command` with the `--max-cases` the plan gave it, `planned`, replaced by
+  # `cases`, the cases sized at the lane's start (`testing/FR-1242`); a
+  # lane's own value, nil cases or nil planned leave it. Public for its test.
+  @doc false
+  def resize(command, cases, planned) when is_integer(cases) and is_integer(planned) do
+    case Enum.split_while(command, &(&1 != "--max-cases")) do
+      {head, ["--max-cases", value | tail]} ->
+        if value == Integer.to_string(planned),
+          do: head ++ ["--max-cases", Integer.to_string(cases) | tail],
+          else: command
+
+      _ ->
+        command
+    end
+  end
+
+  def resize(command, _cases, _planned), do: command
+
+  # The planned `--max-cases` a lane may be resized from, nil when the
+  # cases are pinned.
+  defp sized_cases(table) do
+    if pinned(table, :cases, "GATEHOUSE_TEST_CASES"), do: nil, else: max_cases(table)
+  end
 
   defp with_max_cases({:script, _} = script, _cases), do: script
 

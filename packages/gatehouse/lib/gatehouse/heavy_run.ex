@@ -92,7 +92,7 @@ defmodule Gatehouse.HeavyRun do
       fun.([{@seat_env, seat}])
     else
       first = port() + 2
-      {socket, port} = take_slot(Enum.to_list(first..(first + slots() - 1)), label, false)
+      {socket, port} = take_slot(Enum.to_list(first..(first + machine_slots() - 1)), label, false)
 
       try do
         fun.([{@seat_env, Integer.to_string(port)}])
@@ -104,11 +104,12 @@ defmodule Gatehouse.HeavyRun do
 
   defp turn_ports(seat) do
     extra = Turns.count() - 1
-    first = port() + 2 + slots() + div(port() - seat, 2) * extra
+    first = port() + 2 + machine_slots() + div(port() - seat, 2) * extra
     [seat + 1 | Enum.to_list(first..(first + extra - 1)//1)]
   end
 
-  defp slots do
+  @doc "The machine's slots: `GATEHOUSE_MACHINE_SLOTS`, else its schedulers (`testing/FR-901`)."
+  def machine_slots do
     case Integer.parse(System.get_env(@slots_env, "")) do
       {count, ""} when count > 0 -> count
       _ -> System.schedulers_online()
