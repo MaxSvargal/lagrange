@@ -12,6 +12,7 @@ defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
     for sql <- [
           ~s{CREATE ROLE "#{role}" NOLOGIN},
           ~s{ALTER TABLE kit_isolated_rows OWNER TO "#{role}"},
+          ~s{ALTER TABLE kit_named_rows OWNER TO "#{role}"},
           ~s{SET LOCAL ROLE "#{role}"}
         ],
         do: KitTest.Repo.query!(sql)
@@ -32,6 +33,28 @@ defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
 
     assert error.message =~ "KitTest.RawLeaky :everything (read)"
     refute error.message =~ "KitTest.RawLeaky :read "
+
+    assert_received {:row_level_security, true, true}
+    refute_received {:row_level_security, false, _forced}
+  end
+
+  @tag scenario: "testing/FR-304/S4"
+  @tag config: [
+         lagrange_test_kit: [
+           {TenantIsolation, policy: "tenant_isolation", setting: "kit.tenant"}
+         ]
+       ]
+  test "the product's own policy name finds its tables, and a read that loses the tenant fails" do
+    {error, skipped} =
+      with_io(fn ->
+        assert_raise ExUnit.AssertionError, fn ->
+          TenantIsolation.assert_isolated([KitTest.NamedLeaking])
+        end
+      end)
+
+    assert skipped == ""
+    assert error.message =~ "KitTest.NamedLeaky :everything (read)"
+    refute error.message =~ "KitTest.NamedLeaky :read "
 
     assert_received {:row_level_security, true, true}
     refute_received {:row_level_security, false, _forced}

@@ -11,10 +11,16 @@ defmodule LagrangeTestKit.TenantIsolation do
   naming the resource and the action. A resource or action the helper cannot
   seed or exercise for its own tenant is printed as skipped, by name.
 
-  The tenant tables are those carrying the `lagrange_tenant` policy in each
+  The tenant tables are those carrying the product's tenant policy in each
   repo the domains' Postgres resources write through. With any, call it from
   a test that is not `async`: the `ALTER TABLE`s roll back with the test and
-  lock the tables until then.
+  lock the tables until then. A product whose policy or setting is not
+  `lagrange_tenant` and `lagrange.tenant` declares them once:
+
+      config :lagrange_test_kit, LagrangeTestKit.TenantIsolation,
+        policy: "tenant_isolation",
+        setting: "app.tenant",
+        owner_role: "app_owner"
 
       test "every isolated resource keeps to its tenant" do
         LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
@@ -29,16 +35,19 @@ defmodule LagrangeTestKit.TenantIsolation do
   alias LagrangeTestKit.RowLevelSecurity
 
   @actions [:read, :update, :destroy]
-  @tenant_tables "SELECT DISTINCT tablename FROM pg_policies WHERE policyname = 'lagrange_tenant'"
+  @tenant_tables "SELECT DISTINCT tablename FROM pg_policies WHERE policyname = $1"
+  @defaults [policy: "lagrange_tenant", setting: "lagrange.tenant", owner_role: nil]
 
   @doc """
   Runs the proof over `domains` and returns `%{checked: [{resource, action}],
   skipped: [{resource, reason}]}`. Options: `tenants:` the two tenant ids
   (default two new UUIDs), `scope:` the action options for a tenant (default
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
-  pairs.
+  pairs, and `policy:`, `setting:` and `owner_role:` over the configured ones.
   """
   def assert_isolated(domains, opts \\ []) do
+    %{policy: policy} = settings(opts)
+
     {a, b} =
       Keyword.get_lazy(opts, :tenants, fn -> {Ash.UUID.generate(), Ash.UUID.generate()} end)
 
@@ -57,7 +66,7 @@ defmodule LagrangeTestKit.TenantIsolation do
       |> Enum.flat_map(&plan(&1, Keyword.get(opts, :skip, [])))
       |> Enum.split_with(&match?({:skipped, _, _}, &1))
 
-    tables = tenant_tables(resources)
+    tables = tenant_tables(resources, policy)
     own = under(tables, &RowLevelSecurity.enforced/3, proofs, tenants.own, tenants)
     other = under(tables, &RowLevelSecurity.bypassing/3, proofs, tenants.other, tenants)
     enforced = Map.keys(tables)
@@ -142,9 +151,24 @@ defmodule LagrangeTestKit.TenantIsolation do
     end
   end
 
-  defp tenant_tables(resources) do
+  @doc false
+  @spec settings(keyword()) :: %{
+          policy: String.t(),
+          setting: String.t(),
+          owner_role: String.t() | nil
+        }
+  def settings(opts \\ []) do
+    configured = LagrangeTestKit.Config.get_env(:lagrange_test_kit, __MODULE__, [])
+
+    @defaults
+    |> Keyword.merge(configured)
+    |> Keyword.merge(Keyword.take(opts, Keyword.keys(@defaults)))
+    |> Map.new()
+  end
+
+  defp tenant_tables(resources, policy) do
     for repo <- resources |> Enum.map(&repo/1) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
-        %{rows: rows} = repo.query!(@tenant_tables),
+        %{rows: rows} = repo.query!(@tenant_tables, [policy]),
         rows != [],
         into: %{},
         do: {repo, List.flatten(rows)}
