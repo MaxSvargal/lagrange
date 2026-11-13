@@ -114,7 +114,8 @@ None.
 
 ## Consumers
 
-- Axonn.
+- Axonn: `apps/axonn/test/mix/tasks/openspec_ash_verify_test.exs` tests
+  the grader this change ports.
   - Cost: its sidecars change on the next sync (checksum line and
     tables). A modified or removed fact its contract does not declare is
     now exit 2. A fact kind its `.baseline.json` predates is reported

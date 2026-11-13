@@ -115,14 +115,16 @@ None.
 
 ## Consumers
 
-- RESHER, Axonn and Reelsberry operators: one `mix lagrange_gen.install`
-  run per clone and one `hosts add` per server. Cost: the install's
-  notice and one question at the first session. Escape hatch: `--agents`
-  narrows the harnesses; with no host the skill runs local-only as
-  today.
+- RESHER (`.mcp.json` holds a hand-written entry today), Axonn and
+  Reelsberry operators: one `mix lagrange_gen.install` run per clone and
+  one `hosts add` per server.
+  - Cost: the install's notice and one question at the first session.
+  - Escape hatch: `--agents` narrows the harnesses; with no host the
+    skill runs local-only as today.
 - The owner's current sessions: the hand-registered `lagrange-loop` MCP
-  entry is replaced by the one `hosts add` writes. Cost: one `hosts add`
-  per server. Escape hatch: `LAGRANGE_HOSTS` for a session.
+  entry is replaced by the one `hosts add` writes.
+  - Cost: one `hosts add` per server.
+  - Escape hatch: `LAGRANGE_HOSTS` for a session.
 
 ## Impact
 
