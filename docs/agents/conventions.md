@@ -295,3 +295,9 @@ The workarounds:
 The tiers, each step's place and the ratchets: [`gates.md`](gates.md). Every
 limit row, its band and owner: `mix gatehouse.limits` (`testing/FR-059`).
 
+
+Incubating packages (ADR 0013): a product's generic mechanism is its own
+Mix project under `packages/`, listed under `incubating:` in the
+product's `ops/layers.exs`, names no product module (`platform/FR-255`),
+writes English text through gettext and has its own tests and
+conformance kit. Gettext and the kit are unenforced.

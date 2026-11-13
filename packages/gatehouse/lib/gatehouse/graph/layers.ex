@@ -62,4 +62,42 @@ defmodule Gatehouse.Graph.Layers do
   end
 
   def kind(_from, _to, _public?, _rules), do: nil
+
+  @doc """
+  The kind of a reference between two files of one product when some of its
+  packages are incubating (`incubating` maps a directory to its product key,
+  `platform/FR-255`): `:incubating` from an incubating file to a module of the
+  product outside its own directory, unless that module is public and in
+  another incubating directory; `:private` from a product file outside every
+  incubating directory to a module that is not `public?` inside one; else `nil`.
+  """
+  def incubating_kind(from_file, to_file, public?, incubating) do
+    from = incubating_dir(from_file, incubating)
+    to = incubating_dir(to_file, incubating)
+
+    cond do
+      from == to -> nil
+      from != nil and (to == nil or not public?) -> :incubating
+      from == nil and not public? -> :private
+      true -> nil
+    end
+  end
+
+  defp incubating_dir(file, incubating),
+    do: Enum.find(Map.keys(incubating), &String.starts_with?(file, &1 <> "/"))
+
+  @doc """
+  What is wrong with each directory of `incubating` under `root`: not covered
+  by its product's rows in `layers`, no `mix.exs`, or no `test` directory.
+  """
+  def incubating_problems(root, incubating, layers) do
+    for {dir, key} <- Enum.sort(incubating),
+        problem <- [
+          owner(dir <> "/lib/x.ex", layers) != {:product, key} && "not covered by product #{key}",
+          !File.regular?(Path.join([root, dir, "mix.exs"])) && "no mix.exs",
+          !File.dir?(Path.join([root, dir, "test"])) && "no test directory"
+        ],
+        problem,
+        do: {dir, problem}
+  end
 end
