@@ -181,9 +181,43 @@ defmodule Gatehouse.Base do
       {:error,
        "the local #{branch} is at #{String.slice(local, 0, 9)} and #{ref} is at #{String.slice(up, 0, 9)}, " <>
          "ahead of it: a verdict judged against the stale base would be false; run " <>
-         "`git -C #{root} fetch #{remote}` and then `git -C #{root} fetch #{remote} #{branch}:#{branch}`"}
+         update_command(root, branch, remote)}
     else
       :ok
+    end
+  end
+
+  # The commands that bring the local base branch up to its upstream ref: a
+  # branch checked out in a worktree moves there by a fast-forward merge, any
+  # other by a fetch into the branch.
+  defp update_command(root, branch, remote) do
+    fetch = "`git -C #{root} fetch #{remote}`"
+
+    case checked_out_at(root, branch) do
+      nil ->
+        fetch <> " and then `git -C #{root} fetch #{remote} #{branch}:#{branch}`"
+
+      path ->
+        fetch <> " and then `git -C #{path} merge --ff-only #{remote}/#{branch}`"
+    end
+  end
+
+  defp checked_out_at(root, branch) do
+    with {:ok, text} <- git(root, ["worktree", "list", "--porcelain"]) do
+      text
+      |> String.split("\n\n", trim: true)
+      |> Enum.find_value(fn block ->
+        lines = String.split(block, "\n", trim: true)
+
+        with true <- "branch refs/heads/#{branch}" in lines,
+             "worktree " <> path <- Enum.find(lines, &String.starts_with?(&1, "worktree ")) do
+          path
+        else
+          _ -> nil
+        end
+      end)
+    else
+      _ -> nil
     end
   end
 

@@ -54,7 +54,32 @@ defmodule Gatehouse.BaseMirrorTest do
     assert text =~ String.slice(old, 0, 9)
     assert text =~ String.slice(new, 0, 9)
     assert text =~ "git -C #{work} fetch"
-    assert text =~ "main:main"
+    # main is checked out in `work`, so it moves there by a fast-forward
+    assert text =~ "git -C #{work} merge --ff-only origin/main"
+    refute text =~ "main:main"
+  end
+
+  @tag scenario: "testing/FR-1234/S1"
+  test "a base branch checked out nowhere is updated by a fetch into it",
+       %{work: work} = ctx do
+    advance!(ctx)
+    git!(work, ["checkout", "-q", "-b", "feature"])
+
+    assert {:error, text} = Base.mirror(work, fetch_age: 7200)
+    assert text =~ "git -C #{work} fetch origin main:main"
+    refute text =~ "merge --ff-only"
+  end
+
+  @tag scenario: "testing/FR-1234/S1"
+  test "a base branch checked out in another worktree names that worktree",
+       %{work: work, tmp_dir: tmp} = ctx do
+    advance!(ctx)
+    git!(work, ["checkout", "-q", "-b", "feature"])
+    holder = Path.join(tmp, "holder")
+    git!(work, ["worktree", "add", "-q", holder, "main"])
+
+    assert {:error, text} = Base.mirror(work, fetch_age: 7200)
+    assert text =~ "git -C #{holder} merge --ff-only origin/main"
   end
 
   @tag scenario: "testing/FR-1234/S2"
