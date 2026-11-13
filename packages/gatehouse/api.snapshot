@@ -128,6 +128,8 @@ fun Gatehouse.Graph.Contexts.owner/3
 fun Gatehouse.Graph.Contexts.unused/2
 fun Gatehouse.Graph.Contexts.upward/2
 fun Gatehouse.Graph.Layers.covers?/2
+fun Gatehouse.Graph.Layers.incubating_kind/4
+fun Gatehouse.Graph.Layers.incubating_problems/3
 fun Gatehouse.Graph.Layers.kind/4
 fun Gatehouse.Graph.Layers.layer/2
 fun Gatehouse.Graph.Layers.measure/3
