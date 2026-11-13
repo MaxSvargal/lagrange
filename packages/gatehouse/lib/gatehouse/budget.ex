@@ -161,14 +161,66 @@ defmodule Gatehouse.Budget do
 
   defp fallback(kind), do: Map.get(@fallback, kind, @fallback["step"])
 
-  @doc "Bytes free now: macOS free, inactive and speculative pages; Linux `MemAvailable`, or the cgroup's room when lower."
+  @doc """
+  Bytes free now: macOS free, inactive and speculative pages; Linux
+  `MemAvailable`, or the lowest room up the run's own control group when
+  lower (`available/1`).
+  """
   @spec available() :: non_neg_integer() | nil
   def available do
     case :os.type() do
       {:unix, :darwin} -> vm_stat()
-      {:unix, :linux} -> linux_available()
+      {:unix, :linux} -> available("/")
       _ -> nil
     end
+  end
+
+  # Linux free memory read under `root` (`/` on the machine): the least of
+  # `MemAvailable` and, for the run's own control group (`proc/self/cgroup`)
+  # and each ancestor up to the root, each numeric `memory.high` or
+  # `memory.max` less that group's `memory.current` (`testing/FR-1242`,
+  # design D2). `memory.high` counts because the kernel throttles there. A
+  # host without the unified hierarchy reads the root group alone. Public
+  # for its test, which reads a fake root.
+  @doc false
+  @spec available(Path.t()) :: non_neg_integer() | nil
+  def available(root) do
+    [meminfo(root, "MemAvailable") | Enum.map(cgroup_chain(root), &room(root, &1))]
+    |> Enum.filter(& &1)
+    |> Enum.min(fn -> nil end)
+  end
+
+  # The run's group and each ancestor, the run's own first, as paths
+  # relative to the cgroup mount; the root group alone without a v2 line.
+  defp cgroup_chain(root) do
+    group =
+      with {:ok, text} <- File.read(Path.join(root, "proc/self/cgroup")),
+           [_, path] <- Regex.run(~r/^0::(\S+)$/m, text),
+           do: path,
+           else: (_ -> "/")
+
+    group
+    |> Path.split()
+    |> Enum.scan(&Path.join(&2, &1))
+    |> Enum.reverse()
+  end
+
+  defp room(root, group) do
+    dir = Path.join([root, "sys/fs/cgroup", group])
+    limits = Enum.flat_map(["memory.high", "memory.max"], &bytes(dir, &1))
+
+    with [_ | _] <- limits,
+         [current] <- bytes(dir, "memory.current"),
+         do: max(Enum.min(limits) - current, 0),
+         else: (_ -> nil)
+  end
+
+  # A numeric value of `file` in `dir`, `[]` for "max" or a missing file.
+  defp bytes(dir, file) do
+    with {:ok, text} <- File.read(Path.join(dir, file)),
+         {value, ""} <- Integer.parse(String.trim(text)),
+         do: [value],
+         else: (_ -> [])
   end
 
   defp idle do
@@ -238,22 +290,8 @@ defmodule Gatehouse.Budget do
     end
   end
 
-  defp linux_available do
-    available = meminfo("MemAvailable")
-
-    cgroup =
-      with {:ok, max} <- File.read("/sys/fs/cgroup/memory.max"),
-           {max, _} <- Integer.parse(max),
-           {:ok, current} <- File.read("/sys/fs/cgroup/memory.current"),
-           {current, _} <- Integer.parse(current),
-           do: max(max - current, 0),
-           else: (_ -> nil)
-
-    [available, cgroup] |> Enum.filter(& &1) |> Enum.min(fn -> nil end)
-  end
-
-  defp meminfo(key) do
-    with {:ok, text} <- File.read("/proc/meminfo"),
+  defp meminfo(root \\ "/", key) do
+    with {:ok, text} <- File.read(Path.join(root, "proc/meminfo")),
          [_, kb] <- Regex.run(~r/^#{key}:\s+(\d+) kB/m, text),
          do: String.to_integer(kb) * 1024,
          else: (_ -> nil)
