@@ -99,9 +99,17 @@ while read -r ver name port state _ <&3; do
   mv "$part" "$file"
   part=""
   echo "dumped $ver/$name to $file"
-  for old in $(ls -1 "$out" | grep -E "^[0-9]{8}T[0-9]{6}Z-$ver-$name\.sql\.gz\$" | sort -r | tail -n "+$((keep + 1))"); do
-    rm -f "$out/$old"
+  # The glob sorts by name, so by stamp: the oldest come first and all but the last KEEP go.
+  dumps=()
+  for old in "$out"/*-"$ver-$name".sql.gz; do
+    if [[ ${old##*/} =~ ^[0-9]{8}T[0-9]{6}Z"-$ver-$name.sql.gz"$ ]]; then dumps+=("$old"); fi
   done
+  drop=$((${#dumps[@]} - keep))
+  if [ "$drop" -gt 0 ]; then
+    for old in "${dumps[@]:0:drop}"; do
+      rm -f "$old"
+    done
+  fi
   if [ "$check" = --check ]; then
     restore_check "$file" "$ver" "$name" "$port" || status=1
   fi
