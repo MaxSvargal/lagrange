@@ -15,7 +15,7 @@
 
 ## 4. For a person
 
-- [ ] 4.1 (attended, person) Answer SCR-002 (`scr/002-fr-063-s1-is-graded-in-the-web-kit.md`, written with this change) of the sign-in change and apply it to that change's `contract.yaml`; verify `mix openspec.check` links `accounts/FR-063/S1` to the path the answer names; oracle: none, no behaviour changes.
+- [ ] 4.1 {person: person/001-answer-scr-002-scr-002-fr.md} Answer SCR-002 (`scr/002-fr-063-s1-is-graded-in-the-web-kit.md`, written with this change) of the sign-in change and apply it to that change's `contract.yaml`; verify `mix openspec.check` links `accounts/FR-063/S1` to the path the answer names; oracle: none, no behaviour changes.
 
 ## 5. Gates
 
