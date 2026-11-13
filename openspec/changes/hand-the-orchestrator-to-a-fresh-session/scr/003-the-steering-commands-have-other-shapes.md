@@ -1,6 +1,6 @@
 # SCR-003: the steering commands of `coding-loop/FR-207` have other shapes in the loop
 
-Status: proposed
+Status: accepted
 
 Recommended: keep the loop's commands as they are and carry the `rev` on them: the `priority` subject is the list of open changes in priority order, steered by `priority CHANGE N|none --rev R`; the `limits` subject is `limits --turns N|none --rev R`; and `lanes` leaves the subject list until the loop has a command that sets it.
 
@@ -70,3 +70,7 @@ Keep `lanes` as a subject with no command, its `rev` always 0. Rejected: a subje
      --accept <this file>` sets `Status: accepted` and fills the lines;
      otherwise set `Status:` to accepted, rejected or superseded and fill
      them, with `Superseded-by: <SCR path or change>` for superseded. -->
+
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended; the loop keeps `priority CHANGE N|none` and `limits --turns N|none`, both carry `--rev`, and `lanes` leaves the subject list until a command sets it. No interface is added. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14). The next lane applies the replacement to the change spec delta and tasks.md before task 4.1.
