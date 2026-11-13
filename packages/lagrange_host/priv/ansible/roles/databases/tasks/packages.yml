@@ -1,6 +1,14 @@
 - name: The PGDG source
   ansible.builtin.import_tasks: pgdg_source.yml
 
+- name: A dump of each running cluster before a PostgreSQL package changes
+  ansible.builtin.import_tasks: package_dump.yml
+
+- name: The default cluster before the install, which the install did not make when it is there
+  ansible.builtin.stat:
+    path: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/main/postgresql.conf"
+  register: lagrange_pg_main_before
+
 - name: PostgreSQL and its client
   ansible.builtin.apt:
     name:
@@ -10,15 +18,8 @@
     allow_change_held_packages: true
   register: lagrange_pg_installed
 
-- name: The cluster the package creates on its own
-  ansible.builtin.stat:
-    path: "/etc/postgresql/{{ lagrange_pg_version }}/main/postgresql.conf"
-  register: lagrange_pg_main
-
-- name: Drop the default cluster, only the named ones are used
-  ansible.builtin.command: pg_dropcluster --stop {{ lagrange_pg_version }} main
-  when: lagrange_pg_installed is changed and lagrange_pg_main.stat.exists
-  changed_when: true
+- name: The default cluster the install made is dropped only when nothing can be lost
+  ansible.builtin.import_tasks: package_cluster.yml
 
 - name: The vector extension package
   ansible.builtin.apt:

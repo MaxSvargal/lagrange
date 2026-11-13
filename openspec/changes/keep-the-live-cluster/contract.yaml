@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-371/S1
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-371/S2
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-371/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-371/S4
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-372/S1
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-372/S2
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-372/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-372/S4
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-373/S1
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-373/S2
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-373/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-373/S4
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-374/S1
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-374/S2
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-374/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-375/S1
+    test: test/loop_host_turns_test.exs
+    app: lagrange_host
+  - id: deployment/FR-375/S2
+    test: test/loop_host_turns_test.exs
+    app: lagrange_host

@@ -34,6 +34,11 @@
       when: lagrange_db_loop | default(false) | bool
       tags: [databases]
 
+    - name: The loop host's checked daily dumps
+      ansible.builtin.import_tasks: loop_dumps.yml
+      when: lagrange_db_loop | default(false) | bool
+      tags: [databases]
+
     - name: The older clusters left on disk
       ansible.builtin.import_tasks: loop_notice.yml
       when: lagrange_db_loop | default(false) | bool

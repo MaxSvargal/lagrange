@@ -1,0 +1,42 @@
+# deployment/FR-373: before a PostgreSQL package changes, each running cluster is dumped whole
+# into `lagrange_pg_dump_dir`/pre-change, the newest `lagrange_pg_dump_keep` of each kept, so a
+# defect in what follows can be undone. A dump that fails stops the play before any package moves.
+- name: The dump script
+  ansible.builtin.copy:
+    src: lagrange-pg-dumps
+    dest: "{{ lagrange_pg_dump_bin }}"
+    mode: "0755"
+
+- name: The PostgreSQL packages installed now
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, "-f=${Version}", "{{ item.name }}"]
+  loop:
+    - {name: "postgresql-{{ lagrange_pg_version }}", want: "{{ lagrange_postgres_apt }}"}
+    - {name: "postgresql-client-{{ lagrange_pg_version }}", want: "{{ lagrange_postgres_apt }}"}
+    - {name: "postgresql-{{ lagrange_pg_version }}-pgvector", want: "{{ lagrange_pgvector_apt }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_pg_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Each running cluster is dumped before a PostgreSQL package changes
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_pg_dump_bin }}"
+      - "{{ lagrange_pg_dump_dir }}"
+      - pre-change
+      - "{{ lagrange_pg_dump_keep }}"
+  register: lagrange_pg_dumped
+  changed_when: lagrange_pg_dumped.stdout is search('^dumped ', multiline=True)
+  when:
+    - not ansible_check_mode
+    - >-
+      lagrange_pg_before.results | map(attribute='stdout') | list
+      != lagrange_pg_before.results | map(attribute='item.want') | list
+
+- name: What the dump wrote and what it skipped
+  ansible.builtin.debug:
+    msg: "{{ lagrange_pg_dumped.stdout_lines }}"
+  when: lagrange_pg_dumped.stdout_lines | default([]) | length > 0
