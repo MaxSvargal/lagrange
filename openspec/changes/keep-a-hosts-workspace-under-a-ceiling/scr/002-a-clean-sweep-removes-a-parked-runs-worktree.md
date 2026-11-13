@@ -1,6 +1,6 @@
 # SCR-002: a clean or stale sweep removes the worktree of a run that waits on an ask
 
-Status: proposed
+Status: accepted
 
 Recommended: keep every worktree a waiting or stalled task run names, whatever its loop's outcome, its cleanliness or its age, and never count "clean" or "merged" as proof that a parked run has no work.
 

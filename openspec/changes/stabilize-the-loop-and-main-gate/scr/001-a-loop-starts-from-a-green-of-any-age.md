@@ -1,6 +1,6 @@
 # SCR-001: a loop starts from green however far green is behind the base
 
-Status: proposed
+Status: accepted
 
 Recommended: start from green only while green is at most `loop: [green_lag:]` commits (default 50) behind the base; past that, start from the base and say why.
 
