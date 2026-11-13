@@ -7,23 +7,14 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-152/S1
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+  - id: coding-loop/FR-257/S3
+    test: test/gatehouse/open_spec/lane_done_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-152/S2
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+  - id: coding-loop/FR-257/S4
+    test: test/gatehouse/open_spec/lane_done_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-152/S3
-    test: test/gatehouse/open_spec/lane_stop_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-152/S4
-    test: test/gatehouse/open_spec/lane_stop_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-152/S5
-    test: test/gatehouse/open_spec/lane_stop_test.exs
-    app: gatehouse_openspec
-  - id: coding-loop/FR-152/S6
-    test: test/gatehouse/open_spec/lane_stop_test.exs
+  - id: coding-loop/FR-257/S5
+    test: test/gatehouse/open_spec/lane_done_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-153/S1
     test: test/gatehouse/open_spec/lane_report_test.exs
