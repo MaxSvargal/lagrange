@@ -33,7 +33,7 @@
 
 ## 3. The limit in the role (`deployment/FR-377`)
 
-- [ ] 3.1 Write `deployment/FR-377/S1` first in
+- [x] 3.1 Write `deployment/FR-377/S1` first in
   `packages/lagrange_host/test/loop_host_roles_test.exs`; red with no
   limit. Then give `loop_roles.yml` the database's `conn_limit` and the
   role's `idle_session_timeout`, and `loop_find.yml` the
