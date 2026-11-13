@@ -206,4 +206,17 @@ defmodule Gatehouse.Tests.StepQueueTest do
 
     assert predicted |> Enum.map(&elem(&1, 0)) |> Enum.uniq() == ~w(b a)
   end
+
+  @tag scenario: "testing/FR-1243/S4"
+  test "the step reports its wall time against the bound" do
+    step = %{total_ms: 2_400_000, mean_lanes: 6, longest_ms: 300_000, wall_ms: 900_000}
+
+    assert {:warned, line, %{"wall_seconds" => 900, "wall_bound_seconds" => 500}} =
+             Lanes.wall_bound(step, 1.25)
+
+    assert line =~ "900 s actual against the 500 s bound"
+
+    assert {:ok, _line, %{"wall_bound_seconds" => 500}} =
+             Lanes.wall_bound(%{step | wall_ms: 480_000}, 1.25)
+  end
 end

@@ -222,6 +222,16 @@ No new dependency.
 - [Admitting on a spike of idle CPU overshoots when the spike ends] → the
   settle window counts each new lane as a core for 30 s, and the memory
   check is unchanged; the headroom is a setting.
+- [A prepush on a host saturated by other work times out on load, not code]
+  (seen 2026-11-14: prepush `1e2fdedf` failed twice at a load of 170 to 190
+  on the loop host, a 60 s property timeout stuck in a database read, then a
+  2 s browser navigation timeout followed by a connection ownership error) →
+  inside the run D1 admits no lane past a busy reading (`testing/FR-1242/S2`),
+  so the run adds no load of its own beyond its first lane. Admission cannot
+  win CPU back from processes outside the run: the run's share is the
+  prepush slice's weight (`give-the-main-proof-priority-on-a-loop-host`), and
+  holding new agent turns while a prepush runs is the loop's admission, not
+  this change's. Both stay open for a change of their own.
 - [Memory per lane is a fallback 2 GB where no `unit:lane` baseline row
   exists, so the slice's 14G caps at about six lanes] → sync-heavy lanes
   then stay the bound; task 7.1 measures a lane's peak on the host and the
@@ -260,6 +270,8 @@ spec, approach or task.
    scheduling longest first is within 4/3 of the best on equal machines;
    1.25 leaves room for the rank order and start costs while still flagging
    today's runs, which are several times over.
+   Decided 2026-11-13 by the orchestrator: 1.25. A project overrides it
+   with `targets: [wall_factor: ...]` in its tests settings.
 3. **Prediction factor (`testing/FR-1244`).** Recommendation: **2**, with a
    target of 80% of lanes within it over 7 days. Today's miss is about 15x.
 4. **Serial report size (`testing/FR-1245`).** Recommendation: 25 rows in

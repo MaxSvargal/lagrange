@@ -34,20 +34,30 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     )
   end
 
-  # A lane process that asks `pool` for a slot and tells the test when it has one.
+  # A lane process that asks `pool` for a slot and tells the test when it has
+  # one. It returns once the lane has asked, so lanes ask in call order.
   defp lane(pool, name) do
     me = self()
 
-    spawn_link(fn ->
-      send(pool, {:take, self(), @gb, :sized})
-      receive do: ({:slot, cases} -> send(me, {:started, name, cases}))
-      receive do: (:never -> :ok)
-    end)
+    pid =
+      spawn_link(fn ->
+        send(pool, {:take, self(), @gb, :sized})
+        send(me, {:asked, self()})
+        receive do: ({:slot, cases} -> send(me, {:started, name, cases}))
+        receive do: (:never -> :ok)
+      end)
+
+    receive do: ({:asked, ^pid} -> pid)
   end
 
-  defp started(timeout) do
+  # The lanes that started within `timeout`, sorted: the pool admits in
+  # asking order, but each lane tells the test from its own process, so the
+  # tellings can arrive in any order.
+  defp started(timeout), do: timeout |> tellings() |> Enum.sort()
+
+  defp tellings(timeout) do
     receive do
-      {:started, name, _cases} -> [name | started(timeout)]
+      {:started, name, _cases} -> [name | tellings(timeout)]
     after
       timeout -> []
     end
@@ -119,10 +129,13 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   test "idle cores beside a queue warn the step" do
     queued_clock = clock()
     queued = pool(reader(8), cap: 1, clock: fn -> Agent.get(queued_clock, & &1) end)
+    # The running lane holds the one slot before the others ask, so the
+    # spawn order cannot hand it to one of them.
     lane(queued, :running)
+    assert started(200) == [:running]
     lane(queued, :a)
     lane(queued, :b)
-    assert started(200) == [:running]
+    assert started(200) == []
 
     assert {:warned, detail, %{"cpu_wall" => 1.7, "idle_queued_seconds" => 300}} =
              Lanes.step_load(step_load(queued, queued_clock), 6)

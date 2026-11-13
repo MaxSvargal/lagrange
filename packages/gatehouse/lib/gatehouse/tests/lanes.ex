@@ -263,12 +263,14 @@ defmodule Gatehouse.Tests.Lanes do
   # ratio under `tests: [targets: [cpu_wall:]]` with such seconds warns.
   defp meter(table) do
     slots = lane_slots(table)
+    status = pool_status(slots)
 
     %{
       slots: slots,
       wall: System.monotonic_time(:millisecond),
       cgroup: Gatehouse.Budget.cpu_usage(),
-      idle_queued: pool_status(slots)[:idle_queued] || 0
+      idle_queued: status[:idle_queued] || 0,
+      lane_ms: status[:lane_ms] || 0
     }
   end
 
@@ -280,31 +282,74 @@ defmodule Gatehouse.Tests.Lanes do
     cpu =
       if meter.cgroup && cgroup, do: div(cgroup - meter.cgroup, 1000), else: lanes_cpu
 
+    status = pool_status(meter.slots)
+    wall = System.monotonic_time(:millisecond) - meter.wall
+
     stats = %{
       cpu_ms: cpu,
-      wall_ms: System.monotonic_time(:millisecond) - meter.wall,
-      idle_queued_ms: (pool_status(meter.slots)[:idle_queued] || 0) - meter.idle_queued
+      wall_ms: wall,
+      idle_queued_ms: (status[:idle_queued] || 0) - meter.idle_queued
     }
 
-    target = Settings.get(root).targets[:cpu_wall]
+    targets = Settings.get(root).targets
 
     {verdict, data} =
-      case step_load(stats, target) do
+      case step_load(stats, targets[:cpu_wall]) do
         {:warned, detail, data} -> {detail, data}
         {:ok, data} -> {nil, data}
       end
-
-    Process.put(:gatehouse_step_stats, data)
 
     Mix.shell().info(
       "  CPU over wall #{data["cpu_wall"]} cores, #{data["idle_queued_seconds"]} s of idle cores beside waiting lanes"
     )
 
-    case {verdict, result} do
-      {nil, result} -> result
+    # testing/FR-1243: the queue's wall time against its bound.
+    {verdicts, data} =
+      case Process.delete(:gatehouse_queue_plan) do
+        %{total_ms: total, longest_ms: longest} when wall > 0 ->
+          step = %{
+            total_ms: total,
+            longest_ms: longest,
+            mean_lanes: ((status[:lane_ms] || 0) - meter.lane_ms) / wall,
+            wall_ms: wall
+          }
+
+          {bound, line, more} = wall_bound(step, Keyword.get(targets, :wall_factor, 1.25))
+          Mix.shell().info(line)
+
+          {Enum.reject([verdict, bound == :warned && String.trim(line)], &(&1 in [nil, false])),
+           Map.merge(data, more)}
+
+        _none ->
+          {List.wrap(verdict), data}
+      end
+
+    Process.put(:gatehouse_step_stats, data)
+
+    case {Enum.join(verdicts, "\n"), result} do
+      {"", result} -> result
       {detail, {:warned, more}} -> {:warned, more <> "\n" <> detail}
       {detail, _ok} -> {:warned, detail}
     end
+  end
+
+  # A step's wall time against its bound (`testing/FR-1243`): the larger of
+  # the predicted total over the mean admitted lanes and the longest item,
+  # times `factor`; `{:warned | :ok, line, data}`, `data` the `gate_step`
+  # fields. Public for its test.
+  @doc false
+  def wall_bound(%{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall}, factor) do
+    bound = round(max(total / max(mean, 1), longest) * factor)
+    seconds = div(wall, 1000)
+    bound_seconds = div(bound, 1000)
+
+    line =
+      "  wall time #{seconds} s actual against the #{bound_seconds} s bound: " <>
+        "#{div(total, 1000)} s predicted over #{Float.round(mean / 1, 1)} mean lanes, " <>
+        "the longest item #{div(longest, 1000)} s, times #{factor}"
+
+    data = %{"wall_seconds" => seconds, "wall_bound_seconds" => bound_seconds}
+    {if(wall > bound, do: :warned, else: :ok), line, data}
   end
 
   defp drain_cpu(sum) do
@@ -999,6 +1044,7 @@ defmodule Gatehouse.Tests.Lanes do
       timer: nil,
       clock: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end),
       idle_queued: 0,
+      lane_ms: 0,
       last: nil
     }
 
@@ -1025,7 +1071,9 @@ defmodule Gatehouse.Tests.Lanes do
         do: state.idle_queued,
         else: state.idle_queued + max(now - state.last, 0)
 
-    %{state | idle_queued: idle_queued, last: now}
+    # testing/FR-1243: lane-milliseconds held, the step's mean admitted lanes over its wall.
+    lane_ms = state.lane_ms + map_size(state.held) * max(now - state.last, 0)
+    %{state | idle_queued: idle_queued, lane_ms: lane_ms, last: now}
   end
 
   defp handle(state, {:take, lane, cost, :sized}),
@@ -1066,7 +1114,8 @@ defmodule Gatehouse.Tests.Lanes do
       held: Map.keys(state.held),
       waiting: for({lane, _, _} <- :queue.to_list(state.waiting), do: lane),
       idle: idle_cores(state),
-      idle_queued: state.idle_queued
+      idle_queued: state.idle_queued,
+      lane_ms: state.lane_ms
     }
   end
 
@@ -1211,7 +1260,8 @@ defmodule Gatehouse.Tests.Lanes do
   lane, a directory's machine-global files of a rank are one item of their
   own with no partition. A lane with no file is dropped; the serial lane
   takes only the machine-global files, by name, in at most #{@machine_global}
-  partitions. Every lane gets the budget's `--max-cases`.
+  partitions. Every lane gets the budget's `--max-cases`. It prints the
+  step's predicted wall time and keeps it for the step's bound.
   """
   def affected_lanes(table, root, selection), do: affected_lanes(table, root, selection, [])
 
@@ -1286,9 +1336,20 @@ defmodule Gatehouse.Tests.Lanes do
     cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
     share = max(div(total, max(cap, 1)), 1)
     recorded = Store.durations(store, :lane)
+    items = Enum.flat_map(groups, &items(&1, share))
+    longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
-    groups
-    |> Enum.flat_map(&items(&1, share))
+    # testing/FR-1243: the step's predicted wall time, kept for its bound.
+    Process.put(:gatehouse_queue_plan, %{total_ms: total, longest_ms: longest})
+
+    if items != [] do
+      Mix.shell().info(
+        "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
+          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+      )
+    end
+
+    items
     |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane} ->
       {rank, -Map.get(recorded, Affected.lane_key(app_dir, args), predicted), elem(lane, 0)}
     end)

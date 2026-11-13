@@ -7,11 +7,11 @@
 - [x] 1.2 After 1.1, write `testing/FR-1242/S1`, `S2` and `S4` first in `packages/gatehouse/test/gatehouse/tests/live_admission_test.exs`, driving `slot_pool/1` with an injected idle reader and free-memory reader; S1 is red on the base, where the pool never passes its first `units`. Then drop the fixed ceiling for the machine cap, add the idle sampler and the per-lane `--max-cases` at start (design D1). Verify S1, S2, S4, `lanes_test.exs` and `risk_order_test.exs`. Fault-injection: count only lanes still held, not those in the settle window, against the idle cores; S1 admits seven and fails. {tokens: 90000}
   Verified: S1, S2, S4, `lanes_test.exs` and `risk_order_test.exs` green. S1's GIVEN of 5 idle of 16 already admits a second lane under the headroom of 2, so the test's busy phase reads 2 idle; the scenario's wording needs a change request.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `room/2` counts `map_size(held)` instead of the lanes in the settle window against the idle cores; S1 admits four, not five, and fails
-  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:67 -- "cores that free mid-step start more lanes"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:77 -- "cores that free mid-step start more lanes"
 - [x] 1.3 After 1.2, write `testing/FR-1242/S5` first in `live_admission_test.exs`; red on the base, which records no ratio. Then split the progress line into running and waiting lanes with the idle cores, sum each lane's CPU in `Gatehouse.Tests.Watch`, read the cgroup's `cpu.stat` on Linux, and write the ratio and the idle-while-queued seconds into the step's `gate_step` event with the `warned` outcome against `tests: [targets: [cpu_wall:]]` (design D6). Verify S2 and S5 and `gates_test.exs`. Fault-injection: count idle seconds while the queue is empty too; the second step of S5 warns and fails. {tokens: 60000}
   Verified: S2, S5 and `gates_test.exs` green. The `cpu_wall` target has no default until task 7.1 measures one; a project without it gets the ratio and the idle-while-queued seconds, and no warning on the ratio.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the pool's `tick/2` counts idle seconds with an empty queue too; S5's second step warns and fails
-  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:119 -- "idle cores beside a queue warn the step"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:129 -- "idle cores beside a queue warn the step"
 
 ## 2. One queue (`testing/FR-1243`)
 
@@ -19,7 +19,10 @@
   Verified: S1 to S3, `risk_order_test.exs`, `affected_test.exs`, `lanes_test.exs` and `live_admission_test.exs` green. The test kit's named mode runs `storage_up` on the partition-suffixed database name, so a partition's database is created on its first use; its run mode clones a database per run. A package with no serial lane now runs its plain files in pooled items under handed-out partitions, and its machine-global files in an item of their own with no partition, since a partition turns them off.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `take_partition/4` hands every pooled item partition 1, a partition a running item holds; S1's three items share one partition and fail
   Caught-by: packages/gatehouse/test/gatehouse/tests/step_queue_test.exs:132 -- "a later rank starts when a slot frees, not when the earlier rank ends"
-- [ ] 2.2 After 2.1, write `testing/FR-1243/S4` first in `step_queue_test.exs`; red on the base, which prints no bound. Then print the predicted wall time at the start and the actual against the bound at the end, `warned` above it, reading `tests: [targets: [wall_factor:]]`. Verify S4. Fault-injection: leave the factor out of the bound; S4 prints 400 s and fails. {tokens: 40000}
+- [x] 2.2 After 2.1, write `testing/FR-1243/S4` first in `step_queue_test.exs`; red on the base, which prints no bound. Then print the predicted wall time at the start and the actual against the bound at the end, `warned` above it, reading `tests: [targets: [wall_factor:]]`. Verify S4. Fault-injection: leave the factor out of the bound; S4 prints 400 s and fails. {tokens: 40000}
+  Verified: S4, S1 to S3, `live_admission_test.exs`, `lanes_test.exs` and `gates_test.exs` green. The mean admitted lanes is the pool's lane-milliseconds held over the step's wall time; `wall_factor` defaults to 1.25 (Open Question 2, decided). `live_admission_test.exs`'s lane helper now returns once its lane has asked, after S5 once saw a later lane take the one slot, and its started lanes compare sorted, since each lane tells the test from its own process.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `wall_bound/2` leaves the factor out of the bound; S4 reads a 400 s bound and fails
+  Caught-by: packages/gatehouse/test/gatehouse/tests/step_queue_test.exs:211 -- "the step reports its wall time against the bound"
 
 ## 3. Predictions (`testing/FR-1244`)
 
