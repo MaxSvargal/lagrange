@@ -6,7 +6,9 @@
 
 ## 2. The guard
 
-- [ ] 2.1 Write `verification/FR-1209/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/protected_paths_hook_test.exs`, feeding hook JSON to the guard with a fixture `.gatehouse.exs`, plus each of the 78 denials of the 2026-11-13 catalog that names a non-read-only target as an allowed case; S1 is red on the base, where no plugin guard exists. Then add the guard of design D2 to D4 and its `hooks.json` entry. Verify S1 to S4. Oracle: building a regex from the target text crashes S1; resolving `$S` as empty denies S2.
+- [x] 2.1 Write `verification/FR-1209/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/protected_paths_hook_test.exs`, feeding hook JSON to the guard with a fixture `.gatehouse.exs`, plus each of the 78 denials of the 2026-11-13 catalog that names a non-read-only target as an allowed case; S1 is red on the base, where no plugin guard exists. Then add the guard of design D2 to D4 and its `hooks.json` entry. Verify S1 to S4. Oracle: building a regex from the target text crashes S1; resolving `$S` as empty denies S2.
+  - Fault-injection: made a target holding a variable or substitution always allowed, then made `sed -i` not a writer, in `protected_paths.ex`.
+  - Caught-by: `protected_paths_hook_test.exs`: the spellings and write-command cases (red on both), S3 (red on the second).
 - [ ] 2.2 After 2.1, add two lines to the `lagrange-lane-protocol` skill: a subagent waits with Monitor and calls no session tools; a pattern with `*`, `=` or `[` is quoted. Verify `mix openspec.check` passes its prompt-names check. {no-behavior: text only}
 
 ## 3. Gates
