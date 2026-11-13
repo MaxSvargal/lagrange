@@ -35,6 +35,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE [--model NAME]  # one real turn on a scratch repo, as CHANGE's rehearsal.txt
+      mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON]  # an orchestrator ledger entry
+      mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
+      mix lagrange.loop ledger list [--kind K] [--person NAME]
+      mix lagrange.loop brief --orchestrator      # the one picture every orchestrator client reads
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -54,6 +58,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `answer`, `release --force`, `pause`, `resume` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
   `metrics` counts (`coding-loop/FR-275`).
+
+  `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
+  KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
+  characters, and a `decision` is never edited. `brief --orchestrator`
+  prints the loops, lanes, merge queue, waiting items, holds, open plan and
+  latest decisions, ending with a `state-hash:` line over that body.
 
   `setup` creates and migrates the database, then writes the OS service
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
@@ -90,7 +100,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stream: :string,
     change: :string,
     days: :integer,
-    rehearsals: :boolean
+    rehearsals: :boolean,
+    kind: :string,
+    person: :string,
+    state: :string,
+    data: :string,
+    orchestrator: :boolean
   ]
 
   @impl Mix.Task
@@ -102,6 +117,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     unprioritized = opts[:unprioritized] == true
     stream = opts[:stream]
     change = opts[:change]
+    orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
     Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
@@ -196,9 +212,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["rehearse", change] ->
         with_repo(fn -> rehearse(change, opts, profile) end)
 
+      ["ledger", "put", kind, key, text] ->
+        with_repo(fn -> ledger_put(kind, key, text, opts) end)
+
+      ["ledger", "done", kind, key] ->
+        with_repo(fn -> ledger_done(kind, key) end)
+
+      ["ledger", "list"] ->
+        with_repo(fn -> ledger_list(opts) end)
+
+      ["brief"] when orchestrator ->
+        with_repo(fn -> brief(opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT | ledger done KIND KEY | ledger list | brief --orchestrator"
         )
     end
   end
@@ -440,6 +468,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
+
+  defp ledger_put(kind, key, text, opts) do
+    data =
+      case opts[:data] && JSON.decode(opts[:data]) do
+        nil -> []
+        {:ok, %{} = map} -> [data: map]
+        _ -> Mix.raise("ledger put: --data is a JSON object")
+      end
+
+    state = if s = opts[:state], do: [state: s], else: []
+
+    case Lagrange.Loop.Orchestrator.put(File.cwd!(), kind, key, text, data ++ state) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise("ledger put: " <> reason)
+    end
+  end
+
+  defp ledger_done(kind, key) do
+    case Lagrange.Loop.Orchestrator.done(File.cwd!(), kind, key) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise("ledger done: " <> reason)
+    end
+  end
+
+  defp ledger_list(opts) do
+    case Lagrange.Loop.Orchestrator.list(File.cwd!(), Keyword.take(opts, [:kind, :person])) do
+      [] -> Mix.shell().info("the ledger holds no entry")
+      entries -> Enum.each(entries, &Mix.shell().info(Lagrange.Loop.Orchestrator.line(&1)))
+    end
+  end
+
+  defp brief(opts) do
+    brief = Lagrange.Loop.Orchestrator.brief(File.cwd!(), Keyword.take(opts, [:base]))
+    Mix.shell().info(String.trim_trailing(brief.text))
+  end
 
   defp claim(change) do
     root = File.cwd!()
