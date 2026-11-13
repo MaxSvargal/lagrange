@@ -1,0 +1,57 @@
+## 1. A baseline finding at the base is a note (`testing/FR-1249`)
+
+- [ ] 1.1 Write `testing/FR-1249/S1` to `S3` first in
+  `packages/gatehouse/test/gatehouse/package_surface_base_test.exs` over a
+  two-commit fixture repository; red on `main`, where S1 and the base half
+  of S3 fail. Then compare each baseline step's findings with the base's
+  from the cached facts, by design D4, in `Gatehouse.Bookkeeping` so every
+  baseline step shares it. Verify: the file passes, and the
+  `testing/FR-303` tests still pass unchanged. Oracle: a lane finding is
+  one whose key is absent at the base; a check that compared counts
+  instead of keys passes S3 wrongly.
+
+## 2. The rehearsal step judges a lane's own changes (`coding-loop/FR-390`)
+
+- [ ] 2.1 Write `coding-loop/FR-390/S1` to `S3` first in
+  `ops/test/loop_rehearsal_own_changes_test.exs`; red on `main`, where
+  `prepush` fails S1 on the 12 other changes. Then apply the touched scope
+  in every gate and print other changes as one base note, by design D3
+  and D5. Verify: the file passes, and `loop_rehearsal_scope_test.exs`
+  still passes. Oracle: S2 fails when the step drops the lane's own
+  change with the others.
+
+## 3. The host prepush derives the records (`coding-loop/FR-389`)
+
+- [ ] 3.1 Write `coding-loop/FR-389/S3` first in
+  `packages/gatehouse/test/gatehouse/pass_import_records_test.exs`, then
+  add `--patch` to `mix gatehouse.passed.import`: apply on SHA, refuse a
+  path outside design D2, commit alone with `Records-For:`, import for
+  the new commit. Verify: the file passes, and `pass_import_tree_test.exs`
+  still passes. Oracle: S3 fails when the path check runs after the
+  commit.
+- [ ] 3.2 Write `coding-loop/FR-389/S1` and `S2` first in
+  `packages/lagrange_host/test/loop_host_prepush_derive_test.exs` with a
+  stub agent CLI and a stub `mix`, then add the derive phase and
+  `PREPUSH_DERIVE` to `lagrange-prepush` and the records patch beside the
+  exit file, by design D1. Verify: the file passes, and
+  `loop_host_prepush_test.exs` still passes. Oracle: S1 fails when the
+  phase rehearses per change instead of in one turn (two CLI calls).
+- [ ] 3.3 Make `mix gatehouse.handback` and `mix lagrange.land` import the
+  host pass with its patch. Verify: `gatehouse_handback_test.exs` and
+  `land_test.exs` pass with a fixture host pass carrying a patch, and the
+  landed branch holds the records commit. Oracle: the land test fails
+  when the patch is applied on the merged tip instead of on SHA.
+
+## 4. Close
+
+- [ ] 4.1 Run `mix precommit`, `openspec validate
+  derive-gate-records-on-the-proven-tree --strict`, `mix
+  gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Done when
+  all are green.
+  {no-behavior: a gate run}
+- [ ] 4.2 After landing, count the next 50 host prepushes from
+  `~/loops/logs/prepush-*.exit` and `.log`: reds whose only failed step is
+  `loop.rehearsal` or a baseline step on rows outside the diff, and the
+  green share. Record them as MEASURED in `docs/agents/measurements.md`.
+  Done when the figures are recorded against the Metric targets.
+  {no-behavior: a measurement}
