@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-367/S1
+    test: test/mail_escrow_restore_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-367/S2
+    test: test/mail_escrow_restore_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-367/S3
+    test: test/mail_escrow_restore_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-367/S4
+    test: test/escrow_restore_render_test.exs
+    app: lagrange_host

@@ -236,12 +236,13 @@ next change may add a removal task if a host needs it.
 
 ## Open Questions
 
-- DKIM key on a rebuilt host: put back from the escrow by a person
-  before the first converge (this design), or have the role read the
-  escrow's copy before it generates one. Recommendation: the second, in
-  a later change of the escrow, once the escrow has a restore path.
-- An authenticated smarthost for hosts whose provider blocks port 25.
-  Recommendation: a later change adding `lagrange_mail_relayhost_login`
-  as a secret file, when a product hits it.
-- Reading bounces back into the outbox. Recommendation: a later change
-  reading delivery status notifications from a local mailbox.
+Each question has a follow-up draft change:
+
+- DKIM key on a rebuilt host: the role reads the escrow's copy before it
+  generates one. Decided: `restore-the-dkim-key-from-escrow-before-generating`
+  (`deployment/FR-367`).
+- An authenticated smarthost for hosts whose provider blocks port 25:
+  `send-mail-through-a-smarthost-with-a-login` (`deployment/FR-368`).
+- Reading bounces back into the outbox:
+  `read-bounces-back-into-the-outbox` (`accounts/FR-086`,
+  `deployment/FR-369`).
