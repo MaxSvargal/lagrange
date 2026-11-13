@@ -33,6 +33,8 @@ lagrange_loop_repos:
       release: demo
       migrate: Demo.Release.migrate()
       generate: [SECRET_KEY_BASE]
+    # deployment/FR-370: lane-gate seats without the prepush clones and the nightly proof.
+    lane_gate: true
   - name: fresh
     branch: main
 lagrange_loop_owner:

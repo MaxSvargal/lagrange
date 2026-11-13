@@ -115,6 +115,13 @@
     lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_rows[0].name }}.git"
   when: lagrange_acct_prepush_rows | length > 0
 
+- name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
+  ansible.builtin.include_tasks: lane_gate.yml
+  loop: "{{ lagrange_loop_lane_gate_rows }}"
+  loop_control:
+    loop_var: lagrange_lane_gate_row
+    label: "{{ lagrange_lane_gate_row.name }}"
+
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml
   loop: "{{ lagrange_loop_checkout_repos | map(attribute='name') | list }}"

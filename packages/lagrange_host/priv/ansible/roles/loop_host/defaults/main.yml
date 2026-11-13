@@ -51,6 +51,15 @@ lagrange_loop_prepush_seats: 2
 # empty, a start with every seat busy is refused (`deployment/FR-256`).
 lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
+# The entry that runs a lane's commit gate on a bundled tree in a seat of its own, in lagrange-runs.slice (`deployment/FR-370`).
+# Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
+lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
+lagrange_loop_lane_gate_dir: "~/lane-gate"
+# How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
+lagrange_loop_lane_gate_seats: 2
+# The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
+lagrange_loop_lane_gate_floor: 4
+lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`).
