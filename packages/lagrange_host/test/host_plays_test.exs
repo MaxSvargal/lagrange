@@ -3,7 +3,8 @@ defmodule LagrangeHost.HostPlaysTest do
   `deployment/FR-227/S2`: the host play runs each role's host part and the tenant play its
   product part. The plays are resolved from the derived `site.yml` down to the tasks each
   would run, following imports and includes into the kernel's roles and dropping a task whose
-  `when:` names the other play's `lagrange_host_tenant`.
+  `when:` names the other play's `lagrange_host_tenant`, or `lagrange_db_loop` outside the
+  loop play.
   """
   use ExUnit.Case, async: true
 
@@ -13,6 +14,7 @@ defmodule LagrangeHost.HostPlaysTest do
   @roles LagrangeHost.package_roles()
   @single Path.expand("fixtures/host_plays/single_play.tsv", __DIR__)
   @gate "lagrange_host_tenant | bool"
+  @loop_gate "lagrange_db_loop | default(false) | bool"
 
   # Both plays write these. The helpers each play writes under its own name
   # (`deployment/FR-209/S7`), and the product's accounts and secrets, which the machine's
@@ -35,40 +37,40 @@ defmodule LagrangeHost.HostPlaysTest do
   end
 
   defp run(play) do
-    tenant = play["vars"]["lagrange_host_tenant"]
+    off = off_conditions(play["vars"])
     [%{"block" => roles}] = play["tasks"]
     [%{"block" => post}] = play["post_tasks"]
-    resolve = &Enum.flat_map(&1, fn task -> tasks(task, {nil, nil}, tenant) end)
+    resolve = &Enum.flat_map(&1, fn task -> tasks(task, {nil, nil}, off) end)
     %{pre: resolve.(play["pre_tasks"]), roles: resolve.(roles), post: resolve.(post)}
   end
 
-  defp tasks(task, at, tenant) do
+  defp tasks(task, at, off) do
     cond do
-      other_play?(task["when"], tenant) ->
+      off?(task["when"], off) ->
         []
 
       block = task["block"] ->
-        Enum.flat_map(block ++ (task["rescue"] || []), &tasks(&1, at, tenant))
+        Enum.flat_map(block ++ (task["rescue"] || []), &tasks(&1, at, off))
 
       ref = task["ansible.builtin.import_role"] || task["ansible.builtin.include_role"] ->
         if File.dir?(Path.join(@roles, ref["name"])),
-          do: file(ref["name"], ref["tasks_from"] || "main", tenant),
+          do: file(ref["name"], ref["tasks_from"] || "main", off),
           else: [leaf(task, at)]
 
       ref = task["ansible.builtin.import_tasks"] || task["ansible.builtin.include_tasks"] ->
-        file(elem(at, 0), if(is_map(ref), do: ref["file"], else: ref), tenant)
+        file(elem(at, 0), if(is_map(ref), do: ref["file"], else: ref), off)
 
       true ->
         [leaf(task, at)]
     end
   end
 
-  defp file(role, name, tenant) do
+  defp file(role, name, off) do
     name = Path.rootname(name) <> ".yml"
 
     Path.join([@roles, role, "tasks", name])
     |> YamlElixir.read_from_file!()
-    |> Enum.flat_map(&tasks(&1, {role, name}, tenant))
+    |> Enum.flat_map(&tasks(&1, {role, name}, off))
   end
 
   # A read changes nothing on the host: a fact, an assertion, a notice, a stat or a command
@@ -90,11 +92,16 @@ defmodule LagrangeHost.HostPlaysTest do
   defp uncited(nil), do: nil
   defp uncited(name), do: String.replace(name, ~r/ \([a-z-]+\/FR-[^)]*\)$/, "")
 
-  defp other_play?(nil, _tenant), do: false
-  defp other_play?(when_, tenant) when is_binary(when_), do: other_play?([when_], tenant)
+  # The `when:` conditions false in a play with `vars`: the other play's tenant gate, and the
+  # loop host's gate in every play but the loop play, the only one that sets it.
+  defp off_conditions(vars) do
+    tenant = if vars["lagrange_host_tenant"], do: "not " <> @gate, else: @gate
+    if vars["lagrange_db_loop"] == true, do: [tenant], else: [tenant, @loop_gate]
+  end
 
-  defp other_play?(conditions, tenant),
-    do: Enum.any?(conditions, &(&1 == if(tenant, do: "not " <> @gate, else: @gate)))
+  defp off?(nil, _off), do: false
+  defp off?(when_, off) when is_binary(when_), do: off?([when_], off)
+  defp off?(conditions, off), do: Enum.any?(conditions, &(&1 in off))
 
   defp counts(leaves), do: Enum.frequencies_by(leaves, & &1.task)
 
