@@ -5,7 +5,7 @@
 defmodule LagrangeHost.LoopHostVerdictsTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import LagrangeHost.LoopHostCase, only: [git: 1, git: 2, seed_mirror: 1, write_bins: 2]
 

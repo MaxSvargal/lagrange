@@ -2,7 +2,7 @@ defmodule LagrangeHost.DeployStepsTest do
   @moduledoc "Deploy steps a manifest declares run around the cutover (`deployment/FR-273`, `FR-274`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @deploy Path.join(LagrangeHost.priv(), "bin/deploy.sh")
   @bin Path.join(LagrangeHost.priv(), "bin")
