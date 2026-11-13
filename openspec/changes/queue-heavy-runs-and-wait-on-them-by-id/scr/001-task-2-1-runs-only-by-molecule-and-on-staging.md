@@ -1,6 +1,6 @@
 # SCR-001: task 2.1 is verified only by Molecule and staging
 
-Status: accepted
+Status: proposed
 
 Recommended: accept; give task 2.1 to a lane that may run the `loop_host` Molecule scenario and converge staging, after 1.3 lands.
 

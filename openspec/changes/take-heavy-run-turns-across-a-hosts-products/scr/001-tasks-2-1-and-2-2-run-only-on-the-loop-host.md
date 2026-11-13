@@ -1,6 +1,6 @@
 # SCR-001: tasks 2.1 and 2.2 are verified only on the loop host and staging
 
-Status: accepted
+Status: proposed
 
 Recommended: accept; give tasks 2.1 and 2.2 to a lane that may converge staging and run on the loop host, after 1.1 lands.
 
