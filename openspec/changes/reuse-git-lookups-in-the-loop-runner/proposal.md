@@ -40,7 +40,7 @@ None.
 
 ## Consumers
 
-- Lagrange: `Lagrange.Loop.Worktree`, `Lagrange.Loop.Git`, `Lagrange.Loop.Runner`, `Lagrange.Loop.Gate`.
+- Lagrange: `packages/lagrange_loop/lib/lagrange/loop/worktree.ex` and `runner.ex` (git lookups, snapshots).
 - Axonn, Reelsberry, RESHER: no edit.
 
 Cost: none for a consumer.
