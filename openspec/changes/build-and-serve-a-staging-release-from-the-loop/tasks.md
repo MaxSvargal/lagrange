@@ -19,4 +19,5 @@
 ## 3. Docs and gates
 
 - [x] 3.1 Update the `Lagrange.Loop.Staging` and `Lagrange.Loop.Config` moduledocs and the loop section of `packages/lagrange_host/usage-rules/hosts.md` (the staging of a serving row). {no-behavior: doc text; no logic}
-- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate build-and-serve-a-staging-release-from-the-loop --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 40000}
+- [x] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate build-and-serve-a-staging-release-from-the-loop --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 40000}
+  Verify: `GATEHOUSE_LOCAL_ONLY=1 mix precommit` exit 0 on 3b252b91; `openspec validate --strict` valid; ids: 0 collisions.
