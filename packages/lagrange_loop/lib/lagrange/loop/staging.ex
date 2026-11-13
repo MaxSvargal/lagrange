@@ -79,6 +79,91 @@ defmodule Lagrange.Loop.Staging do
     end
   end
 
+  @doc """
+  Stages the commit of a green `prepush` row of the verdict stream
+  (`coding-loop/FR-361`), whether or not the row is watched: with
+  `staging: [deploy: ARGV]` set and no hold, it runs the deploy command once
+  for that commit and appends a `serve` verdict row naming it. The commit
+  must be on the base, no older than the staged one and not staged yet, so a
+  late row and the watch tick never deploy one commit twice. A failed deploy
+  sets the hold `staging` and opens an item as `coding-loop/FR-046` says.
+  Options as `tick/4`; `:base` defaults to `main`.
+  """
+  @spec from_verdict(Path.t(), map(), keyword()) ::
+          :off | {:waiting, String.t()} | {:deployed, map()} | {:failed, map()}
+  def from_verdict(root, row, opts \\ []) do
+    config = Lagrange.Loop.Config.load(root)
+    staging = config[:staging] || []
+    commit = row["commit"]
+
+    cond do
+      is_nil(staging[:deploy]) ->
+        :off
+
+      row["gate"] != @gate or row["status"] != "ok" or not is_binary(commit) ->
+        {:waiting, "the row is not a green #{@gate} row of a commit"}
+
+      true ->
+        :global.trans({{__MODULE__, root}, self()}, fn ->
+          staged(root, commit, config, opts)
+        end)
+    end
+  end
+
+  defp staged(root, commit, config, opts) do
+    base = opts[:base] || "main"
+    deployed = Git.commit(root, @ref)
+
+    cond do
+      not ancestor?(root, commit, base) ->
+        {:waiting, "#{short(commit)} is not on #{base}"}
+
+      deployed == commit ->
+        {:waiting, "#{short(commit)} is already staged"}
+
+      deployed != nil and ancestor?(root, commit, deployed) ->
+        {:waiting, "#{short(commit)} is older than the staged #{short(deployed)}"}
+
+      reason = held(root) ->
+        {:waiting, reason}
+
+      reason = paused(root) ->
+        {:waiting, reason}
+
+      true ->
+        staging = config[:staging]
+        opts = Keyword.merge(opts, now: opts[:now] || DateTime.utc_now(), push: config[:push])
+        result = deploy(root, commit, staging[:host] || "serve", staging, opts)
+        serve_row(root, commit, result)
+        result
+    end
+  end
+
+  defp ancestor?(root, commit, ref),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", commit, ref]))
+
+  # The verdict row of the deploy, as the row of a gate is: the tree it judged and the failed step.
+  defp serve_row(root, commit, result) do
+    tree = Git.run!(root, ["rev-parse", commit <> "^{tree}"])
+
+    {status, failed} =
+      case result do
+        {:deployed, _} ->
+          {"ok", []}
+
+        {:failed, %{step: step}} ->
+          {"failed", [%{"step" => step, "finding" => "the deploy failed"}]}
+      end
+
+    Verdicts.record(root, %{
+      tree: tree,
+      gate: "serve",
+      status: status,
+      commit: commit,
+      failed: failed
+    })
+  end
+
   # The rule of `coding-loop/FR-045`, cheapest first; `prepush/3` runs last
   # because it may grade the head.
   defp stable(root, head, staging, now) do
