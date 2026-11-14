@@ -86,10 +86,7 @@ defmodule Lagrange.Platform.TenantPolicyCompositionTest do
               ~s{ALTER TABLE "#{table}" ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY}
             )
 
-      previous = Mix.shell()
-      Mix.shell(Mix.Shell.Process)
-      on_exit(fn -> Mix.shell(previous) end)
-      :ok
+      LagrangeTestKit.Shell.capture()
     end
 
     defp enable_again do

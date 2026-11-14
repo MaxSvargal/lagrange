@@ -1,4 +1,4 @@
-Recommended: none
+Recommended: yes, apply it with `git apply` at the repository root before the change is approved; it only adds the S5 to S9 entries
 Blast-radius: coupled
 
 --- a/openspec/changes/derive-row-security-from-tenant-isolation/contract.yaml
