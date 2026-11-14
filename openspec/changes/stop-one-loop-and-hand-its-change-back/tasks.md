@@ -22,3 +22,23 @@
   {no-behavior: documentation of the command}
 - [ ] 4.2 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-395` to `FR-397` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+
+## 5. Each subcommand takes only its own switches
+
+- [ ] 5.1 Write `coding-loop/FR-437/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`; red on `main`. Then give `mix lagrange.loop` one table of the switches each subcommand takes, checked before any intervention, act or command runs, and refuse an unknown, foreign or mistyped switch with exit 1 naming the switch, the subcommand and its switches. Verify S1, S2, and that every existing caller in `packages/lagrange_loop/test` and the orchestrator skill still parses. Oracle: after `pause --chnage C` and `inbox --json` no hold and no `intervention` event exist.
+  Fault-injection: the table check is skipped for `pause`, and `inbox` is given `--json`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`.
+
+## 6. Who acts
+
+- [ ] 6.1 Write `coding-loop/FR-438/S1` and `S2` first in the same file; red on `main`. Then refuse a `--by` other than `person` or `orchestrator`, record the `--by` on the `intervention` event of `pause` and `resume`, and lift a hold with the `--by` as `lifted_by` on every `resume` form. Verify S1, S2. Oracle: the hold's `by` and `lifted_by` and both events carry `orchestrator`; `pause --by robot` writes nothing.
+  Fault-injection: generic `resume` lifts with `person` whatever `--by` says, and `--by robot` falls back to `person`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`.
+
+## 7. Pause one change
+
+- [ ] 7.1 Write `coding-loop/FR-436/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs` over two live loops in unit shims; red on `main`. Then add `pause --change NAME [--by] [--reason]`: place the `change:NAME` hold, then stop each live code loop running NAME through `Lagrange.Loop.Stop` with `release: true`, and leave every other loop alone; usage text and the orchestrator skill's tool reference name it. Verify S1 to S4. Oracle: D's unit state, loop outcome and claim are byte-equal before and after; C's branch sha is unchanged.
+  Fault-injection: every live loop is stopped, and the hold is placed only after the stop succeeds.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs`.
+- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
+  {no-behavior: gate runs; no logic}
