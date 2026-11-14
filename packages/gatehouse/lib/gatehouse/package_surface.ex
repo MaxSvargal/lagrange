@@ -14,6 +14,7 @@ defmodule Gatehouse.PackageSurface do
   """
 
   alias Gatehouse.{Bookkeeping, Config, SourceCache}
+  alias Gatehouse.Bookkeeping.AtBase
   alias Gatehouse.Graph.References
   alias Gatehouse.PackageSurface.Callers
 
@@ -666,8 +667,11 @@ defmodule Gatehouse.PackageSurface do
   def check(package_root, consumer_roots, exempt \\ []),
     do: check_with(package_root, uses(consumer_roots, package_root), exempt)
 
-  defp check_with(package_root, uses, exempt) do
-    case problems(package_root, uses, exempt) do
+  defp check_with(package_root, uses, exempt),
+    do: report(package_root, problems(package_root, uses, exempt))
+
+  defp report(package_root, problems) do
+    case problems do
       [] ->
         :ok
 
@@ -693,7 +697,14 @@ defmodule Gatehouse.PackageSurface do
   What a product checkout holds is only reported: the tree alone decides the
   verdict.
   """
-  def problems(package_root, uses, exempt \\ []) do
+  def problems(package_root, uses, exempt \\ []),
+    do: package_root |> keyed_problems(uses, exempt) |> messages()
+
+  # `problems/3` as `{key, finding}` pairs, one per subject: an unused
+  # export is `{:unused, module, {name, arity}}` until `messages/1` joins a
+  # module's, and an OS env read is keyed by its file and variable, not its
+  # line (`testing/FR-1249`).
+  defp keyed_problems(package_root, uses, exempt) do
     path = Path.join(package_root, @baseline)
     allowed = read_baseline(path)
     measured = measure(package_root, uses)
@@ -701,20 +712,20 @@ defmodule Gatehouse.PackageSurface do
     rows =
       for row <- measured.rows,
           row not in allowed.rows,
-          do: "not in #{@baseline}: #{row}"
+          do: {{:row, row}, "not in #{@baseline}: #{row}"}
 
     unused =
       for {module, functions} <- unused_published(package_root, uses),
-          do:
-            "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
+          function <- functions,
+          do: {{:unused, module, function}, {:unused, module, function}}
 
     env =
-      over_allowed(measured.env, allowed.env, fn file, count, limit ->
+      over_allowed(:env, measured.env, allowed.env, fn file, count, limit ->
         "#{@baseline}: #{file} reads Application env #{count} times, allowed #{limit}"
       end)
 
     dsl_errors =
-      over_allowed(measured.dsl_errors, allowed.dsl_errors, fn file, count, limit ->
+      over_allowed(:dslerror, measured.dsl_errors, allowed.dsl_errors, fn file, count, limit ->
         "#{@baseline}: #{file} raises Spark.Error.DslError without `path:` #{count} times, allowed #{limit}"
       end)
 
@@ -722,24 +733,62 @@ defmodule Gatehouse.PackageSurface do
 
     over =
       if measured.options > ceiling,
-        do: ["#{@ceiling}: #{measured.options} options > #{ceiling}"],
+        do: [{:options, "#{@ceiling}: #{measured.options} options > #{ceiling}"}],
         else: []
 
     os_env =
       for {file, line, variable} <- os_env_reads(package_root, exempt),
-          do: "#{file}:#{line} reads the OS env #{variable} (platform/FR-070)"
+          do:
+            {{:os_env, file, variable},
+             "#{file}:#{line} reads the OS env #{variable} (platform/FR-070)"}
 
-    moved = stale_rows(package_root, uses) -- stale(package_root, uses)
+    moved =
+      for {{:stale, key}, message} <-
+            stale_rows(package_root, uses) -- stale_items(package_root, uses),
+          do: {{:moved, key}, message}
 
     rows ++ unused ++ env ++ dsl_errors ++ over ++ os_env ++ moved
   end
 
-  # One message per file whose `measured` count passes its `allowed` one.
-  defp over_allowed(measured, allowed, message) do
+  # The findings of `keyed_problems/3` as messages, each module's unused
+  # exports in one, in the order of their first.
+  defp messages(keyed) do
+    unused =
+      Enum.reduce(keyed, %{}, fn
+        {_key, {:unused, module, function}}, acc ->
+          Map.update(acc, module, [function], &(&1 ++ [function]))
+
+        _other, acc ->
+          acc
+      end)
+
+    keyed
+    |> Enum.flat_map(fn
+      {_key, {:unused, module, _}} ->
+        case unused[module] do
+          nil -> []
+          functions -> [{module, functions}]
+        end
+
+      {_key, message} ->
+        [message]
+    end)
+    |> Enum.uniq()
+    |> Enum.map(fn
+      {module, functions} ->
+        "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
+
+      message ->
+        message
+    end)
+  end
+
+  # One finding per file whose `measured` count passes its `allowed` one.
+  defp over_allowed(kind, measured, allowed, message) do
     for {file, count} <- measured,
         limit = Map.get(allowed, file, 0),
         count > limit,
-        do: message.(file, count, limit)
+        do: {{kind, file}, message.(file, count, limit)}
   end
 
   @doc """
@@ -747,7 +796,9 @@ defmodule Gatehouse.PackageSurface do
   tree, each named with its caller when it has one (`testing/FR-303`,
   `testing/FR-305`).
   """
-  def stale(package_root, uses), do: stale_rows(package_root, tree_only(uses))
+  def stale(package_root, uses), do: package_root |> stale_items(uses) |> Enum.map(&elem(&1, 1))
+
+  defp stale_items(package_root, uses), do: stale_rows(package_root, tree_only(uses))
 
   defp tree_only(uses), do: uses |> Map.delete(:classes) |> Map.put(:products, nil)
 
@@ -758,7 +809,9 @@ defmodule Gatehouse.PackageSurface do
           Bookkeeping.stale(:package_surface, text, held(measure(package_root, uses)))
 
         for row <- rows,
-            do: "#{@baseline}: #{row.key} no longer holds#{why(row.key, package_root, uses)}"
+            do:
+              {{:stale, row.key},
+               "#{@baseline}: #{row.key} no longer holds#{why(row.key, package_root, uses)}"}
 
       {:error, _} ->
         []
@@ -905,14 +958,8 @@ defmodule Gatehouse.PackageSurface do
       SourceCache.memoized(fn memo ->
         root
         |> contexts()
-        |> Task.async_stream(
-          fn {package, uses} ->
-            SourceCache.memoized(memo, fn -> run_package(package, uses, argv, root, exempt) end)
-          end,
-          timeout: :infinity,
-          max_concurrency: 4
-        )
-        |> Enum.map(fn {:ok, result} -> result end)
+        |> each_package(memo, &run_package(&1, &2, argv, root, exempt))
+        |> at_base(root, memo)
         |> tap(fn _ -> SourceCache.save() end)
       end)
 
@@ -922,14 +969,95 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
+  defp each_package(contexts, memo, fun) do
+    contexts
+    |> Task.async_stream(
+      fn {package, uses} -> SourceCache.memoized(memo, fn -> fun.(package, uses) end) end,
+      timeout: :infinity,
+      max_concurrency: 4
+    )
+    |> Enum.map(fn {:ok, result} -> result end)
+  end
+
+  # Each package's outcome once its findings that hold at the base too are
+  # base notes (`testing/FR-1249`), with the notes printed as one block. The
+  # base is scanned only when a finding asks for it, with no compiled
+  # package, so a call only this build's compiler sees counts for the lane.
+  defp at_base(results, root, memo) do
+    if Enum.any?(results, &match?({:findings, _}, &1)) do
+      base = base_keys(root, memo)
+      {outcomes, notes} = results |> Enum.map(&settle(&1, base, root)) |> Enum.unzip()
+
+      case AtBase.note("package_surface", List.flatten(notes), "mix gatehouse.surface --write") do
+        nil -> :ok
+        note -> Mix.shell().info(note)
+      end
+
+      outcomes
+    else
+      results
+    end
+  end
+
+  defp base_keys(root, memo) do
+    case AtBase.tree(root) do
+      {:ok, dir} ->
+        exempt = os_env_exempt(dir)
+
+        dir
+        |> contexts(compiled: false)
+        |> each_package(memo, fn package, uses ->
+          uses = Map.put(uses, :classes, classes(package, uses))
+          keyed = keyed_problems(package, uses, exempt) ++ stale_items(package, uses)
+          {relative(package, dir), Enum.map(keyed, &elem(&1, 0))}
+        end)
+        |> Map.new()
+
+      :none ->
+        %{}
+    end
+  end
+
+  defp settle({:findings, found}, base, root) do
+    keys = Map.get(base, relative(found.package, root), [])
+    {problems, base_problems} = AtBase.split(found.problems, keys)
+    {stale, base_stale} = AtBase.split(found.stale, keys)
+    name = relative(found.package, root)
+
+    notes =
+      Enum.map(messages(base_problems) ++ Enum.map(base_stale, &elem(&1, 1)), &"#{name}: #{&1}")
+
+    {outcome(found.package, root, messages(problems), Enum.map(stale, &elem(&1, 1))), notes}
+  end
+
+  defp settle(result, _base, _root), do: {result, []}
+
+  defp outcome(package, root, problems, stale) do
+    reported = report(package, problems)
+
+    case stale do
+      [] ->
+        Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
+        reported
+
+      stale ->
+        {:error,
+         "package_surface: #{relative(package, root)}:\n" <>
+           Enum.map_join(stale, "\n", &"  #{&1}") <>
+           "\nFix: `mix gatehouse.surface --write` drops the stale rows."}
+    end
+  end
+
   @doc """
   Each package under `root` with what calls it: `uses/2` of its consumers,
   plus `:own` (its own `lib` and its `test` and `dev`, parsed), `:products`
   (`nil` with no product checkout, or while one lacks the `product_lock:`
   entry, since a product row does not name its product), `:compiled`
   (`Callers.read/1` of every compiled package) and `:callbacks`.
+  `compiled: false` reads no compiled package: a tree with no build of its
+  own, such as the base tree of `testing/FR-1249`, would read this build's.
   """
-  def contexts(root) do
+  def contexts(root, opts \\ []) do
     settings = settings(root)
     packages = packages(root)
     roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
@@ -970,6 +1098,7 @@ defmodule Gatehouse.PackageSurface do
 
     compiled =
       projects
+      |> Enum.filter(fn _ -> Keyword.get(opts, :compiled, true) end)
       |> Enum.flat_map(fn package ->
         case Callers.ebin(package) do
           nil -> []
@@ -1045,18 +1174,13 @@ defmodule Gatehouse.PackageSurface do
 
       :ok
     else
-      outcome = check_with(package, uses, exempt)
-
-      case stale(package, uses) do
-        [] ->
+      case {keyed_problems(package, uses, exempt), stale_items(package, uses)} do
+        {[], []} ->
           Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
-          outcome
+          :ok
 
-        stale ->
-          {:error,
-           "package_surface: #{relative(package, root)}:\n" <>
-             Enum.map_join(stale, "\n", &"  #{&1}") <>
-             "\nFix: `mix gatehouse.surface --write` drops the stale rows."}
+        {problems, stale} ->
+          {:findings, %{package: package, problems: problems, stale: stale}}
       end
     end
   end

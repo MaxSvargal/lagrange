@@ -1,6 +1,6 @@
 ## 1. A baseline finding at the base is a note (`testing/FR-1249`)
 
-- [ ] 1.1 Write `testing/FR-1249/S1` to `S3` first in
+- [x] 1.1 Write `testing/FR-1249/S1` to `S3` first in
   `packages/gatehouse/test/gatehouse/package_surface_base_test.exs` over a
   two-commit fixture repository; red on `main`, where S1 and the base half
   of S3 fail. Then compare each baseline step's findings with the base's
@@ -9,6 +9,9 @@
   `testing/FR-303` tests still pass unchanged. Oracle: a lane finding is
   one whose key is absent at the base; a check that compared counts
   instead of keys passes S3 wrongly.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/package_surface_base_test.exs test/gatehouse/stale_rows_test.exs test/gatehouse/package_surface_test.exs test/gatehouse/package_surface` (S1 and the base half of S3 red before the change). The base pass reads no compiled package, so a call only this build's compiler sees counts for the lane.
+  Fault-injection: packages/gatehouse/lib/gatehouse/bookkeeping/at_base.ex -- `split/2` kept every finding the lane's, whatever the base held
+  Caught-by: packages/gatehouse/test/gatehouse/package_surface_base_test.exs:72 -- "a stale row the base already had is a note, and the step passes" (and :106)
 
 ## 2. The rehearsal step judges a lane's own changes (`coding-loop/FR-390`)
 
