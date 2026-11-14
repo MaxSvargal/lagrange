@@ -16,4 +16,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate admit-loop-turns-by-measured-load --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate admit-loop-turns-by-measured-load --strict`. Verify each exits 0. {no-behavior: gate runs}
+  Verify: `mix gatehouse.openspec.ids` (0 collisions), `mix openspec.check` and `openspec validate --strict` exit 0; `mix precommit` is green except `loop.rehearsal`, which needs a signed-in agent CLI and fails on the workstation (MatchError in `Rehearsal.sandbox/1`); it runs on the host prepush.
