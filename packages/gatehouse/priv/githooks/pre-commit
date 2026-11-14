@@ -1,10 +1,11 @@
 #!/usr/bin/env sh
-# verification/FR-1101: formats what is staged. Each staged Elixir source
-# file whose working copy equals its staged copy is formatted by one
-# `mix format` and staged again. A file with unstaged edits is never
-# formatted or staged: if its staged copy is not formatted, the commit is
-# refused with the commands that format and stage it. With no Elixir
-# source file staged, `mix` is not started. `mix format` runs with
+# verification/FR-1101, FR-1290: formats what is staged. Each staged Elixir
+# source file the formatter inputs match and whose working copy equals its
+# staged copy is formatted by one `mix format` and staged again. A file
+# with unstaged edits is never formatted or staged: if its staged copy is
+# not formatted, the commit is refused with the commands that format and
+# stage it. A staged file outside the inputs is committed as staged. With
+# no such input file staged, `mix` is not started. `mix format` runs with
 # `--no-compile`: a file it cannot format without compiling a plugin is
 # committed as it is and named.
 set -eu
@@ -30,6 +31,15 @@ esac
 
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
+[ -n "$staged" ] || exit 0
+
+# verification/FR-1290: only the staged files the formatter inputs match are
+# formatted, checked or staged; `format-inputs.exs` decides without loading
+# the Mix project. Every other staged file is committed as staged, unnamed.
+if ! staged=$(printf '%s\n' "$staged" | elixir "$(dirname "$0")/format-inputs.exs"); then
+  "$fixes" pre_commit.format_failed >&2
+  exit 1
+fi
 [ -n "$staged" ] || exit 0
 
 clean=""

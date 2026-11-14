@@ -289,4 +289,22 @@ defmodule Gatehouse.GithooksPreCommitTest do
     assert File.read!(Path.join(fx.project, @contract)) == edited
     refute out =~ "mix format"
   end
+
+  # Design D5: a formatter file that cannot be evaluated refuses the commit
+  # as a failed `mix format` does, rather than formatting every staged file.
+  test "a formatter file that cannot be read refuses the commit", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, ".formatter.exs", ~s(raise "broken formatter"\n))
+    git!(fx.project, ["add", "-A"])
+    git!(fx.project, @author ++ ["commit", "-q", "--no-verify", "-m", "Broken"])
+    put!(fx.project, "lib/a.ex", @unformatted)
+    git!(fx.project, ["add", "lib/a.ex"])
+
+    assert {out, 1} = commit(fx)
+
+    assert out =~ "broken formatter"
+    assert out =~ "fix:"
+    assert git!(fx.project, ["show", ":lib/a.ex"]) == @unformatted
+    assert mix_calls(fx) == []
+  end
 end

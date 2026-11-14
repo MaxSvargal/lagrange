@@ -18,7 +18,7 @@
 
 ## 2. The hook formats only the inputs
 
-- [ ] 2.1 Add `packages/gatehouse/priv/githooks/format-inputs.exs` by
+- [x] 2.1 Add `packages/gatehouse/priv/githooks/format-inputs.exs` by
   design D1 and D2, and pipe the hook's staged list through it before
   the clean and partial split by D3 and D5, on top of the hook as
   `format-a-commit-without-compiling-the-dev-env` leaves it (D7). The
@@ -29,6 +29,21 @@
   the helper reading only the root `inputs` and ignoring
   `subdirectories`, S2 fails on `priv/repo/migrations/1_a.exs`; with the
   helper printing every path, S1 fails on the recorded `mix` call.
+  Verified 2026-11-15: `(cd packages/gatehouse && mix test
+  test/gatehouse/githooks_pre_commit_test.exs
+  test/gatehouse/commit_msg_repair_test.exs
+  test/gatehouse/githooks_test.exs)` 23 of 23: FR-1290/S1 to S4,
+  FR-1101/S1 to S3, the three no-compile tests and a D5 test (a
+  `.formatter.exs` that raises refuses with `pre_commit.format_failed`
+  and starts no `mix`). The `verification/FR-1102/S2` fixture in
+  `commit_msg_repair_test.exs` gains the helper and a `.formatter.exs`
+  naming `lib/**/*.ex`, since a tree with no formatter file has no inputs.
+  Fault-injection: packages/gatehouse/priv/githooks/pre-commit -- the `format-inputs.exs` pipe became `if false; then` (no filter)
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "a staged file outside the inputs is left unchanged", "a merge commit keeps a merged file outside the inputs", "a partly staged file outside the inputs is not refused" (and S2, D5)
+  Fault-injection: packages/gatehouse/priv/githooks/format-inputs.exs -- `subdirectories` ignored (`for sub <- []`)
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "an input file is still formatted" (`priv/repo/migrations/1_a.exs` left unformatted)
+  Fault-injection: packages/gatehouse/priv/githooks/format-inputs.exs -- the member filter passed every path
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "a staged file outside the inputs is left unchanged" (and S2, S3, S4)
 - [ ] 2.2 Add a cross-check test, tagged `verification/FR-1290/S2`: copy
   a fixture with root and subdirectory inputs, several unformatted files
   inside and outside them, run `mix format` with no argument on the
