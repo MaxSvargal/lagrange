@@ -23,7 +23,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/spend.ex -- the sum left out `cache_read` (`Map.delete(data, "cache_read")`), so 130M cache-read tokens counted for nothing
   Caught-by: packages/lagrange_loop/test/lagrange/loop/spend_test.exs -- "a change over its weighted spend is held" (S4)
   Note: S2 was rewritten with `weighted` 350000 per turn and `change_spend: 3` set (trailer Test-Rewrite); S2, S3 and S4 were red on base. The default `change_spend` is 72.
-- [ ] 3.2 Write `coding-loop/FR-236/S4` and `S5` in `packages/lagrange_loop/test/lagrange/loop/progress_test.exs` first; both red on base (the line reads `N tokens`). Then print the turn line from `weighted` and `turn_peak`, weighing an event without `weighted` at the default weights (design D6). Verify S1 to S5 and the other progress tests unedited. Oracle: a line from the session's `peak` instead of `turn_peak` fails S4; a fallback that sums the raw counts prints 106000 in S5. {tokens: 20000}
+- [x] 3.2 Write `coding-loop/FR-236/S4` and `S5` in `packages/lagrange_loop/test/lagrange/loop/progress_test.exs` first; both red on base (the line reads `N tokens`). Then print the turn line from `weighted` and `turn_peak`, weighing an event without `weighted` at the default weights (design D6). Verify S1 to S5 and the other progress tests unedited. Oracle: a line from the session's `peak` instead of `turn_peak` fails S4; a fallback that sums the raw counts prints 106000 in S5. {tokens: 20000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/progress.ex -- the fallback for an event without `weighted` summed the raw counts (all weights 1), printing 106000 for S5
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/progress_test.exs -- "a turn recorded before the weights is weighed at the default weights" (S5)
+  Note: S4 and S5 were red on base. S1 of the same file now matches the new line shape (trailer Test-Rewrite).
 - [ ] 3.3 Document `budget: [weights:]`, the weighted unit of `session_spend` and `change_spend`, their defaults 18 and 72 and the arithmetic of designs D2 and D4 in the loop's config reference (`packages/lagrange_loop/README.md` or the config moduledoc, wherever `session_spend` is documented today). Verify the text names every key the scenarios set. {no-behavior: documentation}
 
 ## 4. Re-measure after landing
