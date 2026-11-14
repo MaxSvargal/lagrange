@@ -46,6 +46,6 @@ The rule has no exception for rendered, sourced or data files.
 
 ## Decision
 
-Accepted: option 1, the `testing/FR-1237` exception for rendered, sourced or data files with its 18-path allow-list; task 5.1 already applies it in `ops/lib/gates.ex`.
+Rationale: option 1 is accepted, the `testing/FR-1237` exception for rendered, sourced or data files with its 18-path allow-list; task 5.1 already applies it in `ops/lib/gates.ex`.
 By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
 Date: 2026-11-15
