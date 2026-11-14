@@ -105,3 +105,6 @@ lagrange_serve_sites: /etc/caddy/serve
 
 # The Caddyfile global options, typed keys only (`deployment/FR-398`): https_port, http_port, auto_https, default_sni, protocols.
 lagrange_serve_caddy_global: {}
+
+# Hand-made file_server sites kept in the inventory (`deployment/FR-401`): name, domains, root, optional encode, header_remove, adopt.
+lagrange_serve_static_sites: []

@@ -1,0 +1,14 @@
+# One static site row: a hand-made file_server site kept in the inventory (deployment/FR-401, design D4, D5).
+- name: The static site, served from its directory with no login
+  ansible.builtin.template:
+    src: serve-static.caddy.j2
+    dest: "{{ lagrange_serve_sites }}/{{ lagrange_serve_static.name }}.caddy"
+    owner: root
+    group: caddy
+    mode: "0640"
+  register: lagrange_serve_static_written
+
+- name: A changed static site reloads Caddy
+  ansible.builtin.set_fact:
+    lagrange_serve_edge_changed: true
+  when: lagrange_serve_static_written is changed

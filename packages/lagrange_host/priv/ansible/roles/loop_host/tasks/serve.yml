@@ -3,7 +3,7 @@
   ansible.builtin.assert:
     that: lagrange_tenants | default([]) | length == 0
     fail_msg: >-
-      {{ lagrange_serve_rows | map(attribute='name') | join(', ') }} has serve, and this loop host lists
+      {{ (lagrange_serve_rows | map(attribute='name') | list + lagrange_serve_static_sites | map(attribute='name') | list) | join(', ') }} is served, and this loop host lists
       lagrange_tenants, whose host play owns Caddy and the firewall; serve the staging as a tenant or drop serve
     quiet: true
 
@@ -76,6 +76,13 @@
   loop_control:
     loop_var: lagrange_serve_row
     label: "{{ lagrange_serve_row.name }}"
+
+- name: Each static site
+  ansible.builtin.include_tasks: serve_static.yml
+  loop: "{{ lagrange_serve_static_sites }}"
+  loop_control:
+    loop_var: lagrange_serve_static
+    label: "{{ lagrange_serve_static.name }}"
 
 - name: A row that no longer serves loses its site, and a hand-made site and its account and data stay
   ansible.builtin.script:

@@ -205,14 +205,22 @@ defmodule LagrangeHost.Inventory do
              path
            ),
          :ok <- LagrangeHost.LoopConnections.check(&var(vars, &1), path),
-         :ok <- serve_edge(var(vars, "lagrange_serve_caddy_global"), path),
+         :ok <-
+           serve_edge(
+             var(vars, "lagrange_serve_caddy_global"),
+             var(vars, "lagrange_serve_static_sites"),
+             Enum.filter(rows.repos, &Map.has_key?(&1, "serve")),
+             path
+           ),
          do: {:ok, rows}
   end
 
-  # The Caddyfile global options of a shared edge (`deployment/FR-398`).
-  defp serve_edge(global, path) do
-    case LagrangeHost.ServeEdge.check_global(global) do
-      :ok -> :ok
+  # The Caddyfile global options of a shared edge (`deployment/FR-398`) and the static sites it shares with the serving rows (`deployment/FR-401`).
+  defp serve_edge(global, static, serving, path) do
+    with :ok <- LagrangeHost.ServeEdge.check_global(global),
+         :ok <- LagrangeHost.ServeEdge.check_static(static, serving) do
+      :ok
+    else
       {:error, message} -> {:error, "#{path}: #{message}"}
     end
   end

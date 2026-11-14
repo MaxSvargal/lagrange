@@ -204,4 +204,122 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       refute Map.has_key?(warn, "ansible.builtin.fail")
     end
   end
+
+  @static %{
+    "name" => "landing",
+    "domains" => ["a.example.test", "b.example.test"],
+    "root" => "/srv/www/a",
+    "encode" => ["zstd", "gzip"],
+    "header_remove" => ["Server"]
+  }
+
+  describe "deployment/FR-401/S1" do
+    @describetag scenario: "deployment/FR-401/S1"
+    @describetag subject: "deployment/FR-401/S1"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "a static row renders a file server", %{tmp_dir: dir} do
+      text = render(template("serve-static.caddy.j2"), dir, %{"lagrange_serve_static" => @static})
+
+      assert text ==
+               "# Written by the loop_host role (deployment/FR-401); a hand edit is restored.\n" <>
+                 "a.example.test, b.example.test {\n\troot * /srv/www/a\n\tencode zstd gzip\n" <>
+                 "\theader -Server\n\tfile_server\n}\n"
+
+      refute text =~ "basic_auth"
+    end
+
+    test "a row with no encode and no removed header renders neither line", %{tmp_dir: dir} do
+      row = Map.drop(@static, ["encode", "header_remove"])
+      text = render(template("serve-static.caddy.j2"), dir, %{"lagrange_serve_static" => row})
+
+      assert text =~ "root * /srv/www/a\n\tfile_server\n}\n"
+      refute text =~ "encode" or text =~ "header"
+    end
+
+    test "the default is no static rows, and the loop writes each into the site directory" do
+      defaults = YamlElixir.read_from_file!(Path.join(@loop_host, "defaults/main.yml"))
+      assert defaults["lagrange_serve_static_sites"] == []
+
+      serve = tasks("serve.yml")
+      loop = Enum.at(serve, index(serve, "Each static site"))
+      assert loop["ansible.builtin.include_tasks"] == "serve_static.yml"
+      assert loop["loop"] == "{{ lagrange_serve_static_sites }}"
+
+      main = tasks("main.yml")
+      include = Enum.at(main, index(main, "its staging behind basic auth"))
+      assert include["when"] =~ "lagrange_serve_static_sites | length > 0"
+      assert include["when"] =~ "lagrange_serve_rows | length > 0"
+
+      writes = tasks("serve_static.yml")
+      template = Enum.at(writes, index(writes, "static site, served from"))
+      assert template["ansible.builtin.template"]["src"] == "serve-static.caddy.j2"
+      assert template["ansible.builtin.template"]["dest"] =~ "lagrange_serve_sites"
+    end
+  end
+
+  describe "deployment/FR-401/S2" do
+    @describetag scenario: "deployment/FR-401/S2"
+    @describetag subject: "deployment/FR-401/S2"
+
+    defp serving(domain, name \\ "shop"),
+      do: [%{"name" => name, "serve" => %{"domain" => domain, "port" => 4950}}]
+
+    test "a bad static row is refused naming the row and the key" do
+      for {row, key} <- [
+            {Map.put(@static, "root", "www"), "root"},
+            {Map.put(@static, "root", "/srv/a b"), "root"},
+            {Map.delete(@static, "root"), "root"},
+            {Map.delete(@static, "name"), "name"},
+            {Map.put(@static, "name", "Land Ing"), "name"},
+            {Map.delete(@static, "domains"), "domains"},
+            {Map.put(@static, "domains", []), "domains"},
+            {Map.put(@static, "domains", ["a.example.test {"]), "domains"},
+            {Map.put(@static, "encode", ["br"]), "encode"},
+            {Map.put(@static, "encode", "gzip"), "encode"},
+            {Map.put(@static, "header_remove", ["Bad Header"]), "header_remove"},
+            {Map.put(@static, "adopt", "yes"), "adopt"},
+            {Map.put(@static, "basic_auth", "x"), "basic_auth"}
+          ] do
+        assert {:error, message} = LagrangeHost.ServeEdge.check_static([row])
+        assert message =~ "landing" or key == "name", message
+        assert message =~ key, message
+      end
+    end
+
+    test "a name or a domain a serving row or another static row uses is refused" do
+      assert {:error, message} =
+               LagrangeHost.ServeEdge.check_static(
+                 [Map.put(@static, "name", "shop")],
+                 serving("x.example.test")
+               )
+
+      assert message =~ "shop" and message =~ "name"
+
+      assert {:error, message} =
+               LagrangeHost.ServeEdge.check_static([@static], serving("b.example.test"))
+
+      assert message =~ "landing" and message =~ "domains" and message =~ "b.example.test"
+
+      other = %{@static | "name" => "second", "domains" => ["a.example.test"]}
+      assert {:error, message} = LagrangeHost.ServeEdge.check_static([@static, other])
+      assert message =~ "second" and message =~ "a.example.test"
+
+      assert {:error, message} = LagrangeHost.ServeEdge.check_static([@static, @static])
+      assert message =~ "landing" and message =~ "name"
+    end
+
+    test "unset, empty and valid rows pass" do
+      assert :ok = LagrangeHost.ServeEdge.check_static(nil)
+      assert :ok = LagrangeHost.ServeEdge.check_static([])
+      assert :ok = LagrangeHost.ServeEdge.check_static([@static], serving("shop.example.test"))
+      assert :ok = LagrangeHost.ServeEdge.check_static([Map.put(@static, "adopt", true)])
+    end
+
+    test "a list that is not rows is refused" do
+      assert {:error, message} = LagrangeHost.ServeEdge.check_static(%{"name" => "x"})
+      assert message =~ "lagrange_serve_static_sites"
+      assert {:error, _} = LagrangeHost.ServeEdge.check_static(["landing"])
+    end
+  end
 end
