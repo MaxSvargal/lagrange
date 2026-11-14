@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
   A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
   `calls:` (input tokens, `{input, tools}`, or a usage map with
-  `input`, `cache_creation`, `cache_read` and `output`, optionally with
+  `input`, `cache_creation`, `cache_read` and `output` (or `outputs:`, one figure per
+  block, as a call whose output grows), optionally with
   `tools:`; default `[1000]`), `blocks:`
   (events per call, one message id, as the CLI streams content blocks;
   default 1), `id:` (one message id for every call of the turn, as the
@@ -143,7 +144,11 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
                 "input_tokens" => Map.get(usage, :input, 0),
                 "cache_creation_input_tokens" => Map.get(usage, :cache_creation, 0),
                 "cache_read_input_tokens" => Map.get(usage, :cache_read, 0),
-                "output_tokens" => Map.get(usage, :output, Map.get(step, :output, 100))
+                "output_tokens" =>
+                  case Map.get(usage, :outputs) do
+                    nil -> Map.get(usage, :output, Map.get(step, :output, 100))
+                    outputs -> Enum.at(outputs, block - 1)
+                  end
               },
               "content" =>
                 if(block == blocks, do: uses, else: [%{"type" => "text", "text" => "block"}])

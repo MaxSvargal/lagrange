@@ -56,4 +56,20 @@ defmodule Lagrange.Loop.WeightedSpendTest do
     assert first.halted
     assert [%{data: %{"kind" => "hard"}}] = events(loop, "overflow")
   end
+
+  @tag scenario: "coding-loop/FR-376/S6"
+  test "a call whose output grows counts its largest output once", %{dir: dir} do
+    root = root!(dir, "[session_tokens: 200_000, session_spend: 0.071]")
+    call = %{input: 1_000, cache_creation: 2_000, cache_read: 100_000, outputs: [10, 40, 120]}
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "done"}, calls: [call], blocks: 3}])
+
+    assert [%{data: turn}] = events(loop, "turn")
+    assert turn["output"] == 120
+    assert turn["weighted"] == 14_100
+    # The session counter agrees: 14100 is under the 14200 cap (summing the events gives 14350).
+    assert [run] = runs(loop)
+    assert run.state == :converged
+  end
 end
