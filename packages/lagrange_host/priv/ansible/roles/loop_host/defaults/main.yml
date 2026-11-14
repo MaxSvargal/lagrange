@@ -39,6 +39,8 @@ lagrange_loop_database_socket_dir: /var/run/postgresql
 # A repository row with `prepush: true` is the one the helper proves.
 lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
 lagrange_loop_prepush_owner: root
+# Prepares a row's browser tier as an account: npm ci in the row's `assets` directory and the Playwright browser (`deployment/FR-358`).
+lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).

@@ -39,6 +39,7 @@ defmodule LagrangeHost.LoopRows do
          :ok <- envs(repos, path),
          :ok <- insteadofs(repos, path),
          :ok <- checkouts(repos, path),
+         :ok <- assets(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
@@ -179,6 +180,33 @@ defmodule LagrangeHost.LoopRows do
       end
     end)
   end
+
+  # A row's `assets` (`deployment/FR-358`): a relative directory of the clone, without `..`.
+  defp assets(repos, path) do
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} ->
+      case row do
+        %{"assets" => value} ->
+          if relative_dir?(value),
+            do: nil,
+            else:
+              {:error,
+               "#{path}: row #{label(row, index)} of lagrange_loop_repos has an assets that is not " <>
+                 "a relative directory without ..; give the directory of the lock file"}
+
+        _ ->
+          nil
+      end
+    end)
+  end
+
+  defp relative_dir?(value) when is_binary(value) do
+    value != "" and Path.type(value) == :relative and ".." not in Path.split(value) and
+      not String.contains?(value, ["\n", "\r"])
+  end
+
+  defp relative_dir?(_value), do: false
 
   @doc "The account that runs a serving row's staging: `serve.user`, else the row's name and `-stage`."
   @spec serve_user(String.t(), map()) :: String.t()
