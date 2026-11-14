@@ -37,3 +37,9 @@ probe and wiring checks the platform runs inside it.
   `database_unreachable`, `migrations_pending` or `migrations_unknown`. Call
   `check/1` itself where there is no request. Extra checks (storage, queues)
   go on the product's own readiness route.
+- A product that adopts the kit deletes its own copy and keeps a thin
+  `Release` for its own commands (tenant creation, migrating as the owner
+  role). In RESHER that is about 161 lines, counted 2026-11-14: 77 of
+  `lib/resher/release.ex`, 60 of `lib/resher/platform/health.ex` and 24 of
+  `lib/resher_web/controllers/health_controller.ex`. Adoption is the
+  product's change and is not forced.

@@ -29,7 +29,7 @@
 
 ## 3. Product adoption note
 
-- [ ] 3.1 Add the kit, the alias check and the ceiling path to `docs/agents/gates.md` and the `lagrange_app` usage rules, with the RESHER line counts. Verify the docs check passes. {no-behavior: documentation}
+- [x] 3.1 Add the kit, the alias check and the ceiling path to `docs/agents/gates.md` and the `lagrange_app` usage rules, with the RESHER line counts. Verify the docs check passes. {no-behavior: documentation}
 
 ## 4. Gates
 
