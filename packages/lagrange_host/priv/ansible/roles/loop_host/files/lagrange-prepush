@@ -41,7 +41,7 @@ short() { printf '%s' "${1:0:8}"; }
 
 seats="${PREPUSH_SEATS:-1}"
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$PREPUSH_CLONE"; else printf '%s-%s' "$PREPUSH_CLONE" "$1"; fi; }
-active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{print $1}' || true; }
+active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{sub(/\.service$/, "", $1); print $1}' || true; }
 unit_seat() { local f="$PREPUSH_LOGS/prepush-${1#lagrange-prepush-}.seat"; if [ -s "$f" ]; then tr -d '[:space:]' < "$f"; else printf 1; fi; }
 
 verdict="${PREPUSH_VERDICT:-$(command -v lagrange-verdict || true)}"

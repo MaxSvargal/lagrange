@@ -16,4 +16,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate continue-a-halted-task-while-its-tree-advances --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate continue-a-halted-task-while-its-tree-advances --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
