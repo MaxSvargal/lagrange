@@ -32,7 +32,7 @@ Spec
 
 Add to `coding-loop/FR-376`:
 
-#### Scenario: output grows within a call {#coding-loop/FR-376/S5}
+#### Scenario: output grows within a call {#coding-loop/FR-376/S6}
 - **GIVEN** default weights and a stream fixture of one message id with three assistant events sharing input 1000, cache creation 2000 and cache read 100000, whose output tokens are 10, 40 and 120
 - **WHEN** the stream's calls are read and a coder turn runs on that stream
 - **THEN** there is one call whose output is 120 (not 170, not 10), and the turn event's `weighted` is 14100
@@ -52,9 +52,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (`coding-loop/FR-376/S5`)
-- [ ] specs/coding-loop/spec.md
-- [ ] test for `coding-loop/FR-376/S5`
+- [x] contract.yaml (`coding-loop/FR-376/S6`)
+- [x] specs/coding-loop/spec.md
+- [x] test for `coding-loop/FR-376/S6`
 
 ## Alternatives considered
 
@@ -64,4 +64,4 @@ Capabilities affected: coding-loop
 
 By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
 Date: 2026-11-15
-Rationale: design D5 already requires the output at its largest figure; S5 only grades it, and its figures check (14100 against 14350 summed and 13550 first).
+Rationale: design D5 already requires the output at its largest figure; S6 only grades it, and its figures check (14100 against 14350 summed and 13550 first).
