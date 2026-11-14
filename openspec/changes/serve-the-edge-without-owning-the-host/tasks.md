@@ -31,7 +31,7 @@
   Verify: `mix test test/host_loop_molecule_test.exs --include integration_docker` in `packages/lagrange_host`, 0 failures.
   Fault-injection: files/lagrange-serve-sites -- the header test removed
   Caught-by: Molecule verify "a foreign site file stays"
-- [ ] 4.2 `packages/lagrange_host/usage-rules/hosts.md`: a short section on the global options, the port finding, what pruning keeps and the static site row.
+- [x] 4.2 `packages/lagrange_host/usage-rules/hosts.md`: a short section on the global options, the port finding, what pruning keeps and the static site row.
 - [ ] 4.3 Product inventory `/Users/maxsvargal/Documents/Projects/dev-server-host`, `ops/ansible/inventory/group_vars/all/loop.yml`: add `lagrange_serve_caddy_global` with the host's current options (`https_port: 8443`, `auto_https: disable_redirects`, `default_sni` as in `/etc/caddy/Caddyfile` today, `protocols: [h1, h2]`); render the Caddyfile for dev1 and compare it to the live file with no host access (the owner pastes the live file or runs the render check in the product); verify the rendered block equals the live global block. No behaviour change in Lagrange; the check is the comparison.
 - [ ] 4.4 Run `mix precommit`, `openspec validate serve-the-edge-without-owning-the-host --strict` and `mix gatehouse.openspec.check`.
 - [ ] 4.5 Person task `person/001-confirm-the-static-site-row.md`: the host owner reads the hand-made static site file on dev1, confirms the row (`name`, `domains`, `root`, `encode`, `header_remove`, `adopt: true`) in the product inventory, and runs the converge. {no-behavior: a decision and a recorded run on a real host}
