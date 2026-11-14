@@ -6,7 +6,10 @@
   Verify: `mix gatehouse.flake packages/gatehouse/test/gatehouse/budget_schedulers_test.exs` (S1 red on the base, green after) and `packages/gatehouse/test/gatehouse/budget_env_test.exs` (`testing/FR-908/S1`, its calls pass `setting: :off` because the default share now adds `+S`), `budget_test.exs`.
   Fault-injection: packages/gatehouse/lib/gatehouse/budget/schedulers.ex -- `@min` set to 0, so a 16-scheduler VM over 32 seats got `+S 0:0`
   Caught-by: packages/gatehouse/test/gatehouse/budget_schedulers_test.exs:19 -- "the share follows the seats and the units, two at least"
-- [ ] 1.3 Write `testing/FR-1284/S2` first in the same file, red while a second `child_env` call in one VM takes the runner's own `+S` for the operator's. Then add the start-time snapshot by design D3. Verify S2. Fault-injection plan: read `ERL_AFLAGS` from the live env on each call; the lane call keeps the gate's `+S` and a test of two calls in one VM fails. Oracle: a snapshot that drops an operator's `+S 6:6` fails S2.
+- [x] 1.3 Write `testing/FR-1284/S2` first in the same file, red while a second `child_env` call in one VM takes the runner's own `+S` for the operator's. Then add the start-time snapshot by design D3. Verify S2. Fault-injection plan: read `ERL_AFLAGS` from the live env on each call; the lane call keeps the gate's `+S` and a test of two calls in one VM fails. Oracle: a snapshot that drops an operator's `+S 6:6` fails S2.
+  Verify: `mix gatehouse.flake packages/gatehouse/test/gatehouse/budget_schedulers_test.exs` (S2 cases).
+  Fault-injection: packages/gatehouse/lib/gatehouse/budget/schedulers.ex -- `started/1` read the live `ERL_AFLAGS` on every call, so the second call kept the first call's `+S 14:14` where the lane's share was `+S 7:7`
+  Caught-by: packages/gatehouse/test/gatehouse/budget_schedulers_test.exs:49 -- "a second export in one VM keeps the operator's value, not the first export's"
 - [ ] 1.4 Write `testing/FR-1284/S3` first in the same file, red while `vm_schedulers` is an unknown key. Then add the key and `GATEHOUSE_VM_SCHEDULERS` by design D4. Verify S3 and `Gatehouse.Config` tests. Fault-injection plan: let the env override only `:share`; the second case holds `+S`. Oracle: an off that also drops the busy-wait flags fails S3's first case.
 
 ## 2. Loop
