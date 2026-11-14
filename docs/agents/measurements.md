@@ -91,3 +91,8 @@ MEASURED 2026-11-14 on the loop host: `mix lagrange.loop inbox` printed 1.5 MB; 
 ## From the loop host idle behind asks (`notice-a-loop-host-idle-behind-asks`)
 
 MEASURED 2026-11-14 on the loop host: for hours a load average of about 5 on 16 cores while every prioritized change was parked on an ask, 47 of the asks overflow asks with one cause; no stall item opened (a few loops stayed live) and no idle-red alarm fired. Records: the change's proposal.
+## From the RESHER mutation prepush (`run-mutation-testing-on-demand-and-weekly`)
+
+MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
+
+MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke took 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs. Record: the change's design D11, D12 and Measurements.
