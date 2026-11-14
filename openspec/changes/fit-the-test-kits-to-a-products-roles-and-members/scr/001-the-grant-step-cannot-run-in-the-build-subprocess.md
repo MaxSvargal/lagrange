@@ -1,6 +1,6 @@
 # SCR-001: the product's grant step cannot run inside the template build's subprocess
 
-Status: proposed
+Status: accepted
 
 Recommended: accept D2 as built - the kit's `Database` runs the grant step after the build, and the kernel's tasks stay as they are.
 
@@ -92,6 +92,6 @@ the same.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13, owner 2026-11-14)
+Date: 2026-11-14
+Rationale: behavior is unchanged and FR-1182 S1 to S3 pass as written; the grant step runs where product modules load.
