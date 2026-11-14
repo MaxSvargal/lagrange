@@ -31,3 +31,15 @@ scenarios:
   - id: testing/FR-1241/S2
     test: test/gatehouse/heavy_reboot_test.exs
     app: gatehouse
+  - id: deployment/FR-386/S1
+    test: test/loop_host_prepush_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-386/S2
+    test: test/loop_host_prepush_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-386/S3
+    test: test/loop_host_prepush_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-386/S4
+    test: test/loop_host_prepush_queue_test.exs
+    app: lagrange_host

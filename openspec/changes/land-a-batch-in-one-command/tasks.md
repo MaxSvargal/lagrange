@@ -26,3 +26,8 @@
 ## 4. Gates
 
 - [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate land-a-batch-in-one-command --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+
+## 5. Amendment 2026-11-14: derived checks before the seat
+
+- [ ] 5.1 After 3.1, write `coding-loop/FR-440/S1` to `S4` first in `ops/test/land_derived_test.exs` with a fixture product, fake check and fix scripts and a stubbed queue; S1 is red on the base, where the landing enqueues at once. Then add the `derived:` setting and the step of design D8 to `Ops.Land.Batch`. Verify S1 to S4 and `ops/test/land_batch_test.exs`. Oracle: running the fix for a `:reviewed` check commits a file in S2; counting a timed-out check as red blocks S3.
+- [ ] 5.2 {no-behavior: measurement} After 5.1, run the two RESHER checks cold and warm in a merged tree and record their seconds as `MEASURED <date>` in `docs/agents/measurements.md`; set the `cap_seconds` of RESHER's declaration from them.

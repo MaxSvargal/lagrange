@@ -41,6 +41,17 @@ push to the caller.
 - **Import a pass by tree** (`testing/FR-1233`). `mix gatehouse.passed.import`
   records a pass for a commit whose tree equals the remote row's tree, read
   with `git rev-parse COMMIT^{tree}`, with no clean checkout at that commit.
+- **Derived files are checked before a seat is taken**
+  (`coding-loop/FR-440`, amended 2026-11-14). On 2026-11-14 two prepush runs
+  of about 40 minutes each went red on checks that take seconds locally: a
+  stale ash-derived contract section (`mix openspec.ash.sync`) and pending
+  Ash code generation (`mix ash.codegen --check`). The product declares such
+  checks in `derived:`; the landing runs them after the merge and before the
+  enqueue, regenerates purely regenerable files in a commit of its own, and
+  only reports a `:reviewed` one (a generated migration needs a reviewer).
+  The writers at commit time stay with
+  `tighten-ratchets-and-produce-derived-files` (`testing/FR-1037`); this is
+  the landing path, which has no commit hook.
 
 ## Non-Goals
 
@@ -59,8 +70,17 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-357` to `FR-359`.
+- `coding-loop`: `coding-loop/FR-357` to `FR-359`, and `coding-loop/FR-440` (added).
 - `testing`: `testing/FR-1233`.
+
+## Metric
+
+- Prepush runs that went red on a derived-file check: 2 on 2026-11-14
+  (land/1114h, about 40 minutes each); target 0 per week, falsified by one
+  prepush verdict whose failed step is a declared derived check
+  (`coding-loop/FR-440/S2`).
+- Minutes from `mix lagrange.land` to the first derived-file failure:
+  about 40 on 2026-11-14; target under the declared caps (default 60 s).
 
 ## Impact
 
