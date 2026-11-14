@@ -70,11 +70,15 @@
   MEASURED 2026-11-15: owner's Mac, load 24 to 26, median 0.33 s in the
   RESHER worktree `format-contracts`, read only; under one second, so no
   follow-up.
-- [ ] 3.2 Update the `pre-commit` line in `docs/agents/gates.md` to say
+- [x] 3.2 Update the `pre-commit` line in `docs/agents/gates.md` to say
   the hook formats the staged files in the formatter inputs
   (`verification/FR-1290`), and add an entry to
   `packages/gatehouse/CHANGELOG.md`. Verify: `mix docs.rules` exits 0.
   {no-behavior: docs}
+  Verified 2026-11-15: `mix docs.rules` exit 0. Also updated: the hook
+  line of `packages/gatehouse/usage-rules.md`, and the two measurements
+  moved to `docs/measurements/2026.md` with one short line left in
+  `docs/agents/measurements.md`, which was already over its byte row.
 
 ## 4. Gates
 

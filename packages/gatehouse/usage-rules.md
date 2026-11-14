@@ -23,8 +23,11 @@
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
   and exits 1 on a dirty tree.
   (`testing/FR-1191`)
-- The shipped `pre-commit` hook formats the fully staged Elixir files and
-  refuses a partly staged one that is not formatted. A refusal ends with a
+- The shipped `pre-commit` hook formats the fully staged Elixir files the
+  formatter inputs match and refuses a partly staged one that is not
+  formatted; a staged file outside the inputs is committed as staged
+  (`verification/FR-1290`). It runs `mix format --no-compile` and names a
+  file a plugin it cannot load leaves unformatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
   refusal key gets a row there. Elixir reads it through
   `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
