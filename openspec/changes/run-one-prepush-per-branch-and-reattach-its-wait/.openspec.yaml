@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-14
+status: draft
+level: process
+depends_on: [bind-prepush-seats-and-supersede-older-proofs, queue-heavy-runs-and-wait-on-them-by-id]
+blast_radius: contained
+stream: gates
+origin: agent
