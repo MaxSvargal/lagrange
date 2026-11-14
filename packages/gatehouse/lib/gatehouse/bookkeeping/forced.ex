@@ -54,7 +54,7 @@ defmodule Gatehouse.Bookkeeping.Forced do
     {_, found} =
       Macro.prewalk(ast, [], fn
         {:defmodule, _, [{:__aliases__, _, parts} | _]} = node, acc when is_list(parts) ->
-          {node, if(Enum.all?(parts, &is_atom/1), do: [Module.concat(parts) | acc], else: acc)}
+          {node, if(Enum.all?(parts, &is_atom/1), do: [parts | acc], else: acc)}
 
         node, acc ->
           {node, acc}
@@ -82,8 +82,7 @@ defmodule Gatehouse.Bookkeeping.Forced do
         {:__aliases__, _, parts} = node, acc ->
           resolved = PackageSurface.resolve(parts, aliases)
 
-          {node,
-           if(Enum.all?(resolved, &is_atom/1), do: [Module.concat(resolved) | acc], else: acc)}
+          {node, if(Enum.all?(resolved, &is_atom/1), do: [resolved | acc], else: acc)}
 
         node, acc ->
           {node, acc}
