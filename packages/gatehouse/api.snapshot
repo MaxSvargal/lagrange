@@ -39,6 +39,8 @@ fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
+fun Gatehouse.Catches.step_red/3
+fun Gatehouse.Catches.step_red/4
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2
@@ -82,6 +84,8 @@ fun Gatehouse.Events.read/1
 fun Gatehouse.Events.read/2
 fun Gatehouse.Events.signature/1
 fun Gatehouse.Events.write_context/2
+fun Gatehouse.Executable.command/1
+fun Gatehouse.Executable.find/1
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
@@ -124,6 +128,8 @@ fun Gatehouse.Graph.Contexts.owner/3
 fun Gatehouse.Graph.Contexts.unused/2
 fun Gatehouse.Graph.Contexts.upward/2
 fun Gatehouse.Graph.Layers.covers?/2
+fun Gatehouse.Graph.Layers.incubating_kind/4
+fun Gatehouse.Graph.Layers.incubating_problems/3
 fun Gatehouse.Graph.Layers.kind/4
 fun Gatehouse.Graph.Layers.layer/2
 fun Gatehouse.Graph.Layers.measure/3
@@ -164,6 +170,13 @@ fun Gatehouse.Lessons.record/3
 fun Gatehouse.Lessons.scrub/1
 fun Gatehouse.Lessons.scrub/2
 fun Gatehouse.Lessons.write/2
+fun Gatehouse.MergeDrivers.config/1
+fun Gatehouse.MergeDrivers.main/1
+fun Gatehouse.MergeDrivers.regenerate/2
+fun Gatehouse.MergeDrivers.regenerate/3
+fun Gatehouse.MergeDrivers.register/2
+fun Gatehouse.MergeDrivers.tasks/3
+fun Gatehouse.MergeDrivers.tasks/4
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
@@ -325,6 +338,7 @@ fun Gatehouse.Tests.Risk.changed/1
 fun Gatehouse.Tests.Risk.groups/3
 fun Gatehouse.Tests.Risk.named/2
 fun Gatehouse.Tests.Risk.order/2
+fun Gatehouse.Tests.Risk.pooled/0
 fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Speed.after_suite/3
@@ -394,6 +408,7 @@ module Gatehouse.Config
 module Gatehouse.DocLinks
 module Gatehouse.DocsReads
 module Gatehouse.Events
+module Gatehouse.Executable
 module Gatehouse.Finding
 module Gatehouse.Friction
 module Gatehouse.Gate
@@ -406,6 +421,7 @@ module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
 module Gatehouse.Lessons
+module Gatehouse.MergeDrivers
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
 module Gatehouse.Preset

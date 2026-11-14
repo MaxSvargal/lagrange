@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.WatchUnitTest do
   # protects: coding-loop/FR-262 each loop runs in its own unit and outlives the watch
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.Loop
   alias Lagrange.Loop.{Watch, Worktree}

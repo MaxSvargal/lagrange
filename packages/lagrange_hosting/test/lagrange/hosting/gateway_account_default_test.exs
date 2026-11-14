@@ -3,7 +3,7 @@ defmodule Lagrange.Hosting.GatewayAccountDefaultTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @defaults Path.expand("../../../priv/ansible/roles/gateway/defaults/main.yml", __DIR__)
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

@@ -4,7 +4,7 @@ defmodule Gatehouse.ReviewBenchmarkTest do
 
   alias Gatehouse.Review.{Benchmark, Finding}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @defect %{kind: :defect, commit: "aaaa1111", file: "lib/a.ex", lines: [3..3]}
   @clean %{kind: :clean, commit: "bbbb2222", file: "lib/a.ex", lines: []}

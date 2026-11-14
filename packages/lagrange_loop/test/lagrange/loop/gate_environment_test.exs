@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
   # protects: a gate run that ended `environment` (exit 75) is read as the
   # machine's fault: the check carries the kind and no finding, and the
   # runner waits on it instead of repairing a disk.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Gate
 

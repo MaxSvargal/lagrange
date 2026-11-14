@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.SoftLimitTest do
   # protects: an overflowing task gets the stable-point message, keeps its
   # diff under its run's ref, commits a stable part, and ends in continue
   # or split by its rest's estimate; status counts the outcomes per kind.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Runner, Status}
 
@@ -131,7 +131,9 @@ defmodule Lagrange.Loop.SoftLimitTest do
        %{dir: dir} do
     root = root!(dir)
 
-    {{:ok, :waiting, loop}, script} =
+    # The note-less halt continues once (`coding-loop/FR-377`), so the loop may converge;
+    # the kept work is read from the overflow's ref, not from a parked run.
+    {{:ok, _outcome, loop}, script} =
       run_loop(root, ["c"], [
         %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 180_000, 230_000, 240_000]},
         %{write: %{"lib/b.ex" => "b"}}
@@ -142,8 +144,7 @@ defmodule Lagrange.Loop.SoftLimitTest do
     o = overflow(loop)
     assert o["kind"] == "hard"
     assert o["outcome"] in ["continue", "split", "choose"]
-    [run | _] = runs(loop)
-    assert git!(root, ["show", "#{run.ref}:lib/a.ex"]) == "wip"
+    assert git!(root, ["show", "#{o["ref"]}:lib/a.ex"]) == "wip"
   end
 
   @tag scenario: "coding-loop/FR-053/S5"

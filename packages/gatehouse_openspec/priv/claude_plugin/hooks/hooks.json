@@ -24,6 +24,11 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/actor-env.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/protected-paths.sh",
+            "timeout": 30
           }
         ]
       }
@@ -51,6 +56,15 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/background-gate.sh",
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/orchestrator-handoff.sh",
+            "timeout": 10
           }
         ]
       }

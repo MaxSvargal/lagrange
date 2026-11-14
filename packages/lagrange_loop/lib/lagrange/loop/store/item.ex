@@ -3,6 +3,10 @@ defmodule Lagrange.Loop.Store.Item do
   An inbox item (`coding-loop/FR-037`) with its addressee
   (`coding-loop/FR-054`): a question, a notice or a digest, its change
   and task, its reason, its evidence and the key that keeps it single.
+  An item holds the decision on it (`coding-loop/FR-206`): the answer,
+  the person, surface and session that gave it, and when. A run's ask and
+  a draft's approval have no row of their own, so their decision is held
+  by an item whose `target` names them, which no inbox listing shows.
   """
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
@@ -10,6 +14,11 @@ defmodule Lagrange.Loop.Store.Item do
   postgres do
     table("items")
     repo(Lagrange.Loop.Repo)
+    identity_wheres_to_sql(open_target: "closed_at IS NULL")
+  end
+
+  identities do
+    identity(:open_target, [:repo_root, :target], where: expr(is_nil(closed_at)))
   end
 
   actions do
@@ -21,6 +30,23 @@ defmodule Lagrange.Loop.Store.Item do
     create :open do
       description("Opens an item.")
       accept([:repo_root, :kind, :addressee, :change, :task, :reason, :evidence, :key, :data])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+    end
+
+    create :hold do
+      description(
+        "Opens the item that holds the decision on a run's ask or a draft's approval, or returns the open one."
+      )
+
+      accept([:repo_root, :kind, :addressee, :change, :task, :reason, :target])
+      upsert?(true)
+      upsert_identity(:open_target)
+      upsert_fields([:target])
+    end
+
+    destroy :destroy do
+      description("Removes an item a rehearsal left behind (`coding-loop/FR-379`).")
+      primary?(true)
     end
 
     update :close do
@@ -33,10 +59,44 @@ defmodule Lagrange.Loop.Store.Item do
       accept([:reason])
     end
 
+    update :fold do
+      description(
+        "Folds one more raise of an ask into its open item (`coding-loop/FR-363`): its reason and count."
+      )
+
+      accept([:reason, :data])
+    end
+
+    update :decide do
+      description("Records the winning decision on an item, with who gave it and when.")
+      accept([:decision, :decided_by, :decided_surface, :decided_session])
+      change(set_attribute(:decided_at, &DateTime.utc_now/0))
+    end
+
+    update :undecide do
+      description("Clears a decision whose effect failed, so the item waits again.")
+      require_atomic?(false)
+
+      change(fn changeset, _context ->
+        Enum.reduce(
+          [:decision, :decided_by, :decided_surface, :decided_session, :decided_at],
+          changeset,
+          &Ash.Changeset.force_change_attribute(&2, &1, nil)
+        )
+      end)
+    end
+
+    update :escalate do
+      description("Addresses an undecided item to the person.")
+      change(set_attribute(:addressee, "person"))
+    end
+
     read :in_repo do
-      description("The open items of one repository, oldest first.")
+      description("The open inbox items of one repository, oldest first.")
       argument(:repo_root, :string, allow_nil?: false)
-      filter(expr(repo_root == ^arg(:repo_root) and is_nil(closed_at)))
+
+      filter(expr(repo_root == ^arg(:repo_root) and is_nil(closed_at) and is_nil(target)))
+
       prepare(build(sort: [inserted_at: :asc]))
     end
 
@@ -59,6 +119,12 @@ defmodule Lagrange.Loop.Store.Item do
     attribute(:evidence, :string, public?: true)
     attribute(:key, :string, public?: true)
     attribute(:data, :map, allow_nil?: false, default: %{}, public?: true)
+    attribute(:target, :string, public?: true)
+    attribute(:decision, :string, public?: true, constraints: [trim?: false])
+    attribute(:decided_by, :string, public?: true)
+    attribute(:decided_surface, :string, public?: true)
+    attribute(:decided_session, :string, public?: true)
+    attribute(:decided_at, :utc_datetime_usec, public?: true)
     attribute(:closed_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
   end

@@ -1,7 +1,9 @@
 # Written by the loop_host role (deployment/FR-258, deployment/FR-295); a hand edit is restored.
 [Unit]
-Description=Prove the main of {{ lagrange_acct_prepush_repo }} whole with every tier and move green
+Description=Prove the main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} whole with every tier and move green
 
 [Service]
 Type=oneshot
-ExecStart={{ lagrange_loop_green | quote }} {{ lagrange_acct_mirror | quote }} {{ lagrange_loop_prepush | quote }}
+{% for row in lagrange_acct_prepush_rows %}
+ExecStart=-{{ lagrange_loop_green | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }} {{ lagrange_loop_prepush | quote }} {{ row.name | quote }}
+{% endfor %}

@@ -58,6 +58,11 @@ site behind basic auth, user `<row>`, password in
   `sudo lagrange-serve ROW DIR` (`deployment/FR-346`): migrate, swap
   `current`, restart, probe 60 s; on no answer `current` goes back and it
   exits 1.
+- The loop builds and installs it too: `loop: [staging: [release: [row:, dir:,
+  build:, env:]]]` runs `build` (default `mix release --overwrite`) in the
+  scratch worktree, then `lagrange-serve ROW DIR` (`coding-loop/FR-398`). A failed
+  build or install holds staging without a rollback (`coding-loop/FR-399`).
+  `release:` and `deploy:` are exclusive (`coding-loop/FR-400`).
 
 ## Molecule
 

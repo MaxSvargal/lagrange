@@ -44,6 +44,14 @@
   by key (`verification/FR-050`, `FR-051`): a ceiling row both sides changed
   adds if a count (ours + theirs - base), else takes each field's lower; a
   baseline row conflicts, its marker naming the re-measure command.
+- `Gatehouse.MergeDrivers` holds the `tasks` and `regenerate` drivers
+  (`coding-loop/FR-358`): `Gatehouse.MergeDrivers.config/1` lists their git
+  config and `register/2` writes it; `priv/tasks_merge.exs` calls
+  `Gatehouse.MergeDrivers.main/1`, and `Gatehouse.MergeDrivers.tasks/4` is the
+  same merge on three texts, keeping a task's ticked side only where the other
+  side left it as the base had it. After a merge, a landing calls
+  `Gatehouse.MergeDrivers.regenerate/3` on the merged tree to rewrite each
+  `merge=regenerate` file from its writer and commit it into the merge.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
@@ -129,6 +137,12 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
+  [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
+  above the cores, runs on the host's `lagrange-lane-gate` on its exact
+  working tree and records the host's pass as the tree's verdict; a busy or
+  silent host leaves it waiting locally after one line.
+  `GATEHOUSE_LOCAL_ONLY=1` keeps it local.
 - `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
   gate tables, generated on demand and never committed; edit a package's
   `mix.exs` description or a context's `@moduledoc`, not a row.

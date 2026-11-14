@@ -2,7 +2,7 @@ defmodule LagrangeHost.DriftSummaryTest do
   @moduledoc "`deployment/FR-289/S1`: the drift summary names the tree it checked."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @script Path.join(LagrangeHost.package_roles(), "drift/files/product-drift-summarize")
   @ref "1f56d755b0000000000000000000000000000000"
 

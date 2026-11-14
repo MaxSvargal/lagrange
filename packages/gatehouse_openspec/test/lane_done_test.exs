@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.LaneDoneTest do
 
   alias Gatehouse.OpenSpec.LaneDone
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     origin = Path.join(dir, "origin.git")

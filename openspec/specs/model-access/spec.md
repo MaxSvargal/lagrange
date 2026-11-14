@@ -37,7 +37,7 @@ tenant-scoping policy — lives in the derived contract (`contract.md`) and is n
 
 ### Requirement: `015-FR-005` — a credential value has nowhere to travel
 
-No caller outside this domain may obtain a credential's secret.
+No caller outside this domain SHALL obtain a credential's secret.
 
 The three public domain-module functions each **project the one field they need out of the
 record and discard the rest**; the record itself is never returned and never inspected
@@ -276,7 +276,7 @@ since `CASCADE` reports success.
 
 ### Requirement: `model-access/FR-005` — attribution is stored, never traversed
 
-`tenant_ref` is an opaque string, not a relationship. A foreign key into tenant data would
+`tenant_ref` SHALL be an opaque string, not a relationship. A foreign key into tenant data would
 make the row unreadable exactly when it is most needed: after the thing it points at is
 gone.
 
@@ -288,7 +288,7 @@ gone.
 
 ### Requirement: `model-access/FR-006` — reads that run unauthorized, and why that is safe
 
-`credential_funding_source/2` and `credential_problem/2` read with `authorize?: false`.
+`credential_funding_source/2` and `credential_problem/2` SHALL read with `authorize?: false`.
 
 The tenant being asked about is the tenant the call is already being made for, so there is
 no scope to borrow — the resolution happens on the control plane before any actor context

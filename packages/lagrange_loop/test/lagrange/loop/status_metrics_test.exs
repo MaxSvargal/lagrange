@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StatusMetricsTest do
   # protects: status shows the cost per closed task and per session, and
   # names the restart and batching removal rules from their figures.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

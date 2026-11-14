@@ -1,5 +1,9 @@
 # The account's own clone of the mirror that `lagrange-prepush` checks out and proves, and the
 # settings it reads (`deployment/FR-256`). The clone is the account's, apart from its loop checkout.
+- name: The repository of this pass (`deployment/FR-360`)
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_repo: "{{ lagrange_prepush_row.name }}"
+
 - name: Where the prepush clone and the run logs are
   ansible.builtin.set_fact:
     lagrange_acct_prepush_path: "{{ lagrange_loop_prepush_dir | regex_replace('^~', lagrange_acct_home) }}/{{ lagrange_acct_prepush_repo }}"
@@ -30,10 +34,19 @@
 - name: The helper's settings, written from the row
   ansible.builtin.template:
     src: prepush.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/prepush-{{ lagrange_acct_prepush_repo }}.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
+- name: The one-argument form of the helper keeps the first row's settings under the old name
+  ansible.builtin.template:
+    src: prepush.env.j2
     dest: "{{ lagrange_acct_home }}/.config/lagrange/prepush.env"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
+  when: lagrange_prepush_row.name == lagrange_acct_prepush_rows[0].name
 
 - name: A missing prepush clone, one per seat, is made from the mirror, as the account, when the mirror holds a branch
   ansible.builtin.command:
@@ -61,58 +74,3 @@
   register: lagrange_prepush_server
   changed_when: lagrange_prepush_server.stdout | trim != ''
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
-
-- name: Where the mirror is
-  ansible.builtin.set_fact:
-    lagrange_acct_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
-
-- name: The account's user unit directories
-  ansible.builtin.file:
-    path: "{{ lagrange_acct_home }}/{{ item }}"
-    state: directory
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
-
-- name: The green path, service and retry timer units are gone (`deployment/FR-258`)
-  ansible.builtin.file:
-    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
-    state: absent
-  loop: [paths.target.wants/lagrange-green.path, timers.target.wants/lagrange-green.timer, lagrange-green.path, lagrange-green.service, lagrange-green.timer]
-  register: lagrange_acct_green_old
-
-- name: The account's nightly whole proof's timer and service, written from the row (`deployment/FR-295`)
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    mode: "0644"
-  loop: [lagrange-green-full.timer, lagrange-green-full.service]
-  register: lagrange_acct_green_units
-
-- name: The timer is enabled, so a reboot brings it back
-  ansible.builtin.file:
-    src: ../lagrange-green-full.timer
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-green-full.timer"
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    state: link
-  register: lagrange_acct_green_wants
-
-- name: The user manager stops the old green units, reads the units and runs the timer
-  ansible.builtin.command:
-    argv:
-      - "{{ lagrange_loop_as }}"
-      - -n
-      - "{{ lagrange_acct.name }}"
-      - env
-      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
-      - sh
-      - -c
-      - |
-        systemctl --user stop lagrange-green.path lagrange-green.timer 2>/dev/null
-        systemctl --user daemon-reload && systemctl --user enable --now lagrange-green-full.timer
-  when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed or lagrange_acct_green_old is changed
-  changed_when: true

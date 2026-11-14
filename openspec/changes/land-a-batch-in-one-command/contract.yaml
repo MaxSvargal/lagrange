@@ -43,3 +43,15 @@ scenarios:
   - id: coding-loop/FR-359/S4
     test: test/land_batch_test.exs
     app: lagrange_ops
+  - id: coding-loop/FR-440/S1
+    test: test/land_derived_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-440/S2
+    test: test/land_derived_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-440/S3
+    test: test/land_derived_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-440/S4
+    test: test/land_derived_test.exs
+    app: lagrange_ops

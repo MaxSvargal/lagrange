@@ -9,7 +9,7 @@ defmodule Gatehouse.DocsReadsTest do
 
   alias Gatehouse.DocsReads
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @testing Enum.map_join(1..30, "\n", &"Line #{&1}.") |> then(&"# Testing\n\n## Tiers\n\n#{&1}\n")
 

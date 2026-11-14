@@ -73,9 +73,9 @@ done; the edit of two protected files is not the lane's to make.
 ## Proposed replacement
 
 > The person or the orchestrator's main session applies
-> `scr/001-commit-msg-hook.patch` (`git apply`) to `.githooks/commit-msg`,
+> `person/001-001-commit-msg-hook.patch` (`git apply`) to `.githooks/commit-msg`,
 > and, after task 2.1, adds `.githooks/pre-commit` as given in
-> `scr/001-pre-commit-hook.patch`. The lane builds every other part of
+> `person/002-001-pre-commit-hook.patch`. The lane builds every other part of
 > tasks 1.1, 2.1 and 3.2, and those tasks are ticked in the commit that
 > applies the patches, once the skipped scenarios run green.
 

@@ -116,5 +116,20 @@ defmodule Lagrange.Workspace.MixProject do
     end
 
     Mix.shell().info("git merge.bookkeeping -> #{driver}")
+
+    # coding-loop/FR-358: tasks.md checkboxes and generated snapshots. The
+    # values match Gatehouse.MergeDrivers.config/1, which mix.exs cannot load.
+    tasks = "elixir packages/gatehouse/priv/tasks_merge.exs %O %A %B %P %L"
+
+    for {key, value} <- [
+          {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
+          {"merge.tasks.driver", tasks},
+          {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
+          {"merge.regenerate.driver", "cp %O %A"}
+        ] do
+      System.cmd("git", ["config", key, value], stderr_to_stdout: true)
+    end
+
+    Mix.shell().info("git merge.tasks -> #{tasks}; merge.regenerate -> cp %O %A")
   end
 end

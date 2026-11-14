@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.HandoffTest do
   # protects: each session starts from a handoff built from files and git,
   # tasks are committed and ticked at the boundary, a parked task's diff is
   # kept under its run's ref, and one role keeps one prefix.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
 

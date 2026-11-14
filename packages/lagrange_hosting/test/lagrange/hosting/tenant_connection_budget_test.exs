@@ -3,7 +3,7 @@ defmodule Lagrange.Hosting.TenantConnectionBudgetTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @roles Path.expand("../../../priv/ansible/roles", __DIR__)
   @role Path.join(@roles, "sandbox_databases")

@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.SessionsTest do
   alias Gatehouse.Events
   alias Gatehouse.OpenSpec.Sessions
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fixture Path.expand("../../fixtures/sessions/subagent.jsonl", __DIR__)
   @prices %{"a" => %{input: 3, cache_write: 3.75, cache_read: 0.3, output: 15}}

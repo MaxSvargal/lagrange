@@ -76,3 +76,21 @@ nothing a caller has to poll.
   timeout from admission ends it.
 - [The admitter dies] -> every `enqueue` and every run's exit also runs the
   admitter, so there is no single daemon to lose.
+
+## Amendment 2026-11-14
+
+### D7. The prepush script enqueues
+
+`lagrange-prepush` keeps the lock and the count of `deployment/FR-317`.
+When the count is `PREPUSH_SEATS` or more it no longer exits: it runs `mix
+gatehouse.heavy enqueue --branch B --sha S -- <the prepush command>`,
+prints `queued ID` and exits 0. The ticket gains `branch` and `sha`. At
+enqueue of a branch other than `main`, under the queue lock already taken
+for the id, each `queued` ticket of the same branch whose sha is an
+ancestor of `S` (`git merge-base --is-ancestor`) becomes `superseded`, with
+`superseded by <short>` appended to its log; `wait` returns 130 for it. A
+running run is superseded by `deployment/FR-318` as before. `--wait ID` is
+`mix gatehouse.heavy wait ID`, so it needs no unit and works on a queued id.
+*Alternative:* the caller's retry (`lagrange-green`) as the queue, which
+`bind-prepush-seats-and-supersede-older-proofs` chose. Rejected: the retry
+has no order and no id, and it woke the orchestrator on 2026-11-14.

@@ -5,7 +5,7 @@ defmodule Gatehouse.Graph.ReferencesFacadeTest do
 
   alias Gatehouse.Graph.References
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "a facade written as a string names the same module as one written as an alias",
        %{tmp_dir: dir} do

@@ -7,7 +7,7 @@ defmodule Mix.Tasks.GatehouseBaseTest do
   alias Gatehouse.Config
   alias Mix.Tasks.Gatehouse.Base
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     Config.put_override(:root, dir)

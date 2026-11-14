@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ChangeFilesTest do
 
   alias Gatehouse.OpenSpec.ChangeFiles
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp files(root), do: Enum.map(ChangeFiles.findings(root), & &1.file)
 

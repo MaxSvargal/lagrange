@@ -94,9 +94,10 @@ tenant's `state` or `plan` directly.
 ## Row-level security sits behind one switch
 
 Every tenant table carries a derived `lagrange_tenant` policy, generated into
-the migrations from its `tenant_content` key. It admits only rows of the
-transaction's `lagrange.tenant`, which the platform repo sets from the
-action's tenant, transaction-locally.
+the migrations from its attribute multitenancy, or else from its
+`tenant_content` key. It admits only rows of the transaction's
+`lagrange.tenant`, which the platform repo sets from the action's tenant,
+transaction-locally.
 
 ```elixir
 config :lagrange_kernel, :row_level_security, true
@@ -104,12 +105,41 @@ config :lagrange_kernel, :row_level_security, true
 MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
 ```
 
+- A resource on attribute multitenancy declaring `isolated?(false)` gets no
+  policy. A `tenant_content` key and a multitenancy attribute that differ
+  fail the build.
+- The policy is restrictive, with a permissive `lagrange_tenant_base` that
+  admits rows only while the table has no other permissive policy: beside a
+  product's own policy it only narrows, and alone it admits the current
+  tenant's rows.
+- A product with its own barrier opts out with
+  `config :lagrange_resource, tenant_policy_from_multitenancy: false`, or per
+  resource with `row_level_security do derive?(false); reason("...") end`
+  (see `lagrange_resource`'s tenant isolation rules). An opted-out table is
+  not a tenant table here.
+- `Lagrange.Platform.RowLevelSecurity.tables/0` lists the table of every
+  resource of the configured domains that carries the policy; the switch and
+  `--check` act on those tables.
 - Off by default. The release applies the switch after its migrations;
   `mix lagrange.rls --enable | --disable | --check` does it by hand, and
   `--check` names a tenant table without its policy.
-- With it on, a read outside a transaction sees no tenant row and logs a
-  warning naming the resource: wrap it in `with_tenant/2`. Run the suite with
-  `LagrangeTestKit.RowLevelSecurity.enforced/3` over
+- Switching off leaves enforced a table that also carries a policy the
+  platform does not own: the release and `mix lagrange.migrate` log
+  `row-level security kept on "t"`, and `mix lagrange.rls --disable` names
+  the kept tables.
+- The platform's own migration replacing the permissive policy is a
+  contraction (`@contraction true`); a product's regenerated one is marked
+  the same way.
+- With it on, an Ash read with a tenant outside a transaction runs in its
+  tenant's transaction through the platform repo's `TenantReads`: lists,
+  keyset reads, streams, counts, aggregates and `exists?` alike. Give the
+  read its scope when it is built (`Ash.Query.for_read/4` with `scope:`); a
+  query prepared without a tenant is not routed later.
+- `with_tenant/2` remains for a raw query and for a parent without the
+  policy that loads an aggregate over a tenant child: without it the child
+  rows are not counted. A repo that is not a platform repo still logs a
+  warning naming the resource for a read outside a transaction.
+- Run the suite with `LagrangeTestKit.RowLevelSecurity.enforced/3` over
   `Lagrange.Platform.RowLevelSecurity.tables/0` before switching it on.
 - Never `SET` the tenant for a session: a pooled connection would carry it to
   the next checkout.

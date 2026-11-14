@@ -10,6 +10,8 @@ defmodule Lagrange.Platform.RowLevelSecurity do
   run after the release's migrations, makes the database match it.
   """
 
+  require Logger
+
   alias Lagrange.Resource.RowLevelSecurity, as: Policy
 
   @type coverage :: %{
@@ -18,11 +20,13 @@ defmodule Lagrange.Platform.RowLevelSecurity do
           unmigrated: [String.t()]
         }
 
-  @doc "The table of every tenant resource that carries the derived policy, sorted."
+  @doc """
+  The table of every resource of the configured domains that carries the
+  derived policy, sorted (`platform/FR-248`).
+  """
   @spec tables() :: [String.t()]
   def tables do
-    Lagrange.Tenancy.Content.resources()
-    |> Enum.map(fn {resource, _key} -> resource end)
+    Lagrange.Tenancy.Content.all_resources()
     |> Enum.filter(&policy?/1)
     |> Enum.map(&AshPostgres.DataLayer.Info.table/1)
     |> Enum.uniq()
@@ -54,10 +58,40 @@ defmodule Lagrange.Platform.RowLevelSecurity do
     alter(repo, tables || tables(repo), "ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
   end
 
-  @doc "Disables row-level security on every tenant table; the policies stay."
+  @doc """
+  Disables row-level security on every tenant table whose policies are all
+  the platform's; the policies stay. A table that also carries a policy the
+  platform does not own, a product's own barrier, keeps its flags, and a
+  warning names it (`platform/FR-248`).
+  """
   @spec disable(module(), [String.t()] | nil) :: :ok
   def disable(repo, tables \\ nil) do
-    alter(repo, tables || tables(repo), "NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY")
+    tables = tables || tables(repo)
+    kept = kept(repo, tables)
+
+    for table <- kept do
+      Logger.warning(
+        ~s{row-level security kept on "#{table}": it carries a policy the platform does not own}
+      )
+    end
+
+    alter(repo, tables -- kept, "NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY")
+  end
+
+  @doc """
+  The tenant tables among `tables` (every tenant table by default) that
+  carry a policy the platform does not own, which `disable/2` leaves enforced.
+  """
+  @spec kept(module(), [String.t()] | nil) :: [String.t()]
+  def kept(repo, tables \\ nil) do
+    %{rows: rows} =
+      repo.query!(
+        "SELECT DISTINCT tablename FROM pg_policies WHERE schemaname = 'public' " <>
+          "AND tablename = ANY($1) AND policyname <> ALL($2) ORDER BY tablename",
+        [tables || tables(repo), Policy.policies()]
+      )
+
+    List.flatten(rows)
   end
 
   @doc "Each tenant table and whether it enforces its policy."

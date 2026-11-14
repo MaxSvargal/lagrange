@@ -1,0 +1,276 @@
+defmodule Gatehouse.MergeDrivers do
+  @moduledoc """
+  The `tasks` and `regenerate` merge drivers of the hot bookkeeping files
+  (`coding-loop/FR-358`).
+
+  `tasks` merges a `tasks.md` with `git merge-file --diff3` and resolves a
+  conflict only where each task differs between the sides in its checkbox
+  alone: a task one side ticked (adding notes under it, such as its
+  `Fault-injection:` and `Caught-by:` lines) and the other left as the base
+  had it keeps the ticked side. A task changed in any other way, or on both
+  sides, leaves the whole conflict marked.
+
+  `regenerate` keeps the base side so the merge goes on; `regenerate/2`
+  then rewrites each such file from its writer on the merged tree and
+  commits it in the merge.
+  """
+  @moduledoc tier: :public
+
+  alias Gatehouse.PackageSurface.Api
+
+  @box ~r/\A(?<head>\s*- \[)(?<box>[ xX~])(?<tail>\].*)\z/s
+  @writers %{"api.snapshot" => :api, "test_kit.snapshot" => :test_kit}
+
+  @doc "The git config of each driver, for a checkout whose `tasks` script is `script`."
+  @spec config(Path.t()) :: [{String.t(), String.t()}]
+  def config(script) do
+    [
+      {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
+      {"merge.tasks.driver", "elixir #{script} %O %A %B %P %L"},
+      {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
+      {"merge.regenerate.driver", "cp %O %A"}
+    ]
+  end
+
+  @doc "Registers the drivers in the checkout at `root`."
+  @spec register(Path.t(), Path.t()) :: :ok
+  def register(root, script) do
+    for {key, value} <- config(script) do
+      {_, 0} = System.cmd("git", ["config", key, value], cd: root, stderr_to_stdout: true)
+    end
+
+    :ok
+  end
+
+  @doc """
+  The `tasks` merge of three texts: `{:ok, text}`, or `{:conflict, text}`
+  with every conflict it could not resolve left marked.
+  """
+  @spec tasks(String.t(), String.t(), String.t(), pos_integer()) ::
+          {:ok, String.t()} | {:conflict, String.t()}
+  def tasks(base, ours, theirs, marker \\ 7) do
+    dir = Path.join(System.tmp_dir!(), "tasks-merge-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+
+    try do
+      files =
+        for {name, text} <- [ours: ours, base: base, theirs: theirs], do: write(dir, name, text)
+
+      labels = ["-L", "ours", "-L", "base", "-L", "theirs"]
+      args = ["merge-file", "-p", "--diff3", "--marker-size=#{marker}" | labels] ++ files
+
+      case System.cmd("git", args) do
+        {text, 0} -> {:ok, text}
+        {text, status} when status in 1..127 -> resolve(text, marker)
+        {_, status} -> raise "git merge-file exited #{status}"
+      end
+    after
+      File.rm_rf(dir)
+    end
+  end
+
+  @doc "Runs the `tasks` driver on git's `%O %A %B %P %L` and returns its exit status."
+  @spec main([String.t()]) :: 0 | 1
+  def main([base, ours, theirs, _path | rest]) do
+    marker = with [size | _] <- rest, {n, ""} <- Integer.parse(size), do: n, else: (_ -> 7)
+
+    {status, text} =
+      case tasks(File.read!(base), File.read!(ours), File.read!(theirs), marker) do
+        {:ok, text} -> {0, text}
+        {:conflict, text} -> {1, text}
+      end
+
+    File.write!(ours, text)
+    status
+  end
+
+  @doc """
+  Rewrites from its writer each file of `dir` with `merge=regenerate` that
+  changed since `before`, and commits the result into `HEAD` when it is a
+  merge (else as a commit of its own). Fails naming a file with no writer or
+  a writer that failed.
+  """
+  @spec regenerate(Path.t(), String.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
+  def regenerate(dir, before, env \\ []) do
+    with {:ok, paths} <- generated(dir, before),
+         :ok <- write_all(dir, paths) do
+      commit(dir, paths, env)
+    end
+  end
+
+  defp generated(dir, before) do
+    {out, 0} = git(dir, ["diff", "--name-only", before, "HEAD"])
+
+    case String.split(out, "\n", trim: true) do
+      [] ->
+        {:ok, []}
+
+      paths ->
+        {attrs, 0} = git(dir, ["check-attr", "merge", "--" | paths])
+
+        generated =
+          for line <- String.split(attrs, "\n", trim: true),
+              [path, "merge", "regenerate"] <- [String.split(line, ": ")],
+              do: path
+
+        {:ok, generated}
+    end
+  end
+
+  defp write_all(dir, paths) do
+    Enum.reduce_while(paths, :ok, fn path, :ok ->
+      case @writers[Path.basename(path)] do
+        nil ->
+          {:halt, {:error, "#{path} is declared merge=regenerate and has no writer"}}
+
+        listing ->
+          try do
+            package = Path.join(dir, Path.dirname(path))
+            File.write!(Path.join(dir, path), Api.render(package, listing))
+            {:cont, :ok}
+          rescue
+            error ->
+              {:halt, {:error, "the writer of #{path} failed: #{Exception.message(error)}"}}
+          end
+      end
+    end)
+  end
+
+  defp commit(_dir, [], _env), do: :ok
+
+  defp commit(dir, paths, env) do
+    {_, 0} = git(dir, ["add", "--" | paths], env)
+
+    case git(dir, ["diff", "--cached", "--quiet"], env) do
+      {_, 0} ->
+        :ok
+
+      _changed ->
+        {parents, 0} = git(dir, ["rev-list", "--parents", "-n", "1", "HEAD"], env)
+
+        args =
+          if length(String.split(parents)) > 2,
+            do: ["commit", "-q", "--amend", "--no-edit"],
+            else: ["commit", "-q", "-m", "Regenerate #{Enum.join(paths, ", ")}"]
+
+        case git(dir, args, env) do
+          {_, 0} -> :ok
+          {out, _} -> {:error, "committing the regenerated files failed in #{dir}:\n" <> out}
+        end
+    end
+  end
+
+  defp resolve(text, marker) do
+    {out, conflict?} = walk(String.split(text, "\n"), marker, [], false)
+    {if(conflict?, do: :conflict, else: :ok), Enum.join(out, "\n")}
+  end
+
+  defp walk([], _marker, acc, conflict?), do: {Enum.reverse(acc), conflict?}
+
+  defp walk([line | rest], marker, acc, conflict?) do
+    if marker?(line, "<", marker) do
+      {hunk, rest} =
+        hunk(rest, marker, %{ours: [], base: [], theirs: [], side: :ours, raw: [line]})
+
+      sides = for side <- [:base, :ours, :theirs], do: Enum.reverse(hunk[side])
+
+      case pick(sides) do
+        {:ok, lines} -> walk(rest, marker, Enum.reverse(lines, acc), conflict?)
+        :conflict -> walk(rest, marker, Enum.reverse(Enum.reverse(hunk.raw), acc), true)
+      end
+    else
+      walk(rest, marker, [line | acc], conflict?)
+    end
+  end
+
+  defp hunk([line | rest], marker, h) do
+    h = %{h | raw: [line | h.raw]}
+
+    cond do
+      marker?(line, ">", marker) -> {h, rest}
+      marker?(line, "|", marker) -> hunk(rest, marker, %{h | side: :base})
+      marker?(line, "=", marker) -> hunk(rest, marker, %{h | side: :theirs})
+      true -> hunk(rest, marker, Map.update!(h, h.side, &[line | &1]))
+    end
+  end
+
+  defp marker?(line, char, marker) do
+    String.starts_with?(line, String.duplicate(char, marker)) and
+      not String.starts_with?(line, String.duplicate(char, marker + 1))
+  end
+
+  # A hunk resolves only when the three sides hold the same tasks in the same
+  # order and each task is resolved by `block/3`.
+  defp pick(sides) do
+    [base, ours, theirs] = Enum.map(sides, &blocks/1)
+    keys = Enum.map(base, &key/1)
+
+    if Enum.map(ours, &key/1) == keys and Enum.map(theirs, &key/1) == keys do
+      Enum.zip([base, ours, theirs])
+      |> Enum.reduce_while([], fn {b, o, t}, acc ->
+        case block(b, o, t) do
+          nil -> {:halt, :conflict}
+          lines -> {:cont, Enum.reverse(lines, acc)}
+        end
+      end)
+      |> case do
+        :conflict -> :conflict
+        lines -> {:ok, Enum.reverse(lines)}
+      end
+    else
+      :conflict
+    end
+  end
+
+  defp block(_b, same, same), do: same
+  defp block(b, b, t), do: if(ticked?(b, t), do: t)
+  defp block(b, o, b), do: if(ticked?(b, o), do: o)
+  defp block(_b, _o, _t), do: nil
+
+  # `side` is task `base` with its box ticked and, at most, lines added under it.
+  defp ticked?([first | notes], [line | more]) do
+    with %{"box" => " "} = was <- Regex.named_captures(@box, first),
+         %{"box" => box} = now when box != " " <- Regex.named_captures(@box, line) do
+      Map.delete(was, "box") == Map.delete(now, "box") and List.starts_with?(more, notes)
+    else
+      _ -> false
+    end
+  end
+
+  defp ticked?(_base, _side), do: false
+
+  # A task line with the indented lines under it, or any other single line.
+  defp blocks(lines) do
+    lines
+    |> Enum.reduce([], fn line, acc ->
+      case acc do
+        [[first | _] = block | done] when line != "" ->
+          if task?(first) and not task?(line) and String.match?(line, ~r/\A\s/),
+            do: [block ++ [line] | done],
+            else: [[line] | acc]
+
+        _ ->
+          [[line] | acc]
+      end
+    end)
+    |> Enum.reverse()
+  end
+
+  defp task?(line), do: Regex.match?(@box, line)
+
+  defp key([first | _]) do
+    case Regex.named_captures(@box, first) do
+      %{"head" => head, "tail" => tail} -> {:task, head, tail}
+      nil -> {:line, first}
+    end
+  end
+
+  defp write(dir, name, text) do
+    path = Path.join(dir, Atom.to_string(name))
+    File.write!(path, text)
+    path
+  end
+
+  defp git(dir, args, env \\ []),
+    do: System.cmd("git", ["-C", dir | args], env: env, stderr_to_stdout: true)
+end

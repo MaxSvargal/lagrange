@@ -154,7 +154,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  defp clone_in(root, dir) do
+  @doc false
+  @spec clone_in(Path.t(), Path.t()) :: :ok
+  def clone_in(root, dir) do
     for name <- ~w(deps _build), File.dir?(Path.join(root, name)) do
       File.rm_rf!(Path.join(dir, name))
       copy(Path.join(root, name), Path.join(dir, name))

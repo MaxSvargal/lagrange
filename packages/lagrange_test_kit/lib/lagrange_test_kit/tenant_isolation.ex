@@ -12,7 +12,9 @@ defmodule LagrangeTestKit.TenantIsolation do
   seed or exercise for its own tenant is printed as skipped, by name.
 
   The tenant tables are those carrying the product's tenant policy in each
-  repo the domains' Postgres resources write through. With any, call it from
+  repo the domains' Postgres resources write through, and the table of each
+  checked resource that carries any policy, as an opted-out product's own
+  barrier (`platform/FR-248`). With any, call it from
   a test that is not `async`: the `ALTER TABLE`s roll back with the test and
   lock the tables until then. A product whose policy or setting is not
   `lagrange_tenant` and `lagrange.tenant` declares them once:
@@ -35,7 +37,8 @@ defmodule LagrangeTestKit.TenantIsolation do
   alias LagrangeTestKit.RowLevelSecurity
 
   @actions [:read, :update, :destroy]
-  @tenant_tables "SELECT DISTINCT tablename FROM pg_policies WHERE policyname = $1"
+  @tenant_tables "SELECT DISTINCT tablename FROM pg_policies " <>
+                   "WHERE policyname = $1 OR tablename = ANY($2)"
   @defaults [policy: "lagrange_tenant", setting: "lagrange.tenant", owner_role: nil]
 
   @doc """
@@ -167,8 +170,13 @@ defmodule LagrangeTestKit.TenantIsolation do
   end
 
   defp tenant_tables(resources, policy) do
+    checked =
+      resources
+      |> Enum.map(&Spark.Dsl.Extension.get_opt(&1, [:postgres], :table, nil))
+      |> Enum.reject(&is_nil/1)
+
     for repo <- resources |> Enum.map(&repo/1) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
-        %{rows: rows} = repo.query!(@tenant_tables, [policy]),
+        %{rows: rows} = repo.query!(@tenant_tables, [policy, checked]),
         rows != [],
         into: %{},
         do: {repo, List.flatten(rows)}

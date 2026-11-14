@@ -17,6 +17,12 @@ defmodule Lagrange.Loop.Store.Event do
     create :record do
       description("Records one step or verdict.")
       accept([:loop_id, :task_run_id, :repo_root, :change, :task, :kind, :data])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+    end
+
+    destroy :destroy do
+      description("Removes an event a rehearsal left behind (`coding-loop/FR-379`).")
+      primary?(true)
     end
 
     read :of_loop do

@@ -1,0 +1,292 @@
+# protects: deployment/FR-370/S1 to S4, the loop_host role installs the lane-gate entry and a clone per seat once,
+# and `lagrange-lane-gate REPO` runs a bundled tree's commit gate in lagrange-runs.slice, streams it, returns its
+# status and restores the clone, refuses with 75 when the seats are held or the host has fewer idle cores than its
+# floor, and refuses a bundle over a commit the mirror does not hold, starting nothing
+defmodule LagrangeHost.LoopHostLaneGateTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 300_000
+
+  import Bitwise
+  import LagrangeHost.LoopHostCase
+
+  @bins %{
+    "getent" => ~S|#!/bin/sh
+echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
+|,
+    "lagrange-as" => ~S|#!/bin/sh
+while [ "${1#-}" != "$1" ]; do f=$1; shift; [ "$f" = -s ] && exec "$@"; done
+shift
+exec "$@"
+|,
+    "mix" => ~S"""
+    #!/bin/sh
+    echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) local_only=$GATEHOUSE_LOCAL_ONLY" >> "$STUB_LOG"
+    if [ "$1" = precommit ]; then
+      echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
+      [ -e "$STUB_MIX_FAIL" ] && { echo "** (Mix) precommit failed"; exit 3; }
+    fi
+    exit 0
+    """,
+    "nproc" => ~S|#!/bin/sh
+echo "${STUB_CORES:-16}"
+|,
+    "systemd-run" => ~S|#!/bin/sh
+while [ "${1#--}" != "$1" ]; do
+  case "$1" in
+    --unit=*) unit=${1#--unit=} ;;
+    --working-directory=*) cd "${1#--working-directory=}" ;;
+    --setenv=*) export "${1#--setenv=}" ;;
+    --slice=*) slice=${1#--slice=} ;;
+    --pipe) pipe=1 ;;
+    --wait) wait=1 ;;
+  esac
+  shift
+done
+echo "systemd-run unit=$unit in $(pwd) slice=$slice pipe=$pipe wait=$wait" >> "$STUB_LOG"
+exec "$@"
+|,
+    "systemctl" => ~S|#!/bin/sh
+echo "systemctl $*" >> "$STUB_LOG"
+exit 0
+|
+  }
+
+  @owner %{"name" => "dev1"}
+  @marked [%{"name" => "demo", "branch" => "develop", "prepush" => true}]
+
+  defp converge(dir) do
+    bin = write_bins(dir, @bins)
+
+    play(
+      dir,
+      %{
+        "lagrange_loop_group" => group(),
+        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+        "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_mirror_root_group" => group(),
+        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_repos" => @marked,
+        "lagrange_loop_owner" => @owner
+      },
+      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
+      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
+    )
+  end
+
+  defp home(dir), do: Path.join([dir, "homes", "dev1"])
+  defp settings(dir), do: Path.join(home(dir), ".config/lagrange/lane-gate-demo.env")
+
+  defp seat(dir, n),
+    do: Path.join(home(dir), if(n == 1, do: "lane-gate/demo", else: "lane-gate/demo-#{n}"))
+
+  defp logs(dir), do: Path.join(home(dir), "loops/logs")
+
+  defp log_lines(dir),
+    do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+
+  # Runs the entry with `bundle` on its stdin, as `ssh HOST lagrange-lane-gate demo < bundle` does.
+  defp entry(dir, bundle, extra \\ []) do
+    System.cmd(
+      "sh",
+      ["-c", ~S|exec "$0" demo < "$1"|, Path.join(dir, "bin/lagrange-lane-gate"), bundle],
+      stderr_to_stdout: true,
+      env:
+        extra ++
+          [
+            {"HOME", home(dir)},
+            {"GIT_CONFIG_GLOBAL", "/dev/null"},
+            {"GIT_CONFIG_SYSTEM", "/dev/null"},
+            {"STUB_HOMES", Path.join(dir, "homes")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+            {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
+    )
+  end
+
+  # A lane cloned from the mirror with `edit.txt` written and not committed, bundled as
+  # BASE..TREE the way the workstation sends it: BASE `base`, TREE a commit of the work tree.
+  defp lane_bundle(dir, base_commit \\ nil) do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    lane = Path.join(dir, "lane")
+    git(~w(clone -q --branch develop #{mirror} #{lane}))
+
+    if base_commit do
+      File.write!(Path.join(lane, "local.txt"), "never pushed\n")
+      git(~w(add local.txt), cd: lane)
+      git(~w(commit -q -m local), cd: lane)
+    end
+
+    File.write!(Path.join(lane, "edit.txt"), "the lane's edit\n")
+    git(~w(add edit.txt), cd: lane)
+    tree = git(~w(write-tree), cd: lane)
+    git(~w(reset -q), cd: lane)
+    commit = git(["commit-tree", tree, "-p", "HEAD", "-m", "lane tree"], cd: lane)
+    git(["update-ref", "refs/lane-gate/t", commit], cd: lane)
+    base = git(~w(rev-parse HEAD), cd: lane)
+    bundle = Path.join(dir, "tree.bundle")
+    git(["bundle", "create", bundle, "#{base}..refs/lane-gate/t"], cd: lane)
+    %{bundle: bundle, base: base, tree: tree, commit: commit}
+  end
+
+  setup_all do
+    once(__MODULE__, fn dir ->
+      seed_mirror(dir)
+      {out, 0} = converge(dir)
+      %{first_converge: out}
+    end)
+  end
+
+  setup context do
+    %{tmp_dir: dir} = copy(context)
+    File.write!(Path.join(dir, "loadavg"), "0.50 0.40 0.30 1/100 1234\n")
+    File.write!(Path.join(dir, "log"), "")
+    %{tmp_dir: dir}
+  end
+
+  describe "deployment/FR-370/S1" do
+    @describetag scenario: "deployment/FR-370/S1"
+
+    test "the entry and both seats' clones exist, and the second converge changes nothing",
+         %{tmp_dir: dir, first_converge: first} do
+      assert first =~ ~r/changed=[1-9]/, first
+      entry = Path.join(dir, "bin/lagrange-lane-gate")
+      assert File.exists?(entry), first
+      assert (File.stat!(entry).mode &&& 0o111) != 0
+
+      body = File.read!(settings(dir))
+      assert body =~ "LANE_GATE_CLONE=#{seat(dir, 1)}\n", body
+      assert body =~ "LANE_GATE_SEATS=2\n", body
+      assert body =~ "LANE_GATE_FLOOR=4\n", body
+      assert body =~ "LANE_GATE_LOGS=#{logs(dir)}\n", body
+
+      for n <- [1, 2], do: assert(File.dir?(Path.join(seat(dir, n), ".git")), first)
+      refute File.exists?(seat(dir, 3))
+
+      {again, 0} = converge(dir)
+      assert again =~ "changed=0", again
+    end
+  end
+
+  describe "deployment/FR-370/S2" do
+    @describetag scenario: "deployment/FR-370/S2"
+
+    test "the gate runs on the bundled tree in the runs slice, streams, returns 0 and restores the clone",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base, tree: tree, commit: commit} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle)
+
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "precommit sees the lane's edit", out
+
+      lines = log_lines(dir)
+      started = Enum.find(lines, &(&1 =~ ~r/^systemd-run /))
+
+      assert started =~ "unit=lagrange-lane-gate-demo-1 in #{seat(dir, 1)}",
+             Enum.join(lines, "\n")
+
+      assert started =~ " slice=lagrange-runs.slice ", started
+      assert started =~ "pipe=1 wait=1", started
+
+      assert Enum.any?(
+               lines,
+               &(&1 =~ ~r/^mix precommit in #{seat(dir, 1)} at #{commit} local_only=1$/)
+             ),
+             Enum.join(lines, "\n")
+
+      assert git(~w(rev-parse HEAD), cd: seat(dir, 1)) == base
+      refute File.exists?(Path.join(seat(dir, 1), "edit.txt"))
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-1.lock"))
+      assert git(~w(for-each-ref refs/lane-gate), cd: seat(dir, 1)) == ""
+    end
+
+    test "a red gate's status is returned and the clone is restored all the same",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir)
+      File.touch!(Path.join(dir, "mix_fails"))
+
+      {out, 3} = entry(dir, bundle)
+
+      assert out =~ "** (Mix) precommit failed", out
+      assert git(~w(rev-parse HEAD), cd: seat(dir, 1)) == base
+      refute File.exists?(Path.join(seat(dir, 1), "edit.txt"))
+    end
+  end
+
+  describe "deployment/FR-370/S3" do
+    @describetag scenario: "deployment/FR-370/S3"
+
+    defp hold(dir, n, label) do
+      lock = Path.join(logs(dir), "lane-gate-demo-#{n}.lock")
+      File.mkdir_p!(lock)
+      File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
+      File.write!(Path.join(lock, "holder"), label <> "\n")
+    end
+
+    test "with both seats held a third tree exits 75 naming the holders and starts nothing",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      hold(dir, 1, "tree aaaa from lane-one")
+      hold(dir, 2, "tree bbbb from lane-two")
+
+      {out, 75} = entry(dir, bundle)
+
+      assert out =~ "all 2 lane-gate seats of demo are busy", out
+      assert out =~ "seat 1: tree aaaa from lane-one", out
+      assert out =~ "seat 2: tree bbbb from lane-two", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+    end
+
+    test "with a seat free and fewer idle cores than the floor it exits 75 naming both",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      hold(dir, 1, "tree aaaa from lane-one")
+      File.write!(Path.join(dir, "loadavg"), "13.50 12.00 11.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle)
+
+      assert out =~ "2 idle cores of 16, below the floor of 4", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-2.lock"))
+    end
+
+    test "a seat whose holder died is taken again", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      lock = Path.join(logs(dir), "lane-gate-demo-1.lock")
+      File.mkdir_p!(lock)
+      File.write!(Path.join(lock, "pid"), "999999\n")
+
+      {out, 0} = entry(dir, bundle)
+
+      assert out =~ "lane-gate: seat 1 of demo runs tree", out
+      assert Enum.any?(log_lines(dir), &(&1 =~ "systemctl --user stop lagrange-lane-gate-demo-1"))
+    end
+  end
+
+  describe "deployment/FR-370/S4" do
+    @describetag scenario: "deployment/FR-370/S4"
+
+    test "a bundle over a commit the mirror does not hold is refused naming it, starting nothing",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir, :unpushed)
+
+      {out, code} = entry(dir, bundle)
+
+      assert code not in [0, 75], out
+      assert out =~ "the mirror does not hold #{base}", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-1.lock"))
+    end
+  end
+end

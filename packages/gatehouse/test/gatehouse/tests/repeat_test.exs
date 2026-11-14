@@ -157,7 +157,7 @@ defmodule Gatehouse.Tests.RepeatTest do
     def cases, do: 2
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "testing/FR-1083/S2"
   test "the seed-repeat", %{tmp_dir: root} do
     Gatehouse.GitFixture.repo!(root, %{"pkg/mix.exs" => "", "pkg/test/seed_test.exs" => ""})

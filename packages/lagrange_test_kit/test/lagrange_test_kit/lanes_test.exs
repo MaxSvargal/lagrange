@@ -3,7 +3,7 @@ defmodule LagrangeTestKit.LanesTest do
 
   alias Gatehouse.Config
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tiers """
   defmodule LanesFixture.Tiers do

@@ -105,9 +105,47 @@ end
 - `removed_with: relationship` deletes these rows with that parent.
   `kept: "reason"` instead keeps them. Never both.
 - A nullable key needs `unowned_rows: "reason"`.
-- Its row-level security policy reads the transaction-local setting
+
+## Row-level security
+
+An AshPostgres resource gets the derived `lagrange_tenant_policy` statement,
+which `mix ash.codegen` writes into its migration:
+
+- On `multitenancy` with `strategy :attribute`, the policy reads that
+  attribute, with or without `tenant_content`. `isolated?(false)` opts out:
+  the resource gets no policy.
+- Otherwise a `tenant_content` key gives the policy on that key.
+- A `tenant_content` key and a multitenancy attribute that differ fail the
+  build (`Lagrange.Resource.Verifiers.TenantKey`): name one attribute in both.
+- The policy reads the transaction-local setting
   `Lagrange.Resource.RowLevelSecurity.setting/0` names; the platform repo
   sets it from the action's tenant.
+- The policy is `AS RESTRICTIVE`: beside a product's own policy on the same
+  table it only narrows what that policy admits. A permissive
+  `lagrange_tenant_base` statement comes with it and admits rows only while
+  the table carries no other permissive policy, so alone the pair admits
+  exactly the current tenant's rows.
+- A product that keeps its own barrier on every table sets
+  `config :lagrange_resource, tenant_policy_from_multitenancy: false`: attribute
+  multitenancy then derives nothing, and a `tenant_content` key still does.
+- One resource opts out with a reason, which may not be blank:
+
+  ```elixir
+  row_level_security do
+    derive?(false)
+    reason("the product keeps its own tenant_isolation policy on tenant_id")
+  end
+  ```
+
+  Either opt-out drops the statements and the change and preparation that
+  set the tenant. The rows still belong to one tenant: this is not
+  `isolated?(false)`.
+- A product that keeps the derived policy gets, from its next
+  `mix ash.codegen`, a migration replacing the old permissive policy with the
+  two new statements. Mark it `@contraction true`, registered with
+  `Module.register_attribute(__MODULE__, :contraction, persist: true)`: the
+  migration check refuses it otherwise, as it changes who may read existing
+  rows.
 
 ## Testing
 

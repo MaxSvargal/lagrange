@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-312 the watch backs off an identical refusal
 defmodule Lagrange.Loop.WatchRefusalTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

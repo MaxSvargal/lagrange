@@ -25,10 +25,22 @@ defmodule Lagrange.Loop.Worktree do
   def create(repo, path, branch, from, opts \\ []) do
     File.mkdir_p!(Path.dirname(path))
 
-    with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]) do
-      LaneNew.node_modules(repo, path)
-      if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
-    end
+    with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]),
+         do: placed(repo, path, opts)
+  end
+
+  @doc "Adds a worktree at `path` on the existing `branch`, prepared as `create/5` prepares one."
+  @spec checkout(Path.t(), Path.t(), String.t(), keyword()) :: :ok | {:error, term()}
+  def checkout(repo, path, branch, opts \\ []) do
+    File.mkdir_p!(Path.dirname(path))
+
+    with {:ok, _} <- Git.run(repo, ["worktree", "add", path, branch]),
+         do: placed(repo, path, opts)
+  end
+
+  defp placed(repo, path, opts) do
+    LaneNew.node_modules(repo, path)
+    if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
   end
 
   @doc "Adds a branch `branch` from `from` in `repo` without checking it out."
@@ -109,10 +121,19 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
-  @doc "The tree of the worktree as it stands, untracked files included, the index untouched."
+  @doc """
+  The tree of the worktree as it stands, untracked files included, the index untouched. The
+  scratch index in the host's temp dir carries the OS process id, so loops on one host never
+  share it.
+  """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
-    index = Path.join(System.tmp_dir!(), "loop-index-#{System.unique_integer([:positive])}")
+    index =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
     if File.exists?(real), do: File.cp!(real, index)
     env = [{"GIT_INDEX_FILE", index}]

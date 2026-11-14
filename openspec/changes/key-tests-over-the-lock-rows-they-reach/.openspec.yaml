@@ -6,3 +6,4 @@ depends_on: [speed-up-the-dev-loop, block-the-next-landing-on-a-red-full-run, ma
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 4

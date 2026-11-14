@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
 
   alias Gatehouse.OpenSpec.ArchiveReady
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @living """
   # orders

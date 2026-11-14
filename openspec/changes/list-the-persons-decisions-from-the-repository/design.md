@@ -117,7 +117,7 @@ named items with no anchor. Written in this change, outside protected paths:
   2027-02-05, D7 of split-the-core).
 - The draft `split-the-testing-capability`, which the testing SCR names.
 - A `Recommended:` preamble on the commit-msg patch, and this change's
-  `patches/gatehouse-exs.patch`: one settings edit, generated against
+  `person/001-gatehouse-exs.patch`: one settings edit, generated against
   `main`, with the `readonly:` list of let-an-agent-rewrite D4 (holding
   keep-repository 4.2's entry once), the `tick_requires:` of its D5, and
   the two Russian `text: [allow:]` entries removed (ship-russian 3.1). The

@@ -6,7 +6,7 @@ defmodule Gatehouse.DocRulesPoolTest do
 
   alias Gatehouse.{DocRules, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @pool "docs/agents/testing*.md 58110"
   @sizes %{
     "fixtures" => 10_000,

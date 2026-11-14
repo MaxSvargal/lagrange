@@ -2,14 +2,17 @@ defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
   each change validates strictly in an extract of the `openspec/` tree of
-  `start.base`, never in the checkout (`coding-loop/FR-315`), the base ref
-  exists, the tools the settings name are on `PATH`, the coder's
-  environment holds no variable `forbidden_env` matches (named, never its
-  value), the loop's database answers, the checkout provides
+  `start.base` and the in-tree targets of its symlinks, never in the
+  checkout (`coding-loop/FR-315`), the base ref exists, the tools the
+  settings name are on `PATH`, the coder's environment holds no variable
+  `forbidden_env` matches (named, never its value), the loop's database
+  answers, the checkout provides
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
   has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
   runs no finish gate and refuses nothing over the state of the base
-  (`coding-loop/FR-032`). Each failed check is one reason.
+  (`coding-loop/FR-032`). Each failed check is one reason. The extract in
+  the host's temp dir carries the OS process id, so loops on one host
+  never share it.
 
   Options replace a check for a test: `:validate` (`fn dir, change ->
   :ok | {:error, text} end`, `dir` the extract) and `:database`
@@ -77,12 +80,17 @@ defmodule Lagrange.Loop.Preflight do
   end
 
   defp extracted(root, ref, fun) do
-    dir = Path.join(System.tmp_dir!(), "loop-preflight-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-preflight-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.mkdir_p!(dir)
     tar = dir <> ".tar"
 
     try do
-      case Git.run(root, ["archive", "--format=tar", "-o", tar, ref, "openspec"]) do
+      case Git.run(root, ["archive", "--format=tar", "-o", tar, ref | archive_paths(root, ref)]) do
         {:ok, _} -> :ok = :erl_tar.extract(String.to_charlist(tar), cwd: String.to_charlist(dir))
         {:error, _} -> :ok
       end
@@ -94,6 +102,80 @@ defmodule Lagrange.Loop.Preflight do
     end
   end
 
+  # The pathspecs of the extract: `openspec/` itself, the in-repository
+  # target of every symlink under it (`coding-loop/FR-386`), and an exclusion
+  # for each link that leaves the repository, which is never followed.
+  defp archive_paths(root, ref), do: links(root, ref, ["openspec"], ["openspec"], [], 0)
+
+  @link_rounds 8
+
+  defp links(root, ref, scan, paths, excluded, round) do
+    if scan == [] or round >= @link_rounds do
+      paths ++ Enum.map(Enum.uniq(excluded), &(":(exclude)" <> &1))
+    else
+      found = for path <- scan, entry <- link_entries(root, ref, path), do: entry
+
+      {inside, outside} =
+        Enum.reduce(found, {[], []}, fn {link, target}, {inside, outside} ->
+          case resolve(link, target) do
+            {:ok, dest} ->
+              if exists?(root, ref, dest), do: {[dest | inside], outside}, else: {inside, outside}
+
+            :outside ->
+              {inside, [link | outside]}
+          end
+        end)
+
+      new = inside |> Enum.uniq() |> Enum.reject(&(&1 in paths))
+      links(root, ref, new, paths ++ new, excluded ++ outside, round + 1)
+    end
+  end
+
+  # Mode 120000 entries under `path` at `ref`: `{link path, target}`.
+  defp link_entries(root, ref, path) do
+    case Git.run(root, ["ls-tree", "-r", "-z", ref, "--", path]) do
+      {:ok, out} ->
+        for line <- String.split(out, <<0>>, trim: true),
+            [meta, link] <- [String.split(line, "\t", parts: 2)],
+            ["120000", "blob", sha] <- [String.split(meta, " ")],
+            {:ok, target} <- [Git.run(root, ["cat-file", "blob", sha])],
+            do: {link, target}
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp exists?(root, ref, path),
+    do: match?({:ok, out} when out != "", Git.run(root, ["ls-tree", ref, "--", path]))
+
+  # The repository path a link at `link` with `target` names, or `:outside`
+  # when the target is absolute or climbs above the repository root.
+  defp resolve(link, target) do
+    if String.starts_with?(target, "/") do
+      :outside
+    else
+      (Path.split(Path.dirname(link)) ++ Path.split(target))
+      |> Enum.reduce_while([], fn
+        ".", acc -> {:cont, acc}
+        "..", [] -> {:halt, :outside}
+        "..", [_ | rest] -> {:cont, rest}
+        seg, acc -> {:cont, [seg | acc]}
+      end)
+      |> case do
+        [_ | _] = acc -> {:ok, acc |> Enum.reverse() |> Path.join()}
+        _ -> :outside
+      end
+    end
+  end
+
+  # The first finding rides on the first line, so a one-line log shows it.
+  defp refusal(change, out) do
+    lines = out |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    [first | rest] = if lines == [], do: ["no output"], else: lines
+    Enum.join(["#{change} fails openspec validate --strict: #{first}" | rest], "\n")
+  end
+
   defp validate(root, change) do
     case System.find_executable("openspec") do
       nil ->
@@ -102,7 +184,7 @@ defmodule Lagrange.Loop.Preflight do
       exe ->
         case System.cmd(exe, ["validate", change, "--strict"], cd: root, stderr_to_stdout: true) do
           {_, 0} -> :ok
-          {out, _} -> {:error, "#{change} fails openspec validate --strict:\n#{String.trim(out)}"}
+          {out, _} -> {:error, refusal(change, out)}
         end
     end
   end

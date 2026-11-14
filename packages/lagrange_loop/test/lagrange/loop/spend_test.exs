@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-282 every end of a task counts, and a change that spends without closing a task is held
 defmodule Lagrange.Loop.SpendTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.Event
 

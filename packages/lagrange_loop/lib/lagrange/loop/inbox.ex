@@ -122,6 +122,9 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec entries(Path.t(), [map()]) :: [map()]
   def entries(root, rows) do
+    items = items(root)
+    folds = for item <- items, item.kind == "raised", into: %{}, do: {item.key, item}
+
     asks =
       for group <- groups(root) do
         [run | others] = Enum.sort_by(group, & &1.inserted_at, {:desc, DateTime})
@@ -134,8 +137,10 @@ defmodule Lagrange.Loop.Inbox do
                 Enum.map_join(others, ", ", &String.slice(&1.id, 0, 8)) <>
                 "; one answer settles all)"
 
+        reason = reason <> raised_note(folds[fold_key(run)])
+
         %{
-          addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
+          addressee: Lagrange.Loop.Decide.addressee(root, run),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           change: run.change,
           task: run.task,
@@ -163,7 +168,7 @@ defmodule Lagrange.Loop.Inbox do
       end
 
     own =
-      for item <- items(root), item.kind != "digest" do
+      for item <- items, item.kind not in ["digest", "raised"] do
         %{
           addressee: item.addressee,
           kind: item.kind,
@@ -190,7 +195,9 @@ defmodule Lagrange.Loop.Inbox do
     )
   end
 
-  defp waiting(root) do
+  @doc "The waiting runs of `root`, oldest first."
+  @spec waiting(Path.t()) :: [struct()]
+  def waiting(root) do
     TaskRun
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(state == :waiting)
@@ -198,6 +205,72 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   defp group_key(run), do: {run.change, run.task, run.ask && Spend.shape(run.ask)}
+
+  @doc """
+  Folds the ask of the just parked `run` into the open item of its change,
+  task and ask shape (`coding-loop/FR-363`): the first raise opens it, each
+  later one counts it in `raised` and moves `last_raised`, so a repeat is
+  one item however many runs raised it. The item.
+  """
+  @spec raised(struct()) :: struct()
+  def raised(run) do
+    key = fold_key(run)
+    at = DateTime.to_iso8601(DateTime.utc_now())
+
+    case Enum.find(items(run.repo_root), &(&1.key == key)) do
+      nil ->
+        open(run.repo_root, %{
+          kind: "raised",
+          addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
+          change: run.change,
+          task: run.task,
+          reason: run.ask || "",
+          key: key,
+          data: %{"raised" => 1, "first_raised" => at, "last_raised" => at, "run" => run.id}
+        })
+
+      item ->
+        data =
+          Map.merge(item.data, %{
+            "raised" => (item.data["raised"] || 1) + 1,
+            "last_raised" => at,
+            "run" => run.id
+          })
+
+        Ash.update!(item, %{reason: run.ask || item.reason, data: data}, action: :fold)
+    end
+  end
+
+  @doc """
+  Closes the fold item of `run`'s ask once no run of its change, task and
+  shape still waits: the ask was answered or withdrawn.
+  """
+  @spec settled(struct()) :: :ok
+  def settled(run) do
+    key = group_key(run)
+
+    fold = fold_key(run)
+
+    if not Enum.any?(waiting(run.repo_root), &(&1.id != run.id and group_key(&1) == key)),
+      do:
+        for(
+          item <- items(run.repo_root),
+          item.key == fold,
+          do: Ash.update!(item, %{}, action: :close)
+        )
+
+    :ok
+  end
+
+  defp fold_key(run) do
+    {change, task, shape} = group_key(run)
+    "raised:#{change}:#{task}:#{:erlang.phash2(shape)}"
+  end
+
+  defp raised_note(%{data: %{"raised" => n, "last_raised" => at}}) when is_integer(n) and n > 1,
+    do: " (raised #{n} times, last at #{at})"
+
+  defp raised_note(_item), do: ""
 
   defp scr?(ask), do: is_binary(ask) and String.starts_with?(ask, "change request filed:")
 

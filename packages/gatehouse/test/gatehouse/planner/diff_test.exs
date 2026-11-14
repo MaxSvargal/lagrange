@@ -5,6 +5,9 @@ defmodule Gatehouse.Planner.DiffTest do
 
   @read &__MODULE__.read/1
   def read("gone.sh"), do: {:error, :enoent}
+  def read("bin/tool"), do: {:ok, "#!/usr/bin/env bash\nset -e\n"}
+  def read("bin/probe"), do: {:ok, "#!/bin/sh -eu\n"}
+  def read("bin/script"), do: {:ok, "#!/usr/bin/env python3\n"}
   def read(_path), do: {:ok, ""}
 
   @tag scenario: "testing/FR-1134/S1"
@@ -17,6 +20,12 @@ defmodule Gatehouse.Planner.DiffTest do
 
     assert Gatehouse.Planner.Whole.plan("shellcheck", changed) == {:run, []}
     assert Gatehouse.Planner.function(gates: [preset: :product]) |> is_function(2)
+  end
+
+  @tag scenario: "testing/FR-1259/S1"
+  test "shellcheck takes an extension-less file with a shell shebang and no other" do
+    assert Diff.plan("shellcheck", ["bin/tool", "bin/probe", "bin/script", "bin/none.py"], @read) ==
+             {:run, ["bin/tool", "bin/probe"]}
   end
 
   test "each row narrows to its files and runs whole on its trigger" do

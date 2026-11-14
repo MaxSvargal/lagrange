@@ -6,7 +6,7 @@ defmodule Gatehouse.DocRulesHotTest do
 
   alias Gatehouse.{DocRules, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @rule "Code must be formatted. (check: format)\n\n"
   @hot ~S|, hot: ["CLAUDE.md", "AGENTS.md"]|
 

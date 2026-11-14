@@ -1,5 +1,12 @@
 # The owner's host profile, its Claude account directories, a clone of every mirror,
 # and the setup that runs when a clone's lock file or the profile changed (deployment/FR-250, FR-264).
+- name: The helper that prepares a row's browser tier as the account (deployment/FR-358)
+  ansible.builtin.copy:
+    src: lagrange-browser
+    dest: "{{ lagrange_loop_browser }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.include_tasks: account.yml
   loop: "{{ [lagrange_loop_owner] }}"
@@ -11,6 +18,13 @@
   ansible.builtin.copy:
     src: lagrange-prepush
     dest: "{{ lagrange_loop_prepush }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The entry that runs a lane's commit gate on a bundled tree in a lane-gate seat (`deployment/FR-370`)
+  ansible.builtin.copy:
+    src: lagrange-lane-gate
+    dest: "{{ lagrange_loop_lane_gate }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 

@@ -1,7 +1,7 @@
 # testing Specification
 
 ## Purpose
-TBD - created by archiving change give-tests-their-context-by-declaration. Update Purpose after archive.
+How a test is written, what it declares and how it runs, and the gates and ratchets that grade tests.
 
 ## Requirements
 

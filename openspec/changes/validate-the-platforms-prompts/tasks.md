@@ -4,7 +4,7 @@
   Note: the escaping lives in `Fragment.render/4`, not `Waiting.prompt/2`, so every reader is covered, Axonn's included (design D1); no fixture pinned these texts.
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/prompt/fragment.ex -- `fence/2` returned the assigns unchanged instead of escaping the fenced one
   Caught-by: packages/lagrange_engine/test/lagrange/engine/waiting_prompt_test.exs -- "an objective that closes its own block stays inside it, escaped"
-- [ ] 1.2 (attended) Pass the escaped `body` from Axonn's reader.
+- [ ] 1.2 {person: person/001-pass-the-escaped-body-from-axonn.md} Pass the escaped `body` from Axonn's reader.
   Note: the engine escapes when it renders, so Axonn's reader passes `body` as it is; what remains is republishing any published version of `reader.progress` or `reader.size` with the fence.
   Deferred: product repository.
 

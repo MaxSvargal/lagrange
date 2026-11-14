@@ -18,7 +18,8 @@ Generic code moves as is. Mixed files split so the code moves and a data file st
 
 | Group | Lines | To |
 |---|---|---|
-| `openspec.{ash.sync,ash.verify,evidence,hygiene,next,archive.ready,scenario.skeleton}`, `verify.change`, `mutants.check` | 4,849 | `gatehouse_openspec` |
+| `openspec.{ash.sync,ash.verify,evidence,hygiene,next,archive.ready,scenario.skeleton}`, `verify.change` | 4,849 less `mutants.check` (task 1.1 records the rest) | `gatehouse_openspec` |
+| `mutants.check` | - | none: deleted by its product (`run-mutation-testing-on-demand-and-weekly`, amended 2026-11-14) |
 | `lint.comments*`, `lint.{examples,tautology,max_runs,untested_actions}`, `docs.{refs,links,reads}`, `migrations.check` | 2,759 | `gatehouse` |
 | `merge_check`, `main_failures`, `migration_layers`, `platform_mechanics` | see task 1.1 | `gatehouse` |
 

@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-289 a task whose check already passes is told so
 defmodule Lagrange.Loop.PassingStartTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @passes "The task's check already passes with nothing failing"
 

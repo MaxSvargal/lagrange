@@ -8,7 +8,7 @@ defmodule Gatehouse.EventsImportTest do
 
   alias Gatehouse.Events
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @ledger """
   2026-11-01T10:00:00Z\tprecommit\tformat\tok\t0.4\tabc1234

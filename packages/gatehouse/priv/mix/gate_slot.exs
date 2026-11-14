@@ -14,7 +14,12 @@ defmodule Gatehouse.GateSlot do
   `GATEHOUSE_HEAVY_PORT` (47047) less 100 downwards. A record beside each
   port names its holder for a waiter to print; the port alone decides.
   The light slots are the two ports below those.
+
+  A plain `mix precommit` (`gatehouse.run precommit` with no arguments) may
+  run on the loop host instead (`testing/FR-1247`, `Gatehouse.GateSlot.Offload`).
   """
+
+  alias Gatehouse.GateSlot.Offload
 
   @port 47_047
   @below 100
@@ -25,6 +30,7 @@ defmodule Gatehouse.GateSlot do
   @heavy_env "GATEHOUSE_HEAVY_RUN"
   @retry_ms 500
   @light_slots 2
+  @offloaded "gatehouse.run precommit"
 
   @doc """
   An alias function running `command` (a task and its arguments) under a
@@ -32,7 +38,8 @@ defmodule Gatehouse.GateSlot do
   the pool's first slots, all but one when it holds two or more.
   `light: true` is for a command that runs no test suite and compiles little
   (`openspec.check`): it takes one of #{@light_slots} slots of its own, so it
-  never queues behind a heavy gate run.
+  never queues behind a heavy gate run. `#{@offloaded}` with no arguments of
+  its own may move to the loop host (`offload: true`).
   """
   @spec alias(String.t(), keyword()) :: ([String.t()] -> term())
   def alias(command, opts \\ []) do
@@ -40,22 +47,55 @@ defmodule Gatehouse.GateSlot do
 
     fn more ->
       label = Enum.join(["mix", command | more], " ")
+
+      opts =
+        if command == @offloaded and more == [],
+          do: Keyword.put_new(opts, :offload, true),
+          else: opts
+
       hold(label, fn -> Mix.Task.run(task, args ++ more) end, opts)
     end
   end
 
-  @doc "Runs `fun` holding a slot; at once and with none inside a holder or a heavy run."
-  @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
+  @doc """
+  Runs `fun` holding a slot; at once and with none inside a holder or a heavy
+  run. With `offload: true` and a loop host, a run that waits past the
+  offload wait, or meets a load above the cores, runs on the host instead and
+  ends with its status (`Gatehouse.GateSlot.Offload`).
+  """
+  @spec hold(String.t(), (-> result), keyword()) :: result | :ok when result: term()
   def hold(label, fun, opts \\ []) do
     if inside?() do
       fun.()
     else
-      case take(label, kind(opts), false) do
-        {:ok, socket, port} -> held(socket, port, label, fun)
-        :unbound -> fun.()
+      case moved(Offload.plan(opts), label) do
+        {:ran, status} -> finish(status)
+        offer -> local(label, fun, opts, offer)
       end
     end
   end
+
+  # The run on the host when the load asks for it at once; else what the
+  # wait may still offer, nothing once the one attempt was made.
+  defp moved(nil, _label), do: nil
+
+  defp moved(plan, label) do
+    case Offload.loaded(plan, label) do
+      nil -> {plan, System.monotonic_time(:millisecond)}
+      why -> with :local <- Offload.run(plan, label, why, "takes a local slot"), do: nil
+    end
+  end
+
+  defp local(label, fun, opts, offer) do
+    case take(label, kind(opts), false, offer) do
+      {:ok, socket, port} -> held(socket, port, label, fun)
+      :unbound -> fun.()
+      {:ran, status} -> finish(status)
+    end
+  end
+
+  defp finish(0), do: :ok
+  defp finish(status), do: exit({:shutdown, status})
 
   @doc """
   The pool size: `setting` (`GATEHOUSE_GATE_SLOTS`) when a positive integer,
@@ -88,14 +128,21 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  defp take(label, kind, noted?) do
+  defp take(label, kind, noted?, offer) do
     ports = ports(kind)
 
     case Enum.reduce_while(ports, :held, &bind/2) do
       :held ->
         unless noted?, do: IO.puts(:stderr, waiting(label, ports))
-        Process.sleep(@retry_ms)
-        take(label, kind, true)
+
+        case offered(offer, label) do
+          {:ran, _status} = ran ->
+            ran
+
+          offer ->
+            Process.sleep(@retry_ms)
+            take(label, kind, true, offer)
+        end
 
       {:error, port, reason} ->
         IO.puts(
@@ -107,6 +154,16 @@ defmodule Gatehouse.GateSlot do
 
       taken ->
         taken
+    end
+  end
+
+  # The host's run once the wait passed; nil after the one attempt fell back.
+  defp offered(nil, _label), do: nil
+
+  defp offered({plan, since} = offer, label) do
+    case Offload.waited(plan, label, System.monotonic_time(:millisecond) - since) do
+      nil -> offer
+      why -> with :local <- Offload.run(plan, label, why, "waits for a local slot"), do: nil
     end
   end
 
@@ -235,5 +292,388 @@ defmodule Gatehouse.GateSlot do
   defp record_path(port) do
     state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
     Path.join(state, "gatehouse/gate-#{port}")
+  end
+end
+
+defmodule Gatehouse.GateSlot.Offload do
+  @moduledoc """
+  Moves a lane's `mix precommit` to the loop host (`testing/FR-1247`): once it
+  has waited `tests: [offload_wait:]` seconds (60) for a local gate slot, or
+  finds the one-minute load above the cores, it commits its working tree
+  outside every branch and the stash stack, bundles that commit over the
+  newest base the host's mirror holds, and pipes the bundle to
+  `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
+  `handback:` host. A run the host starts ends with the host's status, and a
+  pass is recorded as the tree's precommit verdict; a host that refuses or
+  does not answer gets one line, and the run stays local.
+  `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
+  """
+
+  @wait_s 60
+  @local_env "GATEHOUSE_LOCAL_ONLY"
+  @busy 75
+  @silent 255
+  @started "lane-gate: seat "
+  @identity [
+    {"GIT_AUTHOR_NAME", "gatehouse"},
+    {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
+    {"GIT_COMMITTER_NAME", "gatehouse"},
+    {"GIT_COMMITTER_EMAIL", "gatehouse@localhost"}
+  ]
+
+  @type plan :: %{
+          host: String.t(),
+          repo: String.t(),
+          remote: String.t(),
+          wait_ms: non_neg_integer(),
+          load: (-> float() | nil),
+          cores: pos_integer()
+        }
+
+  @doc """
+  What an offload needs, from `.gatehouse.exs` in the working directory; nil
+  without `offload: true`, with `GATEHOUSE_LOCAL_ONLY=1`, or without a
+  `handback: [host:]`. `load:` and `cores:` replace the machine's readers.
+  """
+  @spec plan(keyword()) :: plan() | nil
+  def plan(opts) do
+    with true <- Keyword.get(opts, :offload, false),
+         false <- System.get_env(@local_env) == "1",
+         config when is_list(config) <- config(),
+         handback when is_list(handback) <- config[:handback],
+         host when is_binary(host) and host != "" <- handback[:host],
+         repo when is_binary(repo) and repo != "" <- handback[:repo] || basename(handback[:path]) do
+      %{
+        host: host,
+        repo: repo,
+        remote: handback[:remote] || "server",
+        wait_ms: wait(config[:tests]) * 1000,
+        load: Keyword.get(opts, :load, &load/0),
+        cores: Keyword.get(opts, :cores, System.schedulers_online())
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The reason to move now, before any slot is taken: the load above the cores, else nil."
+  @spec loaded(plan() | nil, String.t()) :: String.t() | nil
+  def loaded(nil, _label), do: nil
+
+  def loaded(plan, label) do
+    case plan.load.() do
+      load when is_number(load) and load > plan.cores ->
+        "gate slot: #{label} moves to #{plan.host}: the one-minute load " <>
+          "#{Float.round(load * 1.0, 2)} is above #{plan.cores} cores"
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc "The reason to move after `waited_ms` without a slot, else nil."
+  @spec waited(plan() | nil, String.t(), non_neg_integer()) :: String.t() | nil
+  def waited(%{wait_ms: wait} = plan, label, waited_ms) when waited_ms >= wait,
+    do:
+      "gate slot: #{label} moves to #{plan.host} after waiting #{div(waited_ms, 1000)} s for a local slot"
+
+  def waited(_plan, _label, _waited_ms), do: nil
+
+  @doc """
+  Runs the gate on the host for `why`: `{:ran, status}` once the host started
+  it, else `:local` after one line naming the reason; a tree that already
+  passed stays local without a word.
+  """
+  @spec run(plan(), String.t(), String.t(), String.t()) :: {:ran, non_neg_integer()} | :local
+  def run(plan, label, why, then) do
+    with {:ok, tree, commit} <- snapshot(),
+         false <- passed?(tree) do
+      IO.puts(:stderr, why)
+      send_tree(plan, label, then, tree, commit)
+    else
+      true -> :local
+      {:error, reason} -> local(plan, label, then, reason)
+    end
+  end
+
+  defp send_tree(plan, label, then, tree, commit) do
+    with {:ok, base} <- base(plan.remote),
+         {:ok, bundle} <- bundle(base, commit) do
+      try do
+        case ssh(plan, bundle) do
+          {:started, host_tree, status} ->
+            if status == 0, do: record(plan.host, tree, host_tree)
+            {:ran, status}
+
+          {:refused, reason} ->
+            local(plan, label, then, reason)
+        end
+      after
+        File.rm(bundle)
+      end
+    else
+      {:error, reason} -> local(plan, label, then, reason)
+    end
+  end
+
+  defp local(plan, label, then, reason) do
+    IO.puts(:stderr, "gate slot: #{plan.host} #{reason}; #{label} #{then}")
+    :local
+  end
+
+  # The working tree as `Gatehouse.Gates.tree_hash/1` keys it (tracked and
+  # untracked files, no ignored ones), committed on HEAD through a copy of
+  # the index, so the branch, the index and the stash stack stay as they are.
+  defp snapshot do
+    with {:ok, index} <- git(~w(rev-parse --path-format=absolute --git-path index)),
+         {:ok, head} <- git(~w(rev-parse --verify -q HEAD^{commit})) do
+      copy =
+        Path.join(
+          System.tmp_dir!(),
+          "gate-slot-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+        )
+
+      try do
+        if File.exists?(index), do: File.cp!(index, copy)
+        env = [{"GIT_INDEX_FILE", copy}]
+
+        with {:ok, _} <- git(~w(add -A), env),
+             {:ok, tree} <- git(["write-tree"], env),
+             {:ok, commit} <-
+               git(
+                 ["commit-tree", tree, "-p", head, "-m", "gatehouse: precommit tree"],
+                 @identity
+               ) do
+          {:ok, tree, commit}
+        end
+      after
+        File.rm(copy)
+      end
+    else
+      _ -> {:error, "is not asked: the working tree has no commit to build on"}
+    end
+  end
+
+  # The newest commit of HEAD's history that a branch of the host's mirror holds.
+  defp base(remote) do
+    with {:ok, out} <- git(["ls-remote", "--heads", remote]),
+         [_ | _] = shas <- present(out),
+         {:ok, base} <- git(["merge-base", "HEAD" | shas]) do
+      {:ok, base}
+    else
+      _ ->
+        {:error, "is not asked: its mirror (#{remote}) holds no commit of this branch's history"}
+    end
+  end
+
+  defp present(ls_remote) do
+    shas =
+      for line <- String.split(ls_remote, "\n", trim: true),
+          do: line |> String.split("\t") |> hd()
+
+    list = temp("gate-slot-heads")
+    File.write!(list, Enum.join(shas, "\n") <> "\n")
+
+    try do
+      case System.cmd("sh", ["-c", ~S(exec git cat-file --batch-check < "$0"), list],
+             stderr_to_stdout: true
+           ) do
+        {out, 0} ->
+          for line <- String.split(out, "\n", trim: true),
+              [sha, "commit" | _] <- [String.split(line)],
+              do: sha
+
+        _ ->
+          []
+      end
+    after
+      File.rm(list)
+    end
+  end
+
+  # A bundle of `commit` over `base`, through a ref no one else names and that
+  # is gone again once the bundle is written.
+  defp bundle(base, commit) do
+    ref = "refs/gatehouse/lane-gate/#{System.pid()}-#{System.unique_integer([:positive])}"
+    file = temp("gate-slot-bundle")
+
+    try do
+      with {:ok, _} <- git(["update-ref", ref, commit]),
+           {:ok, _} <- git(["bundle", "create", "-q", file, "#{base}..#{ref}"]) do
+        {:ok, file}
+      else
+        {:error, out} ->
+          File.rm(file)
+          {:error, "is not asked: the bundle failed (#{out})"}
+      end
+    after
+      git(["update-ref", "-d", ref])
+    end
+  end
+
+  # Streams the host's lines once it started the gate; `{:refused, reason}` if
+  # it never did.
+  defp ssh(plan, bundle) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:line, 65_536},
+        args: [
+          "-c",
+          ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=10 "$0" lagrange-lane-gate "$1" < "$2"),
+          plan.host,
+          plan.repo,
+          bundle
+        ]
+      ])
+
+    listen(port, nil, [], "")
+  end
+
+  defp listen(port, tree, before, partial) do
+    receive do
+      {^port, {:data, {:noeol, part}}} ->
+        listen(port, tree, before, partial <> part)
+
+      {^port, {:data, {:eol, part}}} ->
+        line = partial <> part
+
+        cond do
+          tree != nil ->
+            IO.puts(line)
+            listen(port, tree, before, "")
+
+          String.starts_with?(line, @started) ->
+            IO.puts(line)
+            listen(port, started_tree(line), before, "")
+
+          true ->
+            listen(port, nil, [line | before], "")
+        end
+
+      {^port, {:exit_status, status}} when tree != nil ->
+        {:started, tree, status}
+
+      {^port, {:exit_status, status}} ->
+        {:refused, refusal(status, Enum.find(before, &(String.trim(&1) != "")))}
+    end
+  end
+
+  defp started_tree(line) do
+    case Regex.run(~r/ runs tree ([0-9a-f]+)/, line) do
+      [_, tree] -> tree
+      _ -> ""
+    end
+  end
+
+  defp refusal(@busy, said), do: "has no free lane-gate seat (#{said || "exit 75"})"
+  defp refusal(@silent, said), do: "does not answer (#{said || "ssh exit 255"})"
+  defp refusal(status, said), do: "refused the run (exit #{status}#{if said, do: ": " <> said})"
+
+  # The last precommit verdict on `tree` is a pass, as `Gatehouse.Verdicts.fetch/3` reads it.
+  defp passed?(tree) do
+    verdicts()
+    |> Enum.filter(&(&1["tree"] == tree and &1["gate"] == "precommit"))
+    |> List.last()
+    |> case do
+      %{"status" => "ok"} -> true
+      _ -> false
+    end
+  end
+
+  # The host's pass is the tree's precommit verdict (`testing/FR-1033`), the
+  # row `mix precommit` reads before it runs a step, when the host checked the
+  # tree this run sent.
+  defp record(host, tree, tree) do
+    with {:ok, path} <- verdict_path() do
+      at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      row = %{tree: tree, gate: "precommit", status: "ok", failed: [], from: host, at: at}
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, JSON.encode!(row) <> "\n", [:append])
+      IO.puts("precommit: passed on #{host} for tree #{tree}")
+    end
+  end
+
+  defp record(host, tree, other),
+    do:
+      IO.puts(
+        :stderr,
+        "gate slot: #{host} checked tree #{other}, not #{tree}; its pass is not recorded"
+      )
+
+  defp verdicts do
+    with {:ok, path} <- verdict_path(),
+         {:ok, text} <- File.read(path) do
+      for line <- String.split(text, "\n", trim: true), {:ok, row} <- [JSON.decode(line)], do: row
+    else
+      _ -> []
+    end
+  end
+
+  defp verdict_path do
+    with {:ok, dir} <- git(~w(rev-parse --path-format=absolute --git-common-dir)),
+         do: {:ok, Path.join([dir, "gatehouse", "verdicts.jsonl"])}
+  end
+
+  defp config do
+    Code.eval_file(".gatehouse.exs") |> elem(0)
+  rescue
+    _ -> nil
+  end
+
+  defp wait(tests) when is_list(tests) do
+    case tests[:offload_wait] do
+      seconds when is_integer(seconds) and seconds >= 0 -> seconds
+      _ -> @wait_s
+    end
+  end
+
+  defp wait(_tests), do: @wait_s
+
+  defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
+  defp basename(_path), do: nil
+
+  @doc "The one-minute load average, or nil where it cannot be read."
+  @spec load() :: float() | nil
+  def load do
+    text =
+      case :os.type() do
+        {:unix, :linux} -> File.read("/proc/loadavg")
+        {:unix, :darwin} -> sysctl()
+        _ -> :error
+      end
+
+    with {:ok, text} <- text,
+         [_, first] <- Regex.run(~r/(\d+(?:\.\d+)?)/, text),
+         {load, _} <- Float.parse(first) do
+      load
+    else
+      _ -> nil
+    end
+  end
+
+  defp sysctl do
+    case System.cmd("sysctl", ~w(-n vm.loadavg), stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      _ -> :error
+    end
+  rescue
+    _ -> :error
+  end
+
+  defp temp(name),
+    do:
+      Path.join(
+        System.tmp_dir!(),
+        "#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+  defp git(args, env \\ []) do
+    case System.cmd("git", args, env: env, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, String.trim(out)}
+      {out, _} -> {:error, String.trim(out)}
+    end
   end
 end

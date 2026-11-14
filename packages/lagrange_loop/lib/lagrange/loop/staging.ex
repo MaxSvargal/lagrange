@@ -13,6 +13,11 @@ defmodule Lagrange.Loop.Staging do
   (`coding-loop/FR-309`): exit 0 deploys, the digest is the output's last
   line `digest VALUE` or `none`, and a failure never rolls back.
 
+  With `staging: [release: [row:, dir:]]` it runs the release build, then
+  `sudo -n /usr/local/sbin/lagrange-serve ROW DIR` on the worktree's `dir`
+  (`coding-loop/FR-398`): the digest is the head, a failed build or install
+  holds staging and never rolls back (`coding-loop/FR-399`).
+
   The head is stable when no hold `staging` or `all` is set, no revert or
   landing is in progress, something landed since the ref, no landing
   came within `quiet_minutes`, and `prepush` passed on its tree: read
@@ -38,6 +43,7 @@ defmodule Lagrange.Loop.Staging do
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @ref "refs/deploy/staging"
+  @serve ["sudo", "-n", "/usr/local/sbin/lagrange-serve"]
   @gate "prepush"
   @hold "staging"
   @tail 20
@@ -77,6 +83,91 @@ defmodule Lagrange.Loop.Staging do
           {:wait, reason} -> {:waiting, reason}
         end
     end
+  end
+
+  @doc """
+  Stages the commit of a green `prepush` row of the verdict stream
+  (`coding-loop/FR-361`), whether or not the row is watched: with
+  `staging: [deploy: ARGV]` set and no hold, it runs the deploy command once
+  for that commit and appends a `serve` verdict row naming it. The commit
+  must be on the base, no older than the staged one and not staged yet, so a
+  late row and the watch tick never deploy one commit twice. A failed deploy
+  sets the hold `staging` and opens an item as `coding-loop/FR-046` says.
+  Options as `tick/4`; `:base` defaults to `main`.
+  """
+  @spec from_verdict(Path.t(), map(), keyword()) ::
+          :off | {:waiting, String.t()} | {:deployed, map()} | {:failed, map()}
+  def from_verdict(root, row, opts \\ []) do
+    config = Lagrange.Loop.Config.load(root)
+    staging = config[:staging] || []
+    commit = row["commit"]
+
+    cond do
+      is_nil(staging[:deploy]) ->
+        :off
+
+      row["gate"] != @gate or row["status"] != "ok" or not is_binary(commit) ->
+        {:waiting, "the row is not a green #{@gate} row of a commit"}
+
+      true ->
+        :global.trans({{__MODULE__, root}, self()}, fn ->
+          staged(root, commit, config, opts)
+        end)
+    end
+  end
+
+  defp staged(root, commit, config, opts) do
+    base = opts[:base] || "main"
+    deployed = Git.commit(root, @ref)
+
+    cond do
+      not ancestor?(root, commit, base) ->
+        {:waiting, "#{short(commit)} is not on #{base}"}
+
+      deployed == commit ->
+        {:waiting, "#{short(commit)} is already staged"}
+
+      deployed != nil and ancestor?(root, commit, deployed) ->
+        {:waiting, "#{short(commit)} is older than the staged #{short(deployed)}"}
+
+      reason = held(root) ->
+        {:waiting, reason}
+
+      reason = paused(root) ->
+        {:waiting, reason}
+
+      true ->
+        staging = config[:staging]
+        opts = Keyword.merge(opts, now: opts[:now] || DateTime.utc_now(), push: config[:push])
+        result = deploy(root, commit, staging[:host] || "serve", staging, opts)
+        serve_row(root, commit, result)
+        result
+    end
+  end
+
+  defp ancestor?(root, commit, ref),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", commit, ref]))
+
+  # The verdict row of the deploy, as the row of a gate is: the tree it judged and the failed step.
+  defp serve_row(root, commit, result) do
+    tree = Git.run!(root, ["rev-parse", commit <> "^{tree}"])
+
+    {status, failed} =
+      case result do
+        {:deployed, _} ->
+          {"ok", []}
+
+        {:failed, %{step: step}} ->
+          {"failed", [%{"step" => step, "finding" => "the deploy failed"}]}
+      end
+
+    Verdicts.record(root, %{
+      tree: tree,
+      gate: "serve",
+      status: status,
+      commit: commit,
+      failed: failed
+    })
   end
 
   # The rule of `coding-loop/FR-045`, cheapest first; `prepush/3` runs last
@@ -347,18 +438,23 @@ defmodule Lagrange.Loop.Staging do
     env = Git.runner_env()
     deployed = Git.commit(root, @ref)
 
-    product = staging[:deploy]
-    argv = product || ["mix", "host.deploy", "--host", host, "--json"]
+    release = staging[:release]
+    product = staging[:deploy] || release
+    argv = staging[:deploy] || ["mix", "host.deploy", "--host", host, "--json"]
 
     with {:ok, _} <- step(run, "deps", ["mix", "deps.get"], dir, env),
-         {:ok, out} <- step(run, "deploy", argv, dir, env),
+         {:ok, out} <- install(run, release, argv, dir, env),
          {:ok, smokes} <- smoke(run, staging[:smoke] || [], dir, env) do
       Git.run!(root, ["update-ref", @ref, head])
 
       tag =
         tag!(root, head, opts[:now], [
           "commit: #{head}",
-          "digest: #{if product, do: last_digest(out), else: digest(out)}",
+          "digest: #{cond do
+            release -> head
+            product -> last_digest(out)
+            true -> digest(out)
+          end}",
           "called by: runner"
           | Enum.map(landed(root, deployed, head), &("landed: " <> &1)) ++
               Enum.map(smokes, fn {command, status} -> "smoke: #{command} exited #{status}" end)
@@ -378,6 +474,18 @@ defmodule Lagrange.Loop.Staging do
       {:error, failure} ->
         rollback = if !product and rollback?(failure), do: rollback(run, host, dir, env)
         failed(root, head, Map.put(failure, :rollback, rollback))
+    end
+  end
+
+  # The release setting (`coding-loop/FR-398`): the product's build, then the
+  # loop host's installer on the built directory; no setting runs `argv`.
+  defp install(run, nil, argv, dir, env), do: step(run, "deploy", argv, dir, env)
+
+  defp install(run, release, _argv, dir, env) do
+    env = env ++ release[:env]
+
+    with {:ok, _} <- step(run, "build", release[:build], dir, env) do
+      step(run, "serve", @serve ++ [release[:row], Path.join(dir, release[:dir])], dir, env)
     end
   end
 

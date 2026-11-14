@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ScenarioSkeletonTest do
   import ExUnit.CaptureIO
   import Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @routing """
   # routing

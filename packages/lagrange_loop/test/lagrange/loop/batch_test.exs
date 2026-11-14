@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.BatchTest do
   # protects: tasks whose write sets overlap share one coder session in run
   # order, up to batch_tasks, across a line's changes at a task boundary,
   # with the repairs inside the batch's session.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   defp contract(rows) do
     "scenarios:\n" <>

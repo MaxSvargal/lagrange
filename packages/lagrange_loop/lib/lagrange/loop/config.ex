@@ -7,12 +7,18 @@ defmodule Lagrange.Loop.Config do
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
   (default 30), `smoke:`, the commands run after a staging deploy
   (`coding-loop/FR-045`), and `deploy:`, the argv run in place of
-  `mix host.deploy` (`coding-loop/FR-309`). `health:` holds `stall_minutes:` (default 30),
+  `mix host.deploy` (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`,
+  `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
   `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
   (default 1) and `tail_lines:` (default 40), the thresholds of the
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`).
+  profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
+  holds `brief_bytes:` (default 8192), the cap of the brief's body, and
+  `presence_minutes:` (default 30), the window of its presence line
+  (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
+  landings:]` (defaults true, 250000 and 5, each `nil` for off), the
+  triggers of `handoff --check` (`coding-loop/FR-198`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -86,11 +92,15 @@ defmodule Lagrange.Loop.Config do
     change_spend: 3,
     session_spend: 20,
     staging: [],
-    health: []
+    health: [],
+    orchestrator: []
   ]
 
-  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil]
+  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
+  @release [build: ["mix", "release", "--overwrite"], env: []]
   @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
+  @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
+  @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
   @skills [
     code: "openspec-apply-change",
@@ -116,6 +126,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> plan_approval!()
     |> batching!()
   end
@@ -173,10 +184,55 @@ defmodule Lagrange.Loop.Config do
         raise ArgumentError,
               "loop: [staging: [deploy: #{inspect(section[:deploy])}]] is not a command's argv, a non-empty list of strings"
 
+      reason = release_refusal(section) ->
+        raise ArgumentError, "loop: [staging: [release: ...]] " <> reason
+
       true ->
-        Keyword.update!(section, :host, &(&1 && to_string(&1)))
+        section
+        |> Keyword.update!(:host, &(&1 && to_string(&1)))
+        |> Keyword.update!(:release, &(&1 && Keyword.merge(@release, &1)))
     end
   end
+
+  # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
+  # release directory inside the worktree, the build argv and its env pairs.
+  defp release_refusal(section), do: release_refusal(section[:release], section[:deploy])
+
+  defp release_refusal(nil, _deploy), do: nil
+
+  defp release_refusal(release, deploy) do
+    release = if Keyword.keyword?(release), do: release, else: nil
+
+    cond do
+      is_nil(release) ->
+        "is not a keyword list"
+
+      deploy != nil ->
+        "cannot be set together with deploy:"
+
+      Keyword.keys(release) -- [:row, :dir, :build, :env] != [] ->
+        "takes only row:, dir:, build: and env:"
+
+      not (is_binary(release[:row]) and release[:row] =~ ~r/^[a-z][a-z0-9-]*$/) ->
+        "needs row:, a lowercase account name"
+
+      not (is_binary(release[:dir]) and release[:dir] != "" and
+             Path.type(release[:dir]) == :relative and ".." not in Path.split(release[:dir])) ->
+        "needs dir:, a path inside the worktree"
+
+      not (Keyword.get(release, :build, ["mix", "release", "--overwrite"]) |> argv?()) ->
+        "build: is not a command's argv"
+
+      not (Keyword.get(release, :env, [])
+           |> Enum.all?(&match?({a, b} when is_binary(a) and is_binary(b), &1))) ->
+        "env: is not a list of {name, value} string pairs"
+
+      true ->
+        nil
+    end
+  end
+
+  defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)
@@ -186,6 +242,43 @@ defmodule Lagrange.Loop.Config do
         value != nil or key in [:unit_retries, :tail_lines] do
       raise ArgumentError,
             "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
+    end
+
+    section
+  end
+
+  # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
+  # and the minutes within which an act names its person on the presence line.
+  # `handoff:` (`coding-loop/FR-198`) holds the three hand-off triggers, each
+  # `nil` for off: `on_compaction:` a boolean, `context_tokens:` and
+  # `landings:` positive whole numbers.
+  defp orchestrator!(section) do
+    section = Keyword.validate!(section, @orchestrator)
+
+    for {key, value} <- section, key != :handoff, not (is_integer(value) and value > 0) do
+      raise ArgumentError,
+            "loop: [orchestrator: [#{key}: #{inspect(value)}]] is not a positive whole number"
+    end
+
+    Keyword.update!(section, :handoff, &handoff!/1)
+  end
+
+  defp handoff!(section) do
+    section = Keyword.validate!(section, @handoff)
+
+    for {key, value} <- section, value != nil do
+      valid =
+        if key == :on_compaction, do: is_boolean(value), else: is_integer(value) and value > 0
+
+      if not valid do
+        kind =
+          if key == :on_compaction,
+            do: "true, false or nil",
+            else: "a positive whole number or nil"
+
+        raise ArgumentError,
+              "loop: [orchestrator: [handoff: [#{key}: #{inspect(value)}]]] is not #{kind}"
+      end
     end
 
     section

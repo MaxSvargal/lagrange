@@ -34,7 +34,9 @@ defmodule Ops.LandTest do
       echo "deps.get is red"; exit 1
     fi
     if [ "$1" = lagrange.loop ] && [ "$2" = rehearse ]; then
-      mkdir -p "openspec/changes/$3" && echo "tree: fresh" > "openspec/changes/$3/rehearsal.txt"
+      for name in "${@:3}"; do
+        mkdir -p "openspec/changes/$name" && echo "tree: fresh" > "openspec/changes/$name/rehearsal.txt"
+      done
     fi
     exit 0
     """)
@@ -288,14 +290,33 @@ defmodule Ops.LandTest do
 
     wt = Path.join(Path.dirname(ctx.wt), "land-loop")
     log = File.read!(ctx.log)
-    assert log =~ "land-loop orchestrator lagrange.loop rehearse x\n"
-    assert log =~ "land-loop orchestrator lagrange.loop rehearse y\n"
+    assert log =~ "land-loop orchestrator lagrange.loop rehearse x y\n"
     assert String.trim(git(wt, ["status", "--porcelain"])) == ""
     subjects = git(wt, ["log", "-4", "--format=%s"])
-    assert subjects =~ "Rehearse x\n"
-    assert subjects =~ "Rehearse y\n"
+    assert subjects =~ "Rehearse 2 open changes\n"
     assert File.read!(Path.join(wt, "openspec/changes/x/rehearsal.txt")) == "tree: fresh\n"
-    assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
+    assert File.read!(Path.join(wt, "openspec/changes/y/rehearsal.txt")) == "tree: fresh\n"
+    assert steps(ctx) == ["lagrange.loop", "prepush"]
+    refute subjects =~ "Rehearse x\n"
+    refute subjects =~ "Rehearse y\n"
+    assert git(wt, ["log", "-1", "--grep=^Rehearse", "--format=%b"]) =~ "- x\n- y"
+  end
+
+  # guards: a rehearsal that rewrites its record unchanged commits nothing and does not
+  # stop the landing (a false red on an empty commit, 2026-11-13).
+  test "a rehearsal that leaves its record unchanged commits nothing and lands on", ctx do
+    git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])
+    put(ctx.main, "packages/lagrange_loop/lib/a.ex", "a")
+    put(ctx.main, "openspec/changes/x/rehearsal.txt", "tree: fresh\n")
+    commit(ctx.main, "loop")
+    git(ctx.main, ["switch", "-q", "main"])
+
+    assert {{:ok, _push}, _} = land(ctx, ["lane/loop"])
+
+    wt = Path.join(Path.dirname(ctx.wt), "land-loop")
+    assert File.read!(ctx.log) =~ "land-loop orchestrator lagrange.loop rehearse x\n"
+    refute git(wt, ["log", "--format=%s"]) =~ "Rehearse x"
+    assert "prepush" in steps(ctx)
   end
 
   @tag scenario: "coding-loop/FR-266/S1"
@@ -311,9 +332,11 @@ defmodule Ops.LandTest do
 
     wt = Path.join(Path.dirname(ctx.wt), "land-loop")
     log = File.read!(ctx.log)
-    assert log =~ "lagrange.loop rehearse old\n"
-    assert log =~ "lagrange.loop rehearse fresh\n"
+    assert log =~ "lagrange.loop rehearse old fresh\n"
     assert File.read!(Path.join(wt, "openspec/changes/fresh/rehearsal.txt")) == "tree: fresh\n"
+
+    assert git(wt, ["log", "-1", "--grep=^Rehearse", "--name-only", "--format="]) ==
+             "openspec/changes/fresh/rehearsal.txt\nopenspec/changes/old/rehearsal.txt\n"
   end
 
   defp steps(ctx) do

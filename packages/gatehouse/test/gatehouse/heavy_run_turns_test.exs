@@ -8,7 +8,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
 
   alias Gatehouse.HeavyRun.Turns
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
   @gib 1024 * 1024 * 1024
@@ -25,6 +25,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
       {"XDG_STATE_HOME", dir},
       {"PATH", bin <> ":" <> System.get_env("PATH")},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_HEAVY_RUNS", nil},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_DOCKER_TURNS", nil},

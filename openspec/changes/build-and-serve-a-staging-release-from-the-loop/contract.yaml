@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-398/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-398/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-399/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-399/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-400/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-400/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop

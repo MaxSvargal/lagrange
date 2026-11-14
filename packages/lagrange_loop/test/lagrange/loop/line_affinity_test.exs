@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.LineAffinityTest do
   # Jaccard index of their app sets with the line's first change reaches
   # line_affinity, dependents join under the same test, and line_affinity:
   # 1.0 restores the equal-set rule.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @models "models: [coder: \"opus\", fallback: \"sonnet\"]"
 

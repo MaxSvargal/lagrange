@@ -1,0 +1,105 @@
+defmodule Lagrange.Loop.Reap do
+  @moduledoc """
+  Returns a task run left `running` with no process behind it
+  (`coding-loop/FR-381`) to `waiting` with the ask, ref and session it
+  had, or to `failed` when it has no ask, with a `reaped` event. A
+  `running` run is live while its loop has no outcome (the loop's owner
+  runs it), or while the `answer` process its newest `answered` event
+  names by `mark/0` still runs; a process on another host counts as live.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+  @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
+  @spec mark() :: %{String.t() => String.t() | nil}
+  def mark do
+    pid = System.pid()
+    %{"pid" => pid, "started" => started(pid), "host" => host()}
+  end
+
+  @doc "Parks or fails each `running` task run of `root` that is not live; the runs it reaped."
+  @spec reap(Path.t()) :: [struct()]
+  def reap(root) do
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state == :running)
+    |> Ash.read!()
+    |> Enum.flat_map(fn run ->
+      case dead(run) do
+        nil -> []
+        reason -> [reaped(root, run, reason)]
+      end
+    end)
+  end
+
+  defp dead(run) do
+    case Ash.get(Loop, run.loop_id) do
+      {:ok, %{outcome: nil}} -> nil
+      {:ok, loop} -> gone(answered(run), loop.outcome)
+      {:error, _} -> "its loop is gone"
+    end
+  end
+
+  defp gone(nil, outcome), do: "its loop ended #{outcome} and no answer resumed it"
+
+  defp gone(%{data: data}, outcome) do
+    pid = data["pid"]
+
+    cond do
+      is_nil(pid) -> "its loop ended #{outcome} and its answer recorded no process"
+      data["host"] && data["host"] != host() -> nil
+      data["started"] && started(pid) == data["started"] -> nil
+      true -> "the answer process #{pid} is gone"
+    end
+  end
+
+  defp answered(run) do
+    Event
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "answered")
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  defp reaped(root, run, reason) do
+    {to, run} =
+      if run.ask in [nil, ""],
+        do: {"failed", Ash.update!(run, %{}, action: :fault)},
+        else:
+          {"waiting",
+           Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id},
+             action: :park
+           )}
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: run.loop_id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "reaped",
+        data: %{"task" => run.task, "to" => to, "reason" => reason}
+      },
+      action: :record
+    )
+
+    run
+  end
+
+  defp started(pid) do
+    case System.cmd("ps", ["-o", "lstart=", "-p", pid], stderr_to_stdout: true) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
+    end
+  end
+
+  defp host do
+    {:ok, name} = :inet.gethostname()
+    to_string(name)
+  end
+end

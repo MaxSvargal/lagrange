@@ -204,7 +204,7 @@ defmodule Gatehouse.Gates do
 
       {:run, argv} ->
         ctx.before_step.(step)
-        timed(step, argv, ctx)
+        timed(step, step.args ++ argv, ctx)
     end
   end
 
@@ -225,16 +225,16 @@ defmodule Gatehouse.Gates do
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
 
-    {status, message, peak} =
+    {status, message, peak, stats} =
       case Gatehouse.Capped.run(fn -> attempt(step, argv) end, cap, sample: true) do
-        {:ok, {status, message}, peak} ->
-          {status, message, peak}
+        {:ok, {{status, message}, stats}, peak} ->
+          {status, message, peak, stats}
 
         {:killed, peak} ->
-          {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak}
+          {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak, %{}}
 
         {:exit, reason} ->
-          {:failed, "exited: #{inspect(reason)}", 0}
+          {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
@@ -248,21 +248,59 @@ defmodule Gatehouse.Gates do
       seconds: seconds,
       message: message,
       peak: peak,
-      kind: kind
+      kind: kind,
+      stats: stats
     }
   end
 
+  # A step that ran test lanes leaves its load fields in its process.
   defp attempt(step, argv) do
+    outcome = outcome(step, argv)
+    {outcome, Process.delete(:gatehouse_step_stats) || %{}}
+  end
+
+  defp outcome(step, argv) do
     case step.run.(argv) do
-      {:error, message} -> {:failed, message}
-      {:warned, detail} -> {:warned, detail}
-      {:skipped, reason} -> {:skipped, reason}
-      _ -> {:ok, nil}
+      {:ok, %{judged: _, scope: _} = report} ->
+        Mix.shell().info(judged_line(step, report))
+        {:ok, nil}
+
+      {:error, message} ->
+        {:failed, message}
+
+      {:warned, detail} ->
+        {:warned, detail}
+
+      {:skipped, reason} ->
+        {:skipped, reason}
+
+      _ ->
+        {:ok, nil}
     end
   rescue
     error -> {:failed, Exception.message(error)}
   catch
     :exit, reason -> {:failed, "exited: #{inspect(reason)}"}
+  end
+
+  # The line of a step that judged a set of items (`testing/FR-1235`): its
+  # scope and how many it judged; a step that judged none says "0" and why.
+  @doc false
+  @spec judged_line(Step.t(), map()) :: String.t()
+  def judged_line(%Step{name: name}, %{judged: judged, scope: scope} = report) do
+    unit = Map.get(report, :unit, "items")
+    reason = if judged == 0 and report[:note], do: ": " <> report.note, else: ""
+    "#{name}: scope #{scope}, #{judged} #{unit} judged#{reason}"
+  end
+
+  # The closing line of a green gate (`testing/FR-1235`): the base commit and
+  # where it came from, and the tree the verdict is about.
+  @doc false
+  @spec pass_line(atom() | String.t(), Path.t()) :: String.t()
+  def pass_line(gate, root) do
+    tree = tree_hash(root)
+    suffix = if tree, do: ", tree #{String.slice(tree, 0, 12)}", else: ""
+    "#{gate}: green on base #{Gatehouse.Base.named(root)}#{suffix}"
   end
 
   @doc false
@@ -526,23 +564,46 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  # A recorded verdict is judged against the mirror's base, after a fetch
+  # no older than ten minutes (`testing/FR-1234`).
+  defp run_gate(:prepush, config, opts) do
+    case Gatehouse.Base.mirror(Config.root()) do
+      {:error, message} ->
+        Mix.shell().error("prepush: " <> message)
+        Mix.raise("prepush refused before its first step: the base is not the mirror's")
+
+      {:ok, nil} ->
+        Config.with_override(:base_mirror, :none, fn -> run_steps(:prepush, config, opts) end)
+
+      {:ok, mirror} ->
+        Gatehouse.Base.with_ref(mirror.ref, fn ->
+          Config.with_override(:base_mirror, mirror, fn -> run_steps(:prepush, config, opts) end)
+        end)
+    end
+  end
+
   defp run_gate(gate, config, opts), do: run_steps(gate, config, opts)
 
   defp run_steps(gate, config, opts) do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
     free = Keyword.take(opts, [:free])
-    refuse_below_floor(gate, [root: root] ++ free)
+    steps = steps(gate, config)
+
+    refuse_below_floor(
+      gate,
+      [root: root, steps: steps] ++ free ++ Keyword.take(opts, [:preflight])
+    )
+
     say_base(root)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
-    steps = steps(gate, config)
 
     step_opts = [
       changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
-      on_result: Keyword.get(opts, :on_result, fn _result -> :ok end),
+      on_result: red_first(gate, root, Keyword.get(opts, :on_result, fn _result -> :ok end)),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free)
     ]
 
@@ -568,14 +629,56 @@ defmodule Gatehouse.Gates do
     report(Atom.to_string(gate), results)
     if gate == :precommit, do: record_tree_pass(root, checked)
 
+    if gate == :precommit and
+         Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment])),
+       do: Mix.shell().info(pass_line(gate, root))
+
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
+
+  # A failing step is said and recorded as it ends, not at the summary
+  # (`testing/FR-1238`); its findings were printed by the step runner.
+  defp red_first(gate, root, on_result) do
+    fn result ->
+      if result.status == :failed do
+        Mix.shell().error(
+          "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; the gate goes on"
+        )
+
+        with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
+             do: Mix.shell().error(line)
+      end
+
+      on_result.(result)
+    end
+  end
+
+  # The inputs a prepush needs, named in seconds before its first step
+  # (`testing/FR-1236`).
+  defp preflight(:prepush, root, opts) do
+    case Gatehouse.Preflight.run([root: root, gate: :prepush] ++ opts) do
+      {:ok, line} ->
+        Mix.shell().info(line)
+
+      {:gaps, lines} ->
+        Mix.shell().error(Enum.join(lines, "\n"))
+        exit({:shutdown, @tempfail})
+    end
+  end
+
+  defp preflight(_gate, _root, _opts), do: :ok
 
   defp refuse_below_floor(gate, opts) do
     with {:environment, _kind, line} <- Gatehouse.Disk.check(gate, opts) do
       Mix.shell().error(line)
       exit({:shutdown, @tempfail})
     end
+
+    preflight(
+      gate,
+      opts[:root],
+      Keyword.take(opts, [:free, :steps]) ++ Keyword.get(opts, :preflight, [])
+    )
   end
 
   # The thunk that runs `steps` for `gate`: scoped by the diff for a
@@ -635,11 +738,15 @@ defmodule Gatehouse.Gates do
   def scope(:precommit, opts), do: if(!opts[:all], do: :diff)
   def scope(_gate, _opts), do: nil
 
-  defp say_pass(gate, nil, _opts, start, root),
-    do: say_recorded(gate, start, record_commit(gate, start, root))
+  defp say_pass(gate, nil, _opts, start, root) do
+    Mix.shell().info(pass_line(gate, root))
+    say_recorded(gate, start, record_commit(gate, start, root))
+  end
 
-  defp say_pass(gate, _changed, opts, _start, _root),
-    do: Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
+  defp say_pass(gate, _changed, opts, _start, root) do
+    Mix.shell().info(pass_line(gate, root))
+    Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
+  end
 
   defp since(:precommit, _root, _ref), do: nil
   defp since(_gate, _root, nil), do: nil

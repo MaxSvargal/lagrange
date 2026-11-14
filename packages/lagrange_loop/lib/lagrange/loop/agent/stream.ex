@@ -44,14 +44,20 @@ defmodule Lagrange.Loop.Agent.Stream do
     end
   end
 
-  @doc "The context one call of `events` holds: the call's input, cache-creation and cache-read tokens."
-  @spec call_context(map()) :: non_neg_integer() | nil
-  def call_context(%{"type" => "assistant", "message" => %{"usage" => usage}}),
+  @doc """
+  The call one event belongs to, as `{message_id, context}`: the context is
+  the call's input, cache-creation and cache-read tokens. The CLI streams
+  one event per content block, so several events carry one message id and
+  one context (`coding-loop/FR-376`); `nil` for any other event.
+  """
+  @spec call(map()) :: {String.t() | nil, non_neg_integer()} | nil
+  def call(%{"type" => "assistant", "message" => %{"usage" => usage} = message}),
     do:
-      (usage["input_tokens"] || 0) + (usage["cache_creation_input_tokens"] || 0) +
-        (usage["cache_read_input_tokens"] || 0)
+      {message["id"],
+       (usage["input_tokens"] || 0) + (usage["cache_creation_input_tokens"] || 0) +
+         (usage["cache_read_input_tokens"] || 0)}
 
-  def call_context(_event), do: nil
+  def call(_event), do: nil
 
   @doc "The largest context of one call in `events`, `0` when none reported usage."
   @spec peak([map()]) :: non_neg_integer()

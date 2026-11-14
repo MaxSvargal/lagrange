@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-06
-status: draft
+status: approved
 level: platform
 depends_on: [keep-lanes-from-filling-the-disk]
 blast_radius: contained

@@ -155,6 +155,43 @@ end
 
 
 
+## row_level_security
+Opts this resource out of the derived row-level security policy
+(`platform/FR-248`). Without the section, a resource on attribute
+multitenancy or with a `tenant_content` key carries the policy and the
+change and preparation that set `lagrange.tenant`. `derive?(false)` drops
+all three and needs a `reason`: the table still holds one tenant's rows,
+so this is not `isolated?(false)`. A product that keeps its own barrier on
+every table sets `config :lagrange_resource, tenant_policy_from_multitenancy: false`
+instead.
+
+
+
+
+### Examples
+```
+row_level_security do
+  derive?(false)
+  reason("the product keeps its own tenant_isolation policy on tenant_id")
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`derive?`](#row_level_security-derive?){: #row_level_security-derive? } | `boolean` | `true` | Whether the platform derives its tenant policy for this resource. |
+| [`reason`](#row_level_security-reason){: #row_level_security-reason } | `String.t` |  | Why the resource carries no platform policy, naming the barrier that keeps its tenants apart. Required, and not blank, with `derive?(false)`. |
+
+
+
+
+
+
 ## observability
 The resource's objectives, funnel steps and run edits.
 

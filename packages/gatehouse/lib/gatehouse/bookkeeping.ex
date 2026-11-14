@@ -7,8 +7,8 @@ defmodule Gatehouse.Bookkeeping do
   The `bookkeeping:` section of `.gatehouse.exs` is read by `settings/1`.
   """
 
-  @annotation ~r/\s+#\s*((?:(?:change|owner|until):\s*\S+\s*)+)$/
-  @note ~r/(change|owner|until):\s*(\S+)/
+  @annotation ~r/\s+#\s*((?:(?:change|owner|until|forced):\s*\S+\s*)+)$/
+  @note ~r/(change|owner|until|forced):\s*(\S+)/
   @integer ~r/\A-?\d+\z/
   @ceilings [:surface, :bytes, :prose, :keyed, :scalar]
   @history [:register, :ledger]
@@ -42,6 +42,7 @@ defmodule Gatehouse.Bookkeeping do
           change: String.t() | nil,
           owner: String.t() | nil,
           until: String.t() | nil,
+          forced: String.t() | nil,
           line: String.t()
         }
   @type doc :: %{
@@ -224,6 +225,7 @@ defmodule Gatehouse.Bookkeeping do
       change: notes["change"],
       owner: notes["owner"],
       until: notes["until"],
+      forced: notes["forced"],
       line: line
     }
   end
@@ -442,7 +444,7 @@ defmodule Gatehouse.Bookkeeping do
   defp same?(_, nil), do: false
   defp same?(a, b), do: a.values == b.values and notes(a) == notes(b)
 
-  defp notes(row), do: Map.take(row, [:owner, :until, :change])
+  defp notes(row), do: Map.take(row, [:owner, :until, :change, :forced])
 
   defp count?(:scalar, _row), do: true
   defp count?(:keyed, row), do: row.key != "wall"
@@ -527,7 +529,7 @@ defmodule Gatehouse.Bookkeeping do
   end
 
   defp annotation(row) do
-    case for key <- [:owner, :until, :change], value = row[key], do: "#{key}: #{value}" do
+    case for key <- [:owner, :until, :change, :forced], value = row[key], do: "#{key}: #{value}" do
       [] -> ""
       notes -> "  # " <> Enum.join(notes, " ")
     end

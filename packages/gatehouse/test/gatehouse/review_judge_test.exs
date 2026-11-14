@@ -4,7 +4,7 @@ defmodule Gatehouse.ReviewJudgeTest do
 
   alias Gatehouse.Review
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp git!(dir, args) do
     {_, 0} =

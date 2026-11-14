@@ -59,7 +59,9 @@ defmodule Gatehouse.Githooks do
 
   @doc """
   Registers the `bookkeeping` merge driver in the checkout at `root` and returns
-  its command, naming the script of the `gatehouse` the project resolved.
+  its command, naming the script of the `gatehouse` the project resolved. It
+  registers the `tasks` and `regenerate` drivers of `Gatehouse.MergeDrivers`
+  too (`coding-loop/FR-358`).
   """
   @spec merge_driver(Path.t(), Path.t() | nil) :: String.t() | :no_checkout
   def merge_driver(root, package \\ Mix.Project.deps_paths()[:gatehouse]) do
@@ -69,6 +71,8 @@ defmodule Gatehouse.Githooks do
         driver = "elixir #{script} %O %A %B %P %L"
         {_, 0} = git(root, ["config", "merge.bookkeeping.name", "Bookkeeping rows"])
         {_, 0} = git(root, ["config", "merge.bookkeeping.driver", driver])
+        tasks = Path.relative_to(Path.join(package, "priv/tasks_merge.exs"), top)
+        :ok = Gatehouse.MergeDrivers.register(root, tasks)
         driver
 
       _not_a_checkout ->

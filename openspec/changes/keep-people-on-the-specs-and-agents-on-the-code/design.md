@@ -10,7 +10,7 @@ approval of intent stays with a person.
 
 ## Decisions
 
-- **Amend the principle rather than read around it.** `principle-x.patch`
+- **Amend the principle rather than read around it.** `person/002-principle-x.patch`
   replaces Principle X's paragraph "Unattended work is bounded by blast
   radius", adds one on the reviewing agent deciding a Spec Change
   Request, amends the arbitration table's row "Requirement scope, or any
@@ -148,7 +148,7 @@ approval of intent stays with a person.
   blast radius" and a new paragraph on deciding a Spec Change Request,
   the arbitration table's behavior-change row and the Authority gate,
   plus one sentence of Principle III's Mechanism and one of Governance's
-  Mechanism Rule. `principle-x.patch` in this folder holds them all; a
+  Mechanism Rule. `person/002-principle-x.patch` in this folder holds them all; a
   person applies it with `git apply`.
 - **What disqualified the old choice:** a person writes no code and
   reads no diff before most changes land, so "human-authored" and "a
@@ -157,12 +157,12 @@ approval of intent stays with a person.
   bump is recorded here and in the commit that applies the patch.
 - **Where this record lives:** the shipped defaults have no records folder;
   this design is the record and the archive keeps it.
-- **Second amendment, `principle-x-roles.patch` (cause: SCR-001, accepted
-  by the owner 2026-11-05).** `principle-x.patch` is applied; the owner
+- **Second amendment, `person/001-principle-x-roles.patch` (cause: SCR-001, accepted
+  by the owner 2026-11-05).** `person/002-principle-x.patch` is applied; the owner
   then accepted SCR-001, and the decision "Six roles" above replaced
   "Three roles". The applied paragraph "People own the specification;
   agents own the code" still names three roles, "a push" and "the
-  budget", and no addressee rule. `principle-x-roles.patch`, written
+  budget", and no addressee rule. `person/001-principle-x-roles.patch`, written
   against the text as applied, names six roles (a person, an
   orchestrator, the runner and three agents), reads "a push to a remote"
   and "spending over the weekly budget or lifting a budget hold", puts a
@@ -177,14 +177,14 @@ approval of intent stays with a person.
   disqualified the applied text: it contradicts the owner's decision.
   Version: MINOR, guidance materially expanded (the addressee rule and
   the staging boundary); no guarantee is reduced, so no trade is stated.
-  A person applies it with `git apply` after `principle-x.patch`.
+  A person applies it with `git apply` after `person/002-principle-x.patch`.
 
 ### Sync Impact Report
 
 | Artifact | Update |
 |---|---|
 | `packages/gatehouse_openspec/priv/openspec/principles.md` | the patch: X, the arbitration row, the Authority gate, line 47, the Mechanism Rule's gap |
-| `packages/gatehouse_openspec/priv/openspec/principles.md`, after SCR-001 | `principle-x-roles.patch`: X's roles paragraph (six roles, the list as amended, the staging boundary, the runner's addressee rule) and the Mechanism Rule's gap |
+| `packages/gatehouse_openspec/priv/openspec/principles.md`, after SCR-001 | `person/001-principle-x-roles.patch`: X's roles paragraph (six roles, the list as amended, the staging boundary, the runner's addressee rule) and the Mechanism Rule's gap |
 | `drive-a-loop-from-a-chat-within-limits` (`coding-loop/FR-054`) | none: the patch states its addressee rule and roles table as written |
 | `principles.md` "human-authored means ratified" (lines 198-210) | none: ratifying an amendment is approving it, still a person's act |
 | `principles.md` Development Workflow, "Archive ... belongs to the runner or a human" | none: it already says so |

@@ -1,6 +1,6 @@
 # Written by the loop_host role (deployment/FR-258, deployment/FR-295); a hand edit is restored.
 [Unit]
-Description=Prove the main of {{ lagrange_acct_prepush_repo }} whole each night
+Description=Prove the main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} whole each night
 
 [Timer]
 OnCalendar={{ lagrange_loop_green_full_schedule }}

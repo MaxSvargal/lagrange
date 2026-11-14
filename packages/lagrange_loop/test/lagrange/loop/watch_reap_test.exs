@@ -1,0 +1,108 @@
+# protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone
+defmodule Lagrange.Loop.WatchReapTest do
+  use Lagrange.Loop.Case, async: true
+
+  alias Lagrange.Loop.Runner
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+  @scr "openspec/changes/c/scr/001-why.md"
+
+  defp dead_pid do
+    {pid, 0} = System.cmd("sh", ["-c", "echo $$"])
+    String.trim(pid)
+  end
+
+  defp mark(pid) do
+    {started, 0} = System.cmd("ps", ["-o", "lstart=", "-p", System.pid()])
+    {:ok, host} = :inet.gethostname()
+    %{"pid" => pid, "started" => String.trim(started), "host" => to_string(host)}
+  end
+
+  defp ghost!(dir, mark) do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`"])}})
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip", @scr => "evidence"}},
+        %{write: %{"lib/a.ex" => "a"}}
+      ])
+
+    [parked] = runs(loop)
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        task_run_id: parked.id,
+        repo_root: root,
+        change: "c",
+        task: parked.task,
+        kind: "answered",
+        data: Map.merge(%{"task" => parked.task, "answer" => "go on"}, mark)
+      },
+      action: :record
+    )
+
+    Ash.update!(parked, %{}, action: :resume)
+    {root, loop, script, parked}
+  end
+
+  @tag scenario: "coding-loop/FR-381/S1"
+  test "a ghost whose answer process is gone waits again and can be answered", %{dir: dir} do
+    {root, loop, script, parked} = ghost!(dir, mark(dead_pid()))
+
+    tick(root)
+
+    run = Ash.get!(TaskRun, parked.id)
+    assert {run.state, run.ask, run.ref} == {:waiting, parked.ask, parked.ref}
+    assert [%{task_run_id: id, data: data}] = events(loop, "reaped")
+    assert id == parked.id
+    assert data["to"] == "waiting"
+
+    assert {:ok, :converged} =
+             Runner.answer(root, String.slice(parked.id, 0, 8), "go on",
+               agent: ScriptedAgent,
+               agent_opts: [script: script],
+               check: fn d, _, _, _ -> check(d) end
+             )
+
+    assert length(ScriptedAgent.requests(script)) == 2
+  end
+
+  @tag scenario: "coding-loop/FR-381/S2"
+  test "a run whose answer process lives is left running", %{dir: dir} do
+    {root, loop, _script, parked} = ghost!(dir, mark(System.pid()))
+
+    tick(root)
+
+    assert Ash.get!(TaskRun, parked.id).state == :running
+    assert events(loop, "reaped") == []
+  end
+
+  @tag scenario: "coding-loop/FR-381/S3"
+  test "a running run with no ask under a loop whose owner is gone fails", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    loop =
+      Ash.create!(
+        Loop,
+        %{repo_root: root, changes: ["c"], base: "main", kind: "code", owner: dead_pid()},
+        action: :start
+      )
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: loop.id, repo_root: root, change: "c", task: "1.1", branch: "loop/c/x"},
+        action: :start
+      )
+
+    Ash.update!(loop, %{outcome: :failed}, action: :finish)
+
+    tick(root)
+
+    assert Ash.get!(TaskRun, run.id).state == :failed
+    assert [%{task_run_id: id, data: %{"to" => "failed"}}] = events(loop, "reaped")
+    assert id == run.id
+  end
+end

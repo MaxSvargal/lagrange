@@ -7,9 +7,9 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- added a `File.write!` of the rewritten mix.exs before `Igniter.update_elixir_file/3` in replace_removed_packages/1
   Caught-by: packages/lagrange_kernel/test/lagrange/product/upgrade_removed_packages_test.exs:107 -- "a dry run of the kernel upgrade prints the dependency edit and writes no file"
 
-## 2. Products (attended)
+## 2. Products
 
-- [ ] 2.1 Run `mix lagrange.upgrade` in axonn and reelsberry, merge each result to the product's `main`, then run `mix lagrange.canary`; verify the canary passes for both products with `lagrange_platform` still present; oracle: copying axonn's `"#{@lagrange}/packages/..."` line into reelsberry, which defines no `@lagrange`, fails reelsberry's compile.
+- [ ] 2.1 {person: person/001-run-mix-lagrange-upgrade-in-axonn.md} Run `mix lagrange.upgrade` in axonn and reelsberry, merge each result to the product's `main`, then run `mix lagrange.canary`; verify the canary passes for both products with `lagrange_platform` still present; oracle: copying axonn's `"#{@lagrange}/packages/..."` line into reelsberry, which defines no `@lagrange`, fails reelsberry's compile.
   Deferred: attended, and it edits and merges the axonn and reelsberry products, which this lane does not touch.
 
 ## 3. Removal

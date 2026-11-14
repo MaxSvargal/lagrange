@@ -3,7 +3,7 @@ defmodule Gatehouse.GatesBesideTest do
 
   alias Gatehouse.{Gates, Result, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp step(test, name, opts \\ []) do
     {hold?, opts} = Keyword.pop(opts, :hold, false)
@@ -103,6 +103,7 @@ defmodule Gatehouse.GatesBesideTest do
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"XDG_STATE_HOME", dir}
     ]
 

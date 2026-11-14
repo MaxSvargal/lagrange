@@ -5,7 +5,7 @@ defmodule Gatehouse.ReviewMutantsTest do
   alias Gatehouse.Mutation.Mutant
   alias Gatehouse.Review.{Diff, Mutants}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp mutant(file, line, function, operator \\ :comparison) do
     %Mutant{

@@ -215,14 +215,13 @@ defmodule KitTest.RawRead do
   @policies """
   SELECT bool_and(c.relrowsecurity), bool_and(c.relforcerowsecurity)
   FROM pg_class c
-  WHERE c.relname = $1 AND c.relname IN (SELECT tablename FROM pg_policies WHERE policyname = $2)
+  WHERE c.relname = $1
   """
 
   @impl true
   def read(query, _data_layer_query, _opts, _context) do
     table = AshPostgres.DataLayer.Info.table(query.resource)
-    policy = LagrangeTestKit.TenantIsolation.settings().policy
-    %{rows: [[enabled, forced]]} = KitTest.Repo.query!(@policies, [table, policy])
+    %{rows: [[enabled, forced]]} = KitTest.Repo.query!(@policies, [table])
     send(self(), {:row_level_security, enabled, forced})
 
     %{rows: rows} =

@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-017 the watch starts a plan run for an unplanned change and its plan lands on the base
 defmodule Lagrange.Loop.PlanTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 

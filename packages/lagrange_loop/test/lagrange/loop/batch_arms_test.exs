@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.BatchArmsTest do
   # protects: with batch_rotate the runner alternates one-task and configured
   # coder sessions, records the arm, and status compares the arms.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

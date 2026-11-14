@@ -60,4 +60,4 @@
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-319` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 8.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-312` to `FR-319` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stop-the-watch-repeating-refusals --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

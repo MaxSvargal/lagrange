@@ -6,7 +6,7 @@ defmodule Gatehouse.LimitsAttributionTest do
 
   alias Gatehouse.{Complexity, DocRules, GitFixture, Touched}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp gates_over!(dir) do
     lane!(dir, %{

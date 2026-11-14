@@ -97,16 +97,39 @@
 - name: The proof slice above the loop's sessions, and the memory ceiling of both
   ansible.builtin.include_tasks: slices.yml
 
-- name: The repository the owner proves with prepush, the row marked prepush
+- name: The repositories the owner proves with prepush, every row marked prepush (`deployment/FR-360`)
   ansible.builtin.set_fact:
+    lagrange_acct_prepush_rows: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | list }}"
     lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | first | default('') }}"
 
-- name: The prepush clone, the logs directory and the helper's settings
+- name: Each prepush repository's clones, the logs directory and the helper's settings
   ansible.builtin.include_tasks: prepush.yml
-  when: lagrange_acct_prepush_repo != ''
+  loop: "{{ lagrange_acct_prepush_rows }}"
+  loop_control:
+    loop_var: lagrange_prepush_row
+    label: "{{ lagrange_prepush_row.name }}"
+
+- name: The legacy settings name the first prepush repository again
+  ansible.builtin.set_fact:
+    lagrange_acct_prepush_repo: "{{ lagrange_acct_prepush_rows[0].name }}"
+  when: lagrange_acct_prepush_rows | length > 0
+
+- name: The nightly whole proof of every prepush repository
+  ansible.builtin.include_tasks: green_full.yml
+  when: lagrange_acct_prepush_rows | length > 0
+
+- name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
+  ansible.builtin.include_tasks: lane_gate.yml
+  loop: "{{ lagrange_loop_lane_gate_rows }}"
+  loop_control:
+    loop_var: lagrange_lane_gate_row
+    label: "{{ lagrange_lane_gate_row.name }}"
 
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml
   loop: "{{ lagrange_loop_checkout_repos | map(attribute='name') | list }}"
   loop_control:
     loop_var: lagrange_repo_name
+
+- name: The loop's turn limit, the sum of the accounts' turns, set after the setup (`deployment/FR-375`)
+  ansible.builtin.import_tasks: turns.yml

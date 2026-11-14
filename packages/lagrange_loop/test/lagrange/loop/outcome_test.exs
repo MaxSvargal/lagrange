@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.OutcomeTest do
   # protects: a loop ends with one named outcome and exit code, and log
   # lists every run with its verdict.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Log, Runner}
 

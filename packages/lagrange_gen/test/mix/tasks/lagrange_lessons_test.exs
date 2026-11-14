@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
   alias Gatehouse.Lessons
   alias Mix.Tasks.Lagrange.Lessons, as: Task
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @now ~U[2026-11-11 12:00:00Z]
 
   setup %{tmp_dir: dir} do

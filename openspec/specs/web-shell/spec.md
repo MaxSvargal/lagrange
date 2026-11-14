@@ -1,7 +1,7 @@
 # web-shell Specification
 
 ## Purpose
-TBD - created by archiving change split-the-studio-shell-spec-by-owner. Update Purpose after archive.
+The screens and components the shell draws for every product, and the rules that keep shell source free of any product.
 
 ## Requirements
 

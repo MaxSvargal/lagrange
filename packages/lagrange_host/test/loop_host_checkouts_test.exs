@@ -4,7 +4,7 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import LagrangeHost.LoopHostCase
   import LagrangeHost.LoopHostCheckoutsCase
@@ -97,6 +97,162 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       {out, 0} = converge(dir, @accounts)
       assert out =~ "changed=0", out
       assert git(~w(remote get-url origin), cd: clone(dir, "dev1")) == mirror
+    end
+  end
+
+  describe "deployment/FR-358" do
+    @describetag scenario: "deployment/FR-358"
+
+    @assets_rows [%{"name" => "demo", "branch" => "develop", "assets" => "assets"}]
+
+    defp with_assets(dir) do
+      mirror = seed_mirror(dir)
+      File.mkdir_p!(Path.join(dir, "work/assets"))
+      advance_mirror(dir, mirror, "assets/package-lock.json")
+      mirror
+    end
+
+    defp log_lines(dir),
+      do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+
+    defp calls(dir, prefix),
+      do: Enum.filter(log_lines(dir), &String.starts_with?(&1, prefix))
+
+    @tag scenario: "deployment/FR-358/S1"
+    test "S1: a row with assets gets npm ci and the pinned browser in the clone, as the account",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+
+      assets = Path.join(clone(dir, "dev1"), "assets")
+      assert ["npm ci in " <> ^assets] = calls(dir, "npm ci"), out
+      assert [line] = calls(dir, "npx playwright install")
+      assert line == "npx playwright install chromium-headless-shell in #{assets}"
+
+      browser =
+        Path.join(home(dir, "dev1"), ".cache/ms-playwright/chromium_headless_shell-1248")
+
+      assert File.dir?(browser), out
+
+      assert Enum.any?(
+               File.ls!(Path.join(home(dir, "dev1"), ".local/state/lagrange")),
+               &(&1 =~ "browser")
+             )
+    end
+
+    @tag scenario: "deployment/FR-358/S2"
+    test "S2: a second converge runs neither command, and a moved lock file runs npm ci again",
+         %{tmp_dir: dir} do
+      mirror = with_assets(dir)
+      {_, 0} = converge(dir, @accounts, repos: @assets_rows)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert out =~ "changed=0", out
+      assert length(calls(dir, "npm ci")) == 1
+      assert length(calls(dir, "npx playwright install")) == 1
+
+      File.write!(Path.join(dir, "work/assets/package-lock.json"), "{\"v\":2}\n")
+      work = Path.join(dir, "work")
+      git(~w(add assets), cd: work)
+      git(~w(commit -m lock2), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert length(calls(dir, "npm ci")) == 2, out
+      assert length(calls(dir, "npx playwright install")) == 1
+    end
+
+    @tag scenario: "deployment/FR-358/S3"
+    test "S3: a failed npm ci is named, leaves no stamp, passes, and runs again next converge",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows, npm_fails: true)
+      assert out =~ "warning", out
+      assert out =~ "npm ERR! boom", out
+      assert calls(dir, "npx playwright install") == []
+
+      # The failed `npm ci` left node_modules behind, so only the missing stamp makes the next converge run it again.
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+      assert File.dir?(Path.join([clone(dir, "dev1"), "assets", "node_modules"]))
+      refute Enum.any?(File.ls!(state), &(&1 =~ "browser_npm")), inspect(File.ls!(state))
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert length(calls(dir, "npm ci")) == 2, out
+      assert length(calls(dir, "npx playwright install")) == 1
+    end
+
+    @tag scenario: "deployment/FR-358/S4"
+    test "S4: a row without assets gets neither command, a bad assets value is refused naming the row",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {_, 0} = converge(dir, @accounts)
+      assert calls(dir, "npm") == []
+      assert calls(dir, "npx") == []
+
+      for bad <- ["../x", "/etc", "", 1, nil, "a/../b"] do
+        assert {:error, message} =
+                 LagrangeHost.LoopRows.check(
+                   %{"name" => "dev1"},
+                   nil,
+                   [%{"name" => "resher", "assets" => bad}],
+                   [],
+                   "loop.yml"
+                 )
+
+        assert message =~ "resher" and message =~ "assets"
+      end
+
+      assert {:ok, _} =
+               LagrangeHost.LoopRows.check(
+                 %{"name" => "dev1"},
+                 nil,
+                 [%{"name" => "resher", "assets" => "assets"}],
+                 [],
+                 "loop.yml"
+               )
+    end
+
+    @tag scenario: "deployment/FR-358/S5"
+    test "S5: an unresolved library is named and no package is installed", %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows, ldd_missing: true)
+      assert out =~ "libnss3.so", out
+      assert out =~ "warning", out
+      assert calls(dir, "apt") == []
+    end
+
+    @tag scenario: "deployment/FR-358/S1"
+    test "S1: the helper a prepush seat runs prepares a clone that kept its node_modules across a clean",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+      {_, 0} = converge(dir, @accounts, repos: @assets_rows)
+      seat = Path.join(dir, "seat")
+      File.mkdir_p!(Path.join(seat, "assets"))
+      File.write!(Path.join(seat, "assets/package-lock.json"), "{}\n")
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+
+      run = fn ->
+        System.cmd(
+          Path.join(dir, "bin/lagrange-browser"),
+          [Path.join(seat, "assets"), state, "seat", home(dir, "dev1")],
+          env: [
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_LDD_MISSING", Path.join(dir, "none")}
+          ],
+          stderr_to_stdout: true
+        )
+      end
+
+      assert {out, 0} = run.()
+      assert out =~ "changed: npm", out
+      assert {out, 0} = run.()
+      refute out =~ "changed:", out
+      File.rm_rf!(Path.join(seat, "assets/node_modules"))
+      assert {out, 0} = run.()
+      assert out =~ "changed: npm", out
     end
   end
 

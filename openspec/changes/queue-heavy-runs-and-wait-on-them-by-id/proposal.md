@@ -27,6 +27,13 @@ adds a host-wide seat; it keeps the same retry and has no queue either.
 - **The queue survives a reboot and a dead holder** (`testing/FR-1241`).
   Queued runs stay queued across a reboot, a run that was running is ended
   `lost`, and a seat whose holder died frees at once.
+- **The prepush start queues and returns an id** (`deployment/FR-386`,
+  amended 2026-11-14). When every seat is busy `lagrange-prepush` enqueues
+  and prints `queued ID` instead of refusing; `--wait ID` works on a queued
+  id; a newer sha of the same branch supersedes a queued older one (exit
+  130), as `deployment/FR-318` does for a running one. On 2026-11-14 the
+  refusal "all 2 seats of dev1 are busy" made the orchestrator wake, wait
+  and resubmit by hand.
 
 ## Non-Goals
 
@@ -45,6 +52,15 @@ None.
 ### Modified Capabilities
 
 - `testing`: `testing/FR-1239` to `FR-1241`.
+- `deployment`: `deployment/FR-386` (added; turns the refusal of
+  `deployment/FR-317` into a queue entry).
+
+## Metric
+
+- Prepush starts refused with "all N seats ... are busy" (count of that line
+  in the `lagrange-prepush` log per day): at least 1 on 2026-11-14
+  (land/1114h, resubmitted by hand); target 0, falsified by one occurrence
+  after this lands (`deployment/FR-386/S1`).
 
 ## Impact
 

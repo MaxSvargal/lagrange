@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.IdRemoteTest do
 
   alias Gatehouse.OpenSpec.{IdClaims, IdNext}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # A bare remote named `server` and two clones of it, on branches `a` and
   # `b`; the remote is a directory in tmp and nothing else.

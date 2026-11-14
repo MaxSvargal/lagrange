@@ -5,6 +5,7 @@
 - **Produced by:** `rule-what-products-share`
 - **Applies to:** `apps/**`, `packages/**`, `sdk/**`, `ops/layers.exs`, every
   product built on the framework
+- **Amended by:** ADR 0013 (decision 1, first use).
 - **Amends:** ADR 0010 decision 2. The package both products depend on is
   a capability, a layer between the framework and the products.
 

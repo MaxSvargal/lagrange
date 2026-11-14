@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.GateCheckTest do
   # protects: the run's check reads the gate's --json lines with
   # GATEHOUSE_ACTOR=agent, carries only file, line, message and the step's
   # fix to the coder, and a failing gaming step refuses the run.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Gate, Runner}
 

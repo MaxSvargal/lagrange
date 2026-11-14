@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.EvidenceTest do
 
   alias Gatehouse.OpenSpec.Evidence
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @measured "MEASURED 2026-09-07: p95 was 840 ms\nbefore the cache."
   @later "REPORTED 2026-09-09: an operator saw it again."

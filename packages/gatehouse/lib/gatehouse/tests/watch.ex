@@ -21,7 +21,9 @@ defmodule Gatehouse.Tests.Watch do
 
   @doc """
   Runs `argv` with `opts` `cd:` and `env:`, sampling its process tree's RSS;
-  past `cap` bytes the tree is killed. `{status, peak, :ok | :killed}`.
+  past `cap` bytes the tree is killed. `{status, peak, :ok | :killed}`. With
+  `cpu: pid`, `pid` is sent `{:lane_cpu, ms}` at the end, the CPU time the
+  tree's processes had used at their last samples (`testing/FR-1242`).
   """
   def cmd([program | args], opts, cap \\ cap()) do
     port =
@@ -36,9 +38,14 @@ defmodule Gatehouse.Tests.Watch do
     # A command that exits before this line closes its port: `Port.info/2`
     # answers nil, but the exit status is already in the mailbox.
     case Port.info(port, :os_pid) do
-      {:os_pid, pid} -> watch(port, pid, cap, 0)
+      {:os_pid, pid} -> port |> watch(pid, cap, {0, %{}}) |> report_cpu(opts[:cpu])
       nil -> exited(port)
     end
+  end
+
+  defp report_cpu({status, peak, watched, cpu}, to) do
+    if to, do: send(to, {:lane_cpu, cpu |> Map.values() |> Enum.sum()})
+    {status, peak, watched}
   end
 
   @doc false
@@ -54,21 +61,24 @@ defmodule Gatehouse.Tests.Watch do
   defp port_env({key, nil}), do: {~c"#{key}", false}
   defp port_env({key, value}), do: {~c"#{key}", ~c"#{value}"}
 
-  defp watch(port, pid, cap, peak) do
+  # `cpu` keeps each process's CPU milliseconds at its last sample, so a
+  # process that has exited still counts what it used.
+  defp watch(port, pid, cap, {peak, cpu} = seen) do
     receive do
-      {^port, {:exit_status, status}} -> {status, peak, :ok}
-      {^port, {:data, _}} -> watch(port, pid, cap, peak)
+      {^port, {:exit_status, status}} -> {status, peak, :ok, cpu}
+      {^port, {:data, _}} -> watch(port, pid, cap, seen)
     after
       @sample_ms ->
-        tree = tree(pid)
-        peak = max(peak, rss(tree))
+        usage = usage(pid)
+        peak = max(peak, usage |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.sum())
+        cpu = Enum.reduce(usage, cpu, fn {p, {_rss, ms}}, acc -> Map.put(acc, p, ms) end)
 
         if peak > cap do
-          System.cmd("kill", ["-9" | Enum.map(Map.keys(tree), &Integer.to_string/1)])
+          System.cmd("kill", ["-9" | Enum.map(Map.keys(usage), &Integer.to_string/1)])
           drain(port)
-          {137, peak, :killed}
+          {137, peak, :killed, cpu}
         else
-          watch(port, pid, cap, peak)
+          watch(port, pid, cap, {peak, cpu})
         end
     end
   end
@@ -83,13 +93,19 @@ defmodule Gatehouse.Tests.Watch do
   end
 
   @doc "The processes under `root` (itself included) with their RSS in bytes."
-  def tree(root) do
-    {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,rss="])
+  def tree(root), do: Map.new(usage(root), fn {pid, {rss, _cpu}} -> {pid, rss} end)
+
+  # The processes under `root` (itself included) with their RSS in bytes and
+  # CPU time in milliseconds.
+  defp usage(root) do
+    {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,rss=,time="])
 
     rows =
       for line <- String.split(out, "\n"),
-          [pid, ppid, rss] <- [String.split(line)],
-          do: {String.to_integer(pid), String.to_integer(ppid), String.to_integer(rss) * 1024}
+          [pid, ppid, rss, time] <- [String.split(line)],
+          do:
+            {String.to_integer(pid), String.to_integer(ppid),
+             {String.to_integer(rss) * 1024, cpu_ms(time)}}
 
     children = Enum.group_by(rows, &elem(&1, 1))
     by_pid = Map.new(rows, fn {pid, _, rss} -> {pid, rss} end)
@@ -107,7 +123,22 @@ defmodule Gatehouse.Tests.Watch do
     end
   end
 
-  defp rss(tree), do: tree |> Map.values() |> Enum.sum()
+  @doc false
+  # `ps`'s `time`: `[DD-]HH:MM:SS` on Linux, `MM:SS.ss` or `HH:MM:SS.ss` on macOS.
+  def cpu_ms(time) do
+    {days, clock} =
+      case String.split(time, "-") do
+        [days, clock] -> {String.to_integer(days), clock}
+        [clock] -> {0, clock}
+      end
+
+    seconds =
+      clock
+      |> String.split(":")
+      |> Enum.reduce(0.0, fn part, acc -> acc * 60 + elem(Float.parse(part), 0) end)
+
+    round((days * 86_400 + seconds) * 1000)
+  end
 
   @doc "The untracked and ignored paths of the checkout at `root` outside the build trees."
   def untracked(root) do

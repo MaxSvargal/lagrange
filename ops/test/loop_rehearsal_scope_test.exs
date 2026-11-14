@@ -69,6 +69,62 @@ defmodule Ops.LoopRehearsalScopeTest do
     assert text =~ "rehearse y"
   end
 
+  defp args_of(gate) do
+    gate |> Ops.Gates.list() |> Enum.find(&(&1.name == "loop.rehearsal")) |> Map.fetch!(:args)
+  end
+
+  # protects: the step alone judges what it judges inside prepush
+  @tag scenario: "coding-loop/FR-360/S1"
+  test "the step run alone with the prepush arguments refuses the same changes",
+       %{tmp_dir: dir} do
+    lane!(dir)
+
+    assert args_of(:prepush) == ["--scope", "all"]
+    assert args_of(:precommit) == []
+
+    assert {:error, text} = Ops.LoopRehearsal.step(dir, args_of(:prepush))
+    for name <- ~w(c x y), do: assert(text =~ "rehearse #{name}")
+  end
+
+  # protects: the environment never switches a step's scope
+  @tag scenario: "coding-loop/FR-360/S2"
+  test "LAGRANGE_PREPUSH=1 does not switch the scope", %{tmp_dir: dir} do
+    lane!(dir)
+
+    script = """
+    {:error, text} = Ops.LoopRehearsal.step(#{inspect(dir)}, [])
+    IO.puts(inspect(String.split(text, "\\n")))
+    {:error, _} = Ops.LoopRehearsal.step(#{inspect(dir)}, ["--scope", "bogus"])
+    """
+
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    {out, 0} =
+      System.cmd("elixir", paths ++ ["-e", script],
+        cd: dir,
+        env: [{"LAGRANGE_PREPUSH", "1"}],
+        stderr_to_stdout: true
+      )
+
+    assert out =~ "rehearse c"
+    refute out =~ "rehearse x"
+    refute out =~ "rehearse y"
+  end
+
+  # protects: the step reports how many changes it judged and in what scope
+  test "a pass reports the scope and the count, 0 with the reason", %{tmp_dir: dir} do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, "README.md", "x\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    put!(dir, "README.md", "y\n")
+
+    assert {:ok, %{scope: :all, judged: 0, unit: "changes", note: note}} =
+             Ops.LoopRehearsal.step(dir, ["--scope", "all"])
+
+    assert note =~ "no loop accounting file"
+  end
+
   defp land!(dir, trailer) do
     git!(dir, ["init", "-q", "-b", "main"])
     put!(dir, @runner, "defmodule Runner, do: nil\n")
@@ -97,5 +153,43 @@ defmodule Ops.LoopRehearsalScopeTest do
 
     assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
     assert text =~ "names no change"
+  end
+
+  # A branch that changes the runner, rehearses its open change `x` on this
+  # tree and deletes change `gone`, whose name its trailers and paths still
+  # carry.
+  defp deleted!(dir, archived) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+    put!(dir, "openspec/changes/x/tasks.md", "- [ ] 1.1 Do\n")
+    put!(dir, "openspec/changes/gone/tasks.md", "- [ ] 1.1 Do\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    File.rm_rf!(Path.join(dir, "openspec/changes/gone"))
+    if archived, do: stale(dir, "archive/2026-11-01-gone")
+    commit!(dir, "gone 1.1: drop\n\nChange: gone\nTask: 1.1")
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    tree = Ops.LoopRehearsal.tree(dir)
+    put!(dir, "openspec/changes/x/rehearsal.txt", "cli: 1\nmodel: m\ntree: #{tree}\n")
+    commit!(dir, "x 1.1: do\n\nChange: x\nTask: 1.1")
+    dir
+  end
+
+  @tag scenario: "coding-loop/FR-246/S6"
+  test "prepush skips a change the diff deleted with no archived copy, as pending/1 does",
+       %{tmp_dir: dir} do
+    deleted!(dir, false)
+
+    assert Ops.LoopRehearsal.pending(dir, base: "main") == []
+    assert Ops.LoopRehearsal.run(dir, base: "main", scope: :all) == :ok
+  end
+
+  @tag scenario: "coding-loop/FR-246/S4"
+  test "prepush still judges a deleted change whose archived copy is stale", %{tmp_dir: dir} do
+    deleted!(dir, true)
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :all)
+    assert text =~ "rehearse gone"
+    refute text =~ "rehearse x"
   end
 end

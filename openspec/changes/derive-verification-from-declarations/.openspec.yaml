@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-14
+status: approved
+level: platform
+depends_on: [ship-conformance-kits-with-dsl-packages, make-the-test-kits-catch-a-products-faults, fit-the-test-kits-to-a-products-roles-and-members, ratchet-product-lines-per-declaration, budget-the-ratchets-with-headroom, declare-invariants-once, make-tests-fast-by-construction, lapse-claims-without-a-heartbeat, land-every-lane-through-one-queue]
+blast_radius: coupled
+autonomy: attended
+stream: testing
+priority: 3

@@ -7,7 +7,7 @@ defmodule Gatehouse.Tests.LanesAloneTest do
   alias Gatehouse.Tests.Lanes
 
   @moduletag timeout: 300_000
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)

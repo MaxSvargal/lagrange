@@ -7,8 +7,9 @@ defmodule Ops.Land do
   `green` was the merged `main`), then `origin/main` fetched again: when it
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
-  lock's directory before the prepush (`coding-loop/FR-255`). Before it, `mix lagrange.loop rehearse` runs for each open change whose
-  `rehearsal.txt` is stale or missing (`coding-loop/FR-266`) and the file is committed (`coding-loop/FR-246`). It returns
+  lock's directory before the prepush (`coding-loop/FR-255`). Before it, one `mix lagrange.loop rehearse` runs over
+  every open change whose `rehearsal.txt` is stale or missing (`coding-loop/FR-266`) and
+  one commit holds their files (`coding-loop/FR-246`, `coding-loop/FR-351`). It returns
   the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
@@ -92,28 +93,41 @@ defmodule Ops.Land do
     end
   end
 
+  # One rehearsal turn serves every pending change and one commit holds
+  # their records (`coding-loop/FR-351`).
   defp rehearse(mix, dir, env) do
-    Enum.reduce_while(LoopRehearsal.pending(dir), :ok, fn name, :ok ->
-      with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse", name], env),
-           :ok <- git(dir, ["add", "openspec/changes/#{name}/rehearsal.txt"], env, "git add"),
-           :ok <-
-             git(
-               dir,
-               ["commit", "-q", "-m", "Rehearse #{name}", "-m", "On the landed tree."],
-               env,
-               "commit rehearsal"
-             ) do
-        {:cont, :ok}
-      else
-        status when is_integer(status) ->
-          {:halt,
-           {:error,
-            "`mix lagrange.loop rehearse #{name}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}}
+    case LoopRehearsal.pending(dir) do
+      [] -> :ok
+      names -> rehearse(mix, dir, env, names)
+    end
+  end
 
-        error ->
-          {:halt, error}
-      end
-    end)
+  defp rehearse(mix, dir, env, names) do
+    files = Enum.map(names, &"openspec/changes/#{&1}/rehearsal.txt")
+    subject = "Rehearse #{length(names)} open change" <> if(length(names) == 1, do: "", else: "s")
+    body = "On the landed tree, one turn for:\n\n" <> Enum.map_join(names, "\n", &"- #{&1}")
+
+    with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse" | names], env),
+         :ok <- git(dir, ["add" | files], env, "git add"),
+         :ok <- commit_rehearsal(dir, files, subject, body, env) do
+      :ok
+    else
+      status when is_integer(status) ->
+        {:error,
+         "`mix lagrange.loop rehearse #{Enum.join(names, " ")}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}
+
+      error ->
+        error
+    end
+  end
+
+  # A rehearsal that found nothing to rehearse leaves its record as it was: nothing is
+  # staged, so there is nothing to commit, and the landing goes on.
+  defp commit_rehearsal(dir, files, subject, body, env) do
+    case cmd(dir, ["diff", "--cached", "--quiet", "--" | files], env) do
+      {_, 0} -> :ok
+      _ -> git(dir, ["commit", "-q", "-m", subject, "-m", body], env, "commit rehearsal")
+    end
   end
 
   defp since(dir, env) do
@@ -208,7 +222,8 @@ defmodule Ops.Land do
     end
   end
 
-  defp deps(mix, dir, before, env) do
+  @doc false
+  def deps(mix, dir, before, env) do
     {out, _} = cmd(dir, ["diff", "--name-only", before, "HEAD"], env)
 
     out
@@ -229,17 +244,21 @@ defmodule Ops.Land do
     end)
   end
 
-  defp run_mix(mix, cwd, args, env) do
+  @doc false
+  def run_mix(mix, cwd, args, env) do
     {_, status} =
       System.cmd(mix, args,
         cd: cwd,
-        env: Enum.map(@unset, &{&1, nil}) ++ env,
+        env: child_env(env),
         into: IO.stream(:stdio, :line),
         stderr_to_stdout: true
       )
 
     status
   end
+
+  @doc false
+  def child_env(env), do: Enum.map(@unset, &{&1, nil}) ++ env
 
   defp head(dir, env) do
     {out, _} = cmd(dir, ["rev-parse", "HEAD"], env)

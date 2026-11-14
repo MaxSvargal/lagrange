@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-387/S1
+    test: test/lagrange/loop/repo_holders_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-387/S2
+    test: test/lagrange/loop/repo_holders_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-388/S1
+    test: test/lagrange/loop/repo_holders_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-376/S1
+    test: test/loop_connections_test.exs
+    app: lagrange_host
+  - id: deployment/FR-376/S2
+    test: test/loop_connections_test.exs
+    app: lagrange_host
+  - id: deployment/FR-376/S3
+    test: test/loop_connections_test.exs
+    app: lagrange_host
+  - id: deployment/FR-377/S1
+    test: test/loop_host_roles_test.exs
+    app: lagrange_host

@@ -2,7 +2,7 @@ defmodule Lagrange.DotenvTest do
   @moduledoc "The development variables-file loader a product's `config.exs` imports (`platform/FR-227`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @dotenv Path.expand("../../priv/config/dotenv.exs", __DIR__)
   @key "LAGRANGE_AI_ANTHROPIC_KEY"

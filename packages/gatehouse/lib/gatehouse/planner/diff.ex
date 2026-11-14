@@ -6,7 +6,7 @@ defmodule Gatehouse.Planner.Diff do
   | step           | runs when a changed path ...                                    | on            |
   |----------------|-----------------------------------------------------------------|---------------|
   | `format`       | is an `.ex`, `.exs` or `.heex` file that still exists, outside `deps/`, `_build/` and a `priv/` other than `priv/repo/`; a changed `.formatter.exs` runs it whole | those files |
-  | `shellcheck`   | is a `.sh` that still exists; a changed `.shellcheckrc` runs it whole | those files |
+  | `shellcheck`   | is a `.sh`, or an extension-less file with a shell shebang, that still exists; a changed `.shellcheckrc` runs it whole | those files |
   | `test_put_env` | is a `*_test.exs` under a `test/`, or an `.ex` under a `test/support/`; a changed `.gatehouse.exs` or check runs it whole | those files |
   | `ash_codegen`  | is under an `ash_codegen: [projects:]` project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
   | `doc_links`    | is a doc `docs: [links:]` globs; any changed path that is gone runs it whole | those docs |
@@ -44,7 +44,12 @@ defmodule Gatehouse.Planner.Diff do
   def plan("shellcheck", paths, read) do
     narrow(
       Enum.any?(paths, &(Path.basename(&1) == ".shellcheckrc")),
-      paths |> Enum.filter(&String.ends_with?(&1, ".sh")) |> existing(read)
+      paths
+      |> Enum.filter(fn path ->
+        String.ends_with?(path, ".sh") or
+          (Path.extname(path) == "" and Gatehouse.Shellcheck.shebang?(read.(path)))
+      end)
+      |> existing(read)
     )
   end
 

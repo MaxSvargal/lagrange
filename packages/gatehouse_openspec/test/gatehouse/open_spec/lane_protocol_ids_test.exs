@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.LaneProtocolIdsTest do
 
   alias Gatehouse.OpenSpec.SkillsInstall
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @shipped Path.expand("../../../priv/claude_plugin/skills", __DIR__)
   @skill "lagrange-lane-protocol/SKILL.md"
 

@@ -38,6 +38,10 @@ MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned 
 
 MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.handback` 401 s, a second on the same lock 253 s, adding 34,856 KiB of used blocks; the slot holds 2.2 GiB by `du`. Record: `prepare-a-worktree-once-per-lock` tasks.md, 4.1.
 
+### The loop package's suite ([`testing-runs.md`](testing-runs.md), "What bounds a hung test")
+
+MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit
@@ -69,3 +73,26 @@ MEASURED 2026-11-07, Ubuntu 24.04 dev server, Docker, Molecule in a systemd cont
 ## From the load flakes (`name-the-load-flakes-and-fix-them-at-their-causes`)
 
 MEASURED 2026-11-06, 14 shared schedulers, `mix gatehouse.flake --repeat 20` (`testing/FR-1047`): heavy run S5 (task 3.1, 19 of 20) and the archive index property (SCR-005) reproduced, then 20 of 20 after their fixes; the per-run `:tmp_dir` (task 3.6) 20 of 20 in two side-by-side copies; H1, H3 to H8 not reproduced on the base. Records: `2026.md`.
+
+## From the loop host's lost cluster (`keep-the-live-cluster`)
+
+MEASURED 2026-11-13 on the loop host: a minor PostgreSQL pin bump (18.6 to 18.7) ran the `databases` role's `pg_dropcluster --stop 18 main` on the live named cluster `main`, losing the loop and staging databases with no dump to restore; the turn limit fell back to 11 and was set to 32 by hand. Record: `keep-the-live-cluster` design, "Context".
+## From the host prepush verdicts (`derive-gate-records-on-the-proven-tree`, `attribute-repeat-failures-to-the-base`, `budget-host-resources-at-converge`)
+
+MEASURED 2026-11-13 on the loop host, `~/loops/logs/prepush-*.exit` and `.log`: 98 host prepushes, 29 green and 67 red (30% green); about 27 reds on `loop.rehearsal` (a record of an older lib tree) and 17 on `package_surface` (stale `surface.baseline` rows from `main`), 25 to 90 minutes of host time each; 5 hand-backs that day proved a `package_repeat` failure in an untouched file was a base flake by hand. Records: the three changes' proposals.
+## From the 2026-11-14 landing (`import-a-pass-from-its-seat-and-find-the-agent-cli`, `rehearse-each-loop-tree-once`)
+
+MEASURED 2026-11-14 on the loop host, land/1114M: `mix gatehouse.passed.import prepush SHA --from TARGET:PATH` failed twice because the run took seat 2 and the seat is only in `prepush-<sha8>.seat`; the prepush `loop.rehearsal` step named 101 changes (`pending/2`) while `stale/1` gave 29; 90 of 101 rehearsals run as parallel `mix` processes failed on a shared scratch name and the `_build` protocol race, and sequential reruns converged; a rehearsal over non-interactive ssh found no `claude`, which lives in `~/.local/bin`. Records: the first change's proposal and `rehearse-each-loop-tree-once/scr/001`.
+
+## From the loop host's inbox (`keep-the-inbox-to-decisions`)
+
+MEASURED 2026-11-14 on the loop host: `mix lagrange.loop inbox` printed 1.5 MB; 206 `wait` items made 738 KB (median 263 B, max 92,678 B), each naming the whole `depends_on` chain; 228 untabbed lines of `openspec validate` output leaked in; 76 asks covered 25 changes; 47 asks shared one overflow cause; `--json` printed text. Records: the change's proposal.
+
+## From the loop host idle behind asks (`notice-a-loop-host-idle-behind-asks`)
+
+MEASURED 2026-11-14 on the loop host: for hours a load average of about 5 on 16 cores while every prioritized change was parked on an ask, 47 of the asks overflow asks with one cause; no stall item opened (a few loops stayed live) and no idle-red alarm fired. Records: the change's proposal.
+## From the RESHER mutation prepush (`run-mutation-testing-on-demand-and-weekly`)
+
+MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
+
+MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke took 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs. Record: the change's design D11, D12 and Measurements.

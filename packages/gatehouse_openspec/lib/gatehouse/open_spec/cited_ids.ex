@@ -150,13 +150,24 @@ defmodule Gatehouse.OpenSpec.CitedIds do
         do: {namespace, String.to_integer(String.trim(count))}
   end
 
-  @doc "Writes today's count of each namespace into the `cited:` file."
-  @spec write(Path.t()) :: :ok
+  @doc """
+  Lowers each `cited:` row to its namespace's count and drops a row whose
+  count is 0 (`testing/FR-298`). It never raises a row or adds one: it
+  returns `{:ok, kept}`, the `{namespace, count, row}` of each namespace
+  left as it is (`row` is `nil` when it has none).
+  """
+  @spec write(Path.t()) :: {:ok, [{String.t(), pos_integer(), non_neg_integer() | nil}]}
   def write(root) do
     file = Gatehouse.OpenSpec.settings(root)[:cited] || raise "no `openspec: [cited: path]`"
+    counts = counts(root)
+    current = read(root, file)
 
-    rows =
-      root |> counts() |> Enum.sort() |> Enum.map_join(fn {ns, count} -> "#{ns}\t#{count}\n" end)
+    written =
+      for {ns, count} <- counts, row = Map.get(current, ns), row != nil, into: %{} do
+        {ns, min(row, count)}
+      end
+
+    rows = written |> Enum.sort() |> Enum.map_join(fn {ns, n} -> "#{ns}\t#{n}\n" end)
 
     File.write!(
       Path.join(root, file),
@@ -164,6 +175,9 @@ defmodule Gatehouse.OpenSpec.CitedIds do
         "# `mix openspec.check` fails a rise; `mix gatehouse.openspec.cited --write` rewrites the rows.\n" <>
         rows
     )
+
+    {:ok,
+     for({ns, count} <- counts, count > Map.get(current, ns, -1), do: {ns, count, current[ns]})}
   end
 
   defmodule Lowered do

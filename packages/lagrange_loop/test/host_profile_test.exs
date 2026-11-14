@@ -104,7 +104,15 @@ defmodule Lagrange.Loop.HostProfileTest do
     first = Task.async(fn -> run_loop(a, ["c"], [held.("a")]) end)
     assert_receive {:turn, "a", turn_a}, 30_000
 
-    second = Task.async(fn -> run_loop(b, ["c"], [held.("b")]) end)
+    slot_wait = fn ms ->
+      send(test, :b_waits)
+      Process.sleep(ms)
+    end
+
+    second =
+      Task.async(fn -> run_loop(b, ["c"], [held.("b")], waits: [sleep: slot_wait]) end)
+
+    assert_receive :b_waits, 30_000
     refute_receive {:turn, "b", _}, 1_000
 
     send(turn_a, :go)

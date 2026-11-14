@@ -1,6 +1,7 @@
 defmodule Lagrange.Platform.TestSupport.Notes do
   @moduledoc """
   Test-only domain hosting `Lagrange.Platform.TestSupport.TenantNote`,
+  `Lagrange.Platform.TestSupport.TenantNoteMark`,
   `Lagrange.Platform.TestSupport.KeyedNote` and
   `Lagrange.Platform.TestSupport.TokenCounter`.
   """
@@ -13,6 +14,7 @@ defmodule Lagrange.Platform.TestSupport.Notes do
       define(:get_note, action: :read, get_by: [:id])
     end
 
+    resource(Lagrange.Platform.TestSupport.TenantNoteMark)
     resource(Lagrange.Platform.TestSupport.KeyedNote)
     resource(Lagrange.Platform.TestSupport.TokenCounter)
   end

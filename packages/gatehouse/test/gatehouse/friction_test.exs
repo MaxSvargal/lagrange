@@ -4,7 +4,7 @@ defmodule Gatehouse.FrictionTest do
 
   import Gatehouse.GitFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @workspace Path.expand("../../../..", __DIR__)
   @shipped Path.expand("../../priv/githooks", __DIR__)

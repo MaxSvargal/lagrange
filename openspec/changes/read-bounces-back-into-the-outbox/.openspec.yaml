@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-13
+status: approved
+level: platform
+depends_on: [send-mail-through-a-host-mail-relay]
+blast_radius: coupled
+autonomy: attended
+stream: runtime

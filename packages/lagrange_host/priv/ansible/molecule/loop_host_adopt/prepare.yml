@@ -2,6 +2,9 @@
   hosts: all
   become: true
   gather_facts: false
+  pre_tasks:
+    - name: The service pins
+      ansible.builtin.import_tasks: pins.yml
   tasks:
     - name: PostgreSQL 17 and 18, and what the roles expect
       ansible.builtin.apt:
@@ -13,13 +16,20 @@
       ansible.builtin.command: /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
       changed_when: true
 
+    # The pinned major at the pinned version, as a host the roles converged holds it: an
+    # unpinned install takes whatever PGDG serves today, and the role keeps that newer build.
+    # The older major stays unpinned, at the newest minor a real host would have: when its
+    # minor is from a later PGDG release than the pin, pg_upgrade fails on settings the pinned
+    # server does not know yet (17.12 against 18.6), and the pin is due for a bump.
     - name: Both majors, with no cluster made by the package
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           sed -i 's/^#\?create_main_cluster.*/create_main_cluster = false/' /etc/postgresql-common/createcluster.conf
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold postgresql-17 postgresql-18
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold postgresql-17 \
+            postgresql-{{ lagrange_postgres_version.split('.')[0] }}={{ lagrange_postgres_apt }} \
+            postgresql-client-{{ lagrange_postgres_version.split('.')[0] }}={{ lagrange_postgres_apt }}
       changed_when: true
 
     - name: The accounts

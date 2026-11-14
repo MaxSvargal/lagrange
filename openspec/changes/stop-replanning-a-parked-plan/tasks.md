@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate stop-replanning-a-parked-plan --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate stop-replanning-a-parked-plan --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

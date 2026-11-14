@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ConsumersTest do
 
   alias Gatehouse.OpenSpec.Consumers
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @costed """
   ## Consumers

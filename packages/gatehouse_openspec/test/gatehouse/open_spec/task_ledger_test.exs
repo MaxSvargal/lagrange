@@ -256,7 +256,7 @@ defmodule Gatehouse.OpenSpec.TaskLedgerNotesTest do
 
   alias Gatehouse.OpenSpec.TaskLedger
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @requires ["Fault-injection:", "Caught-by:"]
 
   setup %{tmp_dir: root} do

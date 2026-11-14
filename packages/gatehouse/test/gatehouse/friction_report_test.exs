@@ -6,7 +6,7 @@ defmodule Gatehouse.FrictionReportTest do
 
   alias Gatehouse.Friction
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp ago(days, minutes) do
     DateTime.utc_now()

@@ -1,48 +1,78 @@
 - name: The PGDG source
   ansible.builtin.import_tasks: pgdg_source.yml
 
+- name: The version each database package is installed at
+  ansible.builtin.command:
+    argv:
+      - bash
+      - -c
+      - |
+        set -uo pipefail
+        while [ $# -ge 2 ]; do
+          have=$(dpkg-query -W -f='${Status} ${Version}' "$1" 2>/dev/null | awk '$3 == "installed" {print $4}')
+          if [ -n "$have" ] && dpkg --compare-versions "$have" gt "$2"; then
+            printf '%s=%s\n' "$1" "$have"
+            printf '%s is %s, newer than the pin %s\n' "$1" "$have" "$2" >&2
+          else
+            printf '%s=%s\n' "$1" "$2"
+          fi
+          shift 2
+        done
+      - bash
+      - "postgresql-{{ lagrange_pg_version }}"
+      - "{{ lagrange_postgres_apt }}"
+      - "postgresql-client-{{ lagrange_pg_version }}"
+      - "{{ lagrange_postgres_apt }}"
+      - "postgresql-{{ lagrange_pg_version }}-pgvector"
+      - "{{ lagrange_pgvector_apt }}"
+  register: lagrange_pg_wanted
+  changed_when: false
+  check_mode: false
+
+- name: The database packages and the version each is held at
+  ansible.builtin.set_fact:
+    lagrange_pg_want: "{{ lagrange_pg_wanted.stdout_lines }}"
+
+- name: A database package newer than its pin is kept, and the converge says to bump the pin
+  ansible.builtin.debug:
+    msg: >-
+      notice: {{ item }}; it is kept, since a downgrade under a running cluster is never made here.
+      Bump the pin in services.env (`mix services.outdated`) to make it the stated version
+  loop: "{{ lagrange_pg_wanted.stderr_lines }}"
+
+- name: A dump of each running cluster before a PostgreSQL package changes
+  ansible.builtin.import_tasks: package_dump.yml
+
+- name: The default cluster before the install, which the install did not make when it is there
+  ansible.builtin.stat:
+    path: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/main/postgresql.conf"
+  register: lagrange_pg_main_before
+
 - name: PostgreSQL and its client
   ansible.builtin.apt:
-    name:
-      - "postgresql-{{ lagrange_pg_version }}={{ lagrange_postgres_apt }}"
-      - "postgresql-client-{{ lagrange_pg_version }}={{ lagrange_postgres_apt }}"
+    name: "{{ lagrange_pg_want[:2] }}"
     state: present
     allow_change_held_packages: true
   register: lagrange_pg_installed
 
-- name: The cluster the package creates on its own
-  ansible.builtin.stat:
-    path: "/etc/postgresql/{{ lagrange_pg_version }}/main/postgresql.conf"
-  register: lagrange_pg_main
-
-- name: Drop the default cluster, only the named ones are used
-  ansible.builtin.command: pg_dropcluster --stop {{ lagrange_pg_version }} main
-  when: lagrange_pg_installed is changed and lagrange_pg_main.stat.exists
-  changed_when: true
+- name: The default cluster the install made is dropped only when nothing can be lost
+  ansible.builtin.import_tasks: package_cluster.yml
 
 - name: The vector extension package
   ansible.builtin.apt:
-    name: "postgresql-{{ lagrange_pg_version }}-pgvector={{ lagrange_pgvector_apt }}"
+    name: "{{ lagrange_pg_want[2] }}"
     state: present
     allow_change_held_packages: true
 
 - name: Hold the database packages at the pinned versions
   ansible.builtin.dpkg_selections:
-    name: "{{ item }}"
+    name: "{{ item.split('=')[0] }}"
     selection: hold
-  loop:
-    - "postgresql-{{ lagrange_pg_version }}"
-    - "postgresql-client-{{ lagrange_pg_version }}"
-    - "postgresql-{{ lagrange_pg_version }}-pgvector"
+  loop: "{{ lagrange_pg_want }}"
 
 - name: Read the installed database package versions
-  ansible.builtin.command: dpkg-query -W -f='${Version}' {{ item.name }}
-  loop:
-    - {name: "postgresql-{{ lagrange_pg_version }}", want: "{{ lagrange_postgres_apt }}"}
-    - {name: "postgresql-client-{{ lagrange_pg_version }}", want: "{{ lagrange_postgres_apt }}"}
-    - {name: "postgresql-{{ lagrange_pg_version }}-pgvector", want: "{{ lagrange_pgvector_apt }}"}
-  loop_control:
-    label: "{{ item.name }}"
+  ansible.builtin.command: dpkg-query -W -f='${Version}' {{ item.split('=')[0] }}
+  loop: "{{ lagrange_pg_want }}"
   register: lagrange_pg_read
   changed_when: false
   failed_when: false
@@ -50,9 +80,9 @@
 
 - name: Read-back, each database package is at the pinned version
   ansible.builtin.assert:
-    that: item.stdout == item.item.want
-    fail_msg: "{{ item.item.name }} is {{ item.stdout | default('absent', true) }}, services.env pins {{ item.item.want }}"
+    that: item.stdout == item.item.split('=', 1)[1]
+    fail_msg: "{{ item.item.split('=')[0] }} is {{ item.stdout | default('absent', true) }}, the converge installed {{ item.item.split('=', 1)[1] }}"
     quiet: true
   loop: "{{ lagrange_pg_read.results }}"
   loop_control:
-    label: "{{ item.item.name }}"
+    label: "{{ item.item.split('=')[0] }}"

@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: tenancy/FR-037/S1
+    test: test/lagrange/resource/record_reference_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-037/S2
+    test: test/lagrange/resource/record_reference_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-038/S1
+    test: test/lagrange/resource/record_reference_kind_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-038/S2
+    test: test/lagrange/resource/record_reference_kind_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-039/S1
+    test: test/lagrange/resource/record_reference_resolve_test.exs
+    app: lagrange_resource
+  - id: tenancy/FR-039/S2
+    test: test/lagrange/resource/record_reference_resolve_test.exs
+    app: lagrange_resource

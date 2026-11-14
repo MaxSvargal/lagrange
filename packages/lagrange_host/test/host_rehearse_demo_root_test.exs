@@ -6,7 +6,7 @@ defmodule LagrangeHost.HostRehearseDemoRootTest do
 
   import ExUnit.CaptureIO
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp} do
     state = Path.join(tmp, "state")

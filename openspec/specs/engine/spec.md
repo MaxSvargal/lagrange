@@ -1,7 +1,7 @@
 # engine Specification
 
 ## Purpose
-TBD - created by archiving change split-the-agents-specs-by-owner. Update Purpose after archive.
+The run engine: how it runs a declared flow and records what each stage did, and the rules that keep the engine free of any product.
 
 ## Requirements
 

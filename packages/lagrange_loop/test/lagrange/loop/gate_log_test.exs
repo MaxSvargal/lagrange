@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.GateLogTest do
   # protects: a gate run keeps its whole output in a file outside the
   # worktree, a message that cites a failed gate shows the output's tail,
   # and each run is one gate_run event.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Finish, Gate, Log}
 

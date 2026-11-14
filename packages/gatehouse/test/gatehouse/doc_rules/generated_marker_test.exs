@@ -6,7 +6,7 @@ defmodule Gatehouse.DocRules.GeneratedMarkerTest do
 
   alias Gatehouse.{DocRules, GitFixture}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag scenario: "testing/FR-1039/S2"
   test "a staged gate table marker fails, naming the file and the marker", %{tmp_dir: dir} do

@@ -6,7 +6,7 @@ defmodule Gatehouse.StepFlakeTest do
 
   alias Gatehouse.{Catches, Events, Gates, Step}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # A gate whose one step fails while the untracked `flag` file exists.
   defp gate(repo) do

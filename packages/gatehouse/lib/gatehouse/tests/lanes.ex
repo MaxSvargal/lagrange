@@ -243,6 +243,182 @@ defmodule Gatehouse.Tests.Lanes do
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
   def run(lanes, selection, opts \\ []) do
+    if Keyword.get(opts, :metered, true) do
+      meter = meter()
+
+      try do
+        lanes |> run_lanes(selection, opts) |> with_load(meter, opts)
+      rescue
+        error ->
+          with_load(:ok, meter, opts)
+          reraise error, __STACKTRACE__
+      end
+    else
+      run_lanes(lanes, selection, opts)
+    end
+  end
+
+  # testing/FR-1242, design D6: the step's CPU over its wall time and its
+  # seconds of idle cores beside a queue, for its `gate_step` event; a
+  # ratio under `tests: [targets: [cpu_wall:]]` with such seconds warns.
+  # It reads the pool an earlier step started and starts none: starting one
+  # reads the budget, which asks `docker info`, and a tier whose preflight
+  # fails calls no `docker` (`testing/FR-1074/S1`). A pool this step starts
+  # counts from zero.
+  defp meter do
+    slots = Process.whereis(:gatehouse_lane_slots)
+    status = if slots, do: pool_status(slots), else: %{}
+
+    %{
+      wall: System.monotonic_time(:millisecond),
+      cgroup: Gatehouse.Budget.cpu_usage(),
+      idle_queued: status[:idle_queued] || 0,
+      lane_ms: status[:lane_ms] || 0
+    }
+  end
+
+  defp with_load(result, meter, opts) do
+    root = Keyword.get(opts, :root, Gatehouse.Config.root())
+    lanes_cpu = drain_cpu(0)
+    cgroup = Gatehouse.Budget.cpu_usage()
+
+    cpu =
+      if meter.cgroup && cgroup, do: div(cgroup - meter.cgroup, 1000), else: lanes_cpu
+
+    slots = Process.whereis(:gatehouse_lane_slots)
+    status = if slots, do: pool_status(slots), else: %{}
+    wall = System.monotonic_time(:millisecond) - meter.wall
+
+    stats = %{
+      cpu_ms: cpu,
+      wall_ms: wall,
+      idle_queued_ms: (status[:idle_queued] || 0) - meter.idle_queued
+    }
+
+    targets = Settings.get(root).targets
+
+    {verdict, data} =
+      case step_load(stats, targets[:cpu_wall]) do
+        {:warned, detail, data} -> {detail, data}
+        {:ok, data} -> {nil, data}
+      end
+
+    Mix.shell().info(
+      "  CPU over wall #{data["cpu_wall"]} cores, #{data["idle_queued_seconds"]} s of idle cores beside waiting lanes"
+    )
+
+    # testing/FR-1243: the queue's wall time against its bound.
+    {verdicts, data} =
+      case Process.delete(:gatehouse_queue_plan) do
+        %{total_ms: total, longest_ms: longest} when wall > 0 ->
+          step = %{
+            total_ms: total,
+            longest_ms: longest,
+            mean_lanes: ((status[:lane_ms] || 0) - meter.lane_ms) / wall,
+            wall_ms: wall
+          }
+
+          {bound, line, more} = wall_bound(step, Keyword.get(targets, :wall_factor, 1.25))
+          Mix.shell().info(line)
+
+          {Enum.reject([verdict, bound == :warned && String.trim(line)], &(&1 in [nil, false])),
+           Map.merge(data, more)}
+
+        _none ->
+          {List.wrap(verdict), data}
+      end
+
+    Process.put(:gatehouse_step_stats, data)
+
+    case {Enum.join(verdicts, "\n"), result} do
+      {"", result} -> result
+      {detail, {:warned, more}} -> {:warned, more <> "\n" <> detail}
+      {detail, _ok} -> {:warned, detail}
+    end
+  end
+
+  # A step's wall time against its bound (`testing/FR-1243`): the larger of
+  # the predicted total over the mean admitted lanes and the longest item,
+  # times `factor`; `{:warned | :ok, line, data}`, `data` the `gate_step`
+  # fields. Public for its test.
+  @doc false
+  def wall_bound(%{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall}, factor) do
+    bound = round(max(total / max(mean, 1), longest) * factor)
+    seconds = div(wall, 1000)
+    bound_seconds = div(bound, 1000)
+
+    line =
+      "  wall time #{seconds} s actual against the #{bound_seconds} s bound: " <>
+        "#{div(total, 1000)} s predicted over #{Float.round(mean / 1, 1)} mean lanes, " <>
+        "the longest item #{div(longest, 1000)} s, times #{factor}"
+
+    data = %{"wall_seconds" => seconds, "wall_bound_seconds" => bound_seconds}
+    {if(wall > bound, do: :warned, else: :ok), line, data}
+  end
+
+  defp drain_cpu(sum) do
+    receive do
+      {:lane_cpu, ms} -> drain_cpu(sum + ms)
+    after
+      0 -> sum
+    end
+  end
+
+  # A step's load verdict over `stats` (`cpu_ms`, `wall_ms`, `idle_queued_ms`)
+  # and the `target` cores (`testing/FR-1242`): `{:warned, detail, data}` when
+  # lanes waited beside idle cores and the ratio fell below the target, else
+  # `{:ok, data}`; `data` the `gate_step` fields. Public for its test.
+  @doc false
+  def step_load(%{cpu_ms: cpu, wall_ms: wall, idle_queued_ms: idle_queued}, target) do
+    ratio = if wall > 0, do: Float.round(cpu / wall, 1), else: 0.0
+    seconds = div(max(idle_queued, 0), 1000)
+    data = %{"cpu_wall" => ratio, "idle_queued_seconds" => seconds}
+
+    if is_number(target) and seconds > 0 and ratio < target do
+      {:warned,
+       "CPU over wall #{ratio} cores, below the target of #{target}, with #{seconds} s of " <>
+         "idle cores beside waiting lanes", data}
+    else
+      {:ok, data}
+    end
+  end
+
+  defp pool_status(slots) do
+    ref = make_ref()
+    send(slots, {:status, self(), ref})
+
+    receive do
+      {^ref, status} -> status
+    after
+      1_000 -> %{}
+    end
+  end
+
+  # The progress line: the `pending` lanes (`{name, pid}`) the pool `slots`
+  # holds apart from those still waiting, and its idle cores
+  # (`testing/FR-1242`). Public for its test.
+  @doc false
+  def progress_line(slots, pending, elapsed) do
+    case pool_status(slots) do
+      %{held: held, idle: idle} ->
+        {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
+
+        "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
+          idle_text(idle)
+
+      _none ->
+        "  [#{elapsed}s] still running: #{names(pending)}"
+    end
+  end
+
+  defp names([]), do: "none"
+  defp names(lanes), do: Enum.map_join(lanes, ", ", &elem(&1, 0))
+
+  defp idle_text(nil), do: ""
+  defp idle_text(1), do: "; 1 idle core"
+  defp idle_text(cores), do: "; #{cores} idle cores"
+
+  defp run_lanes(lanes, selection, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
@@ -270,6 +446,7 @@ defmodule Gatehouse.Tests.Lanes do
     stop = :atomics.new(1, [])
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
+    partitions = partition_pool(lanes)
 
     {runs, _tasks} =
       lanes
@@ -294,19 +471,23 @@ defmodule Gatehouse.Tests.Lanes do
         lane_key = is_list(lane_args) && Affected.lane_key(app_dir, lane_args)
 
         before = after_lane && Map.fetch!(tasks, after_lane)
+        planned = sized_cases(table)
 
         task =
           Task.async(fn ->
             take_after(before, slots)
 
-            receive do
-              :slot -> :ok
-            end
+            command =
+              receive do
+                {:slot, cases} -> resize(command, cases, planned)
+              end
 
             if :atomics.get(stop, 1) == 1 do
               send(slots, {:give, self()})
               :not_started
             else
+              {env, partition} = take_partition(partitions, index, app_dir, env)
+
               # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
               {began, {status, peak, watched}} =
                 Gatehouse.HeavyRun.slot("lane #{name}", fn seat ->
@@ -315,7 +496,8 @@ defmodule Gatehouse.Tests.Lanes do
                      ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
                      [
                        cd: Path.expand(app_dir, root),
-                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)]
+                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
+                       cpu: peaks
                      ],
                      rss_cap
                    )}
@@ -323,6 +505,7 @@ defmodule Gatehouse.Tests.Lanes do
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 and not keep_going?, do: :atomics.put(stop, 1, 1)
+              give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
               if status == 0, do: record_lane(root, lane_key, began)
@@ -331,14 +514,16 @@ defmodule Gatehouse.Tests.Lanes do
           end)
 
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
-        if before == nil, do: send(slots, {:take, task.pid, Gatehouse.Budget.cost("lane")})
+        if before == nil,
+          do: send(slots, {:take, task.pid, Gatehouse.Budget.cost("lane"), :sized})
+
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
 
     statuses =
       runs
       |> Enum.map(fn {name, _log, task} -> {name, task} end)
-      |> await_side_by_side(started, [])
+      |> await_side_by_side(slots, started, [])
       |> Map.new()
 
     statuses =
@@ -351,7 +536,7 @@ defmodule Gatehouse.Tests.Lanes do
 
           {name,
            retry_failures(
-             Enum.at(lanes, index),
+             assigned(partitions, index, Enum.at(lanes, index)),
              table,
              {root, dir, lane_tmp(dir, index)},
              reruns,
@@ -359,7 +544,17 @@ defmodule Gatehouse.Tests.Lanes do
            )}
       end)
 
+    Agent.stop(partitions)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
+
+    if selection,
+      do:
+        Gatehouse.Tests.SerialReport.print_step(
+          selection.tests,
+          root,
+          Store.default(root),
+          max_cases(table)
+        )
 
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
 
@@ -426,7 +621,10 @@ defmodule Gatehouse.Tests.Lanes do
         rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
 
         rest
-        |> run(selection, Keyword.merge(opts, compile: false, alone_reruns: reruns))
+        |> run(
+          selection,
+          Keyword.merge(opts, compile: false, alone_reruns: reruns, metered: false)
+        )
         |> under_load(under_load, reruns)
 
       true ->
@@ -475,7 +673,63 @@ defmodule Gatehouse.Tests.Lanes do
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
 
-    send(slots, {:take, self(), Gatehouse.Budget.cost("lane")})
+    send(slots, {:take, self(), Gatehouse.Budget.cost("lane"), :sized})
+  end
+
+  # testing/FR-1243, design D3: the partition numbers each directory's
+  # running items hold, the fixed ones its lanes name held throughout.
+  defp partition_pool(lanes) do
+    fixed =
+      for {_name, dir, args, env} <- lanes,
+          is_list(args),
+          {_, value} <- [List.keyfind(env, "MIX_TEST_PARTITION", 0)],
+          {number, ""} <- [Integer.parse(value)],
+          reduce: %{} do
+        held -> Map.update(held, dir, MapSet.new([number]), &MapSet.put(&1, number))
+      end
+
+    {:ok, pool} = Agent.start_link(fn -> %{held: fixed, assigned: %{}} end)
+    pool
+  end
+
+  # A pooled item's `env` with the lowest partition no running item of its
+  # directory holds, and that number; any other's `env` as it is.
+  defp take_partition(pool, index, dir, env) do
+    if List.keyfind(env, "MIX_TEST_PARTITION", 0) == {"MIX_TEST_PARTITION", Risk.pooled()} do
+      number =
+        Agent.get_and_update(pool, fn state ->
+          held = Map.get(state.held, dir, MapSet.new())
+          number = Enum.find(Stream.iterate(1, &(&1 + 1)), &(not MapSet.member?(held, &1)))
+
+          {number,
+           %{
+             held: Map.put(state.held, dir, MapSet.put(held, number)),
+             assigned: Map.put(state.assigned, index, number)
+           }}
+        end)
+
+      {List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"}), number}
+    else
+      {env, nil}
+    end
+  end
+
+  defp give_partition(_pool, _dir, nil), do: :ok
+
+  defp give_partition(pool, dir, number),
+    do:
+      Agent.update(pool, &update_in(&1, [:held, dir], fn held -> MapSet.delete(held, number) end))
+
+  # The lane at `index` under the partition it ran with, for its reruns alone.
+  defp assigned(pool, index, {name, dir, args, env} = lane) do
+    case Agent.get(pool, & &1.assigned[index]) do
+      nil ->
+        lane
+
+      number ->
+        {name, dir, args,
+         List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"})}
+    end
   end
 
   # A green lane given a run file whose log counts a passing test and whose
@@ -738,7 +992,7 @@ defmodule Gatehouse.Tests.Lanes do
       nil ->
         plan = budget(table)
         Mix.shell().info("budget: " <> plan.reason)
-        pid = slot_pool(units: plan.units)
+        pid = slot_pool(pool_opts(table, plan))
 
         try do
           Process.register(pid, :gatehouse_lane_slots)
@@ -754,55 +1008,135 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
+  # machine cap bounds the pool and live idle cores admit, the plan's
+  # reading seeding them.
+  defp pool_opts(table, plan) do
+    if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
+      [units: plan.units]
+    else
+      [
+        cap: Gatehouse.HeavyRun.machine_slots(),
+        idle: :sample,
+        seed: plan.idle,
+        headroom: Settings.get().headroom,
+        db_cases: plan.db_cases
+      ]
+    end
+  end
+
+  # The lane pool (`testing/FR-901`, `testing/FR-1242`, design D1). `units:`
+  # pins a fixed ceiling, as a pinned lane count does. Unpinned, `cap:` (the
+  # machine's slots) bounds it and `idle:` (a reader of idle cores, or
+  # `:sample` for this machine's sampler, `seed:` standing in until its first
+  # reading) admits a lane only while the idle cores, less one per lane in
+  # the settle window and one for it, stay at least one above `headroom:`.
+  # Free memory less `reserve:` and the costs in the settle window must
+  # cover a lane's cost either way, and one lane always starts when none
+  # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
+  # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
+  # start (nil without a reading), the cases of the held lanes together
+  # within `db_cases:`; a plain take is answered `:slot`.
   @doc false
   def slot_pool(opts) do
+    units = Keyword.get(opts, :units)
+
     state = %{
-      units: Keyword.fetch!(opts, :units),
+      cap: Keyword.get(opts, :cap, units),
+      idle: if(units, do: nil, else: Keyword.get(opts, :idle)),
+      seed: Keyword.get(opts, :seed),
+      headroom: Keyword.get(opts, :headroom, 2),
+      db_cases: Keyword.get(opts, :db_cases),
       free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
       reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
       settle: Keyword.get(opts, :settle, 30_000),
       recheck: Keyword.get(opts, :recheck, 2_000),
       held: %{},
       waiting: :queue.new(),
-      recent: []
+      recent: [],
+      timer: nil,
+      clock: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end),
+      idle_queued: 0,
+      lane_ms: 0,
+      last: nil
     }
 
-    spawn(fn -> pool_loop(state) end)
+    spawn(fn ->
+      idle = if state.idle == :sample, do: Gatehouse.Budget.idle_reader(), else: state.idle
+      pool_loop(%{state | idle: idle, last: state.clock.()})
+    end)
   end
 
   defp pool_loop(state) do
     receive do
-      {:take, lane, cost} ->
-        state |> Map.update!(:waiting, &:queue.in({lane, cost}, &1)) |> admit() |> pool_loop()
-
-      {:take, lane} ->
-        send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
-        pool_loop(state)
-
-      {:give, lane} when is_map_key(state.held, lane) ->
-        Process.demonitor(state.held[lane], [:flush])
-        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
-
-      {:DOWN, _ref, :process, lane, _reason} when is_map_key(state.held, lane) ->
-        state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit() |> pool_loop()
-
-      {:DOWN, _ref, :process, _lane, _reason} ->
-        pool_loop(state)
-
-      {:withdraw, lane, ref} ->
-        send(lane, {ref, :withdrawn})
-
-        state
-        |> Map.update!(:waiting, &:queue.filter(fn {l, _} -> l != lane end, &1))
-        |> pool_loop()
-
-      :recheck ->
-        state |> admit() |> pool_loop()
+      message -> state |> tick() |> handle(message) |> pool_loop()
     end
   end
 
+  # testing/FR-1242: the time a lane waited while at least the headroom and
+  # one more core sat idle, so a step can say its queue left cores unused.
+  defp tick(state) do
+    now = state.clock.()
+    cores = idle_cores(state)
+
+    idle_queued =
+      if :queue.is_empty(state.waiting) or cores == nil or cores < state.headroom + 1,
+        do: state.idle_queued,
+        else: state.idle_queued + max(now - state.last, 0)
+
+    # testing/FR-1243: lane-milliseconds held, the step's mean admitted lanes over its wall.
+    lane_ms = state.lane_ms + map_size(state.held) * max(now - state.last, 0)
+    %{state | idle_queued: idle_queued, lane_ms: lane_ms, last: now}
+  end
+
+  defp handle(state, {:take, lane, cost, :sized}),
+    do: state |> enqueue({lane, cost, true}) |> admit()
+
+  defp handle(state, {:take, lane, cost}), do: state |> enqueue({lane, cost, false}) |> admit()
+
+  defp handle(state, {:take, lane}) do
+    send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
+    state
+  end
+
+  defp handle(state, {:give, lane}) when is_map_key(state.held, lane) do
+    Process.demonitor(elem(state.held[lane], 0), [:flush])
+    state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+  end
+
+  defp handle(state, {:DOWN, _ref, :process, lane, _reason}) when is_map_key(state.held, lane),
+    do: state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+
+  defp handle(state, {:withdraw, lane, ref}) do
+    send(lane, {ref, :withdrawn})
+    Map.update!(state, :waiting, &:queue.filter(fn {l, _, _} -> l != lane end, &1))
+  end
+
+  defp handle(state, {:status, from, ref}) do
+    send(from, {ref, status(state)})
+    state
+  end
+
+  defp handle(state, :recheck), do: %{state | timer: nil} |> admit()
+  defp handle(state, _other), do: state
+
+  defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
+
+  defp status(state) do
+    %{
+      held: Map.keys(state.held),
+      waiting: for({lane, _, _} <- :queue.to_list(state.waiting), do: lane),
+      idle: idle_cores(state),
+      idle_queued: state.idle_queued,
+      lane_ms: state.lane_ms
+    }
+  end
+
+  defp idle_cores(%{idle: nil}), do: nil
+  defp idle_cores(state), do: state.idle.() || state.seed
+
   defp admit(state) do
-    now = System.monotonic_time(:millisecond)
+    now = state.clock.()
 
     state = %{
       state
@@ -813,27 +1147,54 @@ defmodule Gatehouse.Tests.Lanes do
       {:empty, _} ->
         state
 
-      {{:value, {lane, cost}}, waiting} ->
-        if room?(state, cost) do
-          send(lane, :slot)
+      {{:value, {lane, cost, sized?}}, waiting} ->
+        case room(state, cost) do
+          {:ok, cases} ->
+            send(lane, if(sized?, do: {:slot, cases}, else: :slot))
 
-          admit(%{
-            state
-            | waiting: waiting,
-              held: Map.put(state.held, lane, Process.monitor(lane)),
-              recent: [{now, cost} | state.recent]
-          })
-        else
-          Process.send_after(self(), :recheck, state.recheck)
-          state
+            admit(%{
+              state
+              | waiting: waiting,
+                held: Map.put(state.held, lane, {Process.monitor(lane), cases}),
+                recent: [{now, cost} | state.recent]
+            })
+
+          :wait ->
+            recheck(state)
         end
     end
   end
 
-  defp room?(%{held: held}, _cost) when map_size(held) == 0, do: true
-  defp room?(%{held: held, units: units}, _cost) when map_size(held) >= units, do: false
+  # One recheck timer at a time, however many takes were refused.
+  defp recheck(%{timer: nil} = state),
+    do: %{state | timer: Process.send_after(self(), :recheck, state.recheck)}
 
-  defp room?(state, cost) do
+  defp recheck(state), do: state
+
+  defp room(state, cost) do
+    cores = idle_cores(state)
+    settling = length(state.recent)
+
+    cases =
+      cores && min(Gatehouse.Budget.lane_cases(max(cores - settling, 0)), db_room(state))
+
+    cond do
+      map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
+      state.cap && map_size(state.held) >= state.cap -> :wait
+      not memory?(state, cost) -> :wait
+      cores == nil -> {:ok, nil}
+      cores - settling - 1 >= state.headroom + 1 and cases >= 2 -> {:ok, cases}
+      true -> :wait
+    end
+  end
+
+  defp db_room(%{db_cases: nil}), do: :infinity
+
+  defp db_room(state) do
+    state.db_cases - Enum.sum(for {_lane, {_ref, cases}} <- state.held, do: cases || 0)
+  end
+
+  defp memory?(state, cost) do
     case state.free.() do
       nil -> true
       free -> free - state.reserve - Enum.sum(Enum.map(state.recent, &elem(&1, 1))) >= cost
@@ -902,14 +1263,25 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   @doc """
-  The selected files of each base lane's directory, one set per rank
-  (`Gatehouse.Tests.Risk`), each split across as many lanes as its
-  partitions by recorded duration, each lane its own `MIX_TEST_PARTITION`,
-  longest first. A lane with no file is dropped; the
-  serial lane takes only the machine-global files, by name, in at most
-  #{@machine_global} partitions. Every lane gets the budget's `--max-cases`.
+  The step's queue (`testing/FR-1243`, design D3 and D4): the selected files
+  of each base lane's directory, one set per rank (`Gatehouse.Tests.Risk`),
+  each cut by recorded duration into the fewest items predicted at most the
+  step's share, the predicted total over the pinned lanes at once, else the
+  machine's slots, or one file an item. The queue runs by rank and then
+  longest first. A plain item's `MIX_TEST_PARTITION` is
+  `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
+  lane, a directory's machine-global files of a rank are one item of their
+  own with no partition. A lane with no file is dropped; the serial lane
+  takes only the machine-global files, by name, in at most #{@machine_global}
+  partitions. Every lane gets the budget's `--max-cases`. It prints the
+  step's predicted wall time and keeps it for the step's bound.
   """
-  def affected_lanes(table, root, selection) do
+  def affected_lanes(table, root, selection), do: affected_lanes(table, root, selection, [])
+
+  # The queue with `cap:` in place of the lanes at once the share divides
+  # by. Public for its test, which sets the cap.
+  @doc false
+  def affected_lanes(table, root, selection, opts) do
     partitions = partitions(table)
     lanes = table.base_lanes()
     dirs = lanes |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
@@ -934,61 +1306,137 @@ defmodule Gatehouse.Tests.Lanes do
     files = Map.new(Affected.lane_files(lanes, selection, held_tests, serial))
     held = Enum.flat_map(call(table, :held_tags, [], []), &["--exclude", "#{&1}"])
 
-    Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
-      files = files[name]
+    max_cases = max_cases(table)
 
-      {count, args, tier} =
-        case table.split(name) do
-          :serial ->
-            {min(serial_partitions(partitions), @machine_global), held, :machine_global}
+    groups =
+      Enum.flat_map(lanes, fn {name, app_dir, args, env} ->
+        files = files[name]
 
-          :partitioned ->
-            {partitions, args ++ held, :plain}
+        {count, args, tier} =
+          case table.split(name) do
+            :serial ->
+              {min(serial_partitions(partitions), @machine_global), held, :machine_global}
 
-          :single ->
-            {1, args ++ held, :plain}
-        end
+            _plain ->
+              {nil, args ++ held, :plain}
+          end
 
-      partitioned? = min(count, length(files)) > 1
-      ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
+        relative =
+          for {test, ms} <- durations[tier],
+              into: %{},
+              do: {Path.relative_to(test, app_dir), ms}
 
-      for {rank, files} <- ranked,
-          name = if(match?([_], ranked), do: name, else: Risk.named(name, rank)),
-          lane <-
-            rank_lanes({name, app_dir, args, env}, files, min(count, length(files)), %{
-              root: root,
-              durations: durations[tier],
-              max_cases: max_cases(table),
+        weighted =
+          Affected.async_weighted(relative, files, Path.expand(app_dir, root), max_cases)
+
+        ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
+        partitioned? = count != nil and min(count, length(files)) > 1
+
+        for {rank, files} <- ranked,
+            name = if(match?([_], ranked), do: name, else: Risk.named(name, rank)),
+            {name, kind, files} <- kinds(name, count, files, app_dir, serial, selection),
+            do: %{
+              lane: {name, app_dir, with_max_cases(args, max_cases), env},
+              rank: rank,
+              kind: kind,
+              files: files,
+              weighted: weighted,
               partitioned?: partitioned?
-            }),
-          do: lane
+            }
+      end)
+
+    total = groups |> Enum.map(&predicted(&1.files, &1.weighted)) |> Enum.sum()
+    cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
+    share = max(div(total, max(cap, 1)), 1)
+    recorded = Store.durations(store, :lane)
+    items = Enum.flat_map(groups, &items(&1, share))
+    longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+
+    # testing/FR-1243: the step's predicted wall time, kept for its bound.
+    Process.put(:gatehouse_queue_plan, %{total_ms: total, longest_ms: longest})
+
+    if items != [] do
+      Mix.shell().info(
+        "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
+          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+      )
+    end
+
+    items
+    |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane} ->
+      {rank, -Map.get(recorded, Affected.lane_key(app_dir, args), predicted), elem(lane, 0)}
     end)
-    |> Affected.longest_first(Store.durations(store, :lane))
+    |> Enum.map(&elem(&1, 2))
   end
 
-  # testing/FR-1073: one rank's files of a base lane, split across `count`
-  # lanes. A lane of a partitioned base lane keeps its partition, so it
-  # runs after, never beside, that partition's lane of another rank.
-  defp rank_lanes({name, app_dir, args, env}, files, count, run) do
-    groups = split(files, run.root, app_dir, run.durations, count, run.max_cases)
+  # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
+  defp queue_cap(table),
+    do: pinned(table, :at_once, "GATEHOUSE_TEST_LANES") || Gatehouse.HeavyRun.machine_slots()
 
-    for {{predicted, files}, index} <- Enum.with_index(groups, 1) do
+  # One rank's files of a base lane by how they run: the serial lane's in
+  # its fixed partitions; with no serial lane, a directory's machine-global
+  # files apart, with no partition, since a partition turns them off.
+  defp kinds(name, count, files, _app_dir, _serial, _selection) when is_integer(count),
+    do: [{name, {:fixed, min(count, length(files))}, files}]
+
+  defp kinds(name, nil, files, _app_dir, serial, _selection) when serial != nil,
+    do: [{name, :pooled, files}]
+
+  defp kinds(name, nil, files, app_dir, nil, selection) do
+    machine_global = Map.get(selection, :machine_global, MapSet.new())
+
+    {alone, pooled} =
+      Enum.split_with(files, &MapSet.member?(machine_global, Settings.in_app(app_dir, &1)))
+
+    for {name, kind, files} <- [
+          {name, :pooled, pooled},
+          {"#{name}-machine-global", :alone, alone}
+        ],
+        files != [],
+        do: {name, kind, files}
+  end
+
+  defp predicted([], _weighted), do: 0
+  defp predicted(files, weighted), do: files |> Affected.balanced(weighted, 1) |> hd() |> elem(0)
+
+  # testing/FR-1243: a group's items, `{rank, predicted, lane}`. A pooled
+  # group is cut into the fewest items predicted at most `share`, or one
+  # file an item; its items take their partition when they start. A
+  # serial lane's items keep their fixed partitions and run after, never
+  # beside, that partition's item of another rank.
+  defp items(%{lane: {name, app_dir, args, env}} = group, share) do
+    bins =
+      case group.kind do
+        {:fixed, count} -> Affected.balanced(group.files, group.weighted, count)
+        :pooled -> cut(group.files, group.weighted, share)
+        :alone -> Affected.balanced(group.files, group.weighted, 1)
+      end
+
+    count = length(bins)
+
+    for {{predicted, files}, index} <- Enum.with_index(bins, 1) do
       lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
       Mix.shell().info("  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s")
-      lane_args = with_max_cases(args, run.max_cases) ++ files
-      lane_env = if run.partitioned?, do: [{"MIX_TEST_PARTITION", "#{index}"} | env], else: env
-      {predicted, {lane, app_dir, lane_args, lane_env}}
+
+      lane_env =
+        case group.kind do
+          :pooled -> [{"MIX_TEST_PARTITION", Risk.pooled()} | env]
+          {:fixed, _} when group.partitioned? -> [{"MIX_TEST_PARTITION", "#{index}"} | env]
+          _alone -> env
+        end
+
+      {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}}
     end
   end
 
-  defp split(files, root, app_dir, durations, count, max_cases) do
-    durations =
-      for {test, ms} <- durations, into: %{}, do: {Path.relative_to(test, app_dir), ms}
+  defp cut(files, weighted, share) do
+    from = max(div(predicted(files, weighted) + share - 1, share), 1)
 
-    weighted =
-      Affected.async_weighted(durations, files, Path.expand(app_dir, root), max_cases)
-
-    Affected.balanced(files, weighted, count)
+    Enum.find_value(from..length(files)//1, Affected.balanced(files, weighted, length(files)), fn
+      count ->
+        bins = Affected.balanced(files, weighted, count)
+        if Enum.all?(bins, fn {ms, _files} -> ms <= share end), do: bins
+    end)
   end
 
   @doc """
@@ -1036,6 +1484,30 @@ defmodule Gatehouse.Tests.Lanes do
   defp single({name, app_dir, args, env}, max_cases),
     do: {name, app_dir, with_max_cases(args, max_cases), env}
 
+  # `command` with the `--max-cases` the plan gave it, `planned`, replaced by
+  # `cases`, the cases sized at the lane's start (`testing/FR-1242`); a
+  # lane's own value, nil cases or nil planned leave it. Public for its test.
+  @doc false
+  def resize(command, cases, planned) when is_integer(cases) and is_integer(planned) do
+    case Enum.split_while(command, &(&1 != "--max-cases")) do
+      {head, ["--max-cases", value | tail]} ->
+        if value == Integer.to_string(planned),
+          do: head ++ ["--max-cases", Integer.to_string(cases) | tail],
+          else: command
+
+      _ ->
+        command
+    end
+  end
+
+  def resize(command, _cases, _planned), do: command
+
+  # The planned `--max-cases` a lane may be resized from, nil when the
+  # cases are pinned.
+  defp sized_cases(table) do
+    if pinned(table, :cases, "GATEHOUSE_TEST_CASES"), do: nil, else: max_cases(table)
+  end
+
   defp with_max_cases({:script, _} = script, _cases), do: script
 
   defp with_max_cases(args, cases) do
@@ -1045,9 +1517,9 @@ defmodule Gatehouse.Tests.Lanes do
   defp serial_partitions(1), do: 1
   defp serial_partitions(partitions), do: div(partitions * 3, 2)
 
-  defp await_side_by_side([], _started, done), do: done
+  defp await_side_by_side([], _slots, _started, done), do: done
 
-  defp await_side_by_side(pending, started, done) do
+  defp await_side_by_side(pending, slots, started, done) do
     results =
       pending
       |> Enum.map(fn {_app, task} -> task end)
@@ -1069,11 +1541,11 @@ defmodule Gatehouse.Tests.Lanes do
       elapsed = System.monotonic_time(:second) - started
 
       Mix.shell().info(
-        "  [#{elapsed}s] still running: #{Enum.map_join(running, ", ", &elem(&1, 0))}"
+        progress_line(slots, Enum.map(running, fn {name, task} -> {name, task.pid} end), elapsed)
       )
     end
 
-    await_side_by_side(running, started, done)
+    await_side_by_side(running, slots, started, done)
   end
 
   defp report_side_by_side(lane, _log, :not_started) do

@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.ModelsTest do
   # protects: the product pins each role's model per blast radius, the
   # loop refuses an override or a checker on the model it checks, and
   # every turn is a run event with its usage.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Config, Log}
 

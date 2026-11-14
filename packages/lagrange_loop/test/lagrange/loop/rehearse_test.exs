@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.RehearseTest do
   # protects: a rehearsal runs one real coder turn on a scratch repository and
   # writes the CLI version, the model, the tree it ran on and the status
   # lines a person reads.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @tag :integration_cli
   @tag timeout: 600_000

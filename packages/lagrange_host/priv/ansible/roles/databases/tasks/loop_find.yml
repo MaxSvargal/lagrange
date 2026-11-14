@@ -48,5 +48,5 @@
         shared_mb: "{{ [128, (lagrange_total_mb | int * 0.15) | int] | max }}"
         cache_mb: "{{ [256, (lagrange_total_mb | int * 0.4) | int] | max }}"
         work_mb: 8
-        max_conn: 60
+        max_conn: "{{ lagrange_loop_db_max_connections }}"
         sized: "{{ lagrange_loop_found | length == 0 or (lagrange_loop_found[0] | int) < (lagrange_pg_version | int) }}"

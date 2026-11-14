@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-284 a reviewer turn runs under the coder's guards and is recorded
 defmodule Lagrange.Loop.ReviewerTurnTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HostProfile, Runner}
 
@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.ReviewerTurnTest do
 
     @impl true
     def turn(request, opts) do
-      send(opts[:test], {:review, File.ls!(opts[:slots]), request.on_call.(220_000)})
+      send(opts[:test], {:review, File.ls!(opts[:slots]), request.on_call.(220_000, "msg-1")})
       {:error, "the CLI crashed"}
     end
   end

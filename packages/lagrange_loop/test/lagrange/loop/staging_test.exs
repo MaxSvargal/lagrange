@@ -1,6 +1,9 @@
 # protects: coding-loop/FR-045 the watch deploys a stable base to staging and records it as a ref and a tag
 # protects: coding-loop/FR-046 a failed staging deploy rolls back when the new release serves and holds staging deploys only
 # protects: coding-loop/FR-309 the staging deploy runs the product's command
+# protects: coding-loop/FR-398 the staging deploy builds and installs a release
+# protects: coding-loop/FR-399 a failed build or install holds staging without a rollback
+# protects: coding-loop/FR-400 the release setting refuses what cannot deploy
 # protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
@@ -575,6 +578,120 @@ defmodule Lagrange.Loop.StagingTest do
       assert item.data["command"] == "sh scripts/staging-deploy.sh"
       assert item.data["output"] =~ "probe failed"
       assert item.data["rollback"] == nil
+    end
+
+    @release ~s([host: "dev", release: [row: "app", dir: "_build/prod/rel/app", env: [{"MIX_ENV", "prod"}]]])
+    @serve ["sudo", "-n", "/usr/local/sbin/lagrange-serve", "app"]
+
+    defp serves(runs),
+      do:
+        for(
+          {[_, _, _, _, _] = argv, d, _} <- runs,
+          List.starts_with?(argv, @serve),
+          do: {argv, d}
+        )
+
+    defp releasing(root) do
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      h
+    end
+
+    test "coding-loop/FR-398/S1 the loop builds and installs the release without a product script",
+         %{dir: dir} do
+      root = product!(dir, @release)
+      h = releasing(root)
+
+      assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
+
+      runs = ran()
+      assert deploys(runs) == []
+
+      assert [{["mix", "release", "--overwrite"], wt, env}] =
+               Enum.filter(runs, &match?({["mix", "release" | _], _, _}, &1))
+
+      assert {"MIX_ENV", "prod"} in env
+      assert {"GATEHOUSE_ACTOR", "runner"} in env
+      assert git!(wt, ["rev-parse", "HEAD"]) == h
+      assert [{argv, _}] = serves(runs)
+      assert List.last(argv) == Path.join(wt, "_build/prod/rel/app")
+      assert ref(root) == h
+      assert tag(root, "staging-#{today()}-1") =~ "digest: #{h}
+"
+    end
+
+    test "coding-loop/FR-398/S2 a custom build argv replaces the default", %{dir: dir} do
+      config =
+        ~s([host: "dev", release: [row: "app", dir: "rel", build: ["mix", "do", "deps.get", "+", "release"]]])
+
+      root = product!(dir, config)
+      releasing(root)
+
+      assert {:deployed, _} = staging_tick(root, []).staging
+      runs = ran()
+      assert Enum.any?(runs, &match?({["mix", "do", "deps.get", "+", "release"], _, _}, &1))
+      refute Enum.any?(runs, &match?({["mix", "release", "--overwrite"], _, _}, &1))
+    end
+
+    test "coding-loop/FR-399/S1 a failing build never installs", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert {:failed, %{step: "build"}} =
+               staging_tick(root, [{["mix", "release"], {"compile error\n", 1}}]).staging
+
+      runs = ran()
+      assert serves(runs) == []
+      assert rollbacks(runs) == []
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+      assert [item] = staging_items(root)
+      assert item.data["output"] =~ "compile error"
+    end
+
+    test "coding-loop/FR-399/S2 a failing install holds without a rollback", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert {:failed, %{step: "serve"}} =
+               staging_tick(root, [{@serve, {"probe failed\n", 1}}]).staging
+
+      runs = ran()
+      assert length(serves(runs)) == 1
+      assert rollbacks(runs) == []
+      assert deploys(runs) == []
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+    end
+
+    test "coding-loop/FR-400/S1 release and deploy together are refused" do
+      assert_raise ArgumentError, ~r/release.*deploy|deploy.*release/, fn ->
+        Lagrange.Loop.Config.validate(
+          staging: [release: [row: "app", dir: "rel"], deploy: ["true"]]
+        )
+      end
+    end
+
+    test "coding-loop/FR-400/S2 a release setting that cannot deploy is refused" do
+      for bad <- [
+            [row: "app", dir: "../rel"],
+            [row: "app", dir: "/abs/rel"],
+            [row: "app"],
+            [dir: "rel"],
+            [row: "App", dir: "rel"],
+            [row: "app", dir: "rel", build: []],
+            [row: "app", dir: "rel", env: ["MIX_ENV=prod"]]
+          ] do
+        assert_raise ArgumentError, ~r/release/, fn ->
+          Lagrange.Loop.Config.validate(staging: [release: bad])
+        end
+      end
+
+      assert Lagrange.Loop.Config.validate(staging: [release: [row: "app", dir: "rel"]])[
+               :staging
+             ][:release][:build] ==
+               ["mix", "release", "--overwrite"]
     end
 
     test "pause --staging holds staging deploys, named by its setter", %{dir: dir} do

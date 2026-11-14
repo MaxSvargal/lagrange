@@ -31,6 +31,7 @@ defmodule Ops.Gates do
     "source_rules" => :reads,
     "text" => :reads,
     "readonly" => :reads,
+    "shebang_mode" => :reads,
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
@@ -153,7 +154,7 @@ defmodule Ops.Gates do
     [compile | rest] = checks()
 
     static =
-      ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
+      ([compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
              command: "openspec.check --all",
@@ -376,6 +377,23 @@ defmodule Ops.Gates do
     ]
   end
 
+  # Rendered, sourced and data files keep mode 100644 on purpose; every other
+  # script must be 100755 (`testing/FR-1237`). Exception rule asked for in
+  # openspec/changes/fail-a-gate-in-seconds-on-a-missing-input/scr/001 (SCR-001).
+  @shebang_allow [
+    "packages/lagrange_host/priv/ansible/roles/*/templates/*.j2",
+    "packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh",
+    "packages/lagrange_host/test/fixtures/nftables/*.conf",
+    "packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf"
+  ]
+
+  defp shebang_mode do
+    %{
+      Gatehouse.Steps.step(:shebang_mode)
+      | run: fn _argv -> Gatehouse.ShebangMode.run(@root, allow: @shebang_allow) end
+    }
+  end
+
   # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
   # the globs of `Ops.DocLinks`.
   defp doc_links do
@@ -475,6 +493,7 @@ defmodule Ops.Gates do
       },
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
+      shebang_mode(),
       prompt_names(),
       doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
@@ -492,7 +511,7 @@ defmodule Ops.Gates do
         "loop.rehearsal",
         "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
         command: "Ops.LoopRehearsal.run/1",
-        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
@@ -772,6 +791,12 @@ defmodule Ops.Gates do
     }
 
   defp fail_late_deprecations(step), do: step
+
+  # The prepush list judges every open change; the scope is an argument of the
+  # step, so the step run alone with the same arguments judges the same set
+  # (`coding-loop/FR-360`).
+  defp all_scope(%Step{name: "loop.rehearsal"} = step), do: %{step | args: ["--scope", "all"]}
+  defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

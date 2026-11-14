@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-283 an answer to an overflow starts a new session from the continue prompt
 defmodule Lagrange.Loop.OverflowAnswerTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
 
