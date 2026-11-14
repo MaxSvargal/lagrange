@@ -1,3 +1,6 @@
+Recommended: none
+Blast-radius: coupled
+
 --- a/openspec/changes/derive-row-security-from-tenant-isolation/contract.yaml
 +++ b/openspec/changes/derive-row-security-from-tenant-isolation/contract.yaml
 @@ -19,3 +19,18 @@
