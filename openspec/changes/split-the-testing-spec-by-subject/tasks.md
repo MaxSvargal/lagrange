@@ -1,6 +1,11 @@
 ## 1. Prove the move
 
-- [ ] 1.1 Add `ops/scripts/check_split.exs` that reads `openspec/specs/testing/spec.md` and this change's four deltas and checks that every ADDED block equals the living block byte for byte, every REMOVED id has exactly one ADDED block, no id is in two capabilities, and none of the 26 ids of `split-the-testing-capability` is moved. Verify `elixir ops/scripts/check_split.exs split-the-testing-spec-by-subject` exits 0. Oracle: one changed word in a block of `specs/test-kit/spec.md` makes it exit non-zero and name the id; a block with its trailing blank line trimmed is reported as a byte difference. {tokens: 40000}
+- [x] 1.1 Add `ops/scripts/check_split.exs` that reads `openspec/specs/testing/spec.md` and this change's four deltas and checks that every ADDED block equals the living block byte for byte, every REMOVED id has exactly one ADDED block, no id is in two capabilities, and none of the 26 ids of `split-the-testing-capability` is moved. Verify `elixir ops/scripts/check_split.exs split-the-testing-spec-by-subject` exits 0. Oracle: one changed word in a block of `specs/test-kit/spec.md` makes it exit non-zero and name the id; a block with its trailing blank line trimmed is reported as a byte difference. {tokens: 40000}
+  Verify: `elixir ops/scripts/check_split.exs split-the-testing-spec-by-subject` exited 0 (92 blocks, 92 removed, 26 ids untouched).
+  Fault-injection: openspec/changes/split-the-testing-spec-by-subject/specs/test-kit/spec.md -- one word of the testing/FR-024 block changed ("twice" to "once")
+  Caught-by: ops/scripts/check_split.exs -- exit 1 with "testing/FR-024 (test-kit): byte difference from the living block"
+  Fault-injection: openspec/changes/split-the-testing-spec-by-subject/specs/test-kit/spec.md -- the blank line before the testing/FR-025 block deleted
+  Caught-by: ops/scripts/check_split.exs -- exit 1, byte difference naming testing/FR-024 (the block whose trailing blank line was trimmed)
 - [ ] 1.2 Rescan the open changes: for each `openspec/changes/*/specs/*/spec.md` outside the archive, list the `testing/FR-*` ids it ADDS or MODIFIES that this change removes. Verify the list is exactly the ten ids of design D3, and a new hit stays in `testing` and is added to that table. Oracle: a draft that modifies a moved id and is not in the table is named by the scan. {tokens: 25000}
 
 ## 2. Archive in a scratch worktree
