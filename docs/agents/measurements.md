@@ -100,3 +100,7 @@ MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate -
 ## From mechanism members in RESHER contracts (`derive-mechanism-members-in-contracts`)
 
 MEASURED 2026-11-14 in RESHER `land-1114i`, 115 open and archived `contract.yaml` files (68,197 lines, 1,454 resource entries): 542 lines list a mechanism member (`archive`, `archived`, `unarchive`, `restore_version`, `custom_values`, `contact_info`, `attachments`) and 140 comment lines explain them; 622 entries declare `archival: true` and 133 list `archive`; 2,543 lines list `id`, `inserted_at` or `updated_at`. In Axonn, 52 `tenant_id` lines beside 286 `multitenancy` lines. Records: the change's design, Evidence.
+
+## From one task's share of a change (`brief-a-lane-from-one-task`)
+
+MEASURED 2026-11-14 with `wc -c` at `0a76b40c5`: `verify-and-sync-a-products-richer-ash-contract` holds 34,988 bytes of artifacts; task 3.1 with the requirement and decision it cites is 3,463 bytes (9.9%), task 5.1 with its citations 2,693 bytes (7.7%). RESHER change 10 holds 200,957 bytes for 29 tasks. Records: the change's design, Evidence.
