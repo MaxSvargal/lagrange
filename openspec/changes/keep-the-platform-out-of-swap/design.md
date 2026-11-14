@@ -46,9 +46,13 @@ cluster's use (see Context); it does not steer swap-out.
 ### D2. The refusal sits in `swap_and_oom`
 
 The task that already refuses a sandbox `MemoryHigh` below the slice's
-`memory.current` also sums the four bounds (the serving slice, two
-clusters, the sandbox slice) against the swap file's size and fails in
-`--check` before any unit changes, naming each.
+`memory.current` also sums the bounds it writes (the serving slice, two
+clusters, the sandbox slice) and the `MemorySwapMax` that other products'
+`*.slice` units already hold on the host (`systemctl show`), against the
+swap file's size, and fails in `--check` before any unit changes, naming
+each. A shared host (Reelsberry beside Axonn) converges each product
+separately, so one product's run cannot see the other's bounds in its own
+variables; it reads them from systemd.
 
 ### Reuse record (Principle XI)
 
@@ -68,8 +72,14 @@ clusters, the sandbox slice) against the swap file's size and fails in
   a preview, which restarts.
 - [The tenants cluster's bound is too small for a host with many tenant
   databases] → the row is overridable per inventory; `A8` reports stalls.
+- [The sandbox slice is already at its bound: 991 MB in swap of 992M
+  (Context)] → it cannot swap more, so pressure the platform no longer
+  swaps out falls on the sandbox slice's reclaim, its `MemoryHigh`
+  throttle and oomd, which is FR-017's ranking. Raising the sandbox bound
+  is not part of this change; task 4.1 measures the host after converge
+  and the numbers decide whether a later change raises it.
 - [Lowering a bound does not bring swapped pages back] → they return as
-  they are touched; no restart (FR-387/S3).
+  they are touched; no restart (FR-396/S3).
 
 ## Migration Plan
 

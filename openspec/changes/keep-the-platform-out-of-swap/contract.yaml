@@ -8,12 +8,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-387/S1
-    test: contract/confinement_swap_bounds_test.exs
+  - id: deployment/FR-396/S1
+    test: test/confinement_swap_bounds_test.exs
     app: lagrange_host
-  - id: deployment/FR-387/S2
-    test: contract/confinement_swap_bounds_test.exs
+  - id: deployment/FR-396/S2
+    test: test/confinement_swap_bounds_test.exs
     app: lagrange_host
-  - id: deployment/FR-387/S3
-    test: contract/confinement_swap_bounds_test.exs
+  - id: deployment/FR-396/S3
+    test: test/confinement_swap_bounds_test.exs
+    app: lagrange_host
+  - id: deployment/FR-396/S4
+    test: test/confinement_swap_bounds_test.exs
     app: lagrange_host

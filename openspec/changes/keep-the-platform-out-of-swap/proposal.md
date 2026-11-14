@@ -24,7 +24,7 @@ sandbox burst became a host-wide stall at 37% `full` (design.md, Context).
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-387` (the platform and its databases
+- `deployment`: adds `deployment/FR-396` (the platform and its databases
   hold small swap bounds below the sandboxes').
 
 ## Non-Goals
