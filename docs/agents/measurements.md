@@ -87,3 +87,7 @@ MEASURED 2026-11-14 on the loop host, land/1114M: `mix gatehouse.passed.import p
 ## From the loop host's inbox (`keep-the-inbox-to-decisions`)
 
 MEASURED 2026-11-14 on the loop host: `mix lagrange.loop inbox` printed 1.5 MB; 206 `wait` items made 738 KB (median 263 B, max 92,678 B), each naming the whole `depends_on` chain; 228 untabbed lines of `openspec validate` output leaked in; 76 asks covered 25 changes; 47 asks shared one overflow cause; `--json` printed text. Records: the change's proposal.
+
+## From the loop host idle behind asks (`notice-a-loop-host-idle-behind-asks`)
+
+MEASURED 2026-11-14 on the loop host: for hours a load average of about 5 on 16 cores while every prioritized change was parked on an ask, 47 of the asks overflow asks with one cause; no stall item opened (a few loops stayed live) and no idle-red alarm fired. Records: the change's proposal.
