@@ -2944,10 +2944,18 @@ directory outside any gatehouse's `priv/githooks`.
 
 The `gatehouse-openspec` plugin's `SessionStart` hook SHALL find the
 checkout from the hook input's `cwd` and run `mix deps.get`, `mix compile`
-and `mix gatehouse.githooks` there. When a step fails, the session SHALL
-start and the hook's context SHALL name the checkout and the failed step.
-The hook SHALL be declared with a five-minute timeout, past which the
-session starts without it.
+and `mix gatehouse.githooks` there. It SHALL compile with `MIX_ENV=test`,
+the env `mix precommit` runs in, and run no compile in another env. When
+all three pass, it SHALL write a stamp under `_build/` holding the hash of
+`mix.lock` and that env; a later session whose stamp matches and whose
+`deps/` exists SHALL run only `mix gatehouse.githooks`. When a step fails,
+the session SHALL start and the hook's context SHALL name the checkout and
+the failed step. The hook SHALL stop waiting after 240 seconds, leave the
+remaining steps running in the background, writing their output to a log
+under `_build/` and the stamp when they pass, and its context SHALL name
+the checkout, the step still running and the log. The hook SHALL be
+declared with a five-minute timeout, past which the session starts without
+it.
 
 #### Scenario: a fresh linked worktree {#testing/FR-1003/S1}
 - **WHEN** a session opens in a linked worktree with an empty `deps/` while `$CLAUDE_PROJECT_DIR` names the main checkout
@@ -2958,8 +2966,23 @@ session starts without it.
 - **THEN** the session starts and the context names the checkout and `mix deps.get`
 
 #### Scenario: a slow preparation does not hold the session {#testing/FR-1003/S4}
-- **WHEN** the three steps together run past five minutes
-- **THEN** the hook's `SessionStart` entry, declared with a 300-second timeout, ends it and the session starts
+- **GIVEN** a `mix compile` that runs for longer than the hook's 240-second wait
+- **WHEN** a session opens
+- **THEN** the hook ends within the wait, its context names the checkout, `mix compile` and the log, and the stamp appears once the background steps pass
+
+#### Scenario: a prepared checkout is not prepared again {#testing/FR-1003/S5}
+- **GIVEN** a stamp holding the hash of the checkout's `mix.lock` and `test`, and a `deps/` directory
+- **WHEN** a session opens
+- **THEN** `mix gatehouse.githooks` is the only `mix` command the hook runs
+
+#### Scenario: a changed lock prepares again {#testing/FR-1003/S6}
+- **GIVEN** a stamp holding the hash of an earlier `mix.lock`
+- **WHEN** a session opens
+- **THEN** `mix deps.get` and `mix compile` run, and the stamp holds the hash of the current `mix.lock`
+
+#### Scenario: the hook compiles in the gates' env {#testing/FR-1003/S7}
+- **WHEN** the hook runs `mix compile` with no `MIX_ENV` in its environment
+- **THEN** `mix compile` runs with `MIX_ENV=test`, and no `mix` command runs with another env
 
 ### Requirement: `testing/FR-1043` - a push to main that removes a package a product still names is refused
 
@@ -3005,21 +3028,6 @@ reported as before.
 - **GIVEN** the range of S1 adding a line under `### Breaking` in `packages/gatehouse_openspec/CHANGELOG.md`
 - **WHEN** the canary runs
 - **THEN** its report names the failing product and step, and no missing entry
-
-### Requirement: `testing/FR-1013` — every declared screen action is tested without a hand-written test
-
-The derived surface suites SHALL have a `:screen` kind. For each screen
-and each item action it declares, the suite SHALL derive a check that
-finds the control by its action key, runs it as an actor the policy allows
-and asserts the action ran, and asserts that the control is absent for an
-actor the policy refuses. Each check SHALL be keyed
-`surface:screen:<key>/<action>`. Removing an action's control from the
-drawn page SHALL fail its check.
-
-#### Scenario: a declared action is found, runs and hides {#testing/FR-1013/S1}
-- **GIVEN** a screen declaring `archive` and the `:screen` kind registered
-- **WHEN** the suite runs
-- **THEN** a check keyed `surface:screen:<key>/archive` passes for an allowed actor and finds no control for a refused one
 
 ### Requirement: `testing/FR-1052` - the package surface step reuses what an unchanged file told it
 
@@ -3485,3 +3493,218 @@ the commands that finish the run.
 - **GIVEN** a host seam that refuses to connect
 - **WHEN** the handback runs
 - **THEN** the verdict is `pending-heavy` and the output names `lagrange-prepush` and `mix gatehouse.passed.import` with the commit
+
+### Requirement: `testing/FR-1207` - a failed background gate keeps its output and its shadow build is rebuilt
+
+`gate-worker.sh` SHALL write the whole output of each run to `gate.<key>.log` beside its queue files. A failed verdict SHALL name that file in `log`, and a failure with no parsed finding SHALL name it in its finding. After a failed run it SHALL remove the shadow worktree's `_build/`, so the next run clones the checkout's again.
+
+#### Scenario: a failed run leaves a log and no shadow build {#testing/FR-1207/S1}
+- **GIVEN** a gate run that prints several lines and fails
+- **WHEN** the worker records its verdict
+- **THEN** the verdict's `log` names a file holding every line, the finding names the file, and the shadow worktree holds no `_build/`
+
+### Requirement: `testing/FR-1208` - a light process command takes a gate slot of its own
+
+`Gatehouse.GateSlot.alias/2` and `hold/3` SHALL accept `light: true`, which takes one of two slots (the two ports below the gate pool's) that no other kind of command takes, so a light command never queues behind a gate run holding the whole gate pool. The root `mix.exs` SHALL wrap `openspec.check` as light.
+
+#### Scenario: a light command runs while the gate pool is full {#testing/FR-1208/S1}
+- **GIVEN** a gate pool of one slot held by a heavy command
+- **WHEN** three light commands ask
+- **THEN** two run at once and the third prints the wait line naming the two light holders, then runs when one ends
+
+### Requirement: `testing/FR-1234` - a recorded verdict is judged against the mirror's base
+
+A gate whose verdict is recorded or imported (`prepush`, `green`, a landing)
+SHALL use as its base the upstream ref of the resolved base branch, after a
+fetch of that remote no older than ten minutes, and SHALL say so in its base
+line. It SHALL refuse before its first step, naming both commits and the
+command that updates the branch, when the local base branch is behind its
+upstream ref. When the fetch fails and the last fetch is older than ten
+minutes it SHALL refuse naming the age; a base branch with no upstream SHALL
+be used as today, and the base line SHALL say "no mirror".
+
+#### Scenario: a stale local main {#testing/FR-1234/S1}
+- **GIVEN** a checkout whose local `main` is `340c3fa6f` and whose `origin/main` after the fetch is `223b30960`, a descendant
+- **WHEN** `mix prepush` starts
+- **THEN** it refuses before any step, naming both commits and `git -C ROOT fetch` followed by the fast-forward
+
+#### Scenario: a fresh mirror {#testing/FR-1234/S2}
+- **GIVEN** a checkout whose local `main` equals `origin/main` after a fetch
+- **WHEN** `mix prepush` starts
+- **THEN** the base line names `origin/main`, its commit and the fetch time, and the steps run
+
+#### Scenario: the remote is unreachable {#testing/FR-1234/S3}
+- **GIVEN** a fetch that fails and a last fetch 40 minutes old
+- **WHEN** `mix prepush` starts
+- **THEN** it refuses naming the 40 minutes and the remote
+
+### Requirement: `testing/FR-1235` - a pass line names its base, scope and count
+
+Every gate's closing line, and the line of each step that judges a set of
+items, SHALL name the base commit and its source, the step's scope, and how
+many items it judged. A step that judged no item SHALL print "0" and its
+reason, not a bare pass.
+
+#### Scenario: the prepush closing line {#testing/FR-1235/S1}
+- **GIVEN** a green prepush on base `origin/main` at `223b30960`
+- **WHEN** it ends
+- **THEN** the closing line names `223b30960`, `origin/main` and the tree, and the `loop.rehearsal` line names scope `all` and 37 changes judged
+
+#### Scenario: nothing judged {#testing/FR-1235/S2}
+- **GIVEN** a diff that changes no loop accounting file
+- **WHEN** the `loop.rehearsal` step runs
+- **THEN** its line says 0 changes judged and that the diff touches no accounting file
+
+### Requirement: `testing/FR-1259` - the shellcheck step takes a script by its shebang as well as its extension
+
+The `shellcheck` step SHALL check a changed file that still exists when its name ends in `.sh`, or when it has no extension and its first line is a shebang naming `sh`, `bash`, `dash` or `ksh`, directly or through `env`. A whole run SHALL check every tracked file that matches the same rule. A file whose shebang names another interpreter SHALL NOT be checked.
+
+#### Scenario: a changed extension-less script is planned {#testing/FR-1259/S1}
+- **GIVEN** changed files `bin/tool` (first line `#!/usr/bin/env bash`), `bin/probe` (`#!/bin/sh -eu`), `bin/script` (`#!/usr/bin/env python3`) and `bin/none.py`
+- **WHEN** the planner plans `shellcheck`
+- **THEN** it runs on `bin/tool` and `bin/probe` only
+
+#### Scenario: a whole run reads the tracked extension-less scripts {#testing/FR-1259/S2}
+- **GIVEN** a repository tracking `scripts/run.sh`, `files/lane-gate` (a bash shebang), `files/tool` (a python shebang) and `files/notes.txt`
+- **WHEN** the step runs with no file named
+- **THEN** shellcheck is given `scripts/run.sh` and `files/lane-gate` and neither of the others
+
+### Requirement: `testing/FR-1260` - the Ansible lint script prints lint output only
+
+`ops/scripts/ansible-lint.sh` SHALL print nothing of the collection install it runs when the install succeeds, so that every line it prints is ansible-lint's. When the install fails the script SHALL print the install output and exit with status 2.
+
+#### Scenario: a fresh install leaves no line behind {#testing/FR-1260/S1}
+- **GIVEN** a tree with no installed collections and an install that prints `community.general:10.7.0 was installed successfully`
+- **WHEN** the script runs
+- **THEN** it exits 0 and its output holds ansible-lint's line and not the install line
+
+#### Scenario: a failed install is shown {#testing/FR-1260/S2}
+- **GIVEN** an install that fails with `ERROR: galaxy is down`
+- **WHEN** the script runs
+- **THEN** it exits 2 and its output holds that line
+
+### Requirement: `testing/FR-1261` - a package test's temporary directory belongs to its run
+
+A test under `packages/*/test` that tags `:tmp_dir` SHALL tag it as `tmp_dir: Gatehouse.Tests.TmpDir.run()`, so that runs of one suite side by side in a checkout keep apart. A bare `:tmp_dir` tag SHALL fail a test of the repository.
+
+#### Scenario: no bare tag remains {#testing/FR-1261/S1}
+- **GIVEN** the package tests of the repository
+- **WHEN** an ops test reads every `@tag`, `@moduletag` and `@describetag` of `:tmp_dir`
+- **THEN** none is bare, and one that is bare is reported with its file and line
+
+### Requirement: `testing/FR-1045` - a package suite in a linked worktree starts from the lock
+
+Before Lagrange's gates run any package's suite in a linked worktree, the
+lane preparation SHALL bring the worktree's `deps/` to its `mix.lock`: it
+SHALL clone, copy-on-write where the disk allows, each dependency
+directory the worktree lacks from the main checkout, then run
+`mix deps.get` in the worktree, which fetches what is missing and replaces
+what does not match the lock. It SHALL write and honour the stamp of
+`testing/FR-1003`, so a worktree whose stamp matches its `mix.lock` runs
+no `mix deps.get`. A failed `mix deps.get` SHALL fail the lane and name
+the worktree and the dependency `mix` reported.
+
+#### Scenario: the hosting suite in a fresh worktree {#testing/FR-1045/S1}
+- **GIVEN** a linked worktree with an empty `deps/` whose main checkout holds `elixir_make`
+- **WHEN** the gates run the `lagrange_hosting` lane
+- **THEN** `muontrap` compiles and the lane's suite runs, and the output holds no `the dependency is not available`
+
+#### Scenario: deps cloned before a dependency bump {#testing/FR-1045/S2}
+- **GIVEN** a linked worktree whose `deps/oban` holds a version older than the one its `mix.lock` names
+- **WHEN** the gates run any package lane
+- **THEN** `deps/oban` holds the version the lock names before the lane's suite starts
+
+#### Scenario: a matching stamp fetches nothing {#testing/FR-1045/S3}
+- **GIVEN** a linked worktree whose stamp holds the hash of its `mix.lock`
+- **WHEN** the gates run a package lane
+- **THEN** no `mix deps.get` runs
+
+### Requirement: `testing/FR-1109` - one command makes a prepared lane worktree
+
+`mix gatehouse.lane.new NAME [--base REF] [--dir PATH]` SHALL run `git
+worktree add -b lane/NAME DIR BASE` (BASE defaults to `origin/main`, DIR to
+`<repo>-wt/NAME` beside the main checkout), clone the invoking checkout's
+`deps/` and `_build/` into DIR, copy-on-write where the OS allows, run the
+once-per-lock preparation of `testing/FR-1003` there, which installs the
+githooks, and print DIR. It SHALL refuse, before changing anything, a name
+whose branch or directory exists. A failed preparation SHALL keep the
+worktree and name it and the failed step.
+
+#### Scenario: a new lane worktree {#testing/FR-1109/S1}
+- **WHEN** `mix gatehouse.lane.new one` runs in a checkout holding `deps/` and `_build/`
+- **THEN** `lane/one` is checked out at the printed directory, which holds the checkout's `deps/` and `_build/` and the stamp of `testing/FR-1003`, and the preparation ran `mix deps.get` and `mix gatehouse.githooks` there
+
+#### Scenario: an existing branch or directory {#testing/FR-1109/S2}
+- **WHEN** the branch `lane/one` or the directory already exists
+- **THEN** the command fails naming which, and no branch or directory is created
+
+#### Scenario: a failed preparation {#testing/FR-1109/S3}
+- **WHEN** `mix deps.get` fails in the new worktree
+- **THEN** the command fails naming the directory and `mix deps.get`, and the worktree remains
+
+### Requirement: `testing/FR-1004` — a role's undefined variable fails precommit without a container
+
+`mix host.scenarios render` SHALL render every task and template of each role a Molecule scenario converges, with the vars that scenario gives it, and SHALL run in precommit with no container or VM. A name that is undefined where a task uses it SHALL fail the step, naming the scenario, the file, the line and the name. A task whose `when` is false for the scenario SHALL be skipped. A name a scenario's `lagrange_render_unbound` list names with a reason SHALL be printed and SHALL NOT fail the step.
+
+#### Scenario: a loop variable used outside its loop {#testing/FR-1004/S1}
+- **GIVEN** a role whose task outside an `include_tasks` loop uses a name derived from that loop's `loop_var`
+- **WHEN** `mix host.scenarios render` runs
+- **THEN** it fails naming the scenario, the task file, the line and the undefined name
+
+#### Scenario: a task guarded by a false condition {#testing/FR-1004/S2}
+- **GIVEN** a task using an undefined name under a `when` that is false for the scenario's vars
+- **WHEN** `mix host.scenarios render` runs
+- **THEN** the task is skipped and the step passes
+
+#### Scenario: a registered name {#testing/FR-1004/S3}
+- **GIVEN** a task using a name an earlier task in the role sets through `register`
+- **WHEN** `mix host.scenarios render` runs
+- **THEN** the name renders and the step passes
+
+#### Scenario: a listed name {#testing/FR-1004/S4}
+- **GIVEN** a scenario listing a name under `lagrange_render_unbound` with a reason
+- **WHEN** a task uses that name undefined
+- **THEN** the step passes and prints the name with its reason
+
+### Requirement: `testing/FR-1005` — a diff names the scenarios it reaches
+
+`mix host.scenarios affected RANGE` SHALL print each scenario whose converged roles hold a file the range changes, one per line. A role SHALL count as converged when `converge.yml` names it under `roles:`, through `include_role` or `import_role`, or through a converged role's `meta/main.yml` dependencies. A changed file under the Ansible tree outside every role SHALL name every scenario.
+
+#### Scenario: a changed task file {#testing/FR-1005/S1}
+- **GIVEN** a range changing one task file of a role only the `cohost` scenario converges
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints `cohost` and no other scenario
+
+#### Scenario: a role reached through a dependency {#testing/FR-1005/S2}
+- **GIVEN** a range changing a role another role lists in `meta/main.yml`
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints each scenario converging the depending role
+
+#### Scenario: a file outside every role {#testing/FR-1005/S3}
+- **GIVEN** a range changing a file under `group_vars`
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints every scenario
+
+### Requirement: `testing/FR-1006` — a failed test is rerun alone and called a bug or load
+
+A test lane SHALL rerun each failed test file alone, up to `GATEHOUSE_ALONE_RERUNS` times (default 3), stopping at the first failure. A test that fails in any rerun SHALL fail the lane and be reported as `fails alone`. A test that passes every rerun SHALL be reported as `passes alone` and SHALL leave the step `warned`, never `ok`. The lane's output SHALL NOT call a test `flaky`.
+
+#### Scenario: a test that fails alone {#testing/FR-1006/S1}
+- **GIVEN** a lane whose failed test fails on its second rerun alone
+- **WHEN** the lane finishes
+- **THEN** the lane fails and the summary names the test as `fails alone`
+
+#### Scenario: a test that passes alone {#testing/FR-1006/S2}
+- **GIVEN** a lane whose failed test passes all three reruns alone
+- **WHEN** the lane finishes
+- **THEN** the step is `warned`, the summary names the test as `passes alone`, and no output says `flaky`
+
+#### Scenario: the rerun count {#testing/FR-1006/S3}
+- **GIVEN** `GATEHOUSE_ALONE_RERUNS=5` and a failed test that passes every rerun alone
+- **WHEN** the lane finishes
+- **THEN** the test ran alone five times
+
+#### Scenario: too many failures to rerun {#testing/FR-1006/S4}
+- **GIVEN** a lane with eleven failed tests
+- **WHEN** the lane finishes
+- **THEN** no test is rerun and the lane fails with the run's status
