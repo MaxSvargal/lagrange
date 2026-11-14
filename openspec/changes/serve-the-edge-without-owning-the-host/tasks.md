@@ -6,7 +6,7 @@
 
 ## 2. Port guard (deployment/FR-399)
 
-- [ ] 2.1 Write `deployment/FR-399/S1` and `S2` first in `test/lagrange_serve_ports_script_test.exs` with a fake `ss` first on `PATH`, then add `files/lagrange-serve-ports`; verify both; oracle: treating every listener as passing fails S1.
+- [x] 2.1 Write `deployment/FR-399/S1` and `S2` first in `test/lagrange_serve_ports_script_test.exs` with a fake `ss` first on `PATH`, then add `files/lagrange-serve-ports`; verify both; oracle: treating every listener as passing fails S1.
   Fault-injection: files/lagrange-serve-ports -- the process-name comparison replaced by `true`
   Caught-by: test/lagrange_serve_ports_script_test.exs -- "a port held by another process names the holder"
 - [ ] 2.2 Write `deployment/FR-399/S3` first (task order read from `tasks/serve.yml`), then install the script, run it before the Caddyfile task with the resolved ports, and add `validate: caddy validate --adapter caddyfile --config %s` to the Caddyfile task; verify S3; oracle: moving the port check after the Caddyfile task fails S3.
