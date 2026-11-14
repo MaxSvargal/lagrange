@@ -512,6 +512,25 @@ esac
       assert seat |> File.read!() |> String.trim() == "2"
     end
 
+    test "a running unit listed with its .service suffix holds the seat its file records",
+         %{tmp_dir: dir, mirror: mirror, sha: sha, short: short} do
+      {_, 0} = helper(dir, ["develop"])
+      other = git(~w(commit-tree -m other develop^{tree} -p #{sha}), cd: Path.join(dir, "work"))
+      git(~w(push #{mirror} #{other}:refs/heads/other), cd: Path.join(dir, "work"))
+      other_short = String.slice(other, 0, 8)
+
+      for {held, taken_clone} <- [{1, 2}, {2, 1}] do
+        File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}.service\n")
+        File.write!(Path.join(logs(dir), "prepush-#{short}.seat"), "#{held}\n")
+        File.rm(Path.join(logs(dir), "prepush-#{other_short}.seat"))
+
+        {out, 0} = helper(dir, ["other"])
+
+        seat = Path.join(logs(dir), "prepush-#{other_short}.seat")
+        assert seat |> File.read!() |> String.trim() == "#{taken_clone}", out
+      end
+    end
+
     test "a freed first seat is taken again", %{tmp_dir: dir, short: short} do
       {_, 0} = helper(dir, ["develop"])
       File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
