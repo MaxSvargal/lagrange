@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.TenantIsolation.assert_isolated/2` also enforces each checked resource's table that carries any policy, so an opted-out product's own barrier runs with row-level security on (`platform/FR-248`).
 - `LagrangeTestKit.start/1` loads every module of the loaded applications before `ExUnit.start/1`, so no test waits on the code server for a first load under load.
 - The committing tests' cleanup waits on a locked row without the repo's query deadline, bounded by the test's own timeout.
 - The generic tier `:benchmark` holds a test that asserts a wall-clock bound; it is off unless `LAGRANGE_BENCHMARK=1`.
