@@ -2,6 +2,8 @@
 
 Reason (`verification/FR-1259` to `verification/FR-1270`): on 2026-11-14 a RESHER `prepush` with a mutation step ran 10 h 22 min, 2430 mutant runs over 31 files, and did not finish (`MEASURED 2026-11-14`). Mutation testing leaves every gate; these requirements make the on-demand run fast, honest and focused, and give it a weekly schedule.
 
+Reason (`verification/FR-1273` to `verification/FR-1276`): the owner asked on 2026-11-14 that the loop's agents mutate their own task's code and record the results, without slowing the loop, with metrics. A `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke on RESHER took 305 s, mostly constant overhead (`MEASURED 2026-11-14`): an in-task run is affordable only with a fixed budget and one warm baseline per task.
+
 ### Requirement: `verification/FR-1259` - mutants run in their own test database and job count
 
 `mutation: [partition_suffix:]` SHALL be appended to the `MIX_TEST_PARTITION` of the environment `mix gatehouse.mutate` is started in (empty when unset), and the result SHALL be that variable in every suite a run starts, after `mutation: [env:]`. `mutation: [jobs:]` SHALL be the default of `--jobs`, and `--jobs` SHALL win.
@@ -37,7 +39,7 @@ The baseline run of each app SHALL load a probe through `GATEHOUSE_MUTANT` that 
 
 ### Requirement: `verification/FR-1261` - each mutant runs only the test files that executed its clause
 
-With narrowing on (the default; `--no-narrow` turns it off), the baseline of a mutated file SHALL run its closure-picked tests (`verification/FR-023`) once with the file's modules cover-compiled, one test module at a time, and SHALL record for each test file the lines of the mutated file it executed. Each mutant of a `def` or `defp` clause SHALL then run only the picked test files that executed a line of its clause; a clause no test file executed SHALL make its mutants `uncovered` without a run. The record SHALL be cached under the sorted closure keys (`testing/FR-001`) of the picked test files, and a cached record SHALL stand for the baseline: a second run on the same keys SHALL start no covered run and no baseline run. A mutant outside a `def` or `defp` (`verification/FR-1266`) SHALL run every picked test file.
+With narrowing on (the default; `--no-narrow` turns it off), the baseline of a mutated file SHALL run its closure-picked tests (`verification/FR-023`) once with the file's modules cover-compiled, one test module at a time, and SHALL record for each test file the lines of the mutated file it executed. Each mutant of a `def` or `defp` clause SHALL then run only the picked test files that executed a line of its clause; a clause no test file executed SHALL make its mutants `uncovered` without a run. The record SHALL be cached per picked test file under that file's closure key (`testing/FR-001`), and a cached record SHALL stand for that file's baseline: a second run on the same keys SHALL start no covered run and no baseline run, and a run SHALL start a covered run only over the picked test files that have no record (`verification/FR-1273`). A mutant outside a `def` or `defp` (`verification/FR-1266`) SHALL run every picked test file.
 
 #### Scenario: a test that never calls the clause is not run {#verification/FR-1261/S1}
 - **GIVEN** a module with functions `a/1` and `b/1`, a test file that calls only `a/1` and one that calls only `b/1`, both picked by the closure
@@ -241,6 +243,96 @@ The `loop_host` role of `lagrange_host` SHALL install, for an account with a rep
 - **WHEN** it is accepted and the run repeats with `--to-inbox`
 - **THEN** the item is closed
 
+### Requirement: `verification/FR-1273` - an in-task run takes the task's tests, a budget in seconds and one warm baseline
+
+`--tests PATH` (repeatable) SHALL replace the closure's pick (`verification/FR-023`) by the named test files for every mutated file of the run; a named file that does not exist SHALL refuse the run before planning, naming it. `--budget-seconds N` SHALL be the budget of `verification/FR-1263` in seconds, and asking it with `--budget-minutes` SHALL refuse the run before planning. Within one clone, the covered record of `verification/FR-1261` SHALL be reused per test file, so a run that repeats after test files were added or changed SHALL start a covered run only over those files and no plain baseline, and the mutated file's own edits SHALL miss the record of every test file whose closure holds it.
+
+#### Scenario: a re-run after a new test covers only that test {#verification/FR-1273/S1}
+- **GIVEN** a run with `--tests test/a_test.exs` over a file whose function `f/1` has a survivor
+- **WHEN** `test/b_test.exs` is added and the run repeats with `--tests test/a_test.exs --tests test/b_test.exs`
+- **THEN** the covered run starts for `test/b_test.exs` only, no plain baseline starts, and the survivor's mutant runs `test/b_test.exs`
+
+#### Scenario: the named tests replace the closure's pick {#verification/FR-1273/S2}
+- **GIVEN** a mutated file whose closure picks `test/a_test.exs` and `test/b_test.exs`
+- **WHEN** the run is asked `--tests test/a_test.exs`
+- **THEN** no covered run, baseline or mutant runs `test/b_test.exs`
+
+#### Scenario: a budget in seconds stops the run {#verification/FR-1273/S3}
+- **GIVEN** mutants that each sleep 20 seconds, one job
+- **WHEN** the run is asked `--budget-seconds 30`, and then `--budget-seconds 30 --budget-minutes 1`
+- **THEN** the first ends within 30 seconds plus the stop grace with the rest `not_run` with reason `budget` and exits 0, and the second exits 1 before planning, naming both flags
+
+#### Scenario: an unknown test path is refused {#verification/FR-1273/S4}
+- **WHEN** the run is asked `--tests test/missing_test.exs`
+- **THEN** it exits 1 before planning and names `test/missing_test.exs`
+
+### Requirement: `verification/FR-1274` - a task's mutation tally is one line under the task
+
+`mix gatehouse.mutate --tally CHANGE/TASK` SHALL write under that task of `openspec/changes/CHANGE/tasks.md` one line `Mutants: K killed, S survived, E equivalent, T s`, replacing an earlier `Mutants:` line of that task and changing no other line, where, over every run tallied to that task in the clone: S counts the distinct mutants (by stable key) that survived any of them; E counts those of S accepted with `--equivalent` (`verification/FR-1270`); K counts the mutants whose last tallied outcome is `killed` or `timeout`; and T is the sum of those runs' wall seconds, rounded up. The tally SHALL keep the stable keys behind S under `_build/mutation/tally/`, so a later run cannot lower S. A survivor of S that the last run neither killed nor found accepted SHALL add `, O open`, and mutants ended `not_run` with reason `budget` SHALL add `, N not run (budget)`. A run with no unit in scope or whose every mutant ended `not_run` SHALL write `Mutants: skipped (REASON), T s`, with REASON `no unit`, `budget`, `loader` or `baseline`; the same line MAY be written by hand when no run was started. `Gatehouse.OpenSpec.TaskLedger` SHALL accept, under a ticked task, a `Mutants:` note of this form, and SHALL report a `Mutants:` note of another form, or whose E plus O exceeds S, as a finding naming the line; it SHALL NOT require the line and SHALL NOT read a mutation result.
+
+#### Scenario: a first tally names what was found {#verification/FR-1274/S1}
+- **GIVEN** a run of 40 seconds over a task's functions with 5 mutants `killed` and 2 `survived`
+- **WHEN** it is asked `--tally demo/1.2`
+- **THEN** task 1.2 gains the line `Mutants: 5 killed, 2 survived, 0 equivalent, 40 s, 2 open` and no other line of the file changes
+
+#### Scenario: a re-tally after a killing test and an accept keeps S {#verification/FR-1274/S2}
+- **GIVEN** the tally of S1, then a test that kills one survivor and `--equivalent` with a reason for the other
+- **WHEN** the run repeats for 20 seconds with `--tally demo/1.2`
+- **THEN** task 1.2 holds the one line `Mutants: 6 killed, 2 survived, 1 equivalent, 60 s`
+
+#### Scenario: nothing in scope is a skip {#verification/FR-1274/S3}
+- **WHEN** a run with no unit in scope is asked `--tally demo/1.2`
+- **THEN** task 1.2 gains `Mutants: skipped (no unit), T s` with T the run's seconds
+
+#### Scenario: the tick check accepts the line and names a malformed one {#verification/FR-1274/S4}
+- **GIVEN** an agent's diff ticking three tasks, one with `Mutants: 5 killed, 2 survived, 1 equivalent, 60 s`, one with no `Mutants:` line, and one with `Mutants: 3 killed, 1 survived, 2 equivalent, 9 s`
+- **WHEN** the `task_ledger` step runs
+- **THEN** its only finding names the third task's line
+
+### Requirement: `verification/FR-1275` - the implementer mutates what its task changed, inside a budget
+
+For a task without a `{no-behavior:` mark in a change whose blast radius is `coupled` or `critical`, the runner SHALL end the coder prompt's budget field with `mutation B s`, where B is the smaller of 300 and a tenth of the median wall seconds of the repository's last 20 `closed` task outcomes, rounded down, and 180 while fewer than 5 are recorded; for any other task the prompt SHALL name no mutation budget. `lagrange-lane-protocol` SHALL state, for a coder and for a lane agent: when the prompt names `mutation B s`, or, in a lane whose prompt names none, when the change is `coupled` or `critical` and the task changed behaviour (B then 180), the agent SHALL, after the task's tests are green and before its closing note or task commit, run `mix gatehouse.mutate` over only the functions and sections the task's diff changed (`--base HEAD --all-changed`, or `--function M.f/a` for each), with `--tests` naming the task's test files, `--budget-seconds` the budget left and `--tally CHANGE/TASK`; kill each survivor with a test in the same task or accept it with `--equivalent ID --reason TEXT`; repeat the run once within the budget left; and spend no more than B seconds in all. When the budget left cannot hold a run, the agent SHALL write `Mutants: skipped (budget), T s` and go on. A budget cut or an open survivor SHALL NOT fail the task, refuse its tick, hold its commit or start a repair round.
+
+#### Scenario: a coupled behaviour task gets a budget from the loop's own pace {#verification/FR-1275/S1}
+- **GIVEN** a `coupled` change and 20 `closed` task outcomes whose median wall time is 1500 seconds
+- **WHEN** the coder prompt of one of its behaviour tasks is built
+- **THEN** its budget field ends with `mutation 150 s`
+
+#### Scenario: the cap and the default {#verification/FR-1275/S2}
+- **WHEN** the median of the last 20 outcomes is 5000 seconds, and then only 3 outcomes are recorded
+- **THEN** the budget field ends with `mutation 300 s`, and then with `mutation 180 s`
+
+#### Scenario: no budget where no mutation is due {#verification/FR-1275/S3}
+- **WHEN** the coder prompt is built for a task of a `contained` change, and for a `{no-behavior: documentation}` task of a `critical` change
+- **THEN** neither prompt names `mutation`
+
+#### Scenario: the shipped skill tells the agent when and how {#verification/FR-1275/S4}
+- **WHEN** the `lagrange-lane-protocol` skill shipped by `gatehouse_openspec` is read
+- **THEN** it names `mutation B s`, `coupled` and `critical`, `mix gatehouse.mutate`, `--tests`, `--budget-seconds`, `--tally`, `--equivalent` and `Mutants: skipped (budget)`, and says that a budget cut never blocks a task
+
+#### Scenario: a skipped or open tally closes the task as any other {#verification/FR-1275/S5}
+- **GIVEN** a coder turn whose task's diff holds `Mutants: 4 killed, 1 survived, 0 equivalent, 170 s, 1 open`
+- **WHEN** the runner checks and commits the task
+- **THEN** the task is ticked and committed with no repair round, and the runner starts no `mix gatehouse.mutate`
+
+### Requirement: `verification/FR-1276` - metrics show what in-task mutation costs and finds, per week
+
+When the runner closes a task it SHALL read the task's `Mutants:` line (`verification/FR-1274`) from its notes and SHALL add its figures to the task's `closed` outcome: killed, survived, equivalent, open, not run, the skip reason and the seconds. `mix lagrange.loop metrics` SHALL print, after the day rows of `coding-loop/FR-275`, one row per ISO week the window meets, with: the tasks with a line; the mean mutation seconds per task with a line; the mutation share, the sum of their mutation seconds over the sum of their wall seconds, with its target of 10%; the tasks skipped or cut by the budget; the survivors found (sum of S); the survivors killed (sum of S minus E minus O); the equivalents; and the behaviour tasks of `coupled` or `critical` changes closed without a line. `metrics --mutation --json` SHALL print those week rows as a list of maps, and `metrics --json` SHALL print the rows of `coding-loop/FR-275` unchanged. When a task's close lifts its ISO week's share above 10% with at least 5 tasks with a line that week, the runner SHALL open one inbox item `kind: "mutation_share"` for the orchestrator, keyed `mutation_share:<ISO year>-W<week>`, naming the share, the target and the three tasks with the most mutation seconds; a later close the same week SHALL open no second item.
+
+#### Scenario: a week's figures {#verification/FR-1276/S1}
+- **GIVEN** in one ISO week three closed behaviour tasks of a `coupled` change: one of 1000 s with `Mutants: 5 killed, 2 survived, 1 equivalent, 60 s`, one of 2000 s with `Mutants: skipped (budget), 180 s`, and one of 1500 s with no line
+- **WHEN** `metrics --mutation --json` runs
+- **THEN** the week shows 2 tasks with a line, 120 seconds per task, a share of 8.0% against 10%, 1 skipped by budget, 2 survivors found, 1 killed, 1 equivalent and 1 task without a line
+
+#### Scenario: a share over target raises one item {#verification/FR-1276/S2}
+- **GIVEN** four tasks with a line in ISO week 2026-W46 at a share of 9%
+- **WHEN** a fifth closes and lifts the share to 12%, and then a sixth closes at 13%
+- **THEN** one open item `mutation_share` keyed `mutation_share:2026-W46` names 12.0% and 10%, and the sixth close opens none
+
+#### Scenario: the day rows stay as they were {#verification/FR-1276/S3}
+- **WHEN** `metrics --json` runs over the days of S1
+- **THEN** it prints the day and total rows of `coding-loop/FR-275` only, with the same keys as before
+
 ## MODIFIED Requirements
 
 ### Requirement: `verification/FR-020` — mutation testing runs only when asked
@@ -251,6 +343,11 @@ or when the weekly unit of `verification/FR-1269` starts it. No
 step `Gatehouse.Steps` builds, no preset, no git hook and no CI workflow
 SHALL invoke it, directly or through a function it calls. Its results
 SHALL NOT fail any gate, and the weekly run SHALL NOT write a red verdict.
+The implementer's in-task run of `verification/FR-1275` is an agent's
+invocation: no runner check, gate step or hook SHALL start it, and a
+budget cut or a survivor SHALL NOT refuse a task's tick or commit. Reading
+the form of a task's `Mutants:` line (`verification/FR-1274`) reads no
+mutation result.
 
 #### Scenario: no gate runs the task {#verification/FR-020/S1}
 - **WHEN** the repository's gate aliases, the functions they call, its git hooks and its CI workflows are read

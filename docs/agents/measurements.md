@@ -87,3 +87,5 @@ MEASURED 2026-11-14 on the loop host, land/1114M: `mix gatehouse.passed.import p
 ## From the RESHER mutation prepush (`run-mutation-testing-on-demand-and-weekly`)
 
 MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
+
+MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke took 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs. Record: the change's design D11, D12 and Measurements.

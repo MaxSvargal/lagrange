@@ -35,7 +35,7 @@ The baseline already runs each app's picked tests unmutated. It now sets `GATEHO
 
 ### D3. One covered baseline, serial, cached by closure keys
 
-The probe prelude calls `:cover.compile_beam/1` on the mutated file's modules only (a handful, not the app) and adds an ExUnit formatter that on `{:module_started, _}` resets those modules and on `{:module_finished, m}` reads `:cover.analyse(mod, :calls, :line)` and appends `{test file, executed lines}` to a JSON file. Attribution needs one test module at a time, so the covered baseline runs with `--max-cases 1`; it is paid once per cache key, and its pass also stands for the baseline (its elapsed time sets the default timeout). Key: SHA-256 of the sorted `{test, key}` pairs from `Closure.keys_in/3` of the picked tests plus the engine version; value under `_build/mutation/cover/<key>.json`. A clause's tests are those whose executed lines meet `first..last` of the clause; for a `def` with several clauses, each clause is its own range. A module-body mutant (D6) is evaluated at compile time, which cover cannot see, so it runs every picked test file.
+The probe prelude calls `:cover.compile_beam/1` on the mutated file's modules only (a handful, not the app) and adds an ExUnit formatter that on `{:module_started, _}` resets those modules and on `{:module_finished, m}` reads `:cover.analyse(mod, :calls, :line)` and appends `{test file, executed lines}` to a JSON file. Attribution needs one test module at a time, so the covered baseline runs with `--max-cases 1`; it is paid once per cache key, and its pass also stands for the baseline (its elapsed time sets the default timeout). Key, per picked test file: SHA-256 of that file's key from `Closure.keys_in/3` plus the engine version; value under `_build/mutation/cover/<key>.json` holding the file's executed lines per mutated file and its elapsed time. A run covers only the picked files without a record, in one serial run (D11). Per file rather than per set, so a task that adds one test pays for that test only (`verification/FR-1273`); the mutated file is in every picking file's closure, so an edit to it misses them all, as it must. A clause's tests are those whose executed lines meet `first..last` of the clause; for a `def` with several clauses, each clause is its own range. A module-body mutant (D6) is evaluated at compile time, which cover cannot see, so it runs every picked test file.
 
 Rejected: per-test-file `--cover` runs (the 2026-11-06 bug); line-level selection as the primary choice (the closure stays the superset, `testing/FR-001`); concurrent covered runs with per-process attribution (ExUnit runs async modules in shared processes).
 
@@ -77,12 +77,43 @@ Operators: `policy_flip` rewrites the call name `authorize_if` to `forbid_if` an
 
 `test/mutation_accepted.tsv` (setting `accepted:`), one row per stable key: key hash, unit, operator, from, to, reason, date. Writing goes through `Gatehouse.Bookkeeping`'s keyed rows so two lanes accepting different mutants merge (`verification/FR-050`). The planner drops accepted mutants after planning and counts them; a row whose unit is planned and whose key matches no mutant is printed `stale accepted row <path>:<line>`. `--equivalent` is a new flag beside `--accept` (`verification/FR-026`), which keeps writing `Survivor-accepted:` under a task for a change's record. Rejected: an in-source comment annotation, which `Code.string_to_quoted/2` drops, which moves with refactors silently, and which Ash DSL lines make noisy; it stays an open question.
 
+### D11. The in-task run: the task's tests, seconds, one warm baseline
+
+The owner asked (2026-11-14) that the loop's agents mutate their own task's code and record the results, without slowing the loop. The 305 s smoke on `Resher.Clock.travel/2` (Measurements) was mostly constant overhead: application boot, compile, and a baseline over every test the closure picks for the module. An in-task run therefore pays for the baseline, not for the mutants, and three things bound that:
+
+- `--tests PATH` replaces the closure's pick by the task's own test files (those its diff touches and those its verify step names). The question an in-task run answers is whether this task's tests pin this task's code; the weekly rotation (D8, D9) keeps the full closure. A survivor that another test file already kills is answered by adding that file to `--tests` and repeating, not by a redundant test.
+- The covered record is kept per test file (D3), so the task's second run, after its killing tests, covers the new test files only and starts no plain baseline. One warm baseline per task: the first run pays it, the repeat reuses it.
+- `--budget-seconds N` is the D5 deadline in seconds; a budget in minutes is too coarse for a 180 s allowance.
+
+`--base HEAD --all-changed` is the task's diff: the runner commits each task, and a lane commits after the gate, so `HEAD` is the previous task's commit and the working tree holds this task's edits. `--all-changed` keeps changed code outside `focus:` (D7), since a coupled change's task is worth its own check whatever the focus says.
+
+### D12. The budget: 10% of the loop's pace, at most 300 s
+
+The runner computes B when it builds a coder prompt for a behaviour task of a `coupled` or `critical` change (`Lagrange.Loop.Tasks.radius/2`, the task's `{no-behavior:` mark) and ends the budget field (`coding-loop/FR-143`) with `mutation B s`, a field, not an instruction: the how lives in `lagrange-lane-protocol`.
+
+- **Share 10%.** It is the weekly target of D13, so a task that keeps its budget cannot by itself lift the week over target; the metric then reads whether budgets hold and whether the estimate fits, not a second policy. The base is the median wall time of the repository's last 20 `closed` outcomes, the loop's own pace, since a task's own wall time is unknown when its prompt is built.
+- **Cap 300 s.** The 305 s smoke is the cost of one cold, unnarrowed run of one small function. An in-task run with `--tests` and a warm record should cost a fraction of it; the cap says it may never cost more than the run that prompted this change, and five minutes is about what a person waiting on a task notices.
+- **Default 180 s** while fewer than 5 outcomes exist: a tenth of a 30-minute task.
+- **Over budget is a skip, never a block.** The agent passes the budget left to `--budget-seconds`; a cut run writes its tally with `N not run (budget)` or `skipped (budget)`, and the task closes as any other. The changed units' hashes changed, so the weekly rotation takes them second (D8): a skip is postponed, not lost.
+
+Contained changes and `{no-behavior:` tasks get no budget: the cost would buy little where nothing couples.
+
+### D13. The tally line and the weekly metrics
+
+`--tally CHANGE/TASK` is a third destination of `Gatehouse.OpenSpec.MutationRecorder` beside `--record` and `--accept`, and leaves their `Fault-injection:`, `Caught-by:` and `Survivor-accepted:` lines alone. It writes one line, `Mutants: K killed, S survived, E equivalent, T s`, plus `, O open` and `, N not run (budget)` when non-zero, or `Mutants: skipped (REASON), T s`. S is what the task found and never falls: the stable keys behind it are kept under `_build/mutation/tally/<change>/<task>.json`, so the repeat after the killing tests rewrites K and T and keeps S. Survivors killed in the task are then S minus E minus O, with no fourth count on the line. `TaskLedger` parses the line's form only, never requires it, and never reads a result: a missing line is a metric (`unrecorded`), not a finding.
+
+The runner reads the line when it closes a task and adds its figures to the `closed` outcome beside `wall_ms`, so `metrics` needs no second store. Weeks are ISO weeks of the close. The share is over the tasks with a line, mutated or skipped, not over all tasks: diluting it with contained tasks would hide a slow run. The `mutation_share` item is keyed by week and waits for 5 tasks with a line, so one slow first task of a Monday does not page the orchestrator. Lanes have no runner and no `closed` outcome; their lines stay in `tasks.md` and in the hand-back, outside the metric.
+
+Rejected: a gate step that runs the in-task mutation (`verification/FR-020`); a hook after the green tests (the same, and it would bill every task); requiring the line in `tick_requires:` (Q4).
+
 ## Risks
 
 - A covered baseline serial run is slower than the parallel baseline once per key; on a large picked set it can cost minutes. It is paid once per test content, and `--no-narrow` is the exit.
 - Cover-compiling a module that a test also hot-reloads, or a NIF module, can fail; the probe then writes no coverage, the runner logs it and falls back to every picked test for that file.
 - Ash mutants can survive falsely where a caller inlined the resource at compile time (D6); the summary marks `:ash` survivors so a reader checks them first.
 - A rotation on a clone that lost `_build` restarts from never-run units; that is only lost order, not lost results.
+- The tally line's T is the engine's measured wall time, but the line is text an agent can edit; the runner trusts it as it trusts `Fault-injection:`. A share far under the weekly rotation's measured rate (task 6.3) is the hint, and the reviewer reads the line.
+- `--tests` can report a survivor that a test outside the task kills (D11); the cost is one repeat with that file added.
 
 ## Fault-injection plan
 
@@ -92,10 +123,13 @@ Every behaviour task names an edit that must turn its tests red and the oracle t
 
 - `MEASURED 2026-11-14`: RESHER prepush with `mutants.check`, 10 h 22 min, 2430 mutant runs over 31 files, not finished (owner's report; `docs/agents/measurements.md`).
 - `MEASURED 2026-11-06`: RESHER `mutants.check` on a three-module diff, 4 h 18 min 44 s, 279 `--cover` processes, 8 mutants (RESHER `docs/agents/measurements.md` line 68).
-- Not measured: the covered baseline's cost against a plain one, and the weekly mutant rate on the loop host. Tasks 2.1 and 6.2 measure them.
+- `MEASURED 2026-11-14`: RESHER `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke, 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs (orchestrator's report; `docs/agents/measurements.md`). Basis of D11 and D12.
+- Not measured: the covered baseline's cost against a plain one, the weekly mutant rate on the loop host, and an in-task run with `--tests` and a warm record. Tasks 2.2, 6.3 and 8.6 measure them.
 
 ## Open questions
 
 - Q1. Equivalent mutants: accept file or in-source annotation? Pick: the file (D10).
 - Q2. `--to-inbox` through a second setting `inbox:` or by making `recorder:` a list? Pick: `inbox:`, one module per destination, no ordering rules.
 - Q3. Should the diff scope honour `focus:` by default (D7)? Pick: yes; a product without focus is unchanged.
+- Q4. Should the tick check require the `Mutants:` line on behaviour tasks of `coupled` and `critical` changes? Pick: not yet; `metrics` counts the tasks without one, and two weeks of that count decide.
+- Q5. Should the budget's share and cap be settings? Pick: no setting yet; the two numbers live as module attributes beside the budget code, and a change to them cites a measured week (task 8.6).
