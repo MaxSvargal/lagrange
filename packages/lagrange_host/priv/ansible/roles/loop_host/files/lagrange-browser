@@ -1,0 +1,46 @@
+#!/bin/sh
+# Managed by ops/ansible (role loop_host, deployment/FR-358).
+#
+# Prepare a product's browser tier as the account that runs it:
+#   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME
+#
+#   `npm ci` in ASSETS_DIR when its package-lock.json changed since the last good run or node_modules is gone,
+#   then the Playwright browser the installed Playwright pins, when that version changed. Each step records a
+#   stamp in STATE_DIR (named with KEY) only after it succeeded. No root step: when the browser's shared
+#   libraries do not resolve, they are named and nothing is installed.
+#
+# Prints `changed: npm`, `changed: browser`, `warning: ...` and, with exit 1, `failed: ...` lines.
+set -u
+
+dir="$1" state="$2" key="$3" home="$4"
+lock="$dir/package-lock.json"
+[ -f "$lock" ] || { echo "warning: no package-lock.json in $dir"; exit 0; }
+mkdir -p "$state"
+export PLAYWRIGHT_BROWSERS_PATH="$home/.cache/ms-playwright"
+
+fail() {
+  echo "failed: $1"
+  printf '%s\n' "$2" | tail -n 5
+  exit 1
+}
+
+hash="$(sha256sum < "$lock")"
+if [ "$(cat "$state/browser_npm.$key" 2>/dev/null)" != "$hash" ] || [ ! -d "$dir/node_modules" ]; then
+  out="$(cd "$dir" && npm ci 2>&1)" || fail "npm ci in $dir" "$out"
+  printf '%s\n' "$hash" > "$state/browser_npm.$key"
+  echo "changed: npm"
+fi
+
+out="$(cd "$dir" && npx --no-install playwright --version 2>&1)" || fail "playwright --version in $dir" "$out"
+version="$(printf '%s\n' "$out" | awk '{print $NF}' | tail -n 1)"
+if [ "$(cat "$state/browser_pw.$key" 2>/dev/null)" != "$version" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH" ]; then
+  out="$(cd "$dir" && npx playwright install chromium-headless-shell 2>&1)" || fail "playwright install in $dir" "$out"
+  printf '%s\n' "$version" > "$state/browser_pw.$key"
+  echo "changed: browser"
+fi
+
+find "$PLAYWRIGHT_BROWSERS_PATH" -type f \( -name headless_shell -o -name chrome-headless-shell \) 2>/dev/null | while IFS= read -r bin; do
+  missing="$(ldd "$bin" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')"
+  [ -z "$missing" ] || echo "warning: $bin lacks the shared libraries $missing; no package is installed here"
+done
+exit 0

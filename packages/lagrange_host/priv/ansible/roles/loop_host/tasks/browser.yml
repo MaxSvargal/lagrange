@@ -1,0 +1,31 @@
+# The row's browser tier, prepared as the account (deployment/FR-358): npm ci in the declared assets directory and the
+# Playwright browser its lock file pins, each only when its stamp moved. A failed step is named and leaves no stamp.
+- name: The row's browser tier, prepared as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - "{{ lagrange_loop_browser }}"
+      - "{{ lagrange_repo_path }}/{{ lagrange_repo.assets }}"
+      - "{{ lagrange_acct_home }}/.local/state/lagrange"
+      - "{{ lagrange_repo_name }}"
+      - "{{ lagrange_acct_home }}"
+  register: lagrange_repo_browser
+  changed_when: "lagrange_repo_browser.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  failed_when: false
+  when:
+    - lagrange_repo.assets is defined
+    - lagrange_repo_git.stat.exists
+    - not ansible_check_mode
+
+- name: A browser tier that could not be prepared, or whose libraries do not resolve, is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the browser tier of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} is not ready:
+      {{ ((lagrange_repo_browser.stdout_lines | select('match', '(warning|failed): ') | list) + (lagrange_repo_browser.stderr_lines | default([]) | select | list)[-1:] + (lagrange_repo_browser.stdout_lines | reject('match', '(warning|failed|changed): ') | list)[-5:]) | join(' | ') }}
+  when:
+    - lagrange_repo_browser is not skipped
+    - >-
+      lagrange_repo_browser.rc != 0 or
+      (lagrange_repo_browser.stdout_lines | select('match', 'warning: ') | list | length > 0)

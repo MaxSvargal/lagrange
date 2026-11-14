@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-359).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
@@ -218,18 +218,15 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
-    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 assets=$7 wrap=$8 repo=$9 vfile=${10} verdict=${11} gate=${12}
+    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 assets=$7 wrap=$8 repo=$9 vfile=${10} verdict=${11} gate=${12} browser=${14}
     [ -z "${13}" ] || export LAGRANGE_VERDICTS="${13}"
     run="${INVOCATION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
     started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "$gate $sha $run" > "${done_file%.exit}.run"
     [ -z "$verdict" ] || "$verdict" started "$gate" "$sha" "$run" repo="$repo" log="$log" || true
-    # The assets steps of the row (deployment/FR-360/S2): npm ci when the lock file changed since the last good one, then the browser.
-    prepare_assets() {
-      ( cd "$assets" && lock="$(cksum < package-lock.json)" \
-        && { [ "$(cat node_modules/.lagrange-lock 2>/dev/null)" = "$lock" ] || { npm ci && mkdir -p node_modules && printf "%s\n" "$lock" > node_modules/.lagrange-lock; }; } \
-        && npx playwright install chromium-headless-shell )
-    }
+    # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
+    # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
+    prepare_assets() { "$browser" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME"; }
     # With a queue set the alias of the product runs through the gate wrapper, so a green run records its pass (`testing/FR-1226`).
     run_gate() { if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}; else mix prepush ${since:+--since "$since"}; fi; }
     # Every branch of the mirror, the base included: the gates diff against the local base branch, and a
@@ -238,7 +235,7 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
       && git checkout -q --detach "$sha" \
       && git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} \
       && mix deps.get \
-      && { [ -z "$assets" ] || prepare_assets; } \
+      && { [ -z "$assets" ] || prepare_assets || true; } \
       && run_gate \
       && { [ -z "$nightly" ] || LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; } ) > "$log" 2>&1
     code=$?
@@ -258,7 +255,7 @@ systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
     [ -z "$verdict" ] || "$verdict" end "$gate" "$sha" "$run" "$code" repo="$repo" base="$base" log="$log" \
       steps_from="$log" started_at="$started_at" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${PREPUSH_ASSETS:-}" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
-  "${LAGRANGE_VERDICTS:-}"
+  "${LAGRANGE_VERDICTS:-}" "${PREPUSH_BROWSER:-}"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
 

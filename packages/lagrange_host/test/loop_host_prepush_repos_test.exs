@@ -76,6 +76,7 @@ esac
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @rows,
@@ -193,7 +194,9 @@ esac
 
     test "a repository without assets runs no assets step", %{tmp_dir: dir} do
       {_, 0} = helper(dir, ["demo", "develop"])
-      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^np[mx] /))
+
+      # The converge prepares the loop checkout of a row with assets (`deployment/FR-358`); only the demo row is asked about.
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^np[mx] .* in .*\/(loops|prepush)\/demo\b/))
     end
   end
 end
