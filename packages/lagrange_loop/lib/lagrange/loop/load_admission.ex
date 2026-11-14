@@ -2,10 +2,11 @@ defmodule Lagrange.Loop.LoadAdmission do
   @moduledoc """
   Whether a new coder turn may start on a machine that runs turns already
   (`coding-loop/FR-412`): not while the one-minute load is over
-  `load_per_core` times the cores. With no turn running, or every machine
-  slot taken, it does not ask. The wait is the hold `load:<turns dir>`,
-  which status shows with the load and the bound and which lifts once the
-  load falls.
+  `load_per_core` times the cores, half that while a proof runs
+  (`coding-loop/FR-413`). With no turn running, or every machine slot
+  taken, it does not ask. The wait is the hold `load:<turns dir>`, which
+  status shows with the load and the bound and which lifts once the load
+  falls.
   """
   @moduledoc tier: :internal
 
@@ -34,7 +35,7 @@ defmodule Lagrange.Loop.LoadAdmission do
       true
     else
       reading = (reader || (&HostProfile.reading/0)).()
-      bound = per_core * reading.cores
+      bound = per_core * reading.cores / if(reading.proof, do: 2, else: 1)
 
       if reading.load > bound do
         hold(dir, "waiting: load #{figure(reading.load)} over #{figure(bound)}", bound)

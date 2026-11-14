@@ -117,4 +117,23 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
   end
+
+  @tag scenario: "coding-loop/FR-413/S1"
+  test "a proof halves the bound", %{dir: dir} do
+    profile = profile!(dir)
+    running_turn!(profile)
+    {agent, reader} = reading!(%{load: 5.0, cores: 4, proof: true})
+
+    turn = start(profile, dir, reader)
+    waited_two_reads(turn)
+
+    refute_received :turn_started
+    assert Status.report(dir) =~ "waiting: load 5 over 4"
+
+    Agent.update(agent, &%{&1 | proof: false})
+    wake(turn)
+
+    assert_receive :turn_started, 5_000
+    assert {:ok, _} = Task.await(turn, 5_000)
+  end
 end
