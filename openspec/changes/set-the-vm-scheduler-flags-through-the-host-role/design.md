@@ -195,3 +195,5 @@ entries pass (`deployment/FR-397/S1` to `S3`). The host reading of task
   value for every child; (c) a gatehouse setting that bounds the gate VM
   itself without passing the bound to children. Recommendation: (a) now,
   and decide (b) or (c) on task 3.1's reading of the top VMs' CPU.
+  Decision (orchestrator for the owner, standing permission 13,
+  2026-11-14): (a) now; (b) or (c) after task 3.1.

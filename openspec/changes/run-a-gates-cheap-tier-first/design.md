@@ -247,3 +247,9 @@ barrier off without one.
   bridge splits its alias into gate steps so the tier and `affected`
   selection reach it; (b) the loop carries a warm stale manifest into each
   worktree; (c) leave it. Recommendation: (a), as a RESHER change.
+  Decision (orchestrator for the owner, standing permission 13,
+  2026-11-14): (a), as a RESHER change. Also note that
+  `start-loop-worktrees-from-a-warm-build` seeds each loop worktree's
+  `_build` from a warm build, which carries the stale manifest of (b);
+  measure RESHER's `test --stale` count again after it lands before
+  sizing the RESHER change.

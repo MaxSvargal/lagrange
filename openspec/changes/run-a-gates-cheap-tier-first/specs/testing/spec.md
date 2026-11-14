@@ -14,9 +14,9 @@ and SHALL warn naming a cheap step whose median over its last 20 ledger
 rows exceeds 45 s.
 
 #### Scenario: a cheap red skips the slow steps and reports every cheap finding {#testing/FR-1292/S1}
-- **GIVEN** a gate of cheap steps `a` (fails with two findings) and `b` (fails with one finding) and a step `slow` with no tier that would sleep 30 s
+- **GIVEN** a gate of cheap steps `a` (fails with two findings) and `b` (fails with one finding) and a step `slow` with no tier that writes a start marker and would sleep 30 s
 - **WHEN** the gate runs
-- **THEN** it ends in under 5 s, reports the three findings of `a` and `b`, reports `slow` as skipped naming `a` and `b`, and exits non-zero
+- **THEN** `slow` never starts (no start marker), the run ends without waiting for it, it reports the three findings of `a` and `b`, reports `slow` as skipped naming `a` and `b`, and exits non-zero
 
 #### Scenario: a green cheap tier lets the other steps run {#testing/FR-1292/S2}
 - **GIVEN** the gate of S1 with `a` and `b` passing and `b` unaffected by the diff
