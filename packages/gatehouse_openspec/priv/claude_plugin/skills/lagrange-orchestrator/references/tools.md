@@ -19,8 +19,8 @@ command line, `mix lagrange.loop` followed by the command and its
 arguments. The loop then runs the same way it does on its machine.
 
 `--by orchestrator` goes on every deciding command you call on your own:
-`answer`, `approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`,
-`accept`, `reject`. Drop it only when you relay the operator's own words
+`answer`, `approve`, `priority`, `pause`, `resume`, `stop`, `deploy`,
+`escalate`, `accept`, `reject`. Drop it only when you relay the operator's own words
 or the operator named the act. `accept` and `reject` are the person's
 even then: relay them only with the operator's explicit words.
 
@@ -56,7 +56,9 @@ even then: relay them only with the operator's explicit words.
 | `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
 | `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
 | `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
-| `stop LOOP` | end a loop's process after the step in progress; prefer `pause` |
+| `stop --loop RUN [--reason TEXT]` | stop one live loop's unit now, never by hand with systemctl or kill; its worktree and commits stay, it ends stopped, not orphaned, and the loop host keeps its claim on the change |
+| `stop --loop RUN --release` | the same, and the claim is dropped so the watch may start the change again from the run's branch |
+| `stop --loop RUN --hold CHANGE --release` | hand the change back to be worked outside the loop: the `change:` hold keeps the watch off it until `resume --change CHANGE` |
 | `run CHANGE --detach --from RUN` | continue a run `gc` reports as interrupted |
 
 ## The person's (never call on your own)

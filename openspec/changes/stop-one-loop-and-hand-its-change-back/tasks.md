@@ -18,7 +18,7 @@
 
 ## 4. Skill and gates
 
-- [ ] 4.1 Name `stop`, `--release` and `--hold` in the orchestrator skill's loop reference in place of any by-hand unit stop.
+- [x] 4.1 Name `stop`, `--release` and `--hold` in the orchestrator skill's loop reference in place of any by-hand unit stop.
   {no-behavior: documentation of the command}
 - [ ] 4.2 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-395` to `FR-397` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
