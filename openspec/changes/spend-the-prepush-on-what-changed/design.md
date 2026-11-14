@@ -41,8 +41,7 @@ At `3cefcaf`:
 The unit's inline script reads the 5-minute load (the second field of
 `/proc/loadavg`; `LAGRANGE_PREPUSH_LOADAVG` for
 tests, as `lagrange-lane-gate` takes its path) and waits. Waiting in the
-unit keeps the start's "return at once" contract and keeps the seat, so
-the queue's order holds (proposal Q3). The 5-minute load is used, not the
+unit keeps the start's "return at once" contract and keeps the seat (D8). The 5-minute load is used, not the
 one-minute, because a prepush is a 6 to 15 minute job and the one-minute
 load swings with each test lane. The cap on other load is the existing
 `coding-loop/FR-413`; a second cap here would act twice on one signal.
@@ -83,6 +82,27 @@ so a part's name says what it guards (`# protects:`): for
 `FR-253` blocks and the `FR-358` block. Shared stubs move to
 `LagrangeHost.LoopHostCase`, which both files already import.
 
+### D6. The kernel `sync` row records 62 and is not enforced
+
+Task 5.2 sets the row to the measured count with this change in its tail.
+Rationale: enforcing a ceiling contradicts `testing/FR-059`, and a row
+that falls whenever a gate writes it is already the ratchet. Decided by the
+owner, 2026-11-14 (standing permission 13).
+
+### D7. No cache for `deps.audit`
+
+`deps.audit` runs on every prepush. Rationale: its advisory feed changes
+under an unchanged lock, so a cache would hide an advisory published that
+day, and its 93 s of excess was contention that D1 removes. Decided by the
+owner, 2026-11-14 (standing permission 13).
+
+### D8. A unit that waits on load keeps its seat
+
+The wait of D1 runs after the seat is taken. Rationale: keeping the seat
+keeps the queue order of `deployment/FR-386`, and giving it back would
+let another proof start on the same loaded cores. Decided by the owner,
+2026-11-14 (standing permission 13).
+
 ## Reuse record
 
 - `testing/FR-1125`'s project hash and pass store: adopted for two more
@@ -92,8 +112,8 @@ so a part's name says what it guards (`# protects:`): for
 - `lagrange-lane-gate`'s load reader and its test path variable: adopted
   in shape for the unit's wait.
 - `coding-loop/FR-413`: adopted as the cap on other load.
-- A cache for `deps.audit`: considered and not adopted (proposal Q2).
-- Enforcing the kernel ceiling: rejected by `testing/FR-059`.
+- A cache for `deps.audit`: considered and not adopted (D7).
+- Enforcing the kernel ceiling: rejected by `testing/FR-059` (D6).
 
 ## Risks / Trade-offs
 

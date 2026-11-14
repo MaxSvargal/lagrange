@@ -52,7 +52,7 @@ says nothing.
 - Making the kernel's 62 sync test files async. Their ranking comes from
   `testing/FR-1245`, and each is its own change.
 - Caching `deps.audit`. Its advisory feed changes under an unchanged lock
-  (open question Q2).
+  (design.md, D7).
 - The seat count, the queue, and the run-per-branch rule
   (`run-one-prepush-per-branch-and-reattach-its-wait`).
 - Slice weights between the main proof and other proofs
@@ -60,17 +60,8 @@ says nothing.
 
 ## Risks and decided questions
 
-- **Q1. Enforce the kernel `sync` ceiling, or record the real count?**
-  Decided by this draft: record 62. Enforcing contradicts
-  `testing/FR-059`, and the falling row is already the ratchet. The change
-  named in the row's tail, `run-the-serial-tests-async`, exists in no
-  change or archive directory.
-- **Q2. Cache `deps.audit`?** Not here. Its 93 s of excess was contention,
-  which `deployment/FR-395` removes; a cache keyed by the lock and the day
-  would hide an advisory published that day.
-- **Q3. Does a waiting unit hold its seat?** Yes: a seat taken and then
-  waited on keeps the order of `deployment/FR-386`, and a start over a busy
-  host would only share the cores with the run it waits behind.
+The kernel ceiling, the `deps.audit` cache and the seat of a waiting unit
+are decided in design.md, D6 to D8.
 
 ## Capabilities
 
