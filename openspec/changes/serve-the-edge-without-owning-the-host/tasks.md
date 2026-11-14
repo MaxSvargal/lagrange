@@ -15,7 +15,7 @@
 
 ## 3. Pruning and static sites (deployment/FR-400, FR-401)
 
-- [ ] 3.1 Write `deployment/FR-400/S1` and `S2` first in `test/lagrange_serve_sites_script_test.exs` (a temporary site directory with headed and foreign files), then add `files/lagrange-serve-sites` and replace the find-and-delete tasks in `tasks/serve.yml` with a call to it and a warning that prints each `kept-foreign` line; verify both; oracle: deleting every file not kept fails S1.
+- [x] 3.1 Write `deployment/FR-400/S1` and `S2` first in `test/lagrange_serve_sites_script_test.exs` (a temporary site directory with headed and foreign files), then add `files/lagrange-serve-sites` and replace the find-and-delete tasks in `tasks/serve.yml` with a call to it and a warning that prints each `kept-foreign` line; verify both; oracle: deleting every file not kept fails S1.
   Fault-injection: files/lagrange-serve-sites -- the first-line header test removed
   Caught-by: test/lagrange_serve_sites_script_test.exs -- "a hand-made site survives"
 - [ ] 3.2 Write `deployment/FR-401/S1` and `S2` first in `test/loop_serve_edge_test.exs`, then add `templates/serve-static.caddy.j2`, `LagrangeHost.ServeEdge.check_static/1`, the `lagrange_serve_static_sites` default (`[]`) and the loop in `tasks/serve.yml` (kept in the prune's keep list; `serve.yml` also runs when only static rows exist); verify S1 and S2; oracle: a template that writes `basic_auth` fails S1.

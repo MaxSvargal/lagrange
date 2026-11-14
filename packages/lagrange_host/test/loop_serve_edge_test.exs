@@ -172,4 +172,36 @@ defmodule LagrangeHost.LoopServeEdgeTest do
                "caddy validate --adapter caddyfile --config %s"
     end
   end
+
+  describe "deployment/FR-400 wiring" do
+    @describetag scenario: "deployment/FR-400/S1"
+    @describetag subject: "deployment/FR-400/S1"
+
+    test "pruning runs the script with the rows' names and no task deletes by find" do
+      serve = tasks("serve.yml")
+      prune = Enum.at(serve, index(serve, "loses its site"))
+
+      assert prune["ansible.builtin.script"]["cmd"] =~
+               "lagrange-serve-sites {{ lagrange_serve_sites }}"
+
+      assert prune["ansible.builtin.script"]["cmd"] =~
+               "lagrange_serve_rows | map(attribute='name')"
+
+      assert prune["check_mode"] == false
+      assert prune["environment"]["LAGRANGE_SERVE_SITES_DRY"] =~ "ansible_check_mode"
+      assert prune["register"] == "lagrange_serve_site_pruned"
+
+      refute Enum.any?(serve, &Map.has_key?(&1, "ansible.builtin.find"))
+      refute Enum.any?(serve, &(&1["ansible.builtin.file"]["state"] == "absent"))
+    end
+
+    test "a foreign file is named in the converge output and does not fail it" do
+      serve = tasks("serve.yml")
+      warn = Enum.at(serve, index(serve, "foreign site"))
+
+      assert warn["ansible.builtin.debug"]["msg"] =~ "kept-foreign"
+      assert warn["when"] =~ "kept-foreign"
+      refute Map.has_key?(warn, "ansible.builtin.fail")
+    end
+  end
 end

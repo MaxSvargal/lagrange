@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-400).
+#
+# Prune the Caddy site directory of the sites the loop_host role wrote and no longer serves:
+#   lagrange-serve-sites DIR [KEEP...]
+#
+# KEEP names the sites of the current rows (the file name without .caddy). Any other *.caddy file is
+# removed only when its first line starts with the role's header; every other file is the host
+# owner's and stays. Each file is one output line, `removed PATH` or `kept-foreign PATH`. With
+# LAGRANGE_SERVE_SITES_DRY=1 nothing is removed, and the `removed` lines say what would be.
+set -euo pipefail
+
+[ $# -ge 1 ] || { echo 'usage: lagrange-serve-sites DIR [KEEP...]' >&2; exit 2; }
+dir="$1"
+shift
+prefix='# Written by the loop_host role'
+
+[ -d "$dir" ] || exit 0
+shopt -s nullglob
+for path in "$dir"/*.caddy; do
+  stem="$(basename "$path" .caddy)"
+  keep=0
+  for name in "$@"; do
+    [ "$name" = "$stem" ] && keep=1
+  done
+  [ "$keep" = 1 ] && continue
+  first=''
+  IFS= read -r first < "$path" || true
+  if [[ "$first" == "$prefix"* ]]; then
+    [ "${LAGRANGE_SERVE_SITES_DRY:-}" = 1 ] || rm -f -- "$path"
+    echo "removed $path"
+  else
+    echo "kept-foreign $path"
+  fi
+done
