@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-377 a note-less halt at the context budget continues in a fresh session while its session moves the tree
+# protects: coding-loop/FR-377 a note-less halt at a wall (the context budget or the session spend) continues in a fresh session while its session moves the tree
 defmodule Lagrange.Loop.OverflowContinueTest do
   use Lagrange.Loop.Case, async: true
 
@@ -104,5 +104,54 @@ defmodule Lagrange.Loop.OverflowContinueTest do
     assert first.halted
     assert second.resume == nil
     refute second.session == first.session
+  end
+
+  @spend "[session_tokens: 100_000, session_spend: 2, repairs: 1]"
+  @over List.duplicate(%{input: 90_000, output: 0}, 5)
+
+  @tag scenario: "coding-loop/FR-377/S5"
+  test "a spend halt that moved the tree continues in a fresh session", %{dir: dir} do
+    root = root!(dir, @spend)
+
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip"}, calls: @over},
+        %{write: %{"lib/b.ex" => "done"}}
+      ])
+
+    assert [%{data: overflow}] = events(loop, "overflow")
+    assert overflow["kind"] == "total"
+    assert overflow["outcome"] == "continue"
+
+    [first, second] = ScriptedAgent.requests(script)
+    assert first.halted
+    refute second.halted
+    assert second.resume == nil
+    refute second.session == first.session
+
+    [run] = runs(loop)
+    assert run.state == :converged
+  end
+
+  @tag scenario: "coding-loop/FR-377/S6"
+  test "a spend halt that moved no line parks blocked", %{dir: dir} do
+    root = root!(dir, @spend)
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{calls: @over},
+        %{write: %{"lib/a.ex" => "done"}}
+      ])
+
+    assert [%{data: overflow}] = events(loop, "overflow")
+    assert overflow["kind"] == "total"
+    assert overflow["outcome"] == "blocked"
+    assert length(ScriptedAgent.requests(script)) == 1
+
+    [run] = runs(loop)
+    assert run.state == :waiting
+    assert run.ask =~ "blocked: task 1.1: "
+    assert run.ask =~ "270000"
+    assert run.ask =~ "200000"
   end
 end

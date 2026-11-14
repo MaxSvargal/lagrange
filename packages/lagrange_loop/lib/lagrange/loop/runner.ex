@@ -1759,9 +1759,7 @@ defmodule Lagrange.Loop.Runner do
     kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
-    blocked =
-      over_total(kind, st) || blocked(note) ||
-        over_budget(kind, figures, st.config[:session_tokens])
+    blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
 
     stable = if blocked, do: nil, else: stable(st, task, note, ref)
     rest = note && note["rest_tokens"]
@@ -1778,18 +1776,24 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        # `coding-loop/FR-377`: a halt at the context budget writes no note.
-        kind == "hard" and is_nil(note) and kept_tree == a.from_tree ->
-          {"choose",
-           "the task halted at the context budget with no closing note and its session moved no line"}
+        # `coding-loop/FR-377`: a halt at a wall writes no note.
+        kind in ["hard", "total"] and is_nil(note) and kept_tree == a.from_tree ->
+          parked(
+            kind,
+            st,
+            "the task halted at #{wall(kind)} with no closing note and its session moved no line"
+          )
 
-        kind == "hard" and is_nil(note) and a.continues < st.config[:repairs] ->
+        kind in ["hard", "total"] and is_nil(note) and a.continues < st.config[:repairs] ->
           {"continue",
-           "the turn halted at the context budget with no closing note and its session moved the tree; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues with #{length(check.findings)} blocking findings"}
+           "the turn halted at #{wall(kind)} with no closing note and its session moved the tree; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues with #{length(check.findings)} blocking findings"}
 
-        kind == "hard" and is_nil(note) ->
-          {"choose",
-           "the task halted at the context budget with no closing note after #{a.continues} fresh sessions"}
+        kind in ["hard", "total"] and is_nil(note) ->
+          parked(
+            kind,
+            st,
+            "the task halted at #{wall(kind)} with no closing note after #{a.continues} fresh sessions"
+          )
 
         not is_integer(rest) ->
           {"choose", "no estimate of the rest"}
@@ -1823,7 +1827,7 @@ defmodule Lagrange.Loop.Runner do
 
     case outcome do
       "blocked" ->
-        park_kept(st, run, task, "blocked: task #{task.id}: #{blocked}", ref)
+        park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
       "continue" ->
         :ok = Worktree.restore(st.worktree, ref)
@@ -1959,15 +1963,21 @@ defmodule Lagrange.Loop.Runner do
     if n = config[:session_spend], do: round(n * config[:session_tokens])
   end
 
-  defp over_total("total", st) do
+  # A halt that cannot continue: at the session spend it parks `blocked` with the ask of
+  # `coding-loop/FR-285`, at the context budget it parks `choose` (`coding-loop/FR-377`).
+  defp parked("total", st, _reason), do: {"blocked", over_total(st)}
+  defp parked(_kind, _st, reason), do: {"choose", reason}
+
+  defp wall("total"), do: "the session spend"
+  defp wall(_kind), do: "the context budget"
+
+  defp over_total(st) do
     spent = Map.get(st.session, :spent, 0)
     total = session_total(st.config)
 
     "the session's calls sum to #{spent} weighted tokens, at or over session_spend #{st.config[:session_spend]} " <>
       "times session_tokens = #{total}; split the task or answer with a narrower step"
   end
-
-  defp over_total(_kind, _st), do: nil
 
   defp stable(_st, _task, nil, _ref), do: nil
 

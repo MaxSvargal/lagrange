@@ -12,7 +12,10 @@
 
 ## 2. Continue a spend halt while the tree moves
 
-- [ ] 2.1 Write `coding-loop/FR-377/S5` and `S6` in `packages/lagrange_loop/test/lagrange/loop/overflow_continue_test.exs` first; S5 is red on base (a `total` halt parks `blocked`), S6 is green on base and must stay green. Then move `over_total/2` below the FR-377 clauses of `Runner.overflowed/7`, match `kind in ["hard", "total"]` in the continue clause, park `blocked` for `total` and `choose` for `hard` in the no-line and used-up clauses, and start the fresh session's spend slot at 0 (design D3). Verify S1 to S6 and `coding-loop/FR-285/S1` to `S3` unedited. Oracle: a continue that keeps the halted session's spend slot halts S5's fresh session at its first call; a no-line clause that parks `choose` for `total` fails S6. {tokens: 40000}
+- [x] 2.1 Write `coding-loop/FR-377/S5` and `S6` in `packages/lagrange_loop/test/lagrange/loop/overflow_continue_test.exs` first; S5 is red on base (a `total` halt parks `blocked`), S6 is green on base and must stay green. Then move `over_total/2` below the FR-377 clauses of `Runner.overflowed/7`, match `kind in ["hard", "total"]` in the continue clause, park `blocked` for `total` and `choose` for `hard` in the no-line and used-up clauses, and start the fresh session's spend slot at 0 (design D3). Verify S1 to S6 and `coding-loop/FR-285/S1` to `S3` unedited. Oracle: a continue that keeps the halted session's spend slot halts S5's fresh session at its first call; a no-line clause that parks `choose` for `total` fails S6. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the no-line clause for a `total` halt parked `choose` instead of `blocked`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/overflow_continue_test.exs -- "a spend halt that moved no line parks blocked" (S6)
+  Note: S5 was red on base (a `total` halt parked blocked); S6 green on base and after. The fresh session starts its spend at 0 already, since the continued session is rebuilt without `spent`.
 
 ## 3. Weigh the change breaker and the progress line
 
