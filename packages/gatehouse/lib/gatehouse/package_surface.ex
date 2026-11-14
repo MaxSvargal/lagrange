@@ -950,7 +950,7 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
-  @doc "`mix gatehouse.surface [--write]`: checks every package under `root`, or writes its baseline and ceiling."
+  @doc "`mix gatehouse.surface [--write | --drop-stale]`: checks every package under `root`, writes its baseline and ceiling, or drops the baseline rows that no longer hold."
   def main(argv, root \\ File.cwd!()) do
     exempt = os_env_exempt(root)
 
@@ -1163,25 +1163,52 @@ defmodule Gatehouse.PackageSurface do
   defp run_package(package, uses, argv, root, exempt) do
     uses = Map.put(uses, :classes, classes(package, uses))
 
-    if "--write" in argv do
-      {baseline, ceiling} = render(package, uses)
-      File.write!(Path.join(package, @baseline), baseline)
-      File.write!(Path.join(package, @ceiling), ceiling)
+    cond do
+      "--drop-stale" in argv -> drop_stale(package, uses, root)
+      "--write" in argv -> write_package(package, uses, root)
+      true -> check_package(package, uses, root, exempt)
+    end
+  end
+
+  # The baseline less its rows that no longer hold, every other row as it
+  # was (`testing/FR-303/S4`): the host prepush's derive phase writes no
+  # finding into the baseline (`coding-loop/FR-389`).
+  defp drop_stale(package, uses, root) do
+    path = Path.join(package, @baseline)
+
+    with {:ok, text} <- File.read(path),
+         {[_ | _] = gone, kept} <-
+           Bookkeeping.stale(:package_surface, text, held(measure(package, tree_only(uses)))) do
+      File.write!(path, kept)
 
       Mix.shell().info(
-        "package_surface: wrote #{relative(package, root)}/#{@baseline} and #{@ceiling}"
+        "package_surface: dropped #{length(gone)} stale rows of #{relative(package, root)}/#{@baseline}"
       )
+    end
 
-      :ok
-    else
-      case {keyed_problems(package, uses, exempt), stale_items(package, uses)} do
-        {[], []} ->
-          Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
-          :ok
+    :ok
+  end
 
-        {problems, stale} ->
-          {:findings, %{package: package, problems: problems, stale: stale}}
-      end
+  defp write_package(package, uses, root) do
+    {baseline, ceiling} = render(package, uses)
+    File.write!(Path.join(package, @baseline), baseline)
+    File.write!(Path.join(package, @ceiling), ceiling)
+
+    Mix.shell().info(
+      "package_surface: wrote #{relative(package, root)}/#{@baseline} and #{@ceiling}"
+    )
+
+    :ok
+  end
+
+  defp check_package(package, uses, root, exempt) do
+    case {keyed_problems(package, uses, exempt), stale_items(package, uses)} do
+      {[], []} ->
+        Mix.shell().info("package_surface: #{relative(package, root)} within its baseline")
+        :ok
+
+      {problems, stale} ->
+        {:findings, %{package: package, problems: problems, stale: stale}}
     end
   end
 

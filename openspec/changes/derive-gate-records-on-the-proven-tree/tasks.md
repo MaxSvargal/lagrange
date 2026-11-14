@@ -38,13 +38,16 @@
   Verify: `cd packages/gatehouse && mix test test/gatehouse/pass_import_records_test.exs test/gatehouse/pass_import_tree_test.exs test/gatehouse/pass_import_test.exs` (S3 and the commit test red before the change). The patch is applied in a scratch index first, so the remote row is checked against the patched tree before anything is written.
   Fault-injection: packages/gatehouse/lib/gatehouse/pass_import.ex -- the path check ran after the records commit
   Caught-by: packages/gatehouse/test/gatehouse/pass_import_records_test.exs:95 -- "a patch outside the records is refused naming the path, with nothing committed"
-- [ ] 3.2 Write `coding-loop/FR-389/S1` and `S2` first in
+- [x] 3.2 Write `coding-loop/FR-389/S1` and `S2` first in
   `packages/lagrange_host/test/loop_host_prepush_derive_test.exs` with a
   stub agent CLI and a stub `mix`, then add the derive phase and
   `PREPUSH_DERIVE` to `lagrange-prepush` and the records patch beside the
   exit file, by design D1. Verify: the file passes, and
   `loop_host_prepush_test.exs` still passes. Oracle: S1 fails when the
   phase rehearses per change instead of in one turn (two CLI calls).
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_prepush_derive_test.exs && mix test test/loop_host_prepush_test.exs --include local_play`, and `cd packages/gatehouse && mix test test/gatehouse/package_surface_drop_stale_test.exs` (S1 and S2 red before the change). The baseline drop is the new `mix gatehouse.surface --drop-stale`, which writes no finding into the baseline as `--write` would. The gate wrapper records no pass for a checkout not clean at SHA, so the unit records SHA under the derived tree itself after a green run; the checkout is forced so a derived record does not carry to the next run.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the derive phase rehearsed each change in its own turn
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_derive_test.exs:144 -- "the stale records are rehearsed in one turn and travel with the pass"
 - [ ] 3.3 Make `mix gatehouse.handback` and `mix lagrange.land` import the
   host pass with its patch. Verify: `gatehouse_handback_test.exs` and
   `land_test.exs` pass with a fixture host pass carrying a patch, and the
