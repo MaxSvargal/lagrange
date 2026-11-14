@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-14
-status: draft
+status: approved
 level: platform
 depends_on: [bound-the-schedulers-of-gate-and-test-vms]
 blast_radius: coupled
