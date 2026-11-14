@@ -28,6 +28,16 @@
   with the record: a record before another step, a single task or a
   function alias records no proven tree. The hook's refusal names the same
   missing step (`testing/FR-1286`).
+- A ceiling (`<NAME>.ceiling` under the `ceilings: [dir:]` directory, by
+  default docs/agents/ceilings of the product) rises only by `mix gatehouse.ceiling.raise NAME
+  VALUE --reason TEXT`, run by a person `persons:` of `.gatehouse.exs`
+  lists (`verification/FR-1277`). It commits only the ceiling file with
+  `Approved-By: person`, `Person:` and `Ceiling-Raise: NAME OLD NEW`; an
+  agent or runner actor is refused. The product preset's `ceilings` step
+  (`Gatehouse.Ceilings`, a `Gatehouse.Check`) reads the base..HEAD range, not the branch
+  name: a raise is allowed only by such a commit the listed person
+  authored, at most `NEW`, and changing nothing else, with `persons:` read
+  from the base. `readonly` lets that commit's ceiling file through.
 - The shipped `pre-commit` hook formats the fully staged Elixir files and
   refuses a partly staged one that is not formatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new

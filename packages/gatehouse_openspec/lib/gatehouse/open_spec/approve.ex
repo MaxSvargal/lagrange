@@ -129,18 +129,8 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp person(_root, _by, person) when is_binary(person), do: {:ok, person}
 
-  defp person(root, _by, nil) do
-    name = git_config(root, "user.name")
-    email = git_config(root, "user.email")
-    {:ok, Enum.join(Enum.reject([name, email && "<#{email}>"], &is_nil/1), " ")}
-  end
-
-  defp git_config(root, key) do
-    case System.cmd("git", ["config", key], cd: root, stderr_to_stdout: true) do
-      {value, 0} -> String.trim(value)
-      _ -> nil
-    end
-  end
+  # The same person a ceiling raise names (`verification/FR-1277`).
+  defp person(root, _by, nil), do: {:ok, Gatehouse.Person.git(root)}
 
   defp refusal(_root, _settings, _by, nil, _row, name),
     do: {"approve.no_change", "no open change named #{name}"}
