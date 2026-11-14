@@ -11,7 +11,7 @@ defmodule Gatehouse.GatePreflightTest do
 
   alias Gatehouse.{Config, Gates, GitFixture, Preflight}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
 

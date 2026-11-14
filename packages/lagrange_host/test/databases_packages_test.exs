@@ -2,7 +2,7 @@
 defmodule LagrangeHost.DatabasesPackagesTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tasks Path.join(LagrangeHost.package_roles(), "databases/tasks/packages.yml")
   @pin "18.7-1.pgdg24.04+2"

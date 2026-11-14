@@ -202,7 +202,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     refute_receive {:started, :c, _}, 300
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a step's CPU time reads from its control group and its lanes' samples",
        %{tmp_dir: root} do
     group = "/system.slice/lagrange-prepush-1.service"

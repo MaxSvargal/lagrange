@@ -5,7 +5,7 @@ defmodule LagrangeHost.LoopHostTurnsTest do
   import LagrangeHost.LoopHostCase, only: [play: 4, write_bins: 2]
 
   @moduletag :local_play
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # `mix lagrange.loop limits` over a database that is one file: absent is an empty database.
   @bins %{

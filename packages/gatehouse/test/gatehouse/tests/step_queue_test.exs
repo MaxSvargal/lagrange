@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.StepQueueTest do
 
   alias Gatehouse.Tests.{Lanes, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Table do
     @behaviour Gatehouse.Tests.Lanes.Table

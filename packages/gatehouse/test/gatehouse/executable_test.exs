@@ -18,7 +18,7 @@ defmodule Gatehouse.ExecutableTest do
              "gatehouse-no-such-command"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the event context's git call after the first asks the file server at most once",
        %{tmp_dir: dir} do
     Context.git(dir, ["--version"])

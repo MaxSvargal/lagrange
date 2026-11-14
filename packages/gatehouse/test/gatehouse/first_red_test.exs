@@ -11,7 +11,7 @@ defmodule Gatehouse.FirstRedTest do
   alias Gatehouse.{Config, Events, Gates, GitFixture}
   alias Gatehouse.Tests.{Closure, Risk, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
 

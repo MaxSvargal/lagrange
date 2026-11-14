@@ -3,7 +3,7 @@ defmodule LagrangeHost.PgLiveClusterTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @packages Path.join(LagrangeHost.package_roles(), "databases/tasks/packages.yml")

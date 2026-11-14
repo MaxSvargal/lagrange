@@ -10,7 +10,7 @@ defmodule Gatehouse.BudgetCgroupTest do
   alias Gatehouse.Budget
   alias Gatehouse.Tests.Lanes
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gb 1024 * 1024 * 1024
   @group "/user.slice/user-1000.slice/user@1000.service/prepush.slice/lagrange-prepush-1.service"

@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.GitResolveTest do
 
   alias Lagrange.Loop.Git
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a git command after the first asks the file server at most once", %{tmp_dir: dir} do
     {:ok, _} = Git.run(dir, ["--version"])
     server = Process.whereis(:file_server_2)

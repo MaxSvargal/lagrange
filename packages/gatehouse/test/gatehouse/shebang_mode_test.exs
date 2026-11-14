@@ -6,7 +6,7 @@ defmodule Gatehouse.ShebangModeTest do
 
   alias Gatehouse.{GitFixture, ShebangMode}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @script "#!/usr/bin/env python3\nprint('x')\n"
 
