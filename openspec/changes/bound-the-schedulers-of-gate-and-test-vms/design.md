@@ -25,6 +25,24 @@ scratch checkout of `0d7a4bad5`, warm build, order off, on, on, off:
 Full rows: `docs/measurements/2026.md`, "From the VM schedulers of gates
 and tests".
 
+MEASURED 2026-11-15 (task 1.1) on a 14-core macOS machine, not the loop
+host (the lane has no access to it), load average 105 to 161 from other
+sessions: `ERL_AFLAGS="+S 2:2 +sbwt none +sbwtdcpu none +sbwtdio none"
+mix gatehouse.flake PATH --repeat 5` (default `--load 2`, four load
+processes) on a worktree of `266418863`.
+
+| Suite | Runs | Result | Wall for five runs |
+| --- | --- | --- | --- |
+| `packages/lagrange_kernel/test` | 5 | 5 passed, 0 failures | 16 min 33 s |
+| `packages/lagrange_engine/test` | 5 | 5 passed, 0 failures | 19 min |
+
+No test failed at two schedulers. The engine command still exited 1 after
+its fifth run: `Gatehouse.Tests.Load.stop_load/1` raised `ArgumentError`
+from `:erlang.port_close/1` on a load port already closed. It is in the flake tool's cleanup, not in a suite; whether it needs
+`+S` was not tried. The
+same two suites are to be run on the loop host before the default turns
+on there (task 2.2 reads that host).
+
 ## Decisions
 
 ### D1. The share is cores over seats, over units, at least two
