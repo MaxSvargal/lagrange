@@ -6,8 +6,8 @@
 
 ## 2. Hold
 
-- [ ] 2.1 Write `coding-loop/FR-396/S1` to `S3` first in the same file; red on `main`. Then add `--hold CHANGE` placing the `change:` hold before the claim is dropped, refused for a change the loop does not run, and `status` text naming what lifts it. Verify S1 to S3. Oracle: after `--hold C --release` two watch ticks start nothing for C; `resume --change C` makes the third start it.
-  Fault-injection: the hold is placed after the claim is dropped, and the refusal check is removed.
+- [x] 2.1 Write `coding-loop/FR-396/S1` to `S3` first in the same file; red on `main`. Then add `--hold CHANGE` placing the `change:` hold before the claim is dropped, refused for a change the loop does not run, and `status` text naming what lifts it. Verify S1 to S3. Oracle: after `--hold C --release` two watch ticks start nothing for C; `resume --change C` makes the third start it.
+  Fault-injection: the refusal check is removed (FR-396/S3 fails). The hold placed after the claim is dropped has no outcome a single-process test can see; `Stop.record/4` keeps the order.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/stop_test.exs`.
 
 ## 3. Not an orphan

@@ -618,6 +618,8 @@ defmodule Lagrange.Loop.Watch do
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
+  # A loop stopped by `stop` (`coding-loop/FR-397`) counts as orphaned for the start
+  # again, from its branch, and not towards `@orphan_limit`.
   defp ran(root, unit_retries) do
     loops =
       Loop
@@ -632,6 +634,8 @@ defmodule Lagrange.Loop.Watch do
       |> Ash.read!()
       |> MapSet.new(& &1.loop_id)
 
+    again = MapSet.union(orphaned, MapSet.new(for l <- loops, l.outcome == :stopped, do: l.id))
+
     by_change =
       for l <- loops,
           c <- l.changes,
@@ -641,12 +645,14 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted} =
       Enum.reduce(by_change, {MapSet.new(), %{}, %{}}, fn {change, [newest | _] = ls},
                                                           {ran, resume, exhausted} ->
+        n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
+
         cond do
-          not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
+          not Enum.all?(ls, &MapSet.member?(again, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted}
 
-          length(ls) >= orphan_limit(newest, unit_retries) ->
-            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
+          n >= orphan_limit(newest, unit_retries) ->
+            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {n, newest})}
 
           true ->
             {ran, resume_from(root, resume, change, ls), exhausted}

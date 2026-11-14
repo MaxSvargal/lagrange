@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.StopTest do
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Claims, Status, Stop, Worktree}
-  alias Lagrange.Loop.Store.{Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Hold, Loop, TaskRun}
 
   # A product with change `c` approved and startable, a claims remote, and
   # a live loop on `c` run by unit `lagrange-loop-<run>` whose branch holds
@@ -98,6 +98,13 @@ defmodule Lagrange.Loop.StopTest do
     do: git!(Path.dirname(f.remote), ["--git-dir", f.remote, "for-each-ref", "refs/claims/c"])
 
   defp worktrees(root), do: git!(root, ["worktree", "list", "--porcelain"])
+
+  defp holds(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.read!()
+    |> Enum.filter(&(&1.repo_root == root and &1.target == "change:c"))
+  end
 
   defp mix_loop(root, bin, args) do
     LagrangeTestKit.Env.with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
@@ -195,6 +202,63 @@ defmodule Lagrange.Loop.StopTest do
       assert events(f.loop, "loop_ended") == []
       assert Ash.get!(TaskRun, f.task.id).state == :running
       assert claim_ref(f) =~ "refs/claims/c"
+    end
+  end
+
+  describe "coding-loop/FR-396" do
+    @tag scenario: "coding-loop/FR-396/S1"
+    test "the watch stays off the held change", %{dir: dir} do
+      f = fixture(dir)
+
+      assert {:ok, _} = stop(f, hold: "c", release: true, by: "orchestrator")
+
+      for _ <- 1..2 do
+        assert tick(f.root).start == []
+        refute_received {:started, "code", ["c"], _}
+        assert claim_ref(f) == ""
+      end
+
+      assert [hold] = holds(f.root)
+      assert hold.by == "orchestrator"
+      assert hold.reason =~ "stop --hold: c is worked outside the loop"
+
+      assert Status.report(f.root) =~
+               "  change:c: set by orchestrator: stop --hold: c is worked outside the loop; lift with mix lagrange.loop resume --change c"
+    end
+
+    @tag scenario: "coding-loop/FR-396/S2"
+    test "resume --change hands the change back", %{dir: dir} do
+      f = fixture(dir)
+      assert {:ok, _} = stop(f, hold: "c", release: true)
+      assert tick(f.root).start == []
+
+      mix_loop(f.root, f.bin, ["resume", "--change", "c"])
+
+      assert holds(f.root) == []
+
+      assert [_] =
+               Lagrange.Loop.Store.Event
+               |> Ash.Query.for_read(:in_repo, %{repo_root: f.root})
+               |> Ash.read!()
+               |> Enum.filter(&(&1.kind == "intervention" and &1.data["command"] == "resume"))
+
+      assert tick(f.root).start == [["c"]]
+      assert_received {:started, "code", ["c"], opts}
+      assert opts[:from]["c"] == f.branch
+    end
+
+    @tag scenario: "coding-loop/FR-396/S3"
+    test "a change the loop does not run", %{dir: dir} do
+      f = fixture(dir)
+
+      assert {:error, text} = stop(f, hold: "other")
+
+      assert text =~ "other"
+      assert state(f) == "active"
+      assert stops(f) == ""
+      assert Ash.get!(Loop, f.loop.id).outcome == nil
+
+      assert Hold |> Ash.read!() |> Enum.filter(&(&1.repo_root == f.root)) == []
     end
   end
 end
