@@ -27,7 +27,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/progress.ex -- the fallback for an event without `weighted` summed the raw counts (all weights 1), printing 106000 for S5
   Caught-by: packages/lagrange_loop/test/lagrange/loop/progress_test.exs -- "a turn recorded before the weights is weighed at the default weights" (S5)
   Note: S4 and S5 were red on base. S1 of the same file now matches the new line shape (trailer Test-Rewrite).
-- [ ] 3.3 Document `budget: [weights:]`, the weighted unit of `session_spend` and `change_spend`, their defaults 18 and 72 and the arithmetic of designs D2 and D4 in the loop's config reference (`packages/lagrange_loop/README.md` or the config moduledoc, wherever `session_spend` is documented today). Verify the text names every key the scenarios set. {no-behavior: documentation}
+- [x] 3.3 Document `budget: [weights:]`, the weighted unit of `session_spend` and `change_spend`, their defaults 18 and 72 and the arithmetic of designs D2 and D4 in the loop's config reference (`packages/lagrange_loop/README.md` or the config moduledoc, wherever `session_spend` is documented today). Verify the text names every key the scenarios set. {no-behavior: documentation}
 
 ## 4. Re-measure after landing
 
