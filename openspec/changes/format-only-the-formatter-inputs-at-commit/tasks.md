@@ -1,6 +1,6 @@
 ## 1. Tests first
 
-- [ ] 1.1 In `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs`,
+- [x] 1.1 In `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs`,
   write `verification/FR-1290/S1` to `S4` over the existing fixture and
   `mix` recorder, each tagged `subject:` with its id, and add
   `verification/FR-1290` to the file's `# protects:` header. Run them on
@@ -10,6 +10,11 @@
   test/gatehouse/githooks_pre_commit_test.exs)` shows the four red for
   that reason and FR-1101/S1 to S3 green. {no-behavior: tests only; the
   behaviour lands in 2.1}
+  Verified 2026-11-15 on the hook as
+  `format-a-commit-without-compiling-the-dev-env` leaves it: 6 of 10;
+  S1, S2 and S3 red on the committed contract test reformatted, S4 red on
+  the commit refused (exit 1); FR-1101/S1 to S3 and that change's three
+  no-compile tests green.
 
 ## 2. The hook formats only the inputs
 

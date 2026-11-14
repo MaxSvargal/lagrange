@@ -1,7 +1,9 @@
-# protects: verification/FR-1101 - the shipped pre-commit hook formats a
-# fully staged Elixir file, never stages an unstaged edit, and starts no
-# `mix` when no Elixir file is staged; its `mix format` compiles nothing
-# (`format-a-commit-without-compiling-the-dev-env`).
+# protects: verification/FR-1101 FR-1290 - the shipped pre-commit hook
+# formats a fully staged Elixir file, never stages an unstaged edit, and
+# starts no `mix` when no Elixir file is staged; its `mix format` compiles
+# nothing (`format-a-commit-without-compiling-the-dev-env`); it formats,
+# checks and stages only the formatter's inputs, in a merge commit too, and
+# commits every other staged file as staged.
 defmodule Gatehouse.GithooksPreCommitTest do
   use ExUnit.Case, async: true
 
@@ -199,5 +201,92 @@ defmodule Gatehouse.GithooksPreCommitTest do
 
     assert git!(fx.project, ["rev-list", "--count", "HEAD"]) == "2\n"
     assert mix_calls(fx) == []
+  end
+
+  @contract "openspec/changes/c/contract/a_test.exs"
+  @formatted Code.format_string!(@unformatted) |> IO.iodata_to_binary() |> Kernel.<>("\n")
+
+  # The S2 fixture: the root formatter also names `priv/*/migrations`, whose
+  # own `.formatter.exs` lists `*.exs`.
+  defp with_migrations(project) do
+    put!(
+      project,
+      ".formatter.exs",
+      ~s([inputs: ["*.exs", "lib/**/*.ex"], subdirectories: ["priv/*/migrations"]]\n)
+    )
+
+    put!(project, "priv/repo/migrations/.formatter.exs", ~s([inputs: ["*.exs"]]\n))
+    git!(project, ["add", "-A"])
+    git!(project, @author ++ ["commit", "-q", "--no-verify", "-m", "Migrations"])
+  end
+
+  @tag subject: "verification/FR-1290/S1"
+  test "a staged file outside the inputs is left unchanged", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, @contract, @unformatted)
+    git!(fx.project, ["add", @contract])
+
+    assert {out, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:" <> @contract]) == @unformatted
+    refute out =~ @contract
+    assert mix_calls(fx) == []
+  end
+
+  @tag subject: "verification/FR-1290/S2"
+  test "an input file is still formatted", %{tmp_dir: root} do
+    fx = fixture(root)
+    with_migrations(fx.project)
+
+    for path <- ["lib/a.ex", "priv/repo/migrations/1_a.exs", @contract] do
+      put!(fx.project, path, @unformatted)
+    end
+
+    git!(fx.project, ["add", "-A"])
+
+    assert {_, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:lib/a.ex"]) == @formatted
+    assert git!(fx.project, ["show", "HEAD:priv/repo/migrations/1_a.exs"]) == @formatted
+    assert git!(fx.project, ["show", "HEAD:" <> @contract]) == @unformatted
+    assert mix_calls(fx) == ["format --no-compile lib/a.ex priv/repo/migrations/1_a.exs"]
+  end
+
+  @tag subject: "verification/FR-1290/S3"
+  test "a merge commit keeps a merged file outside the inputs", %{tmp_dir: root} do
+    fx = fixture(root)
+    git!(fx.project, ["checkout", "-q", "-b", "side"])
+    put!(fx.project, @contract, @unformatted)
+    git!(fx.project, ["add", @contract])
+    git!(fx.project, @author ++ ["commit", "-q", "--no-verify", "-m", "Side"])
+    git!(fx.project, ["checkout", "-q", "main"])
+    put!(fx.project, "README.md", "# Fixture\n\nMain.\n")
+    git!(fx.project, ["add", "README.md"])
+    git!(fx.project, @author ++ ["commit", "-q", "--no-verify", "-m", "Main"])
+    git!(fx.project, @author ++ ["merge", "-q", "--no-ff", "--no-commit", "side"])
+
+    assert {_, 0} = commit(fx)
+
+    assert git!(fx.project, ["rev-list", "--parents", "-n", "1", "HEAD"])
+           |> String.split()
+           |> length() == 3
+
+    assert git!(fx.project, ["show", "HEAD:" <> @contract]) ==
+             git!(fx.project, ["show", "side:" <> @contract])
+  end
+
+  @tag subject: "verification/FR-1290/S4"
+  test "a partly staged file outside the inputs is not refused", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, @contract, @unformatted)
+    git!(fx.project, ["add", @contract])
+    edited = @unformatted <> "# more\n"
+    put!(fx.project, @contract, edited)
+
+    assert {out, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:" <> @contract]) == @unformatted
+    assert File.read!(Path.join(fx.project, @contract)) == edited
+    refute out =~ "mix format"
   end
 end
