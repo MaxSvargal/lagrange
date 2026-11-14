@@ -52,6 +52,8 @@ MEASURED 2026-11-05, load 46 to 55: the `readonly` and `test_integrity` hooks ta
 
 MEASURED 2026-11-06: a median 1.78 s with one staged `.ex` file, 0.02 s with none. Table: `remove-the-places-agents-get-stuck` design, Risks.
 
+MEASURED 2026-11-12 and 2026-11-15, owner's Mac: before `--no-compile`, `mix format` on one file in a fresh lane worktree took 91.7 s, then 13.6 s (it compiled every path dependency); with it, the hook on one staged `.ex` file took a median 1.83 s over five runs at load 70 to 80 and compiled nothing. Record: `format-a-commit-without-compiling-the-dev-env` proposal.
+
 ## From the change brief (`testing/FR-1036`)
 
 MEASURED 2026-11-05 and 2026-11-06: `mix gatehouse.brief --change` prints 0.5 to 17 KB per change, against a target of under 40 KB. Tables: `2026.md`.

@@ -66,6 +66,17 @@ dependency in full (`gatehouse` 203 files, `lagrange_kernel` 319,
   nothing. With an empty build path it compiled nothing and failed with
   "Formatter plugin Phoenix.LiveView.HTMLFormatter cannot be found".
 
+## After the fix
+
+MEASURED 2026-11-15 on the owner's Mac (14 cores, load 70 to 80), in
+the lane worktree `hook-format-inputs` that `gatehouse.lane.new` made
+with a cloned `_build/`: the hook with `--no-compile`, run on one staged
+`.ex` file (`packages/gatehouse/lib/gatehouse/push.ex` with two blank
+lines added), took a median 1.83 s over five runs (1.64 to 1.85 s),
+formatted and staged the file, and compiled nothing. The task 2.1 commit
+in the same worktree, which ran the hook on a staged test file, took
+7.96 s in all.
+
 ## Related
 
 `steady-the-commit-and-push-gates`, `speed-up-the-dev-loop` and

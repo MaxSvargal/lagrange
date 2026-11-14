@@ -34,9 +34,13 @@
   Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "with no dev build the hook checks a partly staged file and compiles nothing"
   Fault-injection: packages/gatehouse/priv/githooks/pre-commit -- the "Formatter plugin ... cannot be found" branch refused with `pre_commit.format_failed` (the hook before the change)
   Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "a file the hook cannot format without a compile is committed as it is and named"
-- [ ] 2.2 In a fresh lane worktree with a cloned `_build/dev`, commit
+- [x] 2.2 In a fresh lane worktree with a cloned `_build/dev`, commit
   one staged `.ex` file and record the hook's wall time as `MEASURED`;
   it stays under one minute. {no-behavior: a measurement}
+  Verified: proposal, "After the fix", MEASURED 2026-11-15: the hook on
+  one staged `.ex` file in the `hook-format-inputs` lane worktree took a
+  median 1.83 s over five runs, under one minute, and compiled nothing;
+  `docs/agents/measurements.md`, "The formatting hook".
 
 ## 3. Gates
 
