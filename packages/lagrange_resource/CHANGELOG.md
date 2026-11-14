@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Resource` gains a `row_level_security` section: `derive?(false)` with a `reason` opts a resource out of the derived tenant policy and its tenant setting. `config :lagrange_resource, tenant_policy_from_multitenancy: false` opts out every resource whose policy would come from its attribute multitenancy alone (`platform/FR-248`).
 - `Lagrange.Extension.tenant_content/0` is gone: the resources' `tenant_content` sections are the one list. `Lagrange.Extension.suite/0` names a suite's fakes, and a `config_keys/0` option takes `variable:`, `required_in:`, `not_in:`, `parse:` and `former:` (`platform/FR-087`).
 - `Lagrange.Env.renamed/2` reads a `LAGRANGE_` name before its `AXONN_` name until 2026-12-31 (`deployment/FR-121`).
 - `Lagrange.Config.product_slug/0`: `product_name/0` as a host path segment.

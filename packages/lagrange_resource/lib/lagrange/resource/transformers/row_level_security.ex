@@ -1,11 +1,16 @@
 defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   @moduledoc """
   Derives a tenant table's row-level security from its attribute
-  multitenancy, unless the resource declares `isolated?(false)`, or else from
-  its `tenant_content` key (`platform/FR-078`, `platform/FR-248`): a
-  `custom_statements` entry creating the policy, which
-  `mix ash.codegen` writes into a migration, and the change and preparation
-  that set the action's tenant for its transaction.
+  multitenancy, unless the resource declares `isolated?(false)` or the
+  product sets `config :lagrange_resource, tenant_policy_from_multitenancy: false`,
+  or else from its `tenant_content` key (`platform/FR-078`, `platform/FR-248`):
+  `custom_statements` entries creating the policy, which `mix ash.codegen`
+  writes into a migration, and the change and preparation that set the
+  action's tenant for its transaction. A resource that declares
+  `row_level_security derive?(false)` gets none of them.
+
+  The opt-out key is read at compile time: a product that changes it
+  recompiles.
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Transformer
@@ -20,6 +25,7 @@ defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   @impl true
   def transform(dsl) do
     with AshPostgres.DataLayer <- Transformer.get_persisted(dsl, :data_layer),
+         true <- Transformer.get_option(dsl, [:row_level_security], :derive?, true) != false,
          key when not is_nil(key) <- key(dsl),
          table when is_binary(table) <- Transformer.get_option(dsl, [:postgres], :table) do
       {:ok, dsl |> add_policy(table, key) |> add_setting()}
@@ -33,7 +39,9 @@ defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
 
     if Transformer.get_option(dsl, [:multitenancy], :strategy) == :attribute and
          not is_nil(attribute) and
-         Transformer.get_option(dsl, [:tenant_isolation], :isolated?) != false,
+         Transformer.get_option(dsl, [:tenant_isolation], :isolated?) != false and
+         Lagrange.Config.get_env(:lagrange_resource, :tenant_policy_from_multitenancy, true) !=
+           false,
        do: attribute,
        else: Transformer.get_option(dsl, [:tenant_content], :key)
   end

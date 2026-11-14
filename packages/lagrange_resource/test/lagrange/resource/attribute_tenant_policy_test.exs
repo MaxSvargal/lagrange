@@ -105,6 +105,115 @@ defmodule Lagrange.Resource.AttributeTenantPolicyTest do
     assert message =~ ":tenant_id"
   end
 
+  @opted_out """
+  row_level_security do
+    derive?(false)
+    reason("the product keeps its own tenant_isolation policy on tenant_id")
+  end
+  """
+
+  @tag scenario: "platform/FR-248/S6"
+  test "a resource opts out with a reason, and the declaration without one fails the build" do
+    assert {:ok, module} = compile(@by_check <> @multitenancy <> @opted_out)
+    refute_derived(module)
+
+    reasonless = Compile.unique(__MODULE__)
+
+    assert {:error, %Spark.Error.DslError{} = error} =
+             compile(
+               @by_check <>
+                 @multitenancy <>
+                 """
+                 row_level_security do
+                   derive?(false)
+                 end
+                 """,
+               reasonless
+             )
+
+    message = Exception.message(error)
+    assert message =~ inspect(reasonless)
+    assert message =~ "reason"
+  end
+
+  @tag subject: "platform/FR-248/S6/blank-reason-fails"
+  test "a blank reason fails the build like a missing one" do
+    module = Compile.unique(__MODULE__)
+
+    assert {:error, %Spark.Error.DslError{} = error} =
+             compile(
+               @by_check <>
+                 @multitenancy <>
+                 """
+                 row_level_security do
+                   derive?(false)
+                   reason("  ")
+                 end
+                 """,
+               module
+             )
+
+    assert Exception.message(error) =~ inspect(module)
+  end
+
+  @tag subject: "platform/FR-248/S6/tenant-content-opts-out-too"
+  test "the resource opt-out drops a policy derived from a tenant_content key too" do
+    assert {:ok, module} =
+             compile(
+               @by_check <>
+                 @multitenancy <>
+                 @opted_out <>
+                 """
+                 tenant_content do
+                   key(:tenant_id)
+                   kept("a test fixture keeps its rows")
+                 end
+                 """
+             )
+
+    refute_derived(module)
+  end
+
+  @tag subject: "platform/FR-248/S5/compiled-without-the-policy"
+  test "with the product opt-out key set, attribute multitenancy derives nothing" do
+    LagrangeTestKit.Config.with_config(:lagrange_resource, tenant_policy_from_multitenancy: false)
+
+    assert {:ok, module} = compile(@by_check <> @multitenancy)
+    refute_derived(module)
+  end
+
+  @tag subject: "platform/FR-248/S5/tenant-content-keeps-its-policy"
+  test "with the product opt-out key set, a tenant_content key still derives the policy" do
+    LagrangeTestKit.Config.with_config(:lagrange_resource, tenant_policy_from_multitenancy: false)
+
+    assert {:ok, module} =
+             compile(
+               @by_check <>
+                 @multitenancy <>
+                 """
+                 tenant_content do
+                   key(:tenant_id)
+                   kept("a test fixture keeps its rows")
+                 end
+                 """
+             )
+
+    assert [_policy] = policy(module)
+  end
+
+  defp refute_derived(module) do
+    assert module
+           |> AshPostgres.DataLayer.Info.custom_statements()
+           |> Enum.filter(&(Atom.to_string(&1.name) =~ "lagrange_tenant")) == []
+
+    refute Enum.any?(Ash.Resource.Info.changes(module), &(&1.change == {SetTenantSetting, []}))
+
+    refute Enum.any?(
+             Ash.Resource.Info.preparations(module),
+             &(&1.preparation == {PrepareTenantSetting, []})
+           )
+  end
+
   defp policy(module) do
     statement = RowLevelSecurity.statement()
 
