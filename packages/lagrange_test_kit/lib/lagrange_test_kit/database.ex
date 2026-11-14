@@ -14,6 +14,9 @@ defmodule LagrangeTestKit.Database do
   the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). Role
   setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
   its template's name (`testing/FR-921`), so two roles on one server get two templates.
+  With `roles: [owner: o, app: a]` the migrations run as the owner, which keeps every
+  table and sequence, the application role holds only its grants, and both names are
+  part of the template's name (`testing/FR-1182`).
   """
   @moduledoc tier: :public
 
@@ -102,12 +105,17 @@ defmodule LagrangeTestKit.Database do
   database cloned for this run on the shared server, or on one of its own
   with `own: true` or `LAGRANGE_TEST_FRESH_SERVER=1`. Options: `template:`, the
   files whose contents name the template; `role:`, the role the suite connects as, which
-  names it too; `build:`, a function given the
-  template's URL that creates and fills it; `live:`, a function returning
-  the templates not to drop however old.
+  names it too; `roles:`, an owner and an application role in its place (`roles/1`);
+  `grants:`, a `{module, function}` given the template's URL and the two role names that
+  grants the application role its privileges in place of `grant/3`; `build:`, a function
+  given the template's URL that creates and fills it; `live:`, a function returning
+  the templates not to drop however old. `roles:` and `grants:` are read from
+  `config :lagrange_test_kit, LagrangeTestKit.Database` when the call names none.
   """
   @spec open(map(), String.t(), keyword()) :: {:named, String.t()} | {:run, run()}
   def open(env, name, opts \\ []) do
+    opts = Keyword.merge(Keyword.take(config(), [:roles, :grants]), opts)
+
     cond do
       url = env["DATABASE_URL"] ->
         {:named, url}
@@ -118,14 +126,18 @@ defmodule LagrangeTestKit.Database do
       true ->
         ensure_docker!()
 
-        template =
-          if opts[:build], do: template_name(Keyword.get(opts, :template, []), opts[:role])
+        roles = roles(opts[:roles])
 
+        template =
+          if opts[:build],
+            do: template_name(Keyword.get(opts, :template, []), opts[:roles] || opts[:role])
+
+        build = opts[:build] && two_roles(opts[:build], roles, opts[:grants])
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
         own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
         server = if own?, do: own_server(), else: shared_server()
         restart = if not own?, do: &shared_server/0
-        {server, database} = clone_with_retry(server, template, opts[:build], name, restart)
+        {server, database} = clone_with_retry(server, template, build, name, restart, roles)
         {:run, %{url: url(server.port, database), database: database, server: server}}
     end
   end
@@ -172,19 +184,120 @@ defmodule LagrangeTestKit.Database do
   @doc """
   The template a set of files names: `lagrange_tpl_` and the first 16 hex of
   sha256 over the server image, the role the suite connects as, and each file's name and
-  contents, sorted. A missing file counts as empty.
+  contents, sorted. A missing file counts as empty. Given `roles:` (`roles/1`), the owner's
+  and the application role's names both count; one name given twice counts as that role.
   """
-  @spec template_name([Path.t()], String.t() | nil) :: String.t()
+  @spec template_name([Path.t()], String.t() | keyword() | nil) :: String.t()
   def template_name(files, role \\ nil) do
     digest =
       files
       |> Enum.map(&{Path.basename(&1), read_or_empty(&1)})
       |> Enum.sort()
       |> Enum.map(fn {name, contents} -> [name, 0, contents, 0] end)
-      |> then(&sha256([image(), 0, to_string(role), 0 | &1]))
+      |> then(&sha256([image(), 0, role_digest(role) | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
   end
+
+  defp role_digest(role) when is_list(role) do
+    case roles(role) do
+      nil -> role_digest(name(Keyword.fetch!(role, :app)))
+      roles -> ["roles", 0, roles.owner[:username], 0, roles.app[:username], 0]
+    end
+  end
+
+  defp role_digest(role), do: [to_string(role), 0]
+
+  @doc """
+  `roles:` as the owner's and the application role's connection, or `nil` when it names
+  one role. Each of `owner:` and `app:` is a role name, whose password is the name, or
+  `[username:, password:]`.
+  """
+  @spec roles(keyword() | nil) :: %{owner: keyword(), app: keyword()} | nil
+  def roles(nil), do: nil
+
+  def roles(roles) when is_list(roles) do
+    owner = login(Keyword.fetch!(roles, :owner))
+    app = login(Keyword.fetch!(roles, :app))
+    if owner[:username] != app[:username], do: %{owner: owner, app: app}
+  end
+
+  defp login(name) when is_binary(name), do: [username: name, password: name]
+  defp login(role) when is_list(role), do: Keyword.take(role, [:username, :password])
+
+  defp name(role), do: login(role)[:username]
+
+  defp two_roles(build, nil, _grants), do: build
+
+  defp two_roles(build, roles, _grants) do
+    owner = roles.owner[:username]
+
+    fn url ->
+      "/" <> database = URI.parse(url).path
+      maintenance = String.replace_suffix(url, "/" <> database, "/postgres")
+
+      with_url(maintenance, fn conn ->
+        Enum.each([roles.owner, roles.app], &upsert_role(conn, &1))
+        Postgrex.query!(conn, ~s(CREATE DATABASE "#{database}" OWNER "#{owner}"), [])
+      end)
+
+      build.(with_login(url, roles.owner))
+
+      with_url(maintenance, fn conn ->
+        Enum.each([roles.owner, roles.app], &upsert_role(conn, &1))
+      end)
+
+      :ok
+    end
+  end
+
+  defp upsert_role(conn, role) do
+    name = role[:username]
+    secret = String.replace(to_string(role[:password]), "'", "''")
+    attrs = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '#{secret}'"
+
+    Postgrex.query!(
+      conn,
+      """
+      DO $$ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '#{name}') THEN
+          ALTER ROLE "#{name}" #{attrs};
+        ELSE
+          CREATE ROLE "#{name}" #{attrs};
+        END IF;
+      END $$
+      """,
+      []
+    )
+  end
+
+  defp with_login(url, role) do
+    uri = URI.parse(url)
+    URI.to_string(%{uri | userinfo: "#{role[:username]}:#{role[:password]}"})
+  end
+
+  defp with_url(url, fun) do
+    %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = URI.parse(url)
+    [username, password] = String.split(userinfo, ":", parts: 2)
+
+    with_conn(
+      [hostname: host, port: port, username: username, password: password, database: database],
+      fun
+    )
+  end
+
+  defp with_conn(opts, fun) do
+    {:ok, _} = Application.ensure_all_started(:postgrex)
+    {:ok, conn} = Postgrex.start_link(Keyword.put(opts, :pool_size, 1))
+
+    try do
+      fun.(conn)
+    after
+      GenServer.stop(conn)
+    end
+  end
+
+  defp config, do: LagrangeTestKit.Config.get_env(:lagrange_test_kit, __MODULE__, [])
 
   @doc """
   A tenant id for a test whose transactions commit (`testing/FR-083`), new
@@ -348,25 +461,25 @@ defmodule LagrangeTestKit.Database do
   defp sha256(data), do: :crypto.hash(:sha256, data) |> Base.encode16(case: :lower)
 
   @doc false
-  def clone_with_retry(server, template, build, name, restart) do
-    {server, clone(server, template, build, name)}
+  def clone_with_retry(server, template, build, name, restart, roles \\ nil) do
+    {server, clone(server, template, build, name, roles)}
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
       if is_nil(restart), do: reraise(error, __STACKTRACE__)
-      clone_again(Exception.message(error), template, build, name, restart)
+      clone_again(Exception.message(error), template, build, name, restart, roles)
   catch
     :exit, reason ->
       if is_nil(restart), do: exit(reason)
-      clone_again(Exception.format_exit(reason), template, build, name, restart)
+      clone_again(Exception.format_exit(reason), template, build, name, restart, roles)
   end
 
-  defp clone_again(failure, template, build, name, restart) do
+  defp clone_again(failure, template, build, name, restart, roles) do
     Mix.shell().info("==> the test server failed (#{failure}); starting it again")
     server = restart.()
-    {server, clone(server, template, build, name)}
+    {server, clone(server, template, build, name, roles)}
   end
 
-  defp clone(server, template, build, name) do
+  defp clone(server, template, build, name, roles) do
     suffix = if name in [nil, ""], do: "", else: "_" <> name
 
     full = @run_prefix <> "#{System.pid()}_#{random_suffix()}" <> suffix
@@ -389,6 +502,10 @@ defmodule LagrangeTestKit.Database do
     end
 
     query!(server, ~s(REVOKE CONNECT ON DATABASE "#{database}" FROM PUBLIC))
+
+    if roles,
+      do: query!(server, ~s(GRANT CONNECT ON DATABASE "#{database}" TO "#{roles.app[:username]}"))
+
     database
   end
 

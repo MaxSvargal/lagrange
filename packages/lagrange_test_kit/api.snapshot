@@ -25,6 +25,7 @@ fun LagrangeTestKit.Database.open/2
 fun LagrangeTestKit.Database.open/3
 fun LagrangeTestKit.Database.reap/1
 fun LagrangeTestKit.Database.remove_server/1
+fun LagrangeTestKit.Database.roles/1
 fun LagrangeTestKit.Database.server_state/1
 fun LagrangeTestKit.Database.stale_templates/3
 fun LagrangeTestKit.Database.template_name/1
