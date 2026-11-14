@@ -27,7 +27,7 @@
 
 ## 4. Docs and gates
 
-- [ ] 4.1 Extend the Molecule scenario of the loop host: a foreign `*.caddy` file stays after a converge, and a listener on the configured port refuses the converge with the named finding; run it once.
+- [x] 4.1 Extend the Molecule scenario of the loop host: a foreign `*.caddy` file stays after a converge, and a listener on the configured port refuses the converge with the named finding; run it once.
   Verify: `mix test test/host_loop_molecule_test.exs --include integration_docker` in `packages/lagrange_host`, 0 failures.
   Fault-injection: files/lagrange-serve-sites -- the header test removed
   Caught-by: Molecule verify "a foreign site file stays"

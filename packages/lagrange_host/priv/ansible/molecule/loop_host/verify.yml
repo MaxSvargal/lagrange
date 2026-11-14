@@ -447,3 +447,44 @@
       register: serve_authorized
       changed_when: false
       failed_when: serve_authorized.stdout != '200'
+
+    # deployment/FR-400: pruning keeps what the host owner wrote
+    - name: A foreign site file stays
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          grep -q 'respond "hand-made"' /etc/caddy/serve/hand-made.caddy
+          ! head -n1 /etc/caddy/serve/hand-made.caddy | grep -q '^# Written by the loop_host role'
+          [ -s /etc/caddy/serve/demo.caddy ]
+      changed_when: false
+
+    # deployment/FR-399: a port another process holds is refused, and caddy's own passes
+    - name: The port guard, as the role runs it
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../roles/loop_host/files/lagrange-serve-ports"
+        dest: /usr/local/sbin/lagrange-serve-ports-check
+        mode: "0755"
+
+    - name: A listener on port 8999 that is not caddy
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          nohup python3 -m http.server 8999 --bind 127.0.0.1 > /dev/null 2>&1 &
+          for _ in $(seq 1 50); do ss -H -ltn "sport = :8999" | grep -q . && exit 0; sleep 0.2; done
+          exit 1
+      changed_when: true
+
+    - name: The guard refuses the held port and names the process
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 8999
+      register: serve_ports_held
+      changed_when: false
+      failed_when: serve_ports_held.rc != 1 or 'port 8999 is held by python3' not in serve_ports_held.stderr
+
+    - name: The guard passes the port caddy holds
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 443
+      changed_when: false
+
+    - name: The listener stops
+      ansible.builtin.command: pkill -f 'http.server 8999'
+      changed_when: true
