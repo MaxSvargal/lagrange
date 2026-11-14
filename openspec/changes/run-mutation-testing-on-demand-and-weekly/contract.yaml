@@ -136,3 +136,51 @@ scenarios:
   - id: verification/FR-1270/S4
     test: test/lagrange/loop/mutation_inbox_test.exs
     app: lagrange_loop
+  - id: verification/FR-1273/S1
+    test: test/gatehouse/mutation/in_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1273/S2
+    test: test/gatehouse/mutation/in_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1273/S3
+    test: test/gatehouse/mutation/in_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1273/S4
+    test: test/gatehouse/mutation/in_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1274/S1
+    test: test/gatehouse/open_spec/mutation_recorder_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1274/S2
+    test: test/gatehouse/open_spec/mutation_recorder_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1274/S3
+    test: test/gatehouse/open_spec/mutation_recorder_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1274/S4
+    test: test/gatehouse/open_spec/task_ledger_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1275/S1
+    test: test/lagrange/loop/prompt_budget_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1275/S2
+    test: test/lagrange/loop/prompt_budget_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1275/S3
+    test: test/lagrange/loop/prompt_budget_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1275/S4
+    test: test/gatehouse/open_spec/lane_protocol_text_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1275/S5
+    test: test/lagrange/loop/mutation_tally_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1276/S1
+    test: test/lagrange/loop/mutation_metrics_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1276/S2
+    test: test/lagrange/loop/mutation_metrics_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1276/S3
+    test: test/lagrange/loop/mutation_metrics_test.exs
+    app: lagrange_loop
