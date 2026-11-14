@@ -966,6 +966,7 @@ defmodule Lagrange.Loop.Runner do
       repairs: 0,
       restarted: false,
       continues: 0,
+      from_tree: start_check.tree,
       failures: %{},
       start_peak: st.session.peak,
       first_pass: nil,
@@ -1745,6 +1746,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp overflowed(st, run, task, a, {kind, figures}, note, check) do
+    kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
     blocked =
@@ -1766,15 +1768,18 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        # `coding-loop/FR-377`: a halt at the context budget writes no note; one fresh session
-        # from the kept tree, and a second such halt asks.
-        kind == "hard" and is_nil(note) and kept_ok and a.continues == 0 and
-            st.config[:repairs] > 0 ->
-          {"continue",
-           "the turn halted at the context budget with no closing note and the kept tree holds #{length(check.findings)} blocking findings; one fresh session continues"}
+        # `coding-loop/FR-377`: a halt at the context budget writes no note.
+        kind == "hard" and is_nil(note) and kept_tree == a.from_tree ->
+          {"choose",
+           "the task halted at the context budget with no closing note and its session moved no line"}
 
-        kind == "hard" and is_nil(note) and a.continues > 0 ->
-          {"choose", "the task halted at the context budget again with no closing note"}
+        kind == "hard" and is_nil(note) and a.continues < st.config[:repairs] ->
+          {"continue",
+           "the turn halted at the context budget with no closing note and its session moved the tree; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues with #{length(check.findings)} blocking findings"}
+
+        kind == "hard" and is_nil(note) ->
+          {"choose",
+           "the task halted at the context budget with no closing note after #{a.continues} fresh sessions"}
 
         not is_integer(rest) ->
           {"choose", "no estimate of the rest"}
@@ -1843,6 +1848,7 @@ defmodule Lagrange.Loop.Runner do
           | prompt: Prompt.continue(ctx, note || %{}),
             resume: nil,
             continues: a.continues + 1,
+            from_tree: kept_tree,
             start_peak: 0
         })
 
@@ -2314,6 +2320,7 @@ defmodule Lagrange.Loop.Runner do
         repairs: 0,
         restarted: false,
         continues: 0,
+        from_tree: Worktree.snapshot_tree(worktree),
         failures: %{},
         start_peak: 0,
         first_pass: nil,

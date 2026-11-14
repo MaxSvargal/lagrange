@@ -59,7 +59,7 @@ park blocked as before.
 - **THEN** the overflow event's outcome is `continue`, the second turn starts in a new session with the first turn's edit in its tree, and 1.1 closes
 
 #### Scenario: the continues are used up {#coding-loop/FR-377/S2}
-- **GIVEN** `repairs: 2` and a fake agent whose turns on task 1.1 each edit a file and halt at the context budget with no note
+- **GIVEN** `repairs: 2`, a `change_spend` that does not hold the change, and a fake agent whose turns on task 1.1 each edit a file and halt at the context budget with no note
 - **WHEN** the loop runs 1.1
 - **THEN** the first two overflow events' outcome is `continue`, the third is `choose`, the run parks waiting with the choose ask, and no fourth turn runs
 
