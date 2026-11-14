@@ -15,10 +15,17 @@ defmodule Gatehouse.Bookkeeping.Forced do
          {:ok, target_ast} <- parse(target),
          [module | _] <- defined(target_ast) do
       aliases = PackageSurface.aliases(source_ast)
-      module in named(source_ast, String.to_atom(section), aliases)
+      module in named(source_ast, section_atom(section), aliases)
     else
       _ -> false
     end
+  end
+
+  # Section names are DSL atoms the target module already loaded; an unknown one forces nothing.
+  defp section_atom(section) do
+    String.to_existing_atom(section)
+  rescue
+    ArgumentError -> nil
   end
 
   defp paths(root, key) do

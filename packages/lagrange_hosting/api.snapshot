@@ -179,6 +179,7 @@ fun Lagrange.Hosting.MaterializedApp.start_script/0
 fun Lagrange.Hosting.MaterializedApp.start_script/1
 fun Lagrange.Hosting.MaterializedApp.stop/2
 fun Lagrange.Hosting.MaterializedApp.stop_script/1
+fun Lagrange.Hosting.MaterializedApp.tmpdir/0
 fun Lagrange.Hosting.MixCommand.command/1
 fun Lagrange.Hosting.MixCommand.command/2
 fun Lagrange.Hosting.NetworkGrant.entry/1
