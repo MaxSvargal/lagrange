@@ -1,0 +1,19 @@
+# No Ash resource: the bounds are role defaults and systemd drop-ins
+# (design.md D1, D2).
+
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-387/S1
+    test: contract/confinement_swap_bounds_test.exs
+    app: lagrange_host
+  - id: deployment/FR-387/S2
+    test: contract/confinement_swap_bounds_test.exs
+    app: lagrange_host
+  - id: deployment/FR-387/S3
+    test: contract/confinement_swap_bounds_test.exs
+    app: lagrange_host
