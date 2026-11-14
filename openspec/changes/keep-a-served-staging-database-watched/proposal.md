@@ -12,7 +12,7 @@ reinstall by hand. Evidence and numbers: `design.md`.
 
 - The serve probe asks a row-configured health path, `serve.health_path`
   (default `/healthz`), directly on the row's port, and only a 200 is green.
-  The product's handler touches its database.
+  The product's handler answers non-200 when its database is unreachable or a migration of the release is pending; a row may add `serve.pending`, an expression whose count above 0 is red (a platform fallback for a weak handler).
 - A converge probes each served row that has a release; a red probe reruns the
   current release's migrate as the owner role, restarts the unit, probes
   again and fails the converge if it is still red. Each run is a verdict row.
@@ -41,11 +41,11 @@ None.
 a watch unit and timer; role `alerting`: `product-alert`; `LoopRows`;
 `usage-rules/hosts.md`). A row whose product answers no 200 on `/healthz` goes
 red on its first probe after this lands: set `health_path` to a path that
-answers 200, or add the handler (see Open questions in `design.md`).
+answers 200, or add the handler.
 
 ## Consumers
 
-- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve`, whose `answers()` probe every served row runs today: it gains the health path and two modes. The RESHER row (a product repository, outside this tree) is the row that lost its database and needs a `/healthz` handler in its own change.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve`, whose `answers()` probe every served row runs today: it gains the health path and two modes. The RESHER row (a product repository, outside this tree) is the row that lost its database: a RESHER change makes its `/healthz` fail on pending migrations (today it runs only `select 1` and answered 200 on the empty database), adds a `pending_migrations/0` release function and sets `serve.pending` on its row.
 - `packages/lagrange_host/priv/ansible/roles/alerting/files/product-alert`, which watches the platform's `/health` and units today: it gains the served rows' health states.
 
 Cost: one probe mode and one repair mode in `lagrange-serve`, one timer and unit pair, one alerting observation, three requirements.

@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-387` - a serve probe asks the database
 
-A serving row's probe, at install (`deployment/FR-346`), at converge and in the watch, SHALL ask the row's `serve.health_path` (default `/healthz`) on the row's port and SHALL treat any answer other than 200 as red. `LagrangeHost.LoopRows.check/1` SHALL refuse a `health_path` that is not a path starting with `/`.
+A serving row's probe, at install (`deployment/FR-346`), at converge and in the watch, SHALL ask the row's `serve.health_path` (default `/healthz`) on the row's port and SHALL treat any answer other than 200 as red. A served product's health path SHALL answer non-200 when its database is unreachable or any migration of the release is not applied. When the row sets `serve.pending`, the probe SHALL also evaluate that expression in the release as the row's account and SHALL treat a count above 0 or a failed evaluation as red. `LagrangeHost.LoopRows.check/1` SHALL refuse a `health_path` that is not a path starting with `/`, and a `pending` that is not a non-empty string.
 
 #### Scenario: a release over an empty database is red {#deployment/FR-387/S1}
 - **GIVEN** a serving row whose release answers `/` with 200 and `/healthz` with 500 because its database has no tables
@@ -13,6 +13,11 @@ A serving row's probe, at install (`deployment/FR-346`), at converge and in the 
 - **GIVEN** the same release installed as a new release over a row whose previous release is healthy
 - **WHEN** the probe window ends
 - **THEN** `current` names the previous release again and the command exits 1
+
+#### Scenario: a weak health path is backed by the pending count {#deployment/FR-387/S4}
+- **GIVEN** a serving row whose `/healthz` answers 200 on an empty database and whose `serve.pending` expression returns 3
+- **WHEN** `lagrange-serve ROW --check` runs
+- **THEN** it prints `red pending 3` and exits 1
 
 #### Scenario: a bad health path is refused {#deployment/FR-387/S3}
 - **GIVEN** a row whose `serve:` sets `health_path: "healthz"`

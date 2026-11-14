@@ -31,13 +31,19 @@ slots; a health protocol beyond 200.
 D1. `serve.health_path`, default `/healthz`, a path starting with `/`, read
 into `serve.conf` as `SERVE_HEALTH_PATH`. `answers()` asks it on
 `127.0.0.1:PORT` (not through Caddy, so no credentials) and is green only on
-200. The product's handler runs a query on the app role. A handler that also
-compares the migration table to the release's migrations catches a half
-migrated database; the host asks only for 200.
+200. The contract for a served product: the handler answers non-200 when the
+database is unreachable or any migration of the release is not applied. A bare
+`select 1` is not enough: RESHER's `/healthz` answered 200 on the empty database
+of 2026-11-13 (measured by the orchestrator on 2026-11-14 before the repair).
+The platform does not trust the handler alone: a row may set `serve.pending`, an
+expression that returns the count of pending migrations (RESHER:
+`Resher.Release.pending_migrations()`), and `--check` evaluates it in the release
+as the row's account with the owner role; a count above 0, or an expression that
+fails, is red (`red pending N`). A row without `pending` relies on the handler.
 
 D2. Modes of `lagrange-serve`: `ROW DIR` installs as today; `ROW --check`
 probes once and prints `green` or `red CODE`, exit 0 or 1, no verdict row of its
-own; `ROW --migrate` runs the migrate expression of the current release as the
+own, and also runs `serve.pending` when set; `ROW --migrate` runs the migrate expression of the current release as the
 row's account with the owner role (the same `systemd-run` as the install), then
 restarts the unit, and ends as gate `serve-migrate` in the verdict stream. The
 sudoers entry for the loop owner is unchanged (install only); `--check` and
@@ -71,7 +77,8 @@ minutes), with the repair command as the hint. Together with D4: at most 2 +
 2 minutes from break to alert.
 
 D7. `LoopRows.check/1` refuses a `health_path` that is not a string of
-`/` followed by URL path characters, naming the row.
+`/` followed by URL path characters, and a `pending` that is not a non-empty
+string, naming the row.
 
 ## Edge cases
 
@@ -100,12 +107,14 @@ D7. `LoopRows.check/1` refuses a `health_path` that is not a string of
 
 ## Migration Plan
 
-Land with the role; converge the host: rows with a handler stay green; the
-RESHER row first gets its `/healthz` handler. Rollback: set `health_path: "/"`
+Land with the role; converge the host: rows whose handler meets the D1
+contract stay green; the RESHER row first gets its pending-migration check
+(see Open questions). Rollback: set `health_path: "/"`
 on the row and revert the role.
 
 ## Open questions
 
-- RESHER has no `/healthz` yet. Option A: a RESHER change adds it before this
-  change reaches the host (recommended). Option B: set `health_path` to an
-  existing page that queries the database.
+None for this tree. The RESHER row's consumer work is a RESHER change, named in
+the proposal and not written here: `/healthz` also fails on pending migrations,
+and a release function `Resher.Release.pending_migrations/0` returns the count
+that the row's `serve.pending` evaluates.
