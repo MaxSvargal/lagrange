@@ -1,6 +1,6 @@
 # SCR-001: scripts that are rendered, sourced or read keep mode 100644
 
-Status: accepted
+Status: proposed
 
 Recommended: accept; add an exception rule to `testing/FR-1237` for files that are rendered, sourced or read as data.
 
@@ -43,3 +43,9 @@ The rule has no exception for rendered, sourced or data files.
    The step keeps an allow-list of exactly these 18 paths and names this SCR.
 2. Strip `#!` from these files. Rejected: a template keeps its shebang so the
    rendered file runs, and `nft -f` files use it as their loader line.
+
+## Decision
+
+Pending: a person decides whether to accept option 1 (the exception rule for rendered, sourced or data files in `testing/FR-1237`, with the 18-path allow-list) or reject it.
+
+The record shows no decision. Commit `490149cec` set the status to accepted in a lane commit without a `By:` line, and task 5.1 already applies option 1 in `ops/lib/gates.ex`. Until a person decides, the status stays proposed.
