@@ -30,14 +30,14 @@ defmodule Lagrange.Loop.SessionSpendTest do
   test "a call of several events counts once", %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},
-        config: "[session_tokens: 100_000, session_spend: 2]"
+        config: "[session_tokens: 100_000, session_spend: 2, repairs: 0]"
       )
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [
         %{
           write: %{"lib/a.ex" => "wip"},
-          calls: [90_000, 90_000, 90_000, 90_000],
+          calls: List.duplicate(%{input: 90_000, output: 0}, 4),
           blocks: 3
         }
       ])
@@ -58,7 +58,7 @@ defmodule Lagrange.Loop.SessionSpendTest do
   test "calls that reuse one message id each count against the cap", %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},
-        config: "[session_tokens: 100_000, session_spend: 2]"
+        config: "[session_tokens: 100_000, session_spend: 2, repairs: 0]"
       )
 
     {{:ok, :waiting, loop}, script} =
@@ -66,7 +66,7 @@ defmodule Lagrange.Loop.SessionSpendTest do
         %{
           write: %{"lib/a.ex" => "wip"},
           id: "msg-reused",
-          calls: [80_000, 85_000, 90_000, 95_000],
+          calls: Enum.map([80_000, 85_000, 90_000, 95_000], &%{input: &1, output: 0}),
           blocks: 2
         }
       ])
