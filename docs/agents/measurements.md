@@ -96,3 +96,7 @@ MEASURED 2026-11-14 on the loop host: for hours a load average of about 5 on 16 
 MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
 
 MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke took 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs. Record: the change's design D11, D12 and Measurements.
+
+## From mechanism members in RESHER contracts (`derive-mechanism-members-in-contracts`)
+
+MEASURED 2026-11-14 in RESHER `land-1114i`, 115 open and archived `contract.yaml` files (68,197 lines, 1,454 resource entries): 542 lines list a mechanism member (`archive`, `archived`, `unarchive`, `restore_version`, `custom_values`, `contact_info`, `attachments`) and 140 comment lines explain them; 622 entries declare `archival: true` and 133 list `archive`; 2,543 lines list `id`, `inserted_at` or `updated_at`. In Axonn, 52 `tenant_id` lines beside 286 `multitenancy` lines. Records: the change's design, Evidence.
