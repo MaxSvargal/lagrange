@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.TestSupport.Migrations.AddTestTenantNoteMarks do
-  @moduledoc "The table of `Lagrange.Platform.TestSupport.TenantNoteMark`, a tenant child of `tenant_notes`, with its policy (`platform/FR-078`)."
+  @moduledoc "The table of `Lagrange.Platform.TestSupport.TenantNoteMark`, a tenant child of `tenant_notes`, with its policy and base (`platform/FR-078`, `platform/FR-248`)."
   use Ecto.Migration
 
   def up do
@@ -14,7 +14,11 @@ defmodule Lagrange.Platform.TestSupport.Migrations.AddTestTenantNoteMarks do
     create(index(:test_tenant_note_marks, [:note_id]))
 
     execute(
-      ~s{CREATE POLICY lagrange_tenant ON "test_tenant_note_marks" USING ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid) WITH CHECK ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)}
+      ~s{CREATE POLICY lagrange_tenant ON "test_tenant_note_marks" AS RESTRICTIVE USING ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid) WITH CHECK ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)}
+    )
+
+    execute(
+      ~s{CREATE POLICY lagrange_tenant_base ON "test_tenant_note_marks" USING (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = '"test_tenant_note_marks"'::regclass AND p.polpermissive AND p.polname <> 'lagrange_tenant_base')) WITH CHECK (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = '"test_tenant_note_marks"'::regclass AND p.polpermissive AND p.polname <> 'lagrange_tenant_base'))}
     )
   end
 

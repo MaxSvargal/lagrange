@@ -66,14 +66,25 @@ defmodule Lagrange.Platform.RowLevelSecurityTest do
     for {resource, key} <- Lagrange.Tenancy.Content.resources(),
         table = AshPostgres.DataLayer.Info.table(resource),
         table != "tenant_notes" do
-      assert sql =~ ~s{CREATE POLICY lagrange_tenant ON "#{table}" USING ("#{key}" = },
+      assert sql =~
+               ~s{CREATE POLICY lagrange_tenant ON "#{table}" AS RESTRICTIVE USING ("#{key}" = },
              "#{inspect(resource)}: no generated migration creates the policy on #{table}.#{key}"
+
+      assert sql =~ ~s{CREATE POLICY lagrange_tenant_base ON "#{table}" USING (},
+             "#{inspect(resource)}: no generated migration creates the base policy on #{table}"
     end
 
     assert RowLevelSecurity.tables() != []
     assert %{"tenant_export_runs" => qual} = policies(TestRepo)
     assert qual =~ "tenant_id"
     assert qual =~ "lagrange.tenant"
+
+    # platform/FR-248: on the migrated template the platform's policy narrows.
+    assert %{rows: [["RESTRICTIVE"]]} =
+             TestRepo.query!(
+               "SELECT permissive FROM pg_policies " <>
+                 "WHERE tablename = 'tenant_export_runs' AND policyname = 'lagrange_tenant'"
+             )
   end
 
   @tag subject: "platform/FR-078/S2"
