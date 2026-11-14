@@ -29,6 +29,16 @@ A start SHALL record the repository (`PREPUSH_REPO`) beside the branch of its ru
 - **WHEN** a start arrives for a sibling commit B on `lane`
 - **THEN** it exits 2 naming A's queue id, and the queue holds one entry for `lane`
 
+#### Scenario: a queued sibling is superseded on request {#deployment/FR-393/S6}
+- **GIVEN** the queued run of S5
+- **WHEN** the start for B runs with `--supersede`
+- **THEN** `mix gatehouse.heavy wait` on A's id exits 130, A's log holds `superseded by <B>`, and B is queued
+
+#### Scenario: a same-sha start on the queue path keeps the run's files {#deployment/FR-393/S7}
+- **GIVEN** a heavy-run queue and a queued run of commit A whose `.queue`, `.branch` and `.repo` files exist
+- **WHEN** a start arrives for A
+- **THEN** it exits 0 printing A's queue id, the queue holds one entry for A, and A's files are unchanged
+
 ### Requirement: `deployment/FR-394` - a wait survives a lost caller
 
 `lagrange-prepush --wait SHORT` SHALL return, each time it runs on a run that ended, the exit code of the run's exit file and the same log tail. `lagrange-prepush --attach [REPO] BRANCH` SHALL print the handle of the newest run of that repository and branch, by the time its branch file was written, and then wait on it as `--wait` does; with no such run it SHALL exit 2 naming the branch. Ending a waiting caller by a signal SHALL leave the run's unit and its files unchanged.

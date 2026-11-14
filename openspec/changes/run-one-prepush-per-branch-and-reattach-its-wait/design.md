@@ -52,9 +52,27 @@ run's files and never writes them, so a killed caller leaves nothing behind
 
 `--supersede` adds the sibling shas from `live_runs` to the cancel list
 the ancestor loop already builds, so a superseded sibling ends exactly as
-a superseded ancestor does. A queued sibling is ended with state `superseded` through the path
-`deployment/FR-386` adds to the queue for queued ancestors; the queue has
-no such path today, so this change depends on that one.
+a superseded ancestor does. A queued sibling is ended through
+`mix gatehouse.heavy cancel` (D6).
+
+### D5. A sibling start is refused; only `--supersede` cancels it
+
+A start whose sha is neither the live run's sha nor a descendant of it
+exits 2 and names the run; the caller reruns with `--supersede` to cancel
+it. Rationale: a refusal costs one rerun with a flag, while a silent cancel
+can take a proof another caller still waits on. Decided by the owner,
+2026-11-14 (standing permission 13).
+
+### D6. The queue gains `cancel`
+
+`mix gatehouse.heavy cancel ID [--note TEXT]` ends a `queued` ticket in
+`Gatehouse.HeavyRun.Queue` with state `ended`, exit 130 and the note in its
+log, and refuses, exit 2, a ticket that is `running`, `ended` or `lost`: a
+running prepush is stopped through its unit by `cancel_unit`. `wait` on a
+cancelled ticket returns 130 as it returns any ended exit. The queued
+supersede of `deployment/FR-386` (`queue-heavy-runs-and-wait-on-them-by-id`,
+its design D7) needs the same act; whichever change lands first builds it,
+and the other calls it.
 
 ## Reuse record
 
@@ -62,7 +80,7 @@ no such path today, so this change depends on that one.
 - The `--wait` path: adopted unchanged under `--attach`.
 - `acquire`, the start lock: adopted as the sibling check's guard.
 - `mix gatehouse.heavy status`: adopted to read a queued run as live.
-- The queued supersede of `deployment/FR-386`: adopted for a queued sibling.
+- `Gatehouse.HeavyRun.Queue` ticket states and `wait`: extended with `cancel` (D6), which the queued supersede of `deployment/FR-386` reuses.
 - A per-repository logs directory: considered and rejected; it moves every
   existing log path the seats, the verdict rows and
   `mix gatehouse.passed.import --from` read.

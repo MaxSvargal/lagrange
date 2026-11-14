@@ -47,13 +47,9 @@ and a caller that lost its session lost the run it was waiting on
 
 ## Risks and decided questions
 
-- **Q1. Refuse a sibling, or supersede it on its own?** Decided by this
-  draft: refuse, and require `--supersede`. A sibling is often an amend
-  after a red verdict, which a caller would supersede, but it is also a
-  second lane pushing to one branch, whose run another caller still waits
-  on. A refusal costs one rerun with a flag; a silent cancel costs another
-  caller's proof.
-- **Q2. Is a same-sha start an error?** No: it is a lost caller trying
+The sibling refusal is decided in design.md, D5.
+
+- **Q1. Is a same-sha start an error?** No: it is a lost caller trying
   again, so it attaches and exits 0.
 
 ## Capabilities
@@ -74,6 +70,8 @@ None.
 - `packages/lagrange_host`: the `loop_host` role's
   `files/lagrange-prepush` and a new test
   `test/loop_host_prepush_branch_test.exs` in the app `lagrange_host`.
+- `packages/gatehouse`: `Gatehouse.HeavyRun.Queue` and
+  `mix gatehouse.heavy` gain `cancel`, in the app `gatehouse`.
 - The orchestrator skill's prepush reference: `--supersede` and `--attach`.
 
 ## Metric
