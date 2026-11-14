@@ -9,7 +9,10 @@
   Fault-injection: packages/lagrange_app/lib/lagrange_app/release.ex -- the applied set read from `Ecto.Migrator.migrations(repo, paths)` instead of one `select`
   Caught-by: packages/lagrange_app/test/lagrange_app/release_pending_test.exs:51 -- S1 fails: `permission denied for schema public` for the role with no create right
   Caught-by: packages/lagrange_app/test/lagrange_app/release_pending_test.exs:70 -- S3 fails: `tables(url) == 0` is 1, the count created `schema_migrations`
-- [ ] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api` (snapshot of `lagrange_app` rewritten with `mix gatehouse.api --write lagrange_app`). Oracle: answering 200 on `select 1` alone fails S2.
+- [x] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api` (snapshot of `lagrange_app` rewritten with `mix gatehouse.api --write lagrange_app`). Oracle: answering 200 on `select 1` alone fails S2.
+  Fault-injection: packages/lagrange_app/lib/lagrange_app/health.ex -- the pending count skipped, 200 on `SELECT 1` alone
+  Caught-by: packages/lagrange_app/test/lagrange_app/health_test.exs:50 -- S2 fails: `{200, %{status: "ok"}}` for the empty database
+  Caught-by: packages/lagrange_app/test/lagrange_app/health_test.exs:82 -- S4 fails: `{200, %{status: "ok"}}` where the count cannot read its versions
 
 ## 2. The gates
 

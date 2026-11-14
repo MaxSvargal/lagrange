@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 fun LagrangeApp.Clock.now/0
+fun LagrangeApp.Health.check/1
 fun LagrangeApp.LastGoodBuild.reload/2
 fun LagrangeApp.Naming.base/1
 fun LagrangeApp.Naming.domain/1
@@ -35,6 +36,8 @@ fun LagrangeApp.Wiring.command/0
 fun LagrangeApp.Wiring.main/0
 fun LagrangeApp.Wiring.seed_findings/2
 module LagrangeApp.Clock
+module LagrangeApp.Health
+module LagrangeApp.Health.Plug
 module LagrangeApp.LastGoodBuild
 module LagrangeApp.Naming
 module LagrangeApp.Probe

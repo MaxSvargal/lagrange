@@ -30,3 +30,10 @@ probe and wiring checks the platform runs inside it.
   `Ecto.Migrator.migrations/1` for a count: it creates the version table.
   A product with several migration paths names them in
   `config :lagrange_app, LagrangeApp.Release, migration_paths: [...]`.
+- A served product answers its health route with
+  `LagrangeApp.Health.check/1` through `LagrangeApp.Health.Plug`
+  (`forward "/healthz", LagrangeApp.Health.Plug, repo: MyApp.Repo, version: ...`):
+  200 only when the repo answers and no migration is pending, else 503 with
+  `database_unreachable`, `migrations_pending` or `migrations_unknown`. Call
+  `check/1` itself where there is no request. Extra checks (storage, queues)
+  go on the product's own readiness route.
