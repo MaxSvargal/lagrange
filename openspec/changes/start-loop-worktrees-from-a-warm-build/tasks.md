@@ -30,9 +30,9 @@
 
 ## 5. Reaping
 
-- [ ] 5.1 Write `coding-loop/FR-449/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs`; S1 is red while `Gc` knows no slots. Then return the slots of ended loops, keep a parked run's, by design D6, and extend `gc --dry-run`. Verify the file's tests and `gc_parked_test.exs` unedited. Oracle: a `Gc` that reads only the loop's outcome returns the parked slot and fails S2.
+- [x] 5.1 Write `coding-loop/FR-449/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs`; S1 is red while `Gc` knows no slots. Then return the slots of ended loops, keep a parked run's, by design D6, and extend `gc --dry-run`. Verify the file's tests and `gc_parked_test.exs` unedited. Oracle: a `Gc` that reads only the loop's outcome returns the parked slot and fails S2.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the parked filter dropped for slots
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs -- to be named
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs -- "an ended loop with a waiting run keeps its slot"
 
 ## 6. Concurrent commands
 
