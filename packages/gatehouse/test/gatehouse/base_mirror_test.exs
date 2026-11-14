@@ -5,7 +5,7 @@ defmodule Gatehouse.BaseMirrorTest do
 
   alias Gatehouse.Base
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp git!(dir, args) do
     {out, 0} =

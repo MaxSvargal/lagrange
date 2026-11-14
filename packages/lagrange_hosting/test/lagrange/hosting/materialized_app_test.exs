@@ -131,7 +131,7 @@ defmodule Lagrange.Hosting.MaterializedAppTest do
   end
 
   describe "the application has a writable temporary directory" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag subject: "Lagrange.Hosting.MaterializedApp/sandbox-tmp-gives-tmpdir-in-home"
     test "a sandbox with no /tmp exports TMPDIR under HOME and creates it", %{tmp_dir: home} do
       no_tmp = String.replace(MaterializedApp.tmpdir(), "/tmp", "/nonexistent-tmp")
