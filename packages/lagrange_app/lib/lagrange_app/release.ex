@@ -1,9 +1,12 @@
 defmodule LagrangeApp.Release do
   @moduledoc """
-  What a product's release commands share (`deployment/FR-390`): starting
-  the product for a one-off command with no queue, plugin, cron or server.
+  What a product's release commands share: starting the product for a
+  one-off command with no queue, plugin, cron or server (`deployment/FR-390`),
+  and counting its pending migrations without writing (`deployment/FR-391`).
   """
   @moduledoc tier: :public
+
+  @compile {:no_warn_undefined, [Ecto.Migrator]}
 
   @doc """
   Loads `app` and, unless it is already started, merges Oban
@@ -17,6 +20,7 @@ defmodule LagrangeApp.Release do
     _loaded = Application.load(app)
 
     if not List.keymember?(Application.started_applications(), app, 0) do
+      # The product's own environment as loaded, not a test's `with_config` over it.
       env = Application.get_all_env(app)
       Application.put_all_env([{app, offline(env, settings(env, opts))}])
     end
@@ -48,5 +52,48 @@ defmodule LagrangeApp.Release do
         _absent -> env
       end
     end)
+  end
+
+  @doc """
+  The sorted versions of the migration files under `repo`'s migration paths
+  that its `schema_migrations` does not list, from one `select` and no write
+  (`deployment/FR-391`); every version when the table does not exist. The
+  paths are `migration_paths:` of `config :lagrange_app, LagrangeApp.Release`,
+  else the repo's default. Raises when the `select` fails otherwise.
+  """
+  @spec pending_migrations(module()) :: [integer()]
+  def pending_migrations(repo) do
+    applied = applied(repo)
+
+    repo
+    |> migration_paths()
+    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "*.exs")))
+    |> Enum.flat_map(&version/1)
+    |> Enum.reject(&MapSet.member?(applied, &1))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  defp applied(repo) do
+    source = Keyword.get(repo.config(), :migration_source, "schema_migrations")
+
+    case repo.query(~s(SELECT version FROM "#{source}"), []) do
+      {:ok, %{rows: rows}} -> MapSet.new(rows, fn [version] -> version end)
+      {:error, %{postgres: %{code: :undefined_table}}} -> MapSet.new()
+      {:error, error} -> raise error
+    end
+  end
+
+  defp migration_paths(repo) do
+    :lagrange_app
+    |> LagrangeApp.Config.get_env(__MODULE__, [])
+    |> Keyword.get_lazy(:migration_paths, fn -> [Ecto.Migrator.migrations_path(repo)] end)
+  end
+
+  defp version(file) do
+    case Integer.parse(Path.basename(file)) do
+      {version, "_" <> _name} -> [version]
+      _other -> []
+    end
   end
 end

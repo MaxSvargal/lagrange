@@ -217,7 +217,7 @@ defmodule LagrangeApp.ReleaseFixture do
   def repo!(url, opts \\ []) do
     {:ok, pid} =
       ExUnit.Callbacks.start_supervised(
-        {Repo, [url: url, name: nil, pool_size: 1] ++ opts},
+        {Repo, Keyword.merge([url: url, name: nil, pool_size: 2], opts)},
         id: make_ref()
       )
 

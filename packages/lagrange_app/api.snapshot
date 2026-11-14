@@ -22,6 +22,7 @@ fun LagrangeApp.Probe.main/0
 fun LagrangeApp.Probe.plan/0
 fun LagrangeApp.Probe.report/1
 fun LagrangeApp.Probe.required?/2
+fun LagrangeApp.Release.pending_migrations/1
 fun LagrangeApp.Release.start_offline/1
 fun LagrangeApp.Release.start_offline/2
 fun LagrangeApp.RemoteIp.client/1

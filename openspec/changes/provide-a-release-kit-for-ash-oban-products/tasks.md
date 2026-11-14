@@ -5,7 +5,10 @@
   Caught-by: packages/lagrange_app/test/lagrange_app/release_start_test.exs:32 -- S1 fails with "Must configure cron" (S2, S3, S4 too)
   Fault-injection: packages/lagrange_app/lib/lagrange_app/release.ex -- the endpoint override `[server: false]` replaced by `[]`
   Caught-by: packages/lagrange_app/test/lagrange_app/release_start_test.exs:58 -- S3 fails: the fixture endpoint stops with `:eaddrinuse`
-- [ ] 1.2 Write `deployment/FR-391/S1` to `S3` first in `packages/lagrange_app/test/lagrange_app/release_pending_test.exs` with a role that has no create right. Then add `pending_migrations/1` (D2). Verify S1 to S3. Oracle: calling `Ecto.Migrator.migrations/1` fails S1 and S3, which assert no table is created.
+- [x] 1.2 Write `deployment/FR-391/S1` to `S3` first in `packages/lagrange_app/test/lagrange_app/release_pending_test.exs` with a role that has no create right. Then add `pending_migrations/1` (D2). Verify S1 to S3. Oracle: calling `Ecto.Migrator.migrations/1` fails S1 and S3, which assert no table is created.
+  Fault-injection: packages/lagrange_app/lib/lagrange_app/release.ex -- the applied set read from `Ecto.Migrator.migrations(repo, paths)` instead of one `select`
+  Caught-by: packages/lagrange_app/test/lagrange_app/release_pending_test.exs:51 -- S1 fails: `permission denied for schema public` for the role with no create right
+  Caught-by: packages/lagrange_app/test/lagrange_app/release_pending_test.exs:70 -- S3 fails: `tables(url) == 0` is 1, the count created `schema_migrations`
 - [ ] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api` (snapshot of `lagrange_app` rewritten with `mix gatehouse.api --write lagrange_app`). Oracle: answering 200 on `select 1` alone fails S2.
 
 ## 2. The gates

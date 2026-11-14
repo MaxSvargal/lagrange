@@ -24,3 +24,9 @@ probe and wiring checks the platform runs inside it.
   endpoint with `server: false`, so an AshOban cron still configures and no
   queue, plugin or port is taken. Never set Oban `plugins: false` or
   `queues: false` for this.
+- Count the migrations a database lacks with
+  `LagrangeApp.Release.pending_migrations/1`: one `select` on
+  `schema_migrations`, no write, so a read-only role can run it. Never call
+  `Ecto.Migrator.migrations/1` for a count: it creates the version table.
+  A product with several migration paths names them in
+  `config :lagrange_app, LagrangeApp.Release, migration_paths: [...]`.
