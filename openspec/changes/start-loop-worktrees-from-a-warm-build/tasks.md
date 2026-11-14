@@ -18,9 +18,9 @@
 - [x] 3.1 Write `coding-loop/FR-447/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/slot_test.exs`; red while `Worktree.create/5` adds a path per loop. Then add the pool, take and return by design D2 and D3, and route `create/5`, `checkout/4` and the prepush checkout through it. Verify the file's tests and the existing `worktree_test.exs` unedited. Oracle: a take that skips the clean fails S2; one that moves the slot to the loop's path fails S1's path assertion.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- the clean step replaced by a status read, so untracked files stayed
   Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- "no file of the last loop crosses into the next, but deps and the build stay"
-- [ ] 3.2 Seed a new slot from the seed by design D3, with the link repair of `resolve-a-cloned-builds-links`. Verify a slot built from a seed passes `mix compile` with no dangling `_build` link. Oracle: a copy that follows links fails the link assertion.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- the link repair skipped
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- to be named
+- [x] 3.2 Seed a new slot from the seed by design D3, with the link repair of `resolve-a-cloned-builds-links`. Verify a slot built from a seed passes `mix compile` with no dangling `_build` link. Oracle: a copy that follows links fails the link assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/warm.ex -- the link repair of `seed_slot/4` skipped
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- "a slot seeded from the seed holds deps hard-linked and build links inside it"
 
 ## 4. Offline fetch
 
