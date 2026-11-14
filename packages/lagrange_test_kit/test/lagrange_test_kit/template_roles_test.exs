@@ -1,6 +1,6 @@
 defmodule LagrangeTestKit.TemplateRolesTest do
   @moduledoc "`testing/FR-1182`: a template built with an owner and an application role."
-  # protects: the owner keeps every table, the app role connects with only its grants, and each role pair names its own template
+  # protects: the owner keeps every table, the app role connects with only its grants, each role pair names its own template, and cleanup truncates as the owner
 
   # Sync: node_global -- it builds templates on the shared server under the role lock
   use ExUnit.Case, async: false
@@ -9,6 +9,16 @@ defmodule LagrangeTestKit.TemplateRolesTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 600_000
+
+  defmodule Repo do
+    use Ecto.Repo, otp_app: :lagrange_test_kit, adapter: Ecto.Adapters.Postgres
+
+    @impl true
+    def init(_context, config),
+      do:
+        {:ok,
+         Keyword.merge(config, LagrangeTestKit.Config.get_env(:lagrange_test_kit, __MODULE__, []))}
+  end
 
   setup %{tmp_dir: dir} do
     if System.get_env("DATABASE_URL"), do: flunk("needs the kit's own test server")
@@ -85,6 +95,34 @@ defmodule LagrangeTestKit.TemplateRolesTest do
       assert template_owner(second) == names.admin
       assert template_owner(first) == names.owner
       assert owners(run.url) == [names.admin]
+    end
+  end
+
+  describe "testing/FR-1182 cleanup" do
+    @tag subject: "LagrangeTestKit.DataCase.sweep!/1/as-the-owner"
+    test "the cleanup truncates as the owner when the roles differ", %{
+      files: files,
+      names: names
+    } do
+      run = open(files, owner: names.owner, app: names.app)
+      roles = [owner: names.owner, app: names.app]
+      repo = [url: login(run.url, names.app), pool_size: 1]
+
+      LagrangeTestKit.Config.with_config(:lagrange_test_kit, [
+        {Database, roles: roles},
+        {Repo, repo}
+      ])
+
+      start_supervised!({Repo, repo})
+      Ecto.Adapters.SQL.query!(Repo, "INSERT INTO shop_items (name) VALUES ('swept')", [])
+
+      LagrangeTestKit.DataCase.sweep!(repo: Repo)
+
+      assert %{rows: [[0]]} =
+               Ecto.Adapters.SQL.query!(Repo, "SELECT count(*) FROM shop_items", [])
+
+      Ecto.Adapters.SQL.query!(Repo, "INSERT INTO shop_items (name) VALUES ('again')", [])
+      assert %{rows: [[1]]} = Ecto.Adapters.SQL.query!(Repo, "SELECT id FROM shop_items", [])
     end
   end
 

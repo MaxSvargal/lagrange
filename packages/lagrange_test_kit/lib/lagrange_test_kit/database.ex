@@ -227,6 +227,14 @@ defmodule LagrangeTestKit.Database do
 
   defp name(role), do: login(role)[:username]
 
+  @spec owner() :: keyword() | nil
+  defp owner do
+    case roles(config()[:roles]) do
+      nil -> nil
+      roles -> roles.owner
+    end
+  end
+
   @doc """
   The application role's default privileges in the database `url` names, as the
   superuser there: read and write every public table, use every public sequence, and the
@@ -248,6 +256,20 @@ defmodule LagrangeTestKit.Database do
     end)
 
     :ok
+  end
+
+  @doc false
+  def owner_query!(repo, sql) do
+    case owner() do
+      nil ->
+        Ecto.Adapters.SQL.query!(repo, sql, [])
+
+      owner ->
+        repo.config()
+        |> Keyword.take([:hostname, :port, :database, :socket_dir, :ssl])
+        |> Keyword.merge(owner)
+        |> with_conn(&Postgrex.query!(&1, sql, [], timeout: :infinity))
+    end
   end
 
   defp two_roles(build, nil, _grants), do: build
