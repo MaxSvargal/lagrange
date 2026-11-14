@@ -29,5 +29,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 In the archive commit, write each new spec's Purpose and rerun `mix gatehouse.openspec.lock --write`. Verify the lock diff changes no digest. {tokens: 10000}
+- [x] 4.1 In the archive commit, write each new spec's Purpose and rerun `mix gatehouse.openspec.lock --write`. Verify the lock diff changes no digest. {tokens: 10000}
+  Verify: the Purposes of gates, test-isolation and test-kit are written in the archive commit; `mix gatehouse.openspec.lock --write` after them leaves the lock unchanged (git status clean, every requirement matches its row).
 - [ ] 4.2 Run `openspec validate split-the-testing-spec-by-subject --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `mix precommit` and `mix gatehouse.openspec.approve split-the-testing-spec-by-subject --by orchestrator --check`. {no-behavior: gate runs; no logic} {tokens: 10000}
