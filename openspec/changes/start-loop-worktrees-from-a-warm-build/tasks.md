@@ -1,0 +1,49 @@
+## 1. Measure first
+
+- [ ] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into this change's proposal as the baseline. Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- the event written before `compile` ran
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs -- to be named
+
+## 2. The warm seed
+
+- [ ] 2.1 Write `coding-loop/FR-446/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs`; red while no seed exists. Then add `Lagrange.Loop.Warm` with the key, `COMPLETE` by rename and manifest, one writer per key, pruning, by designs D1 and D4. Verify the file's tests. Oracle: a `COMPLETE` written before the copy ends fails S2; a key without the Elixir version leaves S1's two-version variant on one key.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/warm.ex -- `COMPLETE` written before the copy
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs -- to be named
+- [ ] 2.2 Have the watch build the seed of the base's key after each landing. Verify with a watch test that a landing which changes `mix.lock` leaves a complete seed for the new key. Oracle: a watch that builds on every tick fails the one-writer assertion of 2.1's S1.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the seed build ran on every tick
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs -- to be named
+
+## 3. Slots
+
+- [ ] 3.1 Write `coding-loop/FR-447/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/slot_test.exs`; red while `Worktree.create/5` adds a path per loop. Then add the pool, take and return by design D2 and D3, and route `create/5`, `checkout/4` and the prepush checkout through it. Verify the file's tests and the existing `worktree_test.exs` unedited. Oracle: a take that skips the clean fails S2; one that moves the slot to the loop's path fails S1's path assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- the clean kept untracked files
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- to be named
+- [ ] 3.2 Seed a new slot from the seed by design D3, with the link repair of `resolve-a-cloned-builds-links`. Verify a slot built from a seed passes `mix compile` with no dangling `_build` link. Oracle: a copy that follows links fails the link assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- the link repair skipped
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- to be named
+
+## 4. Offline fetch
+
+- [ ] 4.1 Write `coding-loop/FR-448/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs`; red while `deps.get` always uses the network. Then run it with `HEX_OFFLINE=1` on a hit and fall back once on a miss by design D5. Verify the file's tests. Oracle: a fallback that retries in a loop fails S2's count.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- `HEX_OFFLINE` not exported
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs -- to be named
+
+## 5. Reaping
+
+- [ ] 5.1 Write `coding-loop/FR-449/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs`; S1 is red while `Gc` knows no slots. Then return the slots of ended loops, keep a parked run's, by design D6, and extend `gc --dry-run`. Verify the file's tests and `gc_parked_test.exs` unedited. Oracle: a `Gc` that reads only the loop's outcome returns the parked slot and fails S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the parked filter dropped for slots
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/reap_slots_test.exs -- to be named
+
+## 6. Concurrent commands
+
+- [ ] 6.1 Write `coding-loop/FR-450/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/private_build_test.exs`; red while every command waits on the lock. Then add the read-only declaration to `.gatehouse.exs` and the private build path by design D7, after `build-one-checkout-safely-from-parallel-commands` has landed. Verify the file's tests. Oracle: a private build for a writing command fails S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/private_build.ex -- every command treated as read-only
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/private_build_test.exs -- to be named
+
+## 7. Prove the thresholds
+
+- [ ] 7.1 On the loop host, after tasks 1 to 6, read 30 or more `prepared` events and check the thresholds of design.md (median wall 60 s, p90 180 s, CPU 40 percent of cold, hit rate 90 percent, disk bound). Write the numbers with `MEASURED <date>` into the proposal and `docs/agents/measurements.md` if the repo keeps one. {no-behavior: measurement; no logic}
+
+## 8. Gates
+
+- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate start-loop-worktrees-from-a-warm-build --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
