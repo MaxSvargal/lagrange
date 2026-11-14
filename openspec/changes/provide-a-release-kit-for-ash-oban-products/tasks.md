@@ -1,0 +1,18 @@
+## 1. The release kit
+
+- [ ] 1.1 Write `deployment/FR-390/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/release_start_test.exs` over a fixture product with an AshOban cron; red while no `start_offline/2` exists. Then add `LagrangeApp.Release.start_offline/2` (design D1). Verify S1 to S4. Oracle: setting `plugins: false` fails S1 with the cron error; starting the endpoint server fails S3.
+- [ ] 1.2 Write `deployment/FR-391/S1` to `S3` first in `packages/lagrange_app/test/lagrange_app/release_pending_test.exs` with a role that has no create right. Then add `pending_migrations/1` (D2). Verify S1 to S3. Oracle: calling `Ecto.Migrator.migrations/1` fails S1 and S3, which assert no table is created.
+- [ ] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api.snapshot --check` for `lagrange_app`. Oracle: answering 200 on `select 1` alone fails S2.
+
+## 2. The gates
+
+- [ ] 2.1 Write `testing/FR-1286/S1` to `S4` first in `packages/gatehouse/test/gatehouse/alias_check_test.exs` over fixture `mix.exs` files. Then add `mix gatehouse.alias.check`, the `precommit` step and the pre-push message (D4). Verify S1 to S4. Oracle: accepting a record in the middle of the alias fails S3.
+- [ ] 2.2 Write `verification/FR-1277/S1` to `S5` first in `packages/gatehouse/test/gatehouse/ceiling_raise_test.exs` over a fixture repository with a detached checkout. Then add `mix gatehouse.ceiling.raise`, `Gatehouse.Ceilings.raises/2` and the readonly exemption (D5). Verify S1 to S5. Oracle: judging by branch name fails S1; trusting the trailer alone fails S3; ignoring the file list fails S4.
+
+## 3. Product adoption note
+
+- [ ] 3.1 Add the kit, the alias check and the ceiling path to `docs/agents/gates.md` and the `lagrange_app` usage rules, with the RESHER line counts. Verify the docs check passes. {no-behavior: documentation}
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate provide-a-release-kit-for-ash-oban-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
