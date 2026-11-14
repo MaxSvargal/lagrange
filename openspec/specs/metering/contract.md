@@ -43,6 +43,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - validate present(attributes: `[:tenant_ref]`, exactly: `1`) when attribute_does_not_equal(attribute: `:reason`, value: `:unidentifiable_unit`)
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
@@ -134,6 +135,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - validate present(attributes: `[:quantity]`, exactly: `1`) when attribute_does_not_equal(attribute: `:measurement`, value: `:unmeterable`)
 - validate present(attributes: `[:quantity]`, exactly: `0`) when attribute_equals(attribute: `:measurement`, value: `:unmeterable`)
 - validate present(attributes: `[:amount, :currency, :credits]`, exactly: `0`) when one_of(attribute: `:unit`, values: `[:embedding_tokens, :input_tokens, :output_tokens, :cached_input_tokens, :cache_creation_tokens, :reasoning_tokens, :image_output_tokens]`)
@@ -198,6 +200,7 @@ Then:
 Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 
 #### Policies
 
@@ -255,6 +258,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
