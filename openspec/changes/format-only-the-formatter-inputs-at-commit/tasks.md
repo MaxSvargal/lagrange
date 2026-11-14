@@ -61,11 +61,15 @@
 
 ## 3. Measure and document
 
-- [ ] 3.1 In a RESHER checkout, time the helper over a staged list of
+- [x] 3.1 In a RESHER checkout, time the helper over a staged list of
   forty paths, five runs, and record the median as `MEASURED <date>` in
   `docs/agents/measurements.md` under the formatting hook. Verify: the
   entry names host, load and median; above one second, open the D1
   alternative as a follow-up. {no-behavior: a measurement}
+  Verified: `docs/agents/measurements.md`, "The formatting hook",
+  MEASURED 2026-11-15: owner's Mac, load 24 to 26, median 0.33 s in the
+  RESHER worktree `format-contracts`, read only; under one second, so no
+  follow-up.
 - [ ] 3.2 Update the `pre-commit` line in `docs/agents/gates.md` to say
   the hook formats the staged files in the formatter inputs
   (`verification/FR-1290`), and add an entry to
