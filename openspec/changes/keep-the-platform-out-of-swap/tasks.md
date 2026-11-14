@@ -5,7 +5,9 @@
 
 ## 2. Bounds
 
-- [ ] 2.1 Add `lagrange_platform_swap_max_mb` (1/32) and `lagrange_tenants_swap_max_mb` (1/16) to the role defaults; write `MemorySwapMax` from them in `product.slice-20-memory.conf.j2` and `postgresql-memory.conf.j2` (D1); update `molecule/cohost/vars/host.yml`. Verify FR-396/S1 passes; fault-inject by writing `lagrange_swap_max_mb` for the platform cluster, and FR-396/S1 must fail.
+- [x] 2.1 Add `lagrange_platform_swap_max_mb` (1/32) and `lagrange_tenants_swap_max_mb` (1/16) to the role defaults; write `MemorySwapMax` from them in `product.slice-20-memory.conf.j2` and `postgresql-memory.conf.j2` (D1); update `molecule/cohost/vars/host.yml`. Verify FR-396/S1 passes; fault-inject by writing `lagrange_swap_max_mb` for the platform cluster, and FR-396/S1 must fail.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/confinement/templates/postgresql-memory.conf.j2 -- the platform cluster's `MemorySwapMax` written from `lagrange_swap_max_mb` instead of `lagrange_platform_swap_max_mb`
+  Caught-by: packages/lagrange_host/test/confinement_swap_bounds_test.exs -- "the bounds are written from the host's memory" (left "992M", right "248M"); also "a unit over its new bound keeps running: the drop-in only reloads systemd"
 - [ ] 2.2 In `swap_and_oom.yml`, refuse in `--check` when the four bounds sum past the swap file's size, naming each and the size (D2). Read the `MemorySwapMax` of other products' slices on the host into the sum (D2). Verify FR-396/S2, FR-396/S4 and FR-017/S5 pass; fault-inject by dropping the sandbox slice from the sum, and FR-396/S2 must fail; fault-inject by leaving out the other products' slices, and FR-396/S4 must fail.
 - [ ] 2.3 A lowered bound reloads systemd and restarts no unit. Verify FR-396/S3 passes, and in the confinement Molecule scenario `memory.swap.max` reads the new bound with the cluster's `ExecMainStartTimestamp` unchanged; fault-inject by notifying the cluster's restart handler, and FR-396/S3 must fail.
 

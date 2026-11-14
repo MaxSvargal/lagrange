@@ -54,4 +54,8 @@ lagrange_sandbox_always_running_per_gateway: 4
 lagrange_sandboxes_low_mb: "{{ lagrange_sandbox_floor_mb | int * lagrange_sandbox_always_running_per_gateway | int }}"
 lagrange_platform_memory_max_mb: "{{ (lagrange_total_mb | int) // 2 }}"
 lagrange_tenants_memory_max_mb: "{{ (lagrange_total_mb | int) * 3 // 8 }}"
+# The swap bounds (deployment/FR-396): the sandbox slice's, and the smaller ones of the serving slice and the
+# platform cluster, and of the tenants cluster, so pressure swaps sandboxes out first.
 lagrange_swap_max_mb: "{{ (lagrange_total_mb | int) // 8 }}"
+lagrange_platform_swap_max_mb: "{{ (lagrange_total_mb | int) // 32 }}"
+lagrange_tenants_swap_max_mb: "{{ (lagrange_total_mb | int) // 16 }}"
