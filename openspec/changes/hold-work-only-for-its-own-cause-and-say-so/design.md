@@ -127,6 +127,18 @@ hold spends at most one run to learn the stream still fails, and doubling
 bounds a stream that keeps failing to a few runs a week. Decided by the
 owner, 2026-11-14 (standing permission 13).
 
+### D9. A resource counts only when the product's settings declare it
+
+`{needs: R}` and a `machine` cause count only when `loop: [resources:]`
+in `.gatehouse.exs`, an allowlist the person owns, declares R. An
+undeclared name does not hold the task: the task runs and its park counts
+as the task's own (FR-442/S2, FR-443/S4), and the new check
+`Gatehouse.OpenSpec.NeedsMarkers` in `mix gatehouse.openspec.check` fails
+on the marker (FR-443/S5). Rationale: an agent can write a marker or a
+cause, but only a person can add a name to the allowlist, so naming a
+machine cannot empty the breaker. Decided by the owner, 2026-11-14
+(standing permission 13).
+
 ## Reuse record
 
 - `Lagrange.Loop.Finish.archive/2`: adopted for the archive run.

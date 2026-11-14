@@ -86,7 +86,7 @@ The closing note's schema SHALL take `blocked_on`, one of `task`, `dependency`, 
 
 ### Requirement: `coding-loop/FR-443` - a task marked `{needs: RESOURCE}` waits for a host that has it
 
-The task picker SHALL start no run for an open task marked `{needs: R}` (one name, or several separated by commas) unless the host profile's `resources:` lists every name, and SHALL treat it as `coding-loop/FR-235` treats an attended task: a `skipped` event with the reason `needs R`, one line in `status`, and a change that ends `waiting`, is not finished or landed, and holds its dependents. A name that `loop: [resources:]` does not declare SHALL be skipped with the reason `needs R, which loop: [resources:] does not declare`. The watch SHALL keep one inbox item per missing resource for the person, `waiting on resource R: K tasks of N changes`, revised in place and closed when no open task waits on R. A waiting run of a task the picker now skips for `needs` SHALL be withdrawn as `coding-loop/FR-248` withdraws.
+The task picker SHALL start no run for an open task marked `{needs: R}` (one name, or several separated by commas) unless the host profile's `resources:` lists every name, and SHALL treat it as `coding-loop/FR-235` treats an attended task: a `skipped` event with the reason `needs R`, one line in `status`, and a change that ends `waiting`, is not finished or landed, and holds its dependents. A name that `loop: [resources:]` does not declare SHALL NOT make the task wait, so a park of it counts as the task's own (`coding-loop/FR-442`), and `mix gatehouse.openspec.check` fails on that marker, naming the task and the name. The watch SHALL keep one inbox item per missing resource for the person, `waiting on resource R: K tasks of N changes`, revised in place and closed when no open task waits on R. A waiting run of a task the picker now skips for `needs` SHALL be withdrawn as `coding-loop/FR-248` withdraws.
 
 #### Scenario: a task that needs an absent stand is skipped {#coding-loop/FR-443/S1}
 - **GIVEN** `loop: [resources: [onec_stand: "a 1C stand"]]`, a host profile with no resources, and open tasks 9.1 `{needs: onec_stand}` and 9.2 plain
@@ -103,10 +103,15 @@ The task picker SHALL start no run for an open task marked `{needs: R}` (one nam
 - **WHEN** the loop runs the change
 - **THEN** 9.1 gets a run and the resource's item closes once no task waits on it
 
-#### Scenario: an undeclared resource {#coding-loop/FR-443/S4}
-- **GIVEN** no `loop: [resources:]` and an open task marked `{needs: printer}`
+#### Scenario: an undeclared resource does not hold the task {#coding-loop/FR-443/S4}
+- **GIVEN** no `loop: [resources:]` and an open task marked `{needs: printer}` whose run parks with `blocked_on: machine` and `blocked_ref: printer`
 - **WHEN** the loop runs the change
-- **THEN** the task is skipped with the reason naming `printer` and `loop: [resources:]`
+- **THEN** the task gets a run, no `skipped` event names it, and the park's event holds `cause: task` and `claimed: machine`
+
+#### Scenario: an undeclared resource is a lint error {#coding-loop/FR-443/S5}
+- **GIVEN** `loop: [resources: [onec_stand: "a 1C stand"]]` and a change whose task 2.1 is marked `{needs: printer}`
+- **WHEN** `mix gatehouse.openspec.check` runs
+- **THEN** it fails with one finding naming the change, task 2.1 and `printer`, and a task marked `{needs: onec_stand}` gives none
 
 ### Requirement: `coding-loop/FR-444` - every hold carries a lift condition, and the watch lifts it
 

@@ -38,7 +38,9 @@ work's own and that nobody sees.
   resource the host profile does not list is skipped like an attended task.
   Each resource gets one inbox item for the person, `waiting on resource R`,
   with the tasks and changes it holds. Such a task never runs, so it never
-  parks and the breaker never counts it.
+  parks and the breaker never counts it. A name the product's
+  `loop: [resources:]` does not declare is a lint error and does not hold
+  the task.
 - **The breaker counts only a task's own parks and holds the change at
   fault (`coding-loop/FR-031`, modified).** Parks on a dependency, a person
   or a machine leave the window. When one change owns more than half of the
@@ -72,12 +74,8 @@ work's own and that nobody sees.
 
 ## Risks and decided questions
 
-The hold conditions and the breaker expiry are decided in design.md, D7
-and D8.
-
-- **Q1. Can an agent dodge the breaker by naming a machine?** It can name
-  only a declared resource that the host profile does not list. An
-  unverifiable cause is recorded as the task's own.
+No question is open. The hold conditions, the breaker expiry and the
+resource allowlist are decided in design.md, D7 to D9.
 
 ## Capabilities
 
@@ -102,6 +100,8 @@ None.
   (`resources:`, `breaker_hold`), `Lagrange.Loop.Store.Hold` (two
   attributes and a migration), `Lagrange.Loop.PriorityHold`, and the
   `pause` switches of `mix lagrange.loop`.
+- `packages/gatehouse_openspec`: a new check `Gatehouse.OpenSpec.NeedsMarkers`
+  in the app `gatehouse_openspec`.
 - The orchestrator skill's loop reference: `pause` with a condition.
 
 ## Metric

@@ -78,6 +78,9 @@ scenarios:
   - id: coding-loop/FR-443/S4
     test: test/lagrange/loop/needs_resource_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-443/S5
+    test: test/gatehouse/open_spec/needs_markers_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-444/S1
     test: test/lagrange/loop/hold_condition_test.exs
     app: lagrange_loop
