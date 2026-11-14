@@ -1,6 +1,6 @@
 # SCR-001: `--stale` rehearses a different set than the gate asks for, and parallel rehearsals collide
 
-Status: proposed
+Status: accepted
 
 Recommended: replace `--stale` with `--pending`, the exact set of `Ops.LoopRehearsal.pending/2`, run in one VM, and name the scratch directory uniquely across OS processes.
 
@@ -108,6 +108,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended; `--pending` rehearses the set the gate asks for, sequentially in one VM, with a scratch name unique across OS processes. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14).
