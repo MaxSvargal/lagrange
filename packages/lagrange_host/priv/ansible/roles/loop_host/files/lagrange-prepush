@@ -138,8 +138,9 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   mkdir -p "$PREPUSH_LOGS"
   rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
   echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+  # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
   # shellcheck disable=SC2086
-  id="$(cd "$HOME" && $queue enqueue -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
+  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" $queue enqueue -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
   [ -n "$id" ] || die "the queue gave no id for $s"
   echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
   printf 'queue %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
@@ -210,6 +211,14 @@ echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
 
+# An admitted run already holds the queue's heavy seat: its token (and the seat port, when moved) goes into the unit,
+# so the gate runs inside that seat instead of taking a second one (deployment/FR-361).
+heavy_env=()
+if [ -n "$admitted" ] && [ -n "${GATEHOUSE_HEAVY_RUN:-}" ]; then
+  heavy_env+=(--setenv=GATEHOUSE_HEAVY_RUN="$GATEHOUSE_HEAVY_RUN")
+  [ -z "${GATEHOUSE_HEAVY_PORT:-}" ] || heavy_env+=(--setenv=GATEHOUSE_HEAVY_PORT="$GATEHOUSE_HEAVY_PORT")
+fi
+
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
 systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
@@ -217,6 +226,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
+  ${heavy_env[@]+"${heavy_env[@]}"} \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
     branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 assets=$7 wrap=$8 repo=$9 vfile=${10} verdict=${11} gate=${12} browser=${14}
