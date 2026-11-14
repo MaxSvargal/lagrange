@@ -5,13 +5,14 @@ defmodule Lagrange.Loop.Steward.Digest do
   day, revised in place with each escalation, each entry with its kind,
   its trigger and the options the steward sees. An entry whose key is
   listed already is not listed twice; a new day's item closes the earlier
-  days' ones.
+  days' ones. An added entry alerts at most once an hour.
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.Inbox
 
   @prefix "digest:steward:"
+  @alert_every 3600
 
   @type entry :: %{
           required(:key) => String.t(),
@@ -29,9 +30,14 @@ defmodule Lagrange.Loop.Steward.Digest do
   @spec key?(term()) :: boolean()
   def key?(key), do: is_binary(key) and String.starts_with?(key, @prefix)
 
-  @doc "Lists `entry` in the digest of `root` for the day of `now`: `:added`, or `:listed` when it was."
-  @spec add(Path.t(), DateTime.t(), entry()) :: :added | :listed
-  def add(root, now, entry) do
+  @doc """
+  Lists `entry` in the digest of `root` for the day of `now`: `:added`, or
+  `:listed` when it was. An added entry alerts through `notify` (a function
+  of the alert; default the inbox's `on_wait` command) unless the digest
+  alerted less than an hour before `now`.
+  """
+  @spec add(Path.t(), DateTime.t(), entry(), (map() -> term()) | nil) :: :added | :listed
+  def add(root, now, entry, notify \\ nil) do
     key = key(now)
     Inbox.close(root, @prefix, [key])
     row = row(entry, now)
@@ -47,7 +53,7 @@ defmodule Lagrange.Loop.Steward.Digest do
           data: %{"entries" => [row]}
         })
 
-        :added
+        alert(root, key, now, notify)
 
       item ->
         entries = item.data["entries"] || []
@@ -58,9 +64,34 @@ defmodule Lagrange.Loop.Steward.Digest do
           entries = entries ++ [row]
           data = Map.put(item.data, "entries", entries)
           Ash.update!(item, %{reason: reason(entries), data: data}, action: :fold)
-          :added
+          alert(root, key, now, notify)
         end
     end
+  end
+
+  # D8: one alert an hour at most, its time kept in the digest item.
+  defp alert(root, key, now, notify) do
+    item = Enum.find(Inbox.items(root), &(&1.key == key))
+
+    last =
+      with at when is_binary(at) <- item.data["alerted_at"],
+           {:ok, at, _} <- DateTime.from_iso8601(at),
+           do: at,
+           else: (_ -> nil)
+
+    if last == nil or DateTime.diff(now, last) >= @alert_every do
+      (notify || (&Inbox.notify(root, nil, &1))).(%{
+        "kind" => "steward",
+        "change" => nil,
+        "reason" => item.reason,
+        "data" => %{"key" => key, "entries" => length(item.data["entries"] || [])}
+      })
+
+      data = Map.put(item.data, "alerted_at", DateTime.to_iso8601(now))
+      Ash.update!(item, %{reason: item.reason, data: data}, action: :fold)
+    end
+
+    :added
   end
 
   @doc "The entries of the open digest of `root` for the day of `now`, oldest first."

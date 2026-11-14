@@ -16,9 +16,9 @@ defmodule Lagrange.Loop.Steward.Audit do
   @mark "Acted-By: steward"
   @cut 300
 
-  @doc "The decision log: `opts[:log]`, `LAGRANGE_STEWARD_LOG`, else the host's default."
+  @doc "The decision log: `opts[:log]`, else the host's default."
   @spec path(keyword()) :: Path.t()
-  def path(opts), do: opts[:log] || Lagrange.Env.get("LAGRANGE_STEWARD_LOG") || @default
+  def path(opts), do: opts[:log] || @default
 
   @doc "The mark every row and commit of the steward carries."
   @spec mark() :: String.t()
@@ -58,19 +58,6 @@ defmodule Lagrange.Loop.Steward.Audit do
     })
 
     :ok
-  end
-
-  @doc "The decision-log rows at `path` as maps of the header's columns, oldest first."
-  @spec rows(Path.t()) :: [map()]
-  def rows(path) do
-    case File.read(path) do
-      {:ok, text} ->
-        [_header | lines] = String.split(text, "\n", trim: true)
-        Enum.map(lines, &(@header |> Enum.zip(String.split(&1, "\t")) |> Map.new()))
-
-      {:error, _} ->
-        []
-    end
   end
 
   defp append_log(path, columns) do

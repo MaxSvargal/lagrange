@@ -1,26 +1,13 @@
 defmodule Lagrange.Loop.Steward.Policy do
   @moduledoc """
   The steward's policy file (`coding-loop/FR-365`, design D1): the owner's
-  grants as data, read as literals and never evaluated. The file holds one
-  keyword list:
-
-      [
-        caps: [turns_per_day: 40, tokens_per_day: 4_000_000, action_timeout_seconds: 1800],
-        allow: [
-          [id: "land-lagrange", action: :land, repo: "lagrange",
-           trigger: [row: "verdict", gate: "prepush", status: "green"]],
-          [id: "converge-loop-host", action: :converge, repo: "lagrange",
-           trigger: [row: "verdict", gate: "converge"], limits: [roles: ["loop_host"]]]
-        ]
-      ]
-
-  An entry allows one action for one repository on the stream rows its
-  `trigger` matches: each key names a row field, each value the text it
-  must hold or a list of texts it may hold. `limits` carries what the
-  action needs: `roles` for a converge, `answer` or `options` for an
-  answer. A file that is missing, does not parse, holds anything but
-  literals, or holds an unknown key or action is an error, and the
-  steward allows nothing then.
+  grants as data, read as literals and never evaluated; `priv/steward.example.exs`
+  is an example. An entry allows one action for one repository on the
+  stream rows its `trigger` matches, each key a row field and each value
+  the text it must hold or a list of texts it may hold; `limits` carries
+  `roles` for a converge and `answer` or `options` for an answer. A file
+  that is missing, does not parse, holds anything but literals, or holds
+  an unknown key or action is an error, and the steward allows nothing.
   """
   @moduledoc tier: :internal
 
@@ -39,13 +26,9 @@ defmodule Lagrange.Loop.Steward.Policy do
         }
   @type t :: %{caps: %{atom() => number() | nil}, entries: [entry()]}
 
-  @doc "The policy path: `LAGRANGE_STEWARD_POLICY`, else `/etc/lagrange/steward.exs`."
-  @spec path() :: Path.t()
-  def path, do: Lagrange.Env.get("LAGRANGE_STEWARD_POLICY") || @default
-
-  @doc "The actions a policy entry may name."
-  @spec actions() :: [atom()]
-  def actions, do: @actions
+  @doc "The policy path: `opts[:policy]`, else the host's `/etc/lagrange/steward.exs`."
+  @spec path(keyword()) :: Path.t()
+  def path(opts), do: opts[:policy] || @default
 
   @doc "The policy at `path`, or `{:error, reason}`."
   @spec read(Path.t()) :: {:ok, t()} | {:error, String.t()}

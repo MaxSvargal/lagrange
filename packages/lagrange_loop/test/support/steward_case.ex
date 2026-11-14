@@ -52,6 +52,19 @@ defmodule Lagrange.Loop.Test.StewardCase do
     })
   end
 
+  @doc "The decision-log rows at `path` as maps of its own header's columns, oldest first."
+  def log_rows(path) do
+    case File.read(path) do
+      {:ok, text} ->
+        [header | lines] = String.split(text, "\n", trim: true)
+        columns = String.split(header, "\t")
+        Enum.map(lines, &(columns |> Enum.zip(String.split(&1, "\t")) |> Map.new()))
+
+      {:error, _} ->
+        []
+    end
+  end
+
   @doc "One steward pass over `ctx` with the fake actions, replying `replies`."
   def pass(ctx, extra \\ []) do
     Steward.pass(

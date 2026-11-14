@@ -22,7 +22,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs:72 -- "a pause placed after the pass began stops both queued actions, and status names who"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/budget.ex -- tries were counted per policy entry across triggers, with no reset on a new row
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs:102 -- "a fourth rerun of the same failed step with no new row is stopped and escalated"
-- [ ] 2.2 After 2.1, write `coding-loop/FR-368/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_digest_test.exs`; S1 is red on the base. Then add the deny list of design D4 and the digest of D8. Verify S1 and S2. Oracle: a deny list read from the policy lets S1 approve; a digest keyed per event makes five items in S2.
+- [x] 2.2 After 2.1, write `coding-loop/FR-368/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_digest_test.exs`; S1 is red on the base. Then add the deny list of design D4 and the digest of D8. Verify S1 and S2. Oracle: a deny list read from the policy lets S1 approve; a digest keyed per event makes five items in S2.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_digest_test.exs` (6 tests, S1 and S2 green; S1 was red on the base, where the product draft was approved). The example policy ships at `packages/lagrange_loop/priv/steward.example.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward.ex -- the deny list applied only when the policy carries a `deny` key
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_digest_test.exs:38 -- "a draft that changes a product screen is not approved under an approve-all policy"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/digest.ex -- the digest item was keyed by the day and the event, not the day alone
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_digest_test.exs:113 -- "five escalations within an hour are one digest item with five entries and one alert"
 
 ## 3. Metrics and shadow run
 

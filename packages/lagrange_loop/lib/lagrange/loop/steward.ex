@@ -14,7 +14,17 @@ defmodule Lagrange.Loop.Steward do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Verdicts, VerdictReact}
-  alias Lagrange.Loop.Steward.{Audit, Authorship, Budget, Digest, HostActions, Pause, Policy}
+
+  alias Lagrange.Loop.Steward.{
+    Audit,
+    Authorship,
+    Budget,
+    Deny,
+    Digest,
+    HostActions,
+    Pause,
+    Policy
+  }
 
   @type result :: {String.t(), String.t() | {:error, term()} | {:escalated, String.t()}}
 
@@ -82,7 +92,7 @@ defmodule Lagrange.Loop.Steward do
       repo: opts[:repo] || Path.basename(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
-      policy_path: opts[:policy] || Policy.path(),
+      policy_path: Policy.path(opts),
       log: Audit.path(opts),
       now: opts[:now] || DateTime.utc_now(),
       actions: opts[:actions] || HostActions,
@@ -118,7 +128,8 @@ defmodule Lagrange.Loop.Steward do
 
       true ->
         go_on(
-          case own_work(entry, trigger, state, ctx) || check(entry, trigger, ctx) do
+          case denied(entry, trigger, ctx) || own_work(entry, trigger, state, ctx) ||
+                 check(entry, trigger, ctx) do
             {:ok, call} -> act(entry, trigger, key, call, state, results, ctx)
             {:escalate, kind, text} -> escalated(key, kind, text, trigger, state, results, ctx)
           end
@@ -127,6 +138,12 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp go_on({state, results}), do: {state, results, nil}
+
+  # FR-368: the fixed deny list, whatever the policy allows.
+  defp denied(entry, trigger, ctx) do
+    with {kind, text} <- Deny.denied(entry.action, trigger, ctx.root),
+         do: {:escalate, kind, text}
+  end
 
   # FR-366: never land, approve or deploy what the steward wrote; checked
   # before the action's own preconditions, so no verb of it runs.
@@ -293,7 +310,7 @@ defmodule Lagrange.Loop.Steward do
     {state, [{key, {:escalated, text}} | results]}
   end
 
-  defp escalate(ctx, entry), do: Digest.add(ctx.root, ctx.now, entry)
+  defp escalate(ctx, entry), do: Digest.add(ctx.root, ctx.now, entry, ctx.opts[:notify])
 
   defp action_ctx(ctx, entry), do: %{root: ctx.root, repo: ctx.repo, entry: entry, opts: ctx.opts}
 

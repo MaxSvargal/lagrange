@@ -71,9 +71,11 @@ defmodule Lagrange.Loop.Steward.Authorship do
   defp marked?(body),
     do: body |> String.split("\n") |> Enum.any?(&(String.trim(&1) == Audit.mark()))
 
-  defp base(%{"base" => base}, _root) when is_binary(base), do: base
+  @doc "The base a row's branches are read over: its `base`, else `origin/main`, else `main`."
+  @spec base(map(), Path.t()) :: String.t()
+  def base(%{"base" => base}, _root) when is_binary(base), do: base
 
-  defp base(_trigger, root) do
+  def base(_trigger, root) do
     Enum.find(["origin/main", "main"], "main", fn ref ->
       match?({_, 0}, System.cmd("git", ["rev-parse", "--verify", "--quiet", ref], cd: root))
     end)

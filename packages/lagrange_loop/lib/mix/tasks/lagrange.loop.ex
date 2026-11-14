@@ -34,7 +34,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
-      mix lagrange.loop steward                   # one pass of the steward over its policy file
+      mix lagrange.loop steward [--policy PATH] [--log PATH]  # one pass of the steward over its policy file
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
@@ -143,6 +143,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     staging: :boolean,
     unprioritized: :boolean,
     steward: :boolean,
+    policy: :string,
+    log: :string,
     stream: :string,
     change: :string,
     days: :integer,
@@ -271,7 +273,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> react() end)
 
       ["steward"] ->
-        with_repo(fn -> steward() end)
+        with_repo(fn -> steward(opts) end)
 
       ["claim", change] ->
         claim(change)
@@ -566,9 +568,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info("lifted #{n} steward hold(s)")
   end
 
-  defp steward do
-    for {key, result} <- Lagrange.Loop.Steward.pass(root: File.cwd!()) do
+  defp steward(opts) do
+    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log]]
+
+    for {key, result} <- Lagrange.Loop.Steward.pass(pass_opts) do
       Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
+    end
+
+    case Lagrange.Loop.Steward.Digest.entries(File.cwd!(), DateTime.utc_now()) do
+      [] -> :ok
+      held -> Mix.shell().info("today's steward digest lists #{length(held)} escalation(s)")
     end
   end
 

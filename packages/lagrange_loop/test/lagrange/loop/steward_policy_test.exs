@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
   import Lagrange.Loop.Test.StewardCase
 
   alias Lagrange.Loop.{Inbox, Verdicts}
-  alias Lagrange.Loop.Steward.{Audit, Digest, Policy}
+  alias Lagrange.Loop.Steward.{Digest, Policy}
 
   @land [
     id: "land-product",
@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
     assert pass(ctx) == []
     refute_received {:steward, :land, _}
 
-    assert [start, result] = Audit.rows(ctx.log)
+    assert [start, result] = log_rows(ctx.log)
     assert start["what"] =~ "start land"
     assert result["what"] =~ "result land" and result["what"] =~ "land done"
 
@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
 
     assert pass(ctx) == []
     refute_received {:steward, _, _}
-    assert Audit.rows(ctx.log) == []
+    assert log_rows(ctx.log) == []
   end
 
   @tag scenario: "coding-loop/FR-365/S2"
@@ -88,7 +88,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
              Digest.entries(ctx.root, DateTime.utc_now())
 
     assert listed =~ "firewall" and listed =~ diff
-    assert Audit.rows(ctx.log) == []
+    assert log_rows(ctx.log) == []
   end
 
   test "a converge whose check changes only listed roles converges", ctx do
@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
 
     assert [{"policy", {:error, reason}}] = pass(ctx)
     refute_received {:steward, _, _}
-    assert Audit.rows(ctx.log) == []
+    assert log_rows(ctx.log) == []
 
     assert [%{key: key, addressee: "person", reason: text}] = Inbox.items(ctx.root)
     assert key == Digest.key(DateTime.utc_now())
@@ -142,5 +142,13 @@ defmodule Lagrange.Loop.StewardPolicyTest do
       assert {:error, reason} = Policy.read(ctx.policy)
       assert reason =~ why
     end
+  end
+
+  test "the shipped example policy reads, and allows only the actions of a known entry" do
+    path = Application.app_dir(:lagrange_loop, "priv/steward.example.exs")
+
+    assert {:ok, %{caps: %{turns_per_day: 40}, entries: entries}} = Policy.read(path)
+    assert Enum.all?(entries, &(&1.action in ~w(answer rerun land converge deploy approve)a))
+    refute Enum.any?(entries, &(&1.action == :approve))
   end
 end

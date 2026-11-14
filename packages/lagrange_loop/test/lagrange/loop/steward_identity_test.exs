@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.StewardIdentityTest do
   import Lagrange.Loop.Test.StewardCase
 
   alias Lagrange.Loop.Steward
-  alias Lagrange.Loop.Steward.{Audit, Digest}
+  alias Lagrange.Loop.Steward.Digest
 
   @land [
     id: "land-product",
@@ -47,7 +47,7 @@ defmodule Lagrange.Loop.StewardIdentityTest do
              Digest.entries(ctx.root, DateTime.utc_now())
 
     assert listed =~ "orchestrator or person"
-    assert Audit.rows(ctx.log) == []
+    assert log_rows(ctx.log) == []
   end
 
   test "a branch a session the steward started is not landed, though no commit is marked",
