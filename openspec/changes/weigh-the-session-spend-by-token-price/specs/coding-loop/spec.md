@@ -123,6 +123,11 @@ the kind `total`, and its ask SHALL name the sum and the cap.
 - **WHEN** a coder turn runs
 - **THEN** the turn halts at its third call, its turn event's peak is 230000 and its input 480000, and its overflow event has kind `hard`
 
+#### Scenario: output grows within a call {#coding-loop/FR-376/S6}
+- **GIVEN** default weights and a fake agent whose one call has three events of one message id, each with input 1000, cache creation 2000 and cache read 100000, and output 10, 40 and 120, and a closing note
+- **WHEN** a coder turn runs
+- **THEN** the call counts once with output 120, not 170 and not 10, and the turn event holds output 120 and `weighted` 14100
+
 ### Requirement: `coding-loop/FR-377` - a note-less halt at a wall continues while its session moves the tree
 
 When a coder turn halts at its context budget or at its session spend
