@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.Config do
   without converging (`coding-loop/FR-031`). `change_spend:` (default 3,
   `nil` turns it off) holds a change whose turns spent more than that many
   times `session_tokens` since its last closed task (`coding-loop/FR-282`). `session_spend:` (default
-  20, `nil` turns it off) halts a turn once its session's calls sum to that
+  18, `nil` turns it off) halts a turn once its session's calls sum to that
   many times `session_tokens` (`coding-loop/FR-285`).
 
   `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
@@ -90,7 +90,7 @@ defmodule Lagrange.Loop.Config do
     cost_ceiling: nil,
     park_ceiling: 0.3,
     change_spend: 3,
-    session_spend: 20,
+    session_spend: 18,
     staging: [],
     health: [],
     orchestrator: []

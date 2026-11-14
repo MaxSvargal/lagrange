@@ -1282,7 +1282,11 @@ defmodule Lagrange.Loop.Runner do
         figures = Stream.figures(turn.events, Weights.from(st.config))
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
-        calls = turn.events |> Stream.calls() |> Enum.map(& &1.context) |> Enum.sum()
+        weights = Weights.from(st.config)
+
+        calls =
+          turn.events |> Stream.calls() |> Enum.map(&Weights.weigh(&1, weights)) |> Enum.sum()
+
         session = Map.put(session, :spent, prior + calls)
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
@@ -1330,11 +1334,14 @@ defmodule Lagrange.Loop.Runner do
     # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
     spent = :counters.new(2, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
-    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by.
+    weights = Weights.from(st.config)
+    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
+    # each with the output counted for it: a call's input classes count once and its output by
+    # the increase its later events report (design D5).
     seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context, %{key: key} ->
-      if :ets.insert_new(seen, {key}), do: :counters.add(spent, 1, context)
+    on_call = fn context, %{key: key} = call ->
+      :counters.add(spent, 1, counted(seen, key, call, weights))
 
       cond do
         context >= budget ->
@@ -1932,6 +1939,22 @@ defmodule Lagrange.Loop.Runner do
 
   defp over_budget(_kind, _figures, _budget), do: nil
 
+  # The weighted tokens one event adds to the session's spend (`coding-loop/FR-453`).
+  defp counted(seen, key, call, weights) do
+    case :ets.lookup(seen, key) do
+      [] ->
+        :ets.insert(seen, {key, call.output})
+        Weights.weigh(call, weights)
+
+      [{_, prior}] when call.output > prior ->
+        :ets.insert(seen, {key, call.output})
+        Weights.weigh(%{output: call.output - prior}, weights)
+
+      _ ->
+        0
+    end
+  end
+
   defp session_total(config) do
     if n = config[:session_spend], do: round(n * config[:session_tokens])
   end
@@ -1940,7 +1963,7 @@ defmodule Lagrange.Loop.Runner do
     spent = Map.get(st.session, :spent, 0)
     total = session_total(st.config)
 
-    "the session's calls sum to #{spent} tokens, at or over session_spend #{st.config[:session_spend]} " <>
+    "the session's calls sum to #{spent} weighted tokens, at or over session_spend #{st.config[:session_spend]} " <>
       "times session_tokens = #{total}; split the task or answer with a narrower step"
   end
 
