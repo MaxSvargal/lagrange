@@ -15,13 +15,16 @@
 
 ## 2. The rehearsal step judges a lane's own changes (`coding-loop/FR-390`)
 
-- [ ] 2.1 Write `coding-loop/FR-390/S1` to `S3` first in
+- [x] 2.1 Write `coding-loop/FR-390/S1` to `S3` first in
   `ops/test/loop_rehearsal_own_changes_test.exs`; red on `main`, where
   `prepush` fails S1 on the 12 other changes. Then apply the touched scope
   in every gate and print other changes as one base note, by design D3
   and D5. Verify: the file passes, and `loop_rehearsal_scope_test.exs`
   still passes. Oracle: S2 fails when the step drops the lane's own
   change with the others.
+  Verify: `mix test ops/test/loop_rehearsal_own_changes_test.exs ops/test/loop_rehearsal_scope_test.exs ops/test/gates/loop_rehearsal_test.exs ops/test/land_test.exs` (all three new tests red before the change). A stale own record that did not converge names its last outcome.
+  Fault-injection: ops/lib/loop_rehearsal.ex -- at scope `all` the lane's own changes were judged with the others, as notes
+  Caught-by: ops/test/loop_rehearsal_own_changes_test.exs:91 -- "the lane's own stale record still fails, naming it and not the others"
 
 ## 3. The host prepush derives the records (`coding-loop/FR-389`)
 
