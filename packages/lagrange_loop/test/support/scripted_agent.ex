@@ -3,13 +3,14 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   A coder that plays a script instead of a model: each turn takes the next
   step, writes its files into the worktree, reports its calls' usage as
   `stream-json` events (calling `on_call` per event with the call's
-  context and message id, as the CLI adapter does) and ends with its
+  context and key, as the CLI adapter does) and ends with its
   closing note. Every request is logged.
 
   A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
   `calls:` (contexts, or `{context, tools}`; default `[1000]`), `blocks:`
   (events per call, one message id, as the CLI streams content blocks;
-  default 1), `output:`
+  default 1), `id:` (one message id for every call of the turn, as the
+  agent CLI reuses one across the calls of a turn), `output:`
   (tokens per call, default 100), `note:` (a map, or `:none`),
   `soft_note:` (the note when the stable-point message reached the
   turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
@@ -104,7 +105,7 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
             context -> {context, if(edits? and i == last, do: ["Edit"], else: ["Read"])}
           end
 
-        id = "msg-#{session}-#{System.unique_integer([:positive])}"
+        id = step[:id] || "msg-#{session}-#{System.unique_integer([:positive])}"
         blocks = Map.get(step, :blocks, 1)
 
         uses =
@@ -137,7 +138,9 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
             }
           }
 
-          case request.on_call.(context, id) do
+          {key, ^context} = Lagrange.Loop.Agent.Stream.call(event)
+
+          case request.on_call.(context, key) do
             :halt -> {:halt, {:halt, {[event | events], true, soft}}}
             :cont -> {:cont, {:cont, {[event | events], false, soft or soft_seen?(request)}}}
           end

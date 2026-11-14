@@ -1328,12 +1328,11 @@ defmodule Lagrange.Loop.Runner do
     # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
     spent = :counters.new(2, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
-    # The message ids counted so far: the CLI streams one event per content block of a call
-    # (`coding-loop/FR-376`), and `Stream.calls/1` counts a call once by its id.
+    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by.
     seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context, id ->
-      if :ets.insert_new(seen, {id}), do: :counters.add(spent, 1, context)
+    on_call = fn context, key ->
+      if :ets.insert_new(seen, {key}), do: :counters.add(spent, 1, context)
 
       cond do
         context >= budget ->

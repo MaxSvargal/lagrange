@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @moduledoc """
   What the agent CLI's `stream-json` events say about a turn
   (`coding-loop/FR-022`, `coding-loop/FR-052`): each model call's usage,
-  read once per message id, the peak context (input, cache-creation and
+  read once per call (`coding-loop/FR-376`), the peak context (input, cache-creation and
   cache-read tokens of one call, never the `result` event's sum), the
   tool calls, the tokens before the first file edit, a compaction, and
   the `result` event.
@@ -14,20 +14,23 @@ defmodule Lagrange.Loop.Agent.Stream do
   @doc "The model calls of `events`, in order, each with its usage and its context."
   @spec calls([map()]) :: [map()]
   def calls(events) do
-    {order, by_id} =
+    {order, by_key} =
       Enum.reduce(events, {[], %{}}, fn
         %{"type" => "assistant", "message" => %{"id" => id, "usage" => usage} = message},
-        {order, by_id} ->
-          order = if Map.has_key?(by_id, id), do: order, else: [id | order]
-          previous = Map.get(by_id, id, %{tools: []})
+        {order, by_key} ->
+          key = key(id, usage)
+          order = if Map.has_key?(by_key, key), do: order, else: [key | order]
+          previous = Map.get(by_key, key, %{tools: []})
           tools = previous.tools ++ tool_uses(message)
-          {order, Map.put(by_id, id, %{usage: usage, tools: Enum.uniq_by(tools, & &1["id"])})}
+
+          {order,
+           Map.put(by_key, key, %{id: id, usage: usage, tools: Enum.uniq_by(tools, & &1["id"])})}
 
         _event, acc ->
           acc
       end)
 
-    for id <- Enum.reverse(order), %{usage: usage, tools: tools} = by_id[id] do
+    for key <- Enum.reverse(order), %{id: id, usage: usage, tools: tools} = by_key[key] do
       input = usage["input_tokens"] || 0
       creation = usage["cache_creation_input_tokens"] || 0
       read = usage["cache_read_input_tokens"] || 0
@@ -45,19 +48,29 @@ defmodule Lagrange.Loop.Agent.Stream do
   end
 
   @doc """
-  The call one event belongs to, as `{message_id, context}`: the context is
-  the call's input, cache-creation and cache-read tokens. The CLI streams
-  one event per content block, so several events carry one message id and
-  one context (`coding-loop/FR-376`); `nil` for any other event.
+  The call one event belongs to, as `{key, context}`: the context is the
+  call's input, cache-creation and cache-read tokens, and the key is the
+  message id with those three figures (`coding-loop/FR-376`). The CLI
+  streams one event per content block, so the events of one call share a
+  key, and it reuses a message id across the calls of a turn, whose
+  figures differ; `nil` for any other event.
   """
-  @spec call(map()) :: {String.t() | nil, non_neg_integer()} | nil
-  def call(%{"type" => "assistant", "message" => %{"usage" => usage} = message}),
-    do:
-      {message["id"],
-       (usage["input_tokens"] || 0) + (usage["cache_creation_input_tokens"] || 0) +
-         (usage["cache_read_input_tokens"] || 0)}
+  @spec call(map()) :: {key(), non_neg_integer()} | nil
+  def call(%{"type" => "assistant", "message" => %{"usage" => usage} = message}) do
+    {_id, input, creation, read} = key = key(message["id"], usage)
+    {key, input + creation + read}
+  end
 
   def call(_event), do: nil
+
+  @typedoc "One model call's identity: its message id, input, cache-creation and cache-read tokens."
+  @type key ::
+          {String.t() | nil, non_neg_integer(), non_neg_integer(), non_neg_integer()}
+
+  defp key(id, usage),
+    do:
+      {id, usage["input_tokens"] || 0, usage["cache_creation_input_tokens"] || 0,
+       usage["cache_read_input_tokens"] || 0}
 
   @doc "The largest context of one call in `events`, `0` when none reported usage."
   @spec peak([map()]) :: non_neg_integer()
