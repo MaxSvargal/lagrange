@@ -2,7 +2,7 @@
 
 - [ ] 1.1 Write `deployment/FR-390/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/release_start_test.exs` over a fixture product with an AshOban cron; red while no `start_offline/2` exists. Then add `LagrangeApp.Release.start_offline/2` (design D1). Verify S1 to S4. Oracle: setting `plugins: false` fails S1 with the cron error; starting the endpoint server fails S3.
 - [ ] 1.2 Write `deployment/FR-391/S1` to `S3` first in `packages/lagrange_app/test/lagrange_app/release_pending_test.exs` with a role that has no create right. Then add `pending_migrations/1` (D2). Verify S1 to S3. Oracle: calling `Ecto.Migrator.migrations/1` fails S1 and S3, which assert no table is created.
-- [ ] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api.snapshot --check` for `lagrange_app`. Oracle: answering 200 on `select 1` alone fails S2.
+- [ ] 1.3 Write `deployment/FR-392/S1` to `S4` first in `packages/lagrange_app/test/lagrange_app/health_test.exs`. Then add `LagrangeApp.Health.check/1` and the `Plug` (D3). Verify S1 to S4 and `mix gatehouse.api` (snapshot of `lagrange_app` rewritten with `mix gatehouse.api --write lagrange_app`). Oracle: answering 200 on `select 1` alone fails S2.
 
 ## 2. The gates
 
