@@ -1,0 +1,59 @@
+defmodule Lagrange.Loop.Store.LedgerRule do
+  @moduledoc """
+  The shape of a ledger entry (`coding-loop/FR-196`): a known kind, a state
+  from its kind's set, a text of at most 280 characters, and a `decision`
+  that is never edited.
+  """
+  @moduledoc tier: :internal
+  use Ash.Resource.Validation
+
+  @states %{
+    "lane" => ["running", "handed_back", "landed", "parked"],
+    "merge" => ["queued", "merging", "landed", "conflict"],
+    "plan" => ["open", "done"],
+    "decision" => []
+  }
+  @limit 280
+
+  @doc "The states of each kind, the first one a new entry's default."
+  @spec states() :: %{String.t() => [String.t()]}
+  def states, do: @states
+
+  @impl true
+  def validate(changeset, _opts, _context) do
+    kind = Ash.Changeset.get_attribute(changeset, :kind)
+    state = Ash.Changeset.get_attribute(changeset, :state)
+    text = Ash.Changeset.get_attribute(changeset, :text) || ""
+
+    cond do
+      changeset.action_type == :update and changeset.data.kind == "decision" ->
+        {:error,
+         field: :kind,
+         message: "decision #{changeset.data.key} is unchangeable: write a new decision instead"}
+
+      not Map.has_key?(@states, kind) ->
+        {:error,
+         field: :kind,
+         message:
+           "kind #{inspect(kind)} is not a ledger kind; the kinds are #{Enum.join(Map.keys(@states), ", ")}"}
+
+      kind == "decision" and state != nil ->
+        {:error, field: :state, message: "a decision has no state, got #{inspect(state)}"}
+
+      kind != "decision" and state not in @states[kind] ->
+        {:error,
+         field: :state,
+         message:
+           "state #{inspect(state)} is not a state of #{kind}; its states are #{Enum.join(@states[kind], ", ")}"}
+
+      String.length(text) > @limit ->
+        {:error,
+         field: :text,
+         message:
+           "text is #{String.length(text)} characters, over the limit of #{@limit}: an entry points at the repository, it does not copy it"}
+
+      true ->
+        :ok
+    end
+  end
+end

@@ -1,0 +1,599 @@
+defmodule Lagrange.Loop.Orchestrator do
+  @moduledoc """
+  The orchestrator's ledger and brief (`coding-loop/FR-196`): `put/5`,
+  `done/4` and `list/2` over `Lagrange.Loop.Store.LedgerEntry`, each write
+  under the person, surface and session that made it (`coding-loop/FR-197`),
+  `act/4` and `acts/2`, the record of every other act under the same three,
+  `client/1`, which refuses a coder and the runner, and `brief/2`, the one
+  picture every client reads.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+  import Ash.Expr, only: [expr: 1]
+
+  alias Lagrange.Loop.{Config, Decide, Git, Steer}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
+
+  @decisions 10
+
+  @doc "The person acting: `LAGRANGE_PERSON` when set, else the Unix account."
+  @spec person() :: String.t()
+  def person do
+    Enum.find_value(["LAGRANGE_PERSON", "USER", "LOGNAME"], "unknown", fn var ->
+      case Lagrange.Env.get(var) do
+        value when value not in [nil, ""] -> value
+        _ -> nil
+      end
+    end)
+  end
+
+  @doc """
+  Writes the `kind` entry `key` of `root` with `text`: a new key at rev 0
+  in its kind's first state, a known one with its state, text and data
+  replaced and its rev raised. Options: `:state`, `:data`, `:person`,
+  `:surface` (default `cli`), `:session` (default `LAGRANGE_SESSION_ID`),
+  and `:rev`, the entry's `rev` the command read (`coding-loop/FR-207`):
+  on a known key it applies only at that `rev`, else it is refused as
+  `stale` with the entry's state. A command from the MCP server or with
+  `by: :orchestrator` must carry it on a known key; `rev: :current` acts
+  on the current one.
+  """
+  @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
+          {:ok, struct()} | {:error, String.t()}
+  def put(root, kind, key, text, opts \\ []) do
+    with :ok <- client("ledger put"),
+         :ok <- known_rev(root, kind, key, opts),
+         do: write(root, kind, key, text, opts)
+  end
+
+  defp known_rev(root, kind, key, opts) do
+    if entry(root, kind, key), do: Steer.required("ledger put #{kind} #{key}", opts), else: :ok
+  end
+
+  defp write(root, kind, key, text, opts) do
+    by = by(opts)
+
+    result =
+      case entry(root, kind, key) do
+        nil ->
+          state =
+            Keyword.get_lazy(opts, :state, fn -> List.first(LedgerRule.states()[kind] || []) end)
+
+          LedgerEntry
+          |> Ash.Changeset.for_create(
+            :write,
+            Map.merge(by, %{
+              repo_root: root,
+              kind: kind,
+              key: key,
+              state: state,
+              text: text,
+              data: Keyword.get(opts, :data, %{})
+            })
+          )
+          |> Ash.create()
+
+        entry ->
+          attrs =
+            by
+            |> Map.put(:text, text)
+            |> Map.put(:state, Keyword.get(opts, :state, entry.state))
+            |> Map.put(:data, Keyword.get(opts, :data, entry.data))
+
+          revise(root, entry, attrs, by, opts[:rev])
+      end
+
+    recorded(root, result, by, "put")
+  end
+
+  defp revise(_root, entry, attrs, _by, rev) when not is_integer(rev),
+    do: entry |> Ash.Changeset.for_update(:revise, attrs) |> Ash.update()
+
+  defp revise(root, entry, attrs, by, read) do
+    entry
+    |> Ash.Changeset.for_update(:revise, attrs)
+    |> Ash.Changeset.filter(expr(rev == ^read))
+    |> Ash.update()
+    |> case do
+      {:ok, entry} ->
+        {:ok, entry}
+
+      {:error, error} ->
+        if Steer.stale?(error), do: stale(root, entry, attrs, by, read), else: {:error, error}
+    end
+  end
+
+  defp stale(root, entry, attrs, by, read) do
+    fresh = Ash.get!(LedgerEntry, entry.id)
+
+    same =
+      Map.take(fresh, [:text, :state, :data, :person]) ==
+        Map.take(attrs, [:text, :state, :data, :person])
+
+    if read == fresh.rev - 1 and same do
+      {:ok, fresh}
+    else
+      subject = "#{fresh.kind} #{fresh.key}"
+      Steer.record_stale(root, subject, by, read, fresh.rev)
+      {:error, Steer.stale_text(subject, fresh.rev, fresh.text, fresh.person, fresh.updated_at)}
+    end
+  end
+
+  @doc "Moves the `kind` entry `key` of `root` to its kind's closing state, with the options of `put/5`."
+  @spec done(Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, struct()} | {:error, String.t()}
+  def done(root, kind, key, opts \\ []) do
+    closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done"}
+
+    with :ok <- client("ledger done") do
+      case entry(root, kind, key) do
+        nil ->
+          {:error, "no #{kind} entry #{key} in the ledger"}
+
+        entry ->
+          state = Map.get(closing, kind)
+          write(root, kind, key, entry.text, Keyword.merge(opts, state: state, data: entry.data))
+      end
+    end
+  end
+
+  @doc """
+  `:ok` when the caller may act as an orchestrator client: a coder
+  (`GATEHOUSE_ACTOR=agent`) or the runner (`runner`) may not write the
+  ledger or hand off, so `command` is refused for them.
+  """
+  @spec client(String.t()) :: :ok | {:error, String.t()}
+  def client(command) do
+    case Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR")) do
+      :person ->
+        :ok
+
+      actor ->
+        {:error,
+         "GATEHOUSE_ACTOR is #{actor}: a coder or the runner is not an orchestrator client, so #{command} is refused"}
+    end
+  end
+
+  @doc """
+  Records the act `command` on `subject` in `root` under the person,
+  surface and session of `opts`, as `put/5` takes them: one `act` event.
+  """
+  @spec act(Path.t(), String.t(), String.t(), keyword()) :: :ok
+  def act(root, command, subject, opts \\ []) do
+    by = by(opts)
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "act",
+        data: %{
+          "command" => command,
+          "subject" => subject,
+          "person" => by.person,
+          "surface" => by.surface,
+          "session" => by.session
+        }
+      },
+      action: :record
+    )
+
+    :ok
+  end
+
+  @doc "The acts and ledger writes of `person` in `root`, oldest first, one line each."
+  @spec acts(Path.t(), String.t()) :: [String.t()]
+  def acts(root, person) do
+    Event
+    |> Ash.Query.filter(repo_root == ^root and kind in ["act", "ledger"])
+    |> Ash.Query.filter(data[:person] == ^person)
+    |> Ash.Query.sort(inserted_at: :asc, seq: :asc)
+    |> Ash.read!()
+    |> Enum.map(fn event ->
+      d = event.data
+      session = if s = d["session"], do: " session #{s}", else: ""
+
+      what =
+        if event.kind == "act",
+          do: String.trim("#{d["command"]} #{d["subject"]}"),
+          else: "ledger #{d["act"]} #{d["entry"]} rev #{d["rev"]}"
+
+      "#{at(event.inserted_at)} #{d["person"]} #{d["surface"]}#{session}: #{what}"
+    end)
+  end
+
+  @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
+  @spec list(Path.t(), keyword()) :: [struct()]
+  def list(root, opts \\ []) do
+    query = Ash.Query.for_read(LedgerEntry, :in_repo, %{repo_root: root})
+    query = if k = opts[:kind], do: Ash.Query.filter(query, kind == ^k), else: query
+    query = if p = opts[:person], do: Ash.Query.filter(query, person == ^p), else: query
+    Ash.read!(query)
+  end
+
+  @doc "One ledger entry as a line: kind, key, state, rev, person and text."
+  @spec line(struct()) :: String.t()
+  def line(entry) do
+    state = if entry.state, do: " #{entry.state}", else: ""
+    "#{entry.kind} #{entry.key}#{state} rev #{entry.rev} by #{entry.person}: #{entry.text}"
+  end
+
+  @doc """
+  The brief of `root` (`coding-loop/FR-196`): `%{body:, hash:, presence:,
+  text:}`. `body` is a pure function of the loop database and the base
+  ref, capped at `loop: [orchestrator: [brief_bytes:]]`; `hash` is its
+  `state-hash:`; `presence` names who acted within `presence_minutes` and
+  stays outside the hash; `text` is the three as printed. Options:
+  `:base` (default the gatehouse base), `:now` (the presence line's clock,
+  default the current time).
+  """
+  @spec brief(Path.t(), keyword()) :: %{
+          body: String.t(),
+          hash: String.t(),
+          presence: String.t(),
+          text: String.t()
+        }
+  def brief(root, opts \\ []) do
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    sha = Git.commit(root, base) || ""
+    config = base_config(root, sha)
+    settings = config[:orchestrator]
+
+    sections = [
+      part("loops", loops(root), "mix lagrange.loop status"),
+      part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
+      part(
+        "merge queue",
+        open_entries(root, "merge"),
+        "mix lagrange.loop ledger list --kind merge"
+      ),
+      waiting(root),
+      part("notices", notices(root), "mix lagrange.loop inbox"),
+      part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
+      part("plan", open_entries(root, "plan"), nil),
+      decisions(root)
+    ]
+
+    body = capped(header(root, base, sha, config), sections, settings[:brief_bytes])
+    hash = hash(body)
+    presence = presence(root, opts[:now] || DateTime.utc_now(), settings[:presence_minutes])
+
+    %{
+      body: body,
+      hash: hash,
+      presence: presence,
+      text: body <> "state-hash: #{hash}\n" <> presence <> "\n"
+    }
+  end
+
+  # A section: its title, its rows oldest first, the command that lists
+  # them all (`nil`: its rows are never dropped), how many rows are left
+  # out, and the fixed lines after the rows.
+  defp part(title, rows, more, tail \\ []),
+    do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # Drops the oldest row of the droppable section with the most rows until
+  # the body fits. Waiting items and open plan entries stay, and a body they
+  # alone keep over the cap says so.
+  defp capped(header, sections, cap) do
+    body = render(header, sections)
+
+    case byte_size(body) <= cap || victim(sections) do
+      true ->
+        body
+
+      nil ->
+        body <>
+          "over the cap of #{cap} bytes: waiting items and open plan entries are kept whole\n"
+
+      index ->
+        capped(header, List.update_at(sections, index, &drop_oldest/1), cap)
+    end
+  end
+
+  defp victim(sections) do
+    sections
+    |> Enum.with_index()
+    |> Enum.reduce(nil, fn
+      {%{more: more, rows: [_ | _] = rows}, index}, best when is_binary(more) ->
+        if best == nil or length(rows) > elem(best, 1), do: {index, length(rows)}, else: best
+
+      _, best ->
+        best
+    end)
+    |> case do
+      nil -> nil
+      {index, _} -> index
+    end
+  end
+
+  defp drop_oldest(%{rows: [_ | rows]} = section),
+    do: %{section | rows: rows, hidden: section.hidden + 1}
+
+  defp render(header, sections), do: Enum.join([header | Enum.map(sections, &section/1)], "\n")
+
+  defp section(%{rows: [], hidden: 0, tail: []} = section), do: "#{section.title}:\n  (none)\n"
+
+  defp section(section) do
+    more = if section.hidden > 0, do: ["+#{section.hidden} more: #{section.more}"], else: []
+
+    "#{section.title}:\n" <>
+      Enum.map_join(section.rows ++ more ++ section.tail, "", &"  #{&1}\n")
+  end
+
+  # The people whose acts the events record within `minutes` before `now`,
+  # the latest first, each with the age of their last act.
+  defp presence(root, now, minutes) do
+    since = DateTime.add(now, -minutes * 60, :second)
+
+    people =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        inserted_at >= ^since and inserted_at <= ^now and not is_nil(data[:person])
+      )
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.read!()
+      |> Enum.group_by(& &1.data["person"])
+      |> Enum.map(fn {person, [last | _]} -> {DateTime.diff(now, last.inserted_at), person} end)
+      |> Enum.sort()
+
+    case people do
+      [] ->
+        "present: none within #{minutes}m"
+
+      _ ->
+        "present: " <>
+          Enum.map_join(people, ", ", fn {age, person} -> "#{person} #{div(age, 60)}m ago" end)
+    end
+  end
+
+  defp header(root, base, sha, config) do
+    settings = settings(config)
+
+    rev = Enum.map_join(Steer.revs(root), ", ", fn {subject, rev} -> "#{subject} #{rev}" end)
+
+    """
+    brief of #{Path.basename(root)} on #{base} #{String.slice(sha, 0, 12)}
+    settings #{String.slice(hash(settings), 0, 12)}: #{settings}
+    rev: #{rev}
+    """
+  end
+
+  defp settings(config) do
+    models =
+      for role <- [:coder, :reviewer], radius <- [:contained, :coupled, :critical] do
+        "#{role} #{radius} #{get_in(config, [:models, role, radius, :model])}"
+      end
+
+    Enum.join(
+      [
+        "plan #{inspect(config[:plan])}",
+        "models #{Enum.join(models, ", ")}",
+        "session_tokens #{config[:session_tokens]}",
+        "batch_tasks #{config[:batch_tasks]}",
+        "lanes #{inspect(config[:lanes])}",
+        "staging #{get_in(config, [:staging, :host]) || "none"}"
+      ],
+      "; "
+    )
+  end
+
+  defp loops(root) do
+    runs =
+      TaskRun
+      |> Ash.Query.filter(repo_root == ^root)
+      |> Ash.Query.filter(state in [:running, :waiting])
+      |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+      |> Ash.read!()
+      |> Enum.group_by(& &1.loop_id)
+
+    Loop
+    |> Ash.Query.filter(repo_root == ^root and is_nil(outcome))
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.read!()
+    |> Enum.map(fn loop ->
+      lines =
+        runs
+        |> Map.get(loop.id, [])
+        |> Enum.map_join(
+          "",
+          &"\n    run #{short(&1.id)} #{&1.change} #{&1.task}: #{&1.state}"
+        )
+
+      "loop #{short(loop.id)} #{loop.kind} #{Enum.join(loop.changes, ", ")} since #{at(loop.inserted_at)}" <>
+        lines
+    end)
+  end
+
+  defp open_entries(root, kind) do
+    closed = %{"lane" => ["landed"], "merge" => ["landed"], "plan" => ["done"]}
+
+    root
+    |> sorted(kind, closed[kind])
+    |> Enum.map(&line/1)
+  end
+
+  # The ten latest decisions, oldest first; the rest count as left out.
+  defp decisions(root) do
+    query =
+      LedgerEntry
+      |> Ash.Query.filter(repo_root == ^root)
+      |> Ash.Query.filter(kind == "decision")
+
+    rows =
+      query
+      |> Ash.Query.sort(inserted_at: :desc, key: :desc)
+      |> Ash.Query.limit(@decisions)
+      |> Ash.read!()
+      |> Enum.reverse()
+      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})")
+
+    section = part("decisions", rows, "mix lagrange.loop ledger list --kind decision")
+    %{section | hidden: Ash.count!(query) - length(rows)}
+  end
+
+  # Oldest first by stored time, then key: two entries of one instant keep
+  # one order in every run.
+  defp sorted(root, kind, closed) do
+    LedgerEntry
+    |> Ash.Query.filter(repo_root == ^root)
+    |> Ash.Query.filter(kind == ^kind and (is_nil(state) or state not in ^closed))
+    |> Ash.Query.sort(inserted_at: :asc, key: :asc)
+    |> Ash.read!()
+  end
+
+  defp waiting(root) do
+    asks =
+      for run <-
+            TaskRun
+            |> Ash.Query.filter(repo_root == ^root)
+            |> Ash.Query.filter(state == :waiting)
+            |> Ash.read!(),
+          do:
+            {run.inserted_at, run.id, Decide.addressee(root, run),
+             "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})"}
+
+    items =
+      for item <- items(root, :waiting) do
+        recommended = if r = item.data["recommended"], do: "; recommended: #{r}", else: ""
+
+        {item.inserted_at, item.id, item.addressee,
+         "#{item.addressee} #{item_line(item, recommended)}"}
+      end
+
+    rows = Enum.sort_by(asks ++ items, fn {time, id, _, _} -> {stamp(time), id} end)
+
+    counts =
+      rows
+      |> Enum.frequencies_by(&elem(&1, 2))
+      |> Enum.sort()
+      |> Enum.map_join(", ", fn {addressee, n} -> "#{addressee} #{n}" end)
+
+    title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
+    part(title, Enum.map(rows, &elem(&1, 3)), nil)
+  end
+
+  defp notices(root), do: Enum.map(items(root, :notices), &item_line(&1, ""))
+
+  # Open items oldest first: those that wait on a decision, or the notices.
+  # A `raised` item folds the repeats of a run's ask (`coding-loop/FR-363`),
+  # which the waiting asks already list, so it is no row of its own.
+  defp items(root, which) do
+    kinds = ["notice", "digest"]
+
+    Item
+    |> Ash.Query.filter(repo_root == ^root and is_nil(closed_at) and is_nil(target))
+    |> Ash.Query.filter(kind != "raised")
+    |> then(fn query ->
+      if which == :notices,
+        do: Ash.Query.filter(query, kind in ^kinds),
+        else: Ash.Query.filter(query, kind not in ^kinds)
+    end)
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.read!()
+  end
+
+  defp item_line(item, recommended) do
+    head = Enum.join(Enum.reject([item.kind, item.change, item.task], &is_nil/1), " ")
+    evidence = if item.evidence, do: " (#{item.evidence})", else: ""
+    "#{head} since #{at(item.inserted_at)}: #{item.reason}#{recommended}#{evidence}"
+  end
+
+  defp stamp(time), do: DateTime.to_unix(time, :microsecond)
+
+  defp holds(root) do
+    Hold
+    |> Ash.Query.filter(is_nil(lifted_at))
+    |> Ash.Query.filter(is_nil(repo_root) or repo_root == ^root)
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.read!()
+    |> Enum.map(&"hold #{&1.target} by #{&1.by} since #{at(&1.inserted_at)}: #{&1.reason}")
+  end
+
+  defp budget(config) do
+    budget = config[:budget] || []
+
+    "budget: weekly_tokens #{inspect(budget[:weekly_tokens])}, reserve #{inspect(budget[:reserve])}"
+  end
+
+  # The settings as the base ref holds them, read through git, not the worktree.
+  @doc """
+  The validated `loop:` section the brief of `root` reads: the one
+  committed at the base (`:base`, default `Gatehouse.Base.ref/1`), the
+  defaults when the base has none.
+  """
+  @spec config(Path.t(), keyword()) :: keyword()
+  def config(root, opts \\ []) do
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    base_config(root, Git.commit(root, base) || "")
+  end
+
+  defp base_config(root, sha) do
+    with true <- sha != "",
+         {:ok, source} <- Git.run(root, ["show", "#{sha}:.gatehouse.exs"]),
+         {config, _} <- Code.eval_string(source),
+         section when is_list(section) <- Gatehouse.Config.validate(config)[:loop] do
+      section
+    else
+      _ -> Config.validate([])
+    end
+  end
+
+  defp hash(text),
+    do: :sha256 |> :crypto.hash(text) |> Base.encode16(case: :lower) |> String.slice(0, 16)
+
+  defp short(id), do: String.slice(id, 0, 8)
+
+  defp at(time), do: Calendar.strftime(time, "%Y-%m-%d %H:%M:%SZ")
+
+  defp entry(root, kind, key) do
+    LedgerEntry
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == ^kind and key == ^key)
+    |> Ash.read_one!()
+  end
+
+  @doc """
+  The person, surface and session an act of `opts` is recorded under:
+  `:person` (default `person/0`), `:surface` (default `cli`) and
+  `:session` (default `LAGRANGE_SESSION_ID`).
+  """
+  @spec by(keyword()) :: %{person: String.t(), surface: String.t(), session: String.t() | nil}
+  def by(opts) do
+    %{
+      person: Keyword.get_lazy(opts, :person, &person/0),
+      surface: Keyword.get(opts, :surface, "cli"),
+      session: Keyword.get_lazy(opts, :session, fn -> Lagrange.Env.get("LAGRANGE_SESSION_ID") end)
+    }
+  end
+
+  defp recorded(root, {:ok, entry}, by, act) do
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "ledger",
+        data: %{
+          "act" => act,
+          "entry" => "#{entry.kind} #{entry.key}",
+          "rev" => entry.rev,
+          "person" => by.person,
+          "surface" => by.surface,
+          "session" => by.session
+        }
+      },
+      action: :record
+    )
+
+    {:ok, entry}
+  end
+
+  defp recorded(_root, {:error, error}, _by, _act), do: {:error, reason(error)}
+
+  defp reason(%{errors: [_ | _] = errors}), do: Enum.map_join(errors, "; ", &reason/1)
+  defp reason(%{message: message}) when is_binary(message), do: message
+  defp reason(text) when is_binary(text), do: text
+  defp reason(error), do: Exception.message(error)
+end

@@ -140,7 +140,7 @@ defmodule Lagrange.Loop.Inbox do
         reason = reason <> raised_note(folds[fold_key(run)])
 
         %{
-          addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
+          addressee: Lagrange.Loop.Decide.addressee(root, run),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           change: run.change,
           task: run.task,
