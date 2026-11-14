@@ -28,13 +28,16 @@
 
 ## 3. The host prepush derives the records (`coding-loop/FR-389`)
 
-- [ ] 3.1 Write `coding-loop/FR-389/S3` first in
+- [x] 3.1 Write `coding-loop/FR-389/S3` first in
   `packages/gatehouse/test/gatehouse/pass_import_records_test.exs`, then
   add `--patch` to `mix gatehouse.passed.import`: apply on SHA, refuse a
   path outside design D2, commit alone with `Records-For:`, import for
   the new commit. Verify: the file passes, and `pass_import_tree_test.exs`
   still passes. Oracle: S3 fails when the path check runs after the
   commit.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/pass_import_records_test.exs test/gatehouse/pass_import_tree_test.exs test/gatehouse/pass_import_test.exs` (S3 and the commit test red before the change). The patch is applied in a scratch index first, so the remote row is checked against the patched tree before anything is written.
+  Fault-injection: packages/gatehouse/lib/gatehouse/pass_import.ex -- the path check ran after the records commit
+  Caught-by: packages/gatehouse/test/gatehouse/pass_import_records_test.exs:95 -- "a patch outside the records is refused naming the path, with nothing committed"
 - [ ] 3.2 Write `coding-loop/FR-389/S1` and `S2` first in
   `packages/lagrange_host/test/loop_host_prepush_derive_test.exs` with a
   stub agent CLI and a stub `mix`, then add the derive phase and
