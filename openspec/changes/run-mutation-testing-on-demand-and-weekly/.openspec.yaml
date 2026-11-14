@@ -1,8 +1,9 @@
 schema: lagrange
 created: 2026-11-14
-status: approved
+status: draft
 level: platform
 depends_on: []
-blast_radius: isolated
+blast_radius: coupled
 autonomy: attended
 stream: gates
+origin: agent

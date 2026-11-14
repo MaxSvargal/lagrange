@@ -83,3 +83,7 @@ MEASURED 2026-11-13 on the loop host, `~/loops/logs/prepush-*.exit` and `.log`: 
 ## From the 2026-11-14 landing (`import-a-pass-from-its-seat-and-find-the-agent-cli`, `rehearse-each-loop-tree-once`)
 
 MEASURED 2026-11-14 on the loop host, land/1114M: `mix gatehouse.passed.import prepush SHA --from TARGET:PATH` failed twice because the run took seat 2 and the seat is only in `prepush-<sha8>.seat`; the prepush `loop.rehearsal` step named 101 changes (`pending/2`) while `stale/1` gave 29; 90 of 101 rehearsals run as parallel `mix` processes failed on a shared scratch name and the `_build` protocol race, and sequential reruns converged; a rehearsal over non-interactive ssh found no `claude`, which lives in `~/.local/bin`. Records: the first change's proposal and `rehearse-each-loop-tree-once/scr/001`.
+
+## From the RESHER mutation prepush (`run-mutation-testing-on-demand-and-weekly`)
+
+MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
