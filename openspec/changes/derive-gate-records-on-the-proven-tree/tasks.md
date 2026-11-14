@@ -48,11 +48,16 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_prepush_derive_test.exs && mix test test/loop_host_prepush_test.exs --include local_play`, and `cd packages/gatehouse && mix test test/gatehouse/package_surface_drop_stale_test.exs` (S1 and S2 red before the change). The baseline drop is the new `mix gatehouse.surface --drop-stale`, which writes no finding into the baseline as `--write` would. The gate wrapper records no pass for a checkout not clean at SHA, so the unit records SHA under the derived tree itself after a green run; the checkout is forced so a derived record does not carry to the next run.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the derive phase rehearsed each change in its own turn
   Caught-by: packages/lagrange_host/test/loop_host_prepush_derive_test.exs:144 -- "the stale records are rehearsed in one turn and travel with the pass"
-- [ ] 3.3 Make `mix gatehouse.handback` and `mix lagrange.land` import the
+- [x] 3.3 Make `mix gatehouse.handback` and `mix lagrange.land` import the
   host pass with its patch. Verify: `gatehouse_handback_test.exs` and
   `land_test.exs` pass with a fixture host pass carrying a patch, and the
   landed branch holds the records commit. Oracle: the land test fails
   when the patch is applied on the merged tip instead of on SHA.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/handback_test.exs test/gatehouse/pass_import_records_test.exs test/gatehouse/pass_import_tree_test.exs test/gatehouse/pass_import_test.exs`, and `mix test ops/test/land_test.exs` (unchanged). The hand-back reads the log path from the `lagrange-prepush --wait` output and fetches `<stem>.records.patch` beside it; the lane branch holds the records commit before it lands. Land side by design D6 (owner pick): the landing imports no patch, so there is no land code and no land test for it. The shipped commit hooks accept the records commit, which has no `Change:` trailer.
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback/host.ex -- the hand-back imported the host pass without the records patch
+  Caught-by: packages/gatehouse/test/gatehouse/handback_test.exs:206 -- "a host pass with a records patch lands on the lane as one records commit"
+  Fault-injection: packages/gatehouse/priv/githooks/commit-msg -- the hook refused a message with no `Change:` trailer
+  Caught-by: packages/gatehouse/test/gatehouse/pass_import_records_test.exs:94 -- "the shipped commit hooks accept the records commit, which has no Change: trailer"
 
 ## 4. Close
 

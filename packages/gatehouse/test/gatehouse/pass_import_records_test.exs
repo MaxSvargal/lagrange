@@ -91,6 +91,25 @@ defmodule Gatehouse.PassImportRecordsTest do
     assert git.(~w(status --porcelain)) == ""
   end
 
+  test "the shipped commit hooks accept the records commit, which has no Change: trailer", %{
+    tmp_dir: repo,
+    git: git,
+    put: put,
+    sha: sha
+  } do
+    git.(["config", "core.hooksPath", Gatehouse.Githooks.dir()])
+    git.(~w(switch -q -c lane))
+    {patch, tree} = derive(repo, git, put, %{@record => "tree: new\n"})
+    runner = remote_with("prepush\t#{sha}\t#{tree}\n")
+
+    assert {:ok, _message} =
+             PassImport.import_pass("prepush", sha, @remote, repo, runner: runner, patch: patch)
+
+    assert git.(~w(rev-parse HEAD^)) == sha
+    assert git.(~w(rev-parse HEAD^{tree})) == tree
+    assert git.(~w[log -1 --format=%(trailers:key=Change,valueonly)]) == ""
+  end
+
   @tag scenario: "coding-loop/FR-389/S3"
   test "a patch outside the records is refused naming the path, with nothing committed", %{
     tmp_dir: repo,
