@@ -710,11 +710,12 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  # The slice's own limit; MemTotal * 5/16, the share `ops/host` first capped it at, when unreadable.
+  # The slice's throttle line or limit (`Slice.total_bytes/1`); MemTotal * 5/16, the share
+  # `ops/host` first capped it at, when unreadable.
   defp local_memory_mb do
-    with {:ok, %{cap_bytes: cap}} when cap > 0 <-
-           Slice.read(%{launch_target: nil, memory_total_mb: 0}) do
-      div(cap, @mib)
+    with {:ok, reading} <- Slice.read(%{launch_target: nil, memory_total_mb: 0}),
+         total when total > 0 <- Slice.total_bytes(reading) do
+      div(total, @mib)
     else
       _ -> memtotal_share_mb()
     end
