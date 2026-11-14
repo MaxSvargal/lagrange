@@ -14,10 +14,11 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @behaviour Lagrange.Loop.Steward.Actions
 
   alias Lagrange.Loop.{Staging, VerdictReact}
+  alias Lagrange.Loop.Steward.Authorship
 
   @impl true
   def land(trigger, ctx) do
-    case branches(trigger) do
+    case Authorship.branches(trigger) do
       [] ->
         {:error, "the row names no branches to land"}
 
@@ -91,14 +92,6 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @impl true
   def converge(_trigger, _ctx),
     do: {:error, "mix host.converge --check names no changed roles yet"}
-
-  defp branches(trigger) do
-    case trigger["branches"] do
-      list when is_list(list) -> list
-      text when is_binary(text) -> String.split(text, ",", trim: true)
-      _ -> []
-    end
-  end
 
   defp mix(root, args) do
     command = Enum.join(["mix" | args], " ")

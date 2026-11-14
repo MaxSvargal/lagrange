@@ -15,6 +15,11 @@ defmodule Lagrange.Loop.Steward do
   a change. What fails one is escalated to the digest
   (`Lagrange.Loop.Steward.Digest`) and not acted on.
 
+  Before those, the author check (`coding-loop/FR-366`,
+  `Lagrange.Loop.Steward.Authorship`): a land, approval or deploy of work
+  the steward wrote, a commit marked `Acted-By: steward` or a branch a
+  session it started made, is escalated for the orchestrator or person.
+
   Every action gets a start row and a result row from the runner
   (`Lagrange.Loop.Steward.Audit`). An action that ran is not taken again on
   the same row; one that failed is retried on the next pass. The state file
@@ -28,7 +33,7 @@ defmodule Lagrange.Loop.Steward do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Verdicts, VerdictReact}
-  alias Lagrange.Loop.Steward.{Audit, Digest, HostActions, Policy}
+  alias Lagrange.Loop.Steward.{Audit, Authorship, Digest, HostActions, Policy}
 
   @type result :: {String.t(), String.t() | {:error, term()} | {:escalated, String.t()}}
 
@@ -92,10 +97,24 @@ defmodule Lagrange.Loop.Steward do
     if Map.has_key?(state["done"], key) do
       {state, results}
     else
-      case check(entry, trigger, ctx) do
+      case own_work(entry, trigger, state, ctx) || check(entry, trigger, ctx) do
         {:ok, call} -> act(entry, trigger, key, call, state, results, ctx)
         {:escalate, kind, text} -> escalated(key, kind, text, trigger, state, results, ctx)
       end
+    end
+  end
+
+  # FR-366: never land, approve or deploy what the steward wrote; checked
+  # before the action's own preconditions, so no verb of it runs.
+  defp own_work(entry, trigger, state, ctx) do
+    case Authorship.own_work(entry.action, trigger, ctx.root, state["started"]) do
+      nil ->
+        nil
+
+      why ->
+        {:escalate, "own work",
+         "the steward will not #{entry.action} its own work (#{why}); " <>
+           "the orchestrator or person decides #{trigger["id"]}"}
     end
   end
 
@@ -106,7 +125,7 @@ defmodule Lagrange.Loop.Steward do
       not green_prepush?(trigger) ->
         {:escalate, "precondition", "land needs a green prepush row; #{trigger["id"]} is not one"}
 
-      branches(trigger) == [] ->
+      Authorship.branches(trigger) == [] ->
         {:escalate, "precondition", "the green row #{trigger["id"]} names no branches to land"}
 
       true ->
@@ -203,7 +222,11 @@ defmodule Lagrange.Loop.Steward do
           attempt: attempt + 1
         })
 
-        state = put_in(state, ["done", key], done.result)
+        state =
+          state
+          |> put_in(["done", key], done.result)
+          |> Map.update!("started", &Enum.uniq(&1 ++ List.wrap(done[:started])))
+
         save!(ctx, state)
         {state, [{key, done.result} | results]}
 
@@ -249,14 +272,6 @@ defmodule Lagrange.Loop.Steward do
   defp green_prepush?(row),
     do: row["row"] == "verdict" and row["gate"] == "prepush" and row["status"] in ["green", "ok"]
 
-  defp branches(row) do
-    case row["branches"] do
-      list when is_list(list) -> list
-      text when is_binary(text) -> String.split(text, ",", trim: true)
-      _ -> []
-    end
-  end
-
   defp add_usage(a, b),
     do: %{
       turns: (a[:turns] || 0) + (b[:turns] || 0),
@@ -266,10 +281,13 @@ defmodule Lagrange.Loop.Steward do
   defp inspect_reason(reason) when is_binary(reason), do: reason
   defp inspect_reason(reason), do: inspect(reason)
 
-  @doc "The steward's state at `path`: `done` (row key to what was done) and `tries`."
+  @doc """
+  The steward's state at `path`: `done` (row key to what was done), `tries`
+  and `started` (the branches its sessions made).
+  """
   @spec state(Path.t()) :: map()
   def state(path) do
-    blank = %{"done" => %{}, "tries" => %{}}
+    blank = %{"done" => %{}, "tries" => %{}, "started" => []}
 
     with {:ok, text} <- File.read(path),
          {:ok, %{} = s} <- JSON.decode(text) do

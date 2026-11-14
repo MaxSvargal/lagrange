@@ -6,7 +6,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_policy_test.exs:64 -- "a converge whose check also changes the firewall role is escalated, not run"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward.ex -- a policy that does not read became an empty allow list, with no escalation
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_policy_test.exs:113 -- "a policy with a syntax error allows nothing and the digest names the file and the error"
-- [ ] 1.2 After 1.1, write `coding-loop/FR-366/S1` first in `packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs`, and `coding-loop/FR-366/S2` in `packages/lagrange_host/test/loop_host_steward_test.exs` over the rendered role; S1 is red on the base. Then add the author check and the `Acted-By: steward` mark. Verify both. Oracle: checking only the last commit's mark lets a lane with one steward commit land in S1.
+- [x] 1.2 After 1.1, write `coding-loop/FR-366/S1` first in `packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs`, and `coding-loop/FR-366/S2` in `packages/lagrange_host/test/loop_host_steward_test.exs` over the rendered role; S1 is red on the base. Then add the author check and the `Acted-By: steward` mark. Verify both. Oracle: checking only the last commit's mark lets a lane with one steward commit land in S1.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_identity_test.exs` (4 tests, S1 green; S1 was red on the base, where the lane landed). S2 is not written in this lane: it lists the files of the `lagrange-steward` account, which task 1.3 adds to the role, and this lane does not do 1.3; it belongs with 1.3.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/authorship.ex -- the land range read only the last commit (`git log -1 BASE..BRANCH`)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs:36 -- "a green fix lane with one steward commit before the last is not landed and is listed"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/authorship.ex -- the branches of sessions the steward started were not compared
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs:53 -- "a branch a session the steward started is not landed, though no commit is marked"
 - [ ] 1.3 After 1.2, add the `lagrange-steward` account, sudoers lines and unit to the `loop_host` role (design D3), with no production key. Verify the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
 
 ## 2. Budget, kill switch, digest
