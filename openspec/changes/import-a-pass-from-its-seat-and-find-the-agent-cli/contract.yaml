@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-385/S1
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-385/S2
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: testing/FR-1285/S1
+    test: test/gatehouse/pass_import_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1285/S2
+    test: test/gatehouse/pass_import_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1285/S3
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-420/S1
+    test: test/lagrange/loop/rehearsal_cli_path_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-420/S2
+    test: test/lagrange/loop/rehearsal_cli_path_test.exs
+    app: lagrange_loop
