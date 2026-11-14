@@ -38,12 +38,12 @@ Enforcement: the `coding-loop/FR-421` scenarios over `entries/2` and the
 ### D2. The chain reason is a single breadth-first walk
 
 `dependency_reason/3` walks `open` edges breadth-first from the change with
-one global visited set, records the first open dependency as direct, stops a
-branch at a change with no open dependency of its own, takes the first such
-change in roadmap order as root and counts the distinct visited changes
-between. The reason is `waiting on D (STATE); root R (STATE), N changes
-between; and K other open dependencies`, with the parts that are empty left
-out. Cost is linear in the graph.
+one global visited set, stops a branch at a change with no open dependency
+of its own, takes the first such change in roadmap order as ROOT and counts
+the other distinct visited changes as N. The reason is `blocked by ROOT
+(+N)`; the direct blocker is not named (owner, 2026-11-14). Cost is linear
+in the graph. The digest and `on_wait` read the same reason, so no reader
+rebuilds a chain.
 
 Alternative: keep the full chain behind `status --chain CHANGE`. Not needed:
 `mix gatehouse.openspec.roadmap` already prints the graph.
@@ -56,8 +56,19 @@ are grouped by task so `answer` keeps its per-task withdrawal
 are matched to the entry by change and shape and printed as a note. The
 cause key is `Spend.shape/1` of the reason after the change names of the
 base and task ids (`\d+\.\d+`) are replaced, per addressee; a cause with
-two or more changes prints as one item whose `key` is a short hash of the
-cause shape, and `--cause KEY` prints its members.
+two or more changes prints as one item whose ID is a short hash of the
+cause shape, and `inbox show ID` prints its members.
+
+### D3a. Item IDs and `inbox show`
+
+An item's ID is the first 8 hex characters of a hash of its fold key (an
+`Item` row's key, an ask group's `{change, shape}`, or a cause shape), so it
+is stable across ticks and the same in text, JSON and `show`. `inbox show
+ID` rebuilds the entries and prints the one whose ID matches, with every
+field `entries/2` holds; an unknown ID exits 1. The recommended answer is
+`data["recommended"]` of the item, which the orchestrator brief already
+prints (`Lagrange.Loop.Orchestrator`), or the newest run's recorded
+recommendation for an ask group.
 
 Alternative: group on the first line of the reason. Rejected: the 2026-11-14
 overflow asks differ in their first line by a token count, which
@@ -65,11 +76,13 @@ overflow asks differ in their first line by a token count, which
 
 ### D4. One line, and an `invalid` kind
 
-The printer replaces each field by its first non-empty line, appends `(+N
-lines)` and cuts at 400 bytes on a UTF-8 boundary; JSON carries the whole
-text. `Refusals` opens the refusal item of a `validate` failure with kind
-`invalid` and the reason `CHANGE fails openspec validate --strict: FIRST
-(+N lines)`, keyed by change as today, so ticks revise one row.
+The printer writes the seven fields of `coding-loop/FR-424` only: the
+question is the first non-empty line cut at 160 bytes on a UTF-8 boundary,
+the recommendation cut at 80, the age as `45m`, `3h` or `2d`. The whole
+text, the evidence and the runs go to `inbox show`. `Refusals` opens the
+refusal item of a `validate` failure with kind `invalid` and the reason
+`CHANGE fails openspec validate --strict: FIRST`, the rest kept for `show`,
+keyed by change as today, so ticks revise one row.
 
 ### D5. The cap
 
@@ -81,9 +94,10 @@ the bytes of each line it would print and stops before the first that passes
 
 ### D6. Switches the inbox takes
 
-`inbox` accepts `--for`, `--wait`, `--json`, `--cause`, `--all` and `--full`
-(`coding-loop/FR-331`, once it lands); any other parsed switch exits 1
-naming it. The check sits in `inbox/0`, not in the global parser, so other
+`inbox` accepts `--for`, `--wait`, `--json` and `--all`, and the action
+`show ID`; any other parsed switch exits 1 naming it. `--full`
+(`coding-loop/FR-331`, approved, not built) is served by `show`, so that
+change's task should print `show` rather than widen the list line. The check sits in `inbox/0`, not in the global parser, so other
 subcommands keep their switches.
 
 ## Reuse record
@@ -103,7 +117,7 @@ subcommands keep their switches.
 - [The orchestrator relied on `wait` lines to spot a stuck change] -> the
   root blocker items carry the count, and `status` keeps every wait.
 - [A cause group hides a change that needs a different answer] -> grouping
-  changes no answer, and `--cause` lists each change.
+  changes no answer, and `inbox show ID` lists each change.
 - [The cap truncates the JSON a tool reads] -> `more` says so and `--all`
   lifts it.
 

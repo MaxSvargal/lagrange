@@ -31,26 +31,28 @@ inbox's lines over the distinct decisions they ask (about 3 for the asks on
   moves (an ended loop the watch does not restart, a dangling `depends_on`,
   an approved change with nothing open) is one item naming how many waiting
   changes it holds; a draft's approval item says the same.
-- **A blocked chain is two names and a count (`coding-loop/FR-422`):** the
-  direct blocker, the root blocker and the changes between, visiting each
-  change once.
+- **No chain anywhere (`coding-loop/FR-422`):** a blocked change reads
+  `blocked by ROOT (+N)` in `status`, the digest and `on_wait`, built
+  visiting each change once.
 - **One item per change and question (`coding-loop/FR-313`, modified):**
   runs of every task of a change with one ask shape are one item listing
   each task's run; the `coding-loop/FR-286` alert and hold fold into it as a
   note.
-- **One item per shared cause (`coding-loop/FR-423`)** across changes, with
-  `inbox --cause KEY` to expand it.
-- **One line per item, one `invalid` item per change that fails
-  validation (`coding-loop/FR-424`),** naming the first error.
-- **`inbox --json` and a byte cap (`coding-loop/FR-425`):** person items
-  first, `inbox_max_bytes` default 16384, then `N more items`, and `--all`.
+- **One item per shared cause (`coding-loop/FR-423`)** across changes,
+  expanded by `inbox show ID`.
+- **One short line per item (`coding-loop/FR-424`):** ID, change, task,
+  question (160 bytes), recommended answer, age and `xN` folded, nothing
+  else; a change that fails validation is one item naming the first error.
+- **Details on request, JSON and a byte cap (`coding-loop/FR-425`):**
+  `inbox show ID` prints the whole item; `inbox --json`; person items
+  first, `inbox_max_bytes` default 16384, then `N more`, and `--all`.
 - `coding-loop/FR-233` (S4) and `coding-loop/FR-392` are modified to list
   their waits and claims in `status` only.
 
 ## Non-Goals
 
-- Answering a cause group with one answer. Each run keeps its own answer
-  (`coding-loop/FR-313`); one answer for many changes can be wrong for some.
+- Answering a cause group with one answer: `notice-a-loop-host-idle-behind-asks`
+  adds it. Here grouping changes only the listing.
 - Changing what the watch starts or why it waits. Only where and how the
   reasons are printed changes.
 - The idle digest (`coding-loop/FR-025`) and `on_wait` input
@@ -60,11 +62,17 @@ inbox's lines over the distinct decisions they ask (about 3 for the asks on
 
 ## Risks and decided questions
 
+- **Q0. How much does a line carry?** Decided (owner, 2026-11-14): cut to
+  what a decision needs, one line per item by default, details only through
+  `inbox show ID`, and no dependency chain anywhere, only `blocked by ROOT
+  (+N)` in `status`.
+
 - **Q1. Is 16 KiB the right cap?** Decided by this draft: 16384 bytes is
   about 4,000 tokens, small enough for the orchestrator brief to read the
-  inbox every turn beside `status`, and holds about 40 items of 400 bytes,
-  more than the 25 changes that asked on 2026-11-14 once folded. It is a
-  setting, so a product with more parallel work raises it.
+  inbox every turn beside `status`, and holds about 100 lines of the
+  `coding-loop/FR-424` shape (at most about 300 bytes, typically 150),
+  four times the 25 changes that asked on 2026-11-14 before folding. It is
+  a setting, so a product with more parallel work raises it.
 - **Q2. A person's item hidden by the cap.** Person items print first, so
   the cap hides one only when the person's items alone pass 16 KiB; the
   last line still counts them.
@@ -91,6 +99,6 @@ None.
   (the chain reason), `Lagrange.Loop.Status` (`Waiting:` and the claim
   lines), `Lagrange.Loop.Refusals` (the `invalid` item), `Lagrange.Loop.Config`
   (`inbox_max_bytes`) and `Mix.Tasks.Lagrange.Loop` (`inbox --json`,
-  `--cause`, `--all`, refused switches).
+  `inbox show ID`, `--all`, refused switches).
 - The orchestrator skill's loop reference names `status` for waits and
-  `inbox --cause`.
+  `inbox show ID` for an item's details.

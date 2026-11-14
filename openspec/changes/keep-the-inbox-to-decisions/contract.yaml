@@ -7,20 +7,53 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-421 4 inbox_decisions_test/S1
-    test: test/lagrange/loop/.exs
+  - id: coding-loop/FR-421/S1
+    test: test/lagrange/loop/inbox_decisions_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-422 3 chain_reason_test/S1
-    test: test/lagrange/loop/.exs
+  - id: coding-loop/FR-421/S2
+    test: test/lagrange/loop/inbox_decisions_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-423 2 inbox_cause_test/S1
-    test: test/lagrange/loop/.exs
+  - id: coding-loop/FR-421/S3
+    test: test/lagrange/loop/inbox_decisions_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-424 2 inbox_lines_test/S1
-    test: test/lagrange/loop/.exs
+  - id: coding-loop/FR-421/S4
+    test: test/lagrange/loop/inbox_decisions_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-425 3 inbox_lines_test/S1
-    test: test/lagrange/loop/.exs
+  - id: coding-loop/FR-422/S1
+    test: test/lagrange/loop/chain_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-422/S2
+    test: test/lagrange/loop/chain_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-422/S3
+    test: test/lagrange/loop/chain_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-423/S1
+    test: test/lagrange/loop/inbox_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-423/S2
+    test: test/lagrange/loop/inbox_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-424/S1
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-424/S2
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-424/S3
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-425/S1
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-425/S2
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-425/S3
+    test: test/lagrange/loop/inbox_lines_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-425/S4
+    test: test/lagrange/loop/inbox_lines_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-233/S4
     test: test/lagrange/loop/inbox_decisions_test.exs

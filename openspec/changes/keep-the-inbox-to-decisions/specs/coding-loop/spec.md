@@ -2,93 +2,103 @@
 
 ### Requirement: `coding-loop/FR-421` - the inbox holds decisions, and `status` holds the waits
 
-`mix lagrange.loop inbox` SHALL list only items addressed to `person` or `orchestrator` that ask a decision, and the notices of `coding-loop/FR-054`; a change the watch leaves waiting, the effect of a hold on a change, a claim and a withdrawn ask SHALL NOT be inbox items. `mix lagrange.loop status` SHALL list each change the watch leaves waiting under `Waiting:`, one line each, with its reason in the form of `coding-loop/FR-422`. A waiting change that only a decision moves SHALL instead be one inbox item for the orchestrator that names the decision and how many waiting changes it holds: a change whose loop ended and that the watch does not start again, a change with a `depends_on` name that names no change, and an approved change with no open task that is not archived. A planned draft that holds waiting changes SHALL keep its approval item (`coding-loop/FR-037`), which SHALL add how many waiting changes it holds.
+`mix lagrange.loop inbox` SHALL list only items addressed to `person` or `orchestrator` that ask a decision, and the notices of `coding-loop/FR-054`; a change the watch leaves waiting, the effect of a hold on a change, a claim and a withdrawn ask SHALL NOT be inbox items. `mix lagrange.loop status` SHALL list each change the watch leaves waiting under `Waiting:`, one line each, with its reason in the form of `coding-loop/FR-422`. A waiting change that only a decision moves SHALL instead be one inbox item for the orchestrator whose question names the decision and how many waiting changes it holds: a change whose loop ended and that the watch does not start again, a change with a `depends_on` name that names no change, and an approved change with no open task that is not archived. A planned draft that holds waiting changes SHALL keep its approval item (`coding-loop/FR-037`), whose question SHALL add how many waiting changes it holds.
 
 #### Scenario: waits and holds leave the inbox {#coding-loop/FR-421/S1}
 - **GIVEN** the hold `unprioritized` active, approved change A with no priority, approved change B waiting on approved change C whose loop runs, and one parked run of change D with an ask
 - **WHEN** `inbox` and `status` run
-- **THEN** the inbox lists only D's ask, and `status` lists A with the hold's reason and B waiting on C under `Waiting:`
+- **THEN** the inbox lists only D's ask, and `status` lists A with the hold's reason and B as `blocked by C` under `Waiting:`
 
 #### Scenario: an ended loop is one decision with its count {#coding-loop/FR-421/S2}
 - **GIVEN** change E whose loop ended `failed` and that the watch does not start again, and changes F, G and H each waiting on E directly or through one another
 - **WHEN** `inbox` runs
-- **THEN** it lists one orchestrator item for E that names the ended loop, its outcome and "holds 3 waiting changes", and no item for F, G or H
+- **THEN** it lists one orchestrator item for E whose question names the ended loop, its outcome and `holds 3`, and no item for F, G or H
 
 #### Scenario: a draft's approval names what it holds {#coding-loop/FR-421/S3}
 - **GIVEN** planned draft P and approved changes Q and R that depend on P
 - **WHEN** `inbox` runs
-- **THEN** P's approval item adds "holds 2 waiting changes" and neither Q nor R has an item
+- **THEN** P's approval item's question adds `holds 2` and neither Q nor R has an item
 
 #### Scenario: nothing to decide {#coding-loop/FR-421/S4}
 - **GIVEN** approved changes that wait only on running loops and on the machine's limit, and no ask
 - **WHEN** `inbox` runs
 - **THEN** it prints `nothing waits on a decision` and `status` lists each waiting change
 
-### Requirement: `coding-loop/FR-422` - a blocked change names its direct blocker and its root blocker, not the chain
+### Requirement: `coding-loop/FR-422` - a blocked change is `blocked by ROOT (+N)`, never its chain
 
-Wherever the loop states that a change waits on its dependencies, the reason SHALL name the direct blocker, the first open dependency in roadmap order with its state, and the root blocker, the first change reached through open dependencies that waits on no open dependency itself, with its state and the count of distinct changes between the two, and SHALL name no other change of the chain. When the change has more than one open dependency, the reason SHALL add the count of the others. The reason SHALL be built visiting each change at most once, so its length does not grow with the depth or the branching of the dependency graph.
+Wherever the loop states that a change waits on its dependencies, in `status`, the idle digest (`coding-loop/FR-025`) and the `on_wait` input (`coding-loop/FR-010`), the reason SHALL be `blocked by ROOT (+N)`: ROOT is the first change in roadmap order reached through open dependencies that waits on no open dependency itself, and N is the count of the other distinct changes reached that way, with `(+N)` left out when N is 0. No reason SHALL name any other change of the dependency graph. The reason SHALL be built visiting each change at most once, so its length does not grow with the depth or the branching of the graph.
 
 #### Scenario: a deep chain {#coding-loop/FR-422/S1}
 - **GIVEN** approved changes C1 to C25 where each C(n) depends on C(n+1), and C25 a draft
-- **WHEN** the watch decides the starts
-- **THEN** C1's reason names C2 and its state, C25 as `a draft` and 23 changes between, names no other change, and is under 300 bytes
+- **WHEN** the watch decides the starts and `status` runs
+- **THEN** C1's line reads `blocked by C25 (+23)` and names no other change
 
 #### Scenario: a diamond is visited once {#coding-loop/FR-422/S2}
-- **GIVEN** 12 layers of approved changes where each change of a layer depends on both changes of the next layer, and one draft at the bottom
+- **GIVEN** 12 layers of approved changes where each change of a layer depends on both changes of the next layer, and one draft D at the bottom
 - **WHEN** the watch decides the starts
-- **THEN** each reason names one direct blocker, the draft as root, the count of the other open dependency and the distinct count between, and is under 300 bytes
+- **THEN** each reason reads `blocked by D (+N)` with N the distinct changes below it, and is under 120 bytes
 
 #### Scenario: the direct blocker is the root {#coding-loop/FR-422/S3}
 - **GIVEN** approved change A depending only on draft B, which depends on nothing open
 - **WHEN** the watch decides the starts
-- **THEN** A's reason is `waiting on B, a draft` and names no root apart from B
+- **THEN** A's reason is `blocked by B`
 
 ### Requirement: `coding-loop/FR-423` - one item for a shared cause across changes
 
-Inbox items of the same addressee and two or more changes whose reasons share a shape once change names, task ids, run ids and numbers are taken out SHALL be listed as one cause item: the reason of the newest item, the count of changes, at most five change names and `mix lagrange.loop inbox --cause KEY`. `inbox --cause KEY` SHALL list that cause's items, one per change. Grouping SHALL NOT change how an item is answered or decided.
+Inbox items of the same addressee and two or more changes whose questions share a shape once change names, task ids, run ids and numbers are taken out SHALL be listed as one cause item, whose change field is `N changes` and whose question is the newest item's. `inbox show ID` of a cause item SHALL list its items, one per change. Grouping SHALL NOT change how an item is answered or decided.
 
 #### Scenario: overflow asks of many changes {#coding-loop/FR-423/S1}
 - **GIVEN** parked runs of changes A to K whose asks differ only in the change name, the task id and a token count, all for the orchestrator
-- **WHEN** `inbox` runs
-- **THEN** it prints one cause item naming 11 changes, five of the names and `inbox --cause KEY`, and `inbox --cause KEY` prints 11 items, one per change
+- **WHEN** `inbox` runs, then `inbox show ID` for the item it printed
+- **THEN** the first prints one line whose change field is `11 changes`, and the second lists 11 items, one per change
 
 #### Scenario: different addressees stay apart {#coding-loop/FR-423/S2}
 - **GIVEN** the same ask shape on change A for the person and on changes B and C for the orchestrator
 - **WHEN** `inbox` runs
-- **THEN** it prints A's item for the person and one cause item naming B and C for the orchestrator
+- **THEN** it prints A's item for the person and one cause item of `2 changes` for the orchestrator
 
-### Requirement: `coding-loop/FR-424` - one line per item, and one item per change that fails validation
+### Requirement: `coding-loop/FR-424` - each item is one short line, and a change that fails validation is one item
 
-Each text line of `inbox` SHALL be one item of tab-separated fields with no newline and no tab inside a field: a reason of several lines SHALL print its first non-empty line and `(+N lines)`, cut at 400 bytes, and the whole text SHALL stay in the JSON of `coding-loop/FR-425`. A start refused because `openspec validate CHANGE --strict` fails SHALL be one item per change, of kind `invalid`, whose reason names the first error the command printed and the count of the others and whose evidence is the command, and SHALL stay that one item across ticks until the change validates.
+`inbox` SHALL print each item as one line of tab-separated fields, in this order: the item's ID, the change, the task or `-`, the question, the recommended answer the item records or `-`, the age since it opened, and `xN` when N items or runs are folded into it; it SHALL print no other field. A field SHALL hold no newline and no tab: the question SHALL be the first non-empty line of the item's text, cut at 160 bytes on a character boundary, and the recommended answer SHALL be cut at 80 bytes. The person's items SHALL follow a `person:` line and the orchestrator's an `orchestrator:` line, printed only when the group has items. A start refused because `openspec validate CHANGE --strict` fails SHALL be one item per change whose question names the first error the command printed, and SHALL stay that one item across ticks until the change validates.
 
 #### Scenario: a validation failure of many lines {#coding-loop/FR-424/S1}
 - **GIVEN** approved change V whose `.openspec.yaml` names an unknown schema, so `openspec validate V --strict` prints 12 lines
 - **WHEN** the watch ticks three times and `inbox` runs
-- **THEN** the inbox prints one line for V of kind `invalid` naming the unknown schema, `(+11 lines)` and the command, and every line of the output has the same number of tab-separated fields
+- **THEN** the inbox prints one line for V whose question names the unknown schema, and every item line of the output has exactly seven tab-separated fields
 
 #### Scenario: the change is fixed {#coding-loop/FR-424/S2}
 - **GIVEN** V's item of S1
 - **WHEN** a commit makes V validate and the watch ticks
 - **THEN** V's item is closed and `inbox` prints no line for V
 
-### Requirement: `coding-loop/FR-425` - the inbox prints JSON and stops at a byte cap
+#### Scenario: a long ask {#coding-loop/FR-424/S3}
+- **GIVEN** a parked run whose ask is 2,000 bytes over 30 lines, recording the recommended answer `split the task`, folded with two earlier runs of the same ask
+- **WHEN** `inbox` runs
+- **THEN** its line holds the first line of the ask in at most 160 bytes, `split the task`, the age and `x3`
 
-`mix lagrange.loop inbox --json` SHALL print one JSON object with `items`, each with `addressee`, `kind`, `change`, `tasks`, `reason`, `evidence`, `runs` and `key`, and `more`, and SHALL take `--for` and `--cause` as the text form does; a switch `inbox` does not take SHALL exit 1 naming it. Text and JSON SHALL order items for the person before items for the orchestrator, oldest first in each, and SHALL stop before the first item that would take the output past `inbox_max_bytes` of the loop's configuration (default 16384), ending with `N more items; mix lagrange.loop inbox --all` (in JSON, `more` is N). `inbox --all` SHALL print every item, in either form.
+### Requirement: `coding-loop/FR-425` - `inbox show`, JSON and a byte cap
 
-#### Scenario: JSON is emitted {#coding-loop/FR-425/S1}
+`mix lagrange.loop inbox show ID` SHALL print the whole item: its addressee and kind, the whole text, the evidence, each folded run with its task and RUN id, the command that answers or decides it, the hold it carries and, for a cause item, its member items. `inbox --json` SHALL print one JSON object with `items`, each holding the fields of `coding-loop/FR-424` and the addressee and kind, and `more`; `inbox show ID --json` SHALL print the whole item as JSON; a switch `inbox` does not take SHALL exit 1 naming it. Text and JSON SHALL order the person's items before the orchestrator's, oldest first in each, and SHALL stop before the first item that would take the output past `inbox_max_bytes` of the loop's configuration (default 16384), ending with `N more; mix lagrange.loop inbox --all` (in JSON, `more` is N). `inbox --all` SHALL print every item, in either form.
+
+#### Scenario: details only on request {#coding-loop/FR-425/S1}
+- **GIVEN** the folded ask of `coding-loop/FR-424/S3`
+- **WHEN** `inbox show ID` runs with the ID its line printed
+- **THEN** it prints the whole 2,000-byte ask, the three RUN ids with their tasks and the `answer` command, none of which `inbox` printed
+
+#### Scenario: JSON is emitted {#coding-loop/FR-425/S2}
 - **GIVEN** two items, one for the person and one for the orchestrator
 - **WHEN** `inbox --json` runs
 - **THEN** the output parses as one object whose `items` hold the person's item first and whose `more` is 0
 
-#### Scenario: a switch inbox does not take {#coding-loop/FR-425/S2}
+#### Scenario: a switch inbox does not take {#coding-loop/FR-425/S3}
 - **GIVEN** any inbox
 - **WHEN** `inbox --days 3` runs
 - **THEN** it exits 1 naming `--days` and prints no item
 
-#### Scenario: the cap and the rest {#coding-loop/FR-425/S3}
-- **GIVEN** 300 items of 200 bytes each and the default cap
+#### Scenario: the cap and the rest {#coding-loop/FR-425/S4}
+- **GIVEN** 300 items of 150 bytes each and the default cap
 - **WHEN** `inbox` and then `inbox --all` run
-- **THEN** the first prints at most 16384 bytes ending with `N more items; mix lagrange.loop inbox --all` where N plus the items printed is 300, and the second prints 300 items
+- **THEN** the first prints at most 16384 bytes ending with `N more; mix lagrange.loop inbox --all` where N plus the items printed is 300, and the second prints 300 items
 
 ## MODIFIED Requirements
 
@@ -139,7 +149,8 @@ active hold of the repository with who set it, why and what lifts it.
 waiting runs of one change whose asks share a shape, ids and numbers
 aside as in `coding-loop/FR-286`, as one entry, whatever task raised
 them: the newest run's ask and evidence, the count of runs, and each
-task with the short id of its newest run. The alert and the hold that
+task with the short id of its newest run, of which the line of
+`coding-loop/FR-424` shows only the count and `inbox show` the rest. The alert and the hold that
 `coding-loop/FR-286` opens for the same change and shape SHALL be a note
 on that entry naming what lifts the hold, not an entry of their own.
 Runs of other ask shapes SHALL stay separate entries. An answer to any
@@ -161,13 +172,13 @@ waiting; the entry SHALL stay while a run of another of its tasks waits.
 
 #### Scenario: other tasks share the entry and keep their answers {#coding-loop/FR-313/S3}
 - **GIVEN** two waiting runs of change C with the same ask shape, one for task 1.1 and one for task 1.2
-- **WHEN** `Inbox.entries/2` runs, then the run of task 1.1 is answered and it runs again
+- **WHEN** `Inbox.entries/2` runs, then the run of task 1.1 is answered and `Inbox.entries/2` runs again
 - **THEN** the first call returns one entry naming tasks 1.1 and 1.2 with their run ids, and the second returns one entry naming only 1.2, whose run still waits
 
 #### Scenario: the same-ask hold is a note {#coding-loop/FR-313/S4}
 - **GIVEN** three waiting runs of change C on one ask shape, so the alert and the hold `change:C` of `coding-loop/FR-286` stand
 - **WHEN** `inbox` runs
-- **THEN** it prints one line for C naming 3 runs and that `resume --change C` lifts the hold, and no separate alert line
+- **THEN** it prints one line for C ending `x3` and no separate alert line, and `inbox show ID` of that line names the hold and `resume --change C`
 
 ### Requirement: `coding-loop/FR-392` - `status` lists the claims with their branch and how to drop a lane's claim
 
