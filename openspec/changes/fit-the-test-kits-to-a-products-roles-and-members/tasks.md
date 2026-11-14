@@ -13,7 +13,9 @@
 
 ## 2. The sign-in helper
 
-- [ ] 2.1 Add `Lagrange.TestKit.SignIn.sign_in/3` and `live_as/4` with the platform accounts' session (D4); write `testing/FR-1183/S1` and `S3` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/sign_in_test.exs`; verify both; oracle: a session without the tenant key mounts with no tenant and fails S1's `acme`.
+- [x] 2.1 Add `Lagrange.TestKit.SignIn.sign_in/3` and `live_as/4` with the platform accounts' session (D4); write `testing/FR-1183/S1` and `S3` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/sign_in_test.exs`; verify both; oracle: a session without the tenant key mounts with no tenant and fails S1's `acme`.
+  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex -- sign_in/3 put the tenant under a key the accounts do not read, so the member's session named no tenant and the mount was sent to sign-in
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/sign_in_test.exs:17 -- "a member mounts a members-only LiveView"
 - [ ] 2.2 Take the product's `sign_in:` function and make it the default of `sign_in_as:` (D4); write `testing/FR-1183/S2`; verify it and `verification/FR-060/S6`; oracle: a helper that ignores the configured function fails S2's call count.
 - [ ] 2.3 Add both functions and the `roles:`, `grants:` and `sign_in:` options to the kits' surface lists, READMEs and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
 

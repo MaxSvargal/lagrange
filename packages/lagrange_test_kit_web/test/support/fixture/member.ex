@@ -1,0 +1,41 @@
+defmodule Lagrange.TestKitWeb.Fixture.MemberHook do
+  @moduledoc "The fixture product's members-only gate: a signed-in user bound to a tenant, else `/sign-in`."
+  import Phoenix.Component, only: [assign: 3]
+
+  alias Lagrange.Accounts.Binding
+
+  def on_mount(:required, _params, session, socket) do
+    with %{} = user <- socket.assigns[:current_user],
+         {:ok, scope} <- Binding.from_session(session, user) do
+      {:cont, assign(socket, :scope, scope)}
+    else
+      _refused -> {:halt, Phoenix.LiveView.redirect(socket, to: "/sign-in")}
+    end
+  end
+end
+
+defmodule Lagrange.TestKitWeb.Fixture.MemberLive do
+  @moduledoc "The fixture product's members-only page: who is signed in, and to which tenant."
+  use Phoenix.LiveView
+
+  @impl true
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_user
+    tenant_id = Lagrange.Scope.tenant_id(socket.assigns.scope)
+
+    tenant =
+      Enum.find(Lagrange.Accounts.Binding.organizations(user), &(&1.tenant_id == tenant_id))
+
+    {:ok, assign(socket, :tenant, tenant.name)}
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <section data-part="member">
+      <p data-part="email">{@current_user.email}</p>
+      <p data-part="tenant">{@tenant}</p>
+    </section>
+    """
+  end
+end

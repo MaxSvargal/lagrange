@@ -1,0 +1,58 @@
+defmodule Lagrange.TestKit.SignInTest do
+  @moduledoc "`testing/FR-1183`: one helper signs a member in for a LiveView test."
+  # protects: a member signed in by the helper mounts a members-only LiveView as that member and tenant, and a user with no tenant fails before any request
+  use Lagrange.TestKitWeb.Fixture.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+  require Lagrange.TestKit.SignIn
+
+  alias Lagrange.Platform.TestSupport.Generators.Accounts
+  alias Lagrange.Platform.TestSupport.Generators.Tenancy
+  alias Lagrange.TestKit.SignIn
+
+  describe "testing/FR-1183/S1" do
+    @describetag scenario: "testing/FR-1183/S1"
+
+    @tag subject: "testing/FR-1183/S1"
+    test "a member mounts a members-only LiveView", %{conn: conn} do
+      tenant = Tenancy.active_tenant(name: "acme")
+      {member, _password} = Accounts.confirmed_user()
+      Accounts.membership(member, tenant)
+
+      assert {:ok, view, _html} = SignIn.live_as(conn, member, "/members/me")
+
+      assert view |> element("[data-part=email]") |> render() =~ to_string(member.email)
+      assert view |> element("[data-part=tenant]") |> render() =~ "acme"
+    end
+  end
+
+  describe "testing/FR-1183/S3" do
+    @describetag scenario: "testing/FR-1183/S3"
+
+    @tag subject: "testing/FR-1183/S3"
+    test "a member with no tenant fails naming the user, before any request", %{conn: conn} do
+      {user, _password} = Accounts.confirmed_user()
+      ref = make_ref()
+      test = self()
+      handler = "fr1183-s3-#{inspect(ref)}"
+
+      :telemetry.attach(
+        handler,
+        [:phoenix, :endpoint, :start],
+        fn _event, _measurements, _meta, _config ->
+          if self() == test, do: send(test, {:request, ref})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      error =
+        assert_raise ArgumentError, fn -> SignIn.live_as(conn, user, "/members/me") end
+
+      assert error.message =~ to_string(user.email)
+      assert error.message =~ "no tenant was found"
+      refute_received {:request, ^ref}
+    end
+  end
+end
