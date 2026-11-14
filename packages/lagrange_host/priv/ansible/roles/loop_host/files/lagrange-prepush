@@ -210,7 +210,8 @@ echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
 
-systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
+# --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
+systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
