@@ -1,6 +1,6 @@
 # SCR-001: task 4.1 asks `mix gatehouse.openspec.check` to exit 0, and it exits 1 on the base for a finding outside this change
 
-Status: proposed
+Status: accepted
 
 Recommended: tick 4.1 on `mix precommit` and `openspec validate --strict` exiting 0 and `mix gatehouse.openspec.check` naming no finding of this change; the red `SpecRefs` row is the base defect SCR-001 of `catch-on-commit-what-the-push-catches` already covers, and it clears when that change is archived.
 
@@ -59,6 +59,6 @@ Capabilities affected: none
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
+Date: 2026-11-14
+Rationale: the only blocking finding is a base defect owned by SCR-001 of catch-on-commit-what-the-push-catches; this change touches nothing under openspec/specs. 4.1 holds when precommit and validate exit 0 and the check names nothing from this change.

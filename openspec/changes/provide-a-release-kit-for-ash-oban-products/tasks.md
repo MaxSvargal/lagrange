@@ -33,4 +33,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate provide-a-release-kit-for-ash-oban-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate provide-a-release-kit-for-ash-oban-products --strict`. Verify precommit and validate exit 0 and the check names nothing from this change (SCR-001). {no-behavior: gate runs; no logic}
