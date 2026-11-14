@@ -77,4 +77,4 @@ Capabilities affected: verification
 
 By: person (orchestrator under standing permission 13)
 Date: 2026-11-14
-Rationale: accepted as proposed; the owner withdrew every mutation gate step on 2026-11-14 ("Отменяй, это блокер"), so kit sources reach mutation through the default focus and the weekly inbox.
+Rationale: accepted as proposed; the owner withdrew every mutation gate step on 2026-11-14 ("cancel it, it is a blocker"), so kit sources reach mutation through the default focus and the weekly inbox.
