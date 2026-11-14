@@ -38,9 +38,11 @@ fixed 1 s stands for "long enough for `early`'s event to be written", which
 fails when writing it (a git tree hash, the event file) takes longer than a
 second under load, leaving `[]` where `[event]` is asserted.
 
-Fix: `late` polls the events until the `early` red is present or the
-ceiling passes, and then writes what it saw. The proof stays: the event was
-read while `late` was still running.
+Fix: `late` runs `after: ["early"]`, so the scheduler starts it only once `early`
+is finished and its red recorded (the recording is in `on_result`), and it
+reads the events once. No clock and no poll: the test hygiene rules refuse a
+deadline loop and a sleep. The proof stays: on the base, where findings print
+at the summary, the event is absent when `late` starts.
 
 ### D4. `live_admission_test.exs:91` (`testing/FR-1242/S1`)
 
