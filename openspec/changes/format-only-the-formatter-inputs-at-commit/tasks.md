@@ -82,8 +82,13 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `openspec validate
+- [x] 4.1 Run `mix precommit`, `openspec validate
   format-only-the-formatter-inputs-at-commit --strict`,
   `MIX_ENV=test mix gatehouse.openspec.check` and `mix
   gatehouse.openspec.ids`. Verify: each exits 0. {no-behavior: gate
   runs}
+  Verified 2026-11-15: `mix precommit` green on this tree, `openspec
+  validate format-only-the-formatter-inputs-at-commit --strict` valid,
+  `MIX_ENV=test mix gatehouse.openspec.check` "openspec: clean", `mix
+  gatehouse.openspec.ids` "id collisions: 0", each exit 0;
+  `verification/FR-1290` claimed for this branch.
