@@ -22,6 +22,8 @@ lagrange_sysctl_dropins: ["99-{{ lagrange_product }}.conf", "60-{{ lagrange_prod
 lagrange_user_manager_handler: Reload the serve account's user manager
 lagrange_swapfile: /swapfile
 lagrange_swap_size_mb: 8192
+# Where the host's swap is read; with no swap active yet, the swap file the role creates stands in.
+lagrange_proc_meminfo: /proc/meminfo
 lagrange_zswap_compressor: zstd
 lagrange_zswap_max_pool_percent: 20
 lagrange_sandbox_slice_memory_current: "/sys/fs/cgroup/user.slice/user-{{ lagrange_uid }}.slice/user@{{ lagrange_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice/memory.current"
