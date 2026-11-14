@@ -121,6 +121,39 @@ defmodule Lagrange.Loop.HostProfile do
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
 
+  @doc """
+  The machine's one-minute load and its cores (`coding-loop/FR-412`): on
+  Linux `/proc/loadavg`, elsewhere `sysctl -n vm.loadavg`. A load that does
+  not read is 0.
+  """
+  @spec reading() :: %{load: float(), cores: pos_integer()}
+  def reading do
+    %{load: one_minute(:os.type() == {:unix, :linux}), cores: System.schedulers_online()}
+  end
+
+  defp one_minute(true) do
+    case File.read("/proc/loadavg") do
+      {:ok, text} -> first_number(text)
+      _ -> 0.0
+    end
+  end
+
+  defp one_minute(false) do
+    case System.cmd("sysctl", ~w(-n vm.loadavg), stderr_to_stdout: true) do
+      {text, 0} -> first_number(String.trim_leading(text, "{"))
+      _ -> 0.0
+    end
+  rescue
+    ErlangError -> 0.0
+  end
+
+  defp first_number(text) do
+    case text |> String.split() |> List.first("") |> Float.parse() do
+      {x, _} -> x
+      :error -> 0.0
+    end
+  end
+
   @doc "Where the loop keeps a gate run's whole output (`coding-loop/FR-263`)."
   @spec gates_dir(t()) :: Path.t()
   def gates_dir(%__MODULE__{root: root}), do: Path.join(root, "gates")
