@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-14
+status: draft
+level: process
+depends_on: [stop-one-loop-and-hand-its-change-back]
+blast_radius: coupled
+stream: loop
+origin: agent

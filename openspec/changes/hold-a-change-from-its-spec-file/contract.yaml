@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop FR-427 4 test/lagrange/loop/file_hold_test.exs lagrange_loop/1/S0
+    test: 
+    app: 
+  - id: coding-loop FR-428 2 test/lagrange/loop/file_hold_test.exs lagrange_loop/1/S0
+    test: 
+    app: 
+  - id: coding-loop FR-429 3 test/lagrange/loop/file_hold_command_test.exs lagrange_loop/1/S0
+    test: 
+    app: 
+  - id: coding-loop FR-430 3 test/lagrange/loop/task_marker_test.exs lagrange_loop/1/S0
+    test: 
+    app: 
+  - id: verification FR-1271 3 test/gatehouse/open_spec/metadata_keys_test.exs gatehouse_openspec/1/S0
+    test: 
+    app: 
+  - id: verification FR-1272 3 test/gatehouse/open_spec/hold_diff_test.exs gatehouse_openspec/1/S0
+    test: 
+    app: 
