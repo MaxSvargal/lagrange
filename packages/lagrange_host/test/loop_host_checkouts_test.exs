@@ -172,6 +172,11 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       assert out =~ "npm ERR! boom", out
       assert calls(dir, "npx playwright install") == []
 
+      # The failed `npm ci` left node_modules behind, so only the missing stamp makes the next converge run it again.
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+      assert File.dir?(Path.join([clone(dir, "dev1"), "assets", "node_modules"]))
+      refute Enum.any?(File.ls!(state), &(&1 =~ "browser_npm")), inspect(File.ls!(state))
+
       {out, 0} = converge(dir, @accounts, repos: @assets_rows)
       assert length(calls(dir, "npm ci")) == 2, out
       assert length(calls(dir, "npx playwright install")) == 1

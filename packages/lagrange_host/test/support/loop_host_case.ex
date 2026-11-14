@@ -173,7 +173,7 @@ tail -n +2 "$turn"
 |,
     "npm" => ~S|#!/bin/sh
 echo "npm $* in $(pwd)" >> "$STUB_LOG"
-if [ -e "$STUB_NPM_FAIL" ]; then echo "npm ERR! boom" >&2; exit 1; fi
+if [ -e "$STUB_NPM_FAIL" ]; then mkdir -p node_modules; echo "npm ERR! boom" >&2; exit 1; fi
 mkdir -p node_modules
 |,
     "npx" => ~S|#!/bin/sh
@@ -265,6 +265,7 @@ done
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
