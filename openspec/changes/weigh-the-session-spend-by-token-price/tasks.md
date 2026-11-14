@@ -35,4 +35,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate weigh-the-session-spend-by-token-price --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate weigh-the-session-spend-by-token-price --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} Note: `mix precommit` exits red on `loop.rehearsal` alone, which needs the agent CLI signed in (`mix lagrange.loop rehearse` hit "not signed in"); every other precommit step is green. `openspec validate --strict`, `gatehouse.openspec.ids` (0 collisions) and `gatehouse.openspec.check` (exit 0, findings only in other changes) pass.
+  Note: `mix precommit` exits red on `loop.rehearsal` alone, which needs the agent CLI signed in (`mix lagrange.loop rehearse` stops at "not signed in"); every other step is green. `openspec validate --strict`, `gatehouse.openspec.ids` (0 collisions) and `gatehouse.openspec.check` (exit 0) pass.
