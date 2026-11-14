@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> claims(root) <> text
 
     case profile do
       nil -> text
@@ -199,6 +199,21 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-395/S2`: the live claims on the remote, with their holders.
+  defp claims(root) do
+    case Lagrange.Loop.Claims.read(root) |> Enum.sort() do
+      [] ->
+        ""
+
+      claims ->
+        Enum.join(
+          ["Claims:" | Enum.map(claims, fn {c, h} -> "  #{c}: claimed by #{h}" end)],
+          "\n"
+        ) <>
+          "\n\n"
     end
   end
 

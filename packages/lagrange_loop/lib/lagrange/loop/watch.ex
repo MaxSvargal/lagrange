@@ -973,14 +973,19 @@ defmodule Lagrange.Loop.Watch do
     e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
   end
 
-  defp alive?(@unit <> _ = unit, path) do
+  @doc """
+  Whether the loop owner `owner` still runs: a run unit the user manager
+  reports active (its `systemctl` found on `path`), else a live process id.
+  """
+  @spec alive?(String.t(), String.t()) :: boolean()
+  def alive?(@unit <> _ = unit, path) do
     case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
       {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
       {:error, _} -> false
     end
   end
 
-  defp alive?(owner, _path) do
+  def alive?(owner, _path) do
     if owner == System.pid(),
       do: true,
       else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))

@@ -1,6 +1,6 @@
 ## 1. Stop
 
-- [ ] 1.1 Write `coding-loop/FR-395/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/stop_test.exs` over a loop row, a unit shim and a fixture repository with a run branch; red on `main`. Then add `Lagrange.Loop.Stop`, the `stopped` outcome, and `stop --loop ID [--by] [--reason] [--release]` to `mix lagrange.loop` and its intervention list and usage text. Verify S1 to S5. Oracle: the branch sha and worktree listing are unchanged, and no record is written when the unit stays active.
+- [x] 1.1 Write `coding-loop/FR-395/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/stop_test.exs` over a loop row, a unit shim and a fixture repository with a run branch; red on `main`. Then add `Lagrange.Loop.Stop`, the `stopped` outcome, and `stop --loop ID [--by] [--reason] [--release]` to `mix lagrange.loop` and its intervention list and usage text. Verify S1 to S5. Oracle: the branch sha and worktree listing are unchanged, and no record is written when the unit stays active.
   Fault-injection: the stop writes its records before confirming the unit is inactive, and then it passes `-D`/removes the worktree.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/stop_test.exs`.
 

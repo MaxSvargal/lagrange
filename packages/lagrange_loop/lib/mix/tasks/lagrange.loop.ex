@@ -21,6 +21,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
       mix lagrange.loop pause [--reason TEXT]     # holds every start
+      mix lagrange.loop stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]  # stops one loop's run, keeps its work
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
@@ -60,9 +61,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `database`, else `LAGRANGE_LOOP_DATABASE_URL`, else
   `ecto://localhost/lagrange_loop`.
 
-  `answer`, `release --force`, `pause`, `resume` and `run` without
+  `answer`, `release --force`, `pause`, `resume`, `stop` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
-  `metrics` counts (`coding-loop/FR-275`).
+  `metrics` counts (`coding-loop/FR-275`); `stop` records it only once the
+  loop's unit is confirmed stopped.
+
+  `stop --loop ID` (`coding-loop/FR-395`) stops the unit of the live loop
+  whose id starts with `ID`, keeps the run's worktree and commits, and
+  finishes the loop `stopped`; the loop host's claim stays unless
+  `--release`, and `--hold CHANGE` keeps the watch off CHANGE until
+  `resume --change CHANGE` (`coding-loop/FR-396`).
 
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
   KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
@@ -154,7 +162,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     context_tokens: :integer,
     since: :string,
     next: :string,
-    rev: :integer
+    rev: :integer,
+    release: :boolean,
+    hold: :string
   ]
 
   @impl Mix.Task
@@ -250,6 +260,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["resume"] ->
         with_repo(fn -> resume() end)
 
+      ["stop"] ->
+        with_repo(fn -> stop(opts) end)
+
       ["limits"] ->
         with_repo(fn -> limits(opts, profile) end)
 
@@ -288,7 +301,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -562,6 +575,33 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_unprioritized(opts) do
     {:ok, n} = Lagrange.Loop.PriorityHold.resume(File.cwd!(), by(opts))
     Mix.shell().info("lifted #{n} unprioritized hold(s)")
+  end
+
+  # `coding-loop/FR-395`, `coding-loop/FR-396`: one loop's run, not the watch.
+  defp stop(opts) do
+    id = opts[:loop] || Mix.raise("stop: --loop ID is required")
+
+    case Lagrange.Loop.Stop.run(
+           File.cwd!(),
+           id,
+           [by: by(opts)] ++ Keyword.take(opts, [:reason, :release, :hold])
+         ) do
+      {:ok, loop} ->
+        Mix.shell().info(
+          "loop #{String.slice(loop.id, 0, 8)} #{Enum.join(loop.changes, ", ")}: stopped; " <>
+            stop_tail(loop, opts)
+        )
+
+      {:error, reason} ->
+        Mix.raise(reason)
+    end
+  end
+
+  defp stop_tail(loop, opts) do
+    claim = if opts[:release], do: "claim released", else: "claim kept"
+    hold = if c = opts[:hold], do: "; held until mix lagrange.loop resume --change #{c}", else: ""
+
+    "its worktree and commits are kept, #{claim}#{hold}; see mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
   end
 
   defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
