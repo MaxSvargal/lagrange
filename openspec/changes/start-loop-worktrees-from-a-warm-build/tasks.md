@@ -1,8 +1,8 @@
 ## 1. Measure first
 
 - [ ] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into this change's proposal as the baseline. Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- the event written before `compile` ran
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs -- to be named
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- the event cost measured before the steps ran
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs -- "a take from a seed records one event with its wall and CPU time, source and hit"
 
 ## 2. The warm seed
 
