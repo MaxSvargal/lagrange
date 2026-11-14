@@ -1,6 +1,6 @@
 # SCR-001: no scenario grades a call's output growing across its events
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add the scenario below to `coding-loop/FR-376` and to `contract.yaml`, then grade it with a test.
 
@@ -62,6 +62,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
+Date: 2026-11-15
+Rationale: design D5 already requires the output at its largest figure; S5 only grades it, and its figures check (14100 against 14350 summed and 13550 first).
