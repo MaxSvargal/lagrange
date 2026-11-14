@@ -10,7 +10,10 @@
   Verify: `mix gatehouse.flake packages/gatehouse/test/gatehouse/budget_schedulers_test.exs` (S2 cases).
   Fault-injection: packages/gatehouse/lib/gatehouse/budget/schedulers.ex -- `started/1` read the live `ERL_AFLAGS` on every call, so the second call kept the first call's `+S 14:14` where the lane's share was `+S 7:7`
   Caught-by: packages/gatehouse/test/gatehouse/budget_schedulers_test.exs:49 -- "a second export in one VM keeps the operator's value, not the first export's"
-- [ ] 1.4 Write `testing/FR-1284/S3` first in the same file, red while `vm_schedulers` is an unknown key. Then add the key and `GATEHOUSE_VM_SCHEDULERS` by design D4. Verify S3 and `Gatehouse.Config` tests. Fault-injection plan: let the env override only `:share`; the second case holds `+S`. Oracle: an off that also drops the busy-wait flags fails S3's first case.
+- [x] 1.4 Write `testing/FR-1284/S3` first in the same file, red while `vm_schedulers` is an unknown key. Then add the key and `GATEHOUSE_VM_SCHEDULERS` by design D4. Verify S3 and `Gatehouse.Config` tests. Fault-injection plan: let the env override only `:share`; the second case holds `+S`. Oracle: an off that also drops the busy-wait flags fails S3's first case.
+  Verify: `mix gatehouse.flake packages/gatehouse/test/gatehouse/budget_schedulers_test.exs` (S3 cases) and `packages/gatehouse/test/gatehouse/config_test.exs`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/budget/schedulers.ex -- `setting/2` ignored `GATEHOUSE_VM_SCHEDULERS`, so `off` in the env still gave `+S 5:5`
+  Caught-by: packages/gatehouse/test/gatehouse/budget_schedulers_test.exs:83 -- "the setting and the env turn the bound off or pin it"
 
 ## 2. Loop
 

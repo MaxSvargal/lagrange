@@ -32,6 +32,12 @@ defmodule Gatehouse.ConfigTest do
     assert error.message =~ ":table"
   end
 
+  @tag scenario: "testing/FR-1284/S3"
+  test "vm_schedulers is a known key", %{tmp_dir: dir} do
+    write(dir, "[vm_schedulers: :off]")
+    assert Config.get(:vm_schedulers, :share, dir) == :off
+  end
+
   test "an extension's key is validated by the extension", %{tmp_dir: dir} do
     write(dir, "[extensions: [#{inspect(Extension)}], extra: [path: \"x\"]]")
 
