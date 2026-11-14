@@ -7,6 +7,15 @@
       lagrange_tenants, whose host play owns Caddy and the firewall; serve the staging as a tenant or drop serve
     quiet: true
 
+- name: No other process holds a port the Caddyfile listens on
+  ansible.builtin.script:
+    cmd: >-
+      lagrange-serve-ports
+      {{ lagrange_serve_caddy_global.https_port | default(443) }}
+      {{ lagrange_serve_caddy_global.http_port | default(80) }}
+  changed_when: false
+  check_mode: false
+
 - name: The firewall opens 80 and 443 beside SSH and the declared inbound rows
   ansible.builtin.include_role:
     name: firewall
@@ -91,6 +100,7 @@
     owner: root
     group: caddy
     mode: "0640"
+    validate: caddy validate --adapter caddyfile --config %s
   register: lagrange_serve_caddyfile_written
 
 - name: Whether any site or the Caddyfile changed

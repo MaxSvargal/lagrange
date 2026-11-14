@@ -134,4 +134,42 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       assert error.message =~ "lagrange_serve_caddy_global" and error.message =~ "admin"
     end
   end
+
+  defp tasks(file), do: YamlElixir.read_from_file!(Path.join(@loop_host, "tasks/#{file}"))
+
+  defp index(tasks, name), do: Enum.find_index(tasks, &(&1["name"] =~ name))
+
+  describe "deployment/FR-399/S3" do
+    @describetag scenario: "deployment/FR-399/S3"
+    @describetag subject: "deployment/FR-399/S3"
+
+    test "the port check runs before the Caddyfile is written" do
+      serve = tasks("serve.yml")
+      check = index(serve, "holds a port")
+      caddyfile = index(serve, "The Caddyfile, which imports")
+
+      assert is_integer(check) and is_integer(caddyfile)
+      assert check < caddyfile
+      assert check < index(serve, "Caddy loads a changed configuration")
+      assert check < index(serve, "Caddy at the pinned version")
+
+      task = Enum.at(serve, check)
+      assert task["check_mode"] == false
+      assert task["ansible.builtin.script"]["cmd"] =~ "lagrange-serve-ports"
+
+      assert task["ansible.builtin.script"]["cmd"] =~
+               "lagrange_serve_caddy_global.https_port | default(443)"
+
+      assert task["ansible.builtin.script"]["cmd"] =~
+               "lagrange_serve_caddy_global.http_port | default(80)"
+    end
+
+    test "the Caddyfile task validates the text before it replaces the file" do
+      serve = tasks("serve.yml")
+      task = Enum.at(serve, index(serve, "The Caddyfile, which imports"))
+
+      assert task["ansible.builtin.template"]["validate"] ==
+               "caddy validate --adapter caddyfile --config %s"
+    end
+  end
 end
