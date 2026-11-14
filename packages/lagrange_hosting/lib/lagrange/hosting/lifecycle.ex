@@ -272,7 +272,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   # stale address that looks correct.
   #
   # A running record ends its launch, so the capacity waits behind it wake at
-  # its launch window's end (`sandbox/FR-313`).
+  # its launch window's end.
   defp mark_running(record, started) do
     with {:ok, running} = ok <-
            Ash.update(

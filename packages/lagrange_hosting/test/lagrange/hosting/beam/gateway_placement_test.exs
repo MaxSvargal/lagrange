@@ -1,15 +1,15 @@
 defmodule Lagrange.Hosting.Beam.GatewayPlacementTest do
   @moduledoc """
   A sandbox started through the gateway client runs in the same slice as one
-  started in process, so it is placed the same way (`sandbox/FR-279`). It
-  outlives a platform restart (`sandbox/FR-294`), so its placement does too,
+  started in process, so it is placed the same way. It
+  outlives a platform restart, so its placement does too,
   and one that runs with no placement is placed at boot.
   """
   use Lagrange.Platform.DataCase, async: true
 
   import ExUnit.CaptureLog
   import LagrangeTestKit.Config, only: [with_config: 2]
-  # protects: sandbox/FR-279 - a sandbox started through the gateway client is placed
+  # protects: a sandbox started through the gateway client is placed
 
   require Ash.Query
 

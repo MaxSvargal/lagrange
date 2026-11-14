@@ -13,7 +13,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   Both the in-process mechanism and the gateway client are placed by default.
   A gateway client's sandbox runs in the host's sandbox slice under the host
   gateway, not under this node, so it is placed on the local gateway only and
-  outlives a platform restart (`sandbox/FR-294`): `register_local/0` keeps
+  outlives a platform restart: `register_local/0` keeps
   its placement and places a running one that has none.
 
   A start that found no room stays `:starting`, queues
@@ -22,7 +22,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   one. A released placement or an admitted gateway wakes the waits.
 
   A gateway takes at most `:launch_limit` launches at once (2 unless set,
-  `nil` for none; `sandbox/FR-313`). A launch is an active placement whose
+  `nil` for none). A launch is an active placement whose
   record reads `:starting`, or one whose record reads `:running` within ten
   seconds of its placement, the window the memory stall share averages over.
   A gateway at the limit has no room for a start, and the answered launch
@@ -181,7 +181,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   Registers and admits the platform's own host as the gateway with no launch
   target, then releases the placements no sandbox outlived: a restart of the
   platform node ends every `:peer` sandbox, local or remote. A gateway client's
-  sandbox outlives it (`sandbox/FR-294`), so its placement is kept, and each
+  sandbox outlives it, so its placement is kept, and each
   such `:running` sandbox with no placement is placed on the local gateway
   without the capacity check, as `grow/2` raises a reservation. Without a
   placed mechanism it only releases the placements whose holder is gone.
@@ -335,7 +335,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   @doc """
   Whether an available gateway has room for a cap of `memory_mb` and is below
-  its launch limit (`sandbox/FR-313`).
+  its launch limit.
   """
   @spec room_for?(non_neg_integer() | nil) :: boolean()
   def room_for?(memory_mb) do
@@ -357,7 +357,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @doc """
   Wakes the capacity waits once `sandbox_id`'s launch has answered: at once
   when its placement is older than the launch window, else at the window's
-  end, when its slot frees (`sandbox/FR-313`).
+  end, when its slot frees.
   """
   @spec launched(String.t()) :: :ok
   def launched(sandbox_id) do
@@ -687,7 +687,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
     case gate == :launch && launch_limit() do
       limit when is_integer(limit) ->
         # Every candidate is locked before the launches are counted, so two
-        # starts count the same gateway one after the other (`sandbox/FR-313`).
+        # starts count the same gateway one after the other.
         locked = Ash.read!(query)
         full = at_launch_limit(limit)
         log_full(locked, full, limit)
@@ -719,7 +719,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   # The gateways with `limit` launches or more under way, each with its count.
   # A launch is an active placement whose record reads `:starting`, or
-  # `:running` within the launch window of the placement (`sandbox/FR-313`).
+  # `:running` within the launch window of the placement.
   defp at_launch_limit(limit) do
     placements =
       Placement

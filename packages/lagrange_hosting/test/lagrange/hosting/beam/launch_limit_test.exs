@@ -2,14 +2,14 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
   @moduledoc """
   A gateway takes at most `:launch_limit` launches at once, an answered launch
   holding its slot for the ten-second pressure window, and the waits behind it
-  wake when its slot frees (`sandbox/FR-313`).
+  wake when its slot frees.
   """
   use Lagrange.Platform.DataCase, async: true
 
   import ExUnit.CaptureLog
   import Ecto.Query, only: [from: 2]
   import LagrangeTestKit.Config, only: [with_config: 2]
-  # protects: sandbox/FR-313 - a gateway takes at most :launch_limit launches at once
+  # protects: a gateway takes at most :launch_limit launches at once
 
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Placements
@@ -138,8 +138,6 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
   end
 
   describe "a burst of launches is spread out" do
-    @describetag scenario: "sandbox/FR-313/S1"
-
     test "a gateway with two starts under way has no room for a third", %{gateway: gateway} do
       launching(2)
 
@@ -177,8 +175,6 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
   end
 
   describe "an ended launch lets the next one in" do
-    @describetag scenario: "sandbox/FR-313/S2"
-
     test "a launch answered past its window frees its slot and wakes the wait at once" do
       [first, _second] = launching(2)
       waiting = record(:starting)
@@ -194,8 +190,6 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
   end
 
   describe "a failed launch frees its slot" do
-    @describetag scenario: "sandbox/FR-313/S3"
-
     test "a launch released and failed no longer counts" do
       [first, _second] = launching(2)
       waiting = record(:starting)
@@ -209,8 +203,6 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
   end
 
   describe "a fast launch holds its slot for the pressure window" do
-    @describetag scenario: "sandbox/FR-313/S4"
-
     test "an answer two seconds in holds the slot until ten seconds" do
       [first, _second] = launching(2)
       waiting = record(:starting)

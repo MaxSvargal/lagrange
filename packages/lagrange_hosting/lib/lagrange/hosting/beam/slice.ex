@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.Beam.Slice do
   @moduledoc """
   Reads a gateway's sandbox slice: `memory.current`, `memory.max` and its
-  throttle line `memory.high` (`deployment/FR-035`, `sandbox/FR-279`). The
+  throttle line `memory.high` (`deployment/FR-035`). The
   platform's own host is read from the cgroup files; a remote gateway answers
   its launcher's `sample` verb, whose third field, when sent, is the
   throttle line.
@@ -75,7 +75,7 @@ defmodule Lagrange.Hosting.Beam.Slice do
 
   @doc """
   The bytes sandboxes are placed in: the throttle line when it is below the
-  cap, else the cap (`sandbox/FR-279`).
+  cap, else the cap.
   """
   @spec total_bytes(reading()) :: non_neg_integer()
   def total_bytes(%{cap_bytes: cap, high_bytes: high}) when is_integer(high), do: min(high, cap)
@@ -85,7 +85,7 @@ defmodule Lagrange.Hosting.Beam.Slice do
   The larger share of the last ten seconds, in percent, of the local slice's
   `some avg10` (some sandbox task stalled on memory) and the host's
   `full avg10` (every task on the host stalled at once). A file that cannot
-  be read counts as no stall (`sandbox/FR-300`).
+  be read counts as no stall.
   """
   @spec pressure() :: {:ok, float()}
   def pressure do

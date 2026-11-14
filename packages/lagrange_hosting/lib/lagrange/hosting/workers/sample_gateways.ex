@@ -33,7 +33,7 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
 
   @doc """
   Records one reading of `gateway`'s slice, follows its total to the slice's
-  throttle line or limit (`sandbox/FR-279`), and records each running
+  throttle line or limit, and records each running
   sandbox's peak (`sandbox/FR-287`).
   """
   @spec sample(Gateway.t()) :: :ok

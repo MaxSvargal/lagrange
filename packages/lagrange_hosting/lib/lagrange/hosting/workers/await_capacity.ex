@@ -3,7 +3,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   Starts a sandbox that found no gateway with room, once one has room
   (`sandbox/FR-279/S2`). One job per sandbox; it snoozes while nothing fits,
   and a released placement or an admitted gateway wakes it early. A launch
-  that answered wakes it at the end of its launch window (`sandbox/FR-313`),
+  that answered wakes it at the end of its launch window,
   and a wait rechecks no later than that end. A sandbox that left
   `:starting` meanwhile was stopped or failed, and the job ends.
   """
@@ -58,7 +58,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
 
   @doc """
   Moves every snoozed wait due after `at` forward to `at`, when a launch's
-  slot frees then (`sandbox/FR-313`).
+  slot frees then.
   """
   @spec wake_at(DateTime.t()) :: :ok
   def wake_at(%DateTime{} = at) do
