@@ -1,6 +1,6 @@
 # SCR-001: scripts that are rendered, sourced or read keep mode 100644
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add an exception rule to `testing/FR-1237` for files that are rendered, sourced or read as data.
 
@@ -46,6 +46,6 @@ The rule has no exception for rendered, sourced or data files.
 
 ## Decision
 
-Pending: a person decides whether to accept option 1 (the exception rule for rendered, sourced or data files in `testing/FR-1237`, with the 18-path allow-list) or reject it.
-
-The record shows no decision. Commit `490149cec` set the status to accepted in a lane commit without a `By:` line, and task 5.1 already applies option 1 in `ops/lib/gates.ex`. Until a person decides, the status stays proposed.
+Accepted: option 1, the `testing/FR-1237` exception for rendered, sourced or data files with its 18-path allow-list; task 5.1 already applies it in `ops/lib/gates.ex`.
+By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
+Date: 2026-11-15
