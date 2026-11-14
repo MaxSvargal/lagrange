@@ -1,47 +1,47 @@
 defmodule Lagrange.Loop.Steward do
   @moduledoc """
-  The loop host's steward (`coding-loop/FR-365`): each pass reads the
-  policy file (`Lagrange.Loop.Steward.Policy`) and the repository's rows of
-  the verdict stream, and for each row an entry's trigger matches checks the
-  action's own preconditions in the runner, not in a prompt, before it
-  calls the verb (`Lagrange.Loop.Steward.Actions`). A policy that does not
-  read allows nothing and is escalated.
-
-  Preconditions: a land needs a green `prepush` row naming the batch's
-  branches; a converge, a read-only check whose changed roles the entry's
-  `roles` all list; a deploy, a green `prepush` row of a commit; a rerun, a
-  red, lost or classified row; an answer, an `ask` row and the entry's fixed
-  `answer` or a model choice among its `options`; an approval, a row naming
-  a change. What fails one is escalated to the digest
-  (`Lagrange.Loop.Steward.Digest`) and not acted on.
-
-  Before those, the author check (`coding-loop/FR-366`,
-  `Lagrange.Loop.Steward.Authorship`): a land, approval or deploy of work
-  the steward wrote, a commit marked `Acted-By: steward` or a branch a
-  session it started made, is escalated for the orchestrator or person.
-
-  Every action gets a start row and a result row from the runner
-  (`Lagrange.Loop.Steward.Audit`). An action that ran is not taken again on
-  the same row; one that failed is retried on the next pass. The state file
-  (default: the stream's path with `.steward`) holds the rows acted on and
-  the tries.
-
-  Options: `:root`, `:repo` (default the root's basename), `:stream`,
-  `:policy`, `:log`, `:state`, `:now` and `:actions` (default
-  `Lagrange.Loop.Steward.HostActions`).
+  The loop host's steward (`coding-loop/FR-365` to `FR-368`): each pass
+  reads the policy file (`Lagrange.Loop.Steward.Policy`) and the
+  repository's rows of the verdict stream, and for each row an entry's
+  trigger matches checks, in the runner and not in a prompt, the kill switch
+  (`Lagrange.Loop.Steward.Pause`), the budget
+  (`Lagrange.Loop.Steward.Budget`), the author check
+  (`Lagrange.Loop.Steward.Authorship`) and the action's own preconditions
+  before it calls the verb (`Lagrange.Loop.Steward.Actions`). What fails a
+  check is escalated to the digest (`Lagrange.Loop.Steward.Digest`); every
+  action gets a start and a result row (`Lagrange.Loop.Steward.Audit`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Verdicts, VerdictReact}
-  alias Lagrange.Loop.Steward.{Audit, Authorship, Digest, HostActions, Policy}
+  alias Lagrange.Loop.Steward.{Audit, Authorship, Budget, Digest, HostActions, Pause, Policy}
 
   @type result :: {String.t(), String.t() | {:error, term()} | {:escalated, String.t()}}
 
-  @doc "One pass for the repository at `opts[:root]`; each action taken, failed or escalated."
+  @doc """
+  One pass for the repository at `opts[:root]`; each action taken, failed
+  or escalated. An action that ran is not taken again on the same row; one
+  that failed is retried on a later pass. The state file (default: the
+  stream's path with `.steward`) holds what was done, the tries and the
+  day's spend.
+
+  Options: `:root`, `:repo` (default the root's basename), `:stream`,
+  `:policy`, `:log`, `:state`, `:now`, `:actions` (default
+  `Lagrange.Loop.Steward.HostActions`) and `:on_queue`, a function called
+  once the queue of a pass is built, before its first action.
+  """
   @spec pass(keyword()) :: [result()]
   def pass(opts) do
     ctx = context(opts)
 
+    with nil <- Pause.held(ctx.root) do
+      run_pass(ctx)
+    else
+      held -> [{"paused", held}]
+    end
+  end
+
+  defp run_pass(ctx) do
     case Policy.read(ctx.policy_path) do
       {:error, reason} ->
         escalate(ctx, %{
@@ -61,9 +61,12 @@ defmodule Lagrange.Loop.Steward do
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
-        {_state, results} =
-          Enum.reduce(candidates, {state(ctx.state_path), []}, fn candidate, acc ->
-            consider(candidate, acc, ctx)
+        if candidates != [] and is_function(ctx.opts[:on_queue], 0), do: ctx.opts[:on_queue].()
+
+        {_state, results, _stop} =
+          Enum.reduce(candidates, {state(ctx.state_path), [], nil}, fn
+            _candidate, {_, _, stop} = acc when stop != nil -> acc
+            candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
         Enum.reverse(results)
@@ -94,15 +97,36 @@ defmodule Lagrange.Loop.Steward do
   defp consider({entry, trigger}, {state, results}, ctx) do
     key = entry.id <> "|" <> trigger["id"]
 
-    if Map.has_key?(state["done"], key) do
-      {state, results}
-    else
-      case own_work(entry, trigger, state, ctx) || check(entry, trigger, ctx) do
-        {:ok, call} -> act(entry, trigger, key, call, state, results, ctx)
-        {:escalate, kind, text} -> escalated(key, kind, text, trigger, state, results, ctx)
-      end
+    cond do
+      Map.has_key?(state["done"], key) ->
+        {state, results, nil}
+
+      # FR-367: the pause and the caps are read before every action.
+      held = Pause.held(ctx.root) ->
+        {state, [{"paused", held} | results], :paused}
+
+      capped = Budget.capped(ctx.policy.caps, state, ctx.now) ->
+        escalate(ctx, %{key: "cap:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
+        {state, [{"cap", {:escalated, capped}} | results], :cap}
+
+      Budget.thrash?(state, key, ctx.rows, trigger) ->
+        text =
+          "stopped: #{entry.action} on #{trigger["id"]} was taken three times with no new " <>
+            "row since; the steward takes it no more"
+
+        go_on(escalated(key, "thrash", text, trigger, state, results, ctx))
+
+      true ->
+        go_on(
+          case own_work(entry, trigger, state, ctx) || check(entry, trigger, ctx) do
+            {:ok, call} -> act(entry, trigger, key, call, state, results, ctx)
+            {:escalate, kind, text} -> escalated(key, kind, text, trigger, state, results, ctx)
+          end
+        )
     end
   end
+
+  defp go_on({state, results}), do: {state, results, nil}
 
   # FR-366: never land, approve or deploy what the steward wrote; checked
   # before the action's own preconditions, so no verb of it runs.
@@ -208,54 +232,58 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp act(entry, trigger, key, call, state, results, ctx) do
-    attempt = get_in(state, ["tries", key, "count"]) || 0
+    attempt = Budget.tries(state, key, ctx.rows, trigger)
     fields = %{what: "on #{trigger["id"]}", evidence: "trigger row #{trigger["id"]}"}
     Audit.row(ctx, "start", entry, trigger, Map.put(fields, :attempt, attempt + 1))
 
-    result = run(call, action_ctx(ctx, entry))
+    result = run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy))
+
+    row =
+      &Audit.row(ctx, "result", entry, trigger, %{what: &1, evidence: &2, attempt: attempt + 1})
 
     case result do
       {:ok, done} ->
-        Audit.row(ctx, "result", entry, trigger, %{
-          what: "ok: #{done.result}",
-          evidence: done.command,
-          attempt: attempt + 1
-        })
+        row.("ok: #{done.result}", done.command)
 
         state =
           state
           |> put_in(["done", key], done.result)
           |> Map.update!("started", &Enum.uniq(&1 ++ List.wrap(done[:started])))
+          |> Budget.spend(ctx.now, done[:usage])
 
         save!(ctx, state)
         {state, [{key, done.result} | results]}
 
       {:escalate, kind, text} ->
-        Audit.row(ctx, "result", entry, trigger, %{
-          what: "escalated: #{text}",
-          evidence: "trigger row #{trigger["id"]}",
-          attempt: attempt + 1
-        })
-
+        row.("escalated: #{text}", fields.evidence)
         escalated(key, kind, text, trigger, state, results, ctx)
 
       {:error, reason} ->
-        Audit.row(ctx, "result", entry, trigger, %{
-          what: "failed: #{inspect_reason(reason)}",
-          evidence: "trigger row #{trigger["id"]}",
-          attempt: attempt + 1
-        })
-
-        state = put_in(state, ["tries", key], %{"count" => attempt + 1})
+        row.("failed: #{inspect_reason(reason)}", fields.evidence)
+        state = Budget.tried(state, key, ctx.rows, trigger, attempt + 1)
         save!(ctx, state)
         {state, [{key, {:error, reason}} | results]}
     end
   end
 
-  defp run(call, actx) do
-    call.(actx)
-  rescue
-    error -> {:error, Exception.message(error)}
+  # FR-367: an action past the policy's timeout is ended and fails.
+  defp run(call, actx, timeout) do
+    task =
+      Task.async(fn ->
+        try do
+          call.(actx)
+        rescue
+          error -> {:error, Exception.message(error)}
+        catch
+          kind, reason -> {:error, Exception.format_banner(kind, reason)}
+        end
+      end)
+
+    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} -> result
+      {:exit, reason} -> {:error, "the action exited: #{inspect(reason)}"}
+      nil -> {:error, "timed out after #{timeout} ms"}
+    end
   end
 
   defp escalated(key, kind, text, trigger, state, results, ctx) do
@@ -282,12 +310,13 @@ defmodule Lagrange.Loop.Steward do
   defp inspect_reason(reason), do: inspect(reason)
 
   @doc """
-  The steward's state at `path`: `done` (row key to what was done), `tries`
-  and `started` (the branches its sessions made).
+  The steward's state at `path`: `done` (row key to what was done), `tries`,
+  `started` (the branches its sessions made) and `spend` (turns and tokens
+  of the UTC day).
   """
   @spec state(Path.t()) :: map()
   def state(path) do
-    blank = %{"done" => %{}, "tries" => %{}, "started" => []}
+    blank = %{"done" => %{}, "tries" => %{}, "started" => [], "spend" => %{}}
 
     with {:ok, text} <- File.read(path),
          {:ok, %{} = s} <- JSON.decode(text) do

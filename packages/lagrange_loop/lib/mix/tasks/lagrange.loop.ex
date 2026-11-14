@@ -26,12 +26,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
       mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
+      mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change over its spend
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
+      mix lagrange.loop steward                   # one pass of the steward over its policy file
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
@@ -139,6 +142,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     json: :boolean,
     staging: :boolean,
     unprioritized: :boolean,
+    steward: :boolean,
     stream: :string,
     change: :string,
     days: :integer,
@@ -164,6 +168,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
+    steward = opts[:steward] == true
     stream = opts[:stream]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
@@ -226,6 +231,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["metrics"] ->
         with_repo(fn -> metrics(opts) end)
 
+      ["pause"] when steward ->
+        with_repo(fn -> pause_steward(opts) end)
+
+      ["resume"] when steward ->
+        with_repo(fn -> resume_steward(opts) end)
+
       ["pause"] when staging ->
         with_repo(fn -> pause_staging(opts) end)
 
@@ -259,6 +270,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["react"] ->
         with_repo(fn -> react() end)
 
+      ["steward"] ->
+        with_repo(fn -> steward() end)
+
       ["claim", change] ->
         claim(change)
 
@@ -288,7 +302,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -539,6 +553,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_staging(opts) do
     {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
     Mix.shell().info("lifted #{n} staging hold(s)")
+  end
+
+  # `coding-loop/FR-367`: the hold `steward` stops the steward before its next action.
+  defp pause_steward(opts) do
+    Lagrange.Loop.Steward.Pause.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
+    Mix.shell().info("the steward is held until mix lagrange.loop resume --steward")
+  end
+
+  defp resume_steward(opts) do
+    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(File.cwd!(), by(opts))
+    Mix.shell().info("lifted #{n} steward hold(s)")
+  end
+
+  defp steward do
+    for {key, result} <- Lagrange.Loop.Steward.pass(root: File.cwd!()) do
+      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
+    end
   end
 
   defp pause_unprioritized(opts) do

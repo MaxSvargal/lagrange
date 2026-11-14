@@ -16,7 +16,12 @@
 
 ## 2. Budget, kill switch, digest
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-367/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs` with an injected clock and spend; S1 is red on the base. Then add the caps, timeout, thrash stop and `pause --steward` of design D5 and D6. Verify S1 to S3. Oracle: reading the pause only at start misses S2's second action; counting thrash across triggers stops unrelated work in S3's control case.
+- [x] 2.1 After 1.1, write `coding-loop/FR-367/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs` with an injected clock and spend; S1 is red on the base. Then add the caps, timeout, thrash stop and `pause --steward` of design D5 and D6. Verify S1 to S3. Oracle: reading the pause only at start misses S2's second action; counting thrash across triggers stops unrelated work in S3's control case.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_budget_test.exs` (7 tests, S1 to S3 green; S1 was red on the base, where the ask was answered at the cap).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward.ex -- the hold `steward` was read only at the start of a pass, not before each action
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs:72 -- "a pause placed after the pass began stops both queued actions, and status names who"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/budget.ex -- tries were counted per policy entry across triggers, with no reset on a new row
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_budget_test.exs:102 -- "a fourth rerun of the same failed step with no new row is stopped and escalated"
 - [ ] 2.2 After 2.1, write `coding-loop/FR-368/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_digest_test.exs`; S1 is red on the base. Then add the deny list of design D4 and the digest of D8. Verify S1 and S2. Oracle: a deny list read from the policy lets S1 approve; a digest keyed per event makes five items in S2.
 
 ## 3. Metrics and shadow run
