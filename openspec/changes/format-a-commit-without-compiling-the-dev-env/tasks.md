@@ -1,11 +1,15 @@
 ## 1. Find the compile
 
-- [ ] 1.1 In a fresh worktree whose `_build/dev` was cloned from a
+- [x] 1.1 In a fresh worktree whose `_build/dev` was cloned from a
   warm one, run `mix format` on one staged file with `MIX_DEBUG=1` and
   record in this change's proposal, as `MEASURED <date>`, what it
   compiles and why the clone does not satisfy it, with the wall time.
   Verify: the proposal names the dependency or stamp that forces the
   compile. {no-behavior: a measurement; no logic}
+  Verified: proposal, "Cause", MEASURED 2026-11-12: the
+  `Phoenix.LiveView.HTMLFormatter` plugin makes `mix format` compile
+  every path dependency (91.7 s), and the cloned manifests record the
+  warm checkout's absolute project directory.
 
 ## 2. The hook compiles nothing
 
