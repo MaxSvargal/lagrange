@@ -307,4 +307,53 @@ defmodule Gatehouse.GithooksPreCommitTest do
     assert git!(fx.project, ["show", ":lib/a.ex"]) == @unformatted
     assert mix_calls(fx) == []
   end
+
+  # Design D1: the helper's members are the files `mix format` with no file
+  # argument changes when every Elixir file of the tree is unformatted.
+  @tag subject: "verification/FR-1290/S2"
+  test "the helper's members are what mix format with no argument formats",
+       %{tmp_dir: root} do
+    dir = Path.join(root, "cross")
+
+    unformatted = %{
+      "mix.exs" =>
+        "defmodule Cross.MixProject do\nuse Mix.Project\ndef project, do: [app: :cross,   version: \"0.1.0\"]\nend\n",
+      ".formatter.exs" =>
+        ~s([inputs:   ["*.exs", "lib/**/*.ex"], subdirectories: ["priv/*/migrations"]]\n),
+      "priv/repo/migrations/.formatter.exs" => ~s([inputs:   ["*.exs"]]\n),
+      "lib/a.ex" => @unformatted,
+      "lib/nested/c.ex" => @unformatted,
+      "lib/.hidden/b.ex" => @unformatted,
+      "priv/repo/migrations/1_a.exs" => @unformatted,
+      "priv/repo/seeds.exs" => @unformatted,
+      "test/x_test.exs" => @unformatted,
+      @contract => @unformatted
+    }
+
+    for {path, text} <- unformatted, do: put!(dir, path, text)
+
+    list = Path.join(root, "paths")
+    File.write!(list, Enum.map_join(Map.keys(unformatted), &(&1 <> "\n")))
+
+    {members, 0} =
+      System.cmd("sh", ["-c", ~s(elixir "$0" < "$1"), helper(), list], cd: dir)
+
+    {_, 0} =
+      System.cmd("mix", ["format"],
+        cd: dir,
+        env: [{"MIX_DEPS_PATH", nil}, {"MIX_BUILD_PATH", nil}, {"MIX_ENV", nil}],
+        stderr_to_stdout: true
+      )
+
+    changed =
+      for {path, text} <- unformatted,
+          File.read!(Path.join(dir, path)) != text,
+          do: path
+
+    assert Enum.sort(String.split(members, "\n", trim: true)) == Enum.sort(changed)
+    assert "lib/.hidden/b.ex" in changed
+    refute @contract in changed
+  end
+
+  defp helper, do: Path.join(Gatehouse.Githooks.dir(), "format-inputs.exs")
 end

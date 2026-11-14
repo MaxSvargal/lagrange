@@ -44,13 +44,20 @@
   Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "an input file is still formatted" (`priv/repo/migrations/1_a.exs` left unformatted)
   Fault-injection: packages/gatehouse/priv/githooks/format-inputs.exs -- the member filter passed every path
   Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "a staged file outside the inputs is left unchanged" (and S2, S3, S4)
-- [ ] 2.2 Add a cross-check test, tagged `verification/FR-1290/S2`: copy
+- [x] 2.2 Add a cross-check test, tagged `verification/FR-1290/S2`: copy
   a fixture with root and subdirectory inputs, several unformatted files
   inside and outside them, run `mix format` with no argument on the
   copy, and assert the files it changed equal the helper's output for
   the full file list. Verify: green on Elixir 1.20.4. Oracle: a helper
   that expands without `match_dot: true` fails on a fixture input under
   a dot directory.
+  Verified 2026-11-15 on Elixir 1.20.4: "the helper's members are what
+  mix format with no argument formats" green, 12 of 12 in the file. Every
+  Elixir file of its tree is written unformatted, the formatter files
+  and `mix.exs` included, so the files `mix format` changes are exactly
+  its members.
+  Fault-injection: packages/gatehouse/priv/githooks/format-inputs.exs -- `Path.wildcard(..., match_dot: true)` became `Path.wildcard(...)`
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs -- "the helper's members are what mix format with no argument formats" (misses `lib/.hidden/b.ex` and `.formatter.exs`)
 
 ## 3. Measure and document
 
