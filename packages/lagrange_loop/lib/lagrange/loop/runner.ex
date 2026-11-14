@@ -966,6 +966,7 @@ defmodule Lagrange.Loop.Runner do
       repairs: 0,
       restarted: false,
       continues: 0,
+      from_tree: start_check.tree,
       failures: %{},
       start_peak: st.session.peak,
       first_pass: nil,
@@ -1328,12 +1329,11 @@ defmodule Lagrange.Loop.Runner do
     # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
     spent = :counters.new(2, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
-    # The message ids counted so far: the CLI streams one event per content block of a call
-    # (`coding-loop/FR-376`), and `Stream.calls/1` counts a call once by its id.
+    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by.
     seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context, id ->
-      if :ets.insert_new(seen, {id}), do: :counters.add(spent, 1, context)
+    on_call = fn context, key ->
+      if :ets.insert_new(seen, {key}), do: :counters.add(spent, 1, context)
 
       cond do
         context >= budget ->
@@ -1746,6 +1746,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp overflowed(st, run, task, a, {kind, figures}, note, check) do
+    kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
     blocked =
@@ -1767,15 +1768,18 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        # `coding-loop/FR-377`: a halt at the context budget writes no note; one fresh session
-        # from the kept tree, and a second such halt asks.
-        kind == "hard" and is_nil(note) and kept_ok and a.continues == 0 and
-            st.config[:repairs] > 0 ->
-          {"continue",
-           "the turn halted at the context budget with no closing note and the kept tree holds #{length(check.findings)} blocking findings; one fresh session continues"}
+        # `coding-loop/FR-377`: a halt at the context budget writes no note.
+        kind == "hard" and is_nil(note) and kept_tree == a.from_tree ->
+          {"choose",
+           "the task halted at the context budget with no closing note and its session moved no line"}
 
-        kind == "hard" and is_nil(note) and a.continues > 0 ->
-          {"choose", "the task halted at the context budget again with no closing note"}
+        kind == "hard" and is_nil(note) and a.continues < st.config[:repairs] ->
+          {"continue",
+           "the turn halted at the context budget with no closing note and its session moved the tree; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues with #{length(check.findings)} blocking findings"}
+
+        kind == "hard" and is_nil(note) ->
+          {"choose",
+           "the task halted at the context budget with no closing note after #{a.continues} fresh sessions"}
 
         not is_integer(rest) ->
           {"choose", "no estimate of the rest"}
@@ -1844,6 +1848,7 @@ defmodule Lagrange.Loop.Runner do
           | prompt: Prompt.continue(ctx, note || %{}),
             resume: nil,
             continues: a.continues + 1,
+            from_tree: kept_tree,
             start_peak: 0
         })
 
@@ -2315,6 +2320,7 @@ defmodule Lagrange.Loop.Runner do
         repairs: 0,
         restarted: false,
         continues: 0,
+        from_tree: Worktree.snapshot_tree(worktree),
         failures: %{},
         start_peak: 0,
         first_pass: nil,

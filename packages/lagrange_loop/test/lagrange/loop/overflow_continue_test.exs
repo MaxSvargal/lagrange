@@ -1,13 +1,14 @@
-# protects: coding-loop/FR-377 a note-less halt at the context budget continues once in a fresh session
+# protects: coding-loop/FR-377 a note-less halt at the context budget continues in a fresh session while its session moves the tree
 defmodule Lagrange.Loop.OverflowContinueTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 
   @budget "[session_tokens: 220_000, soft_share: 0.8]"
+  @halt [100_000, 230_000, 240_000]
 
-  defp root!(dir),
-    do: repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}}, config: @budget)
+  defp root!(dir, config \\ @budget),
+    do: repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}}, config: config)
 
   @tag scenario: "coding-loop/FR-377/S1"
   test "the first note-less halt at the budget continues in a fresh session", %{dir: dir} do
@@ -16,7 +17,7 @@ defmodule Lagrange.Loop.OverflowContinueTest do
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [
-        %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 230_000, 240_000]},
+        %{write: %{"lib/a.ex" => "wip"}, calls: @halt},
         %{
           run: fn request ->
             send(test, {:second_tree, File.read(Path.join(request.cwd, "lib/a.ex"))})
@@ -42,26 +43,66 @@ defmodule Lagrange.Loop.OverflowContinueTest do
   end
 
   @tag scenario: "coding-loop/FR-377/S2"
-  test "the second note-less halt of the task parks choose", %{dir: dir} do
-    root = root!(dir)
+  test "note-less halts park choose once the continues are used up", %{dir: dir} do
+    root = root!(dir, "[session_tokens: 220_000, soft_share: 0.8, repairs: 2, change_spend: 10]")
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [
-        %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 230_000, 240_000]},
-        %{write: %{"lib/a.ex" => "more"}, calls: [100_000, 230_000, 240_000]},
+        %{write: %{"lib/a.ex" => "wip"}, calls: @halt},
+        %{write: %{"lib/a.ex" => "more"}, calls: @halt},
+        %{write: %{"lib/a.ex" => "most"}, calls: @halt},
         %{write: %{"lib/a.ex" => "done"}}
       ])
 
-    assert [first, second] = events(loop, "overflow")
-    assert first.data["outcome"] == "continue"
-    assert second.data["kind"] == "hard"
-    assert second.data["outcome"] == "choose"
+    overflows = events(loop, "overflow")
+    assert Enum.map(overflows, & &1.data["outcome"]) == ["continue", "continue", "choose"]
+    assert Enum.all?(overflows, &(&1.data["kind"] == "hard"))
 
-    assert length(ScriptedAgent.requests(script)) == 2
-    assert [_third] = ScriptedAgent.left(script)
+    assert length(ScriptedAgent.requests(script)) == 3
+    assert [_fourth] = ScriptedAgent.left(script)
 
     [run] = runs(loop)
     assert run.state == :waiting
     assert run.ask =~ "overflow: choose continue, split or rewrite for task 1.1"
+  end
+
+  @tag scenario: "coding-loop/FR-377/S3"
+  test "a halted session that moved no line asks", %{dir: dir} do
+    root = root!(dir)
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{calls: @halt},
+        %{write: %{"lib/a.ex" => "done"}}
+      ])
+
+    assert [%{data: overflow}] = events(loop, "overflow")
+    assert overflow["outcome"] == "choose"
+    assert overflow["reason"] =~ "moved no line"
+    assert length(ScriptedAgent.requests(script)) == 1
+
+    [run] = runs(loop)
+    assert run.state == :waiting
+  end
+
+  @tag scenario: "coding-loop/FR-377/S4"
+  test "blocking findings on the kept tree do not stop the continue", %{dir: dir} do
+    root = root!(dir, "[session_tokens: 220_000, soft_share: 0.8, repairs: 1]")
+    red = Map.new(~w(lib/a.ex lib/b.ex lib/c.ex), &{&1, "RED"})
+    done = Map.new(red, fn {path, _} -> {path, "done"} end)
+
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: red, calls: @halt},
+        %{write: done}
+      ])
+
+    assert [%{data: overflow}] = events(loop, "overflow")
+    assert overflow["outcome"] == "continue"
+
+    [first, second] = ScriptedAgent.requests(script)
+    assert first.halted
+    assert second.resume == nil
+    refute second.session == first.session
   end
 end

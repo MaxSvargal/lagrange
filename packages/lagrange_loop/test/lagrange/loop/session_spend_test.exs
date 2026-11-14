@@ -1,5 +1,5 @@
 # protects: coding-loop/FR-285 a session's total spend is bounded
-# protects: coding-loop/FR-376 the spend cap counts each call once, by message id
+# protects: coding-loop/FR-376 the spend cap counts each call once, by its call key
 defmodule Lagrange.Loop.SessionSpendTest do
   use Lagrange.Loop.Case, async: true
 
@@ -52,6 +52,55 @@ defmodule Lagrange.Loop.SessionSpendTest do
     assert run.ask =~ "blocked: task 1.1: "
     assert run.ask =~ "270000"
     assert run.ask =~ "200000"
+  end
+
+  @tag scenario: "coding-loop/FR-376/S4"
+  test "calls that reuse one message id each count against the cap", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},
+        config: "[session_tokens: 100_000, session_spend: 2]"
+      )
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          id: "msg-reused",
+          calls: [80_000, 85_000, 90_000, 95_000],
+          blocks: 2
+        }
+      ])
+
+    [first] = ScriptedAgent.requests(script)
+    assert first.halted
+    assert [turn] = events(loop, "turn")
+    assert turn.data["input"] == 255_000
+    assert [%{data: %{"kind" => "total", "outcome" => "blocked"}}] = events(loop, "overflow")
+  end
+
+  @tag scenario: "coding-loop/FR-376/S5"
+  test "a turn halted at the budget peaks at the context that halted it", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},
+        config: "[session_tokens: 220_000, repairs: 0]"
+      )
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          id: "msg-reused",
+          calls: [100_000, 150_000, 230_000, 240_000],
+          blocks: 2
+        }
+      ])
+
+    [first] = ScriptedAgent.requests(script)
+    assert first.halted
+    assert [turn] = events(loop, "turn")
+    assert turn.data["turn_peak"] == 230_000
+    assert turn.data["input"] == 480_000
+    assert [%{data: %{"kind" => "hard"}}] = events(loop, "overflow")
   end
 
   @tag scenario: "coding-loop/FR-376/S2"
