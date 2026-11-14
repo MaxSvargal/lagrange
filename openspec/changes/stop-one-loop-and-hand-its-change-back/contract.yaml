@@ -37,3 +37,27 @@ scenarios:
   - id: coding-loop/FR-397/S2
     test: test/lagrange/loop/stop_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-436/S1
+    test: test/lagrange/loop/pause_change_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-436/S2
+    test: test/lagrange/loop/pause_change_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-436/S3
+    test: test/lagrange/loop/pause_change_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-436/S4
+    test: test/lagrange/loop/pause_change_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-437/S1
+    test: test/lagrange/loop/switches_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-437/S2
+    test: test/lagrange/loop/switches_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-438/S1
+    test: test/lagrange/loop/switches_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-438/S2
+    test: test/lagrange/loop/switches_test.exs
+    app: lagrange_loop
