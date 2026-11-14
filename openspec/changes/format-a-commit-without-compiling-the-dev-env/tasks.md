@@ -44,6 +44,10 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec
+- [x] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec
   validate format-a-commit-without-compiling-the-dev-env --strict`.
   Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verified 2026-11-15: `mix precommit` green on this tree,
+  `MIX_ENV=test mix gatehouse.openspec.check` "openspec: clean" and
+  `openspec validate format-a-commit-without-compiling-the-dev-env
+  --strict` valid, each exit 0.
