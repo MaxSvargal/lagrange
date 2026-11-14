@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-15
-status: draft
+status: approved
 level: process
 depends_on: [format-a-commit-without-compiling-the-dev-env]
 blast_radius: contained
