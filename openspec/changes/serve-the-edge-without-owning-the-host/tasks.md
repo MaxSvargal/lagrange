@@ -21,7 +21,7 @@
 - [x] 3.2 Write `deployment/FR-401/S1` and `S2` first in `test/loop_serve_edge_test.exs`, then add `templates/serve-static.caddy.j2`, `LagrangeHost.ServeEdge.check_static/1`, the `lagrange_serve_static_sites` default (`[]`) and the loop in `tasks/serve.yml` (kept in the prune's keep list; `serve.yml` also runs when only static rows exist); verify S1 and S2; oracle: a template that writes `basic_auth` fails S1.
   Fault-injection: templates/serve-static.caddy.j2 -- a `basic_auth` block added
   Caught-by: test/loop_serve_edge_test.exs -- "a static row renders a file server"
-- [ ] 3.3 Write `deployment/FR-401/S3` first (the adopt tasks read in order and the refusal text), then add the foreign-file check and the `adopt: true` copy to `NAME.caddy.pre-adopt` in `tasks/serve.yml`; verify S3; oracle: writing the row over a headerless file without the copy fails S3.
+- [x] 3.3 Write `deployment/FR-401/S3` first (the adopt tasks read in order and the refusal text), then add the foreign-file check and the `adopt: true` copy to `NAME.caddy.pre-adopt` in `tasks/serve.yml`; verify S3; oracle: writing the row over a headerless file without the copy fails S3.
   Fault-injection: tasks/serve.yml -- the `adopt` condition on the refusal removed
   Caught-by: test/loop_serve_edge_test.exs -- "a hand-made file is adopted only on request"
 

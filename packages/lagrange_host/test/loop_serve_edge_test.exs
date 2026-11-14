@@ -254,7 +254,7 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       writes = tasks("serve_static.yml")
       template = Enum.at(writes, index(writes, "static site, served from"))
       assert template["ansible.builtin.template"]["src"] == "serve-static.caddy.j2"
-      assert template["ansible.builtin.template"]["dest"] =~ "lagrange_serve_sites"
+      assert template["ansible.builtin.template"]["dest"] == "{{ lagrange_serve_static_file }}"
     end
   end
 
@@ -320,6 +320,54 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       assert {:error, message} = LagrangeHost.ServeEdge.check_static(%{"name" => "x"})
       assert message =~ "lagrange_serve_static_sites"
       assert {:error, _} = LagrangeHost.ServeEdge.check_static(["landing"])
+    end
+  end
+
+  describe "deployment/FR-401/S3" do
+    @describetag scenario: "deployment/FR-401/S3"
+    @describetag subject: "deployment/FR-401/S3"
+
+    test "a hand-made file is adopted only on request" do
+      writes = tasks("serve_static.yml")
+      stat = index(writes, "target file")
+      head = index(writes, "first line")
+      refusal = index(writes, "hand-made file")
+      copy = index(writes, "old text")
+      write = index(writes, "static site, served from")
+
+      assert Enum.all?([stat, head, refusal, copy, write], &is_integer/1)
+      assert stat < head and head < refusal and refusal < copy and copy < write
+
+      refuse = Enum.at(writes, refusal)
+      assert Enum.join(refuse["when"], " ") =~ "lagrange_serve_static_foreign"
+
+      assert Enum.join(refuse["when"], " ") =~
+               "not (lagrange_serve_static.adopt | default(false))"
+
+      assert refuse["ansible.builtin.fail"]["msg"] =~ "{{ lagrange_serve_static_file }}"
+      assert refuse["ansible.builtin.fail"]["msg"] =~ "adopt: true"
+
+      keep = Enum.at(writes, copy)["ansible.builtin.copy"]
+      assert keep["src"] == "{{ lagrange_serve_static_file }}"
+      assert keep["dest"] == "{{ lagrange_serve_static_file }}.pre-adopt"
+      assert keep["remote_src"] == true
+      assert keep["force"] == false
+
+      assert Enum.join(Enum.at(writes, copy)["when"], " ") =~
+               "lagrange_serve_static.adopt | default(false)"
+    end
+
+    test "a file counts as the role's by the header prefix the pruning script uses" do
+      defaults = YamlElixir.read_from_file!(Path.join(@loop_host, "defaults/main.yml"))
+      prefix = defaults["lagrange_serve_header_prefix"]
+      assert prefix == "# Written by the loop_host role"
+
+      assert File.read!(Path.join(@loop_host, "files/lagrange-serve-sites")) =~
+               "prefix='#{prefix}'"
+
+      for file <- ~w(serve-static.caddy.j2 serve-site.caddy.j2 serve-Caddyfile.j2) do
+        assert File.read!(template(file)) |> String.starts_with?(prefix)
+      end
     end
   end
 end
