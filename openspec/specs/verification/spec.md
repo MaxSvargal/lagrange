@@ -2655,3 +2655,209 @@ tasks.
 - **GIVEN** the `openspec-propose` skill text shipped in the plugin
 - **WHEN** a lint reads it
 - **THEN** it tells the agent to write `proposed/contract.yaml` for every change with tasks
+
+### Requirement: `verification/FR-1178` - an approved change is checked against its base before its first turn
+
+A readiness check SHALL read each open numbered task of a change against
+a tree without compiling it or using the network, and SHALL report: a
+`mix` task named in the task's Verify text that the tree does not define
+(`error`); a task text that waits for a change still under
+`openspec/changes/`, or a `depends_on` change not archived (`error`); and
+a task without a `{tokens: N}` estimate (`warning`). A Mix task SHALL
+count as defined when the tree defines it, when it is a built-in or alias,
+or when a task of the same change outside a Verify text names it.
+`mix gatehouse.openspec.approve` SHALL print the findings of each change
+it approves or would approve and SHALL NOT refuse an approval for one. The
+loop SHALL start no model turn for a task with an `error` finding of the
+first two kinds, SHALL record a `skipped` event with the reason, and
+SHALL go on to the next task.
+
+#### Scenario: a Mix task the tree does not define {#verification/FR-1178/S1}
+- **GIVEN** a task whose Verify names `mix gatehouse.flake --load 2` and a tree with no such task
+- **WHEN** the check reads the change
+- **THEN** it reports an `error` finding for the task naming `gatehouse.flake`
+
+#### Scenario: a defined, built-in, alias or self-created task {#verification/FR-1178/S2}
+- **GIVEN** Verify steps naming a task the tree defines, `mix test`, an alias of a `mix.exs`, and a task that an earlier task of the same change adds
+- **WHEN** the check reads the change
+- **THEN** it reports no finding for any of them
+
+#### Scenario: a task that waits for an open change {#verification/FR-1178/S3}
+- **GIVEN** task 1.1 "After `x` lands, ...", `openspec/changes/x` present, and a change that depends on the open change `y`
+- **WHEN** the check reads the change
+- **THEN** it reports an `error` finding for 1.1 naming `x` and one for the dependency `y`; once `x` is archived the 1.1 finding is gone
+
+#### Scenario: a missing estimate is a warning {#verification/FR-1178/S4}
+- **GIVEN** a task with no `{tokens: N}`
+- **WHEN** the check reads the change
+- **THEN** it reports a `warning` finding for the task and no `error`
+
+#### Scenario: approval prints the findings and still approves {#verification/FR-1178/S5}
+- **GIVEN** a draft that validates, with one task naming an undefined Mix task
+- **WHEN** `mix gatehouse.openspec.approve` runs on it
+- **THEN** the change is approved and the output holds a line naming the task and the Mix task
+
+#### Scenario: the loop parks the task before a turn {#verification/FR-1178/S6}
+- **GIVEN** tasks 1.1 naming an undefined Mix task in its Verify and 1.2 plain
+- **WHEN** the loop runs the change
+- **THEN** only 1.2 gets a run, a `skipped` event names 1.1 with the Mix task, and the loop ends `waiting`
+
+### Requirement: `verification/FR-1188` - a change that modifies a guard needs a person
+
+The guards SHALL be listed once, in `openspec/guards.txt`, one requirement
+id per line: the verification requirements of the `:readonly`,
+`test_integrity` and task-ledger steps (`verification/FR-1003`,
+`verification/FR-1002`, `verification/FR-1004`), of the push guard
+(`testing/FR-1112`) and of the hooks (`verification/FR-1050`,
+`verification/FR-1052`). `mix gatehouse.openspec.approve` SHALL print, for
+each change it reads, every requirement its spec delta modifies or removes
+that the list holds, and SHALL record them in the change's `.openspec.yaml`
+as `guards:`. It SHALL refuse such a change for the orchestrator actor
+(`--by orchestrator`), naming the requirements and `--by person`, and
+approve it for the person actor. A change whose delta only adds a
+requirement or touches none in the list is approved as before.
+
+#### Scenario: an orchestrator approval is refused {#verification/FR-1188/S1}
+- **GIVEN** a valid draft whose delta modifies `verification/FR-1002`
+- **WHEN** `mix gatehouse.openspec.approve --by orchestrator` runs on it
+- **THEN** it prints `verification/FR-1002`, refuses the change naming `--by person`, and leaves it a draft
+
+#### Scenario: a person approves and the change records the guard {#verification/FR-1188/S2}
+- **GIVEN** the same draft, and one that removes `verification/FR-1003`
+- **WHEN** a person approves both
+- **THEN** both are approved, each printing its guards, and each `.openspec.yaml` holds `guards:` with those ids
+
+#### Scenario: a change outside the list {#verification/FR-1188/S3}
+- **GIVEN** a draft that modifies a requirement not in `openspec/guards.txt` and one that only adds a requirement
+- **WHEN** the orchestrator approves both
+- **THEN** both are approved and neither prints a guard
+
+### Requirement: `verification/FR-1180` — a gate run since a ref is scoped by the paths changed since it
+
+`mix gatehouse.run GATE --since REF`, and `mix prepush --since REF` through
+the alias, SHALL scope every step of a gate other than `precommit` by the
+paths changed between the commit REF names and the working tree, committed
+or not, as `precommit` scopes them by its diff: a step whose `paths:` or
+planner the changed paths cannot reach SHALL end `unaffected`, and a
+content-read step SHALL read the changed files only. The diff SHALL start
+at the commit REF names, never at an upstream of REF. The run SHALL run
+every step whole, and say why, when REF names no commit, REF is no
+ancestor of HEAD, the diff cannot be read, or a changed path is
+`.gatehouse.exs` or a file `tests: [globals:]` names. A run scoped this way
+SHALL record no commit pass in the gate's ledger, so `mix gatehouse.passed`
+and `mix gatehouse.passed.import` never take it for a whole run; a run
+that fell back to whole SHALL record its pass as a run without `--since`
+does. Without `--since` the gate SHALL run as before.
+
+#### Scenario: steps the changed paths do not reach are unaffected {#verification/FR-1180/S1}
+- **GIVEN** a repository at commit G with a step scoped to `lib/**` and a whole step, and a commit after G that changes `notes.md`
+- **WHEN** `prepush --since G` runs
+- **THEN** only the whole step runs, the output names one changed path, and no prepush pass is recorded for HEAD; after a commit that changes `lib/a.ex` both steps run, and a branch named for G whose upstream HEAD holds gives the same result
+
+#### Scenario: a changed global runs every step whole {#verification/FR-1180/S2}
+- **GIVEN** a repository at commit G and a commit after G that changes `mix.lock`, `config/runtime.exs` or `.gatehouse.exs`
+- **WHEN** `prepush --since G` runs
+- **THEN** every step runs, the output says every step runs whole and names the changed file, and the pass is recorded
+
+#### Scenario: a ref that is no ancestor runs every step whole {#verification/FR-1180/S3}
+- **GIVEN** a REF on a side branch HEAD does not hold, or a REF that names no commit
+- **WHEN** `prepush --since REF` runs
+- **THEN** every step runs and the output says REF is no ancestor of HEAD
+
+### Requirement: `verification/FR-1179` - a test or gate VM halts at a memory ceiling
+
+Every test VM bootstrapped through `Gatehouse.Tests.Recorder.attach/0`
+(directly or through the test kit) and the VM of `mix gatehouse.run`
+SHALL run one watchdog that samples the VM's total memory every 500 ms
+and, when it passes the ceiling, SHALL print to stderr the ceiling, the
+total, the command and directory the VM runs, its memory by kind
+(processes, binary, ets) and its five largest processes, each with its
+label (the current test), registered name, labelled caller or initial
+call, and SHALL halt with status 137. The ceiling SHALL be
+`GATEHOUSE_VM_CEILING` in MB when set, else the smaller of 8 GB and a
+quarter of the machine's RAM, else 8 GB. A VM under its ceiling SHALL
+run untouched. In a test VM every process spawned after the bootstrap
+SHALL carry the step heap cap of `verification/FR-904`
+(`GATEHOUSE_HEAP_CAP`, else 4 GB) with kill, so one runaway process is
+killed and the VM goes on.
+
+#### Scenario: a VM over its ceiling halts with the message {#verification/FR-1179/S1}
+- **GIVEN** a VM whose watchdog ceiling is its current total plus 200 MB
+- **WHEN** a process labelled `:runaway` builds a 480 MB list
+- **THEN** the VM halts with status 137, and stderr names the total, the ceiling, `GATEHOUSE_VM_CEILING`, the memory by kind and `:runaway` among the largest processes
+
+#### Scenario: a VM under its ceiling runs untouched {#verification/FR-1179/S2}
+- **GIVEN** a VM with the default ceiling
+- **WHEN** it runs for more than two samples
+- **THEN** it exits 0 and prints nothing of the watchdog
+
+#### Scenario: a runaway process is killed by the heap cap {#verification/FR-1179/S3}
+- **GIVEN** a test VM's watchdog with `GATEHOUSE_HEAP_CAP=64`
+- **WHEN** a process builds a list past 64 MB
+- **THEN** that process exits `:killed`, the kill report says the maximum heap size was reached, and the VM goes on and exits 0
+
+#### Scenario: the env var sets the ceiling {#verification/FR-1179/S4}
+- **GIVEN** `GATEHOUSE_VM_CEILING=4096`, or no env var on machines of 36 GB, 16 GB and unknown RAM
+- **WHEN** the ceiling is read
+- **THEN** it is 4096 MB, or 8 GB, 4 GB and 8 GB; and with `GATEHOUSE_VM_CEILING=1` the watchdog's start halts the VM at once, naming the 1 MB ceiling
+
+#### Scenario: the test bootstrap and the gate runner start it {#verification/FR-1179/S5}
+- **GIVEN** a package suite started through `Gatehouse.Tests.Recorder.attach/0`, and `mix gatehouse.run` in a VM with `GATEHOUSE_VM_CEILING=1`
+- **WHEN** each starts
+- **THEN** the suite's VM has the watchdog and the default heap cap with kill, and the gate runner halts with the ceiling message before it reads its arguments
+
+### Requirement: `verification/FR-1208` - an overlong subject is folded into the body
+
+When a commit subject is longer than 72 characters and holds a space at or
+before column 68, the message repair SHALL cut the subject at the last such
+space, end it with " ...", and insert a first body line of "..." followed by
+the rest of the subject, then a blank line, above the body as typed. Words
+SHALL not change. A subject with no such space, and a merge, revert or
+autosquash subject, SHALL be left as typed.
+
+#### Scenario: an 85-character subject {#verification/FR-1208/S1}
+- **GIVEN** a message whose subject is 85 characters of words and whose body has one paragraph
+- **WHEN** the repair runs
+- **THEN** the subject is at most 72 characters ending " ...", the first body line starts with "..." and holds the rest, a blank line follows, then the paragraph as typed, and the commit-msg check passes
+
+#### Scenario: one long token {#verification/FR-1208/S2}
+- **GIVEN** a subject that is one 90-character token
+- **WHEN** the repair runs
+- **THEN** the message is unchanged and the check refuses it as today
+
+#### Scenario: a merge subject {#verification/FR-1208/S3}
+- **GIVEN** a subject `Merge branch '...'` of 80 characters
+- **WHEN** the repair runs
+- **THEN** it is unchanged
+
+### Requirement: `verification/FR-1209` - the protected-path guard parses commands without failing
+
+The plugin's protected-path guard SHALL split a Bash command into shell
+words by shell quoting rules, without compiling any part of the command into
+a pattern, and SHALL find each write target of a redirection or of a
+writing command. It SHALL deny a target that resolves under one of the
+repository's `readonly:` paths and allow every other resolved target. A
+target holding a variable or command substitution SHALL be denied only when
+its literal text names a read-only path. Text it cannot split SHALL be
+judged by the same literal rule, and the guard SHALL never exit with an
+error of its own.
+
+#### Scenario: a bracket in a pattern {#verification/FR-1209/S1}
+- **GIVEN** the command `grep -n "a\[0\]" lib/x.ex > /tmp/out.txt`
+- **WHEN** the guard judges it
+- **THEN** it allows it and exits 0
+
+#### Scenario: a variable target outside {#verification/FR-1209/S2}
+- **GIVEN** `S=/tmp/scratch; cmd > $S/out.json` and a read-only list of `openspec/specs/`
+- **WHEN** the guard judges it
+- **THEN** it allows it
+
+#### Scenario: a read-only target {#verification/FR-1209/S3}
+- **GIVEN** `echo x >> openspec/specs/testing/spec.md`, and `sed -i '' s/a/b/ openspec/specs/testing/spec.md`
+- **WHEN** the guard judges each
+- **THEN** it denies both, naming the path
+
+#### Scenario: an unbalanced quote {#verification/FR-1209/S4}
+- **GIVEN** a command with an unbalanced quote whose text names `openspec/specs/x.md`, and another whose text names no read-only path
+- **WHEN** the guard judges each
+- **THEN** it denies the first and allows the second, and neither run crashes
