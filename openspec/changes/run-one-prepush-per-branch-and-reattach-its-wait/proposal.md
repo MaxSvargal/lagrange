@@ -27,8 +27,9 @@ and a caller that lost its session lost the run it was waiting on
   repository and branch whose sha is not an ancestor is queued or running;
   the refusal names the unit and the `--wait` command. `--supersede` cancels
   that run instead and starts the new one. A start of a sha that is already
-  queued or running attaches to it: it prints the existing handle, exits 0,
-  starts nothing and deletes nothing. The repository joins the run's files.
+  queued or running attaches to it: it prints that it attached and the
+  existing handle, waits, exits as that run exits, and starts and deletes
+  nothing. The repository joins the run's files.
 - **A wait survives its caller (`deployment/FR-394`).** `--wait` run again
   on an ended run returns the same exit code and the same log tail.
   `--attach [REPO] BRANCH` prints the handle of the branch's newest run and
@@ -47,10 +48,8 @@ and a caller that lost its session lost the run it was waiting on
 
 ## Risks and decided questions
 
-The sibling refusal is decided in design.md, D5.
-
-- **Q1. Is a same-sha start an error?** No: it is a lost caller trying
-  again, so it attaches and exits 0.
+No question is open. The sibling refusal and the same-sha attach are
+decided in design.md, D5 and D7.
 
 ## Capabilities
 

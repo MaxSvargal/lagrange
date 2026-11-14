@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-393` - one prepush runs per repository and branch
 
-A start SHALL record the repository (`PREPUSH_REPO`) beside the branch of its run. A start of a branch other than `main` SHALL be refused, exit 2 and start or enqueue nothing, while a run of the same repository and branch whose sha is neither the new sha nor an ancestor of it is queued or running; the refusal SHALL name that run's unit and the `lagrange-prepush --wait SHORT` command. With `--supersede`, the start SHALL instead cancel that run as `deployment/FR-318` cancels an ancestor, exit file 130 and `superseded by <short>` in its log, and start the new one. A start of a sha whose run is queued or running, on any branch including `main`, SHALL print that run's handle and exit 0, and SHALL NOT enqueue, start a unit or remove any of that run's files.
+A start SHALL record the repository (`PREPUSH_REPO`) beside the branch of its run. A start of a branch other than `main` SHALL be refused, exit 2 and start or enqueue nothing, while a run of the same repository and branch whose sha is neither the new sha nor an ancestor of it is queued or running; the refusal SHALL name that run's unit and the `lagrange-prepush --wait SHORT` command. With `--supersede`, the start SHALL instead cancel that run as `deployment/FR-318` cancels an ancestor, exit file 130 and `superseded by <short>` in its log, and start the new one. A start of a sha whose run is queued or running, on any branch including `main`, SHALL print `attached to <short>` and that run's handle, wait on it as `--wait` does and exit with its exit code, and SHALL NOT enqueue, start a unit or remove any of that run's files.
 
 #### Scenario: a sibling start is refused {#deployment/FR-393/S1}
 - **GIVEN** a running prepush of commit A on branch `lane` of repository `resher`
@@ -17,7 +17,7 @@ A start SHALL record the repository (`PREPUSH_REPO`) beside the branch of its ru
 #### Scenario: a same-sha start attaches {#deployment/FR-393/S3}
 - **GIVEN** a running prepush of commit A whose log holds 200 lines, once on branch `lane` and once on `main`
 - **WHEN** a start arrives for A on the same branch
-- **THEN** it exits 0 printing A's unit, log and exit file, the log still holds its 200 lines, and exactly one unit for A is active
+- **THEN** it prints `attached to <A>` with A's unit, log and exit file, the log still holds its 200 lines, exactly one unit for A is active, and when A ends with exit 3 the start exits 3
 
 #### Scenario: another repository's branch of one name is not the same branch {#deployment/FR-393/S4}
 - **GIVEN** a running prepush of commit A on branch `lane` of repository `resher`
@@ -37,7 +37,7 @@ A start SHALL record the repository (`PREPUSH_REPO`) beside the branch of its ru
 #### Scenario: a same-sha start on the queue path keeps the run's files {#deployment/FR-393/S7}
 - **GIVEN** a heavy-run queue and a queued run of commit A whose `.queue`, `.branch` and `.repo` files exist
 - **WHEN** a start arrives for A
-- **THEN** it exits 0 printing A's queue id, the queue holds one entry for A, and A's files are unchanged
+- **THEN** it prints `attached to <A>` with A's queue id, the queue holds one entry for A, A's files are unchanged, and the start exits as A exits
 
 ### Requirement: `deployment/FR-394` - a wait survives a lost caller
 

@@ -36,8 +36,8 @@ the account's first repository, which is the one the helper picks with no
 ### D2. The attach check comes before any file is touched
 
 The same-sha check runs first on both paths, before the queue path's
-`rm -f` and before `acquire`. It prints the same handle lines the queue
-path prints today and exits 0. The sibling check runs inside `acquire`, so
+`rm -f` and before `acquire`. It prints `attached to <short>` and the same handle lines the queue
+path prints today, then waits as `--wait` does (D7). The sibling check runs inside `acquire`, so
 two starts racing for one branch see each other.
 
 ### D3. `--attach` reads the newest branch file
@@ -73,6 +73,15 @@ cancelled ticket returns 130 as it returns any ended exit. The queued
 supersede of `deployment/FR-386` (`queue-heavy-runs-and-wait-on-them-by-id`,
 its design D7) needs the same act; whichever change lands first builds it,
 and the other calls it.
+
+### D7. A same-sha start attaches and exits as the run exits
+
+A start of a sha whose run is queued or running is not an error: it
+prints `attached to <short>` with the handle, runs the `--wait` path on
+that run and exits with its exit code, for every branch including `main`.
+Rationale: a same-sha start is a lost caller trying again, and handing it
+the run's own result lets it go on as if it had never been lost. Decided
+by the owner, 2026-11-14 (standing permission 13).
 
 ## Reuse record
 
