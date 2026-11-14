@@ -17,7 +17,10 @@
 
 ## 2. Loop
 
-- [ ] 2.1 Write `coding-loop/FR-419/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/vm_schedulers_test.exs` with a stand-in `mix` and agent CLI that print their env. Then pass `GATEHOUSE_SEATS` and `Gatehouse.Budget.vm_flags/1` from `Lagrange.Loop.Gate.check/4` (local, scoped and remote) and the agent CLI's turn env. Verify S1, S2 and `gate_check_test.exs`, `gate_remote_test.exs`. Fault-injection plan: set the env in `check/4`'s local branch only; the remote line in S1 lacks `ERL_AFLAGS`. Oracle: env set only for the gate fails S1's turn half.
+- [x] 2.1 Write `coding-loop/FR-419/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/vm_schedulers_test.exs` with a stand-in `mix` and agent CLI that print their env. Then pass `GATEHOUSE_SEATS` and `Gatehouse.Budget.vm_flags/1` from `Lagrange.Loop.Gate.check/4` (local, scoped and remote) and the agent CLI's turn env. Verify S1, S2 and `gate_check_test.exs`, `gate_remote_test.exs`. Fault-injection plan: set the env in `check/4`'s local branch only; the remote line in S1 lacks `ERL_AFLAGS`. Oracle: env set only for the gate fails S1's turn half.
+  Verify: `mix gatehouse.flake packages/lagrange_loop/test/lagrange/loop/vm_schedulers_test.exs` (red on the base), `gate_check_test.exs`, `gate_remote_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- `check/4` set the share env only when no `:host` was given, so the remote line lacked `GATEHOUSE_SEATS` and `ERL_AFLAGS`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/vm_schedulers_test.exs:92 -- "a gate check and a turn carry the share"
 - [ ] 2.2 After the change lands on the loop host, read the VMs' flags, the run queue and `vmstat` context switches a second at a comparable load and record them as `MEASURED` in the design. Verify fewer switches a second than the 300k of 2026-11-14. {no-behavior: a measurement on the host}
 
 ## 3. Gates
