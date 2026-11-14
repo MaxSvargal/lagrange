@@ -12,7 +12,7 @@
 
 ## 3. Not an orphan
 
-- [ ] 3.1 Write `coding-loop/FR-397/S1` and `S2` first in the same file; red on `main`. Then make the watch's orphan check skip `stopped` loops and print `stopped`, the actor and the reason in `log` and `status`, and count it in `metrics`. Verify S1, S2. Oracle: no `orphaned` event and no run start for the stopped, held change.
+- [x] 3.1 Write `coding-loop/FR-397/S1` and `S2` first in the same file; red on `main`. Then make the watch's orphan check skip `stopped` loops and print `stopped`, the actor and the reason in `log` and `status`, and count it in `metrics`. Verify S1, S2. Oracle: no `orphaned` event and no run start for the stopped, held change.
   Fault-injection: the orphan check ignores the `stopped` outcome.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/stop_test.exs`.
 

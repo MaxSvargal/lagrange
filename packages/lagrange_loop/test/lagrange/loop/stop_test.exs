@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.StopTest do
   # outside the loop, and the stopped loop is never retried as an orphan.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.{Claims, Status, Stop, Worktree}
+  alias Lagrange.Loop.{Claims, Log, Status, Stop, Worktree}
   alias Lagrange.Loop.Store.{Hold, Loop, TaskRun}
 
   # A product with change `c` approved and startable, a claims remote, and
@@ -259,6 +259,59 @@ defmodule Lagrange.Loop.StopTest do
       assert Ash.get!(Loop, f.loop.id).outcome == nil
 
       assert Hold |> Ash.read!() |> Enum.filter(&(&1.repo_root == f.root)) == []
+    end
+  end
+
+  describe "coding-loop/FR-397" do
+    @tag scenario: "coding-loop/FR-397/S1"
+    test "no orphan and no retry for a stopped loop", %{dir: dir} do
+      f = fixture(dir, config: "[health: [unit_retries: 1]]")
+      assert {:ok, _} = stop(f, hold: "c")
+      assert state(f) == "inactive"
+
+      for _ <- 1..2 do
+        assert tick(f.root, path: f.bin <> ":" <> System.get_env("PATH", "")).start == []
+      end
+
+      refute_received {:started, _, _, _}
+      assert events(f.loop, "orphaned") == []
+      assert Ash.get!(Loop, f.loop.id).outcome == :stopped
+      refute Enum.any?(Lagrange.Loop.Inbox.items(f.root), &(&1.kind == "orphaned"))
+    end
+
+    @tag scenario: "coding-loop/FR-397/S1"
+    test "a stopped loop's kept claim keeps the watch off until it is released", %{dir: dir} do
+      f = fixture(dir)
+      assert {:ok, _} = stop(f, [])
+
+      decision = tick(f.root)
+      assert decision.start == []
+      assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
+      assert reason =~ "claim held by #{Claims.loop(f.root)} on "
+      assert reason =~ "release --force c"
+      assert claim_ref(f) =~ "refs/claims/c"
+
+      assert {:dropped, _} = Claims.release(f.root, "c", "elsewhere", true)
+      assert tick(f.root).start == [["c"]]
+      assert_received {:started, "code", ["c"], opts}
+      assert opts[:from]["c"] == f.branch
+    end
+
+    @tag scenario: "coding-loop/FR-397/S2"
+    test "the log and the metrics show the stop", %{dir: dir} do
+      f = fixture(dir)
+      assert {:ok, _} = stop(f, by: "orchestrator", reason: "worked locally")
+
+      {:ok, log} = Log.text(f.root, f.run)
+      assert log =~ ~r/^loop \S+ c: stopped$/m
+      assert log =~ ~r/ loop_ended .*by=orchestrator .*outcome=stopped .*reason=worked locally/
+
+      assert Status.report(f.root) =~
+               ~r/^  loop #{f.run} c: stopped by orchestrator: worked locally$/m
+
+      [today, _total] = Status.health_metrics(f.root, 1, DateTime.utc_now())
+      assert today["interventions"] >= 1
+      assert today["unattended"] == false
     end
   end
 end

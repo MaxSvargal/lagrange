@@ -296,10 +296,21 @@ defmodule Lagrange.Loop.Status do
       overflows: Enum.map(overflows, & &1.data),
       arms: arms(closed, sessions),
       skipped: skipped(events),
-      outcomes: outcome_counts(overflows, closed)
+      outcomes: outcome_counts(overflows, closed),
+      stops: stops(events)
     }
     |> rules()
   end
+
+  # By loop id, who stopped it and why (`coding-loop/FR-397`).
+  defp stops(events) do
+    for %{kind: "loop_ended", data: %{"outcome" => "stopped"} = d} = e <- events,
+        into: %{},
+        do: {e.loop_id, {d["by"] || "person", d["reason"] || "stopped"}}
+  end
+
+  defp stopped_by(nil), do: ""
+  defp stopped_by({by, reason}), do: " by #{by}: #{reason}"
 
   # Per arm the closed tasks and, from `kind_figures/2` over the sessions
   # that closed them, the sessions, ramp-up and tokens per closed task
@@ -562,7 +573,8 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}" <>
+              stopped_by(Map.get(m, :stops, %{})[loop.id])
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""
