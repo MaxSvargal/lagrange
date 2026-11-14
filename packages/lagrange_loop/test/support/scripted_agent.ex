@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   closing note. Every request is logged.
 
   A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
-  `calls:` (contexts, or `{context, tools}`; default `[1000]`), `blocks:`
+  `calls:` (input tokens, `{input, tools}`, or a usage map with
+  `input`, `cache_creation`, `cache_read` and `output`, optionally with
+  `tools:`; default `[1000]`), `blocks:`
   (events per call, one message id, as the CLI streams content blocks;
   default 1), `id:` (one message id for every call of the turn, as the
   agent CLI reuses one across the calls of a turn), `output:`
@@ -99,11 +101,19 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       calls
       |> Enum.with_index()
       |> Enum.reduce_while({[], false, false}, fn {call, i}, {events, _halted, soft} ->
-        {context, tools} =
+        default_tools = if edits? and i == last, do: ["Edit"], else: ["Read"]
+
+        {usage, tools} =
           case call do
-            {context, tools} -> {context, tools}
-            context -> {context, if(edits? and i == last, do: ["Edit"], else: ["Read"])}
+            {%{} = usage, tools} -> {usage, tools}
+            %{} = usage -> {usage, Map.get(usage, :tools, default_tools)}
+            {context, tools} -> {%{input: context}, tools}
+            context -> {%{input: context}, default_tools}
           end
+
+        context =
+          Map.get(usage, :input, 0) + Map.get(usage, :cache_creation, 0) +
+            Map.get(usage, :cache_read, 0)
 
         id = step[:id] || "msg-#{session}-#{System.unique_integer([:positive])}"
         blocks = Map.get(step, :blocks, 1)
@@ -130,17 +140,19 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
             "message" => %{
               "id" => id,
               "usage" => %{
-                "input_tokens" => context,
-                "output_tokens" => Map.get(step, :output, 100)
+                "input_tokens" => Map.get(usage, :input, 0),
+                "cache_creation_input_tokens" => Map.get(usage, :cache_creation, 0),
+                "cache_read_input_tokens" => Map.get(usage, :cache_read, 0),
+                "output_tokens" => Map.get(usage, :output, Map.get(step, :output, 100))
               },
               "content" =>
                 if(block == blocks, do: uses, else: [%{"type" => "text", "text" => "block"}])
             }
           }
 
-          {key, ^context} = Lagrange.Loop.Agent.Stream.call(event)
+          {_key, call} = Lagrange.Loop.Agent.Stream.call(event)
 
-          case request.on_call.(context, key) do
+          case request.on_call.(context, call) do
             :halt -> {:halt, {:halt, {[event | events], true, soft}}}
             :cont -> {:cont, {:cont, {[event | events], false, soft or soft_seen?(request)}}}
           end

@@ -53,6 +53,7 @@ defmodule Lagrange.Loop.Runner do
     Skills,
     Spend,
     Tasks,
+    Weights,
     Worktree
   }
 
@@ -1278,7 +1279,7 @@ defmodule Lagrange.Loop.Runner do
         {%{st | session: nil}, {:undelivered, text}}
 
       {{:ok, turn}, _} ->
-        figures = Stream.figures(turn.events)
+        figures = Stream.figures(turn.events, Weights.from(st.config))
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
         calls = turn.events |> Stream.calls() |> Enum.map(& &1.context) |> Enum.sum()
@@ -1332,7 +1333,7 @@ defmodule Lagrange.Loop.Runner do
     # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by.
     seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context, key ->
+    on_call = fn context, %{key: key} ->
       if :ets.insert_new(seen, {key}), do: :counters.add(spent, 1, context)
 
       cond do
@@ -1476,6 +1477,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_creation" => figures.cache_creation,
       "cache_read" => figures.cache_read,
       "output" => figures.output,
+      "weighted" => figures.weighted,
       "turn_peak" => figures.peak,
       "start_context" => figures.start_context,
       "peak" => st.session.peak,
@@ -1722,6 +1724,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_creation" => Enum.sum(for t <- a.turns, do: t.cache_creation),
       "cache_read" => Enum.sum(for t <- a.turns, do: t.cache_read),
       "output" => Enum.sum(for t <- a.turns, do: t.output),
+      "weighted" => Enum.sum(for t <- a.turns, do: t.weighted),
       "cost_usd" => Enum.sum(for t <- a.turns, do: t.cost_usd || 0),
       "wall_ms" => Enum.sum(for t <- a.turns, do: t.wall_ms),
       "complete" => Enum.all?(a.turns, & &1.usage_reported),

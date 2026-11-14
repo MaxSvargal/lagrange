@@ -48,17 +48,27 @@ defmodule Lagrange.Loop.Agent.Stream do
   end
 
   @doc """
-  The call one event belongs to, as `{key, context}`: the context is the
-  call's input, cache-creation and cache-read tokens, and the key is the
-  message id with those three figures (`coding-loop/FR-376`). The CLI
+  The call one event belongs to, as `{key, usage}`: `usage` holds the call's `key`,
+  `input`, `cache_creation`, `cache_read` and `output` tokens and its
+  `context` (the first three), and the key is the message id with the
+  three input figures (`coding-loop/FR-376`). The CLI
   streams one event per content block, so the events of one call share a
   key, and it reuses a message id across the calls of a turn, whose
   figures differ; `nil` for any other event.
   """
-  @spec call(map()) :: {key(), non_neg_integer()} | nil
+  @spec call(map()) :: {key(), map()} | nil
   def call(%{"type" => "assistant", "message" => %{"usage" => usage} = message}) do
     {_id, input, creation, read} = key = key(message["id"], usage)
-    {key, input + creation + read}
+
+    {key,
+     %{
+       key: key,
+       input: input,
+       cache_creation: creation,
+       cache_read: read,
+       output: usage["output_tokens"] || 0,
+       context: input + creation + read
+     }}
   end
 
   def call(_event), do: nil
@@ -77,8 +87,8 @@ defmodule Lagrange.Loop.Agent.Stream do
   def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
 
   @doc "The turn's figures: usage summed over its calls, cost, tool calls, ramp-up and compaction."
-  @spec figures([map()]) :: map()
-  def figures(events) do
+  @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
+  def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
     calls = calls(events)
     result = result(events) || %{}
     sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
@@ -89,12 +99,16 @@ defmodule Lagrange.Loop.Agent.Stream do
         _ -> sum.(:output)
       end
 
-    %{
-      calls: length(calls),
+    counts = %{
       input: sum.(:input),
       cache_creation: sum.(:cache_creation),
       cache_read: sum.(:cache_read),
-      output: output,
+      output: output
+    }
+
+    Map.merge(counts, %{
+      weighted: Lagrange.Loop.Weights.weigh(counts, weights),
+      calls: length(calls),
       start_context: Enum.find_value(calls, & &1.context),
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
@@ -103,7 +117,7 @@ defmodule Lagrange.Loop.Agent.Stream do
       edited: Enum.any?(calls, &edits?/1),
       compacted: Enum.any?(events, &compaction?/1),
       usage_reported: calls != []
-    }
+    })
   end
 
   @doc "The `result` event of `events`, or `nil`."

@@ -121,7 +121,7 @@ defmodule Lagrange.Loop.Config do
     section
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
-    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
+    |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
@@ -389,6 +389,11 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
       )
+
+  defp budget_setting!(budget) do
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
+    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+  end
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

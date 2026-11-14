@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.Agent do
           resume: String.t() | nil,
           schema: map(),
           env: [{String.t(), String.t() | false}],
-          on_call: (non_neg_integer(), Lagrange.Loop.Agent.Stream.key() -> :cont | :halt)
+          on_call: (non_neg_integer(), map() -> :cont | :halt)
         }
 
   @type turn :: %{
