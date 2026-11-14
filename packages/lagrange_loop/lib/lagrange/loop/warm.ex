@@ -1,0 +1,482 @@
+defmodule Lagrange.Loop.Warm do
+  @moduledoc """
+  The warm seed of one lock key (`coding-loop/FR-446`): under
+  `<warm>/<key>/` the `deps/` of a prepared checkout and the dependency
+  apps of its `_build/<env>/lib`, and a `COMPLETE` file written last, by
+  rename, naming the key, the checkout it was taken from and the size of
+  every file. A seed without `COMPLETE`, or whose files do not match it, is
+  never read and is built again.
+
+  The key hashes `mix.lock`, the Elixir version, the OTP release, `MIX_ENV`
+  and each `config/*.exs` that configures a locked dependency. One writer
+  builds a key at a time, under the lock file `<warm>/<key>.lock` holding
+  its OS pid; a second writer waits for it, then finds `COMPLETE` and stops.
+  `prune/3` keeps the 3 newest keys and drops a key unused for 7 days,
+  never the key of a live slot.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Git
+
+  @complete "COMPLETE"
+  @used "USED"
+  @env "test"
+  @keep 3
+  @unused_days 7
+  @wait_ms 2_000
+
+  @doc """
+  The key of the lock bytes `lock` and the config files `configs` (`[{name,
+  bytes}]`); `:elixir`, `:otp` and `:env` default to this runtime and `test`.
+  """
+  @spec key(binary(), [{String.t(), binary()}], keyword()) :: String.t()
+  def key(lock, configs, opts \\ []) do
+    lock = String.trim(lock)
+    deps = locked(lock)
+
+    named =
+      for {name, bytes} <- Enum.sort(configs),
+          configures?(bytes, deps),
+          do: [name, 0, String.trim(bytes), 0]
+
+    [
+      lock,
+      0,
+      opts[:elixir] || System.version(),
+      0,
+      opts[:otp] || to_string(:erlang.system_info(:otp_release)),
+      0,
+      opts[:env] || @env,
+      0 | named
+    ]
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+  end
+
+  @doc "The key of the checkout at `dir` as its files stand."
+  @spec key_of_dir(Path.t(), keyword()) :: String.t() | nil
+  def key_of_dir(dir, opts \\ []) do
+    case File.read(Path.join(dir, "mix.lock")) do
+      {:ok, lock} ->
+        configs =
+          for file <- Path.wildcard(Path.join([dir, "config", "*.exs"])),
+              do: {Path.basename(file), File.read!(file)}
+
+        key(lock, configs, opts)
+
+      {:error, _} ->
+        nil
+    end
+  end
+
+  @doc "The key of `commit` of the repository at `repo`, read from git."
+  @spec key_of_commit(Path.t(), String.t(), keyword()) :: String.t() | nil
+  def key_of_commit(repo, commit, opts \\ []) do
+    with {:ok, lock} <- Git.run(repo, ["show", "#{commit}:mix.lock"]) do
+      names =
+        case Git.run(repo, ["ls-tree", "--name-only", commit, "config/"]) do
+          {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ ~r/\.exs$/))
+          _ -> []
+        end
+
+      configs =
+        for name <- names,
+            {:ok, bytes} <- [Git.run(repo, ["show", "#{commit}:#{name}"])],
+            do: {Path.basename(name), bytes}
+
+      key(lock, configs, opts)
+    else
+      _ -> nil
+    end
+  end
+
+  # `Git.run/3` trims its output, so `key/3` hashes trimmed bytes from a file too.
+  defp locked(lock) do
+    ~r/^\s*"([a-z0-9_]+)":/m |> Regex.scan(lock) |> Enum.map(fn [_, n] -> n end)
+  end
+
+  defp configures?(bytes, deps),
+    do: Enum.any?(deps, &Regex.match?(~r/\bconfig\s*\(?\s*:#{&1}\b/, bytes))
+
+  @doc "The seed directory of `key` under `warm`."
+  @spec dir(Path.t(), String.t()) :: Path.t()
+  def dir(warm, key), do: Path.join(warm, key)
+
+  @doc """
+  The seed of `key` when whole: `{:ok, %{dir, source}}`, its files matching
+  the sizes `COMPLETE` names; else `:none` (absent or half-written) or
+  `:damaged`.
+  """
+  @spec seed(Path.t(), String.t()) :: {:ok, map()} | :none | :damaged
+  def seed(warm, key) do
+    dir = dir(warm, key)
+
+    case File.read(Path.join(dir, @complete)) do
+      {:ok, text} ->
+        case parse(text) do
+          {^key, source, manifest} ->
+            if Enum.all?(manifest, fn {rel, size} -> size?(Path.join(dir, rel), size) end),
+              do: {:ok, %{dir: dir, source: source}},
+              else: :damaged
+
+          _ ->
+            :damaged
+        end
+
+      {:error, _} ->
+        :none
+    end
+  end
+
+  defp size?(path, size), do: match?({:ok, %File.Stat{size: ^size}}, File.lstat(path))
+
+  defp parse(text) do
+    case String.split(text, "\n", trim: true) do
+      ["key " <> key, "source " <> source | rest] ->
+        manifest =
+          for line <- rest,
+              [size, rel] <- [String.split(line, " ", parts: 2)],
+              do: {rel, String.to_integer(size)}
+
+        {key, source, manifest}
+
+      _ ->
+        :bad
+    end
+  end
+
+  @doc """
+  Makes sure the seed of `key` is whole, `build` (`fn seed_dir -> :ok |
+  {:error, term} end`) filling it when not, one writer per key: `:present`,
+  `:built` or `{:error, reason}`. A writer that finds the key's lock held
+  waits for it (`:sleep`, `fn ms -> any end`, a test's seam) and reads again.
+  """
+  @spec ensure(Path.t(), String.t(), (Path.t() -> :ok | {:error, term()}), keyword()) ::
+          :present | :built | {:error, term()}
+  def ensure(warm, key, build, opts \\ []) do
+    if match?({:ok, _}, seed(warm, key)) do
+      :present
+    else
+      File.mkdir_p!(warm)
+      lock = dir(warm, key) <> ".lock"
+
+      case take_lock(lock) do
+        :ok ->
+          try do
+            if match?({:ok, _}, seed(warm, key)), do: :present, else: build(warm, key, build)
+          after
+            File.rm(lock)
+          end
+
+        :busy ->
+          (opts[:sleep] || (&Process.sleep/1)).(opts[:wait_ms] || @wait_ms)
+          ensure(warm, key, build, opts)
+      end
+    end
+  end
+
+  defp build(warm, key, build) do
+    dir = dir(warm, key)
+    File.rm_rf!(dir)
+    File.mkdir_p!(dir)
+
+    case build.(dir) do
+      :ok ->
+        touch(dir)
+        :built
+
+      {:error, _} = error ->
+        File.rm_rf(dir)
+        error
+    end
+  end
+
+  @doc """
+  Fills the seed directory `seed` from the prepared checkout `source`: its
+  `deps/` and, for each dependency there, `_build/<env>/lib/<dep>`, links
+  kept as links; then writes `COMPLETE` by rename, last.
+  """
+  @spec fill(Path.t(), Path.t(), String.t(), keyword()) :: :ok | {:error, term()}
+  def fill(seed, source, key, opts \\ []) do
+    env = opts[:env] || @env
+    deps = Path.join(source, "deps")
+
+    if File.dir?(deps) do
+      File.cp_r!(deps, Path.join(seed, "deps"))
+
+      for dep <- File.ls!(deps),
+          lib = Path.join([source, "_build", env, "lib", dep]),
+          File.dir?(lib) do
+        target = Path.join([seed, "_build", env, "lib", dep])
+        File.mkdir_p!(Path.dirname(target))
+        File.cp_r!(lib, target)
+      end
+
+      seal(seed, source, key)
+    else
+      {:error, "#{source} holds no deps/"}
+    end
+  end
+
+  defp seal(seed, source, key) do
+    manifest =
+      for rel <- files(seed), rel not in [@complete, @used] do
+        {:ok, %File.Stat{size: size}} = File.lstat(Path.join(seed, rel))
+        "#{size} #{rel}\n"
+      end
+
+    tmp = Path.join(seed, @complete <> ".tmp")
+    File.write!(tmp, ["key #{key}\nsource #{source}\n" | manifest])
+    File.rename!(tmp, Path.join(seed, @complete))
+  end
+
+  # Every regular file and link under `dir`, relative, not following links.
+  defp files(dir, rel \\ "") do
+    path = Path.join(dir, rel)
+
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: :directory}} ->
+        path |> File.ls!() |> Enum.flat_map(&files(dir, Path.join(rel, &1) |> trim()))
+
+      {:ok, _} ->
+        [rel]
+
+      _ ->
+        []
+    end
+  end
+
+  defp trim("/" <> rel), do: rel
+  defp trim(rel), do: rel
+
+  @doc """
+  Seeds the checkout at `slot` from the whole seed of `key`: `deps/`
+  hard-linked file by file (Mix does not write a fetched dependency's
+  sources), `_build/<env>/lib/<dep>` copied, and each link that points into
+  the seed or the checkout the seed came from pointed at its twin in `slot`
+  (`testing/FR-1175`). `:hit` when seeded, else the seed's state.
+  """
+  @spec seed_slot(Path.t(), String.t(), Path.t(), keyword()) :: :hit | :none | :damaged
+  def seed_slot(warm, key, slot, opts \\ []) do
+    env = opts[:env] || @env
+
+    case seed(warm, key) do
+      {:ok, %{dir: seed, source: source}} ->
+        touch(seed)
+        roots = [seed, source]
+        File.rm_rf!(Path.join(slot, "deps"))
+        link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot)
+        libs = Path.join([seed, "_build", env, "lib"])
+
+        for dep <- ls(libs) do
+          target = Path.join([slot, "_build", env, "lib", dep])
+          File.rm_rf!(target)
+          File.mkdir_p!(Path.dirname(target))
+          File.cp_r!(Path.join(libs, dep), target)
+        end
+
+        relink(Path.join([slot, "_build", env, "lib"]), roots, slot)
+        :hit
+
+      other ->
+        other
+    end
+  end
+
+  defp ls(dir) do
+    case File.ls(dir) do
+      {:ok, names} -> names
+      _ -> []
+    end
+  end
+
+  defp link_tree(from, to, roots, slot) do
+    case File.lstat(from) do
+      {:ok, %File.Stat{type: :directory}} ->
+        File.mkdir_p!(to)
+
+        for name <- File.ls!(from),
+            do: link_tree(Path.join(from, name), Path.join(to, name), roots, slot)
+
+      {:ok, %File.Stat{type: :symlink}} ->
+        {:ok, target} = :file.read_link(from)
+        File.ln_s!(moved(to_string(target), roots, slot), to)
+
+      {:ok, _} ->
+        with {:error, _} <- File.ln(from, to), do: File.cp!(from, to)
+    end
+  end
+
+  # Mix's `priv/`, `include/` and `src/` links in `_build/<env>/lib/<app>`.
+  defp relink(libs, roots, slot) do
+    for link <- Path.wildcard(Path.join(libs, "*/*")),
+        {:ok, target} <- [:file.read_link(link)],
+        target = to_string(target),
+        (moved = moved(target, roots, slot)) != target do
+      File.rm!(link)
+      File.ln_s!(moved, link)
+    end
+
+    :ok
+  end
+
+  defp moved("/" <> _ = target, roots, slot) do
+    Enum.find_value(roots, target, fn root ->
+      if target == root or String.starts_with?(target, root <> "/"),
+        do: Path.join(slot, Path.relative_to(target, root))
+    end)
+  end
+
+  defp moved(target, _roots, _slot), do: target
+
+  @doc """
+  Drops the seeds under `warm` past the 3 newest, and any unused for 7 days,
+  never a key in `live`; the keys dropped. `now` is the clock.
+  """
+  @spec prune(Path.t(), [String.t()], DateTime.t()) :: [String.t()]
+  def prune(warm, live, now \\ DateTime.utc_now()) do
+    keys =
+      for name <- ls(warm),
+          not String.starts_with?(name, "."),
+          File.dir?(Path.join(warm, name)),
+          do: {name, used(Path.join(warm, name))}
+
+    newest =
+      keys |> Enum.sort_by(&elem(&1, 1), :desc) |> Enum.take(@keep) |> Enum.map(&elem(&1, 0))
+
+    cutoff = DateTime.to_unix(now) - @unused_days * 86_400
+
+    for {key, at} <- keys,
+        key not in live,
+        key not in newest or at < cutoff,
+        not File.exists?(dir(warm, key) <> ".lock") do
+      File.rm_rf!(dir(warm, key))
+      key
+    end
+  end
+
+  @doc """
+  After the base of `repo` moved to `commit`, builds the seed of its lock key
+  under the pool's `warm` when it is not whole and no writer holds it, then
+  prunes: `:present`, `:building`, `:started` or `:none` (no `mix.lock`).
+  Options: `:start` (`fn fun -> any end`, default `Task.start/1`; the watch
+  does not wait for the build), `:cmd` (the mix commands of the scratch
+  checkout's preparation) and `:now`.
+  """
+  @spec refresh(Path.t(), String.t(), map(), keyword()) :: :present | :building | :started | :none
+  def refresh(repo, commit, pool, opts \\ []) do
+    warm = pool.warm
+    key = key_of_commit(repo, commit)
+
+    cond do
+      key == nil ->
+        :none
+
+      match?({:ok, _}, seed(warm, key)) ->
+        :present
+
+      locked?(warm, key) ->
+        :building
+
+      true ->
+        start = opts[:start] || (&Task.start/1)
+
+        start.(fn ->
+          ensure(warm, key, &from_commit(repo, commit, key, &1, opts), opts)
+          prune(warm, [key | live_keys(pool)], opts[:now] || DateTime.utc_now())
+        end)
+
+        :started
+    end
+  end
+
+  # The lock key of every slot of every pool beside this one.
+  defp live_keys(pool) do
+    for file <- Path.wildcard(Path.join([Path.dirname(pool.dir), "*", "*.key"])),
+        {:ok, key} <- [File.read(file)],
+        do: String.trim(key)
+  end
+
+  @doc "Whether a live writer holds the seed of `key`."
+  @spec locked?(Path.t(), String.t()) :: boolean()
+  def locked?(warm, key) do
+    case File.read(dir(warm, key) <> ".lock") do
+      {:ok, pid} -> alive?(pid)
+      {:error, _} -> false
+    end
+  end
+
+  # The seed's source: a scratch checkout of `commit` at a fixed path per
+  # repository, prepared from nothing, then copied into the seed.
+  defp from_commit(repo, commit, key, seed, opts) do
+    scratch = Path.join([Path.dirname(seed), ".scratch", Path.basename(repo)])
+
+    with :ok <- scratch(repo, scratch, commit),
+         :ok <- Lagrange.Loop.Worktree.prepare(scratch, Keyword.take(opts, [:cmd])) do
+      fill(seed, scratch, key, opts)
+    end
+  end
+
+  defp scratch(repo, dir, commit) do
+    steps =
+      if File.exists?(Path.join(dir, ".git")) do
+        [
+          {dir, ["checkout", "-q", "--detach", "--force", commit]},
+          {dir, ["clean", "-q", "-fdx", "-e", "/deps", "-e", "/_build"]}
+        ]
+      else
+        File.mkdir_p!(Path.dirname(dir))
+
+        [
+          {repo, ["worktree", "prune"]},
+          {repo, ["worktree", "add", "-q", "--detach", dir, commit]}
+        ]
+      end
+
+    Enum.reduce_while(steps, :ok, fn {at, args}, :ok ->
+      case Git.run(at, args) do
+        {:ok, _} -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  @doc "Marks the seed at `dir` as used now."
+  @spec touch(Path.t()) :: :ok
+  def touch(dir), do: File.write!(Path.join(dir, @used), "")
+
+  defp used(dir) do
+    case File.stat(Path.join(dir, @used), time: :posix) do
+      {:ok, %File.Stat{mtime: at}} -> at
+      _ -> 0
+    end
+  end
+
+  @doc false
+  @spec take_lock(Path.t()) :: :ok | :busy
+  def take_lock(path, retry? \\ true) do
+    case File.open(path, [:write, :exclusive]) do
+      {:ok, io} ->
+        IO.write(io, System.pid())
+        File.close(io)
+        :ok
+
+      {:error, :eexist} when retry? ->
+        with {:ok, pid} <- File.read(path),
+             false <- alive?(pid),
+             :ok <- File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do
+          take_lock(path, false)
+        else
+          _ -> :busy
+        end
+
+      _ ->
+        :busy
+    end
+  end
+
+  defp alive?(pid) do
+    pid = String.trim(pid)
+    pid =~ ~r/^\d+$/ and match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+  end
+end

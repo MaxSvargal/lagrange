@@ -6,9 +6,9 @@
 
 ## 2. The warm seed
 
-- [ ] 2.1 Write `coding-loop/FR-446/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs`; red while no seed exists. Then add `Lagrange.Loop.Warm` with the key, `COMPLETE` by rename and manifest, one writer per key, pruning, by designs D1 and D4. Verify the file's tests. Oracle: a `COMPLETE` written before the copy ends fails S2; a key without the Elixir version leaves S1's two-version variant on one key.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/warm.ex -- `COMPLETE` written before the copy
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs -- to be named
+- [x] 2.1 Write `coding-loop/FR-446/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs`; red while no seed exists. Then add `Lagrange.Loop.Warm` with the key, `COMPLETE` by rename and manifest, one writer per key, pruning, by designs D1 and D4. Verify the file's tests. Oracle: a `COMPLETE` written before the copy ends fails S2; a key without the Elixir version leaves S1's two-version variant on one key.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/warm.ex -- `COMPLETE` sealed before the copy
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs -- "a fill that stops part way leaves no COMPLETE"
 - [ ] 2.2 Have the watch build the seed of the base's key after each landing. Verify with a watch test that a landing which changes `mix.lock` leaves a complete seed for the new key. Oracle: a watch that builds on every tick fails the one-writer assertion of 2.1's S1.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the seed build ran on every tick
   Caught-by: packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs -- to be named
