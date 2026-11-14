@@ -6,7 +6,8 @@
   Caught-by: ops/scripts/check_split.exs -- exit 1 with "testing/FR-024 (test-kit): byte difference from the living block"
   Fault-injection: openspec/changes/split-the-testing-spec-by-subject/specs/test-kit/spec.md -- the blank line before the testing/FR-025 block deleted
   Caught-by: ops/scripts/check_split.exs -- exit 1, byte difference naming testing/FR-024 (the block whose trailing blank line was trimmed)
-- [ ] 1.2 Rescan the open changes: for each `openspec/changes/*/specs/*/spec.md` outside the archive, list the `testing/FR-*` ids it ADDS or MODIFIES that this change removes. Verify the list is exactly the ten ids of design D3, and a new hit stays in `testing` and is added to that table. Oracle: a draft that modifies a moved id and is not in the table is named by the scan. {tokens: 25000}
+- [x] 1.2 Rescan the open changes: for each `openspec/changes/*/specs/*/spec.md` outside the archive, list the `testing/FR-*` ids it ADDS or MODIFIES that this change removes. Verify the list is exactly the ten ids of design D3, and a new hit stays in `testing` and is added to that table. Oracle: a draft that modifies a moved id and is not in the table is named by the scan. {tokens: 25000}
+  Verify: the scan of the 23 open changes that MODIFY a testing id lists none of the 92 moved ids; ids 048, 076, 053, 934, 009, 923, 1003 of the ten are still MODIFIED by open changes and stay in testing, 1112, 936 and 1013 are named by open changes only in prose or as a reference. No new hit; the table of D3 is unchanged.
 
 ## 2. Archive in a scratch worktree
 
