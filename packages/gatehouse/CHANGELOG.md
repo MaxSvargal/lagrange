@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The shipped `pre-commit` hook (`verification/FR-1101`) runs `mix format
+  --no-compile`, so a commit never compiles the project or its path
+  dependencies. A file it cannot format because a formatter plugin is not
+  compiled is committed as it is and named.
 - `Gatehouse.Step` gains `npm`, the package directories whose
   `node_modules` the step runs; a prepush preflight requires an unlocked
   Playwright `package.json` only when a step of the run lists its directory

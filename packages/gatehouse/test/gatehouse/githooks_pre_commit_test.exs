@@ -1,6 +1,7 @@
 # protects: verification/FR-1101 - the shipped pre-commit hook formats a
 # fully staged Elixir file, never stages an unstaged edit, and starts no
-# `mix` when no Elixir file is staged.
+# `mix` when no Elixir file is staged; its `mix format` compiles nothing
+# (`format-a-commit-without-compiling-the-dev-env`).
 defmodule Gatehouse.GithooksPreCommitTest do
   use ExUnit.Case, async: true
 
@@ -82,7 +83,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
              Code.format_string!(@unformatted) |> IO.iodata_to_binary() |> Kernel.<>("\n")
 
     assert git!(fx.project, ["status", "--porcelain"]) == ""
-    assert mix_calls(fx) == ["format lib/a.ex"]
+    assert mix_calls(fx) == ["format --no-compile lib/a.ex"]
   end
 
   @tag subject: "verification/FR-1101/S2"
@@ -100,6 +101,92 @@ defmodule Gatehouse.GithooksPreCommitTest do
     assert out =~ "mix format lib/b.ex"
     assert out =~ "git add lib/b.ex"
     assert git!(fx.project, ["rev-list", "--count", "HEAD"]) == "1\n"
+  end
+
+  # A formatter plugin makes `mix format` load paths, which compiles each
+  # path dependency first; the plugin itself is defined in `.formatter.exs`,
+  # so it loads without a build.
+  defp with_plugin_and_path_dep(project, plugin_source) do
+    put!(project, "mix.exs", """
+    defmodule Fixture.MixProject do
+      use Mix.Project
+      def project, do: [app: :fixture, version: "0.1.0", deps: [{:dep, path: "dep"}]]
+    end
+    """)
+
+    put!(project, "dep/mix.exs", """
+    defmodule Dep.MixProject do
+      use Mix.Project
+      def project, do: [app: :dep, version: "0.1.0"]
+    end
+    """)
+
+    put!(project, "dep/lib/dep.ex", "defmodule Dep do\nend\n")
+
+    put!(
+      project,
+      ".formatter.exs",
+      plugin_source <> ~s([plugins: [Fixture.Plugin], inputs: ["*.exs", "lib/**/*.ex"]]\n)
+    )
+
+    git!(project, ["add", "-A"])
+    git!(project, @author ++ ["commit", "-q", "--no-verify", "-m", "Plugin"])
+  end
+
+  @plugin """
+  defmodule Fixture.Plugin do
+    @behaviour Mix.Tasks.Format
+    def features(_opts), do: [extensions: [".fx"]]
+    def format(contents, _opts), do: contents
+  end
+
+  """
+
+  test "with no dev build the hook formats a staged file and compiles nothing", %{tmp_dir: root} do
+    fx = fixture(root)
+    with_plugin_and_path_dep(fx.project, @plugin)
+    put!(fx.project, "lib/a.ex", @unformatted)
+    git!(fx.project, ["add", "lib/a.ex"])
+
+    assert {out, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:lib/a.ex"]) ==
+             Code.format_string!(@unformatted) |> IO.iodata_to_binary() |> Kernel.<>("\n")
+
+    refute File.exists?(Path.join(fx.project, "_build")), "the hook compiled:\n#{out}"
+    refute Enum.any?(mix_calls(fx), &(&1 =~ ~r/^compile\b/))
+  end
+
+  test "a file the hook cannot format without a compile is committed as it is and named",
+       %{tmp_dir: root} do
+    fx = fixture(root)
+    with_plugin_and_path_dep(fx.project, "")
+    put!(fx.project, "lib/a.ex", @unformatted)
+    git!(fx.project, ["add", "lib/a.ex"])
+
+    assert {out, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:lib/a.ex"]) == @unformatted
+    assert out =~ "lib/a.ex"
+    assert out =~ "Fixture.Plugin"
+    refute File.exists?(Path.join(fx.project, "_build")), "the hook compiled:\n#{out}"
+  end
+
+  test "with no dev build the hook checks a partly staged file and compiles nothing",
+       %{tmp_dir: root} do
+    fx = fixture(root)
+    with_plugin_and_path_dep(fx.project, @plugin)
+    formatted = Code.format_string!(@unformatted) |> IO.iodata_to_binary() |> Kernel.<>("\n")
+    put!(fx.project, "lib/b.ex", formatted)
+    git!(fx.project, ["add", "lib/b.ex"])
+    edited = formatted <> "# more\n"
+    put!(fx.project, "lib/b.ex", edited)
+
+    assert {out, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:lib/b.ex"]) == formatted
+    assert File.read!(Path.join(fx.project, "lib/b.ex")) == edited
+    refute File.exists?(Path.join(fx.project, "_build")), "the hook compiled:\n#{out}"
   end
 
   @tag subject: "verification/FR-1101/S3"
