@@ -1,0 +1,104 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Loop.Store.Hold
+    domain: Lagrange.Loop.Store
+    operation: modified
+    attributes:
+      - name: expires_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+      - name: until_load
+        operation: added
+        type: :float
+        allow_nil?: true
+    actions:
+      - name: place
+        operation: modified
+        type: create
+        accept: [repo_root, target, reason, by, lifts, expires_at, until_load]
+
+scenarios:
+  - id: coding-loop/FR-031/S1
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S2
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S3
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S4
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S5
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S6
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-441/S1
+    test: test/lagrange/loop/archive_landed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-441/S2
+    test: test/lagrange/loop/archive_landed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-441/S3
+    test: test/lagrange/loop/archive_landed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-441/S4
+    test: test/lagrange/loop/archive_landed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S1
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S2
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S3
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S4
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-443/S1
+    test: test/lagrange/loop/needs_resource_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-443/S2
+    test: test/lagrange/loop/needs_resource_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-443/S3
+    test: test/lagrange/loop/needs_resource_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-443/S4
+    test: test/lagrange/loop/needs_resource_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-444/S1
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-444/S2
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-444/S3
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-444/S4
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-445/S1
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-445/S2
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-445/S3
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-445/S4
+    test: test/lagrange/loop/hold_condition_test.exs
+    app: lagrange_loop

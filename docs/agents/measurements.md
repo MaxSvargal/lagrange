@@ -104,3 +104,7 @@ MEASURED 2026-11-14 in RESHER `land-1114i`, 115 open and archived `contract.yaml
 ## From one task's share of a change (`brief-a-lane-from-one-task`)
 
 MEASURED 2026-11-14 with `wc -c` at `0a76b40c5`: `verify-and-sync-a-products-richer-ash-contract` holds 34,988 bytes of artifacts; task 3.1 with the requirement and decision it cites is 3,463 bytes (9.9%), task 5.1 with its citations 2,693 bytes (7.7%). RESHER change 10 holds 200,957 bytes for 29 tasks. Records: the change's design, Evidence.
+
+## From the RESHER loop host's silent holds (`hold-work-only-for-its-own-cause-and-say-so`)
+
+MEASURED 2026-11-14 on the RESHER loop host (orchestrator's report): change 09 on `main` with every task ticked and no archive held 10, 11 and 12 for hours; the breaker held the streams `core` and `V` on parks caused by a missing 1C stand and unlanded dependencies; `pause --unprioritized` placed at a load of 133 stayed for hours at a load of 7 on 16 cores; change 91 group 9 took about 17 CPU hours on tasks that need a live external system, and 34 more changes hold `--stand` or `--record` tasks. MEASURED 2026-11-14 in this repository at `15fa393ef` by reading `packages/lagrange_loop/lib`: seven code paths place a hold, two of them (`Spend`, `VerdictReact`) open an inbox item and one (`LimitHold`) lifts by itself; `StreamCost.judge/3` counts every non-`closed` event of the window as a park; no watch rule archives a landed change. Records: the change's design, Evidence.
