@@ -1,6 +1,6 @@
 ## 1. Graders
 
-- [ ] 1.1 Write the frozen grader `test/confinement_swap_bounds_test.exs` (FR-396/S1–S4), tagged `@describetag scenario:` with each id, rendering the confinement drop-ins for 7941 MB with 8192, 2048 and 1024 MB of swap and a fixture co-hosted product slice and running `swap_and_oom` in `--check` against a fixture cgroup. Verify each fails on main for the reason its scenario names (`mix test` on the file).
+- [x] 1.1 Write the frozen grader `test/confinement_swap_bounds_test.exs` (FR-396/S1–S4), tagged `@describetag scenario:` with each id, rendering the confinement drop-ins for 7941 MB with 8192, 2048 and 1024 MB of swap and a fixture co-hosted product slice and running `swap_and_oom` in `--check` against a fixture cgroup. Verify each fails on main for the reason its scenario names (`mix test` on the file).
   - {no-behavior: tests only}
 
 ## 2. Bounds
