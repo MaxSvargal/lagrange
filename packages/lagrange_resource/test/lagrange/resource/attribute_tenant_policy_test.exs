@@ -42,11 +42,21 @@ defmodule Lagrange.Resource.AttributeTenantPolicyTest do
     assert [%{up: up, down: down}] = policy(module)
 
     assert up ==
-             ~s{CREATE POLICY lagrange_tenant ON "attribute_tenant_fixtures" } <>
+             ~s{CREATE POLICY lagrange_tenant ON "attribute_tenant_fixtures" AS RESTRICTIVE } <>
                ~s{USING ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid) } <>
                ~s{WITH CHECK ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)}
 
     assert down == ~s{DROP POLICY IF EXISTS lagrange_tenant ON "attribute_tenant_fixtures"}
+
+    base = RowLevelSecurity.base_statement()
+
+    assert [%{up: base_up}] =
+             module
+             |> AshPostgres.DataLayer.Info.custom_statements()
+             |> Enum.filter(&(&1.name == base))
+
+    assert base_up =~
+             ~s{CREATE POLICY lagrange_tenant_base ON "attribute_tenant_fixtures" USING (}
 
     assert Enum.any?(Ash.Resource.Info.changes(module), &(&1.change == {SetTenantSetting, []}))
 

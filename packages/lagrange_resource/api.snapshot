@@ -132,9 +132,13 @@ fun Lagrange.Resource.Feed.absorb/2
 fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
+fun Lagrange.Resource.RowLevelSecurity.base_policy/0
+fun Lagrange.Resource.RowLevelSecurity.base_statement/0
+fun Lagrange.Resource.RowLevelSecurity.base_statements/1
 fun Lagrange.Resource.RowLevelSecurity.begin/2
 fun Lagrange.Resource.RowLevelSecurity.enabled?/0
 fun Lagrange.Resource.RowLevelSecurity.outside_transaction/1
+fun Lagrange.Resource.RowLevelSecurity.policies/0
 fun Lagrange.Resource.RowLevelSecurity.policy/0
 fun Lagrange.Resource.RowLevelSecurity.put/2
 fun Lagrange.Resource.RowLevelSecurity.put_atomic/2

@@ -21,12 +21,9 @@ defmodule Lagrange.Platform.AttributeTenantRowSecurityTest do
       tenant_content_domains: [Notes, ProductNotes]
     )
 
-    [%{up: up}] =
-      for %{name: :lagrange_tenant_policy} = statement <-
-            AshPostgres.DataLayer.Info.custom_statements(ProductNote),
-          do: statement
-
-    TestRepo.query!(up)
+    for %{name: name, up: up} <- AshPostgres.DataLayer.Info.custom_statements(ProductNote),
+        name in [:lagrange_tenant_policy, :lagrange_tenant_base_policy],
+        do: TestRepo.query!(up)
 
     [a, b] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
 
@@ -49,6 +46,12 @@ defmodule Lagrange.Platform.AttributeTenantRowSecurityTest do
                      Ecto.UUID.dump!(ctx.b)
                    ])
 
+                 rows
+               end)
+
+      assert {:ok, [["a-only"]]} =
+               TestRepo.with_tenant(ctx.a, fn ->
+                 %{rows: rows} = TestRepo.query!(~s{SELECT body FROM "#{@table}"})
                  rows
                end)
 

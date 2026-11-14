@@ -47,15 +47,23 @@ defmodule Lagrange.Resource.Transformers.RowLevelSecurity do
   end
 
   defp add_policy(dsl, table, key) do
-    name = RowLevelSecurity.statement()
+    dsl
+    |> add_statement(RowLevelSecurity.statement(), fn ->
+      RowLevelSecurity.statements(table, key, key_type(dsl, key))
+    end)
+    |> add_statement(RowLevelSecurity.base_statement(), fn ->
+      RowLevelSecurity.base_statements(table)
+    end)
+  end
 
+  defp add_statement(dsl, name, sql) do
     if Enum.any?(
          Transformer.get_entities(dsl, [:postgres, :custom_statements]),
          &(&1.name == name)
        ) do
       dsl
     else
-      {up, down} = RowLevelSecurity.statements(table, key, key_type(dsl, key))
+      {up, down} = sql.()
 
       {:ok, statement} =
         Transformer.build_entity(
