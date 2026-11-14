@@ -24,9 +24,9 @@
 
 ## 4. Offline fetch
 
-- [ ] 4.1 Write `coding-loop/FR-448/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs`; red while `deps.get` always uses the network. Then run it with `HEX_OFFLINE=1` on a hit and fall back once on a miss by design D5. Verify the file's tests. Oracle: a fallback that retries in a loop fails S2's count.
+- [x] 4.1 Write `coding-loop/FR-448/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs`; red while `deps.get` always uses the network. Then run it with `HEX_OFFLINE=1` on a hit and fall back once on a miss by design D5. Verify the file's tests. Oracle: a fallback that retries in a loop fails S2's count.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- `HEX_OFFLINE` not exported
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs -- to be named
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/offline_fetch_test.exs -- "a hit fetches offline and touches no network" and "a seed missing a package fetches offline once, then once over the network"
 
 ## 5. Reaping
 
