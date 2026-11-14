@@ -105,3 +105,28 @@ reach past them, and shows what it did.
 Run the steward in shadow first: it writes the decision rows it would take
 with `shadow: true` and acts on nothing, for one week on staging; then turn
 on the actions one entry at a time in the policy.
+
+## Amendment 2026-11-14
+
+### D10. One waiter per chain
+
+The orchestrator is a long chat context, so each wake costs its whole
+prefix again (the cache read of that context, not the work). The wake is
+therefore the unit to spend rarely. A chain is the batches of one landing
+order (`land-a-batch-in-one-command`) on one repository, named by the first
+batch's id. The runner creates one waiter process with it. The waiter reads
+verdict rows of its batches and decides by rule alone: a red a rule of
+`act-on-every-red-verdict-at-once` handles is acted on and not reported; an
+ask the policy lists is answered (D2); a green batch with a batch after it
+is noted in the digest; the last green batch, or a red no rule or policy
+entry covers, sends one alert and the waiter ends when the chain does.
+Alternative: a waiter per batch (today's hand pattern). Rejected: each
+batch's end is a wake, so a chain of N batches is N wakes at the least.
+
+### D11. Wake figures
+
+A wake is a turn of the orchestrator session that begins with a host event.
+The session's turns come from its transcript index and their tokens from
+`Lagrange.Loop.Spend` rows keyed by session and turn; a turn whose first
+input is a person's message is not a wake. Figures per UTC day and ISO week
+extend D9. The floor is a policy value, not code, so the owner sets it.
