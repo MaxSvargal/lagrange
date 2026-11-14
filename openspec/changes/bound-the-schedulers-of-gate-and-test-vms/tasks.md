@@ -25,4 +25,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate bound-the-schedulers-of-gate-and-test-vms --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate bound-the-schedulers-of-gate-and-test-vms --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
