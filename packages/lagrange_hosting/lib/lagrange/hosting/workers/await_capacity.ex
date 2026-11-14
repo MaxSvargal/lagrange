@@ -2,8 +2,10 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   @moduledoc """
   Starts a sandbox that found no gateway with room, once one has room
   (`sandbox/FR-279/S2`). One job per sandbox; it snoozes while nothing fits,
-  and a released placement or an admitted gateway wakes it early. A sandbox
-  that left `:starting` meanwhile was stopped or failed, and the job ends.
+  and a released placement or an admitted gateway wakes it early. A launch
+  that answered wakes it at the end of its launch window (`sandbox/FR-313`),
+  and a wait rechecks no later than that end. A sandbox that left
+  `:starting` meanwhile was stopped or failed, and the job ends.
   """
   @moduledoc tier: :public
   use Oban.Worker,
@@ -28,7 +30,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   @spec await(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def await(sandbox_id) do
     %{"sandbox_id" => sandbox_id}
-    |> new(schedule_in: @recheck_seconds)
+    |> new(schedule_in: Placements.recheck_in(@recheck_seconds))
     |> Oban.insert()
   end
 
@@ -54,6 +56,20 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
     :ok
   end
 
+  @doc """
+  Moves every snoozed wait due after `at` forward to `at`, when a launch's
+  slot frees then (`sandbox/FR-313`).
+  """
+  @spec wake_at(DateTime.t()) :: :ok
+  def wake_at(%DateTime{} = at) do
+    Lagrange.Resource.repo().update_all(
+      from(job in waits(), where: job.state == "scheduled" and job.scheduled_at > ^at),
+      set: [scheduled_at: at]
+    )
+
+    :ok
+  end
+
   defp waits do
     worker = inspect(__MODULE__)
 
@@ -76,7 +92,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
     if Placements.room_for?(record.memory_limit_mb) do
       started(record, Lifecycle.start_sandbox(record))
     else
-      {:snooze, @recheck_seconds}
+      {:snooze, Placements.recheck_in(@recheck_seconds)}
     end
   end
 
@@ -86,7 +102,8 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
     :ok
   end
 
-  defp started(_record, {:ok, _still_waiting}), do: {:snooze, @recheck_seconds}
+  defp started(_record, {:ok, _still_waiting}),
+    do: {:snooze, Placements.recheck_in(@recheck_seconds)}
 
   defp started(record, {:error, reason}) do
     Logger.warning("sandbox #{record.id}: the start after waiting failed: #{inspect(reason)}")

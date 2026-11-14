@@ -270,13 +270,20 @@ defmodule Lagrange.Hosting.Lifecycle do
   # the recorded value precisely so that a bug here surfaces as a validation
   # failure -- `mark_running` requires a present address -- instead of as a
   # stale address that looks correct.
+  #
+  # A running record ends its launch, so the capacity waits behind it wake at
+  # its launch window's end (`sandbox/FR-313`).
   defp mark_running(record, started) do
-    Ash.update(
-      record,
-      %{address: address_of(started), mechanism_ref: started.mechanism_ref},
-      action: :mark_running,
-      authorize?: false
-    )
+    with {:ok, running} = ok <-
+           Ash.update(
+             record,
+             %{address: address_of(started), mechanism_ref: started.mechanism_ref},
+             action: :mark_running,
+             authorize?: false
+           ) do
+      :ok = Placements.launched(running.id)
+      ok
+    end
   end
 
   # The address rides in `context`, not in a struct field. `ExSandbox.Sandbox`
