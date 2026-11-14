@@ -10,6 +10,12 @@ defmodule Lagrange.Hosting.Beam.Placements do
   in `context.exec_via`. While no gateway is available at all, sandboxes launch
   on the platform's own host as before placement existed.
 
+  Both the in-process mechanism and the gateway client are placed by default.
+  A gateway client's sandbox runs in the host's sandbox slice under the host
+  gateway, not under this node, so it is placed on the local gateway only and
+  outlives a platform restart (`sandbox/FR-294`): `register_local/0` keeps
+  its placement and places a running one that has none.
+
   A start that found no room stays `:starting`, queues
   `Lagrange.Hosting.Workers.AwaitCapacity`, and writes a `:start` operation record
   whose detail is `wait_detail/0`; the capacity view counts the days that hold
@@ -44,7 +50,10 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   @wait_detail "waiting_for_capacity"
   @cookie_ref "peer:stdio"
-  @default_mechanisms [ExSandbox.Mechanism.Beam]
+  @default_mechanisms [ExSandbox.Mechanism.Beam, ExSandbox.Mechanism.Gateway]
+  # Mechanisms whose sandboxes run under the host gateway, on this host, and
+  # outlive a restart of the platform node.
+  @outliving [ExSandbox.Mechanism.Gateway]
   @admission_wait_ms :timer.minutes(15)
   @first_backoff_ms 500
   @max_backoff_ms 10_000
@@ -77,7 +86,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
       not placed?(mechanism) -> {:ok, sandbox}
       gateway = placed_on(sandbox.id) -> {:ok, launch_via(sandbox, gateway)}
       not any_available?() -> {:ok, sandbox}
-      true -> reserve(sandbox)
+      true -> reserve(mechanism, sandbox)
     end
   end
 
@@ -171,15 +180,20 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @doc """
   Registers and admits the platform's own host as the gateway with no launch
   target, then releases the placements no sandbox outlived: a restart of the
-  platform node ends every `:peer` sandbox, local or remote. Without a placed
-  mechanism it only releases the placements whose holder is gone.
+  platform node ends every `:peer` sandbox, local or remote. A gateway client's
+  sandbox outlives it (`sandbox/FR-294`), so its placement is kept, and each
+  such `:running` sandbox with no placement is placed on the local gateway
+  without the capacity check, as `grow/2` raises a reservation. Without a
+  placed mechanism it only releases the placements whose holder is gone.
   """
   @spec register_local() :: :ok
   def register_local do
     with [mechanism | _] <- registered_mechanisms(),
          {:ok, gateway} <- upsert_local(mechanism) do
+      kept = outliving_stacks()
+      release_ended(kept)
+      adopt_running(gateway, kept)
       admit_local(gateway)
-      release_all()
     else
       [] ->
         :ok
@@ -332,8 +346,11 @@ defmodule Lagrange.Hosting.Beam.Placements do
       )
 
     case launch_limit() do
-      nil -> Ash.exists?(query)
-      limit -> query |> Ash.read!() |> Enum.any?(&(launches(&1.id) < limit))
+      nil ->
+        Ash.exists?(query)
+
+      limit ->
+        query |> Ash.Query.filter(id not in ^Map.keys(at_launch_limit(limit))) |> Ash.exists?()
     end
   end
 
@@ -407,20 +424,26 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   # A start, whose record reads `:starting`, waits at the launch limit; a
   # provision launches before its record starts, and a refusal there fails it.
-  defp reserve(sandbox) do
+  defp reserve(mechanism, sandbox) do
     gate =
       case Ash.get(SandboxRecord, sandbox.id, authorize?: false) do
         {:ok, %{state: :starting}} -> :launch
         _ -> :none
       end
 
-    case reserve(sandbox.id, reservation_mb(sandbox), :any, gate) do
+    # The gateway client launches through this host's gateway, never a remote one.
+    scope = if mechanism in @outliving, do: :local, else: :any
+
+    case reserve(sandbox.id, reservation_mb(sandbox), scope, gate) do
       {:ok, gateway} -> {:ok, launch_via(sandbox, gateway)}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit}) do
+  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit}),
+    do: reservation_mb(id, limit)
+
+  defp reservation_mb(id, limit) do
     cap = memory_mb(limit)
 
     case environment_id(id) do
@@ -663,48 +686,67 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
     case gate == :launch && launch_limit() do
       limit when is_integer(limit) ->
+        # Every candidate is locked before the launches are counted, so two
+        # starts count the same gateway one after the other (`sandbox/FR-313`).
+        locked = Ash.read!(query)
+        full = at_launch_limit(limit)
+        log_full(locked, full, limit)
+
         query
-        |> Ash.read!()
-        |> Enum.find(&below_launch_limit?(&1, limit))
+        |> Ash.Query.filter(id not in ^Map.keys(full))
+        |> Ash.Query.limit(1)
+        |> Ash.read_one!()
 
       _ungated ->
         query |> Ash.Query.limit(1) |> Ash.read_one!()
     end
   end
 
-  defp below_launch_limit?(gateway, limit) do
-    case launches(gateway.id) do
-      count when count < limit ->
-        true
+  defp log_full(gateways, full, limit) do
+    Enum.each(gateways, fn gateway ->
+      case Map.fetch(full, gateway.id) do
+        {:ok, count} ->
+          Logger.info(
+            "hosting: gateway #{gateway.node_name} takes no start, #{count} launches are " <>
+              "under way (limit #{limit})"
+          )
 
-      count ->
-        Logger.info(
-          "hosting: gateway #{gateway.node_name} takes no start, #{count} launches are " <>
-            "under way (limit #{limit})"
-        )
-
-        false
-    end
+        :error ->
+          :ok
+      end
+    end)
   end
 
-  # The active placements on `gateway_id` whose record reads `:starting`, or
+  # The gateways with `limit` launches or more under way, each with its count.
+  # A launch is an active placement whose record reads `:starting`, or
   # `:running` within the launch window of the placement (`sandbox/FR-313`).
-  defp launches(gateway_id) do
+  defp at_launch_limit(limit) do
     placements =
       Placement
-      |> Ash.Query.filter(gateway_id == ^gateway_id and active == true)
+      |> Ash.Query.filter(active == true)
       |> Ash.read!(authorize?: false)
 
     records = records(Enum.map(placements, & &1.sandbox_id))
-    since = DateTime.add(DateTime.utc_now(), -launch_window_ms(), :millisecond)
+    since = launch_since()
 
-    Enum.count(placements, fn placement ->
-      case records[placement.sandbox_id] do
-        %{state: :starting} -> true
-        %{state: :running} -> in_window?(placement, since)
-        _settled_or_none -> false
-      end
-    end)
+    counts =
+      Enum.reduce(placements, %{}, fn placement, counts ->
+        if launching?(placement, records, since),
+          do: Map.update(counts, placement.gateway_id, 1, &(&1 + 1)),
+          else: counts
+      end)
+
+    for {gateway_id, count} <- counts, count >= limit, into: %{}, do: {gateway_id, count}
+  end
+
+  defp launch_since, do: DateTime.add(DateTime.utc_now(), -launch_window_ms(), :millisecond)
+
+  defp launching?(placement, records, since) do
+    case records[placement.sandbox_id] do
+      %{state: :starting} -> true
+      %{state: :running} -> in_window?(placement, since)
+      _settled_or_none -> false
+    end
   end
 
   defp in_window?(%Placement{placed_at: %DateTime{} = at}, since), do: DateTime.after?(at, since)
@@ -788,6 +830,87 @@ defmodule Lagrange.Hosting.Beam.Placements do
     Gateway
     |> Ash.read!(authorize?: false)
     |> Enum.each(&release_gateway(&1.id))
+  end
+
+  # The stacks whose sandboxes outlive a restart of the platform node.
+  defp outliving_stacks do
+    for {stack, mechanism} <- Lagrange.Hosting.Registry.mechanisms(),
+        mechanism in @outliving and placed?(mechanism),
+        do: stack
+  end
+
+  defp release_ended([]), do: release_all()
+
+  defp release_ended(kept) do
+    placements =
+      Placement
+      |> Ash.Query.filter(active == true)
+      |> Ash.Query.load(:gateway)
+      |> Ash.read!(authorize?: false)
+
+    records =
+      SandboxRecord
+      |> Ash.Query.filter(id in ^Enum.map(placements, & &1.sandbox_id))
+      |> Ash.Query.select([:id, :mechanism, :memory_limit_mb])
+      |> Ash.read!(authorize?: false)
+      |> Map.new(&{&1.id, &1})
+
+    Enum.each(placements, fn placement ->
+      record = Map.get(records, placement.sandbox_id)
+
+      unless record && record.mechanism in kept do
+        cap = if record, do: memory_mb(record.memory_limit_mb), else: 0
+        release_placement(placement, placement.memory_mb || cap)
+      end
+    end)
+  end
+
+  defp adopt_running(_gateway, []), do: :ok
+
+  defp adopt_running(gateway, kept) do
+    # A browser run's placement names no sandbox record, so only uuids count.
+    placed =
+      for %{sandbox_id: id} <-
+            Placement
+            |> Ash.Query.filter(active == true)
+            |> Ash.Query.select([:sandbox_id])
+            |> Ash.read!(authorize?: false),
+          {:ok, uuid} <- [Ecto.UUID.cast(id)],
+          do: uuid
+
+    SandboxRecord
+    |> Ash.Query.filter(state == :running and mechanism in ^kept and id not in ^placed)
+    |> Ash.Query.select([:id, :memory_limit_mb])
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&adopt(gateway, &1))
+  end
+
+  defp adopt(gateway, record) do
+    memory_mb = reservation_mb(record.id, record.memory_limit_mb)
+
+    Ash.transact([Gateway, Placement], fn ->
+      Placement
+      |> Ash.Changeset.for_create(
+        :place,
+        %{
+          sandbox_id: record.id,
+          gateway_id: gateway.id,
+          cookie_ref: @cookie_ref,
+          memory_mb: memory_mb
+        },
+        authorize?: false
+      )
+      |> Ash.create!()
+
+      gateway
+      |> Ash.Changeset.for_update(:grow, %{memory_mb: memory_mb}, authorize?: false)
+      |> Ash.update!()
+    end)
+
+    Logger.info(
+      "hosting: placed running sandbox #{record.id} (#{memory_mb}MB), which had no placement, " <>
+        "on gateway #{gateway.node_name}"
+    )
   end
 
   defp caps([]), do: %{}
