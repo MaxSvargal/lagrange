@@ -24,10 +24,11 @@ defmodule Gatehouse.StepRun do
   """
   @spec main([String.t()], Path.t()) :: 0 | 1
   def main(argv, root \\ Config.root()) do
-    {name, format} = parse(argv)
+    {name, format, args} = parse(argv)
     config = Config.read(root)
     steps = all_steps(config)
     step = fetch!(steps, name, root)
+    step = if args == [], do: step, else: %{step | args: args}
 
     rows =
       if format == "json",
@@ -38,18 +39,31 @@ defmodule Gatehouse.StepRun do
     if Enum.any?(rows, & &1.blocks), do: 1, else: 0
   end
 
+  # `NAME ARGS...`: what follows the name besides `--format` and `--all` is the
+  # step's own arguments, which replace those its gate list gives it
+  # (`coding-loop/FR-360`).
   defp parse(argv) do
-    case OptionParser.parse!(argv, strict: [format: :string, all: :boolean]) do
-      {opts, [name]} ->
+    case argv do
+      [name | rest] when binary_part(name, 0, 1) != "-" ->
+        {opts, args} = own(rest, [], [])
         format = Keyword.get(opts, :format, "text")
-        if format in ["text", "json"], do: {name, format}, else: usage()
+        if format in ["text", "json"], do: {name, format, args}, else: usage()
 
       _other ->
-        usage()
+        case OptionParser.parse!(argv, strict: [format: :string, all: :boolean]) do
+          {opts, [name]} -> {name, Keyword.get(opts, :format, "text"), []}
+          _other -> usage()
+        end
     end
   end
 
-  defp usage, do: Mix.raise("usage: mix gatehouse.step NAME [--format text|json] [--all]")
+  defp own([], opts, args), do: {Enum.reverse(opts), Enum.reverse(args)}
+  defp own(["--all" | rest], opts, args), do: own(rest, [{:all, true} | opts], args)
+  defp own(["--format", value | rest], opts, args), do: own(rest, [{:format, value} | opts], args)
+  defp own([arg | rest], opts, args), do: own(rest, opts, [arg | args])
+
+  defp usage,
+    do: Mix.raise("usage: mix gatehouse.step NAME [ARGS...] [--format text|json] [--all]")
 
   defp all_steps(config) do
     config
