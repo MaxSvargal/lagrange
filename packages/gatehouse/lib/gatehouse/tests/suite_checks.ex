@@ -479,7 +479,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
         env: for({key, value} <- env, do: {~c"#{key}", if(value, do: ~c"#{value}", else: false)})
       ])
 
-    {:os_pid, pid} = Port.info(port, :os_pid)
+    # A program that exits before this line has closed its port: no pid to kill.
+    pid =
+      case Port.info(port, :os_pid) do
+        {:os_pid, pid} -> pid
+        nil -> nil
+      end
+
     timer = Process.send_after(self(), {:deadline, port}, deadline)
     result = collect(port, pid, [])
     Process.cancel_timer(timer)
@@ -506,6 +512,14 @@ defmodule Gatehouse.Tests.SuiteChecks do
         System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
         {:stopped, IO.iodata_to_binary(drain(port, out))}
     end
+  end
+
+  defp kill_tree(nil), do: :ok
+
+  defp kill_tree(pid) do
+    pids = pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
+    System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+    :ok
   end
 
   defp drain(port, out) do
