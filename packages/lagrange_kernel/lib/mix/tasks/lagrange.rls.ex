@@ -10,7 +10,9 @@ defmodule Mix.Tasks.Lagrange.Rls do
 
   `--check` exits non-zero when a tenant table has no derived policy, a
   derived policy names no tenant table, or no migration created a tenant
-  table (`testing/FR-304`). The release applies
+  table (`testing/FR-304`). `--disable` leaves a table that also carries a
+  policy the platform does not own enforced, and names it
+  (`platform/FR-248`). The release applies
   `config :lagrange_kernel, :row_level_security` after its migrations; set it
   too, or the next release reverts what this task switched.
   """
@@ -31,7 +33,7 @@ defmodule Mix.Tasks.Lagrange.Rls do
       Ecto.Migrator.with_repo(Lagrange.Platform.Release.repo(), fn repo ->
         case opts do
           [enable: true] -> report(RowLevelSecurity.enable(repo), "enabled", repo)
-          [disable: true] -> report(RowLevelSecurity.disable(repo), "disabled", repo)
+          [disable: true] -> disable(repo)
           [check: true] -> check(repo)
           _other -> Mix.raise("usage: mix lagrange.rls --enable | --disable | --check")
         end
@@ -43,6 +45,21 @@ defmodule Mix.Tasks.Lagrange.Rls do
   defp report(:ok, word, repo) do
     Mix.shell().info(
       "row-level security #{word} on #{map_size(RowLevelSecurity.status(repo))} tenant tables"
+    )
+  end
+
+  defp disable(repo) do
+    kept = RowLevelSecurity.kept(repo)
+    :ok = RowLevelSecurity.disable(repo)
+    off = map_size(RowLevelSecurity.status(repo)) - length(kept)
+
+    Mix.shell().info(
+      "row-level security disabled on #{off} tenant tables" <>
+        if(kept == [],
+          do: "",
+          else:
+            "; kept on #{Enum.join(kept, ", ")}, which carry a policy the platform does not own"
+        )
     )
   end
 
