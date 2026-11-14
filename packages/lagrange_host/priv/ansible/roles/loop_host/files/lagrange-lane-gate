@@ -142,7 +142,7 @@ printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" 
 printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$seat" "$repo" "$tree" "$unit"
 
 # In the background, so a hangup or a stop reaches the trap at once and stops the unit.
-systemd-run --user --quiet --collect --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   "$LANE_GATE_AS" -e -s sh -c 'mix deps.get && mix precommit' < /dev/null &

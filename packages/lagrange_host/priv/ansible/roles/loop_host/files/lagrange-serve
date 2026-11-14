@@ -53,7 +53,7 @@ as_caller tar -C "$src" -cf - . | tar -C "$releases/$name.new" --no-same-owner -
 chown -R root:root "$releases/$name.new"
 mv "$releases/$name.new" "$releases/$name"
 
-systemd-run --wait --pipe --collect --quiet \
+systemd-run --wait --pipe --collect --quiet --expand-environment=no \
   --uid="$SERVE_USER" --gid="$SERVE_USER" \
   -p EnvironmentFile="$SERVE_ENV" -p EnvironmentFile="$SERVE_MIGRATE_ENV" -p PrivateTmp=yes \
   -E RELEASE_TMP=/tmp -E RELEASE_DISTRIBUTION=none \

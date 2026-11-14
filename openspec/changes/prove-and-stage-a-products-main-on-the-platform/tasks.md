@@ -8,6 +8,9 @@
   - Verified: `loop_host_prepush_queue_test.exs` S1 and S2 pass; with the repos and old prepush tests 38 of 38 (2026-11-13).
   - Fault-injection: `lagrange-prepush` runs the alias without the gate wrapper (`if false` for the wrapper) / Caught-by: S1 and S2 (0 of 2 passed).
   - Queue mode is on only when `lagrange_loop_prepush_queue` is set (`PREPUSH_QUEUE`), because `deployment/FR-256/S3` and `FR-317/S1` still require a refusal on busy seats; see the hand-back.
+- [x] 1.3 After 1.2, make the `systemd-run` calls of the loop_host scripts pass `--expand-environment=no`, because systemd 254 and later expands `${...}` in the arguments of a transient unit and empties every braced expansion of the inline script, so `lagrange-prepush` never wrote its `.verdict` and `.run` files (`deployment/FR-361`). Verify `packages/lagrange_host/test/systemd_run_no_expand_test.exs`.
+  - Verified: `systemd_run_no_expand_test.exs` 3 of 3 (2026-11-14).
+  - Fault-injection: the flag removed from the `systemd-run` call of `lagrange-prepush` / Caught-by: `no systemd-run call with a braced expansion lacks --expand-environment=no` (2 of 3 passed).
 
 ## 2. Stage from the verdict
 
