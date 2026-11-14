@@ -38,6 +38,8 @@ defmodule Ops.Gates do
     "replay_keys" => :reads,
     "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
+    "alias_check" => :reads,
+    "ceilings" => :reads,
     "ansible_lint" => :reads,
     "role_render" => :reads,
     "package_tests" => :reads,
@@ -516,6 +518,8 @@ defmodule Ops.Gates do
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
       Gatehouse.Steps.step(:shellcheck),
+      Gatehouse.Steps.step(:alias_check),
+      Gatehouse.Steps.step(:ceilings),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [
