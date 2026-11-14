@@ -9,7 +9,8 @@ defmodule LagrangeApp.ReleasePendingTest do
   alias LagrangeApp.ReleaseFixture, as: Fixture
   alias LagrangeApp.ReleaseFixture.Repo
 
-  @moduletag :tmp_dir
+  # A per-run leaf, so two runs of this suite keep their migration files apart.
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup_all do
     %{server: Fixture.server!()}

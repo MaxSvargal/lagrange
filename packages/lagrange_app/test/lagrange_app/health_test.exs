@@ -10,7 +10,8 @@ defmodule LagrangeApp.HealthTest do
   alias LagrangeApp.ReleaseFixture, as: Fixture
   alias LagrangeApp.ReleaseFixture.Repo
 
-  @moduletag :tmp_dir
+  # A per-run leaf, so two runs of this suite keep their migration files apart.
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @versions [20_261_101_000_000, 20_261_102_000_000]
 
   setup_all do
