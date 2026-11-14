@@ -211,7 +211,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
     Process.put(@repo_child, repo_child(rest, opts))
-    if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
+    if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
     if act = act(rest, opts), do: with_repo(fn -> record_act(act) end)
     person = opts[:person]
 
@@ -290,7 +290,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> pause(opts) end)
 
       ["resume"] ->
-        with_repo(fn -> resume() end)
+        with_repo(fn -> resume(opts) end)
 
       ["stop"] ->
         with_repo(fn -> stop(opts) end)
@@ -354,6 +354,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
           "mix lagrange.loop #{command}: refused #{Enum.join(Enum.uniq(refused), ", ")}, " <>
             "a switch #{command} does not take or a value of the wrong type; nothing ran; " <>
             takes(command, takes)
+        )
+      end
+
+      if (by = opts[:by]) && by not in ["person", "orchestrator"] do
+        Mix.raise(
+          "mix lagrange.loop #{command}: --by #{by} names no actor; --by takes person or orchestrator"
         )
       end
     end
@@ -432,10 +438,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp intervene(command) do
+  defp intervene(command, by) do
     Ash.create!(
       Lagrange.Loop.Store.Event,
-      %{repo_root: File.cwd!(), kind: "intervention", data: %{"command" => command}},
+      %{
+        repo_root: File.cwd!(),
+        kind: "intervention",
+        data: %{"command" => command, "by" => by}
+      },
       action: :record
     )
   end
@@ -595,21 +605,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp pause(opts) do
     Ash.create!(
       Lagrange.Loop.Store.Hold,
-      %{repo_root: File.cwd!(), target: "all", reason: opts[:reason] || "paused", by: "person"},
+      %{repo_root: File.cwd!(), target: "all", reason: opts[:reason] || "paused", by: by(opts)},
       action: :place
     )
 
     Mix.shell().info("every start is held until mix lagrange.loop resume")
   end
 
-  defp resume do
+  defp resume(opts) do
     holds =
       Lagrange.Loop.Store.Hold
       |> Ash.Query.for_read(:active)
       |> Ash.Query.filter(target == "all" and repo_root == ^File.cwd!())
       |> Ash.read!()
 
-    Enum.each(holds, &Ash.update!(&1, %{lifted_by: "person"}, action: :lift))
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
     Mix.shell().info("lifted #{length(holds)} hold(s)")
   end
 

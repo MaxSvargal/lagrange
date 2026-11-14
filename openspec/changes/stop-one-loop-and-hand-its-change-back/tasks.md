@@ -31,7 +31,7 @@
 
 ## 6. Who acts
 
-- [ ] 6.1 Write `coding-loop/FR-438/S1` and `S2` first in the same file; red on `main`. Then refuse a `--by` other than `person` or `orchestrator`, record the `--by` on the `intervention` event of `pause` and `resume`, and lift a hold with the `--by` as `lifted_by` on every `resume` form. Verify S1, S2. Oracle: the hold's `by` and `lifted_by` and both events carry `orchestrator`; `pause --by robot` writes nothing.
+- [x] 6.1 Write `coding-loop/FR-438/S1` and `S2` first in the same file; red on `main`. Then refuse a `--by` other than `person` or `orchestrator`, record the `--by` on the `intervention` event of `pause` and `resume`, and lift a hold with the `--by` as `lifted_by` on every `resume` form. Verify S1, S2. Oracle: the hold's `by` and `lifted_by` and both events carry `orchestrator`; `pause --by robot` writes nothing.
   Fault-injection: generic `resume` lifts with `person` whatever `--by` says, and `--by robot` falls back to `person`.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`.
 
