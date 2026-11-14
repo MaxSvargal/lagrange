@@ -34,7 +34,9 @@ defmodule Ops.LandTest do
       echo "deps.get is red"; exit 1
     fi
     if [ "$1" = lagrange.loop ] && [ "$2" = rehearse ]; then
-      mkdir -p "openspec/changes/$3" && echo "tree: fresh" > "openspec/changes/$3/rehearsal.txt"
+      for name in "${@:3}"; do
+        mkdir -p "openspec/changes/$name" && echo "tree: fresh" > "openspec/changes/$name/rehearsal.txt"
+      done
     fi
     exit 0
     """)
@@ -288,14 +290,16 @@ defmodule Ops.LandTest do
 
     wt = Path.join(Path.dirname(ctx.wt), "land-loop")
     log = File.read!(ctx.log)
-    assert log =~ "land-loop orchestrator lagrange.loop rehearse x\n"
-    assert log =~ "land-loop orchestrator lagrange.loop rehearse y\n"
+    assert log =~ "land-loop orchestrator lagrange.loop rehearse x y\n"
     assert String.trim(git(wt, ["status", "--porcelain"])) == ""
     subjects = git(wt, ["log", "-4", "--format=%s"])
-    assert subjects =~ "Rehearse x\n"
-    assert subjects =~ "Rehearse y\n"
+    assert subjects =~ "Rehearse 2 open changes\n"
     assert File.read!(Path.join(wt, "openspec/changes/x/rehearsal.txt")) == "tree: fresh\n"
-    assert steps(ctx) -- ["prepush"] == ["lagrange.loop", "lagrange.loop"]
+    assert File.read!(Path.join(wt, "openspec/changes/y/rehearsal.txt")) == "tree: fresh\n"
+    assert steps(ctx) == ["lagrange.loop", "prepush"]
+    refute subjects =~ "Rehearse x\n"
+    refute subjects =~ "Rehearse y\n"
+    assert git(wt, ["log", "-1", "--grep=^Rehearse", "--format=%b"]) =~ "- x\n- y"
   end
 
   # guards: a rehearsal that rewrites its record unchanged commits nothing and does not
@@ -328,9 +332,11 @@ defmodule Ops.LandTest do
 
     wt = Path.join(Path.dirname(ctx.wt), "land-loop")
     log = File.read!(ctx.log)
-    assert log =~ "lagrange.loop rehearse old\n"
-    assert log =~ "lagrange.loop rehearse fresh\n"
+    assert log =~ "lagrange.loop rehearse old fresh\n"
     assert File.read!(Path.join(wt, "openspec/changes/fresh/rehearsal.txt")) == "tree: fresh\n"
+
+    assert git(wt, ["log", "-1", "--grep=^Rehearse", "--name-only", "--format="]) ==
+             "openspec/changes/fresh/rehearsal.txt\nopenspec/changes/old/rehearsal.txt\n"
   end
 
   defp steps(ctx) do
