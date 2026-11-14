@@ -102,3 +102,6 @@ lagrange_serve_pg_port: 5432
 lagrange_serve_pg_host: 127.0.0.1
 lagrange_serve_caddyfile: /etc/caddy/Caddyfile
 lagrange_serve_sites: /etc/caddy/serve
+
+# The Caddyfile global options, typed keys only (`deployment/FR-398`): https_port, http_port, auto_https, default_sni, protocols.
+lagrange_serve_caddy_global: {}

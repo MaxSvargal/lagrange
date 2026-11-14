@@ -205,7 +205,16 @@ defmodule LagrangeHost.Inventory do
              path
            ),
          :ok <- LagrangeHost.LoopConnections.check(&var(vars, &1), path),
+         :ok <- serve_edge(var(vars, "lagrange_serve_caddy_global"), path),
          do: {:ok, rows}
+  end
+
+  # The Caddyfile global options of a shared edge (`deployment/FR-398`).
+  defp serve_edge(global, path) do
+    case LagrangeHost.ServeEdge.check_global(global) do
+      :ok -> :ok
+      {:error, message} -> {:error, "#{path}: #{message}"}
+    end
   end
 
   # A serving row's account is not the loop group, and a host whose host play owns the edge

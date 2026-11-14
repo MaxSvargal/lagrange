@@ -1,6 +1,6 @@
 ## 1. Global options (deployment/FR-398)
 
-- [ ] 1.1 Write `deployment/FR-398/S1` to `S3` first in `packages/lagrange_host/test/loop_serve_edge_test.exs` (render with the `render.sh` harness of `loop_serve_test.exs`), then add `LagrangeHost.ServeEdge.check_global/1`, call it where `LoopRows.check/1` is called, and extend `templates/serve-Caddyfile.j2` and `defaults/main.yml` (`lagrange_serve_caddy_global: {}`); verify S1 to S3 and `loop_serve_test.exs`; oracle: rendering the block even when the map is empty fails S1.
+- [x] 1.1 Write `deployment/FR-398/S1` to `S3` first in `packages/lagrange_host/test/loop_serve_edge_test.exs` (render with the `render.sh` harness of `loop_serve_test.exs`), then add `LagrangeHost.ServeEdge.check_global/1`, call it where `LoopRows.check/1` is called, and extend `templates/serve-Caddyfile.j2` and `defaults/main.yml` (`lagrange_serve_caddy_global: {}`); verify S1 to S3 and `loop_serve_test.exs`; oracle: rendering the block even when the map is empty fails S1.
   Fault-injection: templates/serve-Caddyfile.j2 -- the `{% if %}` guard around the global block removed
   Caught-by: test/loop_serve_edge_test.exs -- "an unset variable renders today's Caddyfile"
 
