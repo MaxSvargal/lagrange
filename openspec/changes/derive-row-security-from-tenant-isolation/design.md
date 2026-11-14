@@ -78,6 +78,118 @@ as the platform's billing tables with `tenant_content` do today. Its reads
 without a tenant are system paths and use the system repo, which bypasses
 row-level security (`platform/FR-078/S5`).
 
+### D6. A product opts out with `config :lagrange_resource, tenant_policy_from_multitenancy: false` (SCR-001)
+
+The key defaults to `true`. Set to `false`, the transformer derives nothing
+from attribute multitenancy: a resource whose policy would come from its
+multitenancy alone gets neither the statements nor the change and
+preparation. A resource that declares `tenant_content` keeps its policy from
+the key, as `platform/FR-078` promised before this change. The key is read
+at compile time, through `Lagrange.Config`, so a product that changes it
+recompiles (`mix compile --force`).
+
+The scope is narrower than SCR-001's "every resource" on purpose: the
+platform's own resources compile inside the product with the product's
+config. Opting them out too would strip the statements from resources whose
+tables the platform's own migrations already gave the policy, so the
+product's `mix lagrange.rls --check` would report every platform table's
+policy as an orphan, and the switch would no longer cover them. Every
+platform resource on attribute multitenancy declares `tenant_content`, so the
+narrower scope opts out exactly the product's tables.
+
+- Alternative: one key per OTP app. Rejected: a resource names no OTP app
+  reliably, and the product has one barrier policy for all its tables.
+
+### D7. A resource opts out with `row_level_security derive?(false)` and a reason (SCR-001)
+
+```elixir
+row_level_security do
+  derive?(false)
+  reason("the product keeps its own tenant_isolation policy on tenant_id")
+end
+```
+
+A new section of `Lagrange.Resource`, `row_level_security`, with `derive?`
+(default `true`) and `reason`. `derive?(false)` drops the derived statements,
+change and preparation whatever their source (multitenancy or
+`tenant_content`). The verifier `Lagrange.Resource.Verifiers.RowLevelSecurity`
+fails compilation when `derive?(false)` has no reason or a blank one, naming
+the resource and the missing `reason`, as `tenant_isolation` does for
+`isolated?(false)`. It is not `isolated?(false)`: the table still holds one
+tenant's rows, and every check reading the isolation declaration keeps
+reading the truth.
+
+### D8. The derived policy is RESTRICTIVE, beside a base that admits only where nothing else does (SCR-001)
+
+The derived policy is two policies, each one `custom_statements` entry so
+each `execute` holds one statement (`deployment/FR-383`):
+
+```sql
+CREATE POLICY lagrange_tenant ON "t" AS RESTRICTIVE
+  USING ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)
+  WITH CHECK ("tenant_id" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)
+
+CREATE POLICY lagrange_tenant_base ON "t"
+  USING (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
+    WHERE p.polrelid = '"t"'::regclass AND p.polpermissive
+      AND p.polname <> 'lagrange_tenant_base'))
+  WITH CHECK (<the same>)
+```
+
+PostgreSQL admits a row when any permissive policy admits it and every
+restrictive one does. A restrictive policy alone admits nothing, so the
+permissive base supplies the "any": it is true exactly when no other
+permissive policy exists on the table. Alone, the table admits base AND
+tenant, the current tenant's rows (S8). Beside a product's permissive policy
+P the base is false, and the table admits P AND tenant, never more than P
+(S7). A product's restrictive policy only narrows further.
+
+The base reads the catalog, not the resource: the subquery has no column of
+the row, so PostgreSQL runs it once per statement as an init plan, an index
+lookup on `pg_policy`. The `'"t"'::regclass` literal is stored as the
+table's oid, so a rename keeps it. `pg_policy` is readable by every role.
+
+- Alternative (SCR-001's sketch): emit the base `USING (true)` only on a
+  resource that declares no other policy among its own `custom_statements`.
+  Rejected: a product's barrier often comes from a hand-written migration or
+  from another extension's transformer, which the platform's transformer
+  cannot see or may run before; the base would then sit beside the product's
+  policy as `true OR P`, and S7's first query would return tenant A's row.
+- Alternative: keep the policy permissive and ask products for a
+  restrictive barrier. Rejected by SCR-001.
+
+### D9. The switch turned off leaves a table with a policy the platform does not own
+
+`Lagrange.Resource.RowLevelSecurity.policies/0` names the platform's own,
+`lagrange_tenant` and `lagrange_tenant_base`. `disable/2`, which `apply/1`
+runs with the switch off from `mix lagrange.migrate` and
+`Lagrange.Platform.Release.migrate/0`, and which `mix lagrange.rls --disable`
+runs, first reads `pg_policies` for the tables that carry any other policy,
+keeps their flags, and logs a warning naming each:
+`row-level security kept on "t": it carries a policy the platform does not own`.
+`mix lagrange.rls --disable` prints the kept tables too. `enable/2` is
+unchanged: on a table with a product's policy it can only narrow (D8).
+
+### D10. The test kit finds a tenant table by any policy on a checked resource's table
+
+`LagrangeTestKit.TenantIsolation` enforces the tables carrying
+`lagrange_tenant`, and also the table of every resource it checks that
+carries any policy. An opted-out product's tables carry only the product's
+own, and the proof still runs with row-level security on them.
+
+### D11. The platform's regenerated migrations are contractions
+
+`mix ash.codegen` writes, per platform table, `DROP POLICY IF EXISTS
+lagrange_tenant` (the old statement's `down`) and the two new `CREATE
+POLICY` statements. On an existing table `deployment/FR-383/S2` and `S3` read
+them as unclassifiable, which is right: they change who may read existing
+rows. Each regenerated migration declares `@contraction true`, registered
+with `Module.register_attribute/3`. With the switch off, the default, no
+table enforces either policy, so no serving release reads a row differently
+while it runs. A product that keeps the derived policy gets the same
+migration from its next codegen and marks it the same way; the usage rules
+say so.
+
 ## Enforcement
 
 - The transformer adds the statement at compile time, and `mix ash.codegen`
@@ -92,9 +204,11 @@ row-level security (`platform/FR-078/S5`).
 - [A product's first codegen writes many `CREATE POLICY` statements] ->
   each takes a short `ACCESS EXCLUSIVE` lock and copies no row; enforcement
   stays off until the product turns the switch on after its migrations.
-- [A product still carries its own policy] -> two permissive policies `OR`
-  together; RESHER drops its own in the same migration (its change 151, task
-  3.4), and the proposal's Consumers names it.
+- [A product still carries its own policy] -> the derived policy is
+  restrictive and its base yields to the product's (D8), so the table admits
+  no more than the product's policy does; or the product opts out (D6, D7).
+- [The base's catalog lookup costs a query per statement] -> one init plan,
+  an index lookup on `pg_policy`, only while row-level security is enabled.
 - [A history resource another extension generates carries no
   `Lagrange.Resource`] -> it gets no policy and `tables/0` does not list it.
   A product adds the extension to the generated resource, as RESHER's
@@ -111,9 +225,12 @@ switch on. Rollback: the generated migration's `down` drops the policy.
 | Candidate | Verdict |
 |---|---|
 | `Lagrange.Resource.Transformers.RowLevelSecurity` | Extended: one more source of the key. |
-| `Lagrange.Resource.RowLevelSecurity.statements/3` | Reused as is: the same policy SQL and key type rule. |
+| `Lagrange.Resource.RowLevelSecurity.statements/3` | Changed (D8): the same predicate and key type rule, created `AS RESTRICTIVE`; `base_statements/1` beside it. |
 | `Lagrange.Resource.TenantOwned` | Unchanged: it already sets both on `tenant_id`, which D2 accepts. |
 | `Lagrange.Resource.Verifiers.TenantContent` | The model for D2's verifier; D2 sits beside it, not inside, because it reads multitenancy too. |
 | `Ash.Resource.Info.multitenancy_strategy/1`, `multitenancy_attribute/1` | Read in the transformer and the verifier. |
 | `Resher.Tenancy.RowLevelSecurity` (RESHER) | The product that derives the same policy from attribute multitenancy today; its `ENABLE` and `FORCE` statements are not taken, since the switch owns enforcement. |
-| `LagrangeTestKit.TenantIsolation`, `LagrangeTestKit.RowLevelSecurity` | Unchanged: they read `pg_policies`. |
+| `LagrangeTestKit.TenantIsolation` | Extended (D10): it also reads the checked resources' tables with any policy. |
+| `LagrangeTestKit.RowLevelSecurity` | Unchanged: it alters the tables it is given. |
+| `Lagrange.Resource.Verifiers.TenantIsolation` | The model for D7's reason check. |
+| `Lagrange.Platform.MigrationClassifier` | Unchanged: D11 marks the regenerated migrations `@contraction` instead of widening `deployment/FR-383`. |

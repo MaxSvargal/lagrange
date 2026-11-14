@@ -28,6 +28,12 @@ about the barrier.
   the derived policy among the configured domains, so the switch, the
   coverage check (`testing/FR-304`), `mix lagrange.rls` and the test kit
   cover the new tables.
+- SCR-001: a product opts out with one config key and a resource with one
+  declaration carrying a reason; the derived policy becomes a restrictive
+  policy beside a base that admits only where no other permissive policy
+  does, so it can only narrow a product's own barrier; the switch turned off
+  leaves a table with a policy the platform does not own enforced and names
+  it; the test kit also enforces the checked resources' own policies.
 - New requirement `platform/FR-248`; `platform/FR-078` is unchanged.
 
 ## Capabilities
@@ -43,15 +49,20 @@ None.
 
 ## Impact
 
-- `lagrange_resource`: the row-level security transformer and a compile-time
-  check of the key; tests.
-- `lagrange_kernel`: `Lagrange.Platform.RowLevelSecurity.tables/0`; a test
+- `lagrange_resource`: the row-level security transformer, its SQL, the
+  `row_level_security` section and its verifier, and a compile-time check of
+  the key; tests.
+- `lagrange_kernel`: `Lagrange.Platform.RowLevelSecurity.tables/0` and
+  `disable/2`, `mix lagrange.rls`; a test
   fixture resource with attribute multitenancy and no `tenant_content`, and
   its test migration.
 - `lagrange_gen`: an organization-scoped generated resource carries the
   policy from its next `mix ash.codegen`.
-- Platform tables: none changes. Every platform resource on attribute
-  multitenancy already declares `tenant_content` on the same attribute.
+- Platform tables: every table with the derived policy gets one regenerated
+  migration, marked `@contraction`, replacing the permissive policy with the
+  composed one (design D8, D11). No platform resource gains a policy: every
+  one on attribute multitenancy already declares `tenant_content`.
+- `lagrange_test_kit`: `LagrangeTestKit.TenantIsolation`'s table discovery.
 - Products: the next `mix ash.codegen` writes a migration creating the
   policy on each table on attribute multitenancy that has none. Enforcement
   stays off until the product turns the switch on (`platform/FR-078/S2`).
@@ -67,7 +78,7 @@ None.
 
 Cost: one more source of the key in an existing transformer, one compile-time
 comparison, and a domain walk in `tables/0`.
-Escape hatch: `isolated?(false)` on the resource, or the switch left off.
+Escape hatch: `config :lagrange_resource, tenant_policy_from_multitenancy: false` for a product, `row_level_security derive?(false)` with a reason for one resource (SCR-001), or `isolated?(false)` for a table with no tenant rows.
 
 ## Non-Goals
 
