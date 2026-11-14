@@ -12,7 +12,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the continue clause kept `and kept_ok`, so three blocking findings over `repairs: 1` parked `choose`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/overflow_continue_test.exs:89 -- "blocking findings on the kept tree do not stop the continue"
   Note: S3 was red on the base too (it continued); the old S2 test, which parked on the second halt, is rewritten for the modified scenario S2 (trailer `Test-Rewrite:`). The whole `lagrange_loop` suite passes: 532 tests.
-- [ ] 1.3 Set `session_tokens: 400_000` in the `loop:` section of the repository's `.gatehouse.exs` (design D4). Verify `mix lagrange.loop plan` or the config load accepts it. {no-behavior: configuration value}
+- [x] 1.3 Set `session_tokens: 400_000` in the `loop:` section of the repository's `.gatehouse.exs` (design D4). Verify `mix lagrange.loop plan` or the config load accepts it. {no-behavior: configuration value}
 
 ## 2. Gates
 

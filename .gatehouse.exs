@@ -167,7 +167,7 @@
       Gatehouse.OpenSpec.ReviewScope
     ]
   ],
-  loop: [finish: [critical: ["mix gatehouse.mutate"]]],
+  loop: [session_tokens: 400_000, finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],
