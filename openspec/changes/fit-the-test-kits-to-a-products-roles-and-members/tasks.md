@@ -2,8 +2,10 @@
 
 - [x] 1.1 Take `roles:` in `LagrangeTestKit.start/1` and `Database.open/3` and through the kit's config reader, and name the template from both roles (D1); write `testing/FR-1182/S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs`; verify S3 and the existing `testing/FR-921` tests; oracle: a name hashed from the app role only reuses the first template and fails S3.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex -- role_digest/1 hashed only the app role's name for two roles
-  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs:34 -- "a changed owner builds a template of another name and leaves the first as it was"
-- [ ] 1.2 Build with migrations as the owner and grants to the app role (D2) in `Template.build/3`, `mix lagrange.db.roles` and `mix lagrange.db.own`; write `testing/FR-1182/S1` and `S2`; verify both; oracle: a `db.own` that still hands ownership to the app role passes S1's write and fails S1's owner check and S2's refusal.
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs:69 -- "a changed owner builds a template of another name and leaves the first as it was"
+- [x] 1.2 Build with migrations as the owner and grants to the app role (D2) in `Template.build/3`, `mix lagrange.db.roles` and `mix lagrange.db.own`; write `testing/FR-1182/S1` and `S2`; verify both; oracle: a `db.own` that still hands ownership to the app role passes S1's write and fails S1's owner check and S2's refusal.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex -- two_roles/3 handed the build the superuser URL instead of the owner's login, so the superuser owned every table
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs:34 -- "the owner owns the tables, the run connects as the app role, and its write succeeds"
 - [ ] 1.3 Run cleanup as the owner when the roles differ (D3); verify the kit's cleanup test passes with two roles; oracle: cleanup as the app role fails on `must be owner of sequence`.
 - [ ] 1.4 Default the row-level security helper's `owner_role:` to `roles[:owner]` once `make-the-test-kits-catch-a-products-faults` 2.1 has landed; verify its `testing/FR-304/S5` passes with only `roles:` set; oracle: no default fails S5 with `42501`.
 

@@ -227,10 +227,34 @@ defmodule LagrangeTestKit.Database do
 
   defp name(role), do: login(role)[:username]
 
+  @doc """
+  The application role's default privileges in the database `url` names, as the
+  superuser there: read and write every public table, use every public sequence, and the
+  same on what `owner` creates later. No ownership and no `TRUNCATE`.
+  """
+  @spec grant(String.t(), String.t(), String.t()) :: :ok
+  def grant(url, owner, app) do
+    with_url(url, fn conn ->
+      for sql <- [
+            ~s(GRANT USAGE ON SCHEMA public TO "#{app}"),
+            ~s(GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "#{app}"),
+            ~s(GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "#{app}"),
+            ~s(ALTER DEFAULT PRIVILEGES FOR ROLE "#{owner}" IN SCHEMA public ) <>
+              ~s(GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "#{app}"),
+            ~s(ALTER DEFAULT PRIVILEGES FOR ROLE "#{owner}" IN SCHEMA public ) <>
+              ~s(GRANT USAGE, SELECT ON SEQUENCES TO "#{app}")
+          ],
+          do: Postgrex.query!(conn, sql, [])
+    end)
+
+    :ok
+  end
+
   defp two_roles(build, nil, _grants), do: build
 
-  defp two_roles(build, roles, _grants) do
+  defp two_roles(build, roles, grants) do
     owner = roles.owner[:username]
+    app = roles.app[:username]
 
     fn url ->
       "/" <> database = URI.parse(url).path
@@ -246,6 +270,11 @@ defmodule LagrangeTestKit.Database do
       with_url(maintenance, fn conn ->
         Enum.each([roles.owner, roles.app], &upsert_role(conn, &1))
       end)
+
+      case grants do
+        {module, function} -> apply(module, function, [url, owner, app])
+        nil -> grant(url, owner, app)
+      end
 
       :ok
     end

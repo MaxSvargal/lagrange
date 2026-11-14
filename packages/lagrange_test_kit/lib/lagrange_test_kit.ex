@@ -280,7 +280,10 @@ defmodule LagrangeTestKit do
         Keyword.merge(opts,
           app: Mix.Project.config()[:app],
           migrations: migrations,
-          deps: Mix.Project.deps_path()
+          deps: Mix.Project.deps_path(),
+          roles:
+            opts[:roles] ||
+              LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles]
         )
       )
 

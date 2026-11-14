@@ -1,6 +1,6 @@
 defmodule LagrangeTestKit.TemplateRolesTest do
   @moduledoc "`testing/FR-1182`: a template built with an owner and an application role."
-  # protects: the owner keeps every table, the app role connects with only its grants, each role pair names its own template, and cleanup truncates as the owner
+  # protects: the owner keeps every table, the app role connects with only its grants, and each role pair names its own template
 
   # Sync: node_global -- it builds templates on the shared server under the role lock
   use ExUnit.Case, async: false
@@ -25,6 +25,41 @@ defmodule LagrangeTestKit.TemplateRolesTest do
 
     on_exit(fn -> drop_all([file], names) end)
     %{files: [file], names: names}
+  end
+
+  describe "testing/FR-1182/S1" do
+    @describetag scenario: "testing/FR-1182/S1"
+
+    @tag subject: "testing/FR-1182/S1"
+    test "the owner owns the tables, the run connects as the app role, and its write succeeds",
+         %{files: files, names: names} do
+      run = open(files, owner: names.owner, app: names.app)
+
+      assert owners(run.url) == [names.owner]
+
+      as(run.url, names.app, fn conn ->
+        assert %{rows: [[user]]} = Postgrex.query!(conn, "SELECT current_user", [])
+        assert user == names.app
+        Postgrex.query!(conn, "INSERT INTO shop_items (name) VALUES ('kept')", [])
+        assert %{rows: [["kept"]]} = Postgrex.query!(conn, "SELECT name FROM shop_items", [])
+      end)
+    end
+  end
+
+  describe "testing/FR-1182/S2" do
+    @describetag scenario: "testing/FR-1182/S2"
+
+    @tag subject: "testing/FR-1182/S2"
+    test "the app role cannot alter a table", %{files: files, names: names} do
+      run = open(files, owner: names.owner, app: names.app)
+
+      as(run.url, names.app, fn conn ->
+        assert {:error, %Postgrex.Error{} = error} =
+                 Postgrex.query(conn, "ALTER TABLE shop_items ADD COLUMN extra int", [])
+
+        assert Exception.message(error) =~ "must be owner"
+      end)
+    end
   end
 
   describe "testing/FR-1182/S3" do
@@ -120,6 +155,13 @@ defmodule LagrangeTestKit.TemplateRolesTest do
     Database.close(run)
     String.replace_suffix(run.url, "/" <> run.database, "/postgres")
   end
+
+  defp login(url, name) do
+    uri = URI.parse(url)
+    URI.to_string(%{uri | userinfo: "#{name}:#{name}"})
+  end
+
+  defp as(url, name, fun), do: as(login(url, name), fun)
 
   defp as(url, fun) do
     %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = URI.parse(url)

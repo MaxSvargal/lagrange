@@ -28,7 +28,8 @@ defmodule Lagrange.Platform.Suite do
   and an `after` that starts the application named by `app`, then the caller's `after`, whose
   config the sweeper may need, then the sweeper. Without `migrations` there is no `build`, for a VM that only boots the
   application on a database a suite made. Options: `app`, `migrations`, `deps`, `repos` (further repos), `oban`,
-  `config` (rows), `after`, and `reaper` or `sweeper`, where `false` or a module replaces
+  `config` (rows), `after`, `roles` (`[owner: o, app: a]`, whose owner builds the template,
+  `testing/FR-1182`), and `reaper` or `sweeper`, where `false` or a module replaces
   the extension's.
   """
   @spec prepare(module(), keyword()) :: keyword()
@@ -56,7 +57,7 @@ defmodule Lagrange.Platform.Suite do
 
     build =
       opts[:migrations] &&
-        Template.build(opts[:migrations], opts[:deps], repo.config()[:username])
+        Template.build(opts[:migrations], opts[:deps], opts[:roles] || repo.config()[:username])
 
     [
       repos: Enum.uniq([repo | Keyword.get(opts, :repos, [])]),
