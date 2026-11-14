@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - {id: deployment/FR-387/S1, test: test/lagrange_serve_script_test.exs, app: lagrange_host}
+  - {id: deployment/FR-387/S2, test: test/lagrange_serve_script_test.exs, app: lagrange_host}
+  - {id: deployment/FR-387/S3, test: test/loop_serve_test.exs, app: lagrange_host}
+  - {id: deployment/FR-388/S1, test: test/lagrange_serve_script_test.exs, app: lagrange_host}
+  - {id: deployment/FR-388/S2, test: test/loop_serve_test.exs, app: lagrange_host}
+  - {id: deployment/FR-388/S3, test: test/lagrange_serve_script_test.exs, app: lagrange_host}
+  - {id: deployment/FR-389/S1, test: test/lagrange_serve_watch_test.exs, app: lagrange_host}
+  - {id: deployment/FR-389/S2, test: test/lagrange_serve_watch_test.exs, app: lagrange_host}
+  - {id: deployment/FR-389/S3, test: test/lagrange_serve_watch_test.exs, app: lagrange_host}
