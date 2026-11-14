@@ -1,0 +1,594 @@
+# gates Specification
+
+## Purpose
+How a gate or hook run is split into lanes, records a pass, hands a lane back, merges a trial tree and shares a machine's slots.
+
+## Requirements
+
+### Requirement: `testing/FR-902` — every test lane passes its share of the cases
+
+Every `mix test` lane the runner starts SHALL pass `--max-cases`, its own or
+the budget's share, so the lanes that run at once add up to the budget's
+cases.
+
+#### Scenario: a single lane carries the cap {#testing/FR-902/S1}
+- **WHEN** a table's `:single` lanes are run
+- **THEN** each lane's command carries `--max-cases`, and the shares of the lanes at once add up to at most the budget's cases
+
+### Requirement: `testing/FR-903` — a seed-repeat run holds a unit per test VM and compiles once
+
+Each seeded `mix test` run of `package_repeat` and `product_repeat` SHALL
+hold a unit of the shared pool, and a directory SHALL compile once per repeat
+step.
+
+#### Scenario: many changed packages stay within the pool {#testing/FR-903/S1}
+- **WHEN** `package_repeat` runs over six changed packages with three seeds each and a pool of two units
+- **THEN** no more than two `mix test` processes run at any moment
+
+### Requirement: `testing/FR-904` — a runaway test VM is stopped and named
+
+The lane runner SHALL sample the resident memory of each OS process it starts
+and of that process's children, and SHALL kill one whose total passes a cap
+(`GATEHOUSE_LANE_RSS_CAP`, default 4 GB). The lane SHALL fail with a message
+naming the lane, its peak and the cap. The run SHALL record each lane's peak
+for the budget.
+
+#### Scenario: a lane over the cap fails naming it {#testing/FR-904/S1}
+- **WHEN** a lane's process grows past a 100 MB cap
+- **THEN** it is killed and the run fails naming the lane, its peak and the cap
+
+### Requirement: `testing/FR-937` — a machine-wide share refuses a whole claim
+
+A module SHALL NOT claim a machine-wide resource with `:exclusive`, because taking every unit at once starves against the other runs on the machine. The refusal SHALL name the share. It SHALL come before the claim waits, and when the kit's hook sees the declaration, as the module loads. A claim of units on the same share SHALL still be granted.
+
+#### Scenario: a declaration fails its file as it loads {#testing/FR-937/S1}
+- **WHEN** a module using the shares kit or the kit's data or conn case declares `shares: [name: :exclusive]` on a machine-wide resource
+- **THEN** compiling it raises, naming the share
+
+#### Scenario: a claim is refused without waiting {#testing/FR-937/S2}
+- **GIVEN** a machine-wide resource with a unit held
+- **WHEN** another process claims it with `:exclusive`
+- **THEN** the claim raises at once, naming the share, and takes no unit
+
+#### Scenario: other claims stand {#testing/FR-937/S3}
+- **WHEN** a module declares a unit of a machine-wide resource, or `:exclusive` on a resource of its own run
+- **THEN** the module compiles and its claim is granted
+
+### Requirement: `testing/FR-1009` — a fresh checkout's first test run has its dependencies
+
+A product's `test`, `precommit` and `prepush` aliases SHALL each start by
+fetching the dependencies of the alias's environment when the product's
+`mix.lock` names a dependency the deps directory lacks, and SHALL fetch
+nothing otherwise. A generated app SHALL get the step, and the kernel's
+upgrade SHALL add it to an existing product's aliases.
+
+#### Scenario: the first test run after a dev fetch {#testing/FR-1009/S1}
+- **GIVEN** a product whose only path to `lazy_html` is a Lagrange package's `only: :test` declaration, in a checkout where only `mix deps.get` has run
+- **WHEN** `mix test` runs
+- **THEN** `lazy_html` is fetched and the suite runs, with no `MIX_ENV=test mix deps.get` by hand
+
+#### Scenario: a complete checkout fetches nothing {#testing/FR-1009/S2}
+- **WHEN** every dependency the lock names is in the deps directory and `mix test` runs
+- **THEN** no fetch runs
+
+#### Scenario: the bump adds the step {#testing/FR-1009/S3}
+- **WHEN** the kernel's upgrade runs on a product whose `test`, `precommit` and `prepush` aliases lack the step
+- **THEN** each alias starts with it, and a second run changes nothing
+
+### Requirement: `testing/FR-924` — a check that could not run is not a pass
+
+A check that blocks SHALL fail when it could not reach its verdict, and name what stopped it. A report-only check that could not reach its verdict SHALL report it as `warned` or `skipped`, never `ok`. A gate configuration that names a path or glob matching nothing SHALL fail.
+
+#### Scenario: a boundary check that cannot compile {#testing/FR-924/S1}
+- **WHEN** a package fails to compile under the boundary check
+- **THEN** the step fails and names the package
+
+#### Scenario: a missing tool {#testing/FR-924/S2}
+- **WHEN** the `openspec` CLI is absent during validation
+- **THEN** the step fails and names the CLI
+
+#### Scenario: a dead path {#testing/FR-924/S3}
+- **WHEN** a gate names a baseline file that does not exist, or a glob matching no file
+- **THEN** the step fails and names that entry
+
+### Requirement: `testing/FR-925` — the push gate does not depend on one machine's hook
+
+A checkout's hook path SHALL be checkable, and a path that is absolute or leads outside that checkout SHALL be a finding.
+
+#### Scenario: a hook from another checkout {#testing/FR-925/S2}
+- **WHEN** a checkout's hook path points into another checkout
+- **THEN** the hook check fails and names both paths
+
+### Requirement: `testing/FR-933` — a container a gate removes takes its volumes with it
+
+A gate or test harness that removes a container SHALL remove the anonymous
+volumes the container's image declares with it. A Postgres image declares one,
+and a removal that keeps it leaves about 70 MB on the disk for every run.
+
+#### Scenario: a removal that keeps the volumes {#testing/FR-933/S1}
+- **WHEN** framework code or a script runs `docker rm` without `-v`
+- **THEN** the gate fails and names the line
+
+### Requirement: `testing/FR-1002` — installing the gates points git at their hooks
+
+`mix gatehouse.install` SHALL add `gatehouse.githooks` to the product's
+`setup` alias and run it. It SHALL keep a `core.hooksPath` that names a
+directory outside any gatehouse's `priv/githooks`.
+
+#### Scenario: a fresh install {#testing/FR-1002/S1}
+- **WHEN** `mix gatehouse.install` runs in a checkout with no `core.hooksPath`
+- **THEN** `core.hooksPath` names the gatehouse's `priv/githooks` relative to the top level, and the `setup` alias holds `gatehouse.githooks`
+
+#### Scenario: a product's own hooks {#testing/FR-1002/S2}
+- **WHEN** `core.hooksPath` names `.githooks` and `mix gatehouse.install` runs
+- **THEN** `core.hooksPath` still names `.githooks`
+
+### Requirement: `testing/FR-1043` - a push to main that removes a package a product still names is refused
+
+Before a push to main, when the pushed range deletes or renames a
+directory under `packages/`, the gate SHALL read the `mix.exs` files of
+each product in the canary file and SHALL refuse the push when one of
+them names the removed package as a dependency. The refusal SHALL name
+the product, the file and line, the package and the commit that removed
+it. The check SHALL read the products' dependency lists without
+building them. A product that cannot be fetched SHALL be reported as
+unchecked and SHALL NOT refuse the push. A range that removes no
+package SHALL skip the check.
+
+#### Scenario: a removed package a product still names {#testing/FR-1043/S1}
+- **GIVEN** a pushed range whose commit deletes `packages/lagrange_platform`, and a canary product whose `apps/app/mix.exs` lists `{:lagrange_platform, ...}`
+- **WHEN** the pre-push to main runs
+- **THEN** the push is refused naming the product, `apps/app/mix.exs` and its line, `lagrange_platform` and the commit
+
+#### Scenario: no product names it {#testing/FR-1043/S2}
+- **GIVEN** a pushed range that deletes a package no canary product lists
+- **WHEN** the pre-push to main runs
+- **THEN** the check passes and names the package as unused by every product
+
+#### Scenario: a product out of reach {#testing/FR-1043/S3}
+- **GIVEN** the range of S1 and a canary product that cannot be fetched
+- **WHEN** the pre-push to main runs
+- **THEN** that product is reported as unchecked, and the push is refused only for the products the check could read
+
+### Requirement: `testing/FR-1044` - a change that breaks a product without a Breaking entry is named
+
+When the canary reports a product failing at the pushed head, it SHALL
+name each package that the pushed range changed whose `CHANGELOG.md`
+gained no line under a `### Breaking` heading in that range. A failing
+product with every changed package's Breaking entry present SHALL be
+reported as before.
+
+#### Scenario: a breaking change without its entry {#testing/FR-1044/S1}
+- **GIVEN** a pushed range that changes `packages/gatehouse_openspec/lib` and adds no line under `### Breaking` in its `CHANGELOG.md`, and a canary product whose precommit fails at the head
+- **WHEN** the canary runs
+- **THEN** its report names `gatehouse_openspec` as missing a Breaking entry, beside the product's failing step
+
+#### Scenario: the entry is there {#testing/FR-1044/S2}
+- **GIVEN** the range of S1 adding a line under `### Breaking` in `packages/gatehouse_openspec/CHANGELOG.md`
+- **WHEN** the canary runs
+- **THEN** its report names the failing product and step, and no missing entry
+
+### Requirement: `testing/FR-1052` - the package surface step reuses what an unchanged file told it
+
+`package_surface` SHALL derive each file's facts in one parse and one
+walk, keep them in the gate's content-keyed source cache, and read them
+back for a file whose content and scanning module are unchanged. Its
+findings SHALL be the findings it reports without the cache.
+
+#### Scenario: a second run parses nothing {#testing/FR-1052/S1}
+- **GIVEN** a fixture repository of two packages, one naming the other's export, after one `package_surface` run
+- **WHEN** the step runs again with no file changed
+- **THEN** no file is parsed and the findings equal the first run's
+
+#### Scenario: an edited file is read again {#testing/FR-1052/S2}
+- **GIVEN** the fixture of S1 after one run
+- **WHEN** the consumer file stops naming the export and the step runs again
+- **THEN** only that file is parsed and the export is reported unused
+
+### Requirement: `testing/FR-1054` - the boundary step reports a violation without a forced recompile
+
+`boundary.packages` SHALL report every Boundary violation of a package
+whose build is current, without recompiling the package's unchanged
+modules, and SHALL report the same violations as a forced recompile.
+
+#### Scenario: a violation in an unchanged module {#testing/FR-1054/S1}
+- **GIVEN** a fixture package compiled once, with a module that calls another boundary's private module
+- **WHEN** `boundary.packages` runs with no source changed since that compile
+- **THEN** it fails naming the module and the call, and no module of the package is recompiled
+
+#### Scenario: no build yet {#testing/FR-1054/S2}
+- **GIVEN** the fixture package of S1 with no `_build`
+- **WHEN** `boundary.packages` runs
+- **THEN** it compiles the package and fails naming the same module and call
+
+### Requirement: `testing/FR-1111` - a pass proven in another checkout is imported when its tree is this one's
+
+`mix gatehouse.passed.import <gate> <commit> --from <ssh-target>:<checkout-path>` SHALL read the remote `_build/<gate>.passed` and SHALL append a row for `commit` to the local `_build/<gate>.passed`, with a fourth column `from:<ssh-target>`, only when the remote row's tree equals the local tree of `commit` and the local tree has no tracked change at that commit. It SHALL otherwise exit 1 naming the reason (no row for the commit, a tree mismatch, a dirty tree, or the failed ssh read) and write nothing. `mix gatehouse.passed` SHALL accept a row of three or four columns alike, and its refusal SHALL name the import.
+
+#### Scenario: a remote pass of this tree {#testing/FR-1111/S1}
+- **GIVEN** a clean checkout at commit C and a remote record holding `prepush`, C and C's tree
+- **WHEN** the import runs
+- **THEN** the local record holds that row with `from:<target>` and `mix gatehouse.passed prepush C` exits 0; a remote with no row for C, or an ssh failure, exits 1 and writes nothing
+
+#### Scenario: a tree mismatch {#testing/FR-1111/S2}
+- **GIVEN** a remote row for C whose tree differs from C's local tree
+- **WHEN** the import runs
+- **THEN** it exits 1 naming the mismatch and the local record holds no row for C
+
+#### Scenario: a dirty local tree {#testing/FR-1111/S3}
+- **GIVEN** a tracked file changed since C
+- **WHEN** the import runs
+- **THEN** it exits 1 before reading the remote and writes nothing
+
+#### Scenario: old records {#testing/FR-1111/S4}
+- **GIVEN** a local record row of three columns, and another of four
+- **WHEN** `mix gatehouse.passed` asks about C
+- **THEN** both are accepted
+
+### Requirement: `testing/FR-1119` - precommit runs the whole-tree guards a diff can break
+
+`mix precommit` SHALL run every `ops/test` file that declares `@moduletag closure: :tree` when the diff touches a source the tree key covers and the file's key holds no recorded pass, SHALL record the pass it gets, and SHALL run none of them otherwise. A whole-tree guard that reads the package trees SHALL declare the tag.
+
+#### Scenario: a package edit selects the guards {#testing/FR-1119/S1}
+- **GIVEN** a recorded pass for each `closure: :tree` file in `ops/test`
+- **WHEN** a file under `packages/*/lib` changes
+- **THEN** the guards named `package_tests_test.exs` and `package_names_its_dependencies_test.exs` have no recorded pass and the step selects them
+
+#### Scenario: an unchanged tree runs none {#testing/FR-1119/S2}
+- **GIVEN** every `closure: :tree` file in `ops/test` has a recorded pass under its current key
+- **WHEN** `mix precommit` runs
+- **THEN** the step selects no file
+
+#### Scenario: the step is scoped to the sources {#testing/FR-1119/S3}
+- **GIVEN** a diff touching only `docs/`
+- **WHEN** `mix precommit` plans its steps
+- **THEN** `tree_guards` is unaffected by the diff, and it is affected by a diff touching `packages/lagrange_engine/lib`
+
+### Requirement: `testing/FR-1053` - a no-op compile rewrites no build file
+
+A `mix compile` at the repository root with no source, configuration
+or dependency changed since the last compile SHALL write no file under
+`_build/` and SHALL consolidate no protocol.
+
+#### Scenario: twice in a row {#testing/FR-1053/S1}
+- **GIVEN** a workspace compiled once in the test environment
+- **WHEN** `MIX_ENV=test mix compile --verbose` runs again
+- **THEN** it prints no `Consolidated` line, and no file under `_build/test` has a newer modification time than before the run, except `compile.boundary_view_v2` files whose bytes are unchanged
+
+### Requirement: `testing/FR-1033` - the commit gate runs beside the agent
+
+A commit in a gated checkout SHALL be made without waiting for the
+gate. The gate SHALL run on the new commit in the background and record
+a verdict keyed by the commit's tree hash, in the one record the
+hand-back and the land step also read. A further commit on top of a
+commit whose verdict is red SHALL be refused, naming the red commit, its
+failed steps and the first finding of each. The `readonly`,
+`test_integrity` and contract guards SHALL still run before the commit
+with `GATEHOUSE_ACTOR` set. When the coding loop drives the session, the
+background gate SHALL NOT start, since the loop runs the gate itself.
+
+#### Scenario: a commit returns at once {#testing/FR-1033/S1}
+- **GIVEN** a fixture checkout with the plugin's hooks and a gate whose one step sleeps 30 s
+- **WHEN** an agent runs `git commit`
+- **THEN** the commit exists within 5 s, and within 60 s a verdict for that commit is recorded as `ok`
+
+#### Scenario: committing over a red verdict {#testing/FR-1033/S2}
+- **GIVEN** the checkout of S1 whose last commit's recorded verdict failed `format` on `lib/a.ex`
+- **WHEN** the agent runs `git commit` again
+- **THEN** the hook refuses it, naming the red commit, `format` and `lib/a.ex`
+
+#### Scenario: a guard still runs first {#testing/FR-1033/S3}
+- **GIVEN** the checkout of S1 and a staged edit to a file a `readonly` row protects
+- **WHEN** the agent runs `git commit`
+- **THEN** no commit is made, the refusal names the file and `readonly`, and the step saw `GATEHOUSE_ACTOR=agent`
+
+#### Scenario: the loop drives the session {#testing/FR-1033/S4}
+- **GIVEN** the checkout of S1 with `GATEHOUSE_LOOP` set in the session's environment
+- **WHEN** the agent runs `git commit`
+- **THEN** the commit is made, and no background gate starts for it
+
+### Requirement: `testing/FR-1034` - a lane ends with a trial merge
+
+`mix gatehouse.handback` SHALL refuse a checkout with uncommitted or
+untracked work, naming the paths. Otherwise it SHALL merge the base
+branch into a throwaway worktree of the lane's head, run the whole-tree
+checks there, record the verdict under the merged tree's hash in the
+verdict record and remove the throwaway worktree.
+
+#### Scenario: uncommitted work {#testing/FR-1034/S1}
+- **GIVEN** a lane worktree with a modified tracked file `lib/a.ex`
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits non-zero, naming `lib/a.ex`, and merges nothing
+
+#### Scenario: a break only the merge shows {#testing/FR-1034/S2}
+- **GIVEN** a lane that calls a function the base has since removed, each branch green alone
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits non-zero, naming the compile error from the merged tree, and the lane's worktree is unchanged
+
+#### Scenario: a clean merge {#testing/FR-1034/S3}
+- **GIVEN** a lane whose merge with the base passes every whole-tree check
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits 0, the verdict is recorded under the merged tree's hash, and no throwaway worktree remains
+
+### Requirement: `testing/FR-1035` - a checkout runs its own agent hooks
+
+A Lagrange checkout SHALL carry agent settings that enable its own
+plugin hooks. An agent's write to a change's `contract.yaml` SHALL be
+refused with a message naming the SCR template. A session started in a
+checkout that differs from the session's project directory SHALL be told
+so at start, with the checkout's path.
+
+#### Scenario: a contract write {#testing/FR-1035/S1}
+- **GIVEN** a Lagrange checkout with its settings and an agent session
+- **WHEN** the agent writes `openspec/changes/x/contract.yaml`
+- **THEN** the write is refused, and the message names `openspec/templates/scr.md`
+
+#### Scenario: another repository's session {#testing/FR-1035/S2}
+- **GIVEN** a session whose project directory is another repository and whose working directory is a Lagrange worktree
+- **WHEN** the session starts
+- **THEN** the start context names both paths and says Lagrange's hooks are not active
+
+### Requirement: `testing/FR-1036` - a lane's brief comes from its change
+
+`mix gatehouse.brief --change <id>` SHALL print, for the contexts the
+change's tasks and impact name, what `Gatehouse.Brief` prints for one
+context, plus the doc rules whose paths those contexts hold. It SHALL
+print nothing about other contexts.
+
+#### Scenario: a one-context change {#testing/FR-1036/S1}
+- **GIVEN** a fixture change whose tasks name only `packages/lagrange_kernel/lib/lagrange/outbox.ex`
+- **WHEN** `mix gatehouse.brief --change fixture` runs
+- **THEN** it prints the outbox context's layer, exports, resources and test command, and no other context's name
+
+### Requirement: `testing/FR-1172` - a process check the tree already passed is not run again
+
+A green `mix openspec.check` SHALL append an `openspec.check` verdict,
+`status` `ok`, to the verdict record, keyed by the hash of the working
+tree it checked (`Gatehouse.Gates.tree_hash/1`) and a hash of the
+compiled modules the checks run from, and naming the commit where HEAD
+left the base (`Gatehouse.Base.fork/2`) and the actor
+(`Gatehouse.Actor.current/0`), and SHALL append none when a check
+fails or when the working tree is not that tree after the run.
+Before running a check, `mix openspec.check` SHALL print
+`openspec.check: passed on tree <short>, nothing to rerun`, run no
+check and exit 0 when the record's last `openspec.check` verdict on
+the current working-tree hash is green and names the same check
+build, fork commit and actor. With `--all`, a red verdict, no
+verdict, another check build, fork commit or actor it SHALL run every
+check over every open change, archived change and spec.
+`mix prepush` SHALL run `mix openspec.check --all`.
+
+#### Scenario: a second run on the same tree runs nothing {#testing/FR-1172/S1}
+- **GIVEN** a green `mix openspec.check` recorded on the working tree
+- **WHEN** `mix openspec.check` runs again on the same tree with no `--all`
+- **THEN** it prints `openspec.check: passed on tree <short>, nothing to rerun`, runs no check and exits 0
+
+#### Scenario: an edit, a failure or --all runs every check {#testing/FR-1172/S2}
+- **GIVEN** a green `mix openspec.check` recorded on a tree
+- **WHEN** a change's `tasks.md` is edited, or `--all` is given, or the last verdict on the tree is red or names another check build, fork commit or actor
+- **THEN** every check runs, and a run whose check fails appends no verdict
+
+#### Scenario: a broken change outside the diff still fails {#testing/FR-1172/S3}
+- **GIVEN** a branch whose diff touches one change, and another open change, untouched by the diff, that holds a file no change may hold, and a green `openspec.check` verdict recorded on the tree
+- **WHEN** `mix openspec.check --all` runs, as `mix prepush` runs it
+- **THEN** it fails naming the other change's file
+
+### Requirement: `testing/FR-1176` - a product in the Lagrange tree is built from the commit under test
+
+The canary file SHALL accept a product declared by a directory of the
+Lagrange checkout (`path:`) in place of a git source. The canary SHALL
+copy that directory as the checkout's `HEAD` holds it into the
+product's working directory under `tmp/canary/`, with no clone and no
+git credentials, commit the copy in a repository of its own, and drop
+the files the commit no longer holds while keeping the product's
+`deps` and `_build`. It SHALL build that product with the steps,
+results and `blocking:` rule of a cloned product (`testing/FR-295`),
+with `LAGRANGE_PATH` set to the checkout and `GATEHOUSE_PATH` set to
+the checkout's `packages` directory. The step's recorded input for such
+a product SHALL be the directory's tree at `HEAD`, and the removed
+package refusal (`testing/FR-1043`) SHALL read its `mix.exs` as it
+reads a cloned product's. The canary file SHALL name the in-repo
+example product `examples/gatehouse_phoenix` as blocking.
+
+#### Scenario: an in-repo product builds from the commit with no clone {#testing/FR-1176/S1}
+- **GIVEN** a checkout whose canary file declares `fixture: [path: "example"]`, and a file under `example/` that is not committed
+- **WHEN** the canary runs, then runs again after a commit deletes a file under `example/`
+- **THEN** each run prints `ok fixture test` with the Lagrange commit, the product sees `GATEHOUSE_PATH` as the checkout's `packages`, its working directory is the top of its own repository, the uncommitted file and the deleted file are absent, and `_build` stays
+
+#### Scenario: a change to an in-repo product changes the step's input {#testing/FR-1176/S2}
+- **WHEN** a commit changes a file under the product's directory
+- **THEN** the canary's stamp names the directory's new tree, not the old one
+
+#### Scenario: a removed package an in-repo product names {#testing/FR-1176/S3}
+- **GIVEN** an in-repo product whose `mix.exs` names `gatehouse_openspec`
+- **WHEN** the pushed range removes `packages/gatehouse_openspec`
+- **THEN** the canary refuses and names the product's `mix.exs` line and the package
+
+#### Scenario: the example product is a blocking canary product {#testing/FR-1176/S4}
+- **WHEN** the canary reads Lagrange's own canary file
+- **THEN** it names `example` with `examples/gatehouse_phoenix`, blocking, and that product's `mix.exs` takes its gatehouse packages from `GATEHOUSE_PATH`
+
+### Requirement: `testing/FR-1171` - the telemetry rule reads no product configuration
+
+The events that `Lagrange.Observability.Catalog.events/0` lists to the telemetry
+source rule SHALL NOT depend on the configured product, so the rule gives its
+verdict in a VM where `config :lagrange_kernel, :product` is not set.
+
+#### Scenario: no product is configured {#testing/FR-1171/S1}
+- **GIVEN** a VM where `:product` under `:lagrange_kernel` is not set
+- **WHEN** `Lagrange.Observability.Catalog.events/0` is called
+- **THEN** it returns the platform's hand-written events and the verification event, and raises nothing
+
+### Requirement: `testing/FR-1184` - a prepared worktree has the checkout's asset dependencies
+
+A worktree that `mix gatehouse.lane.new` or the coding loop prepares for gates
+SHALL hold `assets/node_modules`. When the source checkout has
+`assets/node_modules`, it SHALL be cloned in, copy-on-write where the OS allows.
+When it has none and the new tree holds `assets/package-lock.json`, `npm ci`
+SHALL run in its `assets`. A missing `npm` or a failed install SHALL be reported
+as a note and SHALL NOT fail the preparation.
+
+#### Scenario: cloned from the checkout {#testing/FR-1184/S1}
+- **GIVEN** a checkout holding `assets/node_modules`
+- **WHEN** `mix gatehouse.lane.new one` runs
+- **THEN** the lane's `assets/node_modules` is a directory of its own with the checkout's contents
+
+#### Scenario: installed when the checkout has none {#testing/FR-1184/S2}
+- **GIVEN** a checkout without `assets/node_modules` and a tree holding `assets/package-lock.json`
+- **WHEN** `mix gatehouse.lane.new one` runs
+- **THEN** `npm ci` ran in the lane's `assets`
+
+#### Scenario: no npm {#testing/FR-1184/S3}
+- **GIVEN** no `npm` on the path and a tree holding `assets/package-lock.json`
+- **WHEN** the worktree is prepared
+- **THEN** a note names `assets`, the worktree is created and the preparation goes on
+
+#### Scenario: the loop's worktrees {#testing/FR-1184/S4}
+- **GIVEN** a loop checkout holding `assets/node_modules`
+- **WHEN** the loop adds a change's worktree
+- **THEN** the worktree's `assets/node_modules` is a clone of it
+
+### Requirement: `testing/FR-1191` - `mix gatehouse.passed.record GATE` records a gate's pass for HEAD
+
+`mix gatehouse.passed.record GATE` SHALL record a pass of `GATE` at `HEAD` in
+the `_build/GATE.passed` ledger that `mix gatehouse.passed` reads. On a tree
+with a tracked file changed it SHALL record nothing, say so and exit 1. A
+product whose `prepush` is a plain mix alias ends the alias with
+`gatehouse.passed.record prepush`, so the pre-push hook finds the pass.
+
+#### Scenario: a clean tree is recorded and a dirty one is refused {#testing/FR-1191/S1}
+- **GIVEN** a repository with one commit
+- **WHEN** a tracked file is changed and the task runs, then the change is reverted and the task runs again
+- **THEN** the first run exits 1 with no ledger written, and the second records `HEAD`, which `Gatehouse.Gates.passed?/3` reads as passed
+
+### Requirement: `testing/FR-1181` - gate runs on one machine take a slot from one pool
+
+A gate command a project's `mix.exs` wraps with `Gatehouse.GateSlot.alias/2`
+SHALL hold one gate slot of the machine before Mix compiles anything for it,
+and SHALL release it when the command returns, raises or its process dies,
+with nothing left for anyone to kill or clean up. A slot SHALL be a listening
+loopback port the command's own process holds, so the kernel frees it with
+that process; there SHALL be no daemon. The pool SHALL hold
+`GATEHOUSE_GATE_SLOTS` slots when that is a positive integer, and otherwise
+the larger of 1 and the smaller of the schedulers over 4 and the free memory
+over 6 GiB, read each time a command looks for a slot. A command marked heavy
+SHALL take only the pool's first slots, all but one when the pool holds two
+or more, so a light command finds a slot no heavy command holds. A command
+that finds every slot it may take held SHALL print one line naming its label
+and each holder's label, pid and directory, then wait with no time limit and
+run once a slot frees. A command started by a holder, or inside a heavy run
+(`testing/FR-935`), SHALL run at once and take no slot. The repository's
+`mix precommit`, `mix prepush`, `mix test.lanes`, `mix test.affected`, its
+lane sets, `mix openspec.check` and `mix gatehouse.handback` SHALL be wrapped;
+`mix prepush`, `mix test.lanes` and `mix gatehouse.handback` as heavy.
+
+#### Scenario: a free slot runs at once {#testing/FR-1181/S1}
+- **WHEN** a command asks for a slot and one is free
+- **THEN** it runs at once, and a command that raises still frees its slot
+
+#### Scenario: a full pool waits and says for whom {#testing/FR-1181/S2}
+- **WHEN** `GATEHOUSE_GATE_SLOTS` is 1, a holder runs, and a second command asks
+- **THEN** the second prints one line naming the holder's label, pid and directory, waits, and runs once the holder is out
+
+#### Scenario: a killed holder frees its slot {#testing/FR-1181/S3}
+- **WHEN** the one holder is killed with `SIGKILL` while a command waits
+- **THEN** the waiter runs at once, and nothing removed a file or killed a process for it
+
+#### Scenario: a holder's children reuse its slot {#testing/FR-1181/S4}
+- **WHEN** a holder of the only slot starts a command that asks for a slot, and a process inside a heavy run asks for one
+- **THEN** each runs at once and takes no slot, and a process started by a dead holder waits like any other
+
+#### Scenario: the pool size is configurable and derived {#testing/FR-1181/S5}
+- **WHEN** `GATEHOUSE_GATE_SLOTS` is 2 and three commands ask, and again with it unset, 0 or not an integer
+- **THEN** two run side by side and the third waits, and unset, 0 or not an integer give the larger of 1 and the smaller of schedulers over 4 and free GiB over 6
+
+#### Scenario: a heavy command leaves one slot to light ones {#testing/FR-1181/S6}
+- **WHEN** the pool holds 2 slots, one heavy command holds one, and a second heavy and a light command ask
+- **THEN** the light command runs at once and the second heavy command waits for the first
+
+#### Scenario: the slot comes before the compile {#testing/FR-1181/S7}
+- **WHEN** a project's alias wraps `compile` and every slot is held
+- **THEN** the alias prints its wait line and compiles nothing until a slot frees
+
+#### Scenario: the repository's gate commands are wrapped {#testing/FR-1181/S8}
+- **WHEN** the root `mix.exs` is read
+- **THEN** `precommit`, `prepush`, `test.lanes`, `test.affected`, `test.contracts`, `test.tiers`, `test.live`, `openspec.check` and `gatehouse.handback` call `Gatehouse.GateSlot.alias/2`, and `prepush`, `test.lanes` and `gatehouse.handback` as heavy
+
+### Requirement: `testing/FR-1214` - the base resolves with its source
+
+`Gatehouse.Base.resolve/1` SHALL return the base ref and the source that gave
+it, in this order: the `--base` flag, the `GATEHOUSE_BASE` environment
+variable, the `base:` setting of `.gatehouse.exs`, `main`. No other
+environment variable SHALL decide the base.
+
+#### Scenario: the repository beats a stale variable name {#testing/FR-1214/S1}
+- **GIVEN** `.gatehouse.exs` with `base: "main"` and the variable `RESHER_BASE_REF=develop`
+- **WHEN** `Gatehouse.Base.resolve/1` runs
+- **THEN** it returns `main` from `.gatehouse.exs`
+
+#### Scenario: an explicit override wins {#testing/FR-1214/S2}
+- **GIVEN** `GATEHOUSE_BASE=release` and `base: "main"`
+- **WHEN** `Gatehouse.Base.resolve/1` runs
+- **THEN** it returns `release` from the environment
+
+### Requirement: `testing/FR-1215` - a diff gate names its base source
+
+A diff check SHALL print `base: REF (from SOURCE)` once per run, SHALL record
+the same in its verdict, and SHALL warn when `GATEHOUSE_BASE` is set and
+differs from the setting of `.gatehouse.exs`.
+
+#### Scenario: the source is printed {#testing/FR-1215/S1}
+- **GIVEN** `.gatehouse.exs` with `base: "main"`
+- **WHEN** `mix precommit` runs
+- **THEN** its output holds `base: main (from .gatehouse.exs)`
+
+#### Scenario: a differing override warns {#testing/FR-1215/S2}
+- **GIVEN** `GATEHOUSE_BASE=develop` and `base: "main"`
+- **WHEN** `mix precommit` runs
+- **THEN** a warning names both values
+
+### Requirement: `testing/FR-1216` - hooks read the base from one command
+
+`mix gatehouse.base` SHALL print the resolved ref and its source, and the
+plugin's hook scripts SHALL use it where they need a base.
+
+#### Scenario: the command prints the pair {#testing/FR-1216/S1}
+- **GIVEN** `base: "main"` in `.gatehouse.exs`
+- **WHEN** `mix gatehouse.base` runs
+- **THEN** it prints `main` and `.gatehouse.exs`
+
+### Requirement: `testing/FR-1210` - the handback's workstation run takes no heavy slot
+
+When `.gatehouse.exs` names a loop host for handbacks, `mix gatehouse.handback`
+SHALL run in the trial-merge worktree only the checks that do not take the
+heavy-run slot of `testing/FR-935`, and SHALL NOT take that slot or run the
+canary. It SHALL print the heavy tiers it left to the host.
+
+#### Scenario: no slot is taken {#testing/FR-1210/S1}
+- **GIVEN** a configured loop host and a committed lane
+- **WHEN** `mix gatehouse.handback` runs on the workstation
+- **THEN** the heavy-run port stays free throughout the run, the canary does not run, and the output lists the heavy tiers left to the host
+
+#### Scenario: no host configured {#testing/FR-1210/S2}
+- **GIVEN** no loop host in `.gatehouse.exs`
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it runs the whole prepush gate locally as before
+
+### Requirement: `testing/FR-1211` - the handback's heavy tiers run on the loop host
+
+The handback SHALL start `lagrange-prepush BRANCH SHA` on the configured host
+for the merged commit, wait for its exit file, run `mix gatehouse.passed.import
+prepush SHA --from TARGET:PATH`, and record the verdict `ok` only when the
+local checks and the imported pass both passed. When the host cannot be
+reached or does not hold the commit, it SHALL record `pending-heavy` and print
+the commands that finish the run.
+
+#### Scenario: both halves pass {#testing/FR-1211/S1}
+- **GIVEN** a host seam whose prepush exits 0 and whose pass imports
+- **WHEN** the handback runs
+- **THEN** the verdict under the merged tree is `ok`
+
+#### Scenario: the host is down {#testing/FR-1211/S2}
+- **GIVEN** a host seam that refuses to connect
+- **WHEN** the handback runs
+- **THEN** the verdict is `pending-heavy` and the output names `lagrange-prepush` and `mix gatehouse.passed.import` with the commit
