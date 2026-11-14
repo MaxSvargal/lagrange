@@ -37,7 +37,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
-      mix lagrange.loop rehearse CHANGE [--model NAME]  # one real turn on a scratch repo, as CHANGE's rehearsal.txt
+      mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
+      mix lagrange.loop rehearse --stale          # one turn for every open change whose rehearsal names another lib tree
       mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
@@ -154,7 +155,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     context_tokens: :integer,
     since: :string,
     next: :string,
-    rev: :integer
+    rev: :integer,
+    stale: :boolean
   ]
 
   @impl Mix.Task
@@ -165,6 +167,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     stream = opts[:stream]
+    stale = opts[:stale] == true
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
@@ -268,8 +271,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["record_turn", transcript, name] ->
         record_turn(transcript, name)
 
-      ["rehearse", change] ->
-        with_repo(fn -> rehearse(change, opts, profile) end)
+      ["rehearse" | names] when names != [] or stale ->
+        with_repo(fn -> rehearse(names, opts, profile) end)
 
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
@@ -288,7 +291,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -372,14 +375,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp rehearse(change, opts, profile) do
+  defp rehearse(names, opts, profile) do
+    root = File.cwd!()
+
     rehearsal =
       [model: opts[:model], profile: profile, progress: &say/1] ++
         if(cli = opts[:agent_cli], do: [executable: cli], else: [])
 
-    case Lagrange.Loop.Rehearsal.run(File.cwd!(), change, rehearsal) do
-      {:ok, :converged, path} -> Mix.shell().info(File.read!(path) <> "\nwrote #{path}")
-      {:error, text} -> Mix.raise(text)
+    stale = if opts[:stale], do: Lagrange.Loop.Rehearsal.stale(root), else: []
+
+    case Enum.uniq(names ++ stale) do
+      [] ->
+        Mix.shell().info(
+          "no open change holds a rehearsal of another lib tree: nothing to rehearse"
+        )
+
+      changes ->
+        case Lagrange.Loop.Rehearsal.run(root, changes, rehearsal) do
+          {:ok, :converged, [path | _] = paths} ->
+            Mix.shell().info(
+              File.read!(path) <> "\n" <> Enum.map_join(paths, "\n", &"wrote #{&1}")
+            )
+
+          {:error, text} ->
+            Mix.raise(text)
+        end
     end
   end
 

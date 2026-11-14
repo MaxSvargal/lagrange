@@ -40,6 +40,15 @@ host that never sleeps and cannot step outside the grants.
 - **Three new figures in `mix lagrange.loop metrics`** (`coding-loop/FR-369`):
   asks per day and their age, minutes the host sat idle with a red verdict,
   and the share of runs that closed with no person or orchestrator touch.
+- **One verdict waiter per batch chain** (`coding-loop/FR-439`, amended
+  2026-11-14). A runner process, not a model turn, follows every batch of a
+  chain; the orchestrator or person is woken only on a red no rule handles,
+  an ask outside the policy, or once when the whole chain is green. On
+  2026-11-14 the orchestrator woke by hand three times in one batch chain
+  for events a rule or the policy could have taken.
+- **Wake cost in `metrics`** (`coding-loop/FR-369`, amended). The same
+  requirement shows the orchestrator session's wake-ups per day and the
+  tokens per wake from `Lagrange.Loop.Spend`, with a weekly target that falls.
 
 ## Non-Goals
 
@@ -57,7 +66,18 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-365` to `FR-369`.
+- `coding-loop`: `coding-loop/FR-365` to `FR-369` (`FR-369` amended), and `coding-loop/FR-439` (added).
+
+## Metric
+
+- Orchestrator wake-ups per day (`metrics`, `coding-loop/FR-369`): not yet
+  measured; the first week records the baseline (task 3.3, `MEASURED
+  <date>`); target: each ISO week below the week before until the policy's
+  floor, falsified by a week that is not lower (`coding-loop/FR-369/S3`).
+- Tokens per wake, median and largest, from `Lagrange.Loop.Spend`: same
+  record, same target and falsifier.
+- Wakes in a chain of N green batches: 3 manual wakes in one chain on
+  2026-11-14; target 1 (`coding-loop/FR-439/S1`).
 
 ## Impact
 

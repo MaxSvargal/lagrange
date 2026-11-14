@@ -305,9 +305,9 @@ defmodule Ops.Canary do
   Refuses a pushed range that removes a package a product still names
   (`testing/FR-1043`). The range runs from the merge base of `@{push}`, else
   `origin/main`, to `HEAD`; a package is a `mix.exs` under `packages/` that
-  no other package holds. Each product is fetched into `dir` and its tracked
-  `mix.exs` files outside `test`, `priv` and `deps` are read as code, never
-  built. A product that cannot be fetched is printed as unchecked.
+  no other package holds. Each product is fetched into `dir` and its root
+  `mix.exs` and, under its `apps_path:`, each app's `mix.exs` are read as code,
+  never built (`testing/FR-1064`). A product that cannot be fetched is printed as unchecked.
   """
   @spec removed(Path.t(), Path.t()) :: :ok | {:error, String.t()}
   def removed(root, dir) do
@@ -491,18 +491,61 @@ defmodule Ops.Canary do
     String.trim(sha)
   end
 
+  # The product's Mix projects as Mix loads them: the root `mix.exs` and, under
+  # a root `apps_path:`, each `<apps_path>/*/mix.exs` (`testing/FR-1064`).
   defp named_deps(checkout) do
-    {out, 0} = System.cmd("git", ["ls-files", "--", "*mix.exs"], cd: checkout)
+    files =
+      case File.read(Path.join(checkout, "mix.exs")) do
+        {:ok, text} -> ["mix.exs" | apps(checkout, apps_path(checkout, text))]
+        {:error, _} -> []
+      end
 
-    for file <- String.split(out, "\n", trim: true),
-        Path.basename(file) == "mix.exs",
-        not Enum.any?(
-          Path.split(file),
-          &(&1 in ["deps", "priv"] or String.starts_with?(&1, "test"))
-        ),
+    for file <- files,
         {app, line} <- deps_in(File.read!(Path.join(checkout, file))),
         do: {app, file, line}
   end
+
+  defp apps(_checkout, nil), do: []
+
+  defp apps(checkout, apps_path) do
+    checkout
+    |> Path.join(apps_path)
+    |> Path.join("*/mix.exs")
+    |> Path.wildcard()
+    |> Enum.map(&Path.relative_to(&1, checkout))
+    |> Enum.sort()
+  end
+
+  defp apps_path(checkout, text) do
+    with {:ok, ast} <- Code.string_to_quoted(text),
+         {_, [_ | _] = values} <- Macro.prewalk(ast, [], &project_apps_path/2) do
+      case values do
+        [path | _] when is_binary(path) ->
+          path
+
+        _dynamic ->
+          Mix.shell().info(
+            "canary: #{Path.basename(checkout)}: apps_path is not a literal, read as \"apps\""
+          )
+
+          "apps"
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp project_apps_path({:def, _, [{:project, _, _}, body]} = node, acc) do
+    {_, found} =
+      Macro.prewalk(body, acc, fn
+        {:apps_path, value} = pair, found -> {pair, [value | found]}
+        other, found -> {other, found}
+      end)
+
+    {node, found}
+  end
+
+  defp project_apps_path(node, acc), do: {node, acc}
 
   defp deps_in(text) do
     case Code.string_to_quoted(text, literal_encoder: &{:ok, {:__block__, &2, [&1]}}) do
@@ -527,8 +570,10 @@ defmodule Ops.Canary do
   end
 
   @doc """
-  The commit each product the push gate builds resolves to, as one string for the step's
-  ledger row; `nil` when a product's cannot be read (`testing/FR-923`).
+  The pushed range and the commit each product the push gate builds resolves to,
+  `"<base>..<head>;<product>=<sha>,..."`, as one string for the step's ledger row;
+  `nil` when the range has no base or a product's commit cannot be read
+  (`testing/FR-923`, `testing/FR-1063`).
   """
   @spec stamp(Path.t()) :: String.t() | nil
   def stamp(root) do
@@ -537,8 +582,14 @@ defmodule Ops.Canary do
         {product, resolve(source, root)}
       end
 
-    if Enum.all?(resolved, &elem(&1, 1)),
-      do: Enum.map_join(resolved, ",", fn {product, sha} -> "#{product}=#{sha}" end)
+    with base when is_binary(base) <- base(root),
+         head when is_binary(head) <- rev(root, "HEAD"),
+         true <- Enum.all?(resolved, &elem(&1, 1)) do
+      "#{base}..#{head};" <>
+        Enum.map_join(resolved, ",", fn {product, sha} -> "#{product}=#{sha}" end)
+    else
+      _ -> nil
+    end
   end
 
   defp resolve(source, root) do

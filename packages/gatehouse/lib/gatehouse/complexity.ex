@@ -75,10 +75,27 @@ defmodule Gatehouse.Complexity do
   added at the measure, and no row is raised.
   """
   @spec write(Path.t()) :: [Path.t()]
-  def write(root) do
+  def write(root), do: write_rows(root, measure(root))
+
+  @doc "`write/1` for the package directory `dir` alone (`verification/FR-1146`)."
+  @spec write(Path.t(), String.t()) :: {:ok, [Path.t()]} | {:error, String.t()}
+  def write(root, dir) do
+    dir = Path.relative_to(Path.expand(dir, root), root)
+
+    case List.keyfind(measure(root), dir, 0) do
+      nil ->
+        {:error,
+         "#{dir} is not a package directory under `#{settings(root)[:packages]}` with a lib"}
+
+      package ->
+        {:ok, write_rows(root, [package])}
+    end
+  end
+
+  defp write_rows(root, packages) do
     settings = Bookkeeping.settings(root)
 
-    for {dir, measures} <- measure(root),
+    for {dir, measures} <- packages,
         path = Path.join([root, dir, @file_name]),
         text = if(File.regular?(path), do: File.read!(path), else: ""),
         entry = Bookkeeping.ratchet(Path.join(dir, @file_name), settings) || [],

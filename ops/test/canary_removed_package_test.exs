@@ -69,10 +69,29 @@ defmodule Ops.CanaryRemovedPackageTest do
     String.trim(sha)
   end
 
-  defp product(tmp, name, mix) do
+  @umbrella """
+  defmodule Umbrella.MixProject do
+    use Mix.Project
+    def project, do: [apps_path: "apps", version: "0.1.0", deps: []]
+  end
+  """
+
+  defp product(tmp, name, mix, files \\ %{}) do
     dir = Path.join(tmp, name)
     git!(tmp, ["init", "--quiet", "--initial-branch=main", dir])
-    write!(dir, %{"apps/app/mix.exs" => mix, "test/fixtures/old/mix.exs" => @naming_product})
+
+    write!(
+      dir,
+      Map.merge(
+        %{
+          "mix.exs" => @umbrella,
+          "apps/app/mix.exs" => mix,
+          "test/fixtures/old/mix.exs" => @naming_product
+        },
+        files
+      )
+    )
+
     commit!(dir, "product")
     dir
   end
@@ -146,6 +165,42 @@ defmodule Ops.CanaryRemovedPackageTest do
     assert refusal =~ "app apps/app/mix.exs:9 names lagrange_platform"
     refute refusal =~ "gone"
     assert Enum.any?(printed(), &(&1 =~ "gone: unchecked"))
+  end
+
+  @tag scenario: "testing/FR-1064/S1"
+  test "an umbrella app whose directory starts with test is read and refuses the push",
+       %{tmp_dir: tmp} do
+    app = product(tmp, "app", @commenting_product, %{"apps/testkit/mix.exs" => @naming_product})
+    {lagrange, _} = lagrange(tmp, [%{name: :app, git: app}])
+
+    assert {:error, refusal} = Ops.Canary.report(lagrange, "0")
+    assert refusal =~ "app apps/testkit/mix.exs:9 names lagrange_platform"
+  end
+
+  @tag scenario: "testing/FR-1064/S2"
+  test "a mix.exs outside the root project and its apps_path is not the product",
+       %{tmp_dir: tmp} do
+    app = product(tmp, "app", @commenting_product, %{"fixtures/old/mix.exs" => @naming_product})
+    {lagrange, removing} = lagrange(tmp, [%{name: :app, git: app}])
+
+    assert {:skipped, "LAGRANGE_CANARY=0"} = Ops.Canary.report(lagrange, "0")
+
+    assert Enum.any?(
+             printed(),
+             &(&1 =~ "lagrange_platform (removed by #{removing}) is named by no product")
+           )
+  end
+
+  @tag subject: "testing/FR-1064/dynamic-apps-path"
+  test "an apps_path that is not a literal is read as apps and the report says so",
+       %{tmp_dir: tmp} do
+    dynamic = String.replace(@umbrella, ~s("apps"), ~s[Path.join(".", "apps")])
+    app = product(tmp, "app", @naming_product, %{"mix.exs" => dynamic})
+    {lagrange, _} = lagrange(tmp, [%{name: :app, git: app}])
+
+    assert {:error, refusal} = Ops.Canary.report(lagrange, "0")
+    assert refusal =~ "app apps/app/mix.exs:9 names lagrange_platform"
+    assert Enum.any?(printed(), &(&1 =~ ~s(app: apps_path is not a literal, read as "apps")))
   end
 
   @tag subject: "testing/FR-1043/no-removal"

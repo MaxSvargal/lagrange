@@ -73,8 +73,177 @@ defmodule Gatehouse.Base do
   """
   @spec describe(Path.t()) :: String.t()
   def describe(root \\ Config.root()) do
-    {ref, source} = resolve(root)
-    "base: #{ref} (from #{source_label(source)})"
+    case Config.override(:base_mirror) do
+      %{} = mirror ->
+        short = String.slice(mirror.commit, 0, 9)
+
+        "base: #{mirror.ref} at #{short}, the mirror of #{mirror.branch} " <>
+          "(from #{mirror.source}), fetched #{mirror.fetched}"
+
+      other ->
+        {ref, source} = resolve(root)
+        suffix = if other == :none, do: ", no mirror", else: ""
+        "base: #{ref} (from #{source_label(source)})" <> suffix
+    end
+  end
+
+  @doc """
+  The base a pass line names (`testing/FR-1235`): `REF at COMMIT` and where
+  the ref came from, the mirror's fetch time, or "no mirror".
+  """
+  @spec named(Path.t()) :: String.t()
+  def named(root \\ Config.root()) do
+    case Config.override(:base_mirror) do
+      %{} = mirror ->
+        "#{mirror.ref} at #{short(mirror.commit)} (mirror of #{mirror.branch}, from #{mirror.source}, fetched #{mirror.fetched})"
+
+      other ->
+        {ref, source} = resolve(root)
+
+        commit =
+          case git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]) do
+            {:ok, sha} -> short(sha)
+            {:error, _} -> "unknown"
+          end
+
+        suffix = if other == :none, do: ", no mirror", else: ""
+        "#{ref} at #{commit} (from #{source_label(source)}#{suffix})"
+    end
+  end
+
+  defp short(sha), do: String.slice(sha, 0, 9)
+
+  @fetch_ttl 600
+
+  @doc """
+  The mirror a recorded gate judges against (`testing/FR-1234`): the upstream
+  ref of the resolved base branch after a fetch no older than ten minutes.
+
+  Returns `{:ok, nil}` when the base has no upstream (the base is used as it
+  is, "no mirror"), `{:ok, %{ref, branch, commit, fetched, source}}` when the
+  mirror is fresh and the local branch is not behind it, and `{:error, text}`
+  when the local branch is strictly behind the upstream ref, or the fetch
+  fails with a last fetch older than ten minutes. `fetch_age:` (seconds)
+  stands in for the age of `FETCH_HEAD`.
+  """
+  @spec mirror(Path.t(), keyword()) :: {:ok, map() | nil} | {:error, String.t()}
+  def mirror(root \\ Config.root(), opts \\ []) do
+    {branch, source} = resolve(root)
+
+    case upstream(root, branch) do
+      nil -> {:ok, nil}
+      {remote, ref} -> mirror(root, branch, source, remote, ref, opts)
+    end
+  end
+
+  defp mirror(root, branch, source, remote, ref, opts) do
+    age = Keyword.get_lazy(opts, :fetch_age, fn -> fetch_age(root) end)
+
+    with {:ok, age} <- refresh(root, remote, age),
+         {:ok, local} <- git(root, ["rev-parse", "--verify", "-q", branch <> "^{commit}"]),
+         {:ok, up} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
+         :ok <- not_behind(root, branch, ref, local, up, remote) do
+      fetched = DateTime.utc_now() |> DateTime.add(-age) |> Calendar.strftime("%H:%M:%SZ")
+
+      {:ok,
+       %{
+         ref: ref,
+         branch: branch,
+         commit: up,
+         fetched: fetched,
+         source: source_label(source)
+       }}
+    end
+  end
+
+  # Fetches unless the last fetch is fresh. A failed fetch is forgiven only
+  # while the last one is recent enough.
+  defp refresh(_root, _remote, age) when is_integer(age) and age < @fetch_ttl, do: {:ok, age}
+
+  defp refresh(root, remote, age) do
+    case git(root, ["fetch", "-q", remote, "+refs/heads/*:refs/remotes/#{remote}/*", "--prune"]) do
+      {:ok, _out} ->
+        {:ok, 0}
+
+      {:error, why} ->
+        {:error,
+         "the fetch of #{remote} failed (#{why}) and the last fetch is " <>
+           "#{minutes(age)} old, past the ten minutes a recorded verdict allows; " <>
+           "restore the connection to #{remote} or run `git -C #{root} fetch #{remote}`"}
+    end
+  end
+
+  defp minutes(nil), do: "more than ten minutes"
+  defp minutes(age), do: "#{div(age, 60)} minutes"
+
+  defp not_behind(root, branch, ref, local, up, remote) do
+    if local != up and ancestor?(root, local, up) do
+      {:error,
+       "the local #{branch} is at #{String.slice(local, 0, 9)} and #{ref} is at #{String.slice(up, 0, 9)}, " <>
+         "ahead of it: a verdict judged against the stale base would be false; run " <>
+         update_command(root, branch, remote)}
+    else
+      :ok
+    end
+  end
+
+  # The commands that bring the local base branch up to its upstream ref: a
+  # branch checked out in a worktree moves there by a fast-forward merge, any
+  # other by a fetch into the branch.
+  defp update_command(root, branch, remote) do
+    fetch = "`git -C #{root} fetch #{remote}`"
+
+    case checked_out_at(root, branch) do
+      nil ->
+        fetch <> " and then `git -C #{root} fetch #{remote} #{branch}:#{branch}`"
+
+      path ->
+        fetch <> " and then `git -C #{path} merge --ff-only #{remote}/#{branch}`"
+    end
+  end
+
+  defp checked_out_at(root, branch) do
+    with {:ok, text} <- git(root, ["worktree", "list", "--porcelain"]) do
+      text
+      |> String.split("\n\n", trim: true)
+      |> Enum.find_value(fn block ->
+        lines = String.split(block, "\n", trim: true)
+
+        with true <- "branch refs/heads/#{branch}" in lines,
+             "worktree " <> path <- Enum.find(lines, &String.starts_with?(&1, "worktree ")) do
+          path
+        else
+          _ -> nil
+        end
+      end)
+    else
+      _ -> nil
+    end
+  end
+
+  # `{remote, upstream_ref}` of the local branch `branch`, or `nil` for a ref
+  # that is no local branch with a remote upstream.
+  defp upstream(root, branch) do
+    with {:ok, line} <-
+           git(root, [
+             "for-each-ref",
+             "--format=%(upstream:remotename) %(upstream:short)",
+             "refs/heads/" <> branch
+           ]),
+         [remote, ref] when remote not in ["", "."] <- String.split(line, " ", parts: 2) do
+      {remote, ref}
+    else
+      _none -> nil
+    end
+  end
+
+  defp fetch_age(root) do
+    with {:ok, path} <- git(root, ["rev-parse", "--git-path", "FETCH_HEAD"]),
+         {:ok, %{mtime: mtime}} <- File.stat(Path.expand(path, root), time: :posix) do
+      max(System.os_time(:second) - mtime, 0)
+    else
+      _none -> nil
+    end
   end
 
   @doc """
