@@ -167,10 +167,42 @@ defmodule Mix.Tasks.Lagrange.Loop do
     hold: :string
   ]
 
+  # The switches each subcommand takes (`coding-loop/FR-437`); anything else
+  # is refused before the command reads or writes.
+  @takes %{
+    "setup" => [],
+    "run" => [:base, :from, :model, :loop, :agent_cli, :dry_run],
+    "status" => [:json],
+    "log" => [:staging, :person],
+    "answer" => [:by, :agent_cli],
+    "watch" => [:base, :agent_cli, :once, :interval],
+    "plan" => [:base, :model, :agent_cli, :note],
+    "roadmap" => [:json],
+    "approve" => [:by],
+    "decide" => [:by, :agent_cli],
+    "escalate" => [:by, :reason],
+    "priority" => [:by, :rev],
+    "inbox" => [],
+    "metrics" => [:days, :json],
+    "pause" => [:by, :reason, :change, :staging, :unprioritized],
+    "resume" => [:by, :change, :staging, :unprioritized, :stream],
+    "stop" => [:loop, :by, :reason, :release, :hold],
+    "limits" => [:by, :turns, :rev],
+    "gc" => [:base, :dry_run, :rehearsals],
+    "react" => [],
+    "claim" => [],
+    "release" => [:force],
+    "record_turn" => [],
+    "rehearse" => [:agent_cli, :model],
+    "ledger" => [:by, :rev, :state, :data, :kind, :person],
+    "brief" => [:orchestrator, :base, :json, :read_only],
+    "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next]
+  }
+
   @impl Mix.Task
   def run(args) do
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
-    if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
+    switches!(List.first(rest), opts, invalid)
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
@@ -306,6 +338,38 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # `coding-loop/FR-437`, `coding-loop/FR-438`: an unknown, foreign or
+  # mistyped switch, or a `--by` other than `person` or `orchestrator`, ends
+  # the command before anything runs. An unknown subcommand gets the usage.
+  defp switches!(command, opts, invalid) do
+    with takes when is_list(takes) <- Map.get(@takes, command) do
+      refused =
+        Enum.map(invalid, fn
+          {switch, nil} -> switch
+          {switch, value} -> "#{switch} #{value}"
+        end) ++ for({key, _} <- opts, key not in takes, do: switch(key))
+
+      if refused != [] do
+        Mix.raise(
+          "mix lagrange.loop #{command}: refused #{Enum.join(Enum.uniq(refused), ", ")}, " <>
+            "a switch #{command} does not take or a value of the wrong type; nothing ran; " <>
+            takes(command, takes)
+        )
+      end
+    end
+  end
+
+  defp takes(command, []), do: "#{command} takes no switch"
+
+  defp takes(command, takes),
+    do: "#{command} takes #{Enum.map_join(takes, ", ", &(switch(&1) <> value(@switches[&1])))}"
+
+  defp switch(key), do: "--" <> String.replace(Atom.to_string(key), "_", "-")
+
+  defp value(:boolean), do: ""
+  defp value(:integer), do: " N"
+  defp value(:string), do: " TEXT"
+
   @doc false
   @spec repo_child([String.t()], keyword()) :: {module(), keyword()}
   def repo_child(rest, opts) do
@@ -349,6 +413,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
     do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
 
   defp act(["limits"], opts), do: if(t = opts[:turns], do: {"limits", "--turns #{t}"})
+
+  # The reason the orchestrator gives an escalation stays with its act.
+  defp act(["escalate", id], opts),
+    do:
+      {"escalate", Enum.join([id | List.wrap(opts[:reason] && "--reason #{opts[:reason]}")], " ")}
+
   defp act([command | args], _opts) when command in @acts, do: {command, Enum.join(args, " ")}
   defp act(_rest, _opts), do: nil
 

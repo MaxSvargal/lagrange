@@ -25,7 +25,7 @@
 
 ## 5. Each subcommand takes only its own switches
 
-- [ ] 5.1 Write `coding-loop/FR-437/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`; red on `main`. Then give `mix lagrange.loop` one table of the switches each subcommand takes, checked before any intervention, act or command runs, and refuse an unknown, foreign or mistyped switch with exit 1 naming the switch, the subcommand and its switches. Verify S1, S2, and that every existing caller in `packages/lagrange_loop/test` and the orchestrator skill still parses. Oracle: after `pause --chnage C` and `inbox --json` no hold and no `intervention` event exist.
+- [x] 5.1 Write `coding-loop/FR-437/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`; red on `main`. Then give `mix lagrange.loop` one table of the switches each subcommand takes, checked before any intervention, act or command runs, and refuse an unknown, foreign or mistyped switch with exit 1 naming the switch, the subcommand and its switches. Verify S1, S2, and that every existing caller in `packages/lagrange_loop/test` and the orchestrator skill still parses. Oracle: after `pause --chnage C` and `inbox --json` no hold and no `intervention` event exist.
   Fault-injection: the table check is skipped for `pause`, and `inbox` is given `--json`.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/switches_test.exs`.
 
