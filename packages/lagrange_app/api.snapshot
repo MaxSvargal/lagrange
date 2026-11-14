@@ -22,6 +22,8 @@ fun LagrangeApp.Probe.main/0
 fun LagrangeApp.Probe.plan/0
 fun LagrangeApp.Probe.report/1
 fun LagrangeApp.Probe.required?/2
+fun LagrangeApp.Release.start_offline/1
+fun LagrangeApp.Release.start_offline/2
 fun LagrangeApp.RemoteIp.client/1
 fun LagrangeApp.RemoteIp.client/2
 fun LagrangeApp.RemoteIp.in_any?/2
@@ -35,5 +37,6 @@ module LagrangeApp.Clock
 module LagrangeApp.LastGoodBuild
 module LagrangeApp.Naming
 module LagrangeApp.Probe
+module LagrangeApp.Release
 module LagrangeApp.RemoteIp
 module LagrangeApp.Wiring

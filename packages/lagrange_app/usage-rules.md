@@ -19,3 +19,8 @@ probe and wiring checks the platform runs inside it.
 - `LagrangeApp.Probe.command/0` and `LagrangeApp.Wiring.command/0` are run by
   the platform. An application does not call them from its own code.
 - `LazyHTML` and `Phoenix.ConnTest` are optional: list them for tests only.
+- A release command (seed, check, any one-off task) starts the product with
+  `LagrangeApp.Release.start_offline/2`: Oban in `testing: :manual` and every
+  endpoint with `server: false`, so an AshOban cron still configures and no
+  queue, plugin or port is taken. Never set Oban `plugins: false` or
+  `queues: false` for this.
