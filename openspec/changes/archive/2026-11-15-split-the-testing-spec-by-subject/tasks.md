@@ -22,7 +22,10 @@
 
 ## 3. Writers
 
-- [ ] 3.1 Add one sentence to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md`: a requirement about a gate run goes under `specs/gates/`, one about determinism or isolation under `specs/test-isolation/`, one about the kit or its fixtures under `specs/test-kit/`, each with an id from `mix gatehouse.openspec.id_next` for that capability. Verify `mix gatehouse.doc_rules` reports no new finding. Oracle: the sentence written with a rule word and no check tag is reported. {tokens: 10000}
+- [x] 3.1 Add one sentence to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md`: a requirement about a gate run goes under `specs/gates/`, one about determinism or isolation under `specs/test-isolation/`, one about the kit or its fixtures under `specs/test-kit/`, each with an id from `mix gatehouse.openspec.id_next` for that capability. Verify `mix gatehouse.doc_rules` reports no new finding. Oracle: the sentence written with a rule word and no check tag is reported. {tokens: 10000}
+  Verify: `mix gatehouse.doc_rules` reports "every rule names its check; 34 unenforced (ceiling 34)", no new finding.
+  Fault-injection: lanes.md -- the new sentence rewritten with a rule word (MUST), then in bold
+  Caught-by: none -- `mix gatehouse.doc_rules` did not report either form (it does not scan this reference file), so the oracle does not hold as written; the sentence stays plain prose with no rule word
 
 ## 4. Gates
 

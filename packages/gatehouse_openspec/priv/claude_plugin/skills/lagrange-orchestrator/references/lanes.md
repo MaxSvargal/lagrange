@@ -39,6 +39,10 @@ runner changes nothing a reviewer reads. You never push.
      requirement ids if it writes specs.
    The rules (git, commits, gates, text, budget, hand-back format) live
    in `lagrange-lane-protocol`; do not restate them in the prompt.
+   A requirement about a gate run goes under `specs/gates/`, one about
+   determinism or isolation under `specs/test-isolation/`, and one about
+   the kit or its fixtures under `specs/test-kit/`, each with an id from
+   `mix gatehouse.openspec.id_next` for that capability.
 4. While lanes run, do proactive work and ask the operator product
    questions. Do not wait idle on a lane.
 
