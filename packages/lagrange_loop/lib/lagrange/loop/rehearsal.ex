@@ -58,8 +58,10 @@ defmodule Lagrange.Loop.Rehearsal do
               ] ++ Keyword.take(opts, [:agent, :profile, :progress])
             )
 
-          record(root, change, result, product, version, model, tree)
+          report(root, change, result, product, version, model, tree)
         end)
+      rescue
+        error -> {:error, "the rehearsal failed inside its sandbox: " <> Exception.message(error)}
       after
         File.rm_rf(scratch)
       end
@@ -82,7 +84,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
     try do
       # `Ash.transact/3` drops the notifications queued in a transaction it rolls back.
-      {:error, _rolled_back} =
+      rolled_back =
         Ash.transact(
           Loop,
           fn ->
@@ -93,13 +95,24 @@ defmodule Lagrange.Loop.Rehearsal do
           return_notifications?: true
         )
 
-      {:value, value} = Process.delete(key)
-      value
+      case Process.delete(key) do
+        {:value, value} -> value
+        nil -> raise rolled_back_error(rolled_back)
+      end
     after
       Process.delete(key)
       if previous, do: Process.put(@sandbox, previous), else: Process.delete(@sandbox)
     end
   end
+
+  # `fun` never reached its value: it raised, or something inside it rolled the transaction back,
+  # and `Ash.transact/3` returned that as an error. The caller gets the real reason.
+  defp rolled_back_error({:error, error}) when is_exception(error), do: error
+
+  defp rolled_back_error({:error, reason}),
+    do: "the rehearsal sandbox rolled back: #{inspect(reason)}"
+
+  defp rolled_back_error(other), do: "the rehearsal sandbox ended with #{inspect(other)}"
 
   @doc "Whether the calling process writes inside the rehearsal sandbox (`coding-loop/FR-378`)."
   @spec sandboxed?() :: boolean()
@@ -167,6 +180,18 @@ defmodule Lagrange.Loop.Rehearsal do
     else
       _ -> false
     end
+  end
+
+  # A status report that cannot be read must not hide how the rehearsal ended.
+  defp report(root, change, result, product, version, model, tree) do
+    record(root, change, result, product, version, model, tree)
+  rescue
+    error ->
+      outcome = if match?({:ok, _, _}, result), do: elem(result, 1), else: "refused"
+
+      {:error,
+       "the rehearsal ended #{outcome}; its status report failed: " <>
+         Exception.message(error)}
   end
 
   defp record(root, change, {:ok, :converged, _loop}, product, version, model, tree) do
