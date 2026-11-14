@@ -21,6 +21,8 @@ defmodule Lagrange.Hosting.Beam.Slice do
 
   alias Lagrange.Hosting.Beam.Remote
 
+  @host_pressure_path "/proc/pressure/memory"
+
   @type reading :: %{
           current_bytes: non_neg_integer(),
           cap_bytes: non_neg_integer(),
@@ -80,21 +82,34 @@ defmodule Lagrange.Hosting.Beam.Slice do
   def total_bytes(%{cap_bytes: cap}), do: cap
 
   @doc """
-  The share of the last ten seconds, in percent, in which some sandbox task
-  stalled on memory: `some avg10` of the local slice's `memory.pressure`.
+  The larger share of the last ten seconds, in percent, of the local slice's
+  `some avg10` (some sandbox task stalled on memory) and the host's
+  `full avg10` (every task on the host stalled at once). A file that cannot
+  be read counts as no stall (`sandbox/FR-300`).
   """
-  @spec pressure() :: {:ok, float()} | {:error, term()}
+  @spec pressure() :: {:ok, float()}
   def pressure do
-    with {:ok, dir} <- local_dir(),
-         {:ok, text} <- File.read(Path.join(dir, "memory.pressure")),
-         [_, avg10] <- Regex.run(~r/^some avg10=([\d.]+)/m, text),
+    slice =
+      case local_dir() do
+        {:ok, dir} -> avg10(Path.join(dir, "memory.pressure"), "some")
+        {:error, _} -> 0.0
+      end
+
+    {:ok, max(slice, avg10(host_pressure_path(), "full"))}
+  end
+
+  defp avg10(path, line) do
+    with {:ok, text} <- File.read(path),
+         [_, avg10] <- Regex.run(~r/^#{line} avg10=([\d.]+)/m, text),
          {share, ""} <- Float.parse(avg10) do
-      {:ok, share}
+      share
     else
-      {:error, _} = error -> error
-      _ -> {:error, :unreadable_pressure}
+      _ -> 0.0
     end
   end
+
+  defp host_pressure_path,
+    do: Keyword.get(settings(), :host_pressure_path, @host_pressure_path)
 
   @doc "The peak memory of `sandbox_id`'s scope since the last reading, in bytes."
   @spec read_peak(struct(), String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
@@ -181,10 +196,12 @@ defmodule Lagrange.Hosting.Beam.Slice do
     end
   end
 
+  defp settings, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
+
   defp local_dir do
     pattern =
       Keyword.get(
-        Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, []),
+        settings(),
         :path,
         "/sys/fs/cgroup/user.slice/user-*.slice/user@*.service/" <> cgroup_path(name())
       )

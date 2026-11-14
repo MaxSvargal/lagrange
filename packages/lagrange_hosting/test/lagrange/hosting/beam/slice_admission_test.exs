@@ -127,4 +127,70 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
       assert reload(gateway).memory_reserved_mb == 4400
     end
   end
+
+  describe "a start waits while the slice or the host stalls on memory" do
+    # protects: sandbox/FR-300 - the slice's some line and the host's full line hold a start
+    setup %{dir: dir, host: host} do
+      with_config(:lagrange_hosting, [
+        {Placements, mechanisms: [PlacedMechanism], admission_wait_ms: 0, pressure_limit: 10.0}
+      ])
+
+      %{gateway: local_gateway(4096), slice: Path.join(dir, "memory.pressure"), host: host}
+    end
+
+    defp stall(path, some, full) do
+      File.write!(
+        path,
+        "some avg10=#{some} avg60=0.00 avg300=0.00 total=0\n" <>
+          "full avg10=#{full} avg60=0.00 avg300=0.00 total=0\n"
+      )
+    end
+
+    defp admitted?(gateway) do
+      capture_log(fn -> send(self(), Placements.admit(PlacedMechanism, browser(512))) end)
+
+      receive do
+        {:ok, holder} when is_pid(holder) ->
+          assert reload(gateway).memory_reserved_mb == 512
+          :ok = Placements.discharge(holder)
+          true
+
+        {:error, :no_capacity} ->
+          assert reload(gateway).memory_reserved_mb == 0
+          false
+      end
+    end
+
+    @tag scenario: "sandbox/FR-300/S1"
+    test "a slice past the limit holds the start", ctx do
+      stall(ctx.slice, "25.00", "0.00")
+      refute admitted?(ctx.gateway)
+    end
+
+    @tag scenario: "sandbox/FR-300/S2"
+    test "a calm slice and host take the start", ctx do
+      stall(ctx.slice, "2.00", "0.00")
+      stall(ctx.host, "2.00", "0.00")
+      assert admitted?(ctx.gateway)
+    end
+
+    @tag scenario: "sandbox/FR-300/S3"
+    test "no pressure file to read does not hold the start", ctx do
+      assert admitted?(ctx.gateway)
+    end
+
+    @tag scenario: "sandbox/FR-300/S4"
+    test "a host whose every task stalls holds the start its calm slice would take", ctx do
+      stall(ctx.slice, "2.00", "0.00")
+      stall(ctx.host, "30.00", "30.00")
+      refute admitted?(ctx.gateway)
+    end
+
+    @tag scenario: "sandbox/FR-300/S5"
+    test "a host where only some tasks wait keeps taking starts", ctx do
+      stall(ctx.slice, "2.00", "0.00")
+      stall(ctx.host, "40.00", "3.00")
+      assert admitted?(ctx.gateway)
+    end
+  end
 end

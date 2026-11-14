@@ -504,7 +504,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
     with limit when is_number(limit) <- Keyword.get(config(), :pressure_limit, @pressure_limit),
          {:ok, share} when share > limit <- Slice.pressure() do
       Logger.info(
-        "hosting: the local gateway takes no start, sandbox memory stalled #{share}% of the last 10 s (limit #{limit}%)"
+        "hosting: the local gateway takes no start, its sandbox slice or host stalled on " <>
+          "memory #{share}% of the last 10 s (limit #{limit}%)"
       )
 
       if scope == :any, do: :remote, else: :none
