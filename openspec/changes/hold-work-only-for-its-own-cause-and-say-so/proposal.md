@@ -72,19 +72,12 @@ work's own and that nobody sees.
 
 ## Risks and decided questions
 
-- **Q1. May an orchestrator hold stay until resumed?** Decided by this
-  draft: no. The orchestrator holds for load or for a window, so its hold
-  must lift by itself. A person's hold may stay until resumed, and so may
-  the spend hold (`coding-loop/FR-282`) and the env hold
-  (`coding-loop/FR-355`). Each of these has an open item, so it is never
-  silent.
-- **Q2. Can an agent dodge the breaker by naming a machine?** It can name
+The hold conditions and the breaker expiry are decided in design.md, D7
+and D8.
+
+- **Q1. Can an agent dodge the breaker by naming a machine?** It can name
   only a declared resource that the host profile does not list. An
   unverifiable cause is recorded as the task's own.
-- **Q3. Does an expiring breaker hold spend tokens again?** Decided by this
-  draft: only one run. After the expiry the stream is half open: the first
-  own park places the hold again for twice as long (at most 48 hours), and
-  the first close re-opens the window.
 
 ## Capabilities
 

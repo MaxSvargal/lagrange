@@ -108,6 +108,25 @@ placers moves to it, so the rule is enforced in one place: a test lists
 the modules that call `Ash.create!(Hold, ...)` directly and expects only
 `Holds`. `LimitHold` passes `item: false`.
 
+### D7. Orchestrator holds lift themselves; person, spend and env holds may stay
+
+An orchestrator hold without `--for`, `--until` or `--until-load` is
+refused (FR-444/S3). A person's hold, the spend hold
+(`coding-loop/FR-282`) and the env hold (`coding-loop/FR-355`) may hold
+until resumed, and each keeps its open item (FR-445). Rationale: the
+orchestrator holds for load or for a window, which is a condition it can
+name, while a person's or a red env's reason ends only by a decision.
+Decided by the owner, 2026-11-14 (standing permission 13).
+
+### D8. The breaker hold expires after 6 h, doubles on a half-open re-trip, at most 48 h
+
+`breaker_hold` defaults to 6 hours. After it expires, the first own park
+places the hold again for twice the last expiry, capped at 48 hours, and
+the first close re-opens the window (FR-031/S6). Rationale: an expiring
+hold spends at most one run to learn the stream still fails, and doubling
+bounds a stream that keeps failing to a few runs a week. Decided by the
+owner, 2026-11-14 (standing permission 13).
+
 ## Reuse record
 
 - `Lagrange.Loop.Finish.archive/2`: adopted for the archive run.
