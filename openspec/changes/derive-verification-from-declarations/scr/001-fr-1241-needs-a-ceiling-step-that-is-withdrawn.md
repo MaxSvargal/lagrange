@@ -2,7 +2,7 @@
 
 Recommended: accept the proposed text: kit sources join the default mutation focus and their survivors reach the weekly inbox, with no gate step; behaviour YES.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/derive-verification-from-declarations/specs/verification/spec.md#verification/FR-1241
 Covers: openspec/changes/derive-verification-from-declarations/tasks.md#3.2
 
@@ -75,6 +75,6 @@ Capabilities affected: verification
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator under standing permission 13)
+Date: 2026-11-14
+Rationale: accepted as proposed; the owner withdrew every mutation gate step on 2026-11-14 ("Отменяй, это блокер"), so kit sources reach mutation through the default focus and the weekly inbox.
