@@ -108,12 +108,28 @@ MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
 - A resource on attribute multitenancy declaring `isolated?(false)` gets no
   policy. A `tenant_content` key and a multitenancy attribute that differ
   fail the build.
+- The policy is restrictive, with a permissive `lagrange_tenant_base` that
+  admits rows only while the table has no other permissive policy: beside a
+  product's own policy it only narrows, and alone it admits the current
+  tenant's rows.
+- A product with its own barrier opts out with
+  `config :lagrange_resource, tenant_policy_from_multitenancy: false`, or per
+  resource with `row_level_security do derive?(false); reason("...") end`
+  (see `lagrange_resource`'s tenant isolation rules). An opted-out table is
+  not a tenant table here.
 - `Lagrange.Platform.RowLevelSecurity.tables/0` lists the table of every
   resource of the configured domains that carries the policy; the switch and
   `--check` act on those tables.
 - Off by default. The release applies the switch after its migrations;
   `mix lagrange.rls --enable | --disable | --check` does it by hand, and
   `--check` names a tenant table without its policy.
+- Switching off leaves enforced a table that also carries a policy the
+  platform does not own: the release and `mix lagrange.migrate` log
+  `row-level security kept on "t"`, and `mix lagrange.rls --disable` names
+  the kept tables.
+- The platform's own migration replacing the permissive policy is a
+  contraction (`@contraction true`); a product's regenerated one is marked
+  the same way.
 - With it on, an Ash read with a tenant outside a transaction runs in its
   tenant's transaction through the platform repo's `TenantReads`: lists,
   keyset reads, streams, counts, aggregates and `exists?` alike. Give the
