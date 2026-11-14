@@ -130,7 +130,7 @@ defmodule LagrangeGen.TestHygiene do
       name: :tmp_dir,
       match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
       trees: :tests,
-      instead: "tmp_dir: Gatehouse.Tests.TmpDir.run()",
+      instead: "@tag :tmp_dir",
       hint: "and read the tmp_dir key of the test context; ExUnit makes one per test",
       anchor: "lifecycle-in-the-test",
       since: "consolidate-test-boilerplate"
