@@ -16,7 +16,8 @@ defmodule Gatehouse.Preset do
     :test_integrity,
     :deprecations,
     :doc_links,
-    :shellcheck
+    :shellcheck,
+    :alias_check
   ]
   @product_prepush [:connection, :sobelow, :"deps.audit", :"test.affected"]
 

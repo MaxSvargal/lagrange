@@ -23,6 +23,11 @@
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
   and exits 1 on a dirty tree.
   (`testing/FR-1191`)
+- `mix gatehouse.alias.check` (`Gatehouse.AliasCheck`, the product preset's
+  `alias_check` step in `precommit`) fails when such an alias does not end
+  with the record: a record before another step, a single task or a
+  function alias records no proven tree. The hook's refusal names the same
+  missing step (`testing/FR-1286`).
 - The shipped `pre-commit` hook formats the fully staged Elixir files and
   refuses a partly staged one that is not formatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new

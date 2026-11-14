@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.alias.check` and the product preset's `alias_check`
+  `precommit` step fail when a gate the pre-push hook reads is a mix alias
+  that does not end with `gatehouse.passed.record GATE`; the hook's refusal
+  names that step (`testing/FR-1286`).
 - `Gatehouse.Step` gains `npm`, the package directories whose
   `node_modules` the step runs; a prepush preflight requires an unlocked
   Playwright `package.json` only when a step of the run lists its directory

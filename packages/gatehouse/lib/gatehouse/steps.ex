@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode` and `:shellcheck`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck` and `:alias_check`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -271,6 +271,21 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
+    }
+  end
+
+  def step(:alias_check) do
+    %Step{
+      name: "alias_check",
+      checks:
+        "each gate the pre-push hook reads that is a mix alias ends with `gatehouse.passed.record GATE` (`testing/FR-1286`)",
+      command: "Gatehouse.AliasCheck.run/1",
+      paths: ["mix.exs"],
+      run: fn _argv -> Gatehouse.AliasCheck.run(Mix.Project.config()) end,
+      after: [],
+      fix:
+        {:edit,
+         "the alias above in mix.exs: add `\"gatehouse.passed.record GATE\"` as the last element of its list"}
     }
   end
 
