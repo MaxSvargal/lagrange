@@ -1,6 +1,6 @@
 # SCR-001: the parallel shards of one package lane each consolidate protocols over one shared build, which the root alias lock never covers
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the lane runner compiles each lane directory once before the fan-out and its shards skip compilation, so no shard writes a shared consolidated directory.
 
@@ -138,6 +138,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended; each lane directory compiles and consolidates once before the fan-out, the shards run without compiling, so a shard never rewrites a shared consolidated directory; a single rerun does not stand in for the fix. Evidence: land/1114N prepush shard ops-rlast-24of68 and 90 of 101 parallel rehearsals, 2026-11-14. The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14).

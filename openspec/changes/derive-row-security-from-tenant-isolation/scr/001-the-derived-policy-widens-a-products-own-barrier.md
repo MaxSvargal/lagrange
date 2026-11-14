@@ -1,6 +1,6 @@
 # SCR-001: the derived tenant policy widens a product's own barrier, and the switch turned off disables that barrier
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add a documented per-product and per-resource opt-out, create the derived policy so it can only narrow, and let the disable paths leave a table that carries a product's own policy as it is.
 
@@ -206,6 +206,6 @@ Capabilities affected: platform, deployment, testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-14
+Rationale: accepted as recommended; the derived policy may only narrow a product's own barrier, a product or resource can opt out without declaring its table free of tenant data, and the disable paths leave a table with a product's own policy alone. The composition (a RESTRICTIVE policy plus a base policy only where the table has no other) is the design's to settle. Evidence: RESHER 6e963792 (KeepOwnBarrier). The orchestrator decided for the owner under standing permission 13 (full autonomy, granted in chat on 2026-11-14).
