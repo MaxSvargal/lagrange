@@ -1,6 +1,7 @@
 ## 1. Measure
 
-- [ ] 1.1 On the server and the workstation record `uptime` and `systemd-cgtop` (or `top -l 2`) every minute for an hour during a proof with the loops running, and put the table in design.md with `MEASURED <date>`. {no-behavior: measurement only}
+- [x] 1.1 On the server and the workstation record `uptime` and `systemd-cgtop` (or `top -l 2`) every minute for an hour during a proof with the loops running, and put the table in design.md with `MEASURED <date>`. {no-behavior: measurement only}
+  Verify: design.md, "Measurement", holds the table of 60 samples per host from 2026-11-14 15:30 to 16:31 UTC with its conditions.
 
 ## 2. Admission
 
