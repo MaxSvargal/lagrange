@@ -89,7 +89,7 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    change_spend: 3,
+    change_spend: 72,
     session_spend: 18,
     staging: [],
     health: [],

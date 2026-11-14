@@ -1,8 +1,8 @@
 defmodule Lagrange.Loop.Spend do
   @moduledoc """
   The change breaker (`coding-loop/FR-282`): a change whose `turn` events
-  spent more than `change_spend` times `session_tokens` input, cache-creation
-  and output tokens since its last `closed`, `landed` or `plan_landed`
+  weighed more than `change_spend` times `session_tokens` weighted tokens
+  (`coding-loop/FR-453`) since its last `closed`, `landed` or `plan_landed`
   event and the last lift of its hold gets the hold `change:<id>` and one
   alert. Three or more runs of a change waiting on the same ask, ids and
   numbers aside, place the same hold and one alert (`coding-loop/FR-286`).
@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Spend do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, Weights}
   alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
 
   @ends ["closed", "landed", "plan_landed"]
@@ -28,7 +28,7 @@ defmodule Lagrange.Loop.Spend do
     holds = holds(root)
     cap = cap(config)
     open = Enum.reject(changes, &Map.has_key?(holds, &1))
-    spent = if cap && open != [], do: spent(root, open), else: %{}
+    spent = if cap && open != [], do: spent(root, open, config), else: %{}
 
     for {change, n} <- spent,
         n > cap,
@@ -112,7 +112,8 @@ defmodule Lagrange.Loop.Spend do
     if n = config[:change_spend], do: round(n * config[:session_tokens])
   end
 
-  defp spent(root, changes) do
+  defp spent(root, changes, config) do
+    weights = Weights.from(config)
     lifts = lifts(root, changes)
 
     Event
@@ -121,17 +122,15 @@ defmodule Lagrange.Loop.Spend do
     |> Ash.Query.sort(seq: :asc)
     |> Ash.read!()
     |> Enum.group_by(& &1.change)
-    |> Map.new(fn {change, events} -> {change, tail(events, lifts[change])} end)
+    |> Map.new(fn {change, events} -> {change, tail(events, lifts[change], weights)} end)
   end
 
-  defp tail(events, lifted) do
+  defp tail(events, lifted, weights) do
     events
     |> Enum.reject(&(lifted && DateTime.compare(&1.inserted_at, lifted) != :gt))
     |> Enum.reverse()
     |> Enum.take_while(&(&1.kind == "turn"))
-    |> Enum.map(fn e ->
-      Enum.sum(for k <- ~w(input cache_creation output), do: e.data[k] || 0)
-    end)
+    |> Enum.map(&(&1.data["weighted"] || Weights.weigh(&1.data, weights)))
     |> Enum.sum()
   end
 
