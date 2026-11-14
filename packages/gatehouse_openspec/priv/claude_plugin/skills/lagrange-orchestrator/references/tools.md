@@ -50,6 +50,8 @@ even then: relay them only with the operator's explicit words.
 | `priority CHANGE N` (N as none clears it) | order of startable changes |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
+| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
+| `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
 | `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |

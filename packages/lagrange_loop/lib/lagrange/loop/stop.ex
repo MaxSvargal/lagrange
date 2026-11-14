@@ -36,6 +36,55 @@ defmodule Lagrange.Loop.Stop do
     end
   end
 
+  @doc """
+  `mix lagrange.loop pause --change NAME` (`coding-loop/FR-436`): places
+  the `change:NAME` hold first, then stops each live code loop of `root`
+  that runs NAME as `run/3` with `:release` does. Options as `run/3`.
+  `{:ok, stopped}` with the short ids stopped, or `{:error, text}` naming
+  each unit that did not stop; the hold stays either way.
+  """
+  @spec pause_change(Path.t(), String.t(), keyword()) ::
+          {:ok, [String.t()]} | {:error, String.t()}
+  def pause_change(root, change, opts \\ []) do
+    root = Path.expand(root)
+    by = if opts[:by] == "orchestrator", do: "orchestrator", else: "person"
+
+    Ash.create!(
+      Hold,
+      %{
+        repo_root: root,
+        target: "change:#{change}",
+        reason: "paused: " <> (opts[:reason] || "paused"),
+        by: by,
+        lifts: "resume --change #{change}"
+      },
+      action: :place
+    )
+
+    stop =
+      [by: by, reason: opts[:reason] || "paused", release: true] ++
+        Keyword.take(opts, [:path, :timeout])
+
+    results =
+      for loop <- running(root, change) do
+        with {:ok, loop} <- run(root, loop.id, stop), do: {:ok, short(loop)}
+      end
+
+    case for({:error, text} <- results, do: text) do
+      [] -> {:ok, for({:ok, run} <- results, do: run)}
+      errors -> {:error, Enum.join(errors, "\n")}
+    end
+  end
+
+  defp running(root, change) do
+    Loop
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      is_nil(outcome) and kind == "code" and fragment("? = ANY(?)", ^change, changes)
+    )
+    |> Ash.read!()
+  end
+
   defp live(root, prefix) do
     if not String.match?(prefix, ~r/^[0-9a-f-]+$/) do
       {:error, "stop: no live loop starts with #{prefix}"}

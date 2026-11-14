@@ -37,7 +37,7 @@
 
 ## 7. Pause one change
 
-- [ ] 7.1 Write `coding-loop/FR-436/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs` over two live loops in unit shims; red on `main`. Then add `pause --change NAME [--by] [--reason]`: place the `change:NAME` hold, then stop each live code loop running NAME through `Lagrange.Loop.Stop` with `release: true`, and leave every other loop alone; usage text and the orchestrator skill's tool reference name it. Verify S1 to S4. Oracle: D's unit state, loop outcome and claim are byte-equal before and after; C's branch sha is unchanged.
+- [x] 7.1 Write `coding-loop/FR-436/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs` over two live loops in unit shims; red on `main`. Then add `pause --change NAME [--by] [--reason]`: place the `change:NAME` hold, then stop each live code loop running NAME through `Lagrange.Loop.Stop` with `release: true`, and leave every other loop alone; usage text and the orchestrator skill's tool reference name it. Verify S1 to S4. Oracle: D's unit state, loop outcome and claim are byte-equal before and after; C's branch sha is unchanged.
   Fault-injection: every live loop is stopped, and the hold is placed only after the stop succeeds.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs`.
 - [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
