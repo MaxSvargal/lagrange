@@ -33,4 +33,4 @@
 
 ## 5. On staging (operator)
 
-- [ ] 5.1 After Axonn takes the pin and deploys, read `hosting_beam_placements` on the local gateway: no active row whose record is settled, and `memory_reserved_mb` equals the active rows' sum.
+- [x] 5.1 After Axonn takes the pin and deploys, read `hosting_beam_placements` on the local gateway: no active row whose record is settled, and `memory_reserved_mb` equals the active rows' sum.
