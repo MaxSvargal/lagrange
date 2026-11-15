@@ -1,6 +1,6 @@
 # SCR-003: the explain forms of `testing/FR-1297` have no form for a module's docs and types
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add `<path>: @doc` to the forms `--explain` prints, for a selection by a module's `{:docs, Module}` node.
 
@@ -71,10 +71,10 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (none: the contract lists no explain form)
-- [ ] specs/testing/spec.md (`testing/FR-1297`, the sentence above)
-- [ ] tasks.md (none: task 2.2's note names the form)
-- [ ] tests for `testing/FR-1297` (none: no scenario prints the docs form)
+- [x] contract.yaml (none: the contract lists no explain form)
+- [x] specs/testing/spec.md (`testing/FR-1297`, the sentence above)
+- [x] tasks.md (none: task 2.2's note names the form)
+- [x] tests for `testing/FR-1297` (none: no scenario prints the docs form)
 
 ## Alternatives considered
 
@@ -90,6 +90,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing permission 13
+Date: 2026-11-16
+Rationale: the docs node is defined by Decision 1 and selects tests; its explain line must name a listed form, and `@doc` points the reader at the node that changed. No behaviour change.

@@ -115,7 +115,8 @@ the base lacks, or any node of a file that lost a node; when its closure
 holds a changed non-code file; when the test file, its helper or its
 app's `mix.exs` changed; or when the `removed:` seed of a module that is
 gone selects it. With `--explain`, a selection by a node SHALL print it as
-`<path>: <Module>.<name>`, `<path>: @<name>` or `<path>: body`.
+`<path>: <Module>.<name>`, `<path>: @<name>`, `<path>: @doc` (the
+module's docs and types) or `<path>: body`.
 
 #### Scenario: a comment or format change {#testing/FR-1297/S1}
 - **GIVEN** a fixture test that calls `A.f`
