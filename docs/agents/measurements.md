@@ -136,3 +136,7 @@ MEASURED 2026-11-15 (orchestrator's report, RESHER lanes): a task commit of a Ru
 ## From tool calls spent on waiting and rereading (`fewer-tool-calls`)
 
 MEASURED 2026-11-15 on loop host dev1, transcripts of the last 2 days (265 loop sessions, 4515 tool calls): 315 background commands were "stopped after reaching its background time limit" (the harness backgrounds a long command and kills it when its Bash `timeout` runs out, default 120000 ms; mostly `mix test` and `mix precommit` started without a timeout, then rerun); 14.5% of calls were waiting (sleep or until-loops in Bash, Monitor, TaskStop), typically Bash auto-backgrounded, then a Monitor until-loop on its output file, then TaskStop, although headless loop sessions receive `<task-notification>` completion notices (1158 seen); 127 extra `sed -n` slices of a file already sliced in the same session; 457 single read-only calls followed by another single read-only call. The lane protocol skill gave two opposite wait rules, one against a Monitor and one for a Monitor until-loop. Records: the commit messages of lane `fewer-tool-calls`.
+
+## From a gate's idle cores (`spend-a-gates-wall-time-on-its-idle-cores`)
+
+MEASURED 2026-11-15 by the orchestrator, prepush of `aaee19ef` on loop host dev1: 2601 s of wall against a bound of 1157 s, 3.5 cores busy on average, 1744 s of idle cores beside waiting lanes. This is the base task 7.1 compares three prepushes of the change against. Records: the change's design, Measurements.

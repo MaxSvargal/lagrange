@@ -70,6 +70,7 @@ MEASURED 2026-11-13 by the orchestrator, unless the row says "read".
 | Prediction miss | gatehouse-r4 predicted 154 s; the step ran 38+ min | the lane's `predicted N s` line and the step's progress line |
 | Workstation | owner's Mac, 14 cores, load 15-18 while lanes waited 12-25 min for its single gate slot; the server mostly idle at the same time | `uptime` on the Mac; the gate slot's wait line in lane transcripts; `vmstat` on the host |
 | Lower bound of a full run on 16 cores | 6842 s / 16 = 428 s, but no less than the 857 s of the longest serial file | arithmetic over the store rows above (derived, not measured) |
+| Base for task 7.1: prepush of `aaee19ef` on dev1, with 1.1 to 2.2 landed | 2601 s of wall against a bound of 1157 s; 3.5 cores busy on average; 1744 s of idle cores beside waiting lanes. MEASURED 2026-11-15 by the orchestrator | the orchestrator's report of that prepush's log (the lines task 1.3 and 2.2 added) |
 
 The unit's "Consumed CPU time" leaves out containers of the rootless engine,
 which run in the engine's own scopes (`give-the-main-proof-priority-on-a-loop-host`,
@@ -183,6 +184,23 @@ converting tests (proposal, Non-Goals).
   Containers sit outside `prepush.slice`, but their declared memory is
   counted against its room, because the role sized the slice for the whole
   prepush (Open Question 6).
+
+  *As built (task 5.1):* the split runs in `due_tiers/1` on each lane
+  `due_tier/4` returns (`Ops.Lanes.scenario_items/2`), so `due_tier/4` keeps
+  its one-lane answer. Files whose names overlap join one item; a lane of one
+  item keeps its name, items of more are named `<lane>-<scenarios>` and run
+  with the pooled partition, so `Risk.after_lanes/1` does not chain them.
+  Each item's env names its scenarios in `GATEHOUSE_TIER_SCENARIOS` (`*` for
+  the files with no literal name, one turn). The pool admits an item only
+  when its scenarios fit the free Docker turns and its cost, `unit:lane`
+  plus `GATEHOUSE_DOCKER_SCENARIO_GIB` a scenario, fits the room; the
+  container share stays counted while the item runs, the lane share only in
+  the settle window. The step prints the most items it held at once and the
+  bound that held the queue there. For D6 the container CPU is read once at
+  start and end as `usage_usec` of `user.slice` under the run's user
+  manager, where the rootless engine puts its scopes, instead of a call per
+  scope; other units in that slice count too, and off a user manager the
+  line says the engine's CPU is unread.
 - **D8. The precommit seat is a bundle over SSH.** The workstation side, in
   `priv/mix/gate_slot.exs`: once a precommit waited `tests: [offload_wait:]`
   (default 60 s) or the one-minute load is above the core count, it runs
