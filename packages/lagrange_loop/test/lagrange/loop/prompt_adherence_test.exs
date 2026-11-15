@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.PromptAdherenceTest do
   # protects: coding-loop/FR-484 a week of batching under target asks the
   # orchestrator, once, for a revision of the coder's prompt; one good day
   # keeps the item closed, and the person is never asked.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Repo, Watch}
   alias Lagrange.Loop.Store.Event
