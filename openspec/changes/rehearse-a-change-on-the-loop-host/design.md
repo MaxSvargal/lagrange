@@ -22,8 +22,11 @@ host; a local failure that is fast and names the way out.
   the minutes-in failure.
 - **D2. The host file is a role file.** `lagrange-rehearse LANE CHANGE`
   ships in `loop_host/files/` beside `lagrange-prepush`, starts under
-  `systemd-run --user` with the loop's `EnvironmentFile`, and writes one
-  exit file like the prepush unit. The local command waits on it.
+  `systemd-run --user` with the loop unit's `EnvironmentFile` and its
+  `Environment` (the loop unit sets `PATH`, which holds the agent CLI;
+  the environment file holds no `PATH`: a transient unit with the file
+  alone failed with "claude is not on PATH" on dev1 on 2026-11-15), and
+  writes one exit file like the prepush unit. The local command waits on it.
 - **D3. The record returns as a lane commit.** The host commits
   `rehearsal.txt` on the lane in its mirror and the local command fetches
   that commit into the lane. Nothing is pushed to main, and the person's
