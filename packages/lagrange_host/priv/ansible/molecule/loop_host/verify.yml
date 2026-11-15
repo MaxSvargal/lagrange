@@ -471,6 +471,7 @@
         executable: /bin/bash
         cmd: |
           nohup python3 -m http.server 8999 --bind 127.0.0.1 > /dev/null 2>&1 &
+          echo $! > /tmp/serve-ports-listener.pid
           for _ in $(seq 1 50); do ss -H -ltn "sport = :8999" | grep -q . && exit 0; sleep 0.2; done
           exit 1
       changed_when: true
@@ -486,5 +487,9 @@
       changed_when: false
 
     - name: The listener stops
-      ansible.builtin.command: pkill -f 'http.server 8999'
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          pid=$(cat /tmp/serve-ports-listener.pid)
+          [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: true
