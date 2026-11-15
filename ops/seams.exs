@@ -247,6 +247,8 @@
       "a gate tool: names test partitions of the tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "a gate tool: names modules the scanned tests reference, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/reach.ex" =>
+      "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/quarantine.ex" =>
       "a gate tool: names test kinds of the tree, in a mix run",
     "packages/gatehouse/lib/mix/tasks/gatehouse.run.ex" =>

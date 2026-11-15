@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-16
+status: approved
+level: process
+depends_on: [speed-up-the-dev-loop, block-the-next-landing-on-a-red-full-run]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+priority: 4
