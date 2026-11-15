@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Gate do
   blocking findings the coder may see (file, line, message and the step's
   fix). A failing `test_integrity` or `readonly` step marks the check as
   gaming. A run that ended `environment` (the machine: a full disk, a read-only
-  file system, Docker down; exit 75, `testing/FR-1059`) carries the kind and
+  file system, Docker down; exit 75, `testing/FR-1059`; a build race that
+  crashed the check before any step failed, `testing/FR-1230`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder.
   The run waits at most 60 minutes for a heavy-run seat
   (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
@@ -36,7 +37,15 @@ defmodule Lagrange.Loop.Gate do
           gaming: boolean(),
           findings: [finding()],
           failing: [String.t()],
-          environment: :disk | :read_only | :docker | :heavy_run | :unreachable | :unknown | nil,
+          environment:
+            :disk
+            | :read_only
+            | :docker
+            | :heavy_run
+            | :build_race
+            | :unreachable
+            | :unknown
+            | nil,
           tree: String.t()
         }
 
@@ -203,7 +212,7 @@ defmodule Lagrange.Loop.Gate do
         }
       end
 
-    environment = environment(steps, status)
+    environment = environment(steps, status, failing, out)
 
     findings =
       if findings == [] and status != 0 and environment == nil,
@@ -237,16 +246,20 @@ defmodule Lagrange.Loop.Gate do
     "disk" => :disk,
     "read-only" => :read_only,
     "docker" => :docker,
-    "heavy_run" => :heavy_run
+    "heavy_run" => :heavy_run,
+    "build race" => :build_race
   }
   @tempfail 75
 
-  defp environment(steps, status) do
+  # testing/FR-1230: a check that a build race crashed before any step failed
+  # is the machine's, as a step that ended `environment` is.
+  defp environment(steps, status, failing, out) do
     named = Enum.find_value(steps, &(&1["status"] == "environment" && &1["kind"]))
 
     cond do
       named -> Map.get(@kinds, named, :unknown)
       status == @tempfail -> :unknown
+      status != 0 and failing == [] and Gatehouse.Environment.build_race(out) -> :build_race
       true -> nil
     end
   end

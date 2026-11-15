@@ -17,7 +17,10 @@
 
 ## 3. The rerun
 
-- [ ] 3.1 Write `testing/FR-1230/S1` and `S2` first in `packages/gatehouse/test/gatehouse/build_race_test.exs`; S1 is red on the base, where the step ends failed. Then add the signature and the one rerun of design D2 to the gate runner, and let `Lagrange.Loop.Gate` treat the `environment` end as it treats other environment ends. Verify S1 and S2. Oracle: rerunning without a bound passes S2's fault and fails it.
+- [x] 3.1 Write `testing/FR-1230/S1` and `S2` first in `packages/gatehouse/test/gatehouse/build_race_test.exs`; S1 is red on the base, where the step ends failed. Then add the signature and the one rerun of design D2 to the gate runner, and let `Lagrange.Loop.Gate` treat the `environment` end as it treats other environment ends. Verify S1 and S2. Oracle: rerunning without a bound passes S2's fault and fails it.
+  Verified: S1 and S2 red on the base (the step ended failed with the first run's output), green after; `Gatehouse.Environment.build_race/1` is the signature, `Gates.counted/3` runs the step once more and records the path in the result's `stats` with one `environment: build race` line. `Lagrange.Loop.Gate.parse/2` reads a check that a build race crashed before any step failed, or a step of kind `build race`, as `environment: :build_race` with no finding. The rerun does not wait for a lock: SCR-002 proposes withdrawing it. `gates_test.exs`, `gates_outcome_test.exs`, `environment_test.exs` and `gate_environment_test.exs` pass.
+  Fault-injection: the second run in `raced/2` calls `raced/2` again, so the step reruns while it races.
+  Caught-by: `testing/FR-1230/S2`; the third run passed and the step ended `ok`.
 
 ## 4. Gates
 
