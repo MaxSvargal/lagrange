@@ -22,4 +22,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate clear-a-dead-holders-backup-lock --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate clear-a-dead-holders-backup-lock --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verify: `mix precommit` exit 0 (green on tree 5f86e611ce16, passed on dev1); `mix gatehouse.openspec.ids` 0 collisions; `mix gatehouse.openspec.check` clean (it names the spec-size cap of coding-loop and verification, both over on the base); `openspec validate clear-a-dead-holders-backup-lock --strict` valid.
