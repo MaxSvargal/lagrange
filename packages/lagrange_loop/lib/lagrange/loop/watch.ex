@@ -176,6 +176,7 @@ defmodule Lagrange.Loop.Watch do
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+    Lagrange.Loop.Health.chains(root, view, settings, config)
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 

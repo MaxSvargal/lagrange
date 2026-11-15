@@ -8,12 +8,14 @@ defmodule Lagrange.Loop.Status do
   figures that say whether the restart and batching pay, per tier, and
   the overflows. Figures from turns that reported no usage are marked
   incomplete. `health_metrics/3` is what `mix lagrange.loop metrics`
-  prints (`coding-loop/FR-275`).
+  prints (`coding-loop/FR-275`), after the lines of `chains/2`
+  (`coding-loop/FR-493`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
+  alias Gatehouse.OpenSpec.{Chains, Roadmap}
   alias Lagrange.Loop.{Config, HostProfile}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
@@ -193,6 +195,58 @@ defmodule Lagrange.Loop.Status do
       end
 
     Float.round(seconds / 3600, 2)
+  end
+
+  @doc """
+  The dependency chains of the tree at `root` under the met rule, each
+  figure beside its ceiling, `nil` when unset (`coding-loop/FR-493`,
+  `verification/FR-1295`): the waiting share, the longest chain with its
+  ends, and the changes with every task ticked that are not archived.
+  """
+  @spec chains(Path.t(), keyword() | nil) :: map()
+  def chains(root, settings \\ nil) do
+    f = Chains.figures(Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root)), :met)
+    ceilings = Chains.ceilings(root)
+    chain = f.longest_chain
+
+    %{
+      "waiting_share" => %{"value" => f.waiting_share, "ceiling" => ceilings.waiting_share},
+      "longest_chain" => %{
+        "value" => chain.length,
+        "ceiling" => ceilings.longest_chain,
+        "from" => chain.from,
+        "to" => chain.to
+      },
+      "finished" => %{"value" => length(f.finished), "changes" => f.finished}
+    }
+  end
+
+  @doc "The lines `metrics` opens with for `chains/2`."
+  @spec chain_lines(map()) :: [String.t()]
+  def chain_lines(%{"waiting_share" => share, "longest_chain" => chain, "finished" => done}) do
+    ends = if chain["from"], do: ", from #{chain["from"]} to #{chain["to"]}", else: ""
+    names = if done["changes"] != [], do: " (#{Enum.join(done["changes"], ", ")})", else: ""
+
+    [
+      "waiting on a dependency: #{share["value"]}%" <> beside(share["ceiling"], "%"),
+      "longest chain: #{chain["value"]}#{ends}" <> beside(chain["ceiling"], ""),
+      "every task ticked, not archived: #{done["value"]}#{names}"
+    ]
+  end
+
+  defp beside(nil, _unit), do: ""
+  defp beside(ceiling, unit), do: ", ceiling #{ceiling}#{unit}"
+
+  @doc "Each figure of `chains/2` above its set ceiling, as one clause."
+  @spec over_ceilings(map()) :: [String.t()]
+  def over_ceilings(chains) do
+    for {key, label, unit} <- [
+          {"waiting_share", "waiting share", "%"},
+          {"longest_chain", "longest chain", ""}
+        ],
+        %{"value" => value, "ceiling" => ceiling} = chains[key],
+        ceiling != nil and value > ceiling,
+        do: "#{label} #{value}#{unit} is above its ceiling #{ceiling}#{unit}"
   end
 
   defp holds(root) do

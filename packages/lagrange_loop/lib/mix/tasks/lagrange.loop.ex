@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
-      mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
+      mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time and interventions per day
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
@@ -65,7 +65,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   `answer`, `release --force`, `pause`, `resume` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
-  `metrics` counts (`coding-loop/FR-275`).
+  `metrics` counts (`coding-loop/FR-275`). `metrics` opens with the
+  base's dependency chains beside their ceilings, and `--json` puts them
+  under `chains` in the total row (`coding-loop/FR-493`).
 
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
   KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
@@ -372,10 +374,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp metrics(opts) do
     rows = Status.health_metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now())
+    chains = Status.chains(File.cwd!())
 
     if opts[:json] do
-      Mix.shell().info(JSON.encode!(rows))
+      # The rows stay a list of maps (`coding-loop/FR-275`); the chain
+      # figures are a snapshot, not a sum, and ride on the total row.
+      {days, [total]} = Enum.split(rows, -1)
+      Mix.shell().info(JSON.encode!(days ++ [Map.put(total, "chains", chains)]))
     else
+      for line <- Status.chain_lines(chains), do: Mix.shell().info(line)
+
       for r <- rows do
         Mix.shell().info(
           "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>

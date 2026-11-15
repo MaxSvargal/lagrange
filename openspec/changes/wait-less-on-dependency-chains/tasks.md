@@ -48,7 +48,12 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs:154 -- "verification/FR-1295/S4 a ceiling only falls"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex -- the check compared the tree's figure with the ceiling only, not with the figure without the diff's edges
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs:134 -- "verification/FR-1295/S3 a base already over the ceiling, and a diff that does not raise"
-- [ ] 5.2 Write `coding-loop/FR-493/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/metrics_chains_test.exs`. Then open `mix lagrange.loop metrics` with the chain block and its `chains` JSON key, and keep the orchestrator item in the watch tick through `Lagrange.Loop.Inbox` while a figure is above its ceiling. Verify: the test file and `status_test.exs` green. Oracle: an item that opens per tick instead of once fails S2's count; an item that does not close when the figure falls fails S2's third tick. {tokens: 35000}
+- [x] 5.2 Write `coding-loop/FR-493/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/metrics_chains_test.exs`. Then open `mix lagrange.loop metrics` with the chain block and its `chains` JSON key, and keep the orchestrator item in the watch tick through `Lagrange.Loop.Inbox` while a figure is above its ceiling. Verify: the test file and `status_test.exs` green. Oracle: an item that opens per tick instead of once fails S2's count; an item that does not close when the figure falls fails S2's third tick. {tokens: 35000}
+  Verify: `metrics_chains_test.exs` green (2 tests) with `status_test.exs`, `loop_metrics_test.exs` and `status_oom_test.exs` (15 tests). `Status.chains/2` reads the figures under the met rule and the two ceiling files; `metrics` prints its three lines before the day rows, and `--json` keeps the rows a list of maps (`coding-loop/FR-275`) with the block under `chains` in the total row. `Health.chains/4` runs in each watch tick after the stall item and keeps the item keyed `chains:ceiling` through `Inbox.alert/3` and `Inbox.revise/3`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health.ex -- the item closed and opened again on each tick over a ceiling
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/metrics_chains_test.exs:69 -- "coding-loop/FR-493/S2 an item while the base is above a ceiling"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health.ex -- a tick at or under both ceilings left the item open
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/metrics_chains_test.exs:69 -- "coding-loop/FR-493/S2 an item while the base is above a ceiling"
 
 ## 6. Figures and gates
 
