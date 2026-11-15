@@ -508,8 +508,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
         {:ok, IO.iodata_to_binary(out)}
 
       {:deadline, ^port} ->
-        pids = pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
-        System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+        kill_tree(pid)
         {:stopped, IO.iodata_to_binary(drain(port, out))}
     end
   end
