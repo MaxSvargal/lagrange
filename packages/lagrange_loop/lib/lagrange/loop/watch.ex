@@ -207,21 +207,25 @@ defmodule Lagrange.Loop.Watch do
     from = DateTime.new!(Date.add(today, -@adherence_days), ~T[00:00:00])
     to = DateTime.new!(today, ~T[00:00:00])
 
-    read = fn kinds ->
+    passed =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ^kinds and inserted_at >= ^from)
-      |> Ash.read!()
-    end
+      |> Ash.Query.filter(kind == "prompt_adherence" and data[:day] == ^stamp)
+      |> Ash.exists?()
 
-    if Enum.any?(read.(["prompt_adherence"]), &(&1.data["day"] == stamp)) do
+    if passed do
       :done
     else
       Ash.create!(Event, %{repo_root: root, kind: "prompt_adherence", data: %{"day" => stamp}},
         action: :record
       )
 
-      events = Enum.filter(read.(["turn"]), &(DateTime.compare(&1.inserted_at, to) == :lt))
+      events =
+        Event
+        |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+        |> Ash.Query.filter(kind == "turn" and inserted_at >= ^from and inserted_at < ^to)
+        |> Ash.read!()
+
       target = Lagrange.Loop.Status.targets().tools_per_message
 
       figures =

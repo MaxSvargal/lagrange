@@ -231,12 +231,16 @@ defmodule Lagrange.Loop.Status do
   @spec by_change(Path.t(), pos_integer(), DateTime.t()) :: [map()]
   def by_change(root, days, now) do
     today = DateTime.to_date(now)
+    from = DateTime.new!(Date.add(today, 1 - days), ~T[00:00:00])
+    to = DateTime.new!(Date.add(today, 1), ~T[00:00:00])
 
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(kind == "turn" and not is_nil(change))
+    |> Ash.Query.filter(
+      kind == "turn" and not is_nil(change) and inserted_at >= ^from and inserted_at < ^to and
+        (is_nil(data[:role]) or data[:role] != "reviewer")
+    )
     |> Ash.read!()
-    |> Enum.filter(&(&1.data["role"] != "reviewer" and in_days?(&1.inserted_at, today, days)))
     |> Enum.group_by(& &1.change)
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(fn {change, turns} ->
