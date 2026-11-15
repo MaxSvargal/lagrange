@@ -16,9 +16,11 @@ defmodule Gatehouse.Tests.Closure do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
   @scan 3
+  @reach_scan 1
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -30,7 +32,10 @@ defmodule Gatehouse.Tests.Closure do
       globals: [],
       names: %{},
       defs: %{},
-      hashes: %{}
+      hashes: %{},
+      mode: :module,
+      reach: nil,
+      tree: []
     ]
   end
 
@@ -94,6 +99,58 @@ defmodule Gatehouse.Tests.Closure do
 
     scanned = Enum.uniq(sources ++ tests ++ helpers)
     hashes = hash_all(Enum.uniq(scanned ++ globals), root)
+    tree = Enum.filter(tests, &Regex.match?(settings.tree, File.read!(Path.join(root, &1))))
+
+    graph = %Graph{
+      root: root,
+      settings: settings,
+      tests: tests,
+      globals: [@settings_entry | globals],
+      hashes: Map.put(hashes, @settings_entry, settings.digest),
+      tree: tree
+    }
+
+    case Keyword.get(opts, :mode, :module) do
+      :module -> build_modules(graph, files, sources, scanned, hashes, opts)
+      :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
+    end
+  end
+
+  defp build_nodes(%Graph{} = graph, files, sources, scanned, hashes, opts) do
+    root = graph.root
+    scans = reach_all(root, scanned, hashes, opts[:cache])
+    wiring = wiring(root, graph.settings, opts)
+    reach = Reach.graph(%{root: root, files: files, scans: scans, wiring: wiring})
+
+    edges =
+      for {from, tos} <- reach.edges,
+          file <- Reach.file_of(from),
+          to <- tos,
+          other <- Reach.file_of(to),
+          other != file,
+          reduce: %{} do
+        acc -> Map.update(acc, file, [other], &[other | &1])
+      end
+
+    edges =
+      Enum.reduce(graph.tree, edges, fn test, edges ->
+        Map.update(edges, test, sources, &(&1 ++ sources))
+      end)
+
+    %Graph{
+      graph
+      | mode: :node,
+        reach: reach,
+        edges: Map.new(edges, fn {file, tos} -> {file, Enum.uniq(tos)} end),
+        names: Map.new(reach.scans, fn {path, scan} -> {path, Reach.names(scan)} end),
+        defs: Map.new(reach.mods, fn {m, mod} -> {m, mod.paths |> Map.keys() |> Enum.sort()} end)
+    }
+  end
+
+  defp build_modules(%Graph{} = graph, files, sources, scanned, hashes, opts) do
+    root = graph.root
+    settings = graph.settings
+    listed = MapSet.new(files)
     scans = scan_all(root, scanned, hashes, opts[:cache])
 
     defs = group(for {path, scan} <- scans, module <- scan.defs, do: {module, path})
@@ -115,21 +172,15 @@ defmodule Gatehouse.Tests.Closure do
       end)
 
     edges =
-      tests
-      |> Enum.filter(&Regex.match?(settings.tree, File.read!(Path.join(root, &1))))
-      |> Enum.reduce(edges, fn test, edges ->
+      Enum.reduce(graph.tree, edges, fn test, edges ->
         Map.update(edges, test, sources, &Enum.uniq(&1 ++ sources))
       end)
 
     %Graph{
-      root: root,
-      settings: settings,
-      tests: tests,
-      edges: edges,
-      globals: [@settings_entry | globals],
-      names: Map.new(scans, fn {path, scan} -> {path, scan.refs} end),
-      defs: defs,
-      hashes: Map.put(hashes, @settings_entry, settings.digest)
+      graph
+      | edges: edges,
+        names: Map.new(scans, fn {path, scan} -> {path, scan.refs} end),
+        defs: defs
     }
   end
 
@@ -179,11 +230,25 @@ defmodule Gatehouse.Tests.Closure do
     files |> Enum.filter(&File.regular?(Path.join(root, &1))) |> Enum.uniq() |> Enum.sort()
   end
 
+  def closure_in(%Graph{mode: :node, reach: reach} = graph, test) do
+    if test in graph.tree do
+      graph.edges |> reach([test | local_globals(graph, test)]) |> with_globals(graph, test)
+    else
+      reach
+      |> Reach.reach(Enum.map([test | local_globals(graph, test)], &{:source, &1}))
+      |> Reach.files()
+      |> with_globals(graph, test)
+    end
+  end
+
   def closure_in(%Graph{} = graph, test) do
     graph.edges
     |> reach([test | local_globals(graph, test)])
     |> MapSet.union(MapSet.new(graph.globals ++ local_globals(graph, test)))
   end
+
+  defp with_globals(files, graph, test),
+    do: MapSet.union(files, MapSet.new(graph.globals ++ local_globals(graph, test)))
 
   @doc "Each test's key, over the closure paths `keep` accepts."
   def keys_in(%Graph{root: root} = graph, tests, keep \\ fn _path -> true end) do
@@ -242,6 +307,9 @@ defmodule Gatehouse.Tests.Closure do
           local_global?(cause) ->
             Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
 
+          graph.mode == :node ->
+            node_selected(graph, starts)
+
           true ->
             reached = reach(reverse, starts)
 
@@ -251,9 +319,37 @@ defmodule Gatehouse.Tests.Closure do
             end)
         end
 
+      cause =
+        if graph.mode == :node and Reach.unparsed?(graph.reach, cause),
+          do: "unparsed: " <> cause,
+          else: cause
+
       Enum.reduce(selected, acc, &Map.put_new(&2, &1, cause))
     end)
     |> Enum.sort()
+  end
+
+  # Every test whose node reach holds a node of one of the `files`, or whose
+  # closure is the whole tree and holds one of them.
+  defp node_selected(graph, files) do
+    files = MapSet.new(files)
+
+    starts =
+      for {node, tos} <- graph.reach.edges,
+          node <- [node | tos],
+          Enum.any?(Reach.file_of(node), &MapSet.member?(files, &1)),
+          uniq: true,
+          do: node
+
+    starts = starts ++ Enum.map(files, &{&1, :file})
+    reached = Reach.reach(%{graph.reach | edges: reverse(graph.reach.edges)}, starts)
+    sources = MapSet.new(for {path, _} <- graph.reach.scans, do: path)
+
+    Enum.filter(graph.tests, fn test ->
+      MapSet.member?(reached, {:source, test}) or
+        MapSet.member?(reached, {:source, helper(graph.settings, test)}) or
+        (test in graph.tree and Enum.any?(files, &MapSet.member?(sources, &1)))
+    end)
   end
 
   def unpassed_in(%Graph{} = graph, store, tests \\ nil) do
@@ -429,6 +525,33 @@ defmodule Gatehouse.Tests.Closure do
 
     write_cache(cache, Map.new(scans, fn {_path, hash, raw} -> {{@scan, hash}, raw} end), cached)
     Map.new(scans, fn {path, _hash, raw} -> {path, resolve_files(root, path, raw)} end)
+  end
+
+  defp reach_all(root, paths, hashes, cache) do
+    cached = read_cache(cache)
+
+    {hits, misses} =
+      paths
+      |> Enum.map(&{&1, Map.fetch!(hashes, &1)})
+      |> Enum.split_with(fn {_path, hash} -> is_map_key(cached, {:reach, @reach_scan, hash}) end)
+
+    parsed =
+      misses
+      |> Task.async_stream(
+        fn {path, hash} -> {path, hash, Reach.parse(File.read!(Path.join(root, path)), path)} end,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, scan} -> scan end)
+
+    scans =
+      Enum.map(hits, fn {path, hash} ->
+        {path, hash, %{Map.fetch!(cached, {:reach, @reach_scan, hash}) | path: path}}
+      end) ++ parsed
+
+    fresh = Map.new(parsed, fn {_path, hash, scan} -> {{:reach, @reach_scan, hash}, scan} end)
+    write_cache(cache, Map.merge(cached, fresh), cached)
+    Map.new(scans, fn {path, _hash, scan} -> {path, scan} end)
   end
 
   defp read_cache(nil), do: %{}

@@ -1,0 +1,841 @@
+defmodule Gatehouse.Tests.Reach do
+  @moduledoc """
+  The node graph of `testing/FR-1296`: a test reaches the functions it can
+  run, not every function of a module it names.
+
+  A node is `{path, local}`, `local` being `{:fun, module, name}`,
+  `{:body, module}`, `{:attr, module, name}`, `{:docs, module}`, `:top` (a
+  file's code outside any module) or `:file` (a file read as data, a leaf).
+  `{:all, module}` (all of a module) and `{:source, path}` (a file as code)
+  join nodes and belong to no file of their own.
+  """
+  @moduledoc tier: :public
+
+  defstruct root: nil, edges: %{}, mods: %{}, scans: %{}
+
+  @defs [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :defn, :defnp]
+  @public [:def, :defmacro, :defguard, :defn]
+  @docs [:moduledoc, :doc, :typedoc]
+  @types [
+    :spec,
+    :type,
+    :typep,
+    :opaque,
+    :callback,
+    :macrocallback,
+    :impl,
+    :dialyzer,
+    :deprecated
+  ]
+  @hooks [
+    :before_compile,
+    :after_compile,
+    :after_verify,
+    :on_load,
+    :derive,
+    :on_definition,
+    :behaviour,
+    :compile,
+    :enforce_keys,
+    :external_resource,
+    :fallback_to_any,
+    :optional_callbacks,
+    :nifs,
+    :vsn,
+    :file
+  ]
+  @evals [
+    :require_file,
+    :eval_file,
+    :compile_file,
+    :load_file,
+    :eval_string,
+    :compile_string,
+    :eval_quoted,
+    :compile_quoted,
+    :require,
+    :compile
+  ]
+  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses]
+
+  @doc """
+  The scan of one source at `path`: each node's raw references, the modules
+  it defines and its protocol implementations, or an unparsed scan whose
+  `:top` holds every module name and path literal of the text.
+  """
+  def parse(source, path) do
+    case Code.string_to_quoted(source, emit_warnings: false) do
+      {:ok, ast} ->
+        st = %{node: :top, in_def: false, quoted: false, refs: %{}, mods: %{}, impls: []}
+        {_env, st} = w(ast, %{module: nil, aliases: %{}, scope: []}, st)
+        %{path: path, unparsed: false, refs: st.refs, mods: st.mods, impls: st.impls}
+
+      _ ->
+        unparsed(source, path)
+    end
+  end
+
+  defp unparsed(source, path) do
+    split = fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end
+
+    modules =
+      for [_, name] <- Regex.scan(~r/\bdef(?:module|protocol)\s+([A-Z][\w.]*)/, source),
+          into: %{},
+          do: {split.(name), Map.put(entry(), :unparsed, true)}
+
+    values =
+      for [name] <- Regex.scan(~r/(?<![\w.:])[A-Z]\w*(?:\.[A-Z]\w*)*/, source),
+          uniq: true,
+          do: {:value, split.(name)}
+
+    literals =
+      for [_, literal] <- Regex.scan(~r/"([^"\s]+)"/, source),
+          path_literal?(literal),
+          uniq: true,
+          do: {:lit, literal}
+
+    %{path: path, unparsed: true, refs: %{top: values ++ literals}, mods: modules, impls: []}
+  end
+
+  @doc """
+  The node graph over `input`: `root`, `files` (the listed project files),
+  `scans` (`%{path => parse/2}`) and `wiring` (`%{module => [module]}`, the
+  ports and configuration edges). A file a node evaluates is parsed here when
+  `scans` lacks it.
+  """
+  def graph(%{root: root, scans: scans} = input) do
+    listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
+    scans = with_evaluated(root, scans, listed)
+    mods = modules(scans)
+
+    ctx = %{
+      root: Path.expand(root),
+      listed: listed,
+      mods: mods,
+      scans: scans,
+      wiring: Map.get(input, :wiring, %{}),
+      imports: Map.new(mods, fn {m, _} -> {m, imports(mods, m)} end)
+    }
+
+    edges = ctx |> code_edges() |> module_edges(ctx) |> source_edges(ctx)
+
+    %__MODULE__{
+      root: root,
+      edges: Map.new(edges, fn {node, out} -> {node, Enum.uniq(out)} end),
+      mods: mods,
+      scans: scans
+    }
+  end
+
+  defp code_edges(ctx) do
+    for {path, scan} <- ctx.scans, {local, refs} <- scan.refs, reduce: %{} do
+      acc -> add(acc, {path, local}, Enum.flat_map(refs, &resolve(&1, owner(local), path, ctx)))
+    end
+  end
+
+  # All of a module; each function to its body; a body to its protocol
+  # implementations, its wired modules and its template.
+  defp module_edges(edges, ctx) do
+    impls =
+      for {_path, scan} <- ctx.scans, {target, impl} <- scan.impls, reduce: %{} do
+        acc -> Map.update(acc, target, [impl], &[impl | &1])
+      end
+
+    Enum.reduce(ctx.mods, edges, fn {m, mod}, acc ->
+      wired =
+        for target <- Map.get(ctx.wiring, m, []),
+            node <- resolve({:value, target}, nil, nil, ctx),
+            do: node
+
+      extra = wired ++ Enum.map(Map.get(impls, m, []), &{:all, &1})
+      extra = if mod.driven, do: [{:all, m} | extra], else: extra
+
+      Enum.reduce(mod.paths, add(acc, {:all, m}, all_of(m, mod)), fn {path, entry}, acc ->
+        body = {path, {:body, m}}
+        acc = Enum.reduce(entry.names, acc, &add(&2, {path, {:fun, m, &1}}, [body]))
+        add(acc, body, extra ++ sibling(path, ctx.listed))
+      end)
+    end)
+  end
+
+  defp source_edges(edges, ctx) do
+    Enum.reduce(ctx.scans, edges, fn {path, scan}, acc ->
+      add(acc, {:source, path}, [{path, :top} | Enum.map(Map.keys(scan.mods), &{:all, &1})])
+    end)
+  end
+
+  @doc "The nodes reached from `starts`, the starts included."
+  def reach(%__MODULE__{edges: edges}, starts), do: walk_edges(edges, starts, MapSet.new(starts))
+
+  @doc "The files that hold `nodes`."
+  def files(nodes), do: nodes |> Enum.flat_map(&file_of/1) |> MapSet.new()
+
+  @doc "The file a node lives in, or none for `{:all, module}`."
+  def file_of({:source, path}), do: [path]
+  def file_of({path, _local}) when is_binary(path), do: [path]
+  def file_of(_join), do: []
+
+  @doc "The module names a scan references."
+  def names(scan) do
+    for {_local, refs} <- scan.refs, ref <- refs, parts = named(ref), uniq: true, do: parts
+  end
+
+  defp named({kind, parts, _name}) when kind == :call, do: parts
+  defp named({kind, parts}) when kind in [:value, :use, :struct], do: parts
+  defp named(_ref), do: nil
+
+  @doc "Whether `path` was scanned and failed to parse."
+  def unparsed?(%__MODULE__{scans: scans}, path), do: match?(%{unparsed: true}, scans[path])
+
+  defp walk_edges(_edges, [], seen), do: seen
+
+  defp walk_edges(edges, [node | rest], seen) do
+    next = edges |> Map.get(node, []) |> Enum.reject(&MapSet.member?(seen, &1))
+    walk_edges(edges, next ++ rest, Enum.reduce(next, seen, &MapSet.put(&2, &1)))
+  end
+
+  defp add(edges, node, out), do: Map.update(edges, node, out, &(out ++ &1))
+
+  defp owner({:fun, m, _}), do: m
+  defp owner({:body, m}), do: m
+  defp owner({:attr, m, _}), do: m
+  defp owner({:docs, m}), do: m
+  defp owner(:top), do: nil
+
+  defp all_of(m, mod) do
+    Enum.flat_map(mod.paths, fn {path, entry} ->
+      cond do
+        entry.unparsed ->
+          [{path, :top}]
+
+        mod.driven ->
+          [{path, {:body, m}}, {path, {:docs, m}}] ++
+            Enum.map(entry.names, &{path, {:fun, m, &1}}) ++
+            Enum.map(entry.attrs, &{path, {:attr, m, &1}})
+
+        true ->
+          [
+            {path, {:body, m}},
+            {path, {:docs, m}} | Enum.map(entry.public, &{path, {:fun, m, &1}})
+          ]
+      end
+    end)
+  end
+
+  defp sibling(path, listed) do
+    heex = Path.rootname(path) <> ".html.heex"
+    if MapSet.member?(listed, heex), do: [{heex, :file}], else: []
+  end
+
+  defp modules(scans) do
+    for {path, scan} <- scans, {m, entry} <- scan.mods, reduce: %{} do
+      acc ->
+        mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new(), driven: false, evals: false})
+        entry = Map.merge(entry(), entry)
+
+        Map.put(acc, m, %{
+          mod
+          | paths: Map.put(mod.paths, path, entry),
+            names: MapSet.union(mod.names, entry.names),
+            driven: mod.driven or entry.driven,
+            evals: mod.evals or entry.evals
+        })
+    end
+  end
+
+  defp imports(mods, m) do
+    uses = used(mods, mods |> modules_in(m, :uses) |> MapSet.to_list(), MapSet.new())
+
+    uses
+    |> Enum.reduce(
+      modules_in(mods, m, :imports),
+      &MapSet.union(&2, modules_in(mods, &1, :ximports))
+    )
+    |> Enum.filter(&Map.has_key?(mods, &1))
+  end
+
+  defp modules_in(mods, m, field) do
+    mods[m].paths
+    |> Map.values()
+    |> Enum.map(&Map.fetch!(&1, field))
+    |> Enum.reduce(MapSet.new(), &MapSet.union/2)
+  end
+
+  defp used(_mods, [], seen), do: seen
+
+  defp used(mods, [u | rest], seen) do
+    if MapSet.member?(seen, u) or not Map.has_key?(mods, u),
+      do: used(mods, rest, seen),
+      else: used(mods, MapSet.to_list(modules_in(mods, u, :xuses)) ++ rest, MapSet.put(seen, u))
+  end
+
+  defp funs(mod, m, name) do
+    for {path, entry} <- mod.paths, MapSet.member?(entry.names, name), do: {path, {:fun, m, name}}
+  end
+
+  defp resolve({:call, parts, name}, _owner, _path, ctx) do
+    case ctx.mods do
+      %{^parts => mod} ->
+        if MapSet.member?(mod.names, name), do: funs(mod, parts, name), else: [{:all, parts}]
+
+      _ ->
+        prefix(parts, ctx)
+    end
+  end
+
+  defp resolve({:value, parts}, _owner, _path, ctx) do
+    if Map.has_key?(ctx.mods, parts), do: [{:all, parts}], else: prefix(parts, ctx)
+  end
+
+  defp resolve({:use, parts}, _owner, _path, ctx) do
+    case ctx.mods do
+      %{^parts => mod} -> bodies(mod, parts) ++ funs(mod, parts, :__using__)
+      _ -> prefix(parts, ctx)
+    end
+  end
+
+  defp resolve({:struct, parts}, _owner, _path, ctx) do
+    case ctx.mods do
+      %{^parts => mod} -> bodies(mod, parts)
+      _ -> prefix(parts, ctx)
+    end
+  end
+
+  defp resolve({:local, _name}, nil, _path, _ctx), do: []
+
+  defp resolve({:local, name}, owner, _path, ctx) do
+    mod = ctx.mods[owner]
+
+    if MapSet.member?(mod.names, name),
+      do: funs(mod, owner, name),
+      else: Enum.flat_map(ctx.imports[owner], &funs(ctx.mods[&1], &1, name))
+  end
+
+  defp resolve({:attr, _name}, nil, _path, _ctx), do: []
+
+  defp resolve({:attr, name}, owner, _path, ctx) do
+    for {path, entry} <- ctx.mods[owner].paths,
+        MapSet.member?(entry.attrs, name),
+        do: {path, {:attr, owner, name}}
+  end
+
+  defp resolve({:lit, literal}, owner, path, ctx) do
+    code? = owner == nil or ctx.mods[owner].evals
+
+    for file <- literal_files(ctx, path, literal) do
+      if code? and is_map_key(ctx.scans, file), do: {:source, file}, else: {file, :file}
+    end
+  end
+
+  defp resolve({:embed, pattern}, _owner, path, ctx) do
+    ctx.root
+    |> Path.join(Path.dirname(path))
+    |> Path.join(pattern <> ".heex")
+    |> Path.wildcard()
+    |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
+  end
+
+  defp bodies(mod, m), do: for({path, _} <- mod.paths, do: {path, {:body, m}})
+
+  defp prefix(parts, ctx) do
+    case Enum.find(prefixes(parts), &Map.has_key?(ctx.mods, &1)) do
+      nil -> []
+      m -> [{:all, m}]
+    end
+  end
+
+  defp prefixes(parts), do: for(l <- (length(parts) - 1)..2//-1, l >= 2, do: Enum.take(parts, l))
+
+  defp literal_files(ctx, path, literal) do
+    dir = Path.dirname(Path.join(ctx.root, path))
+
+    [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
+    |> Enum.map(&regular_files/1)
+    |> Enum.find([], &(&1 != []))
+    |> Enum.map(&Path.relative_to(&1, ctx.root))
+    |> Enum.filter(&MapSet.member?(ctx.listed, &1))
+  end
+
+  defp regular_files(full) do
+    if String.contains?(full, "*"),
+      do: full |> wildcard() |> Enum.filter(&File.regular?/1),
+      else: Enum.filter([full], &File.regular?/1)
+  end
+
+  defp wildcard(pattern) do
+    Path.wildcard(pattern)
+  rescue
+    ErlangError -> []
+  end
+
+  # Files that evaluating code names are code: parse each listed `.ex` or
+  # `.exs` one the scans lack, until none is left.
+  defp with_evaluated(root, scans, listed) do
+    ctx = %{root: Path.expand(root), listed: listed}
+
+    missing =
+      for {path, scan} <- scans,
+          {local, refs} <- scan.refs,
+          evaluates?(scan, local),
+          {:lit, literal} <- refs,
+          file <- literal_files(ctx, path, literal),
+          Path.extname(file) in [".ex", ".exs"],
+          not is_map_key(scans, file),
+          uniq: true,
+          do: file
+
+    case missing do
+      [] ->
+        scans
+
+      files ->
+        parsed =
+          Map.new(files, fn file ->
+            {file, file |> then(&File.read!(Path.join(root, &1))) |> parse(file)}
+          end)
+
+        with_evaluated(root, Map.merge(scans, parsed), listed)
+    end
+  end
+
+  defp evaluates?(_scan, :top), do: true
+
+  defp evaluates?(scan, local) do
+    case scan.mods[owner(local)] do
+      %{evals: evals} -> evals
+      nil -> false
+    end
+  end
+
+  # The walk. `st.node` is the local node the code at hand belongs to.
+
+  defp ref(st, r), do: %{st | refs: Map.update(st.refs, st.node, [r], &[r | &1])}
+
+  defp at(st, node, fun) do
+    {node0, in_def} = {st.node, st.in_def}
+    st = fun.(%{st | node: node})
+    %{st | node: node0, in_def: in_def}
+  end
+
+  defp entry do
+    %{
+      names: MapSet.new(),
+      public: MapSet.new(),
+      protocol: false,
+      driven: false,
+      evals: false,
+      unparsed: false,
+      attrs: MapSet.new(),
+      imports: MapSet.new(),
+      uses: MapSet.new(),
+      ximports: MapSet.new(),
+      xuses: MapSet.new()
+    }
+  end
+
+  defp reg(st, m, field, value) do
+    e = Map.get(st.mods, m, entry())
+
+    e =
+      if field in @sets,
+        do: Map.update!(e, field, &MapSet.put(&1, value)),
+        else: Map.put(e, field, value)
+
+    %{st | mods: Map.put(st.mods, m, e)}
+  end
+
+  defp touch(st, m), do: %{st | mods: Map.put_new(st.mods, m, entry())}
+
+  defp w({:__block__, _, exprs}, env, st) when is_list(exprs) do
+    Enum.reduce(exprs, {env, st}, fn e, {env, st} -> w(e, env, st) end)
+  end
+
+  defp w({kind, _, [{:__aliases__, _, raw} | args]}, env, st)
+       when kind in [:defmodule, :defprotocol] do
+    m = nested_name(raw, env)
+    body = args |> Enum.filter(&is_list/1) |> Enum.concat()
+    outer = nest_alias(raw, env)
+    st = touch(st, m)
+    st = if kind == :defprotocol, do: reg(st, m, :protocol, true), else: st
+
+    st =
+      at(st, {:body, m}, fn st ->
+        elem(w(body, %{outer | module: m}, %{st | in_def: false}), 1)
+      end)
+
+    {outer, st}
+  end
+
+  defp w({:defimpl, _, [proto | rest]}, env, st) do
+    kw = rest |> Enum.filter(&is_list/1) |> Enum.concat()
+    p = expand(proto, env)
+
+    targets =
+      case Keyword.fetch(kw, :for) do
+        {:ok, l} when is_list(l) -> Enum.map(l, &expand(&1, env))
+        {:ok, one} -> [expand(one, env)]
+        :error -> [env.module]
+      end
+      |> Enum.reject(&is_nil/1)
+
+    st =
+      if p do
+        Enum.reduce(targets, st, fn t, st ->
+          m = p ++ t
+          st = %{touch(st, m) | impls: [{t, m}, {p, m} | st.impls]}
+
+          at(st, {:body, m}, fn st ->
+            st = ref(st, {:struct, p})
+            elem(w(Keyword.drop(kw, [:for]), %{env | module: m}, %{st | in_def: false}), 1)
+          end)
+        end)
+      else
+        st
+      end
+
+    {env, st}
+  end
+
+  defp w({kind, _, [head | rest]}, env, %{in_def: false} = st)
+       when kind in @defs and env.module != nil do
+    name = head_name(head)
+
+    {node, st} =
+      if is_atom(name) and name != nil do
+        st = reg(st, env.module, :names, name)
+        st = if kind in @public, do: reg(st, env.module, :public, name), else: st
+        {{:fun, env.module, name}, st}
+      else
+        {{:body, env.module}, st}
+      end
+
+    st =
+      at(st, node, fn st -> elem(w([head_args(head) | rest], env, %{st | in_def: true}), 1) end)
+
+    {env, st}
+  end
+
+  defp w({:defdelegate, _, [head | rest]}, env, %{in_def: false} = st) when env.module != nil do
+    name = head_name(head)
+    kw = rest |> Enum.filter(&is_list/1) |> Enum.concat()
+    to = expand(kw[:to], env)
+    as = kw[:as] || name
+
+    {node, st} =
+      if is_atom(name) and name != nil,
+        do:
+          {{:fun, env.module, name},
+           st |> reg(env.module, :names, name) |> reg(env.module, :public, name)},
+        else: {{:body, env.module}, st}
+
+    st = at(st, node, fn st -> if to, do: ref(st, {:call, to, as}), else: st end)
+    {env, st}
+  end
+
+  defp w({:@, _, [{name, _, [value]}]}, env, %{in_def: false} = st)
+       when is_atom(name) and env.module != nil do
+    cond do
+      name in @docs ->
+        {env, at(st, {:docs, env.module}, &elem(w(value, env, &1), 1))}
+
+      name in @types ->
+        {env, st}
+
+      name in @hooks ->
+        st = if name == :before_compile, do: reg(st, env.module, :driven, true), else: st
+        {_e, st} = w(value, env, st)
+        {env, st}
+
+      true ->
+        st = reg(st, env.module, :attrs, name)
+        {env, at(st, {:attr, env.module, name}, &elem(w(value, env, &1), 1))}
+    end
+  end
+
+  defp w({:@, _, [{name, _, ctx}]}, env, st) when is_atom(name) and (is_atom(ctx) or ctx == []),
+    do: {env, ref(st, {:attr, name})}
+
+  defp w({:quote, _, args}, env, st) do
+    {in_def, quoted} = {st.in_def, st.quoted}
+    {_e, st} = w(args, env, %{st | in_def: true, quoted: true})
+    {env, %{st | in_def: in_def, quoted: quoted}}
+  end
+
+  defp w({directive, _, [{{:., _, [base, :{}]}, _, suffixes} | _]}, env, st)
+       when directive in [:alias, :require, :import, :use] do
+    case expand(base, env) do
+      nil ->
+        {env, st}
+
+      base ->
+        Enum.reduce(suffixes, {env, st}, fn
+          {:__aliases__, _, parts}, {env, st} when is_list(parts) ->
+            full = base ++ parts
+            {put_alias(env, List.last(parts), full), directive(st, directive, full, env)}
+
+          _, acc ->
+            acc
+        end)
+    end
+  end
+
+  defp w({directive, _, [target | rest]}, env, st)
+       when directive in [:alias, :require, :import, :use] do
+    case expand(target, env) do
+      nil ->
+        w([target | rest], env, st)
+
+      full ->
+        st = directive(st, directive, full, env)
+        {_e, st} = if directive == :use, do: w(rest, env, st), else: {env, st}
+
+        case rest do
+          [opts] when is_list(opts) and directive in [:alias, :require] ->
+            case Keyword.get(opts, :as) do
+              {:__aliases__, _, [name]} -> {put_alias(env, name, full), st}
+              _ when directive == :alias -> {put_alias(env, List.last(full), full), st}
+              _ -> {env, st}
+            end
+
+          [] when directive == :alias ->
+            {put_alias(env, List.last(full), full), st}
+
+          _ ->
+            {env, st}
+        end
+    end
+  end
+
+  defp w({:embed_templates, _, [pattern | _]}, env, st) when is_binary(pattern),
+    do: {env, ref(st, {:embed, pattern})}
+
+  defp w({{:., _, [{:__aliases__, _, [:Module]}, :concat]}, _, args}, env, st) do
+    parts =
+      case args do
+        [list] when is_list(list) -> concat_parts(list, env)
+        [{:sigil_w, _, _} = s] -> concat_parts([s], env)
+        many -> concat_parts(many, env)
+      end
+
+    st = if parts == [], do: st, else: ref(st, {:value, parts})
+    w(args, env, st)
+  end
+
+  defp w({:scope, _, [_ | _] = args}, env, st) do
+    case Enum.split(args, -1) do
+      {head, [[do: body]]} ->
+        {_e, st} = w(head, env, st)
+        {_e, st} = w(body, %{env | scope: scope_alias(head, env)}, st)
+        {env, st}
+
+      _ ->
+        w(args, env, st)
+    end
+  end
+
+  defp w({:%, _, [target, map]}, env, st) do
+    st =
+      case expand(target, env) do
+        nil -> elem(w(target, env, st), 1)
+        full -> ref(st, {:struct, full})
+      end
+
+    w(map, env, st)
+  end
+
+  defp w({:&, _, [{:/, _, [{name, _, ctx}, _arity]}]}, env, st)
+       when is_atom(name) and is_atom(ctx),
+       do: {env, ref(st, {:local, name})}
+
+  defp w({{:., _, [target, fname]}, _, args}, env, st) when is_atom(fname) do
+    st =
+      if env.module != nil and evals?(target, fname, args),
+        do: reg(st, env.module, :evals, true),
+        else: st
+
+    st =
+      if match?({:__aliases__, _, [:Module]}, target) and not st.in_def and env.module != nil,
+        do: reg(st, env.module, :driven, true),
+        else: st
+
+    st =
+      case expand(target, env) do
+        nil -> elem(w(target, env, st), 1)
+        full when env.scope == [] -> ref(st, {:call, full, fname})
+        full -> st |> ref({:call, full, fname}) |> ref({:call, env.scope ++ full, fname})
+      end
+
+    w(args, env, st)
+  end
+
+  defp w({:__aliases__, _, _} = node, env, st) do
+    case expand(node, env) do
+      nil -> {env, st}
+      full when env.scope == [] -> {env, ref(st, {:value, full})}
+      full -> {env, st |> ref({:value, full}) |> ref({:value, env.scope ++ full})}
+    end
+  end
+
+  defp w({:__MODULE__, _, ctx}, env, st) when is_atom(ctx) do
+    if env.module, do: {env, ref(st, {:value, env.module})}, else: {env, st}
+  end
+
+  defp w({name, _, args}, env, st) when is_atom(name) and is_list(args) do
+    w(args, env, ref(st, {:local, name}))
+  end
+
+  defp w({form, _, args}, env, st) do
+    {_e, st} = w(form, env, st)
+    {_e, st} = w(args, env, st)
+    {env, st}
+  end
+
+  defp w({l, r}, env, st) do
+    {_e, st} = w(l, env, st)
+    {_e, st} = w(r, env, st)
+    {env, st}
+  end
+
+  defp w(list, env, st) when is_list(list) do
+    {env, Enum.reduce(list, st, fn x, st -> elem(w(x, env, st), 1) end)}
+  end
+
+  defp w(atom, env, st) when is_atom(atom) do
+    case Atom.to_string(atom) do
+      "Elixir." <> n ->
+        {env, ref(st, {:value, n |> String.split(".") |> Enum.map(&String.to_atom/1)})}
+
+      _ ->
+        {env, ref(st, {:local, atom})}
+    end
+  end
+
+  defp w(bin, env, st) when is_binary(bin) do
+    if path_literal?(bin), do: {env, ref(st, {:lit, bin})}, else: {env, st}
+  end
+
+  defp w(_other, env, st), do: {env, st}
+
+  # Outside a module an `import` or a `use` can bring any function into
+  # scope, so it reaches all of the module.
+  defp directive(st, d, _full, %{module: nil}) when d in [:alias, :require], do: st
+
+  defp directive(st, d, full, %{module: nil}) when d in [:import, :use],
+    do: ref(st, {:value, full})
+
+  defp directive(st, d, _full, _env) when d in [:alias, :require], do: st
+
+  defp directive(%{quoted: true} = st, :import, full, env),
+    do: reg(st, env.module, :ximports, full)
+
+  defp directive(%{quoted: true} = st, :use, full, env),
+    do: st |> reg(env.module, :xuses, full) |> ref({:use, full})
+
+  defp directive(st, :import, full, env), do: reg(st, env.module, :imports, full)
+
+  defp directive(st, :use, full, env) do
+    st = st |> reg(env.module, :uses, full) |> ref({:use, full})
+    if st.in_def, do: st, else: reg(st, env.module, :driven, true)
+  end
+
+  defp evals?({:__aliases__, _, [:Code]}, f, _args), do: f in @evals
+  defp evals?({:__aliases__, _, [:Mix, :Task]}, f, _args), do: f in [:run, :rerun]
+
+  defp evals?({:__aliases__, _, [:System]}, :cmd, [cmd | _]) when is_binary(cmd),
+    do: cmd in ["mix", "elixir", "iex", "elixirc"]
+
+  defp evals?({:__aliases__, _, [:System]}, :cmd, _args), do: true
+  defp evals?(_target, _f, _args), do: false
+
+  defp head_name({:when, _, [h | _]}), do: head_name(h)
+  defp head_name({name, _, _}) when is_atom(name), do: name
+  defp head_name(_), do: nil
+
+  defp head_args({:when, _, [h | guards]}), do: [head_args(h) | guards]
+  defp head_args({_name, _, args}) when is_list(args), do: args
+  defp head_args(other), do: other
+
+  defp path_literal?(binary) do
+    byte_size(binary) < 200 and Path.extname(binary) != "" and
+      not String.contains?(binary, ["\n", " ", "://", "**"]) and
+      (String.contains?(binary, "/") or
+         (String.ends_with?(binary, [".ex", ".exs"]) and not String.contains?(binary, "*")))
+  end
+
+  defp scope_alias(args, env) do
+    Enum.reduce(args, env.scope, fn
+      {:__aliases__, _, _} = ast, scope -> scope ++ (expand(ast, env) || [])
+      opts, scope when is_list(opts) -> scope_option(Keyword.get(opts, :alias), scope, env)
+      _arg, scope -> scope
+    end)
+  end
+
+  defp scope_option(nil, scope, _env), do: scope
+  defp scope_option(false, _scope, _env), do: []
+  defp scope_option(ast, scope, env), do: scope ++ (expand(ast, env) || [])
+
+  defp put_alias(env, name, full), do: %{env | aliases: Map.put(env.aliases, name, full)}
+
+  defp nested_name([head | rest] = raw, env) do
+    cond do
+      not is_atom(head) -> expand({:__aliases__, [], raw}, env) || []
+      Map.has_key?(env.aliases, head) -> env.aliases[head] ++ rest
+      env.module -> env.module ++ raw
+      true -> raw
+    end
+  end
+
+  defp nest_alias([head | _], %{module: module} = env)
+       when is_atom(head) and not is_nil(module) do
+    if Map.has_key?(env.aliases, head), do: env, else: put_alias(env, head, module ++ [head])
+  end
+
+  defp nest_alias(_raw, env), do: env
+
+  defp expand({:__aliases__, _, [{:__MODULE__, _, _} | rest]}, %{module: m}) when is_list(m),
+    do: m ++ rest
+
+  defp expand({:__aliases__, _, [head | rest] = parts}, env) when is_atom(head) do
+    if Enum.all?(rest, &is_atom/1) do
+      case Map.fetch(env.aliases, head) do
+        {:ok, full} -> full ++ rest
+        :error -> parts
+      end
+    end
+  end
+
+  defp expand({:__MODULE__, _, _}, %{module: m}) when is_list(m), do: m
+
+  defp expand({:unquote, _, [{:__MODULE__, _, ctx}]}, %{module: m})
+       when is_list(m) and is_atom(ctx),
+       do: m
+
+  defp expand(atom, _env) when is_atom(atom) and not is_nil(atom) do
+    case Atom.to_string(atom) do
+      "Elixir." <> n -> n |> String.split(".") |> Enum.map(&String.to_atom/1)
+      _ -> nil
+    end
+  end
+
+  defp expand(_ast, _env), do: nil
+
+  defp concat_parts(items, env) do
+    Enum.reduce_while(items, [], fn item, parts ->
+      case concat_item(item, env) do
+        nil -> {:halt, parts}
+        more -> {:cont, parts ++ more}
+      end
+    end)
+  end
+
+  defp concat_item({:sigil_w, _, [{:<<>>, _, [words]}, _]}, _env) when is_binary(words),
+    do: words |> String.split() |> Enum.map(&String.to_atom/1)
+
+  defp concat_item(b, _env) when is_binary(b),
+    do: b |> String.trim_leading("Elixir.") |> String.split(".") |> Enum.map(&String.to_atom/1)
+
+  defp concat_item(a, env) when is_atom(a) and not is_nil(a) and not is_boolean(a),
+    do: expand(a, env) || [a]
+
+  defp concat_item(ast, env), do: expand(ast, env)
+end

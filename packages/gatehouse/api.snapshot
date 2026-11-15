@@ -333,6 +333,13 @@ fun Gatehouse.Tests.Lanes.side_by_side/3
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/2
 fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
+fun Gatehouse.Tests.Reach.file_of/1
+fun Gatehouse.Tests.Reach.files/1
+fun Gatehouse.Tests.Reach.graph/1
+fun Gatehouse.Tests.Reach.names/1
+fun Gatehouse.Tests.Reach.parse/2
+fun Gatehouse.Tests.Reach.reach/2
+fun Gatehouse.Tests.Reach.unparsed?/2
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
 fun Gatehouse.Tests.Repeat.package_reports/4
@@ -456,6 +463,7 @@ module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
+module Gatehouse.Tests.Reach
 module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.Risk
 module Gatehouse.Tests.RuleTests
