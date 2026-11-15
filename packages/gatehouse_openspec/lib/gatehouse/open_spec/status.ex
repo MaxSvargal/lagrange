@@ -101,7 +101,7 @@ defmodule Gatehouse.OpenSpec.Status do
   end
 
   defp graph_findings(tree, settings) do
-    graph = Roadmap.graph(tree, ArchiveIndex.changes(tree.root))
+    graph = Roadmap.graph(tree, ArchiveIndex.changes(tree.root), rule: :archived)
     yaml = Map.new(tree.changes, &{&1.id, &1.yaml_path})
 
     cycles =

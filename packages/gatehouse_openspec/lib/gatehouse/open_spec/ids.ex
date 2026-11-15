@@ -207,6 +207,12 @@ defmodule Gatehouse.OpenSpec.Ids do
     do: body |> titles_under(["MODIFIED", "REMOVED"]) |> Enum.flat_map(&ids/1)
 
   @doc false
+  # The ids of the requirement headings a delta adds or modifies (`verification/FR-1293`).
+  @spec anchor_ids(String.t()) :: [String.t()]
+  def anchor_ids(body),
+    do: body |> titles_under(["ADDED", "MODIFIED"]) |> Enum.flat_map(&ids/1)
+
+  @doc false
   # The ids of every requirement heading in `text`, in order.
   @spec heading_ids(String.t()) :: [String.t()]
   def heading_ids(text), do: text |> all_titles() |> Enum.flat_map(&ids/1)

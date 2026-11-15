@@ -1,0 +1,134 @@
+defmodule Gatehouse.OpenSpec.DependencyMet do
+  @moduledoc """
+  Whether a dependency between two open changes is met
+  (`verification/FR-1293`): it has tasks and all are ticked, or the
+  dependent cites an anchor of it and every cited anchor has landed.
+
+  An anchor is a requirement id the delta adds or modifies, or a contract
+  `resources:` module; a change cites it when its proposal, design, tasks
+  or delta names it. A cited id has landed when a task of the dependency
+  names it and every task that does is ticked; a cited module, when
+  `ScenarioLinks.definitions/3` finds it. Names match whole: `FR-90`
+  is not named by `FR-900` nor `App.Ledger` by `App.Ledger.Entry`,
+  while `FR-90/S2` and `App.Ledger.post/2` name them. Nothing is
+  compiled; sources are read only when a cited module decides.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.OpenSpec.{Contract, Ids, ScenarioLinks, Tasks, Tree}
+
+  @type anchors :: %{ids: [String.t()], modules: [String.t()]}
+  @type verdict :: :met | {:unmet, String.t()}
+
+  @doc """
+  The verdict of each `{change, dependency}` pair, both open changes of
+  `tree`: `:met`, or `{:unmet, reason}`, the reason naming each cited
+  anchor not landed and the open task naming it, or "has not landed" when
+  nothing is cited.
+  """
+  @spec verdicts(Tree.t(), [{String.t(), String.t()}], keyword() | nil) :: %{
+          {String.t(), String.t()} => verdict()
+        }
+  def verdicts(%Tree{} = tree, pairs, settings \\ nil) do
+    by_id = Map.new(tree.changes, &{&1.id, &1})
+    settings = settings || Gatehouse.OpenSpec.settings(tree.root)
+    deps = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+    tasks = Map.new(deps, &{&1, Tasks.parse(by_id[&1].tasks)})
+
+    staged =
+      Map.new(pairs, fn {change, dep} = pair ->
+        if finished?(tasks[dep]),
+          do: {pair, :met},
+          else: {pair, {cited(tree, by_id[change], anchors(tree, by_id[dep], settings)), dep}}
+      end)
+
+    defined =
+      case for({_, {%{modules: [_ | _]}, _}} <- staged, do: true) do
+        [] -> MapSet.new()
+        _ -> defined(tree.root, settings)
+      end
+
+    Map.new(staged, fn
+      {pair, :met} -> {pair, :met}
+      {pair, {cited, dep}} -> {pair, verdict(cited, tasks[dep], defined)}
+    end)
+  end
+
+  @doc "Whether `tasks`, parsed from a change's `tasks.md`, hold at least one task and every one is ticked."
+  @spec finished?([Tasks.task()]) :: boolean()
+  def finished?(tasks), do: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
+
+  @doc "The anchors of `change`: the ids its delta adds or modifies and its contract's `resources:` modules."
+  @spec anchors(Tree.t(), Tree.change(), keyword()) :: anchors()
+  def anchors(%Tree{} = tree, change, settings) do
+    ids = for {_cap, _path, body} <- change.deltas, id <- Ids.anchor_ids(body), uniq: true, do: id
+
+    modules =
+      for name <- ["contract.yaml" | List.wrap(settings[:proposed_contract])],
+          {:ok, text} <- [File.read(Path.join([tree.root, change.dir, name]))],
+          {:ok, contract} <- [Contract.parse(text)],
+          %{"module" => module} <- List.wrap(contract.keys["resources"]),
+          is_binary(module),
+          uniq: true,
+          do: module
+
+    %{ids: ids, modules: modules}
+  end
+
+  @doc "The anchors among `anchors` that `change`'s proposal, design, tasks or delta names."
+  @spec cited(Tree.t(), Tree.change(), anchors()) :: anchors()
+  def cited(%Tree{} = tree, change, anchors) do
+    text = text(tree, change)
+
+    %{
+      ids: Enum.filter(anchors.ids, &names_id?(text, &1)),
+      modules: Enum.filter(anchors.modules, &names_module?(text, &1))
+    }
+  end
+
+  defp verdict(%{ids: [], modules: []}, _tasks, _defined), do: {:unmet, "has not landed"}
+
+  defp verdict(cited, tasks, defined) do
+    missing =
+      Enum.flat_map(cited.ids, &id_missing(&1, tasks)) ++
+        for module <- cited.modules,
+            not MapSet.member?(defined, module),
+            do: "`#{module}`, which the tree does not define"
+
+    case missing do
+      [] -> :met
+      _ -> {:unmet, "cites " <> Enum.join(missing, "; ")}
+    end
+  end
+
+  defp id_missing(id, tasks) do
+    naming = Enum.filter(tasks, &names_id?(&1.text, id))
+    open = for task <- naming, task.box != :ticked, do: task.id || "on line #{task.line}"
+
+    cond do
+      naming == [] -> ["`#{id}`, which no task of it names"]
+      open == [] -> []
+      true -> ["`#{id}`, open in task #{Enum.join(open, ", ")}"]
+    end
+  end
+
+  defp text(tree, change) do
+    files =
+      for name <- ["proposal.md", "design.md"],
+          {:ok, body} <- [File.read(Path.join([tree.root, change.dir, name]))],
+          do: body
+
+    Enum.join(files ++ [change.tasks || ""] ++ Enum.map(change.deltas, &elem(&1, 2)), "\n")
+  end
+
+  defp names_id?(text, id),
+    do: Regex.match?(~r/(?<![A-Za-z0-9\/-])#{Regex.escape(id)}(?![0-9A-Za-z])/, text)
+
+  defp names_module?(text, module),
+    do: Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
+
+  defp defined(root, settings) do
+    cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
+    root |> ScenarioLinks.definitions(cache?, settings) |> Map.keys() |> MapSet.new()
+  end
+end
