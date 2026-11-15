@@ -851,7 +851,8 @@ defmodule Gatehouse.Gates do
   A step with `paths:` the ledger does not skip is skipped on its content key
   when another worktree recorded a pass under it, and each pass or warning
   records its key (`testing/FR-1186`). `all: true` neither reads nor
-  records a key.
+  records a key, and a step it fails whose key held a pass is a key miss: the
+  key is dropped and the failure's message begins `key miss` (`testing/FR-1187`).
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -885,6 +886,7 @@ defmodule Gatehouse.Gates do
         on_result.(result)
       end
     )
+    |> Enum.map(&if(opts[:all], do: key_miss(&1, store, keys[&1.step.name]), else: &1))
   end
 
   defp say_earlier(_ledger, 0, _where), do: :ok
@@ -909,6 +911,24 @@ defmodule Gatehouse.Gates do
        do: Gatehouse.StepKey.record(store, key, result.message)
 
   defp record_key(_store, _key, _result), do: :ok
+
+  defp key_miss(%Result{status: :failed, step: step} = result, store, key) when is_binary(key) do
+    case Gatehouse.StepKey.recorded(store, key) do
+      {:ok, _warning} ->
+        Gatehouse.StepKey.drop(store, key)
+
+        line =
+          "key miss: #{step.name} failed on key #{String.slice(key, 0, 12)}, which held a pass"
+
+        Mix.shell().error("#{line}; its paths: leave out a file it reads, and the key is dropped")
+        %{result | message: Enum.join(Enum.reject([line, result.message], &is_nil/1), "; ")}
+
+      :none ->
+        result
+    end
+  end
+
+  defp key_miss(result, _store, _key), do: result
 
   defp record(ledger, %Result{status: status, step: %Step{name: name}} = result, tree, inputs)
        when status in [:ok, :warned] and name != @compile_step and tree != nil,

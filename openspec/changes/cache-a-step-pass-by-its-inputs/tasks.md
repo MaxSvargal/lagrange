@@ -19,7 +19,11 @@
 
 ## 2. Key misses
 
-- [ ] 2.1 Write `testing/FR-1187/S1` first, then drop the key and mark the failed ledger row `key miss` when a `--all` run fails a keyed step (design D4). Verify S1. Oracle: a miss that leaves the key in place, or leaves the ledger row unmarked, fails S1.
+- [x] 2.1 Write `testing/FR-1187/S1` first, then drop the key and mark the failed ledger row `key miss` when a `--all` run fails a keyed step (design D4). Verify S1. Oracle: a miss that leaves the key in place, or leaves the ledger row unmarked, fails S1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- key_miss/3 left the key in place (no StepKey.drop/2)
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a full run that fails a keyed step drops the key and marks the ledger row"
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- key_miss/3 returned the result with its message unmarked
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a full run that fails a keyed step drops the key and marks the ledger row"
 
 ## 3. Measure
 

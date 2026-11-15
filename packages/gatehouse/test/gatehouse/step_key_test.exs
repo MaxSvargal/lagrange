@@ -2,7 +2,7 @@ defmodule Gatehouse.StepKeyTest do
   @moduledoc "`testing/FR-1186`, `testing/FR-1187`: a step with `paths:` is reused across worktrees on the content it reads."
   use ExUnit.Case, async: true
 
-  alias Gatehouse.{Gates, GitFixture, Step}
+  alias Gatehouse.{Catches, Gates, GitFixture, Step}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -154,5 +154,41 @@ defmodule Gatehouse.StepKeyTest do
     File.rm_rf!(Path.join(main, "_build"))
     assert statuses(gate(main, [docs_step(marker)], all: true)) == [{"docs", :ok}]
     assert runs(marker) == 5
+  end
+
+  @tag scenario: "testing/FR-1187/S1"
+  test "a full run that fails a keyed step drops the key and marks the ledger row", %{
+    tmp_dir: tmp
+  } do
+    {main, lane} = worktrees(tmp)
+
+    reads_index = fn root ->
+      struct!(Step,
+        name: "docs",
+        paths: ["docs/*.md"],
+        fix: {:edit, "x"},
+        run: fn _argv ->
+          if File.read!(Path.join(root, "docs/index.txt")) == "ok\n",
+            do: :ok,
+            else: {:error, "docs/index.txt is broken"}
+        end
+      )
+    end
+
+    assert statuses(gate(lane, [reads_index.(lane)])) == [{"docs", :ok}]
+    assert [_key] = keys(main)
+
+    File.write!(Path.join(main, "docs/index.txt"), "broken\n")
+    results = gate(main, [reads_index.(main)], all: true)
+
+    assert statuses(results) == [{"docs", :failed}]
+    assert_received {:mix_shell, :error, ["key miss: docs" <> _ = line]}
+    assert line =~ "paths:"
+    assert keys(main) == []
+
+    Catches.record(main, "prepush", results)
+    [row] = main |> Catches.path() |> File.read!() |> String.split("\n", trim: true)
+    assert [_time, "prepush", "docs", "failed", _seconds, _head, detail] = String.split(row, "\t")
+    assert String.starts_with?(detail, "key miss")
   end
 end

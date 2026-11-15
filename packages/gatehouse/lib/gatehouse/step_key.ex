@@ -62,6 +62,13 @@ defmodule Gatehouse.StepKey do
     File.write!(Path.join(store, key), String.replace(warning || "", ~r/\s*[\n\t]\s*/, " "))
   end
 
+  @doc "Removes the pass recorded under `key`."
+  @spec drop(Path.t(), String.t()) :: :ok
+  def drop(store, key) do
+    _ = File.rm(Path.join(store, key))
+    :ok
+  end
+
   defp keyed?(%Step{paths: paths, scope: nil, suites: false, name: name}),
     do: is_list(paths) and name != "compile"
 
