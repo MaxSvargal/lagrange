@@ -32,6 +32,149 @@ defmodule LagrangeHost.LoopServeEntryTest do
     File.read!(dest)
   end
 
+  @hash "$2a$14$abcdefghijklmnopqrstuuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012"
+  @token String.duplicate("a1", 32)
+  @cookie String.duplicate("c3", 32)
+
+  # The row's site rendered with entry token @token and cookie value @cookie.
+  defp site(dir) do
+    serve = @serve
+
+    render(Path.join(@loop_host, "templates/serve-site.caddy.j2"), dir, %{
+      "lagrange_loop_group" => "shop",
+      "lagrange_loop_owner" => %{"name" => "dev1"},
+      "lagrange_loop_repos" => [%{"name" => "shop", "branch" => "main", "serve" => serve}],
+      "lagrange_serve_row" => %{"name" => "shop", "serve" => serve},
+      "lagrange_serve_values" => %{
+        "basic_auth.hash" => @hash,
+        "enter_link" => @token,
+        "enter_cookie" => @cookie
+      }
+    })
+  end
+
+  # The site block's direct lines and its `handle` blocks, in order, as {head, body lines}.
+  defp blocks(site) do
+    [_header, "shop.example.test {" | rest] = String.split(site, "\n", trim: true)
+    {"}", inner} = List.pop_at(rest, -1)
+
+    Enum.chunk_while(
+      inner,
+      nil,
+      fn
+        "\thandle" <> _ = line, nil -> {:cont, {String.trim(line), []}}
+        "\t}", {head, body} -> {:cont, {head, Enum.reverse(body)}, nil}
+        line, {head, body} -> {:cont, {head, [String.trim(line) | body]}}
+        line, nil -> {:cont, {:site, [String.trim(line)]}, nil}
+      end,
+      fn
+        nil -> {:cont, nil}
+        acc -> {:cont, acc, nil}
+      end
+    )
+  end
+
+  defp matcher(blocks, name) do
+    Enum.find_value(blocks, fn
+      {:site, ["@" <> rest]} ->
+        case String.split(rest, " ", parts: 2) do
+          [^name, definition] -> definition
+          _other -> nil
+        end
+
+      _block ->
+        nil
+    end)
+  end
+
+  defp handle(blocks, head),
+    do:
+      Enum.find_value(blocks, fn
+        {^head, body} -> body
+        _ -> nil
+      end)
+
+  describe "deployment/FR-404/S1" do
+    @describetag scenario: "deployment/FR-404/S1"
+    @describetag subject: "deployment/FR-404/S1"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "the entry path sets the host-only cookie and redirects home, with no basic auth",
+         %{tmp_dir: dir} do
+      blocks = site(dir) |> blocks()
+
+      assert matcher(blocks, "lagrange_enter") == "path /_lagrange/enter/#{@token}"
+
+      assert handle(blocks, "handle @lagrange_enter {") == [
+               ~s(header Set-Cookie "__Host-lagrange_enter=#{@cookie}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"),
+               "redir * / 302"
+             ]
+
+      assert {:site, ["header X-Robots-Tag noindex"]} = hd(blocks)
+    end
+  end
+
+  describe "deployment/FR-404/S2" do
+    @describetag scenario: "deployment/FR-404/S2"
+    @describetag subject: "deployment/FR-404/S2"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "the cookie with the row's value is proxied without basic auth, and no other value is",
+         %{tmp_dir: dir} do
+      blocks = site(dir) |> blocks()
+
+      assert "header_regexp Cookie " <> pattern = matcher(blocks, "lagrange_entered")
+      assert handle(blocks, "handle @lagrange_entered {") == ["reverse_proxy 127.0.0.1:4950"]
+
+      regex = Regex.compile!(pattern)
+      cookie = "__Host-lagrange_enter=#{@cookie}"
+
+      for header <- [cookie, "other=1; #{cookie}", "#{cookie}; other=1", "a=b;#{cookie};c=d"],
+          do: assert(Regex.match?(regex, header), header)
+
+      for header <- [
+            "__Host-lagrange_enter=#{String.duplicate("c3", 31)}",
+            "#{cookie}0",
+            "x#{cookie}",
+            "__Host-lagrange_enter=#{@token}",
+            "other=#{@cookie}",
+            ""
+          ],
+          do: refute(Regex.match?(regex, header), header)
+    end
+  end
+
+  describe "deployment/FR-404/S3" do
+    @describetag scenario: "deployment/FR-404/S3"
+    @describetag subject: "deployment/FR-404/S3"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "every other request, a wrong token included, falls to basic auth", %{tmp_dir: dir} do
+      site = site(dir)
+      blocks = blocks(site)
+
+      assert Enum.map(blocks, &elem(&1, 0)) == [
+               :site,
+               :site,
+               "handle @lagrange_enter {",
+               :site,
+               "handle @lagrange_entered {",
+               "handle {"
+             ]
+
+      assert handle(blocks, "handle {") == [
+               "basic_auth {",
+               "shop #{@hash}",
+               "}",
+               "reverse_proxy 127.0.0.1:4950"
+             ]
+
+      assert length(String.split(site, "basic_auth")) == 2
+      refute matcher(blocks, "lagrange_enter") =~ "*"
+      refute site =~ "/_lagrange/enter/*"
+    end
+  end
+
   describe "deployment/FR-404/S4" do
     @describetag scenario: "deployment/FR-404/S4"
     @describetag subject: "deployment/FR-404/S4"

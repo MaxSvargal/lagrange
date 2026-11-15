@@ -173,7 +173,11 @@ defmodule LagrangeHost.LoopServeTest do
         render(
           template("serve-site.caddy.j2"),
           dir,
-          row_vars(@serve, %{"basic_auth.hash" => @hash})
+          row_vars(@serve, %{
+            "basic_auth.hash" => @hash,
+            "enter_link" => String.duplicate("a", 64),
+            "enter_cookie" => String.duplicate("c", 64)
+          })
         )
 
       assert site =~ ~r/^shop\.example\.test \{$/m

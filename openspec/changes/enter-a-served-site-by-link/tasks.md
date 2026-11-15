@@ -6,7 +6,12 @@
   Caught-by: packages/lagrange_host/test/loop_serve_entry_test.exs -- "the token and cookie are made once and follow the password" (`enter_link != enter_cookie`)
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/serve_row.yml -- the content comparison in `derive` replaced by `[ -s "$d/$1" ] && return 0`
   Caught-by: packages/lagrange_host/test/loop_serve_entry_test.exs -- "the token and cookie are made once and follow the password" (the rotation run names no `enter_link`)
-- [ ] 1.2 Write `deployment/FR-404/S1` to `S3` first in `test/loop_serve_entry_test.exs` (render `serve-site.caddy.j2` through the `render.sh` harness with values T and C), then rewrite `templates/serve-site.caddy.j2` to the three `handle` blocks of D3; verify S1 to S3, `deployment/FR-345/S1` and `test/loop_serve_edge_test.exs`; oracle: a `basic_auth` block outside the last `handle` fails S1, and a cookie matcher without the anchors fails S2.
+- [x] 1.2 Write `deployment/FR-404/S1` to `S3` first in `test/loop_serve_entry_test.exs` (render `serve-site.caddy.j2` through the `render.sh` harness with values T and C), then rewrite `templates/serve-site.caddy.j2` to the three `handle` blocks of D3; verify S1 to S3, `deployment/FR-345/S1` and `test/loop_serve_edge_test.exs`; oracle: a `basic_auth` block outside the last `handle` fails S1, and a cookie matcher without the anchors fails S2.
+  Verify: `mix test test/loop_serve_entry_test.exs test/loop_serve_test.exs test/loop_serve_edge_test.exs` in `packages/lagrange_host`, 42 passed; S1 to S3 fail on the base template. The redirect is `redir * / 302`: a bare `redir / 302` would read `/` as a path matcher. `deployment/FR-345/S1` now renders with the two values the site needs.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/serve-site.caddy.j2 -- a `basic_auth` block added at site level, ahead of the `handle` blocks
+  Caught-by: packages/lagrange_host/test/loop_serve_entry_test.exs -- "every other request, a wrong token included, falls to basic auth"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/serve-site.caddy.j2 -- `(^|;\s*)` and `(;|$)` removed from the cookie matcher
+  Caught-by: packages/lagrange_host/test/loop_serve_entry_test.exs -- "the cookie with the row's value is proxied without basic auth, and no other value is"
 
 ## 2. The link (deployment/FR-404)
 
