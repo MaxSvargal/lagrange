@@ -71,4 +71,5 @@ One role per commit, each with the snapshot from 3.3 as its oracle, and each lea
 
 - [x] 13.1 Grade a second converge of each product; verify `deployment/FR-209/S5`; oracle: `changed=0` on both.
   Evidence: the `cohost` scenario's "A second converge of each changes nothing" play runs `owner-again` and `guest-again` with `unchanged: true`, which `step.yml` asserts as `changed=0 `; `host_cohost_molecule_test.exs` now names `deployment/FR-209/S5`, and the 13.2 run passed it. No behaviour changed: the grade existed, the subject tag was missing.
-- [ ] 13.2 Run the full `cohost` scenario once on the final head and archive the log; oracle: one pass, and one heavy run at a time.
+- [x] 13.2 Run the full `cohost` scenario once on the final head and archive the log; oracle: one pass, and one heavy run at a time.
+  Evidence: `evidence/cohost-2026-11-15.txt`, one pass, 1752.6 s including the wait, after the run waited its heavy-run turn behind another lane's `loop_host` scenario.
