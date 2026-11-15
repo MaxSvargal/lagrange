@@ -62,6 +62,12 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every child VM of a gate or lane runs on its seat's share of the cores
+  (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
+  over `GATEHOUSE_SEATS`, over the lane's units, at least 2.
+  `Gatehouse.Budget.vm_flags/1` gives the words for a VM another runner
+  starts; an operator's `+S` is kept, and `vm_schedulers: :off` in
+  `.gatehouse.exs` or `GATEHOUSE_VM_SCHEDULERS=off` leaves `+S` out.
 - Every gate run writes `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` under the common git directory
   (`verification/FR-1127`). Another writer calls

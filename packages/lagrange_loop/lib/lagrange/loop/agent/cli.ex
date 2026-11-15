@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
   alias Lagrange.Loop.Agent.Stream
+  alias Lagrange.Loop.VmSchedulers
 
   @impl true
   def turn(request, opts \\ []) do
@@ -39,11 +40,11 @@ defmodule Lagrange.Loop.Agent.Cli do
 
     case System.find_executable(program) do
       nil -> {:error, missing(program)}
-      path -> start(request, session, [path | argv])
+      path -> start(request, session, [path | argv], opts)
     end
   end
 
-  defp start(request, session, command) do
+  defp start(request, session, command, opts) do
     prompt_file =
       Path.join(System.tmp_dir!(), "loop-prompt-#{System.unique_integer([:positive])}")
 
@@ -57,7 +58,7 @@ defmodule Lagrange.Loop.Agent.Cli do
           :exit_status,
           {:line, 4_194_304},
           {:cd, request.cwd},
-          {:env, env(request, prompt_file)},
+          {:env, env(request, prompt_file, opts)},
           {:args,
            [
              "-c",
@@ -121,7 +122,7 @@ defmodule Lagrange.Loop.Agent.Cli do
         [executable | args(request, session)]
 
       user ->
-        vars = Map.new(fixed_env() ++ @trust ++ request.env)
+        vars = Map.new(fixed_env() ++ @trust ++ vm_env(opts) ++ request.env)
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
@@ -134,11 +135,14 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp fixed_env,
     do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
 
+  # The seat's share (`coding-loop/FR-419`): `opts` may pin `:seats`, `:cpus`, `:loop_env`.
+  defp vm_env(opts), do: VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env]))
+
   defp optional(_flag, nil), do: []
   defp optional(flag, value), do: [flag, to_string(value)]
 
-  defp env(request, prompt_file) do
-    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ request.env]
+  defp env(request, prompt_file, opts) do
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ request.env]
     |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
 
