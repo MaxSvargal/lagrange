@@ -1686,11 +1686,19 @@ defmodule Lagrange.Loop.Runner do
     attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
   end
 
+  # `coding-loop/FR-476`: the stall keeps the base commit its branch held
+  # and the change's tree there, so the watch starts it again once the base
+  # moved past it.
   defp stall(st, run, task, reason) do
+    fork = Git.fork_point(st.worktree, st.base)
+    base = Git.commit(st.worktree, fork) || fork
+
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
       "verdict" => "stalled",
-      "reason" => reason
+      "reason" => reason,
+      "base" => base,
+      "tree" => Git.tree(st.worktree, base, task.change)
     })
 
     {:ok, _} = keep(st, run, task)

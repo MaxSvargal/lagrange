@@ -7,7 +7,7 @@
 
 ## 2. Start again on a base move
 
-- [ ] 2.1 In the runner's `stall/4`, add `base` (the merge base of the loop's branch and its base ref) and `tree` (the change directory's tree there) to the stall verdict's `data` (design D1). Verify a runner test reads both from the event of a stalled task. {tokens: 20000}
+- [x] 2.1 In the runner's `stall/4`, add `base` (the merge base of the loop's branch and its base ref) and `tree` (the change directory's tree there) to the stall verdict's `data` (design D1). Verify a runner test reads both from the event of a stalled task. {tokens: 20000}
   Fault-injection: `base` is the loop's start `commit` instead of the merge base.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`.
 - [ ] 2.2 After 1.1 and 1.2, write `coding-loop/FR-476/S1` to `S4` first in the same test file; red while `ran/2` keeps every stalled change. Then add `Lagrange.Loop.Stalls` with `held/4` (design D2 to D4, D6), feed it to `ran/2` so a `:moved` head leaves `ran` and resumes from its branch through `resume_from/4`, and record `retry_of` and `retry` on the start event (D5). Verify S1 to S4, `watch_orphan_test.exs`, `watch_refusal_test.exs` and the `coding-loop/FR-015` tests. {tokens: 50000}
