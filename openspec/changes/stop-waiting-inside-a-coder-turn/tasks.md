@@ -13,9 +13,9 @@
 - [x] 2.1 Write `coding-loop/FR-480/S2`, `FR-480/S3` and `coding-loop/FR-481/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/turn_waits_hook_test.exs`, each running the script with a JSON input on stdin; red while the script is missing. Then add `packages/lagrange_loop/priv/hooks/turn-waits.rules` and `turn-waits.sh` with the rules and one-line reasons of design D2. Verify S1 to S4 and FR-480/S2, S3. {tokens: 50000}
   Fault-injection: packages/lagrange_loop/priv/hooks/turn-waits.rules -- the `sleep` rule's ERE cut to `sleep`, so it matches the word anywhere in the command, not only as a command word
   Caught-by: packages/lagrange_loop/test/lagrange/loop/turn_waits_hook_test.exs:95 -- "the words inside arguments and quotes pass, and so does a while read loop" (`grep -n sleep lib/a.ex` is refused)
-- [ ] 2.2 After 2.1, write `coding-loop/FR-481/S5` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`, plus a default case that asserts the `PreToolUse` entry and no Monitor in the tools; red on the base. Then add `turn_waits:` to `Config` (default `:deny`), the `PreToolUse` entry to `Prompt.settings`, `LAGRANGE_LOOP_TURN_HOOK` to `Agent.Cli`'s env and the Monitor switch to `RolePrompt.tools/1`. Verify S5, the default case and `coding-loop/FR-053/S8`. {tokens: 45000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- add the `PreToolUse` entry whatever `turn_waits` says
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs -- the `:allow` layer holds a `PreToolUse` entry
+- [x] 2.2 After 2.1, write `coding-loop/FR-481/S5` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`, plus a default case that asserts the `PreToolUse` entry and no Monitor in the tools; red on the base. Then add `turn_waits:` to `Config` (default `:deny`), the `PreToolUse` entry to `Prompt.settings`, `LAGRANGE_LOOP_TURN_HOOK` to `Agent.Cli`'s env and the Monitor switch to `RolePrompt.tools/1`. Verify S5, the default case and `coding-loop/FR-053/S8`. {tokens: 45000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- `settings/1` tests `turn_waits` against an atom it never holds, so the `PreToolUse` entry is added whatever `turn_waits` says
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs:51 -- "turn_waits: :allow leaves the PreToolUse entry out and gives Monitor back" (the `:allow` layer holds a `PreToolUse` entry)
 
 ## 3. The figures
 

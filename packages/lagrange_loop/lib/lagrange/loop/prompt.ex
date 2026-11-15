@@ -74,29 +74,47 @@ defmodule Lagrange.Loop.Prompt do
   `LAGRANGE_LOOP_SOFT` names, which the runner writes when the session
   passes its soft limit (`coding-loop/FR-053`), and an `env` map that gives a
   Bash call a 10-minute default timeout and a 1-hour ceiling, so a gate the
-  harness backgrounds is not killed at the 2-minute default.
+  harness backgrounds is not killed at the 2-minute default. Under
+  `turn_waits` `:deny` (the default) it also holds a `PreToolUse` entry on
+  Bash that runs the hook `LAGRANGE_LOOP_TURN_HOOK` names, which refuses an
+  in-turn gate, a waiting shell and a background job (`coding-loop/FR-480`,
+  `coding-loop/FR-481`); `:allow` leaves it out.
   """
-  @spec settings() :: String.t()
-  def settings do
+  @spec settings(:deny | :allow) :: String.t()
+  def settings(turn_waits \\ :deny) do
+    soft = %{
+      "matcher" => "*",
+      "hooks" => [
+        %{
+          "type" => "command",
+          "command" =>
+            ~s(test -n "$LAGRANGE_LOOP_SOFT" && cat "$LAGRANGE_LOOP_SOFT" 2>/dev/null || true)
+        }
+      ]
+    }
+
+    waits = %{
+      "matcher" => "Bash",
+      "hooks" => [
+        %{
+          "type" => "command",
+          "command" =>
+            ~s(test -z "$LAGRANGE_LOOP_TURN_HOOK" || exec bash "$LAGRANGE_LOOP_TURN_HOOK")
+        }
+      ]
+    }
+
+    hooks =
+      if turn_waits == :allow,
+        do: %{"PostToolUse" => [soft]},
+        else: %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
+
     JSON.encode!(%{
       "env" => %{
         "BASH_DEFAULT_TIMEOUT_MS" => "600000",
         "BASH_MAX_TIMEOUT_MS" => "3600000"
       },
-      "hooks" => %{
-        "PostToolUse" => [
-          %{
-            "matcher" => "*",
-            "hooks" => [
-              %{
-                "type" => "command",
-                "command" =>
-                  ~s(test -n "$LAGRANGE_LOOP_SOFT" && cat "$LAGRANGE_LOOP_SOFT" 2>/dev/null || true)
-              }
-            ]
-          }
-        ]
-      }
+      "hooks" => hooks
     })
   end
 
@@ -128,7 +146,8 @@ defmodule Lagrange.Loop.Prompt do
       soft: round(budget * config[:soft_share]),
       left: max(budget - peak, 0),
       turns: entry[:max_turns],
-      worktree: worktree
+      worktree: worktree,
+      turn_waits: config[:turn_waits] || :deny
     }
   end
 

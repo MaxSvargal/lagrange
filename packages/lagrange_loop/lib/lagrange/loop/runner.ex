@@ -1392,12 +1392,12 @@ defmodule Lagrange.Loop.Runner do
     request = %{
       prompt: a.prompt,
       system: Prompt.system(),
-      settings: Prompt.settings(),
+      settings: Prompt.settings(st.config[:turn_waits]),
       cwd: st.worktree,
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
-      tools: RolePrompt.tools(:coder),
+      tools: RolePrompt.tools(:coder, st.config[:turn_waits]),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
       on_call: on_call
     }
