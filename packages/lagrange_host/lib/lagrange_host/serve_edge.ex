@@ -66,7 +66,9 @@ defmodule LagrangeHost.ServeEdge do
   defp ports(_global), do: :ok
   @static_keys ~w(name domains root encode header_remove adopt)
   @encodings ~w(gzip zstd)
-  @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
+  # A static row names a site file, not an account: `NAME.caddy`, so a hand-made file named after
+  # its domain can be adopted (`scr/001` of serve-the-edge-without-owning-the-host).
+  @stem ~r/\A(?=.{1,128}\z)[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\z/
   @header_name ~r/\A[A-Za-z0-9][A-Za-z0-9-]*\z/
   @root ~r{\A/[A-Za-z0-9_./+@-]*\z}
   @static_var "lagrange_serve_static_sites"
@@ -92,7 +94,7 @@ defmodule LagrangeHost.ServeEdge do
     label = if is_binary(name), do: name, else: "(no name)"
 
     with :ok <- unknown(row, label),
-         :ok <- field(row, label, "name", is_binary(name) and Regex.match?(@account, name)),
+         :ok <- field(row, label, "name", is_binary(name) and Regex.match?(@stem, name)),
          :ok <- field(row, label, "domains", domains?(row["domains"])),
          :ok <- field(row, label, "root", root?(row["root"])),
          :ok <- optional(row, label, "encode", &encode?/1),
@@ -123,7 +125,7 @@ defmodule LagrangeHost.ServeEdge do
 
   defp refuse(label, key, text), do: {:error, "#{@static_var}: row #{label}: #{key} #{text}"}
 
-  defp hint("name"), do: "is an account-style name (a-z, 0-9, _ and -)"
+  defp hint("name"), do: "is a site file name (a-z, 0-9, - and . between them)"
   defp hint("domains"), do: "is a non-empty list of host names"
   defp hint("root"), do: "is an absolute directory without spaces"
   defp hint("encode"), do: "is a list of #{Enum.join(@encodings, ", ")}"
