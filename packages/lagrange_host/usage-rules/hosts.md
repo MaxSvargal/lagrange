@@ -64,6 +64,28 @@ site behind basic auth, user `<row>`, password in
   build or install holds staging without a rollback (`coding-loop/FR-399`).
   `release:` and `deploy:` are exclusive (`coding-loop/FR-400`).
 
+### Sharing the edge with other things
+
+A host that other processes share keeps the loop role from owning the edge outright
+(`deployment/FR-398` to `deployment/FR-401`).
+
+- `lagrange_serve_caddy_global` renders the Caddyfile global options ahead of the
+  `import`: `https_port`, `http_port`, `auto_https`, `default_sni`, `protocols`. Any other
+  key, or a value out of range, refuses the declaration naming the key. Unset, the
+  Caddyfile is the two lines it always was.
+- Before the Caddyfile is written the role runs `lagrange-serve-ports` on the resolved
+  `https_port` (default 443) and `http_port` (default 80). A port held by a process other
+  than `caddy` refuses the converge with `port N is held by PROCESS`; set the key or stop
+  the process, then converge again. The Caddyfile is also validated before it replaces the
+  old one.
+- Pruning (`lagrange-serve-sites`) removes only a `*.caddy` file whose first line starts
+  with `# Written by the loop_host role` and that no row serves. Any other file stays and
+  the converge output lists it as `kept-foreign`.
+- `lagrange_serve_static_sites` renders a hand-made `file_server` site from rows of `name`,
+  `domains`, `root`, optional `encode` (`gzip`, `zstd`) and `header_remove`. A hand-made
+  file already at `<name>.caddy` stops the converge unless the row sets `adopt: true`; then
+  the old text is kept once as `<name>.caddy.pre-adopt`.
+
 ## Molecule
 
 A scenario runs in a systemd Docker container reached over ssh

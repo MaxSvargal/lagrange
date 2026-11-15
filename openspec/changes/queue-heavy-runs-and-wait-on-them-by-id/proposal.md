@@ -70,3 +70,14 @@ None.
 - lagrange_host: `lagrange-prepush` enqueues instead of refusing when every
   seat is busy, and its `--wait` becomes `mix gatehouse.heavy wait`.
 - Depends on `take-heavy-run-turns-across-a-hosts-products`.
+
+## Note 2026-11-15: the ad hoc landing queue this change replaces
+
+MEASURED 2026-11-15 on the gate host: operators chain prepushes with an ad hoc serial queue script that reads a list file one line at a time and exits at the end of it. A line appended after the script's last read is never run and needs a new unit to be started by hand, and the queue is reordered by rewriting the list file in place under the running script. The script is the hand-written chain of `after-batch-pp` kind named in Why.
+
+What this change already gives that script's users: a ticket per run in a directory, so an append never races a reader (D1); the admitter runs at every enqueue and every run's exit, so no run is stranded at an end-of-list (Risks); admission order is the order of enqueue, and `--after ID` orders one run behind another (`testing/FR-1239`); a run is attached to by id (`testing/FR-1240`); one entry per repository, branch and sha, with a same-sha start attaching to the existing run (`deployment/FR-393/S3`, `deployment/FR-386`).
+
+Not covered yet, kept here as amendment candidates for the person rather than a new draft:
+
+- **A sha that already has a verdict.** A start of a sha whose run ended is not specified. Wanted: it prints the verdict and exits with its code, and a flag (`--again`) starts a new run.
+- **Reordering a queued run.** The queue is first in, first out with no way to move an entry. Wanted: `mix gatehouse.heavy move ID --before ID`, writing the ticket's order key under the queue lock, and `cancel ID` for a queued run (named in Impact, no scenario).

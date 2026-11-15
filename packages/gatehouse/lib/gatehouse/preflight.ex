@@ -207,10 +207,10 @@ defmodule Gatehouse.Preflight do
   # installed from them. Optional packages are left out of both: npm skips
   # those that do not fit the platform. A package installed that the lock does
   # not name changes the installed side.
-  defp fingerprints(wanted, have) do
-    wanted = Map.reject(wanted, fn {key, entry} -> key == "" or entry["optional"] == true end)
+  defp fingerprints(locked, have) do
+    wanted = Map.reject(locked, fn {key, entry} -> key == "" or entry["optional"] == true end)
     installed = Map.delete(have, "")
-    extra? = Enum.any?(Map.keys(installed), &(not Map.has_key?(wanted, &1)))
+    extra? = Enum.any?(Map.keys(installed), &(not Map.has_key?(locked, &1)))
     installed_hash = installed |> Map.take(Map.keys(wanted)) |> hash()
 
     {hash(wanted), if(extra?, do: installed_hash <> "+extra", else: installed_hash)}

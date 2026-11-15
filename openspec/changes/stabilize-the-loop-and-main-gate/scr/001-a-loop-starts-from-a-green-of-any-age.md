@@ -111,6 +111,6 @@ Capabilities affected: coding-loop (runner start, watch inbox), deployment (the 
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-11-13
+Rationale: accepted as recommended, so a loop starts from green only while green is within the lag bound and from the base past it. Source: commit `0a8385012`, "Accept the parked-worktree and green-lag SCRs", 2026-11-13.

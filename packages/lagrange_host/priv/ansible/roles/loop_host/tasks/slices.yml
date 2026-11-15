@@ -1,6 +1,7 @@
 # The owner's user manager weighs a prepush proof ten to one over app.slice, where it places the loop units
 # and attended `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
 # The watch starts its run and gate units in lagrange-runs.slice, capped below app.slice (`deployment/FR-349`).
+# The heavy-run queue admits its runs into heavy.slice, weighed and capped as the proofs are (`testing/FR-1239`).
 - name: The account's user unit directories for the slices
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -21,6 +22,7 @@
     - {src: prepush.slice.j2, dest: prepush.slice}
     - {src: app.slice-10-lagrange.conf.j2, dest: app.slice.d/10-lagrange.conf}
     - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
+    - {src: heavy.slice.j2, dest: heavy.slice}
   loop_control:
     label: "{{ item.dest }}"
   register: lagrange_acct_slices

@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Gatehouse.Surface do
 
       mix gatehouse.surface
       mix gatehouse.surface --write   # rewrite each baseline and ceiling to the measure
+      mix gatehouse.surface --drop-stale   # drop the baseline rows that no longer hold, nothing else
   """
   use Mix.Task
 

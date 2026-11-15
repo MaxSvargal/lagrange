@@ -97,7 +97,7 @@ defmodule Lagrange.Loop.Reviewer do
             |> verdict(turn.session_id, entry[:model])
             |> Map.put(:denials, denials(turn.events))
 
-          {v, turns ++ [figures(turn, entry, budget)]}
+          {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
 
         {:error, reason} ->
           text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
@@ -118,8 +118,8 @@ defmodule Lagrange.Loop.Reviewer do
       else: Map.put(verdict, :turns, turns)
   end
 
-  defp figures(turn, entry, budget) do
-    f = Stream.figures(turn.events)
+  defp figures(turn, entry, budget, config) do
+    f = Stream.figures(turn.events, Lagrange.Loop.Weights.from(config))
 
     %{
       "task" => "review",
@@ -132,6 +132,7 @@ defmodule Lagrange.Loop.Reviewer do
       "cache_creation" => f.cache_creation,
       "cache_read" => f.cache_read,
       "output" => f.output,
+      "weighted" => f.weighted,
       "turn_peak" => f.peak,
       "start_context" => f.start_context,
       "budget" => budget,

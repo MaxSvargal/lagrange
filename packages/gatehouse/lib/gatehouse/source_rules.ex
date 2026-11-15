@@ -230,19 +230,37 @@ defmodule Gatehouse.SourceRules do
         []
 
       git_dir?(dir) ->
-        case git(dir, ~w(ls-files -z --cached --others --exclude-standard)) do
-          {out, 0} ->
-            out
-            |> String.split(<<0>>, trim: true)
-            |> Enum.filter(&File.regular?(Path.join(dir, &1)))
-
-          _failed ->
-            find(dir)
+        with {staged, 0} <- git(dir, ~w(ls-files -z --stage --cached)),
+             {changed, 0} <- git(dir, ~w(ls-files -z --modified --others --exclude-standard)) do
+          git_files(dir, staged, changed)
+        else
+          _failed -> find(dir)
         end
 
       true ->
         find(dir)
     end
+  end
+
+  # A tracked entry git does not report as modified has its index mode on
+  # disk; only links, modified (or deleted) and untracked paths take a `stat`,
+  # a call to the VM's one file server that stalled the tree tests of a loaded
+  # suite when made per path (MEASURED 2026-11-15, docs/measurements/2026.md).
+  defp git_files(dir, staged, changed) do
+    changed = MapSet.new(String.split(changed, <<0>>, trim: true))
+
+    # `<mode> <object> <stage>\t<path>`, an entry of `ls-files --stage`.
+    entries =
+      for <<mode::binary-size(6), _::binary>> = entry <- String.split(staged, <<0>>, trim: true),
+          [_meta, path] <- [String.split(entry, "\t", parts: 2)],
+          path not in changed,
+          do: {mode, path}
+
+    regular = for {mode, path} <- entries, mode in ["100644", "100755"], do: path
+    linked = for {"120000", path} <- entries, do: path
+    checked = Enum.filter(linked ++ MapSet.to_list(changed), &File.regular?(Path.join(dir, &1)))
+
+    Enum.sort(Enum.uniq(regular ++ checked))
   end
 
   defp find(dir) do

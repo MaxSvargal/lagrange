@@ -1,0 +1,60 @@
+# One static site row: a hand-made file_server site kept in the inventory (deployment/FR-401, design D4, D5).
+- name: The static site's target file
+  ansible.builtin.set_fact:
+    lagrange_serve_static_file: "{{ lagrange_serve_sites }}/{{ lagrange_serve_static.name }}.caddy"
+
+- name: Whether the target file exists
+  ansible.builtin.stat:
+    path: "{{ lagrange_serve_static_file }}"
+  register: lagrange_serve_static_target
+
+- name: The target file's first line
+  ansible.builtin.command:
+    argv: [head, -n, "1", "{{ lagrange_serve_static_file }}"]
+  register: lagrange_serve_static_head
+  changed_when: false
+  check_mode: false
+  when: lagrange_serve_static_target.stat.exists
+
+- name: Whether the target file is hand-made, written by someone else than this role
+  ansible.builtin.set_fact:
+    lagrange_serve_static_foreign: >-
+      {{ lagrange_serve_static_target.stat.exists
+         and not (lagrange_serve_static_head.stdout | default('')) is match(lagrange_serve_header_prefix | regex_escape) }}
+
+- name: A hand-made file stops the converge unless the row adopts it
+  ansible.builtin.fail:
+    msg: >-
+      {{ lagrange_serve_static_file }} was not written by this role; set adopt: true on the row
+      {{ lagrange_serve_static.name }} to replace it (its text is kept as
+      {{ lagrange_serve_static_file }}.pre-adopt), or remove the row
+  when:
+    - lagrange_serve_static_foreign | bool
+    - not (lagrange_serve_static.adopt | default(false))
+
+- name: The old text of an adopted file is kept beside it, once
+  ansible.builtin.copy:
+    src: "{{ lagrange_serve_static_file }}"
+    dest: "{{ lagrange_serve_static_file }}.pre-adopt"
+    remote_src: true
+    force: false
+    owner: root
+    group: caddy
+    mode: "0640"
+  when:
+    - lagrange_serve_static_foreign | bool
+    - lagrange_serve_static.adopt | default(false)
+
+- name: The static site, served from its directory with no login
+  ansible.builtin.template:
+    src: serve-static.caddy.j2
+    dest: "{{ lagrange_serve_static_file }}"
+    owner: root
+    group: caddy
+    mode: "0640"
+  register: lagrange_serve_static_written
+
+- name: A changed static site reloads Caddy
+  ansible.builtin.set_fact:
+    lagrange_serve_edge_changed: true
+  when: lagrange_serve_static_written is changed

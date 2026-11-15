@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.Worktree
+  alias Lagrange.Loop.{VmSchedulers, Worktree}
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
@@ -67,7 +67,8 @@ defmodule Lagrange.Loop.Gate do
       {"MIX_ENV", "test"},
       {"CLAUDECODE", nil},
       {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
-      | Keyword.get(opts, :env, [])
+      | VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env])) ++
+          Keyword.get(opts, :env, [])
     ]
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])

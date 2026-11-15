@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-246/S8
+    test: test/loop_rehearsal_scope_test.exs
+    app: ops

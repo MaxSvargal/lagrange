@@ -12,7 +12,6 @@ defmodule Gatehouse.Budget do
   @min_cases 4
   @db_pool 2
   @db_cost 512 * @mb
-  @quiet "+sbwt none +sbwtdcpu none +sbwtdio none"
   @fallback %{
     "lane" => 2 * @gb,
     "compile" => 2 * @gb,
@@ -134,13 +133,22 @@ defmodule Gatehouse.Budget do
     end
   end
 
+  @doc """
+  The `ERL_AFLAGS` words a VM of one seat gets (`testing/FR-1284`): `+S N:N`,
+  N the online schedulers over `:seats` (1 when nil), over `:units` (1 when
+  nil), rounded down and at least 2, then the busy-wait flags of
+  `testing/FR-908`. `:setting` is `:share`, `:off` (no `+S`) or a positive
+  integer that pins N; `:cpus` stands in for the online schedulers.
+  """
+  @spec vm_flags(keyword()) :: String.t()
+  defdelegate vm_flags(opts \\ []), to: Gatehouse.Budget.Schedulers, as: :flags
+
   @doc false
-  def child_env(current, units) do
-    flags = Map.get(current, "ERL_AFLAGS", "")
+  def child_env(current, units, opts \\ []) do
+    flags = Gatehouse.Budget.Schedulers.merge(current, Keyword.put(opts, :units, units))
 
     [
-      not String.contains?(flags, "+sbwt ") &&
-        {"ERL_AFLAGS", String.trim("#{flags} #{@quiet}")},
+      flags != Map.get(current, "ERL_AFLAGS", "") && {"ERL_AFLAGS", flags},
       units && Map.get(current, "MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "") == "" &&
         {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", Integer.to_string(units)}
     ]
@@ -148,11 +156,19 @@ defmodule Gatehouse.Budget do
   end
 
   @doc """
-  Sets the OS env every child VM of this gate inherits: scheduler busy-wait
-  off (`+sbwt none`, its dirty CPU and IO twins) in `ERL_AFLAGS`, and, given
-  `units`, `MIX_OS_DEPS_COMPILE_PARTITION_COUNT`; a value already set stays.
+  Sets the OS env every child VM of this gate inherits: `+S N:N` for the
+  seat's share and scheduler busy-wait off (`+sbwt none`, its dirty CPU and
+  IO twins) in `ERL_AFLAGS`, and, given `units`, `MIX_OS_DEPS_COMPILE_PARTITION_COUNT`;
+  a value already set stays (`testing/FR-1284`).
   """
-  def export_child_env(units \\ nil), do: System.put_env(child_env(System.get_env(), units))
+  def export_child_env(units \\ nil),
+    do: System.put_env(started_child_env(System.get_env(), units))
+
+  # `child_env/3` over `env` with the `ERL_AFLAGS` this VM started with
+  # (`testing/FR-1284`, design D3).
+  @doc false
+  def started_child_env(env, units),
+    do: child_env(Map.put(env, "ERL_AFLAGS", Gatehouse.Budget.Schedulers.started(env)), units)
 
   @doc "The memory kept free: `GATEHOUSE_MEM_RESERVE` (MB), else a tenth of the machine, at least 2 GB."
   def reserve(inputs) do
@@ -175,7 +191,8 @@ defmodule Gatehouse.Budget do
   @doc """
   Bytes free now: macOS free, inactive and speculative pages; Linux
   `MemAvailable`, or the lowest room up the run's own control group when
-  lower (`available/1`).
+  lower (`available/1`). A group's use leaves out its inactive file cache,
+  which the kernel reclaims on demand.
   """
   @spec available() :: non_neg_integer() | nil
   def available do
@@ -190,7 +207,13 @@ defmodule Gatehouse.Budget do
   # `MemAvailable` and, for the run's own control group (`proc/self/cgroup`)
   # and each ancestor up to the root, each numeric `memory.high` or
   # `memory.max` less that group's `memory.current` (`testing/FR-1242`,
-  # design D2). `memory.high` counts because the kernel throttles there. A
+  # design D2), where `memory.current` is taken less the group's
+  # `inactive_file` from `memory.stat`: page cache is reclaimable, so it is
+  # not use (measured 2026-11-15: current 9.99 GB, anon 1.04 GB,
+  # inactive_file 6.77 GB planned one lane on 14 idle cores). `active_file`
+  # stays counted, to be conservative; a missing `memory.stat` or
+  # `inactive_file` line leaves `memory.current` whole. `memory.high`
+  # counts because the kernel throttles there. A
   # host without the unified hierarchy reads the root group alone. Public
   # for its test, which reads a fake root.
   @doc false
@@ -237,8 +260,17 @@ defmodule Gatehouse.Budget do
 
     with [_ | _] <- limits,
          [current] <- bytes(dir, "memory.current"),
-         do: max(Enum.min(limits) - current, 0),
+         do: max(Enum.min(limits) - max(current - inactive_file(dir), 0), 0),
          else: (_ -> nil)
+  end
+
+  # The reclaimable file cache of the group in `dir`: `inactive_file` of
+  # its `memory.stat`, 0 when the file or the line is missing.
+  defp inactive_file(dir) do
+    with {:ok, text} <- File.read(Path.join(dir, "memory.stat")),
+         [_, value] <- Regex.run(~r/^inactive_file (\d+)$/m, text),
+         do: String.to_integer(value),
+         else: (_ -> 0)
   end
 
   # A numeric value of `file` in `dir`, `[]` for "max" or a missing file.
