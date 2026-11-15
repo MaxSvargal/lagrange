@@ -14,16 +14,22 @@ defmodule Ops.LocalPlayGateTest do
   @direct ~r/System\.cmd\(\s*"(uvx|ansible|ansible-playbook)"|Port\.open\(\{:spawn_executable[^)]*uvx/
 
   # Files git lists, so a tree an install drops into the checkout (and
-  # `.gitignore` keeps out) is not read.
-  defp tests do
-    for rel <- Gatehouse.SourceRules.listed(@root, "packages/*/test/**/*.exs", excluded: true),
-        do: Path.join(@root, rel)
+  # `.gitignore` keeps out) is not read. Listed and read once for the module,
+  # each file raw: a read through the one file server queues behind every
+  # other test of a loaded suite.
+  setup_all do
+    tests =
+      for rel <- Gatehouse.SourceRules.listed(@root, "packages/*/test/**/*.exs", excluded: true),
+          path = Path.join(@root, rel),
+          {:ok, text} = :file.read_file(path, [:raw]),
+          do: {path, text}
+
+    %{tests: tests}
   end
 
-  test "no test runs uvx or Ansible except through LagrangeHost.LocalPlay" do
+  test "no test runs uvx or Ansible except through LagrangeHost.LocalPlay", %{tests: tests} do
     offenders =
-      for path <- tests(),
-          text = File.read!(path),
+      for {path, text} <- tests,
           text =~ @direct,
           do: Path.relative_to(path, @root)
 
@@ -37,12 +43,13 @@ defmodule Ops.LocalPlayGateTest do
     refute "LagrangeHost.LocalPlay.cmd(args)" =~ @direct
   end
 
-  test "no test file inventories the real host as local outside LocalPlay's callers" do
+  test "no test file inventories the real host as local outside LocalPlay's callers", %{
+    tests: tests
+  } do
     # A play against `localhost` is a play on this machine. Each test file that
     # writes one must run it through LocalPlay.
     offenders =
-      for path <- tests(),
-          text = File.read!(path),
+      for {path, text} <- tests,
           text =~ ~r/hosts: ["']?localhost|ansible_connection[:=] ?local/,
           not String.contains?(text, "LocalPlay.cmd"),
           do: Path.relative_to(path, @root)

@@ -192,4 +192,38 @@ defmodule Ops.LoopRehearsalScopeTest do
     assert text =~ "rehearse gone"
     refute text =~ "rehearse x"
   end
+
+  # protects: a draft change is never rehearsed for its directory alone, an approved one still is, and a Change: trailer names a draft anyway
+  @tag scenario: "coding-loop/FR-246/S8"
+  test "a draft change is skipped, an approved change is still required", %{tmp_dir: dir} do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+
+    for {name, status} <- [{"d", "draft"}, {"a", "approved"}] do
+      put!(
+        dir,
+        "openspec/changes/#{name}/.openspec.yaml",
+        "schema: lagrange\nstatus: #{status}\n"
+      )
+
+      put!(dir, "openspec/changes/#{name}/tasks.md", "- [ ] 1.1 Do\n")
+    end
+
+    commit!(dir, "runner and two changes")
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :all)
+    assert text =~ "rehearse a"
+    refute text =~ "rehearse d"
+    assert Ops.LoopRehearsal.pending(dir, base: "main") == ["a"]
+
+    put!(dir, "openspec/changes/d/tasks.md", "- [ ] 1.1 Do it\n")
+    commit!(dir, "name the draft\n\nChange: d")
+
+    assert {:error, named} = Ops.LoopRehearsal.run(dir, base: "main", scope: :all)
+    assert named =~ "rehearse d"
+    assert Enum.sort(Ops.LoopRehearsal.pending(dir, base: "main")) == ["a", "d"]
+  end
 end

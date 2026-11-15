@@ -9,7 +9,7 @@ defmodule Gatehouse.HandbackTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1210, testing/FR-1211
+  # protects: testing/FR-1210, testing/FR-1211, coding-loop/FR-389
 
   alias Gatehouse.{Gates, Handback, Verdicts}
 
@@ -80,6 +80,48 @@ defmodule Gatehouse.HandbackTest do
 
         {"ssh", "lagrange-prepush " <> _} ->
           {"unit lagrange-prepush-x\n", 0}
+
+        {"ssh", "cat -- " <> _} ->
+          {"prepush\t#{head}\t#{tree}\n", 0}
+      end
+    end
+  end
+
+  # The records patch a host derive phase writes for `head`: a rehearsal
+  # record added, as `git diff --binary`, and the tree it proved; the lane
+  # is put back at `head`.
+  defp derived(lane) do
+    File.mkdir_p!(Path.join(lane, "openspec/changes/c"))
+    File.write!(Path.join(lane, "openspec/changes/c/rehearsal.txt"), "tree: proved\n")
+    git!(lane, ["add", "-A"])
+    patch = git!(lane, ["diff", "--cached", "--binary"]) <> "\n"
+    tree = git!(lane, ["write-tree"])
+    git!(lane, ["reset", "-q", "--hard"])
+    {patch, tree}
+  end
+
+  # A host whose prepush of `head` passed on the derived `tree`, naming its
+  # log; `records` is what the records patch beside it holds, "" for none.
+  defp derived_host(test, head, tree, records) do
+    log = "/logs/prepush-#{String.slice(head, 0, 8)}.log"
+    patch = "/logs/prepush-#{String.slice(head, 0, 8)}.records.patch"
+
+    fn command, args ->
+      send(test, {:host, command, args})
+
+      case {command, List.last(args)} do
+        {"git", _} ->
+          {"#{head}\trefs/heads/lane\n", 0}
+
+        {"ssh", "lagrange-prepush --wait " <> short} ->
+          {"prepush #{short} passed; log #{log}\n", 0}
+
+        {"ssh", "lagrange-prepush " <> _} ->
+          {"unit lagrange-prepush-x\n", 0}
+
+        {"ssh", "if test -e " <> rest} ->
+          assert String.starts_with?(rest, patch <> ";")
+          {records, 0}
 
         {"ssh", "cat -- " <> _} ->
           {"prepush\t#{head}\t#{tree}\n", 0}
@@ -159,6 +201,40 @@ defmodule Gatehouse.HandbackTest do
 
     assert [%{"status" => "pending-heavy", "commit" => ^head}] = Verdicts.all(ctx.lane)
     refute Gates.passed?("prepush", head, ctx.lane)
+  end
+
+  test "a host pass with a records patch lands on the lane as one records commit", ctx do
+    head = configure!(ctx.lane)
+    {patch, proved} = derived(ctx.lane)
+    host = derived_host(self(), head, proved, patch)
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, cmd: local(self()), host_cmd: host)
+
+    new = git!(ctx.lane, ["rev-parse", "HEAD"])
+    assert git!(ctx.lane, ["rev-parse", "HEAD^"]) == head
+    assert git!(ctx.lane, ["rev-parse", "HEAD^{tree}"]) == proved
+
+    assert git!(ctx.lane, ["log", "-1", "--format=%(trailers:key=Records-For,valueonly)"]) ==
+             head
+
+    assert git!(ctx.lane, ["diff", "--name-only", "HEAD^", "HEAD"]) ==
+             "openspec/changes/c/rehearsal.txt"
+
+    assert Gates.passed?("prepush", new, ctx.lane)
+    refute Gates.passed?("prepush", head, ctx.lane)
+    assert Enum.any?(infos(), &(&1 =~ "committed the records of #{head} as #{new}"))
+  end
+
+  test "a host pass with no records patch beside its log imports the pass of the head", ctx do
+    head = configure!(ctx.lane)
+    tree = git!(ctx.lane, ["rev-parse", head <> "^{tree}"])
+    host = derived_host(self(), head, tree, "")
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, cmd: local(self()), host_cmd: host)
+
+    assert_received {:host, "ssh", [_, _, @host, "if test -e /logs/prepush-" <> _]}
+    assert git!(ctx.lane, ["rev-parse", "HEAD"]) == head
+    assert Gates.passed?("prepush", head, ctx.lane)
   end
 
   test "a red prepush on the host fails the hand-back and imports nothing", ctx do

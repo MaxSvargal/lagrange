@@ -1,0 +1,57 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-453/S1
+    test: test/lagrange/loop/weighted_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-453/S2
+    test: test/lagrange/loop/weighted_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-453/S3
+    test: test/lagrange/loop/weighted_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-285/S1
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-285/S2
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-285/S3
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-282/S2
+    test: test/lagrange/loop/spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-282/S3
+    test: test/lagrange/loop/spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-282/S4
+    test: test/lagrange/loop/spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-376/S1
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-376/S4
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-376/S6
+    test: test/lagrange/loop/weighted_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-377/S5
+    test: test/lagrange/loop/overflow_continue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-377/S6
+    test: test/lagrange/loop/overflow_continue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-236/S4
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-236/S5
+    test: test/lagrange/loop/progress_test.exs
+    app: lagrange_loop

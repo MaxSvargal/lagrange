@@ -23,8 +23,11 @@
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
   and exits 1 on a dirty tree.
   (`testing/FR-1191`)
-- The shipped `pre-commit` hook formats the fully staged Elixir files and
-  refuses a partly staged one that is not formatted. A refusal ends with a
+- The shipped `pre-commit` hook formats the fully staged Elixir files the
+  formatter inputs match and refuses a partly staged one that is not
+  formatted; a staged file outside the inputs is committed as staged
+  (`verification/FR-1290`). It runs `mix format --no-compile` and names a
+  file a plugin it cannot load leaves unformatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
   refusal key gets a row there. Elixir reads it through
   `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
@@ -59,6 +62,12 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every child VM of a gate or lane runs on its seat's share of the cores
+  (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
+  over `GATEHOUSE_SEATS`, over the lane's units, at least 2.
+  `Gatehouse.Budget.vm_flags/1` gives the words for a VM another runner
+  starts; an operator's `+S` is kept, and `vm_schedulers: :off` in
+  `.gatehouse.exs` or `GATEHOUSE_VM_SCHEDULERS=off` leaves `+S` out.
 - Every gate run writes `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` under the common git directory
   (`verification/FR-1127`). Another writer calls
@@ -137,6 +146,15 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A lane's hand-back report is `lagrange/handback.json` under the
+  worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
+  every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`
+  recomputes its git and verdict fields, keeps its notes and merges the
+  fields it is given (the task and id fields an extension adds);
+  `Gatehouse.LaneReport.read/1` reads it, `Gatehouse.LaneReport.describe/1`
+  renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
+  PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
+  `Gatehouse.LaneReport.kinds/0`) appends a note at once.
 - With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
   [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
   above the cores, runs on the host's `lagrange-lane-gate` on its exact

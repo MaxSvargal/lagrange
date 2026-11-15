@@ -12,7 +12,10 @@ defmodule LagrangeHost.Playbook do
   values the package's extension sets for the kernel's roles, which turn on the checks that
   serve it (`deployment/FR-098`); `deploy`, the steps a deploy runs by phase (`after_build`,
   `before_cutover`) and the host commands by name (`commands`), each a path relative to the
-  package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`). The manifest is
+  package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`); `packages`, the apt packages
+  the loop play installs on top of the base role's list, merged across the manifests in the order
+  below and each once, so an extension or a product adds a package without a host inventory and
+  an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
   read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
   library's, then the product's own. A variable two manifests set is written once, with the
   later manifest's value.
@@ -54,7 +57,6 @@ defmodule LagrangeHost.Playbook do
     lagrange_masked_services: [],
     lagrange_restart_services: true,
     lagrange_confinement_slices: [],
-    lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session zip),
     lagrange_toolchain_owner: "root",
     lagrange_toolchain_root: "/opt/lagrange-loop",
     lagrange_mise_data: "/opt/mise",
@@ -238,6 +240,7 @@ defmodule LagrangeHost.Playbook do
           tenant: nil,
           loop: [],
           vars: %{},
+          packages: [],
           deploy: []
         },
         Map.new(data)
@@ -451,7 +454,11 @@ defmodule LagrangeHost.Playbook do
   end
 
   defp site(plays, sources, products) do
-    @header <> Enum.map_join(plays, &play(&1, in_play(sources, &1), products))
+    @header <>
+      Enum.map_join(plays, fn
+        :loop -> loop_play(in_play(sources, :loop), sources)
+        play -> play(play, in_play(sources, play), products)
+      end)
   end
 
   # The loop play runs the roles a manifest's `loop:` names, in that order, each by name or as
@@ -542,41 +549,6 @@ defmodule LagrangeHost.Playbook do
                     tags: [ledger]
                 tags: [always]
       """ <> lock_release()
-  end
-
-  # The loop host's play (`deployment/FR-247`): one machine that serves nothing. It takes no
-  # converge lock, which guards products sharing a host, writes no ledger and masks no service.
-  defp play(:loop, roles, _products) do
-    """
-    - name: Converge the loop host
-      hosts: loop
-      gather_facts: true
-      gather_subset: [min]
-      ignore_errors: "{{ ansible_check_mode }}"
-      vars:
-    """ <>
-      Enum.map_join(@loop_vars, fn {name, value} -> "    #{name}: #{yaml_scalar(value)}\n" end) <>
-      "  pre_tasks:\n" <>
-      included(
-        "A row naming an account the host lacks stops the converge",
-        "loop_host",
-        "accounts_exist"
-      ) <>
-      """
-        tasks:
-          - name: The roles
-            block:
-      """ <>
-      in_block(
-        Enum.map_join(roles, fn {name, tags, tasks_from} ->
-          role_task({name, tags}, false, tasks_from)
-        end)
-      ) <>
-      """
-              - name: The handlers these roles notified
-                ansible.builtin.meta: flush_handlers
-                tags: [always]
-      """
   end
 
   defp play(:tenant, roles, products) do
@@ -702,6 +674,52 @@ defmodule LagrangeHost.Playbook do
             label: "{{ lagrange_product_item.name }}"
           tags: [always]
     """
+  end
+
+  # The loop host's play (`deployment/FR-247`): one machine that serves nothing. It takes no
+  # converge lock, which guards products sharing a host, writes no ledger and masks no service.
+  defp loop_play(roles, sources) do
+    """
+    - name: Converge the loop host
+      hosts: loop
+      gather_facts: true
+      gather_subset: [min]
+      ignore_errors: "{{ ansible_check_mode }}"
+      vars:
+    """ <>
+      Enum.map_join(loop_vars(sources), fn {name, value} ->
+        "    #{name}: #{yaml_scalar(value)}\n"
+      end) <>
+      "  pre_tasks:\n" <>
+      included(
+        "A row naming an account the host lacks stops the converge",
+        "loop_host",
+        "accounts_exist"
+      ) <>
+      """
+        tasks:
+          - name: The roles
+            block:
+      """ <>
+      in_block(
+        Enum.map_join(roles, fn {name, tags, tasks_from} ->
+          role_task({name, tags}, false, tasks_from)
+        end)
+      ) <>
+      """
+              - name: The handlers these roles notified
+                ansible.builtin.meta: flush_handlers
+                tags: [always]
+      """
+  end
+
+  # The apt packages the loop play adds to the base role's own list, merged and never replaced
+  # (`deployment/FR-405`): each source's `packages:` in manifest order, each once. The kernel's
+  # come first, then each registered extension's, the library's and the product's. The host's
+  # part is `lagrange_base_host_packages`, which no play sets.
+  defp loop_vars(sources) do
+    packages = sources |> Enum.flat_map(&Map.get(&1, :packages, [])) |> Enum.uniq()
+    @loop_vars ++ [lagrange_base_extra_packages: packages]
   end
 
   defp parts(sources) do
