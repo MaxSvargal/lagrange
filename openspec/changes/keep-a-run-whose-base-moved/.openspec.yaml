@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-16
-status: draft
+status: approved
 level: process
 depends_on: [queue-heavy-runs-and-wait-on-them-by-id, run-one-prepush-per-branch-and-reattach-its-wait, land-a-batch-in-one-command]
 blast_radius: coupled
