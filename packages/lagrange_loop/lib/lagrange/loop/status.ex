@@ -76,7 +76,8 @@ defmodule Lagrange.Loop.Status do
   `now`, oldest first, and a total row: idle hours with work, red base
   hours, failed units, parked changes, interventions, units the OOM killer
   ended (`coding-loop/FR-322`), refused starts and crashed loops
-  (`coding-loop/FR-314`), and whether the day ran `unattended`.
+  (`coding-loop/FR-314`), whether the day ran `unattended`, and the turn
+  figures of `adherence/1` (`coding-loop/FR-482`).
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
   def health_metrics(root, days, now), do: health_rows(root, days, now)
@@ -124,7 +125,9 @@ defmodule Lagrange.Loop.Status do
           "finish_parked",
           "oom_killed",
           "refused_start",
-          "crashed"
+          "crashed",
+          "turn",
+          "closed"
         ]
       )
       |> Ash.read!()
@@ -178,6 +181,7 @@ defmodule Lagrange.Loop.Status do
           Enum.count(events, &(&1.kind == "refused_start" and on.(&1.inserted_at))),
           Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
         )
+        |> Map.merge(adherence(Enum.filter(events, &on.(&1.inserted_at))))
       end
 
     total =
@@ -192,8 +196,115 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["refused"]) |> Enum.sum(),
         rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
       )
+      |> Map.merge(adherence(Enum.filter(events, &in_days?(&1.inserted_at, today, days))))
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
+  end
+
+  defp in_days?(at, today, days) do
+    d = DateTime.to_date(at)
+    Date.compare(d, Date.add(today, 1 - days)) != :lt and Date.compare(d, today) != :gt
+  end
+
+  # The targets of `coding-loop/FR-482`: tool wait under 40 percent of the
+  # turns' wall time and at least 1.4 tool calls per tool message.
+  @wait_target 40
+  @tools_target 1.4
+
+  @doc "The tool-wait share target in percent and the tools-per-message target (`coding-loop/FR-482`)."
+  @spec targets() :: %{wait: number(), tools_per_message: number()}
+  def targets, do: %{wait: @wait_target, tools_per_message: @tools_target}
+
+  @doc """
+  The turn figures of `events` (`coding-loop/FR-482`): `wait`, the percent
+  of the `wall_ms` of the coder turns that hold `tool_wait_ms` spent outside
+  model calls; `tools_per_message`, their `tool_calls` over their
+  `tool_messages`; `cache_per_task`, the mean `cache_read` of the `closed`
+  events; each `nil` when no event holds it, and `misses`, the column names
+  of the figures that miss their target.
+  """
+  @spec adherence([map()]) :: map()
+  def adherence(events) do
+    turns = Enum.filter(events, &(&1.kind == "turn" and &1.data["role"] != "reviewer"))
+
+    timed =
+      Enum.filter(turns, &(is_number(&1.data["tool_wait_ms"]) and is_number(&1.data["wall_ms"])))
+
+    batched = Enum.filter(turns, &is_number(&1.data["tool_messages"]))
+    reads = for %{kind: "closed", data: %{"cache_read" => n}} when is_number(n) <- events, do: n
+
+    wait = ratio(timed, "tool_wait_ms", "wall_ms", &Float.round(&1 * 100, 1))
+    tools = ratio(batched, "tool_calls", "tool_messages", &Float.round(&1, 2))
+    cache = if reads == [], do: nil, else: round(Enum.sum(reads) / length(reads))
+
+    misses =
+      if(wait && wait >= @wait_target, do: ["wait"], else: []) ++
+        if tools && tools < @tools_target, do: ["tools/msg"], else: []
+
+    %{
+      "wait" => wait,
+      "tools_per_message" => tools,
+      "cache_per_task" => cache,
+      "misses" => misses
+    }
+  end
+
+  # `polls` has target 0 (`coding-loop/FR-484`): any poll that got through misses.
+  @polls_target 0
+
+  @doc """
+  One row per change over the last `days` UTC days up to `now`
+  (`coding-loop/FR-484`): its coder `turns`, the `wait` and
+  `tools_per_message` of `adherence/1`, the sums of `refused_waits` and
+  `polls` over the turns that hold them (`nil` when none does), and
+  `misses`, the columns that miss their target, `polls` above 0 among them.
+  Rows are in change order.
+  """
+  @spec by_change(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def by_change(root, days, now) do
+    today = DateTime.to_date(now)
+    from = DateTime.new!(Date.add(today, 1 - days), ~T[00:00:00])
+    to = DateTime.new!(Date.add(today, 1), ~T[00:00:00])
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "turn" and not is_nil(change) and inserted_at >= ^from and inserted_at < ^to and
+        (is_nil(data[:role]) or data[:role] != "reviewer")
+    )
+    |> Ash.read!()
+    |> Enum.group_by(& &1.change)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {change, turns} ->
+      figures = adherence(turns)
+      polls = held_sum(turns, "polls")
+
+      %{
+        "change" => change,
+        "turns" => length(turns),
+        "wait" => figures["wait"],
+        "tools_per_message" => figures["tools_per_message"],
+        "refused_waits" => held_sum(turns, "refused_waits"),
+        "polls" => polls,
+        "misses" =>
+          figures["misses"] ++ if(polls && polls > @polls_target, do: ["polls"], else: [])
+      }
+    end)
+  end
+
+  defp held_sum(events, key) do
+    case for(e <- events, is_number(e.data[key]), do: e.data[key]) do
+      [] -> nil
+      held -> Enum.sum(held)
+    end
+  end
+
+  defp ratio(events, top, bottom, shape) do
+    over = events |> Enum.map(&(&1.data[bottom] || 0)) |> Enum.sum()
+
+    if over > 0,
+      do: shape.((events |> Enum.map(&(&1.data[top] || 0)) |> Enum.sum()) / over),
+      else: nil
   end
 
   defp day(day, idle, red, failed, parked, interventions, oom, refused, crashed) do

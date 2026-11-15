@@ -1392,12 +1392,12 @@ defmodule Lagrange.Loop.Runner do
     request = %{
       prompt: a.prompt,
       system: Prompt.system(),
-      settings: Prompt.settings(),
+      settings: Prompt.settings(st.config[:turn_waits]),
       cwd: st.worktree,
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
-      tools: RolePrompt.tools(:coder),
+      tools: RolePrompt.tools(:coder, st.config[:turn_waits]),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
       on_call: on_call
     }
@@ -1520,6 +1520,10 @@ defmodule Lagrange.Loop.Runner do
       "cost_usd" => figures.cost_usd,
       "wall_ms" => turn.wall_ms,
       "tool_calls" => figures.tool_calls,
+      "tool_messages" => figures.tool_messages,
+      "tool_wait_ms" => figures.tool_wait_ms,
+      "refused_waits" => figures.refused_waits,
+      "polls" => figures.polls,
       "before_first_edit" => figures.before_first_edit,
       "edited" => figures.edited,
       "compacted" => figures.compacted,
@@ -2140,6 +2144,10 @@ defmodule Lagrange.Loop.Runner do
       "usd" => d["cost_usd"],
       "wall_ms" => d["wall_ms"],
       "tool_calls" => d["tool_calls"],
+      "tool_messages" => d["tool_messages"],
+      "tool_wait_ms" => d["tool_wait_ms"],
+      "refused_waits" => d["refused_waits"],
+      "polls" => d["polls"],
       "new_session" => d["new_session"]
     }
 

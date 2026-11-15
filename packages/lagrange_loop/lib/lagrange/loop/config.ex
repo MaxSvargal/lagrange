@@ -57,6 +57,10 @@ defmodule Lagrange.Loop.Config do
   `:rule` sessions under `batch_rule: :overlap` and `:affinity`
   (`coding-loop/FR-350`).
 
+  `turn_waits:` (default `:deny`, or `:allow`) puts the turn-waits hook in
+  the coder's settings layer and leaves Monitor out of its tools
+  (`coding-loop/FR-481`); `:allow` leaves the hook out and gives Monitor back.
+
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
@@ -88,6 +92,7 @@ defmodule Lagrange.Loop.Config do
     soft_share: 0.8,
     interval: 60,
     plan_approval: :auto,
+    turn_waits: :deny,
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -142,6 +147,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> plan_approval!()
+    |> turn_waits!()
     |> batching!()
   end
 
@@ -325,6 +331,17 @@ defmodule Lagrange.Loop.Config do
     Enum.any?(config[:models], fn {_role, by_radius} ->
       Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
     end)
+  end
+
+  # `turn_waits:` (`coding-loop/FR-481`).
+  defp turn_waits!(section) do
+    if section[:turn_waits] in [:deny, :allow],
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [turn_waits: #{inspect(section[:turn_waits])}] is neither :deny nor :allow"
+        )
   end
 
   defp plan_approval!(section) do
