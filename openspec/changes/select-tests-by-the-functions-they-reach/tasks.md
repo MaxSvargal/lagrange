@@ -51,7 +51,13 @@
 ## 3. The way back and the replay (`testing/FR-1298`)
 
 - [ ] 3.1 Write `testing/FR-1298/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs`, then put the mode into the key and into the closure-miss line of `mix test.lanes --full`. Done when `closure_mode_test.exs` grades both green. Oracle: a key without the mode passes S3 and fails S4 after a mode switch reads a stale pass.
-- [ ] 3.2 Write `testing/FR-1298/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, then add `mix gatehouse.reach.replay --count N --seed S`. Done when `reach_replay_test.exs` grades both green and each leaves the fixture byte for byte as it was. Oracle: a replay that compares with the node selection's own run passes S1 and fails S2; a replay that restores only on success fails S2's last clause.
+- [x] 3.2 Write `testing/FR-1298/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, then add `mix gatehouse.reach.replay --count N --seed S`. Done when `reach_replay_test.exs` grades both green and each leaves the fixture byte for byte as it was. Oracle: a replay that compares with the node selection's own run passes S1 and fails S2; a replay that restores only on success fails S2's last clause.
+  Note: the replay runs `mix test` with no time limit per run, and a test file that also fails without a fault is left out of the misses; a fault that does not compile is reported as skipped, not as a miss.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs` (2 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- each fault ran the node selection's own test files in place of the module-level closure's
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:107 -- "a replay that finds a miss"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the fault's file was written back only when no test file failed
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:130 -- "a replay that finds a miss", its last clause (and :93)
 
 ## 4. Evidence on this tree
 

@@ -528,10 +528,41 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  defp node_cause(path, {:fun, m, name}), do: "#{path}: #{Enum.join(m, ".")}.#{name}"
-  defp node_cause(path, {:attr, _m, name}), do: "#{path}: @#{name}"
-  defp node_cause(path, {:docs, _m}), do: "#{path}: @doc"
-  defp node_cause(path, _body_or_top), do: "#{path}: body"
+  @doc "How `--explain` names the node `local` of `path` (`testing/FR-1297`)."
+  def node_cause(path, {:fun, m, name}), do: "#{path}: #{Enum.join(m, ".")}.#{name}"
+  def node_cause(path, {:attr, _m, name}), do: "#{path}: @#{name}"
+  def node_cause(path, {:docs, _m}), do: "#{path}: @doc"
+  def node_cause(path, _body_or_top), do: "#{path}: body"
+
+  @doc "Every node the test files of the node graph not tagged `closure: :tree` reach."
+  def reached(%Graph{mode: :node, reach: reach} = graph) do
+    tree = MapSet.new(graph.tree)
+
+    starts =
+      for test <- graph.tests,
+          not MapSet.member?(tree, test),
+          start <- node_starts(graph, test),
+          uniq: true,
+          do: start
+
+    Reach.reach(reach, starts)
+  end
+
+  @doc """
+  The test files the node selection picks when only the node `{path, local}`
+  changes: those whose reach holds it or the file read as data, and every
+  test tagged `closure: :tree`, as `affected_in/3` does.
+  """
+  def node_selection(%Graph{mode: :node} = graph, {path, _local} = node) do
+    labels = graph.reach.edges |> reverse() |> labeled([{node, path}, {{path, :file}, path}])
+
+    walked =
+      for test <- graph.tests,
+          labels[{:source, test}] || labels[{:source, helper(graph.settings, test)}],
+          do: test
+
+    Enum.sort(Enum.uniq(walked ++ graph.tree))
+  end
 
   defp nodes_by_file(reach) do
     for {node, tos} <- reach.edges, n <- [node | tos], file <- Reach.file_of(n), reduce: %{} do

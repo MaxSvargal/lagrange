@@ -308,6 +308,9 @@ fun Gatehouse.Tests.Closure.keys_in/2
 fun Gatehouse.Tests.Closure.keys_in/3
 fun Gatehouse.Tests.Closure.machine_global?/2
 fun Gatehouse.Tests.Closure.names/2
+fun Gatehouse.Tests.Closure.node_cause/2
+fun Gatehouse.Tests.Closure.node_selection/2
+fun Gatehouse.Tests.Closure.reached/1
 fun Gatehouse.Tests.Closure.references/1
 fun Gatehouse.Tests.Closure.references/2
 fun Gatehouse.Tests.Closure.resolve/2
@@ -342,6 +345,8 @@ fun Gatehouse.Tests.Reach.names/1
 fun Gatehouse.Tests.Reach.parse/2
 fun Gatehouse.Tests.Reach.reach/2
 fun Gatehouse.Tests.Reach.unparsed?/2
+fun Gatehouse.Tests.ReachReplay.run/3
+fun Gatehouse.Tests.ReachReplay.run/4
 fun Gatehouse.Tests.ReachReport.compare/2
 fun Gatehouse.Tests.ReachReport.stats/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
@@ -468,6 +473,7 @@ module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Reach
+module Gatehouse.Tests.ReachReplay
 module Gatehouse.Tests.ReachReport
 module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.Risk
