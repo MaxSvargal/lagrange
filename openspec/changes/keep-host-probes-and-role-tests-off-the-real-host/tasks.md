@@ -33,27 +33,10 @@ deletes them, so no host has a `PathChanged` to check.
   or the task's note. Verify: the list is complete against `git grep
   -n -E '"/(etc|usr/local|srv)|user_home'` over those paths.
   {no-behavior: an audit; no logic}
-- [ ] 2.2.1 For each default of the `loop_host` role on 2.1's list,
-  override it into the test's `tmp_dir` in every
-  `packages/lagrange_host/test/loop_host_*_test.exs` that renders or
-  runs the role, starting with `lagrange_loop_pool_sudoers` (already
-  overridden in `loop_host_green_proof_test.exs`,
-  `loop_host_lane_gate_test.exs` and `loop_host_prepush_queue_test.exs`;
-  add it wherever else the role runs). Verify the `loop_host_*` tests
-  pass and each overrides every `loop_host` default on the list.
-- [ ] 2.2.2 For each default of the `accounts`, `backups` and
-  `alerting` roles on 2.1's list, override it into the test's
-  `tmp_dir` in every test that renders or runs those roles. Verify
-  those tests pass and each overrides every default of its role on
-  the list.
-- [ ] 2.2.3 For each remaining default on 2.1's list (the other roles
-  under `priv/ansible/roles` and the defaults in
-  `packages/lagrange_host/lib`, such as `playbook.ex` and
-  `deploy.ex`), override it into the test's `tmp_dir` in every test
-  that renders or runs it. Verify those tests pass and no default on
-  the list is left without an override; the guard of 2.3 grades all
-  three parts.
-- [ ] 2.3 After 2.2.3, add a guard test that runs the role tests with
+- [ ] 2.2 For each default found, override it into the test's
+  `tmp_dir` in every test that renders or runs it, starting with
+  `lagrange_loop_pool_sudoers`. Verify with the guard of 2.3.
+- [ ] 2.3 Add a guard test that runs the role tests with
   the real paths made unwritable (or watched) and fails when one is
   touched. In `packages/lagrange_host/test/local_play_test.exs` and
   the guard, write no application environment (the `put_env` source
