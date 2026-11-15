@@ -1035,7 +1035,7 @@ not written in the file.
 
 #### Scenario: a smoke file holds journeys {#verification/FR-061/S1}
 - **WHEN** the smoke files are read
-- **THEN** each defines its flows with `journey`, and none imports `PhoenixTest.Playwright` or defines a function
+- **THEN** each defines its flows with `journey`, and none imports the browser driver or defines a function
 
 #### Scenario: the same journey runs both ways {#verification/FR-061/S2}
 - **GIVEN** a smoke journey
