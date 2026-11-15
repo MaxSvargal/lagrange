@@ -30,9 +30,9 @@ defmodule Gatehouse.OpenSpec.LaneReportTest do
 
   ## Requirements
 
-  ### Requirement: `widgets/FR-6` - a widget has a name
+  ### Requirement: `fixture-widgets/FR-6` - a widget has a name
 
-  #### Scenario: named {#widgets/FR-6/S1}
+  #### Scenario: named {#fixture-widgets/FR-6/S1}
   - **THEN** it has a name
   """
 
@@ -111,12 +111,12 @@ defmodule Gatehouse.OpenSpec.LaneReportTest do
       @spec_body <>
         """
 
-        ### Requirement: `widgets/FR-7` - a widget has a size
+        ### Requirement: `fixture-widgets/FR-7` - a widget has a size
 
-        #### Scenario: small {#widgets/FR-7/S1}
+        #### Scenario: small {#fixture-widgets/FR-7/S1}
         - **THEN** it is small
 
-        #### Scenario: large {#widgets/FR-7/S2}
+        #### Scenario: large {#fixture-widgets/FR-7/S2}
         - **THEN** it is large
         """
     )
@@ -127,7 +127,13 @@ defmodule Gatehouse.OpenSpec.LaneReportTest do
     report = report_json(ctx.main, ctx.lane)
 
     assert report["ids"]["head"] == report["head"]
-    assert report["ids"]["items"] == ["widgets/FR-7", "widgets/FR-7/S1", "widgets/FR-7/S2"]
+
+    assert report["ids"]["items"] == [
+             "fixture-widgets/FR-7",
+             "fixture-widgets/FR-7/S1",
+             "fixture-widgets/FR-7/S2"
+           ]
+
     assert report["paths"]["modified"] == ["lib/a.ex"]
     assert report["paths"]["untracked"] == []
   end

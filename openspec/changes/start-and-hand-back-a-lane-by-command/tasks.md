@@ -26,5 +26,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-153` and `FR-154` are still this change's and `FR-257/S3` to `S5` are free, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate start-and-hand-back-a-lane-by-command --strict`. Verify each exits 0. {tokens: 20000}
+- [x] 4.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-153` and `FR-154` are still this change's and `FR-257/S3` to `S5` are free, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate start-and-hand-back-a-lane-by-command --strict`. Verify each exits 0. {tokens: 20000}
   {no-behavior: gate runs; no logic}
