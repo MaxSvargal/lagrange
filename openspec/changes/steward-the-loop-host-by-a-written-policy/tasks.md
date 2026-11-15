@@ -40,6 +40,11 @@
 
 ## 5. Amendment 2026-11-14: wakes
 
-- [ ] 5.1 After 2.2, write `coding-loop/FR-439/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/chain_waiter_test.exs` with a stubbed verdict stream, rule table and policy; S1 is red on the base, where no waiter exists. Then add the chain waiter of design D10. Verify S1 to S4. Oracle: a waiter that wakes on every green batch makes three wakes in S1; one per batch makes two waiters in S4.
+- [x] 5.1 After 2.2, write `coding-loop/FR-439/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/chain_waiter_test.exs` with a stubbed verdict stream, rule table and policy; S1 is red on the base, where no waiter exists. Then add the chain waiter of design D10. Verify S1 to S4. Oracle: a waiter that wakes on every green batch makes three wakes in S1; one per batch makes two waiters in S4.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/chain_waiter_test.exs` (5 tests, S1 to S4 green; S1 was red on the base, where `Lagrange.Loop.Steward.ChainWaiter` is undefined). The rule table of `act-on-every-red-verdict-at-once` is the `:rules` option; until that change lands the default handles nothing, so every red wakes (an escalation, not a call).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/chain_waiter.ex -- every green batch woke the orchestrator, not only the chain's last
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/chain_waiter_test.exs:81 -- "a chain of three batches wakes once, when the third goes green"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/chain_waiter.ex -- a joined batch opened a waiter of its own
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/chain_waiter_test.exs:144 -- "a batch added to a chain joins its waiter"
 - [ ] 5.2 After 3.1, write `coding-loop/FR-369/S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/metrics_wakes_test.exs` beside the other `coding-loop/FR-275` tests; S2 is red on the base. Then add the wake figures and the weekly item of design D11. Verify S2, S3 and the FR-275 scenarios. Oracle: counting every turn as a wake gives 4 in S2; comparing against the best earlier week instead of the week before fails S3.
 - [ ] 5.3 {no-behavior: measurement} After 5.2 has run for seven days, record the first week's wakes per day and tokens per wake as `MEASURED <date>` in `docs/agents/measurements.md` and here, and set the first floor in the policy from it.
