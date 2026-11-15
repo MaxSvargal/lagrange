@@ -58,6 +58,10 @@ lagrange_loop_logs_dir: "~/loops/logs"
 # Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
 lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
 lagrange_loop_lane_gate_dir: "~/lane-gate"
+# The entry that rehearses a lane's changes in a clone per loop row under the rehearse dir, in a unit carrying the
+# loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
+lagrange_loop_rehearse: /usr/local/bin/lagrange-rehearse
+lagrange_loop_rehearse_dir: "~/rehearse"
 # How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.

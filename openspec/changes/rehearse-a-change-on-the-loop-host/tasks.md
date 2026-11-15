@@ -6,7 +6,11 @@
 
 ## 2. The host file
 
-- [ ] 2.1 Write the role test for `lagrange-rehearse` first in `packages/lagrange_host/test/`; red while the role has no such file. Then add the file and its unit wrapper (design D2) to `loop_host`. Verify the role test and that no step remains outside a role. Oracle: a file that runs without the environment file fails the sign-in assertion, and a unit with the environment file but without the loop unit's `Environment` fails the `PATH` assertion. {tokens: 40000}
+- [x] 2.1 Write the role test for `lagrange-rehearse` first in `packages/lagrange_host/test/`; red while the role has no such file. Then add the file and its unit wrapper (design D2) to `loop_host`. Verify the role test and that no step remains outside a role. Oracle: a file that runs without the environment file fails the sign-in assertion, and a unit with the environment file but without the loop unit's `Environment` fails the `PATH` assertion. {tokens: 40000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse -- the unit got the loop unit's `Environment=` lines and not its `EnvironmentFile=` lines
+  Caught-by: packages/lagrange_host/test/loop_host_rehearse_test.exs:149 -- "a lane is rehearsed in the loop unit's environment and gains one commit of the record"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse -- the unit got the loop unit's `EnvironmentFile=` lines and not its `Environment=` lines
+  Caught-by: packages/lagrange_host/test/loop_host_rehearse_test.exs:149 -- "a lane is rehearsed in the loop unit's environment and gains one commit of the record"
 
 ## 3. The command
 

@@ -284,6 +284,16 @@
 - name: The row's env in the unit's environment
   ansible.builtin.import_tasks: repo_env.yml
 
+# `lagrange-rehearse REPO LANE CHANGE...` reads these to rehearse a lane in the row's own clone, with the unit's
+# Environment and EnvironmentFile lines (`coding-loop/FR-473`).
+- name: The settings of lagrange-rehearse for the row
+  ansible.builtin.template:
+    src: rehearse.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/rehearse-{{ lagrange_repo_name }}.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
 - name: Whether setup wrote the unit
   ansible.builtin.stat:
     path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
