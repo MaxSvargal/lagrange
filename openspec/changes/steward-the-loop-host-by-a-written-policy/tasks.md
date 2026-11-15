@@ -31,7 +31,12 @@
 
 ## 3. Metrics and shadow run
 
-- [ ] 3.1 After 2.2, write `coding-loop/FR-369/S1` first in `packages/lagrange_loop/test/lagrange/loop/metrics_steward_test.exs` beside the `coding-loop/FR-275` tests; S1 is red on the base. Then add the three figures of design D9. Verify S1 and the FR-275 scenarios. Oracle: counting idle minutes while a rerun is queued gives more than 40 in S1.
+- [x] 3.1 After 2.2, write `coding-loop/FR-369/S1` first in `packages/lagrange_loop/test/lagrange/loop/metrics_steward_test.exs` beside the `coding-loop/FR-275` tests; S1 is red on the base. Then add the three figures of design D9. Verify S1 and the FR-275 scenarios. Oracle: counting idle minutes while a rerun is queued gives more than 40 in S1.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/metrics_steward_test.exs test/lagrange/loop/loop_metrics_test.exs` (9 tests; S1 was red on the base, where `Status.metrics/4` is undefined). The figures are merged in `Status.metrics/4`, which `metrics` prints; `health_metrics/3` keeps its FR-275 shape.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/metrics.ex -- a rerun queued by its `classified` row was not a busy window (55 idle minutes)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/metrics_steward_test.exs:127 -- "a day's asks, red idle minutes and untouched share"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/metrics.ex -- an `answered` event the steward's own result row accounts for counted as a person's touch
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/metrics_steward_test.exs:134 -- "a day's asks, red idle minutes and untouched share"
 - [ ] 3.2 After 3.1, run the steward in shadow on staging for seven days and record under this task the actions it would have taken, the escalations and the untouched share, `MEASURED <date>`. {no-behavior: a measurement}
 
 ## 4. Gates
