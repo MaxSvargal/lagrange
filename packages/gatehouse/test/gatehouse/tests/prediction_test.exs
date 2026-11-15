@@ -206,4 +206,46 @@ defmodule Gatehouse.Tests.PredictionTest do
     assert %{lanes: %{"a" => %{base_ms: 100_000, predicted_ms: 300_000, missing: []}}} =
              Process.get(:gatehouse_queue_plan)
   end
+
+  @tag scenario: "testing/FR-1244/S4"
+  test "the report gives each directory's accuracy", %{tmp_dir: tmp} do
+    store = Path.join(tmp, "store/x-passes")
+
+    # packages/a: four of five lanes within a factor of 2, ratios 0.8 to 3.
+    for {predicted, actual} <- [{100, 80}, {100, 110}, {100, 150}, {100, 190}, {100, 300}],
+        do:
+          Prediction.record(
+            store,
+            "packages/a",
+            predicted * 1000,
+            predicted * 1000,
+            actual * 1000
+          )
+
+    # packages/b: three lanes, all within.
+    for actual <- [90, 100, 120],
+        do: Prediction.record(store, "packages/b", 100_000, 100_000, actual * 1000)
+
+    assert :ok ==
+             Mix.Tasks.Gatehouse.Durations.run(["--predictions", "--root", tmp, "--store", store])
+
+    assert_received {:mix_shell, :info, [line]}
+    assert line =~ ~r/prediction factor 2/
+
+    assert_received {:mix_shell, :info, [a]}
+    assert a == "packages/a: 5 lanes, median ratio 1.5, 80% within the factor"
+
+    assert_received {:mix_shell, :info, [b]}
+    assert b == "packages/b: 3 lanes, median ratio 1.0, 100% within the factor"
+  end
+
+  @tag scenario: "testing/FR-1244/S4"
+  test "an empty store reports no recorded lane", %{tmp_dir: tmp} do
+    store = Path.join(tmp, "store/empty-passes")
+
+    assert :ok ==
+             Mix.Tasks.Gatehouse.Durations.run(["--predictions", "--root", tmp, "--store", store])
+
+    assert_received {:mix_shell, :info, ["no lane prediction is recorded"]}
+  end
 end

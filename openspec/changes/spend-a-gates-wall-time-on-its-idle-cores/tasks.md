@@ -30,7 +30,10 @@
   Verified: S1 to S3, `affected_test.exs` and the rest of `test/gatehouse/tests/` green (148 tests). S1 is two tests: the miss line itself, and a lane run in a runner BEAM that writes its `:prediction` row and is named below the factor. The directory is the lane's directory; the scaling ratio is actual over the files' prediction before scaling, the factor check against the scaled one (design D5, as built).
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/prediction.ex -- `ratio/1` takes the mean of the five ratios instead of the median; S3 predicts 420 s and fails
   Caught-by: packages/gatehouse/test/gatehouse/tests/prediction_test.exs:204 -- "a directory that runs slow is predicted slower next time"
-- [ ] 3.2 After 3.1, write `testing/FR-1244/S4` first in `prediction_test.exs`; red on the base, where the flag does not exist. Then add `mix gatehouse.durations --predictions`. Verify S4. Fault-injection: divide the lanes within the factor by the lanes of every directory; S4 reads another share and fails. {tokens: 30000}
+- [x] 3.2 After 3.1, write `testing/FR-1244/S4` first in `prediction_test.exs`; red on the base, where the flag does not exist. Then add `mix gatehouse.durations --predictions`. Verify S4. Fault-injection: divide the lanes within the factor by the lanes of every directory; S4 reads another share and fails. {tokens: 30000}
+  Verified: S4 green (two tests: the per-directory report, and an empty store that says no lane prediction is recorded); red before the flag existed (`OptionParser.ParseError`). The factor is `--factor`, else `tests: [targets: [prediction_factor:]]`, else 2.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/prediction.ex -- `accuracy/2` divides the lanes within the factor by the lanes of every directory; packages/a reads 50% and fails
+  Caught-by: packages/gatehouse/test/gatehouse/tests/prediction_test.exs:211 -- "the report gives each directory's accuracy"
 
 ## 4. The serial report (`testing/FR-1245`)
 
