@@ -5,6 +5,8 @@ defmodule Lagrange.Loop.Progress do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.Weights
+
   @title 60
   @ask 100
 
@@ -17,7 +19,7 @@ defmodule Lagrange.Loop.Progress do
       if d["usage_reported"] == false,
         do: "tokens unknown",
         else:
-          "#{Enum.sum(for k <- ~w(input cache_creation cache_read output), do: d[k] || 0)} tokens"
+          "#{d["weighted"] || Weights.weigh(d)} weighted tokens, peak context #{d["turn_peak"] || 0}"
 
     "  #{if d["role"] == "reviewer", do: "reviewer", else: "coder"} turn ended: #{tokens}"
   end

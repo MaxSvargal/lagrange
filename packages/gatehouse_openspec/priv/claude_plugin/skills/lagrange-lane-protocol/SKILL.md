@@ -54,6 +54,19 @@ where they say more, follow them too.
 
 - After each task: the product's commit gate (`mix precommit` where the
   product defines it). Fix everything it reports before the next task.
+- **Before the first gate of a task, run `mix format`** (and `mix
+  gatehouse.fix` where it has fixes), so the gate does not fail on what
+  a tool fixes alone.
+- **After a red `mix precommit`, fix, then rerun only the failed steps:
+  `mix gatehouse.step NAME`** (it runs the steps it needs first). For a
+  product whose precommit is one alias step, rerun only the failing
+  command (a `mix test FILE`, `mix credo FILE`). Then run one full
+  `mix precommit` before the task commit. Never rerun the whole gate
+  after each fix: it takes 10-40 minutes under load.
+- Run a gate as one command and wait for it; never start a Monitor or
+  poll for it. If the harness moves it to the background (it does after
+  180 s), wait for its completion notice. See Harness. Prefer `mix
+  gatehouse.step NAME` reruns: they usually finish under 180 s.
 - Under the plugin's hooks a commit runs only the guards in front; the
   rest of the gate runs after it and records a verdict. A commit on top
   of a red verdict is refused with its findings: fix them and
@@ -86,10 +99,11 @@ where they say more, follow them too.
   again after a formatter or a hook rewrote it. A file shown by `cat`
   or `sed` counts as unread, and the edit is refused.
 - **Never `sleep`.** Wait for a condition with a Monitor until-loop.
-- **Run `mix precommit`, `mix test` and `openspec` in the foreground
-  with a 10-minute timeout.**
-  Never background a gate to wait on it with a Monitor: each wake-up
-  pings the orchestrator. Send exactly one hand-back.
+- **Run `mix precommit`, `mix test` and `openspec` as one command each.**
+  The harness moves any command to the background after 180 s whatever
+  its timeout: then wait for its completion notice and start no Monitor
+  or poll, because each wake-up pings the orchestrator. Send exactly one
+  hand-back.
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
   removes them once the lane is on `origin/main`.
 - **Never end a turn while a job you started runs.** Wait for it with a
