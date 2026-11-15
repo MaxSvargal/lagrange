@@ -193,7 +193,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))
 
   # The new ref's task accepts `--handed-off` (`platform/FR-130`).
-  defp hands_off?(ref),
+  defp hands_off?(ref), do: knows?(ref, "handed_off")
+
+  # The new ref's task declares `option`; a ref older than the option would refuse the flag.
+  defp knows?(ref, option),
     do:
       match?(
         {:ok, _},
@@ -201,7 +204,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           "grep",
           "-q",
           "-e",
-          "handed_off",
+          option,
           ref,
           "--",
           "packages/*/lib/mix/tasks/lagrange.upgrade.ex"
@@ -211,7 +214,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp hand_off(from, new, quiet?, env) do
     args =
       ["lagrange.upgrade", new, "--from", from, "--handed-off"] ++
-        ["--step-timeout", to_string(Process.get(:step_timeout, @step_timeout))] ++
+        if(knows?(new, "step_timeout"),
+          do: ["--step-timeout", to_string(Process.get(:step_timeout, @step_timeout))],
+          else: []
+        ) ++
         if(quiet?, do: ["--json"], else: [])
 
     handed = %{step: "lagrange.upgrade", from: from, to: new}
@@ -490,7 +496,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
     receive do
       {^port, {:data, data}} ->
-        unless quiet?, do: IO.binwrite(data)
+        unless quiet?, do: print(data)
         collect(port, quiet?, deadline, [acc | data])
 
       {^port, {:exit_status, status}} ->
@@ -499,6 +505,12 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       wait ->
         :timeout
     end
+  end
+
+  # Mix.Shell.IO prints the step's bytes as they come; any other shell (a test's
+  # Mix.Shell.Process, a caller's) receives them as info, as `Mix.shell().cmd/2` did.
+  defp print(data) do
+    if Mix.shell() == Mix.Shell.IO, do: IO.binwrite(data), else: Mix.shell().info(data)
   end
 
   defp kill_tree(pidfile) do
