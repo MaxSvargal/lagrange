@@ -337,6 +337,7 @@
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
+    Lagrange.ModelAccess.Catalog,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Shell.CapabilityTier,

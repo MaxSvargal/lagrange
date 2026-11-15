@@ -377,7 +377,7 @@ defmodule Lagrange.ModelAccess.Api do
           },
           "cost_usd" => Decimal.to_float(price)
         }
-        |> estimated(priced)
+        |> estimated(priced, price)
     })
     |> Map.merge(%{
       turns: state.turns + 1,
@@ -396,8 +396,12 @@ defmodule Lagrange.ModelAccess.Api do
   end
 
   # `model-access/FR-070`: a price taken at the catalog's highest is a ceiling.
-  defp estimated(message, :estimated), do: Map.put(message, "cost_estimated", true)
-  defp estimated(message, :ok), do: message
+  defp estimated(message, :estimated, price) do
+    :ok = Catalog.told_estimate(%{model: message["model"], price: price})
+    Map.put(message, "cost_estimated", true)
+  end
+
+  defp estimated(message, :ok, _price), do: message
 
   defp finish(state, subtype, failure) do
     usage = state.usage

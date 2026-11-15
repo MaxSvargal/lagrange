@@ -20,6 +20,8 @@ defmodule Lagrange.ModelAccess.Catalog do
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
   """
 
+  require Logger
+
   alias Lagrange.ModelAccess.Providers
 
   @efforts ~w(low medium high xhigh max)
@@ -132,6 +134,36 @@ defmodule Lagrange.ModelAccess.Catalog do
           rates -> {:ok, priced(usage, rates)}
         end
     end
+  end
+
+  @estimated [:lagrange, :model_access, :price, :estimated]
+
+  @doc "Every telemetry event this module emits."
+  @spec events() :: [[atom()]]
+  def events, do: [@estimated]
+
+  @doc """
+  Tells that a call to `model` was priced by estimate at `price`
+  (`model-access/FR-072`): emits `[:lagrange, :model_access, :price, :estimated]`
+  every time and logs a warning the first time this node sees `model`.
+  """
+  @spec told_estimate(%{model: model(), price: Decimal.t()}) :: :ok
+  def told_estimate(%{model: model, price: price}) do
+    :telemetry.execute(@estimated, %{usd: Decimal.to_float(price)}, %{model: model})
+
+    key = {__MODULE__, :told_estimate, model}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+
+      Logger.warning(
+        "#{model} is not in the model catalog and OPENAI_COMPATIBLE_USD_PER_MTOK is not set: " <>
+          "its calls are priced at the catalog's highest rates; set the variable to " <>
+          "\"<input>,<output>\" USD per million tokens to price them"
+      )
+    end
+
+    :ok
   end
 
   defp priced(usage, %{input: input, output: output}) do
