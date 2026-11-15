@@ -6,8 +6,12 @@ defmodule Ops.LoopRehearsal do
   `openspec/changes/CHANGE/rehearsal.txt` for each change the branch names,
   written by `mix lagrange.loop rehearse CHANGE` on this tree of
   `packages/lagrange_loop/lib` (`coding-loop/FR-246`). At `precommit` it
-  judges the changes the commit touches, in `prepush` every open change with
-  a rehearsal.
+  judges the changes the commit touches; in `prepush` and the landing, the
+  lane's own changes: those whose directory the diff touches or that a
+  `Change:` trailer of the range names. A missing or stale record of any
+  other open change is one base note naming them and
+  `mix lagrange.loop rehearse --stale`, and fails nothing
+  (`coding-loop/FR-390`).
   """
 
   alias Gatehouse.Base
@@ -46,10 +50,18 @@ defmodule Ops.LoopRehearsal do
   @spec step(Path.t(), [String.t()]) ::
           {:ok, map()} | {:error, String.t()} | {:skipped, String.t()}
   def step(root, argv) do
-    with {:ok, scope} <- parse_scope(argv), do: judge(root, scope: scope)
+    with {:ok, scope} <- parse_scope(argv),
+         {:ok, report} <- judge(root, scope: scope) do
+      if report.base_note, do: Mix.shell().info(report.base_note)
+      {:ok, report}
+    end
   end
 
-  @doc "Like `run/2`, with `{:ok, %{scope:, judged:, note:}}` for a pass."
+  @doc """
+  Like `run/2`, with `{:ok, %{scope:, judged:, note:, base_note:}}` for a
+  pass; `base_note` names the other open changes whose record is stale, or
+  is `nil`.
+  """
   @spec judge(Path.t(), keyword()) ::
           {:ok, map()} | {:error, String.t()} | {:skipped, String.t()}
   def judge(root, opts \\ []) do
@@ -65,14 +77,23 @@ defmodule Ops.LoopRehearsal do
         names = names(root, fork, paths, scope)
 
         with :ok <- verdict(root, names),
-             do: {:ok, %{scope: scope, judged: length(names), unit: "changes", note: nil}}
+             do:
+               {:ok,
+                %{
+                  scope: scope,
+                  judged: length(names),
+                  unit: "changes",
+                  note: nil,
+                  base_note: base_note(root, names)
+                }}
       else
         {:ok,
          %{
            scope: scope,
            judged: 0,
            unit: "changes",
-           note: "the diff touches no loop accounting file"
+           note: "the diff touches no loop accounting file",
+           base_note: nil
          }}
       end
     else
@@ -163,9 +184,9 @@ defmodule Ops.LoopRehearsal do
 
   # precommit: the changes the commit being made touches, else the ones the
   # branch's commits name, merged lane commits included; prepush and land:
-  # every open change with a rehearsal, besides the branch's.
+  # the changes the diff touches and the ones the range's trailers name.
   defp names(root, fork, paths, :all) do
-    Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(paths) ++ open(root))
+    Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(paths))
   end
 
   defp names(root, fork, _paths, :touched) do
@@ -205,8 +226,26 @@ defmodule Ops.LoopRehearsal do
         {:error,
          Enum.map_join(stale, "\n", fn name ->
            "openspec/changes/#{name}/rehearsal.txt is missing or rehearsed another tree of " <>
-             "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}"
+             "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}" <>
+             last_outcome(root, name)
          end)}
+    end
+  end
+
+  # The one base note over the open changes other than `own` whose record
+  # names another tree, or `nil` (`coding-loop/FR-390`).
+  defp base_note(root, own) do
+    tree = tree(root)
+
+    case Enum.reject(open(root) -- own, &(tree == nil or recorded(root, &1) == tree)) do
+      [] ->
+        nil
+
+      others ->
+        "loop.rehearsal: base note (coding-loop/FR-390): #{length(others)} other open changes " <>
+          "hold a record of another tree of #{@lib} than #{tree}, which fails no lane: " <>
+          Enum.join(Enum.sort(others), ", ") <>
+          "; refresh them on the base with `mix lagrange.loop rehearse --stale`."
     end
   end
 
@@ -215,7 +254,18 @@ defmodule Ops.LoopRehearsal do
       Path.wildcard(Path.join(root, "openspec/changes/archive/????-??-??-#{name}")) == []
   end
 
-  defp recorded(root, name) do
+  # A record whose rehearsal did not converge says so: inside the host
+  # prepush the derive phase rehearsed it already (`coding-loop/FR-390`).
+  defp last_outcome(root, name) do
+    case recorded(root, name, "outcome") do
+      outcome when outcome in [nil, "converged"] -> ""
+      outcome -> " (its last rehearsal: #{outcome})"
+    end
+  end
+
+  defp recorded(root, name, field \\ "tree") do
+    prefix = field <> ": "
+
     archived =
       root
       |> Path.join("openspec/changes/archive/????-??-??-#{name}/rehearsal.txt")
@@ -225,9 +275,9 @@ defmodule Ops.LoopRehearsal do
     [Path.join(root, "openspec/changes/#{name}/rehearsal.txt") | archived]
     |> Enum.find_value(fn path ->
       with {:ok, text} <- File.read(path) do
-        Enum.find_value(String.split(text, "\n"), fn
-          "tree: " <> hash -> String.trim(hash)
-          _line -> nil
+        Enum.find_value(String.split(text, "\n"), fn line ->
+          if String.starts_with?(line, prefix),
+            do: line |> String.replace_prefix(prefix, "") |> String.trim()
         end)
       else
         _missing -> nil

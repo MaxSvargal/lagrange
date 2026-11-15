@@ -5,7 +5,10 @@ defmodule Gatehouse.Handback.Host do
   `remote:` of `handback:`, holds the commit, starts `lagrange-prepush
   BRANCH SHA` on the host over ssh, blocks on `lagrange-prepush --wait
   SHORTSHA` until the host writes its exit file, and imports the pass with
-  `Gatehouse.PassImport` (`testing/FR-1111`).
+  `Gatehouse.PassImport` (`testing/FR-1111`). When the host's derive phase
+  left a records patch beside the log the wait names (`coding-loop/FR-389`),
+  the patch is fetched and the import commits it on the lane as the records
+  commit whose tree the host proved.
 
   An unreachable host, a refused start, a mirror without the commit or a
   pass that does not import is `{:pending, reason, commands}`, with the
@@ -40,8 +43,8 @@ defmodule Gatehouse.Handback.Host do
   defp heavy(cmd, root, sha, branch, host) do
     with :ok <- mirrored(cmd, root, host.remote, branch, sha),
          :ok <- start(cmd, host.host, branch, sha),
-         :ok <- wait(cmd, host.host, sha) do
-      import_pass(cmd, root, host, sha)
+         {:ok, waited} <- wait(cmd, host.host, sha) do
+      import_pass(cmd, root, host, sha, records_path(waited))
     end
     |> case do
       :ok -> :ok
@@ -90,8 +93,8 @@ defmodule Gatehouse.Handback.Host do
 
   defp wait(cmd, host, sha) do
     case ssh(cmd, host, wait_line(sha)) do
-      {_out, 0} ->
-        :ok
+      {out, 0} ->
+        {:ok, out}
 
       {out, @unreachable} ->
         {:pending, "lost #{host} while waiting on the prepush: #{first_line(out)}"}
@@ -101,7 +104,7 @@ defmodule Gatehouse.Handback.Host do
     end
   end
 
-  defp import_pass(cmd, root, host, sha) do
+  defp import_pass(cmd, root, host, sha, records) do
     runner = fn target, path ->
       case ssh(cmd, target, "cat -- " <> shell_word(path)) do
         {out, 0} -> {:ok, out}
@@ -111,9 +114,54 @@ defmodule Gatehouse.Handback.Host do
 
     remote = %{target: host.host, path: host.path}
 
-    case PassImport.import_pass("prepush", sha, remote, root, runner: runner) do
-      {:ok, _line} -> :ok
-      {:error, message} -> {:pending, "the host's pass did not import: #{message}"}
+    with {:ok, patch} <- fetch_records(cmd, host.host, records) do
+      try do
+        case PassImport.import_pass("prepush", sha, remote, root, runner: runner, patch: patch) do
+          {:ok, line} ->
+            if patch, do: Mix.shell().info("hand-back: " <> line)
+            :ok
+
+          {:error, message} ->
+            {:pending, "the host's pass did not import: #{message}"}
+        end
+      after
+        if patch, do: File.rm(patch)
+      end
+    end
+  end
+
+  # The records patch beside the log `lagrange-prepush --wait` names, or nil
+  # when the wait names no log.
+  defp records_path(waited) do
+    case Regex.run(~r/^prepush \S+ passed; log (\S+)\.log$/m, waited) do
+      [_, stem] -> stem <> ".records.patch"
+      nil -> nil
+    end
+  end
+
+  # A local copy of the host's records patch, or nil when the host derived
+  # nothing.
+  defp fetch_records(_cmd, _host, nil), do: {:ok, nil}
+
+  defp fetch_records(cmd, host, path) do
+    word = shell_word(path)
+
+    case ssh(cmd, host, "if test -e #{word}; then cat -- #{word}; fi") do
+      {"", 0} ->
+        {:ok, nil}
+
+      {text, 0} ->
+        file =
+          Path.join(
+            System.tmp_dir!(),
+            "gatehouse-handback-#{System.unique_integer([:positive])}.records.patch"
+          )
+
+        File.write!(file, text)
+        {:ok, file}
+
+      {out, status} ->
+        {:pending, "could not read #{path} on #{host}: ssh exited #{status}: #{first_line(out)}"}
     end
   end
 
