@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Git, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Gc, Git, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -101,6 +101,7 @@ defmodule Lagrange.Loop.Watch do
     rows = read(view, settings)
     orphans(root, path(opts), config)
     Reap.reap(root)
+    warm(root, commit, opts)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
     live = live(root)
@@ -176,7 +177,10 @@ defmodule Lagrange.Loop.Watch do
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
     staging_opts =
-      Keyword.merge([base: base, worktrees: opts[:worktrees]] ++ scope, opts[:staging] || [])
+      Keyword.merge(
+        [base: base, worktrees: opts[:worktrees], warm: pool(opts)[:warm]] ++ scope,
+        opts[:staging] || []
+      )
 
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
   end
@@ -847,6 +851,23 @@ defmodule Lagrange.Loop.Watch do
       Ash.update!(loop, %{outcome: :failed}, action: :finish)
     end
   end
+
+  # `coding-loop/FR-446`, `coding-loop/FR-449`: with a pool of warm slots, each tick
+  # returns the slots of loops that ended and builds the seed of the base's lock key
+  # when it is not whole (`:warm`, the options of `Lagrange.Loop.Warm.refresh/4`).
+  defp warm(root, commit, opts) do
+    case pool(opts) do
+      nil ->
+        :ok
+
+      pool ->
+        returned = for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir), do: a
+        Gc.apply(root, returned)
+        if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
+    end
+  end
+
+  defp pool(opts), do: opts[:slots] || Lagrange.Loop.HostProfile.pool(opts[:profile])
 
   # Each kill the manager recorded in the journal of the watch's own unit, once by its
   # time (`coding-loop/FR-322`).

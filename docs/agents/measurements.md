@@ -52,6 +52,8 @@ MEASURED 2026-11-05, load 46 to 55: the `readonly` and `test_integrity` hooks ta
 
 MEASURED 2026-11-06: a median 1.78 s with one staged `.ex` file, 0.02 s with none. Table: `remove-the-places-agents-get-stuck` design, Risks.
 
+MEASURED 2026-11-15, owner's Mac: with `--no-compile` a median 1.83 s for one staged `.ex` file at load 70 to 80 (91.7 s before); the `format-inputs.exs` helper a median 0.33 s over forty RESHER paths at load 24 to 26. Records: `2026.md`.
+
 ## From the change brief (`testing/FR-1036`)
 
 MEASURED 2026-11-05 and 2026-11-06: `mix gatehouse.brief --change` prints 0.5 to 17 KB per change, against a target of under 40 KB. Tables: `2026.md`.
@@ -83,3 +85,54 @@ MEASURED 2026-11-13 on the loop host, `~/loops/logs/prepush-*.exit` and `.log`: 
 ## From the 2026-11-14 landing (`import-a-pass-from-its-seat-and-find-the-agent-cli`, `rehearse-each-loop-tree-once`)
 
 MEASURED 2026-11-14 on the loop host, land/1114M: `mix gatehouse.passed.import prepush SHA --from TARGET:PATH` failed twice because the run took seat 2 and the seat is only in `prepush-<sha8>.seat`; the prepush `loop.rehearsal` step named 101 changes (`pending/2`) while `stale/1` gave 29; 90 of 101 rehearsals run as parallel `mix` processes failed on a shared scratch name and the `_build` protocol race, and sequential reruns converged; a rehearsal over non-interactive ssh found no `claude`, which lives in `~/.local/bin`. Records: the first change's proposal and `rehearse-each-loop-tree-once/scr/001`.
+
+## From the loop host's inbox (`keep-the-inbox-to-decisions`)
+
+MEASURED 2026-11-14 on the loop host: `mix lagrange.loop inbox` printed 1.5 MB; 206 `wait` items made 738 KB (median 263 B, max 92,678 B), each naming the whole `depends_on` chain; 228 untabbed lines of `openspec validate` output leaked in; 76 asks covered 25 changes; 47 asks shared one overflow cause; `--json` printed text. Records: the change's proposal.
+
+## From the loop host idle behind asks (`notice-a-loop-host-idle-behind-asks`)
+
+MEASURED 2026-11-14 on the loop host: for hours a load average of about 5 on 16 cores while every prioritized change was parked on an ask, 47 of the asks overflow asks with one cause; no stall item opened (a few loops stayed live) and no idle-red alarm fired. Records: the change's proposal.
+## From the RESHER mutation prepush (`run-mutation-testing-on-demand-and-weekly`)
+
+MEASURED 2026-11-14 in RESHER (owner's report): a `prepush` with the `mutants.check` step over `muex` ran 10 h 22 min, 2430 mutant runs over 31 files, did not finish and was cancelled as a blocker. Record: the change's proposal and design Measurements.
+
+MEASURED 2026-11-14 in RESHER (orchestrator's report): a `mix gatehouse.mutate --function Resher.Clock.travel/2` smoke took 305 s, mostly constant overhead (boot, compile, the closure's baseline) rather than mutant runs. Record: the change's design D11, D12 and Measurements.
+
+## From mechanism members in RESHER contracts (`derive-mechanism-members-in-contracts`)
+
+MEASURED 2026-11-14 in RESHER `land-1114i`, 115 open and archived `contract.yaml` files (68,197 lines, 1,454 resource entries): 542 lines list a mechanism member (`archive`, `archived`, `unarchive`, `restore_version`, `custom_values`, `contact_info`, `attachments`) and 140 comment lines explain them; 622 entries declare `archival: true` and 133 list `archive`; 2,543 lines list `id`, `inserted_at` or `updated_at`. In Axonn, 52 `tenant_id` lines beside 286 `multitenancy` lines. Records: the change's design, Evidence.
+
+## From one task's share of a change (`brief-a-lane-from-one-task`)
+
+MEASURED 2026-11-14 with `wc -c` at `0a76b40c5`: `verify-and-sync-a-products-richer-ash-contract` holds 34,988 bytes of artifacts; task 3.1 with the requirement and decision it cites is 3,463 bytes (9.9%), task 5.1 with its citations 2,693 bytes (7.7%). RESHER change 10 holds 200,957 bytes for 29 tasks. Records: the change's design, Evidence.
+
+## From the RESHER loop host's silent holds (`hold-work-only-for-its-own-cause-and-say-so`)
+
+MEASURED 2026-11-14 on the RESHER loop host (orchestrator's report): change 09 on `main` with every task ticked and no archive held 10, 11 and 12 for hours; the breaker held the streams `core` and `V` on parks caused by a missing 1C stand and unlanded dependencies; `pause --unprioritized` placed at a load of 133 stayed for hours at a load of 7 on 16 cores; change 91 group 9 took about 17 CPU hours on tasks that need a live external system, and 34 more changes hold `--stand` or `--record` tasks. MEASURED 2026-11-14 in this repository at `15fa393ef` by reading `packages/lagrange_loop/lib`: seven code paths place a hold, two of them (`Spend`, `VerdictReact`) open an inbox item and one (`LimitHold`) lifts by itself; `StreamCost.judge/3` counts every non-`closed` event of the window as a park; no watch rule archives a landed change. Records: the change's design, Evidence.
+
+## From two prepushes of one branch (`run-one-prepush-per-branch-and-reattach-its-wait`)
+
+MEASURED 2026-11-14 on the RESHER loop host (orchestrator's report): two prepushes of one branch ran at once, and a caller that lost its session could not find its run. MEASURED 2026-11-14 in this repository at `9b27016` by reading `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush` (267 lines): a start supersedes only active units whose sha is an ancestor; the queue path and the admitted path each `rm -f` the log and exit file of the same short sha without checking for a live run; `PREPUSH_LOGS` is one directory per account and no run file names the repository; `mix gatehouse.heavy` has no cancel or per-id status. Records: the change's design, Evidence.
+
+## From a 15-minute host prepush (`spend-the-prepush-on-what-changed`)
+
+MEASURED 2026-11-14 on the loop host (coordinator's reading of `prepush-0a76b40c.log`, 15 minutes of wall time, against `prepush-land3-eb06d70c3.log`): `boundary.packages` 604 s against 79 s, `sobelow` 347 s against 93 s, `deps.audit` 102 s against 9 s, and in the first run `packages compile alone` 383 s, `gettext` 201 s, `openspec.check` 187 s and the affected tests 186 s, bounded by `loop_host_prepush_test` (87 s) and `loop_host_checkouts_test` (69 s); the budget line showed the host CPU-bound. MEASURED 2026-11-14 in this repository at `3cefcaf`: `lagrange_kernel` holds 62 sync test files against its `sync 29` row, whose change `run-the-serial-tests-async` exists in no change or archive directory; `loop_host_prepush_test.exs` holds 672 lines, 31 tests and 16 `describe` blocks, `loop_host_checkouts_test.exs` 545 lines, 22 tests and 13 blocks; the prepush runs `openspec.check --all`; `lagrange-prepush` reads no load. Records: the change's design, Evidence.
+
+## From the tree tests that stalled the loop (`Gatehouse.SourceRules.listed/3`)
+
+MEASURED 2026-11-15 on the owner's laptop, load 8 to 12: one listing of the checkout 507 ms to 171 ms, twenty at once 5,150 ms to 1,380 ms; the three tree tests in `ops/test/gates/group_kill_test.exs` and `local_play_test.exs` 2.3 s to 1.0 s (median of 3). Record: `2026.md`.
+## From the loop's dependency parks (`run-a-task-after-the-tasks-it-builds-on`)
+
+MEASURED 2026-11-15 (orchestrator's report, Lagrange loop store): 125 converged runs; 67 waiting with "blocked on an undone task of the same change", 36 on overflow asks, 17 held because three runs of a change wait on one ask, 1 on "base main moved"; the stream `gates` held at an own park share of 0.4 against 0.3. RESHER loop store: 21 waiting on undone tasks, 9 on overflow, 3 held, streams `core` and `V` held at 1.0. MEASURED 2026-11-15 in this repository at `server/main` by reading `packages/lagrange_loop/lib/lagrange/loop/runner.ex` and `schedule.ex`: `run_tasks/3` checks only other changes' holds and dependencies, and `Schedule.ready/1` reads readiness among the runner's open list, which a parked task has left. Records: the change's design, Evidence.
+
+## From the loop's overflow and base-move asks (`decide-overflows-and-base-moves-by-a-standing-setting`)
+
+MEASURED 2026-11-15 (orchestrator's report): 36 Lagrange runs waiting on "choose continue, split or rewrite ... (no estimate of the rest)", 1 on "base main moved", 9 RESHER runs on overflow. MEASURED 2026-11-15 in this repository at `server/main` by reading `runner.ex` and `config.ex`: `overflowed/7` parks both `split` and `choose`, `BaseRule.attempt/4` is the only path that resolves a conflict before a task's turn, and `Config` holds no setting for either decision. Records: the change's design, Evidence.
+
+## From three RESHER lane tooling defects (`fix-three-product-lane-tooling-defects-found-on-1115`)
+
+MEASURED 2026-11-15 (orchestrator's report, RESHER lanes): a task commit of a Russian task text was refused by RESHER's commit-msg hook; `mix gatehouse.handback` failed in preflight with "assets/node_modules is missing" on a lane that held it; a loop started from an orchestrator session ran the agent CLI with that session's `CLAUDE_CONFIG_DIR`. MEASURED 2026-11-15 in this repository at `server/main` by reading `task_commit.ex`, `handback.ex` and `accounts.ex`. Records: the change's design, Evidence.
+## From tool calls spent on waiting and rereading (`fewer-tool-calls`)
+
+MEASURED 2026-11-15 on loop host dev1, transcripts of the last 2 days (265 loop sessions, 4515 tool calls): 315 background commands were "stopped after reaching its background time limit" (the harness backgrounds a long command and kills it when its Bash `timeout` runs out, default 120000 ms; mostly `mix test` and `mix precommit` started without a timeout, then rerun); 14.5% of calls were waiting (sleep or until-loops in Bash, Monitor, TaskStop), typically Bash auto-backgrounded, then a Monitor until-loop on its output file, then TaskStop, although headless loop sessions receive `<task-notification>` completion notices (1158 seen); 127 extra `sed -n` slices of a file already sliced in the same session; 457 single read-only calls followed by another single read-only call. The lane protocol skill gave two opposite wait rules, one against a Monitor and one for a Monitor until-loop. Records: the commit messages of lane `fewer-tool-calls`.

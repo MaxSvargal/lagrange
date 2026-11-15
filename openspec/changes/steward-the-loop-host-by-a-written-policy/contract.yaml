@@ -40,3 +40,21 @@ scenarios:
   - id: coding-loop/FR-366/S2
     test: test/loop_host_steward_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-439/S1
+    test: test/lagrange/loop/chain_waiter_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-439/S2
+    test: test/lagrange/loop/chain_waiter_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-439/S3
+    test: test/lagrange/loop/chain_waiter_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-439/S4
+    test: test/lagrange/loop/chain_waiter_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-369/S2
+    test: test/lagrange/loop/metrics_wakes_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-369/S3
+    test: test/lagrange/loop/metrics_wakes_test.exs
+    app: lagrange_loop

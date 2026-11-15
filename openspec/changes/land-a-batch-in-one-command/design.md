@@ -94,3 +94,23 @@ in the caller's hands and no conflict that a tool could have avoided.
 - [The regenerate driver hides a real snapshot change] -> the writer's
   output is in the merge commit and the surface check still compares it
   with the baseline.
+
+## Amendment 2026-11-14
+
+### D8. Derived checks sit between the merge and the enqueue
+
+`derived:` in `.gatehouse.exs` is a list of `[name:, check:, fix:, kind:,
+cap_seconds:]`. The landing runs the checks in the merged throwaway
+worktree, cheapest cap first, each under `timeout`. `:regenerable` (a
+section a program writes completely, such as the ash-derived contract
+section) runs `fix` on failure and commits the output as `Regenerate
+<name>` on the batch branch, then checks again, so a second failure is a
+real defect and stops the landing. `:reviewed` (code generation that may
+write a migration) is never fixed or committed: a migration is code a
+reviewer reads, so the landing reports the fix command and the lane. A
+check over its cap is `unchecked`, not red, so a slow compile costs one
+prepush at worst, never a block. RESHER declares `openspec.ash.sync` as
+`:regenerable` and `ash.codegen --check` as `:reviewed`; the declaration is
+the product's, not the platform's. *Alternative:* a new step at the head of
+the prepush. Rejected: it would still hold a seat for the failing run, and
+the landing already owns the point before the enqueue.

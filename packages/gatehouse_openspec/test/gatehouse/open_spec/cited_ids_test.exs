@@ -9,6 +9,8 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
   @ceiling "ops/cited.tsv"
   @agents "agents"
   @deployment "deployment"
+  @api "api"
+  @ghost "ghost"
 
   setup %{tmp_dir: root} do
     git_init(root)
@@ -63,6 +65,22 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
 
     CitedIds.write(root)
     assert CitedIds.read(root, @ceiling) == %{}
+  end
+
+  @tag scenario: "testing/FR-298/S3"
+  test "testing/FR-298/S3 writing never raises a row or adds one", %{tmp_dir: root} do
+    put(root, "lib/host.ex", """
+    # #{@agents}/FR-440 #{@agents}/FR-441 #{@api}/FR-1 #{@api}/FR-2 #{@ghost}/FR-1
+    """)
+
+    put(root, @ceiling, "# rows\nagents\t5\napi\t1\n")
+    commit(root, "rows")
+    assert CitedIds.counts(root) == %{"agents" => 2, "api" => 2, "ghost" => 1}
+
+    assert {:ok, kept} = CitedIds.write(root)
+
+    assert CitedIds.read(root, @ceiling) == %{"agents" => 2, "api" => 1}
+    assert Enum.sort(kept) == [{"api", 2, 1}, {"ghost", 1, nil}]
   end
 
   @tag subject: "Gatehouse.OpenSpec.CitedIds.findings/1/no-changed-file-names-every-citation"

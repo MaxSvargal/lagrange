@@ -81,3 +81,27 @@ checkout.
 - **GIVEN** a green batch
 - **WHEN** the command runs without `--push`
 - **THEN** it prints the one push command and no remote ref moved
+
+### Requirement: `coding-loop/FR-440` - a landing checks the product's derived files before it takes a prepush seat
+
+`mix lagrange.land` SHALL, after the merge and before it enqueues the prepush, run each check the product declares in `derived:` of its `.gatehouse.exs` (a name, a check command, a fix command, a kind of `:regenerable` or `:reviewed`, and a cap in seconds), in the merged worktree. A check that fails SHALL stop the landing before any seat is taken, naming the check and its fix command. For a `:regenerable` check the command SHALL first run the fix, commit its output in a commit of its own on the batch branch, and run the check again; it stops only if the check still fails. For a `:reviewed` check, such as pending code generation that writes a migration, the command SHALL never run the fix or commit anything, and SHALL report the fix command and the lane that needs it. A check that does not finish within its cap SHALL be reported `unchecked` and SHALL NOT stop the landing. A product that declares no `derived:` runs nothing.
+
+#### Scenario: a stale derived section is regenerated {#coding-loop/FR-440/S1}
+- **GIVEN** a batch whose merged tree has a stale `:regenerable` derived section, and a green prepush
+- **WHEN** `mix lagrange.land` runs
+- **THEN** the batch branch gains one commit holding only the regenerated file, the check passes on the second run, and the prepush is enqueued after that commit
+
+#### Scenario: pending code generation stops the landing in seconds {#coding-loop/FR-440/S2}
+- **GIVEN** a `:reviewed` check that fails because a resource gained timestamps and no migration exists
+- **WHEN** `mix lagrange.land` runs
+- **THEN** it exits non-zero within the check's cap naming the check, its fix command and the lane, it commits nothing, and no prepush is enqueued
+
+#### Scenario: a check past its cap does not block {#coding-loop/FR-440/S3}
+- **GIVEN** a declared check that runs longer than its cap
+- **WHEN** `mix lagrange.land` runs
+- **THEN** the report lists the check as `unchecked` and the prepush is enqueued
+
+#### Scenario: no declaration, no checks {#coding-loop/FR-440/S4}
+- **GIVEN** a product whose `.gatehouse.exs` has no `derived:`
+- **WHEN** `mix lagrange.land` runs
+- **THEN** no derived check starts and the landing proceeds as before

@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Rehearsal do
   @moduledoc """
   One real attended coder turn on a scratch repository, recorded as
   `openspec/changes/CHANGE/rehearsal.txt` for the `loop.rehearsal` gate step
-  (`coding-loop/FR-246`).
+  (`coding-loop/FR-246`). The turn never reads the change it is recorded
+  for, so one turn serves every change on one lib tree (`coding-loop/FR-351`).
   """
   @moduledoc tier: :internal
 
@@ -18,16 +19,57 @@ defmodule Lagrange.Loop.Rehearsal do
   @scratch_path ~r{/lagrange-rehearsal-\d+/product/?$}
 
   @doc """
-  Rehearses `change` of the checkout at `root`: `{:ok, :converged, path}`,
-  or `{:error, text}`. Options: `:model` (default the cheapest of the loop's
-  model table), `:executable` (the agent CLI, default `claude`),
-  `:scratch` (the scratch directory), `:agent`, `:agent_opts` (whose
-  `:executable` wins), `:profile` and `:progress`. It writes into the
-  newest archived directory of `change` when the open one is gone.
+  Rehearses `change` of the checkout at `root`, or each change of a list
+  through one turn: `{:ok, :converged, path}` (a list of paths for a list),
+  or `{:error, text}`. A list's text names every change, and no record is
+  written unless the turn converged (`coding-loop/FR-351`). Options:
+  `:model` (default the cheapest of the loop's model table), `:executable`
+  (the agent CLI, default `claude`), `:scratch` (the scratch directory),
+  `:agent`, `:agent_opts` (whose `:executable` wins), `:profile` and
+  `:progress`. It writes into the newest archived directory of a change
+  when the open one is gone.
   """
-  @spec run(Path.t(), String.t(), keyword()) ::
-          {:ok, :converged, Path.t()} | {:error, String.t()}
-  def run(root, change, opts \\ []) do
+  @spec run(Path.t(), String.t() | [String.t(), ...], keyword()) ::
+          {:ok, :converged, Path.t() | [Path.t()]} | {:error, String.t()}
+  def run(root, change, opts \\ [])
+
+  def run(root, change, opts) when is_binary(change) do
+    with {:ok, :converged, [path]} <- turn(root, [change], opts),
+         do: {:ok, :converged, path}
+  end
+
+  def run(root, [_ | _] = changes, opts) do
+    case turn(root, Enum.uniq(changes), opts) do
+      {:error, text} ->
+        {:error, "no rehearsal recorded for #{Enum.join(changes, ", ")}: " <> text}
+
+      ok ->
+        ok
+    end
+  end
+
+  @doc """
+  The open changes of `root` whose `rehearsal.txt` records another tree of
+  `#{@lib}` than the working tree's, sorted (`coding-loop/FR-351`).
+  """
+  @spec stale(Path.t()) :: [String.t()]
+  def stale(root) do
+    case tree(root) do
+      {:ok, tree} ->
+        root
+        |> Path.join("openspec/changes/*/rehearsal.txt")
+        |> Path.wildcard()
+        |> Enum.reject(&("tree: #{tree}" in String.split(File.read!(&1), "\n")))
+        |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
+        |> Enum.reject(&(&1 == "archive"))
+        |> Enum.sort()
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp turn(root, changes, opts) do
     model = opts[:model] || cheapest(Config.load(root))
     agent_opts = Keyword.get(opts, :agent_opts, [])
     executable = agent_opts[:executable] || Keyword.get(opts, :executable, "claude")
@@ -36,7 +78,8 @@ defmodule Lagrange.Loop.Rehearsal do
       opts[:scratch] ||
         Path.join(System.tmp_dir!(), "lagrange-rehearsal-#{System.unique_integer([:positive])}")
 
-    with {:ok, tree} <- tree(root),
+    with {:ok, dirs} <- dirs(root, changes),
+         {:ok, tree} <- tree(root),
          {:ok, version} <- version(executable) do
       try do
         product = scratch!(scratch, model)
@@ -58,11 +101,22 @@ defmodule Lagrange.Loop.Rehearsal do
               ] ++ Keyword.take(opts, [:agent, :profile, :progress])
             )
 
-          record(root, change, result, product, version, model, tree)
+          report(dirs, result, product, version, model, tree)
         end)
+      rescue
+        error -> {:error, "the rehearsal failed inside its sandbox: " <> Exception.message(error)}
       after
         File.rm_rf(scratch)
       end
+    end
+  end
+
+  defp dirs(root, changes) do
+    dirs = Enum.map(changes, &dir(root, &1))
+
+    case for({change, dir} <- Enum.zip(changes, dirs), not File.dir?(dir), do: change) do
+      [] -> {:ok, dirs}
+      missing -> {:error, "no change directory for #{Enum.join(missing, ", ")}"}
     end
   end
 
@@ -82,7 +136,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
     try do
       # `Ash.transact/3` drops the notifications queued in a transaction it rolls back.
-      {:error, _rolled_back} =
+      rolled_back =
         Ash.transact(
           Loop,
           fn ->
@@ -93,13 +147,24 @@ defmodule Lagrange.Loop.Rehearsal do
           return_notifications?: true
         )
 
-      {:value, value} = Process.delete(key)
-      value
+      case Process.delete(key) do
+        {:value, value} -> value
+        nil -> raise rolled_back_error(rolled_back)
+      end
     after
       Process.delete(key)
       if previous, do: Process.put(@sandbox, previous), else: Process.delete(@sandbox)
     end
   end
+
+  # `fun` never reached its value: it raised, or something inside it rolled the transaction back,
+  # and `Ash.transact/3` returned that as an error. The caller gets the real reason.
+  defp rolled_back_error({:error, error}) when is_exception(error), do: error
+
+  defp rolled_back_error({:error, reason}),
+    do: "the rehearsal sandbox rolled back: #{inspect(reason)}"
+
+  defp rolled_back_error(other), do: "the rehearsal sandbox ended with #{inspect(other)}"
 
   @doc "Whether the calling process writes inside the rehearsal sandbox (`coding-loop/FR-378`)."
   @spec sandboxed?() :: boolean()
@@ -169,25 +234,38 @@ defmodule Lagrange.Loop.Rehearsal do
     end
   end
 
-  defp record(root, change, {:ok, :converged, _loop}, product, version, model, tree) do
-    path = Path.join(dir(root, change), "rehearsal.txt")
+  # A status report that cannot be read must not hide how the rehearsal ended.
+  defp report(dirs, result, product, version, model, tree) do
+    record(dirs, result, product, version, model, tree)
+  rescue
+    error ->
+      outcome = if match?({:ok, _, _}, result), do: elem(result, 1), else: "refused"
 
-    File.write!(path, """
+      {:error,
+       "the rehearsal ended #{outcome}; its status report failed: " <>
+         Exception.message(error)}
+  end
+
+  # All or none: records are written only once the turn has converged.
+  defp record(dirs, {:ok, :converged, _loop}, product, version, model, tree) do
+    text = """
     cli: #{version}
     model: #{model}
     tree: #{tree}
     outcome: converged
     status:
     #{indent(Status.report(product))}
-    """)
+    """
 
-    {:ok, :converged, path}
+    paths = Enum.map(dirs, &Path.join(&1, "rehearsal.txt"))
+    Enum.each(paths, &File.write!(&1, text))
+    {:ok, :converged, paths}
   end
 
-  defp record(_root, _change, {:ok, outcome, _loop}, product, _version, _model, _tree),
+  defp record(_dirs, {:ok, outcome, _loop}, product, _version, _model, _tree),
     do: {:error, "the rehearsal ended #{outcome}:\n#{indent(Status.report(product))}"}
 
-  defp record(_root, _change, {:refused, reasons}, _product, _version, _model, _tree),
+  defp record(_dirs, {:refused, reasons}, _product, _version, _model, _tree),
     do: {:error, "the rehearsal refused to start: " <> Enum.join(reasons, "; ")}
 
   defp dir(root, change) do

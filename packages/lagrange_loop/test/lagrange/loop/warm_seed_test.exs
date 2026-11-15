@@ -1,0 +1,165 @@
+# protects: coding-loop/FR-446 a warm seed per lock key is built once by one writer, read only when whole, built by the watch when a landing moves the lock, and pruned to the newest keys sparing a live slot's
+defmodule Lagrange.Loop.WarmSeedTest do
+  use Lagrange.Loop.Case, async: true
+
+  alias Lagrange.Loop.Warm
+
+  @old ~s(%{\n  "dep_a": {:hex, :dep_a, "1.0.0"},\n}\n)
+  @new ~s(%{\n  "dep_a": {:hex, :dep_a, "1.1.0"},\n}\n)
+
+  # A prepared checkout's stand-in: deps and the dependency's build.
+  defp source!(dir, name) do
+    src = Path.join(dir, name)
+    write!(src, "deps/dep_a/lib/a.ex", String.duplicate("a", 100))
+    write!(src, "_build/test/lib/dep_a/ebin/a.beam", "beam")
+    write!(src, "_build/test/lib/app/ebin/app.beam", "project app, not seeded")
+    src
+  end
+
+  defp mix_stub(test) do
+    fn ["mix" | args], dir, _env ->
+      send(test, {:mix, args, dir})
+      if args == ["deps.get"], do: write!(dir, "deps/dep_a/lib/a.ex", "a")
+      if args == ["compile"], do: write!(dir, "_build/test/lib/dep_a/ebin/a.beam", "b")
+      {"", 0}
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-446/S1"
+  test "two writers of a new key build it once; the key moves with the lock and the toolchain",
+       %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    old = Warm.key(@old, [])
+    key = Warm.key(@new, [])
+    assert key != old
+    assert Warm.key(@new, [], elixir: "1.19.0") != Warm.key(@new, [], elixir: "1.20.0")
+    assert Warm.key(@new, [], otp: "28") != Warm.key(@new, [], otp: "29")
+    assert Warm.key(@new, [], env: "dev") != key
+    config = ~s(import Config\nconfig :dep_a, mode: :fast\n)
+    assert Warm.key(@new, [{"config.exs", config}]) != key
+    assert Warm.key(@new, [{"runtime.exs", "import Config\nconfig :app, x: 1\n"}]) == key
+
+    test = self()
+
+    # The builder holds the lock until the test says go; the other writer
+    # finds it busy and waits until the test lets it read again.
+    build = fn seed ->
+      send(test, {:building, self()})
+
+      receive do
+        :go -> Warm.fill(seed, src, key)
+      end
+    end
+
+    busy = fn _ms ->
+      send(test, {:busy, self()})
+
+      receive do
+        :retry -> :ok
+      end
+    end
+
+    tasks =
+      for _ <- [1, 2],
+          do: Task.async(fn -> Warm.ensure(warm, key, build, sleep: busy, wait_ms: 20) end)
+
+    assert_receive {:building, builder}
+    assert_receive {:busy, waiter}
+    send(builder, :go)
+    {[first], [second]} = Enum.split_with(tasks, &(&1.pid == builder))
+    assert Task.await(first) == :built
+    send(waiter, :retry)
+    assert Task.await(second) == :present
+    refute_received {:building, _}
+    refute_received {:busy, _}
+    assert {:ok, %{source: ^src}} = Warm.seed(warm, key)
+  end
+
+  @tag scenario: "coding-loop/FR-446/S2"
+  test "a half-written or damaged seed is not read and is built again whole", %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    half = Warm.key(@old, [])
+    damaged = Warm.key(@new, [])
+
+    write!(Warm.dir(warm, half), "deps/dep_a/lib/a.ex", "half")
+    assert :built = Warm.ensure(warm, damaged, &Warm.fill(&1, src, damaged))
+    File.write!(Path.join(Warm.dir(warm, damaged), "deps/dep_a/lib/a.ex"), "short")
+
+    for key <- [half, damaged] do
+      slot = Path.join(dir, "slot-" <> String.slice(key, 0, 6))
+      File.mkdir_p!(slot)
+      assert Warm.seed_slot(warm, key, slot) in [:none, :damaged]
+      refute File.exists?(Path.join(slot, "deps"))
+
+      assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+      assert :hit = Warm.seed_slot(warm, key, slot)
+      assert File.read!(Path.join(slot, "deps/dep_a/lib/a.ex")) == String.duplicate("a", 100)
+      assert File.read!(Path.join(slot, "_build/test/lib/dep_a/ebin/a.beam")) == "beam"
+      refute File.exists?(Path.join(slot, "_build/test/lib/app"))
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-446/S2"
+  test "a fill that stops part way leaves no COMPLETE", %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    key = Warm.key(@new, [])
+    blocked = Path.join(src, "_build/test/lib/dep_a/ebin")
+    File.chmod!(blocked, 0o000)
+
+    try do
+      assert_raise File.CopyError, fn -> Warm.ensure(warm, key, &Warm.fill(&1, src, key)) end
+    after
+      File.chmod!(blocked, 0o755)
+    end
+
+    refute File.exists?(Path.join(Warm.dir(warm, key), "COMPLETE"))
+    assert Warm.seed(warm, key) == :none
+  end
+
+  @tag scenario: "coding-loop/FR-446/S3"
+  test "pruning keeps the 3 newest keys and a live slot's key unused for 8 days", %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    now = DateTime.utc_now()
+
+    keys =
+      for {age_days, n} <- Enum.with_index([8, 6, 3, 2, 1]) do
+        key = "key#{n}"
+        write!(Warm.dir(warm, key), "USED", "")
+        at = DateTime.to_unix(now) - age_days * 86_400
+        File.touch!(Path.join(Warm.dir(warm, key), "USED"), at)
+        key
+      end
+
+    [live, dropped, k3, k4, k5] = keys
+    assert Warm.prune(warm, [live], now) == [dropped]
+    assert Enum.sort(File.ls!(warm)) == Enum.sort([live, k3, k4, k5])
+  end
+
+  test "the watch builds the seed of a landing that changed mix.lock, once", %{dir: dir} do
+    root = repo!(dir, %{}, files: %{"mix.lock" => @old})
+    pool = %{dir: Path.join(dir, "slots"), size: 1, warm: Path.join(dir, "warm")}
+    test = self()
+    warm = [start: fn fun -> fun.() end, cmd: mix_stub(test)]
+
+    tick(root, slots: pool, warm: warm)
+    old = Warm.key_of_commit(root, "main")
+    assert {:ok, _} = Warm.seed(pool.warm, old)
+    assert_received {:mix, ["compile"], _}
+
+    write!(root, "mix.lock", @new)
+    git!(root, ["commit", "-q", "-am", "bump dep_a"])
+    tick(root, slots: pool, warm: warm)
+    key = Warm.key_of_commit(root, "main")
+    assert key != old
+    assert key == Warm.key(@new, [])
+    assert {:ok, %{dir: seed}} = Warm.seed(pool.warm, key)
+    assert File.read!(Path.join(seed, "deps/dep_a/lib/a.ex")) == "a"
+    assert_received {:mix, ["compile"], _}
+
+    tick(root, slots: pool, warm: warm)
+    refute_received {:mix, ["compile"], _}
+  end
+end

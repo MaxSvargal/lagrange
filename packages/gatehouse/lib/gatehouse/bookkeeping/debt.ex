@@ -12,6 +12,7 @@ defmodule Gatehouse.Bookkeeping.Debt do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.{Bookkeeping, Finding}
+  alias Gatehouse.Bookkeeping.Forced
 
   @impl true
   def blocking?, do: false
@@ -69,7 +70,7 @@ defmodule Gatehouse.Bookkeeping.Debt do
     case File.read(Path.join(root, path)) do
       {:ok, text} ->
         for {n, row} <- Bookkeeping.numbered(kind, text),
-            message <- row(row, today),
+            message <- row(root, row, today),
             do: blocking(path, n, message)
 
       {:error, _} ->
@@ -77,7 +78,26 @@ defmodule Gatehouse.Bookkeeping.Debt do
     end
   end
 
-  defp row(%{key: key, owner: owner, until: until}, today) do
+  defp row(root, %{key: key, owner: owner, forced: section}, _today) when is_binary(section) do
+    name = "`#{key}`"
+
+    cond do
+      owner == nil ->
+        [
+          "forced row #{name} names no owner: end it with `# owner: <handle or change> forced: #{section}`"
+        ]
+
+      Forced.forced?(root, key, section) ->
+        []
+
+      true ->
+        [
+          "forced row #{name} of #{owner}: the edge is no longer forced by `#{section}`: pay the row"
+        ]
+    end
+  end
+
+  defp row(_root, %{key: key, owner: owner, until: until}, today) do
     name = "`#{key}`"
 
     case {owner, until && Date.from_iso8601(until)} do

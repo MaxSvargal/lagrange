@@ -17,3 +17,9 @@
 ## 3. Gates
 
 - [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate queue-heavy-runs-and-wait-on-them-by-id --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+
+## 5. Amendment 2026-11-14: the prepush start queues
+
+- [x] 5.1 After 2.1, write `deployment/FR-386/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_queue_test.exs` with the rendered script, a stubbed `systemd-run` and a stubbed `mix gatehouse.heavy`; S1 is red on the base, where the script refuses. Then add the enqueue path, `--wait ID` and the superseding of design D7, and the `branch` and `sha` fields of `Gatehouse.HeavyRun`'s ticket. Verify S1 to S4 and `loop_host_prepush_test.exs`. Oracle: superseding by branch name alone, without the ancestor test, ends the sibling run in S4.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/queue.ex -- `supersede/4` kept every queued ticket of the branch (the `ancestor?/3` filter forced true), so a start superseded by branch name alone
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_queue_test.exs:563 -- "a descendant of main and a sibling sha of lane leave the queued runs alone"

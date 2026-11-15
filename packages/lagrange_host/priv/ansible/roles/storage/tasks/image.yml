@@ -36,6 +36,26 @@
     opts: "{{ lagrange_img.opts }}"
     state: mounted
 
+# fallocate only extends, so a larger size_gb grows the image in place and
+# resize2fs grows the mounted ext4 online; a smaller one changes nothing.
+- name: The image's size
+  ansible.builtin.stat:
+    path: "{{ lagrange_img.image }}"
+  register: lagrange_img_stat
+  check_mode: false
+
+- name: Grow the image and its filesystem to size_gb
+  ansible.builtin.shell: |
+    set -eu
+    fallocate -l {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}
+    dev=$(findmnt -no SOURCE --target {{ lagrange_img.root }})
+    losetup -c "$dev"
+    resize2fs "$dev"
+  when:
+    - lagrange_img_stat.stat.exists
+    - (lagrange_img_stat.stat.size | int) < (lagrange_img.size_gb | int) * 1073741824
+  changed_when: true
+
 - name: Owned by the serving account
   ansible.builtin.file:
     path: "{{ lagrange_img.root }}"

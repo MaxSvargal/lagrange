@@ -3,7 +3,7 @@
 [Service]
 MemoryHigh={{ lagrange_cluster.memory_high }}M
 MemoryMax={{ lagrange_cluster.memory_max }}M
-MemorySwapMax={{ lagrange_swap_max_mb }}M
+MemorySwapMax={{ lagrange_platform_swap_max_mb if lagrange_cluster.name == 'platform' else lagrange_tenants_swap_max_mb }}M
 {% if lagrange_cluster.name == 'platform' %}
 MemoryMin={{ lagrange_platform_db_min_mb }}M
 MemoryLow={{ lagrange_platform_db_low_mb }}M

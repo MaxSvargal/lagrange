@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1278/S1
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1278/S2
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1278/S3
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1278/S4
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1278/S5
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1279/S1
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_table_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1279/S2
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_table_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1279/S3
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_table_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1279/S4
+    test: test/gatehouse/open_spec/ash_verify_mechanisms_table_test.exs
+    app: gatehouse_openspec

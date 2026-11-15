@@ -1,0 +1,46 @@
+# deployment/FR-396. Runs before any memory drop-in is written: from swap_and_oom.yml, and from host.yml ahead of the machine's drop-ins.
+- name: The host's swap, which the swap bounds must fit in
+  ansible.builtin.command:
+    argv: [awk, "/^SwapTotal:/ {print int($2 / 1024)}", "{{ lagrange_proc_meminfo }}"]
+  register: lagrange_swap_total
+  changed_when: false
+  check_mode: false
+
+# A shared host converges each product on its own, so the other products' bounds are read from systemd (design D2).
+- name: The swap bounds other products' slices hold on this host
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_slice_swap_read }}", sh, "{{ lagrange_product }}"]
+  vars:
+    lagrange_slice_swap_read: >-
+      shown=$(systemctl show --property=Id --property=MemorySwapMax -- '*.slice') || exit $?;
+      printf '%s\n' "$shown" | awk -F= -v own="$1" '
+      function out() {
+        if (id != "" && max ~ /^[0-9]+$/ && id != own ".slice" && index(id, own "-") != 1 &&
+            id !~ /^(-|system|user|machine|init)\.slice$/ && id !~ /^user-/)
+          printf "%s=%dM\n", id, max / 1048576;
+        id = ""; max = ""
+      }
+      $1 == "Id" { id = $2 } $1 == "MemorySwapMax" { max = $2 } /^$/ { out() } END { out() }'
+  register: lagrange_other_swap_bounds
+  changed_when: false
+  check_mode: false
+
+- name: Refuse swap bounds the host's swap cannot hold
+  ansible.builtin.assert:
+    that: lagrange_swap_bounds_mb | int <= lagrange_host_swap_mb | int
+    fail_msg: >-
+      the swap bounds {{ lagrange_swap_bounds | join(' ') }} come to {{ lagrange_swap_bounds_mb }}MB together,
+      past the host's {{ lagrange_host_swap_mb }}MB of swap. Lower lagrange_platform_swap_max_mb,
+      lagrange_tenants_swap_max_mb or lagrange_swap_max_mb in inventory/group_vars/all/budget.yml, or give the
+      host more swap. No unit was changed.
+    quiet: true
+  vars:
+    lagrange_host_swap_mb: "{{ (lagrange_swap_total.stdout | int) or (lagrange_swap_size_mb | int) }}"
+    lagrange_swap_bounds: >-
+      {{ ['%s.slice=%sM' | format(lagrange_product, lagrange_platform_swap_max_mb),
+          'postgresql@%s-platform.service=%sM' | format(lagrange_pg_version, lagrange_platform_swap_max_mb),
+          'postgresql@%s-tenants.service=%sM' | format(lagrange_pg_version, lagrange_tenants_swap_max_mb),
+          '%s-sandbox.slice=%sM' | format(lagrange_product, lagrange_swap_max_mb)]
+         + lagrange_other_swap_bounds.stdout_lines }}
+    lagrange_swap_bounds_mb: "{{ lagrange_swap_bounds | map('regex_replace', '^.*=(\\d+)M$', '\\1') | map('int') | sum }}"
+  ignore_errors: false

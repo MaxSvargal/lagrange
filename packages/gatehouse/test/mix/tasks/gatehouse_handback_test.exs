@@ -8,9 +8,9 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1034
+  # protects: testing/FR-1034, and the report every hand-back writes (coding-loop/FR-153)
 
-  alias Gatehouse.{Handback, Verdicts}
+  alias Gatehouse.{Handback, LaneReport, Verdicts}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @checks ["mix", "compile", "--warnings-as-errors", "--force"]
@@ -344,5 +344,45 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert :ok = Handback.main([], ctx.lane, command: @checks)
     assert_received {:mix_shell, :info, ["hand-back: no loop host" <> _]}
     assert_received {:mix_shell, :info, ["hand-back: ok" <> _]}
+  end
+
+  @tag scenario: "coding-loop/FR-153/S3"
+  test "coding-loop/FR-153/S3 a failed trial merge writes the head, failed and the finding to the report",
+       ctx do
+    File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B, do: nil\n")
+    record!(ctx.lane, "add b")
+    head = git!(ctx.lane, ["rev-parse", "HEAD"])
+    stamped = %{"head" => "an older head", "items" => [%{"id" => "1.1"}]}
+    {:ok, _} = LaneReport.write(ctx.lane, %{"tasks" => stamped, "ids" => stamped})
+    {:ok, _} = LaneReport.note(ctx.lane, "decision", "kept the base")
+    failing = ["sh", "-c", "echo 'error: widget check is red'; exit 1"]
+
+    assert {:error, _message} = Handback.run(ctx.lane, command: failing)
+
+    report = LaneReport.read(ctx.lane)
+    assert report["head"] == head
+    assert %{"status" => "failed", "finding" => finding} = report["handback"]
+    assert finding =~ "error: widget check is red"
+    assert report["tasks"] == stamped
+    assert report["ids"] == stamped
+    assert [%{"kind" => "decision"}] = report["notes"]
+
+    assert [%{"gate" => "handback", "status" => "failed", "finding" => verdict}] =
+             report["verdicts"]
+
+    assert verdict =~ "widget check is red"
+  end
+
+  test "a refused hand-back writes the refusal and a passing one its pass", ctx do
+    File.write!(Path.join(ctx.lane, "lib/new.ex"), "defmodule New, do: nil\n")
+
+    assert {:error, _} = Handback.run(ctx.lane, command: @checks)
+    assert %{"status" => "refused", "finding" => refusal} = LaneReport.read(ctx.lane)["handback"]
+    assert refusal =~ "lib/new.ex"
+    assert LaneReport.read(ctx.lane)["paths"]["untracked"] == ["lib/new.ex"]
+
+    record!(ctx.lane, "add new")
+    assert {:ok, _} = Handback.run(ctx.lane, command: @checks)
+    assert %{"status" => "ok", "finding" => nil} = LaneReport.read(ctx.lane)["handback"]
   end
 end

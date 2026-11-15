@@ -76,3 +76,28 @@ nothing a caller has to poll.
   timeout from admission ends it.
 - [The admitter dies] -> every `enqueue` and every run's exit also runs the
   admitter, so there is no single daemon to lose.
+
+## Amendment 2026-11-14
+
+### D7. The prepush script enqueues
+
+`lagrange-prepush` keeps the lock and the count of `deployment/FR-317`.
+When the count is `PREPUSH_SEATS` or more it no longer exits: it runs `mix
+gatehouse.heavy enqueue --branch B --sha S -- <the prepush command>`,
+prints `queued ID` and exits 0. The ticket gains `branch` and `sha`. At
+enqueue of a branch other than `main`, under the queue lock already taken
+for the id, each `queued` ticket of the same branch whose sha is an
+ancestor of `S` (`git merge-base --is-ancestor`) becomes `superseded`, with
+`superseded by <short>` appended to its log; `wait` returns 130 for it. A
+running run is superseded by `deployment/FR-318` as before. `--wait ID` is
+`mix gatehouse.heavy wait ID`, so it needs no unit and works on a queued id.
+*Alternative:* the caller's retry (`lagrange-green`) as the queue, which
+`bind-prepush-seats-and-supersede-older-proofs` chose. Rejected: the retry
+has no order and no id, and it woke the orchestrator on 2026-11-14.
+
+## Note 2026-11-15: edit-safety against the ad hoc list-file queue
+
+MEASURED 2026-11-15: the gate host's operators chain prepushes with a serial script over a list file that exits at the end of the file; an appended line after the last read is lost until a new unit starts it, and reordering rewrites the file in place. D1's ticket directory removes both causes for enqueue: a ticket is written by rename, the admitter takes `flock` and runs at each enqueue and each run's exit, so an enqueue after the last admission starts one. Two things the design does not decide yet, for an amendment:
+
+- *A sha with a verdict.* Because the ticket records the sha (D7) and the final state, the start could look up the newest ticket of the same repository, branch and sha and return its verdict unless `--again` is given. Supersession (D7) only touches queued runs of an ancestor, so it does not cover a sha that has already ended.
+- *Reorder.* Ids sort by enqueue time (Edge cases, concurrent enqueue), so admission is the sort of the ids. A `move` needs a separate order key in the ticket, `order`, defaulting to the id, so a move rewrites one ticket under the lock and never renames ids that callers hold.

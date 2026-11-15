@@ -3,35 +3,43 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   @shortdoc "Queues a heavy run, waits on one or lists the queue"
   @moduledoc """
   The door to the machine's heavy-run queue (`Gatehouse.HeavyRun.Queue`,
-  `testing/FR-1239` to `testing/FR-1241`).
+  `testing/FR-1239` to `testing/FR-1241`, `deployment/FR-386`).
 
-      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] -- mix prepush
+      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--branch B --sha S [--repo DIR]] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
-      mix gatehouse.heavy status
-      mix gatehouse.heavy boot
+      mix gatehouse.heavy status | boot
       mix gatehouse.heavy -- molecule test -s push_deploy
 
   `enqueue` prints the run's id; runs start in enqueue order as seats free, one
   with `--after` once that run ended, its `--timeout` counted from the start.
-  `wait` exits with the run's status and prints its log's last 40 lines: 75
-  for a run lost to a reboot or a killed runner, 124 at the deadline. `boot` is
-  a host's start pass. A bare command is `enqueue` then `wait`, following the
-  log; inside a heavy run it runs at once.
+  With `--branch` and `--sha` a run supersedes each queued run of that branch
+  but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
+  exits with the run's status after its log's last 40 lines: 75 for a lost
+  run, 130 for a superseded one, 124 at the deadline. `boot` is a host's start
+  pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
   """
   use Mix.Task
 
   alias Gatehouse.HeavyRun
   alias Gatehouse.HeavyRun.Queue
 
-  @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] -- COMMAND [ARGS] | " <>
+  @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
+           "[--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | status | boot | -- COMMAND [ARGS]"
 
   @impl Mix.Task
   def run(["enqueue" | args]) do
     {flags, command} = split(args)
-    {opts, _, _} = OptionParser.parse(flags, strict: [after: :string, timeout: :float])
 
-    case Queue.enqueue(command, after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()) do
+    {opts, _, _} =
+      OptionParser.parse(flags,
+        strict: [after: :string, timeout: :float, branch: :string, sha: :string, repo: :string]
+      )
+
+    ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo])
+
+    case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)
       {:error, message} -> Mix.raise("mix gatehouse.heavy: #{message}")
     end

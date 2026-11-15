@@ -118,7 +118,11 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
             >
               {render_slot(@actions)}
             </div>
-            <div :if={@mutable} data-part="guide-mute-row" class="flex flex-col gap-ax-50">
+            <div
+              :if={@mutable}
+              data-part="guide-mute-row"
+              class="flex flex-wrap items-center gap-x-ax-150 gap-y-ax-50"
+            >
               <label class="group/mute flex shrink-0 cursor-pointer select-none items-center gap-ax-100 whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-foreground">
                 <span class="relative inline-flex size-4 shrink-0 items-center justify-center">
                   <input
@@ -139,7 +143,7 @@ defmodule LagrangeWeb.Shell.UI.GuidePanel do
               <p
                 :if={@mute_note != []}
                 data-part="guide-mute-note"
-                class="ps-ax-300 text-xs text-muted-foreground"
+                class="text-[11px] leading-4 text-muted-foreground/70"
               >
                 {render_slot(@mute_note)}
               </p>

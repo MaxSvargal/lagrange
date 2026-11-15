@@ -3,9 +3,18 @@
   ansible.builtin.assert:
     that: lagrange_tenants | default([]) | length == 0
     fail_msg: >-
-      {{ lagrange_serve_rows | map(attribute='name') | join(', ') }} has serve, and this loop host lists
+      {{ (lagrange_serve_rows | map(attribute='name') | list + lagrange_serve_static_sites | map(attribute='name') | list) | join(', ') }} is served, and this loop host lists
       lagrange_tenants, whose host play owns Caddy and the firewall; serve the staging as a tenant or drop serve
     quiet: true
+
+- name: No other process holds a port the Caddyfile listens on
+  ansible.builtin.script:
+    cmd: >-
+      lagrange-serve-ports
+      {{ lagrange_serve_caddy_global.https_port | default(443) }}
+      {{ lagrange_serve_caddy_global.http_port | default(80) }}
+  changed_when: false
+  check_mode: false
 
 - name: The firewall opens 80 and 443 beside SSH and the declared inbound rows
   ansible.builtin.include_role:
@@ -68,21 +77,31 @@
     loop_var: lagrange_serve_row
     label: "{{ lagrange_serve_row.name }}"
 
-- name: The site files Caddy holds
-  ansible.builtin.find:
-    paths: "{{ lagrange_serve_sites }}"
-    patterns: "*.caddy"
-  register: lagrange_serve_site_files
+- name: Each static site
+  ansible.builtin.include_tasks: serve_static.yml
+  loop: "{{ lagrange_serve_static_sites }}"
+  loop_control:
+    loop_var: lagrange_serve_static
+    label: "{{ lagrange_serve_static.name }}"
 
-- name: A row that no longer serves loses its site, and its account and data stay
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: >-
-    {{ lagrange_serve_site_files.files | map(attribute='path')
-       | reject('in', lagrange_serve_rows | map(attribute='name') | map('regex_replace', '^', lagrange_serve_sites ~ '/') | map('regex_replace', '$', '.caddy') | list)
-       | list }}
-  register: lagrange_serve_site_removed
+- name: A row that no longer serves loses its site, and a hand-made site and its account and data stay
+  ansible.builtin.script:
+    cmd: >-
+      lagrange-serve-sites {{ lagrange_serve_sites }}
+      {{ (lagrange_serve_rows | map(attribute='name') | list
+          + lagrange_serve_static_sites | default([]) | map(attribute='name') | list) | join(' ') }}
+  environment:
+    LAGRANGE_SERVE_SITES_DRY: "{{ '1' if ansible_check_mode else '0' }}"
+  check_mode: false
+  changed_when: lagrange_serve_site_pruned.stdout is search('^removed ', multiline=True)
+  register: lagrange_serve_site_pruned
+
+- name: A foreign site file stays, and the converge names it
+  ansible.builtin.debug:
+    msg: >-
+      {{ lagrange_serve_site_pruned.stdout_lines | select('match', '^kept-foreign ') | list }}
+      are not written by this role and stay as they are
+  when: lagrange_serve_site_pruned.stdout is search('^kept-foreign ', multiline=True)
 
 - name: The Caddyfile, which imports the staging sites
   ansible.builtin.template:
@@ -91,13 +110,14 @@
     owner: root
     group: caddy
     mode: "0640"
+    validate: caddy validate --adapter caddyfile --config %s
   register: lagrange_serve_caddyfile_written
 
 - name: Whether any site or the Caddyfile changed
   ansible.builtin.set_fact:
     lagrange_serve_edge_changed: >-
       {{ lagrange_serve_edge_changed | bool or lagrange_serve_caddyfile_written is changed
-         or lagrange_serve_site_removed is changed }}
+         or lagrange_serve_site_pruned is changed }}
 
 - name: The Caddyfile validates
   ansible.builtin.command:

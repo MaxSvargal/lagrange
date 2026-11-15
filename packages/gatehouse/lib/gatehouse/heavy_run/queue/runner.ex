@@ -96,10 +96,17 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
         {status, %{}}
     after
       remaining(deadline) ->
-        IO.puts("heavy run: the run's timeout passed; stopping it")
-        {:os_pid, pid} = Port.info(port, :os_pid)
-        System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
-        stopped(port, pid)
+        # A run that exited as its timeout passed has closed its port:
+        # `Port.info/2` answers nil, and its exit status waits in the mailbox.
+        case Port.info(port, :os_pid) do
+          {:os_pid, pid} ->
+            IO.puts("heavy run: the run's timeout passed; stopping it")
+            System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
+            stopped(port, pid)
+
+          nil ->
+            collect(port, nil)
+        end
     end
   end
 

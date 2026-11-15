@@ -1,0 +1,53 @@
+# The account's heavy-run queue (testing/FR-1239 to testing/FR-1241): its boot pass, a user unit enabled in
+# default.target, written when the host names a queue command (`lagrange_loop_prepush_queue`), and removed when it names none.
+- name: The account's user unit directory for the queue's boot pass
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd/user/default.target.wants]
+  when: lagrange_loop_prepush_queue | length > 0
+
+- name: The queue's boot pass, written from the queue command
+  ansible.builtin.template:
+    src: gatehouse-heavy-boot.service.j2
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/gatehouse-heavy-boot.service"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  when: lagrange_loop_prepush_queue | length > 0
+  register: lagrange_acct_heavy_boot
+
+- name: The boot pass is enabled, so the user manager runs it at every start
+  ansible.builtin.file:
+    src: ../gatehouse-heavy-boot.service
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/default.target.wants/gatehouse-heavy-boot.service"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  when: lagrange_loop_prepush_queue | length > 0
+  register: lagrange_acct_heavy_wants
+
+- name: With no queue command the boot pass is gone
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: [default.target.wants/gatehouse-heavy-boot.service, gatehouse-heavy-boot.service]
+  when: lagrange_loop_prepush_queue | length == 0
+  register: lagrange_acct_heavy_gone
+
+- name: The user manager reads the boot pass
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - systemctl
+      - --user
+      - daemon-reload
+  when: lagrange_acct_heavy_boot is changed or lagrange_acct_heavy_wants is changed or lagrange_acct_heavy_gone is changed
+  changed_when: true

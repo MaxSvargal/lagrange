@@ -7,7 +7,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   ticket is the oldest admissible one and a seat is free, takes the seat as
   `Gatehouse.HeavyRun` does, runs the command with its timeout counted from
   then, and writes the exit code into the ticket, all under the queue lock. A
-  ticket is `queued`, `running`, `ended` or `lost`.
+  ticket is `queued`, `running`, `ended`, `lost` or `superseded`, by a run of
+  a descendant sha on its branch (`deployment/FR-386`).
   """
   @moduledoc tier: :internal
 
@@ -20,7 +21,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   @keep_s 7 * 24 * 3600
   @lost_exit 75
   @timeout_exit 124
+  @superseded_exit 130
   @tail_lines 40
+  @final ["ended", "lost", "superseded"]
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -29,7 +32,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   @doc """
   Records a run and starts its runner, returning its id at once. `after:` an
   id of a run that must end first; `timeout_ms:` the run's time from its
-  admission; `root:` the checkout its wait event and disk floor are read in.
+  admission; `root:` the checkout its wait event and disk floor are read in;
+  `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
+  sha of that branch but `main`, read in the repository `repo:` (or the cwd).
   """
   @spec enqueue([String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def enqueue(command, opts \\ [])
@@ -43,14 +48,51 @@ defmodule Gatehouse.HeavyRun.Queue do
 
       path ->
         Tickets.locked(queue, fn ->
-          if opts[:after] && !Tickets.read(queue, opts[:after]),
-            do: {:error, "no run with id #{opts[:after]}"},
-            else: {:ok, record(queue, command, path, opts)}
+          if opts[:after] && !Tickets.read(queue, opts[:after]) do
+            {:error, "no run with id #{opts[:after]}"}
+          else
+            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+            {:ok, record(queue, command, path, opts)}
+          end
         end)
     end
   end
 
   def enqueue([], _opts), do: {:error, "no command to run"}
+
+  # Under the queue lock: each queued run of `branch` at an ancestor of `sha` ends `superseded`, its log
+  # naming the newer sha; its runner finds the ticket no longer queued and leaves.
+  defp supersede(_queue, branch, sha, _repo) when branch in [nil, "main"] or sha == nil, do: :ok
+
+  defp supersede(queue, branch, sha, repo) do
+    for %{"state" => "queued", "branch" => ^branch, "sha" => older} = ticket <- Tickets.all(queue),
+        is_binary(older) and older != sha,
+        ancestor?(repo, older, sha) do
+      note = "superseded by #{String.slice(sha, 0, 8)}\n"
+      File.write!(Tickets.log_path(queue, ticket["id"]), note, [:append])
+
+      :ok =
+        Tickets.write(
+          queue,
+          Map.merge(ticket, %{
+            "state" => "superseded",
+            "superseded_by" => sha,
+            "ended" => System.os_time(:microsecond)
+          })
+        )
+    end
+
+    :ok
+  end
+
+  defp ancestor?(repo, older, newer) do
+    {_, status} =
+      System.cmd("git", ["-C", repo, "merge-base", "--is-ancestor", older, newer],
+        stderr_to_stdout: true
+      )
+
+    status == 0
+  end
 
   defp record(queue, command, path, opts) do
     now = System.os_time(:microsecond)
@@ -64,6 +106,8 @@ defmodule Gatehouse.HeavyRun.Queue do
       "root" => opts[:root],
       "env" => env_names(),
       "after" => opts[:after],
+      "branch" => opts[:branch],
+      "sha" => opts[:sha],
       "timeout_ms" => opts[:timeout_ms],
       "enqueued" => now,
       "state" => "queued"
@@ -74,9 +118,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc """
-  Blocks until run `id` ends and returns its exit code, 75 for a `lost` run or
-  124 at `deadline_ms:`, which leaves the run where it is. It prints the last
-  40 lines of the run's log, or with `follow: true` the whole log as it grows.
+  Blocks until run `id` ends and returns its exit code, 75 for a `lost` run,
+  130 for a `superseded` one or 124 at `deadline_ms:`, which leaves the run
+  where it is. It prints the last 40 lines of the run's log, or with
+  `follow: true` the whole log as it grows.
   """
   @spec wait(String.t(), keyword()) :: {:ok, integer()} | {:error, String.t()}
   def wait(id, opts \\ []) do
@@ -93,11 +138,10 @@ defmodule Gatehouse.HeavyRun.Queue do
     offset = follow(queue, id, offset)
 
     cond do
-      ticket["state"] in ["ended", "lost"] ->
+      ticket["state"] in @final ->
         if offset == nil, do: IO.write(tail(queue, id))
-        code = if ticket["state"] == "lost", do: @lost_exit, else: ticket["exit"]
         IO.puts(:stderr, "heavy run #{id}: #{ending(ticket)}")
-        code
+        code(ticket)
 
       deadline && now_ms() >= deadline ->
         IO.puts(:stderr, "heavy run #{id}: still #{ticket["state"]} at the deadline")
@@ -109,7 +153,15 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
+  defp code(%{"state" => "lost"}), do: @lost_exit
+  defp code(%{"state" => "superseded"}), do: @superseded_exit
+  defp code(ticket), do: ticket["exit"]
+
   defp ending(%{"state" => "lost"}), do: "lost, its runner died before it ended"
+
+  defp ending(%{"state" => "superseded"} = ticket),
+    do: "superseded by #{String.slice(ticket["superseded_by"], 0, 8)}"
+
   defp ending(%{"timed_out" => true} = ticket), do: "timed out, exit #{ticket["exit"]}"
   defp ending(ticket), do: "exit #{ticket["exit"]}"
 
@@ -312,7 +364,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp kept?(queue, %{"state" => state, "ended" => ended} = ticket, now)
-       when state in ["ended", "lost"] do
+       when state in @final do
     if now - div(ended, 1_000_000) > @keep_s do
       Tickets.remove(queue, ticket["id"])
       false

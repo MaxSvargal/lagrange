@@ -108,7 +108,7 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
       phx-mounted={@mounted}
       class={
         classes([
-          "m-auto w-full max-w-lg gap-4 ax-hairline border-border-translucent bg-popover p-6 text-foreground shadow-floating-lg open:grid open:ax-enter backdrop:bg-scrim sm:rounded-lg",
+          "m-auto w-full max-w-lg gap-6 ax-hairline border-border-translucent bg-popover p-8 text-foreground shadow-floating-lg open:grid open:ax-enter backdrop:bg-scrim sm:rounded-lg",
           @class
         ])
       }
@@ -122,7 +122,7 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
         <button
           type="submit"
           data-part="close-trigger"
-          class="absolute right-4 top-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 ax-focus"
+          class="absolute right-5 top-5 rounded-xs opacity-70 transition-opacity hover:opacity-100 ax-focus"
         >
           <.icon name="lucide-x" class="size-4" />
           <span class="sr-only">{gettext("Close")}</span>
@@ -137,7 +137,7 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
 
   def dialog_header(assigns) do
     ~H"""
-    <div class={classes(["flex flex-col space-y-1.5 text-center sm:text-left", @class])}>
+    <div class={classes(["flex flex-col gap-2 text-center sm:text-left", @class])}>
       {render_slot(@inner_block)}
     </div>
     """
@@ -152,7 +152,7 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
     <h3
       id={@id}
       data-part="title"
-      class={classes(["text-lg font-bold leading-none tracking-tight", @class])}
+      class={classes(["text-lg font-semibold leading-tight tracking-tight", @class])}
     >
       {render_slot(@inner_block)}
     </h3>
