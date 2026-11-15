@@ -13,7 +13,12 @@
 
 ## 2. The chains are measured
 
-- [ ] 2.1 Write `verification/FR-1295/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs`. Then add `--chains`, `--rule archived` and their `--json` to `mix gatehouse.openspec.roadmap` from `Roadmap.build/2` by design D8 (histogram from the waves, longest chain walked back through `unmet`, the transitive waiting counts on the reversed graph, the finished count from `Tasks.parse/1`). Verify: the test file green, and `mix gatehouse.openspec.roadmap --chains --rule archived` on the lane's tree prints figures of the shape of design Evidence; the hand-back quotes both runs, with and without `--rule archived`. Oracle: a depth that counts met edges fails S1 on E; a rule flag that is ignored fails S2. {tokens: 40000}
+- [x] 2.1 Write `verification/FR-1295/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs`. Then add `--chains`, `--rule archived` and their `--json` to `mix gatehouse.openspec.roadmap` from `Roadmap.build/2` by design D8 (histogram from the waves, longest chain walked back through `unmet`, the transitive waiting counts on the reversed graph, the finished count from `Tasks.parse/1`). Verify: the test file green, and `mix gatehouse.openspec.roadmap --chains --rule archived` on the lane's tree prints figures of the shape of design Evidence; the hand-back quotes both runs, with and without `--rule archived`. Oracle: a depth that counts met edges fails S1 on E; a rule flag that is ignored fails S2. {tokens: 40000}
+  Verify: `roadmap_chains_test.exs` green (2 tests). On the lane's tree at `beba0f8a` (base `server/main` `5169f4fe`), `--chains`: 114 of 294 waiting (39%), longest chain 16 links, 16 finished not archived; `--chains --rule archived`: 148 of 294 (50%), longest chain 18 links, the depth histogram of design Evidence. The figures live in `Gatehouse.OpenSpec.Chains`.
+  Fault-injection: packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.roadmap.ex -- the task built the roadmap without passing `--rule`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs:73 -- "today's rule reproduced"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/chains.ex -- the waiting count read open dependencies instead of unmet ones
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/roadmap_chains_test.exs:43 -- "the figures of a tree"
 
 ## 3. Each dependency edge is backed
 
