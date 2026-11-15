@@ -2243,3 +2243,37 @@ loop owner this command and no other.
 - **GIVEN** a product checkout with `ops/host.exs` and a scenario of its own named `cohost`
 - **WHEN** `mix host.rehearse cohost` runs there
 - **THEN** it runs the product's scenario against the product's root
+
+### Requirement: `deployment/FR-405` - the loop host's apt packages are the platform's, the extensions' and the host's, merged
+
+The base role SHALL install `lagrange_base_packages + lagrange_base_extra_packages + lagrange_base_host_packages`. A roles manifest MAY name `packages:`, a list of apt packages. The loop play SHALL set `lagrange_base_extra_packages` to the manifests' lists concatenated in manifest order, each package once, and a manifest whose extension the product does not register SHALL add none. `lagrange_base_host_packages` SHALL default to `[]` in the base role, SHALL be set by no generated play, and is for an inventory's `group_vars`.
+
+#### Scenario: the loop play merges every registered manifest's packages {#deployment/FR-405/S1}
+- **GIVEN** the kernel's manifest, a registered extension naming `ghostscript` and `zip`, and a product manifest naming `qpdf` and `poppler-utils`
+- **WHEN** the loop play is derived
+- **THEN** its `lagrange_base_extra_packages` holds the kernel's packages, `ghostscript`, `qpdf` and `poppler-utils`, each once, in that order
+- **AND** an extension the product does not register adds nothing
+
+#### Scenario: no generated play sets the host part {#deployment/FR-405/S2}
+- **WHEN** the loop play is derived
+- **THEN** it does not set `lagrange_base_host_packages`
+- **AND** the base role's default for it is the empty list
+
+#### Scenario: the apt task installs the sum {#deployment/FR-405/S3}
+- **GIVEN** an inventory setting `lagrange_base_host_packages` to `qpdf` and `poppler-utils`
+- **WHEN** the base role's apt task is read
+- **THEN** it installs the base list, the play's list and the host's list together
+
+### Requirement: `deployment/FR-407` - the loop account's logs directory has one state a converge reaches and keeps
+
+The `loop_host` play SHALL create the account's logs directory (`lagrange_loop_logs_dir`) from its prepush and lane-gate tasks with group `lagrange_loop_group` and mode 2775 when the account has pool users (a `lagrange_loop_claude_accounts` row with a `user`), the state the task that shares the checkout's directory with the loop group sets, and with the account's own group and mode 0755 otherwise. A second converge SHALL report no change for the logs directory. The directory above the prepush clones and the one above the lane-gate clones SHALL keep the account's group and mode 0755.
+
+#### Scenario: an account with pool users gets the shared logs directory once {#deployment/FR-407/S1}
+- **GIVEN** an account whose loop has a pool user, a prepush repository and a lane-gate repository, and a checkout under the same parent as the logs directory
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the logs directory has group `lagrange_loop_group` and mode 2775 after the first converge, the second converge reports no change for it from the prepush, lane-gate and share tasks, and `~/prepush` and `~/lane-gate` stay 0755
+
+#### Scenario: an account without pool users keeps a private logs directory {#deployment/FR-407/S2}
+- **GIVEN** an account whose loop has no pool user and a prepush repository
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the logs directory has the account's group and mode 0755, and the second converge reports no change for it
