@@ -60,7 +60,7 @@ defmodule Ops.LoopRehearsalPendingTest do
         do: name
   end
 
-  @tag scenario: "coding-loop/FR-266/S1"
+  @tag scenario: "coding-loop/FR-389/S4"
   test "pending is the set loop.rehearsal rejects: missing, stale and archived-missing records",
        %{tmp_dir: dir} do
     lane!(dir)
@@ -69,7 +69,7 @@ defmodule Ops.LoopRehearsalPendingTest do
     assert rejected(dir) |> Enum.sort() == ~w(filed none old)
   end
 
-  @tag scenario: "coding-loop/FR-266/S1"
+  @tag scenario: "coding-loop/FR-389/S4"
   test "an archived change's record is written to and staged from its archived directory",
        %{tmp_dir: dir} do
     lane!(dir)
