@@ -66,6 +66,18 @@
         mv "$d/basic_auth.hash.new" "$d/basic_auth.hash"
         echo basic_auth.hash
       fi
+      # The entry link's token and cookie (deployment/FR-404), derived from the password with a
+      # label ahead of it, so they change with it and neither gives the other; written only when they differ.
+      derive() {
+        local v
+        v="$(printf 'lagrange-enter-%s\n%s\n' "$2" "$(cat "$d/basic_auth")" | sha256sum | cut -c1-64)"
+        [ -s "$d/$1" ] && [ "$(cat "$d/$1")" = "$v" ] && return 0
+        printf '%s' "$v" > "$d/$1.new"
+        mv "$d/$1.new" "$d/$1"
+        echo "$1"
+      }
+      derive enter_link link
+      derive enter_cookie cookie
     executable: /bin/bash
   register: lagrange_serve_made
   changed_when: lagrange_serve_made.stdout | length > 0
@@ -74,7 +86,7 @@
 - name: The row's secrets, read
   ansible.builtin.slurp:
     src: "{{ lagrange_serve_secrets }}/{{ item }}"
-  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash'] + (lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
+  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] + (lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
   register: lagrange_serve_read
   no_log: true
 

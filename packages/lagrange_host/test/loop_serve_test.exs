@@ -173,7 +173,11 @@ defmodule LagrangeHost.LoopServeTest do
         render(
           template("serve-site.caddy.j2"),
           dir,
-          row_vars(@serve, %{"basic_auth.hash" => @hash})
+          row_vars(@serve, %{
+            "basic_auth.hash" => @hash,
+            "enter_link" => String.duplicate("a", 64),
+            "enter_cookie" => String.duplicate("c", 64)
+          })
         )
 
       assert site =~ ~r/^shop\.example\.test \{$/m
@@ -303,7 +307,7 @@ defmodule LagrangeHost.LoopServeTest do
       end
 
       assert String.split(run.(), "\n", trim: true) ==
-               ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash)
+               ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash enter_link enter_cookie)
 
       assert File.read!(Path.join(secrets, "db_app")) =~ ~r/\A[0-9a-f]{64}\z/
       assert byte_size(File.read!(Path.join(secrets, "basic_auth"))) == 64
