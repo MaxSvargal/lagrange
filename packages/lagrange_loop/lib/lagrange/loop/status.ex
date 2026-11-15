@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> in_progress(root) <> text
 
     case profile do
       nil -> text
@@ -338,6 +338,18 @@ defmodule Lagrange.Loop.Status do
     Float.round(seconds / 3600, 2)
   end
 
+  # `coding-loop/FR-346`: the in-progress changes the watch does not start.
+  defp in_progress(root) do
+    case for(i <- Lagrange.Loop.Inbox.items(root), i.kind == "in_progress", do: i) do
+      [] ->
+        ""
+
+      items ->
+        Enum.join(["In progress:" | Enum.map(items, &"  #{&1.change}: #{&1.reason}")], "\n") <>
+          "\n\n"
+    end
+  end
+
   defp holds(root) do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
@@ -424,6 +436,7 @@ defmodule Lagrange.Loop.Status do
       overflows: Enum.map(overflows, & &1.data),
       arms: arms(closed, sessions),
       skipped: skipped(events),
+      crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
@@ -681,6 +694,16 @@ defmodule Lagrange.Loop.Status do
   defp skipped_lines(skipped),
     do: ["", "Skipped:" | Enum.map(skipped, &"  #{&1.change} #{&1.task}: #{&1.reason}")]
 
+  # `coding-loop/FR-326`: a crashed loop's outcome carries its class.
+  defp outcome(%{outcome: :failed, id: id}, m) do
+    case Map.get(m, :crashes, %{})[id] do
+      "platform" -> "failed (platform crash)"
+      _ -> "failed"
+    end
+  end
+
+  defp outcome(loop, _m), do: loop.outcome || "running"
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -690,7 +713,7 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}"
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.Refusals do
   @doc "The key of a refused `loop` of `change` with `reasons`: `{change, kind, tree, shape}`."
   @spec key(Path.t(), struct(), String.t(), [String.t()]) :: tuple()
   def key(root, loop, change, reasons),
-    do: {change, loop.kind || "code", tree(root, loop.commit, change), shape(reasons)}
+    do: {change, loop.kind || "code", Git.tree(root, loop.commit, change), shape(reasons)}
 
   @doc """
   The refused heads of `root` by `{change, kind}`: maps with `:loop`,
@@ -98,7 +98,7 @@ defmodule Lagrange.Loop.Refusals do
   defp entry(root, change, commit, now, h) do
     {_, kind, tree, _} = h.key
     until = DateTime.add(h.at, backoff(h.count))
-    held = tree(root, commit, change) == tree and DateTime.compare(now, until) == :lt
+    held = Git.tree(root, commit, change) == tree and DateTime.compare(now, until) == :lt
     first = h.reasons |> Enum.join("\n") |> String.split("\n") |> List.first("")
 
     reason =
@@ -141,13 +141,4 @@ defmodule Lagrange.Loop.Refusals do
   end
 
   defp shape(reasons), do: reasons |> Enum.join("\n") |> Spend.shape()
-
-  defp tree(_root, nil, _change), do: nil
-
-  defp tree(root, commit, change) do
-    case Git.run(root, ["rev-parse", "#{commit}:openspec/changes/#{change}"]) do
-      {:ok, sha} -> String.trim(sha)
-      _ -> nil
-    end
-  end
 end
