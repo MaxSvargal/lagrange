@@ -122,3 +122,22 @@ lagrange_serve_static_sites: []
 
 # The first-line prefix of every file the role writes into the site directory; pruning and adoption read it (`deployment/FR-400`, `deployment/FR-401`).
 lagrange_serve_header_prefix: "# Written by the loop_host role"
+
+# The steward (`coding-loop/FR-365` to `FR-368`, design D3): its own account in the loop
+# group, its policy (the owner's, as data; `lagrange_steward_policy` is the file's text and
+# nothing is written while it is unset), its environment, its sudoers lines (lagrange-serve
+# for the staging rows only) and its timer. It holds no key and no name of a production host.
+lagrange_steward_enabled: false
+lagrange_steward_account: lagrange-steward
+lagrange_steward_home: /var/lib/lagrange/steward
+lagrange_steward_create_account: true
+lagrange_steward_etc: /etc/lagrange
+lagrange_steward_sudoers: /etc/sudoers.d/lagrange-steward
+lagrange_steward_unit_dir: /etc/systemd/system
+lagrange_steward_file_owner: root
+lagrange_steward_checkout: /var/lib/lagrange/steward/lagrange
+lagrange_steward_every: 5min
+lagrange_steward_env: {}
+lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
+# Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
+lagrange_production_hosts: []

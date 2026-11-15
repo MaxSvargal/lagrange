@@ -19,7 +19,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
-      mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
+      mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs and wakes per day
+      mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
@@ -28,12 +29,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
       mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
+      mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change over its spend
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
+      mix lagrange.loop steward [--policy PATH] [--log PATH]  # one pass of the steward over its policy file
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
@@ -144,9 +148,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     json: :boolean,
     staging: :boolean,
     unprioritized: :boolean,
+    steward: :boolean,
+    policy: :string,
+    log: :string,
     stream: :string,
     change: :string,
     days: :integer,
+    weeks: :integer,
     rehearsals: :boolean,
     kind: :string,
     person: :string,
@@ -171,6 +179,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
+    steward = opts[:steward] == true
     stream = opts[:stream]
     stale = opts[:stale] == true
     change = opts[:change]
@@ -240,6 +249,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["deploy"] when staging ->
         with_repo(fn -> deploy_staging(opts) end)
 
+      ["pause"] when steward ->
+        with_repo(fn -> pause_steward(opts) end)
+
+      ["resume"] when steward ->
+        with_repo(fn -> resume_steward(opts) end)
+
       ["pause"] when staging ->
         with_repo(fn -> pause_staging(opts) end)
 
@@ -275,6 +290,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["react"] ->
         with_repo(fn -> react() end)
 
+      ["steward"] ->
+        with_repo(fn -> steward(opts) end)
+
       ["claim", change] ->
         claim(change)
 
@@ -307,7 +325,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -385,8 +403,32 @@ defmodule Mix.Tasks.Lagrange.Loop do
     )
   end
 
-  defp metrics(opts) do
-    rows = Status.health_metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now())
+  # `coding-loop/FR-369/S3`: the wakes per ISO week, with one item for a
+  # week that did not fall.
+  defp metrics(opts),
+    do: if(is_integer(opts[:weeks]), do: metrics_weeks(opts), else: metrics_days(opts))
+
+  defp metrics_weeks(opts) do
+    weeks =
+      Lagrange.Loop.Steward.Wakes.weeks(File.cwd!(), opts[:weeks], DateTime.utc_now(),
+        policy: opts[:policy]
+      )
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(weeks))
+    else
+      for w <- weeks do
+        Mix.shell().info(
+          "#{w["week"]}  wakes per day #{w["wakes_per_day"]} (#{percent(w["wakes_change"])})  " <>
+            "tokens per wake #{figure(w["tokens_per_wake"])} (#{percent(w["tokens_change"])})"
+        )
+      end
+    end
+  end
+
+  defp metrics_days(opts) do
+    rows =
+      Status.metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
 
     if opts[:json] do
       Mix.shell().info(JSON.encode!(rows))
@@ -394,11 +436,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
       for r <- rows do
         Mix.shell().info(
           "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
+            "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})" <>
             if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
   end
+
+  defp figure(nil), do: "-"
+  defp figure(value), do: value
+
+  defp percent(nil), do: "-"
+  defp percent(change) when change > 0, do: "+#{change} percent"
+  defp percent(change), do: "#{change} percent"
 
   defp prepared(opts) do
     days = opts[:days] || 7
@@ -631,6 +681,30 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_staging(opts) do
     {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
     Mix.shell().info("lifted #{n} staging hold(s)")
+  end
+
+  # `coding-loop/FR-367`: the hold `steward` stops the steward before its next action.
+  defp pause_steward(opts) do
+    Lagrange.Loop.Steward.Pause.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
+    Mix.shell().info("the steward is held until mix lagrange.loop resume --steward")
+  end
+
+  defp resume_steward(opts) do
+    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(File.cwd!(), by(opts))
+    Mix.shell().info("lifted #{n} steward hold(s)")
+  end
+
+  defp steward(opts) do
+    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log]]
+
+    for {key, result} <- Lagrange.Loop.Steward.pass(pass_opts) do
+      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
+    end
+
+    case Lagrange.Loop.Steward.Digest.entries(File.cwd!(), DateTime.utc_now()) do
+      [] -> :ok
+      held -> Mix.shell().info("today's steward digest lists #{length(held)} escalation(s)")
+    end
   end
 
   defp pause_unprioritized(opts) do

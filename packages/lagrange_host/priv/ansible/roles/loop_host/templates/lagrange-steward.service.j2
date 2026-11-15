@@ -1,0 +1,13 @@
+# Written by the loop_host role (coding-loop/FR-365); a hand edit is restored.
+[Unit]
+Description=One pass of the loop host's steward over its policy
+
+[Service]
+Type=oneshot
+User={{ lagrange_steward_account }}
+Group={{ lagrange_loop_group }}
+EnvironmentFile={{ lagrange_steward_etc }}/steward.env
+WorkingDirectory={{ lagrange_steward_checkout }}
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop steward --policy {{ lagrange_steward_etc }}/steward.exs'
+TimeoutStartSec=45min
+NoNewPrivileges=false

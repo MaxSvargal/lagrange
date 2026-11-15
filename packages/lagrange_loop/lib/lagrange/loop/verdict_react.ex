@@ -222,13 +222,19 @@ defmodule Lagrange.Loop.VerdictReact do
       rerun_of: c["of"]
     }
 
-    (ctx.opts[:queue] || (&command_queue/1)).(request)
+    (ctx.opts[:queue] || (&enqueue/1)).(request)
   end
 
   defp lanes(ctx), do: ctx.opts[:lanes] || (&command_lane/1)
   defp ledger(ctx), do: ctx.opts[:ledger] || (&flake_ledger(ctx.root, &1))
 
-  defp command_queue(r) do
+  @doc """
+  Queues a rerun on the host's heavy-run queue, the command
+  `LAGRANGE_REACT_QUEUE` names: `request` holds `gate`, `commit`,
+  `rerun_of` and `steps` (`nil` for the whole run).
+  """
+  @spec enqueue(map()) :: :ok | {:error, term()}
+  def enqueue(r) do
     command(
       "LAGRANGE_REACT_QUEUE",
       [r.gate, r.commit, r.rerun_of | r.steps || []],
