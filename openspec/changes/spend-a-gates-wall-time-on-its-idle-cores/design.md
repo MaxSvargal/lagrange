@@ -106,7 +106,16 @@ converting tests (proposal, Non-Goals).
   `limit - memory.current`; free memory is the least of those and
   `MemAvailable`. `memory.high` counts because the kernel throttles there,
   and a throttled lane is the timeout `give-the-main-proof-priority-on-a-loop-host`
-  sized the slice to avoid. *Alternative:* a role-written env var with the
+  sized the slice to avoid. *Deviation (2026-11-15):* the used figure is
+  `memory.current` less `inactive_file` from the group's `memory.stat`,
+  not `memory.current` alone. Measured on the gate host: `prepush.slice`
+  had high 15.0 GB and current 9.99 GB, with anon 1.04 GB, inactive_file
+  6.77 GB and active_file 0.63 GB; the room read 5.0 GB and the budget
+  planned one lane on 14 idle cores for a 47 min prepush, while after a
+  manual `memory.reclaim` current read 3.16 GB. Page cache is reclaimable,
+  so it is not use. `active_file` stays counted, to be conservative; a
+  missing `memory.stat` or `inactive_file` line keeps `memory.current`
+  whole. *Alternative:* a role-written env var with the
   slice size. Rejected: a second source that drifts from the unit file.
 - **D3. One queue of items; partitions are handed out, not fixed.** The
   lanes of a step become items of one directory and one rank, cut by

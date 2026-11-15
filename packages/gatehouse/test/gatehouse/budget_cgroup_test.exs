@@ -113,6 +113,64 @@ defmodule Gatehouse.BudgetCgroupTest do
     assert Budget.available(root) == 3 * @gb
   end
 
+  # guards: reclaimable page cache is not use, or a slice full of cache plans one lane
+  test "a group's inactive file cache counts as free room", %{tmp_dir: dir} do
+    root =
+      tree!(
+        dir,
+        [
+          {slice(),
+           [
+             {"memory.high", "#{15 * @gb}"},
+             {"memory.current", "#{10 * @gb}"},
+             {"memory.stat", "anon #{@gb}\ninactive_file #{7 * @gb}\nactive_file #{@gb}"}
+           ]}
+        ],
+        20 * @gb
+      )
+
+    # 15 - (10 - 7) = 12 GB, not 15 - 10 = 5 GB
+    assert Budget.available(root) == 12 * @gb
+  end
+
+  test "an inactive file larger than memory.current clamps the use at zero", %{tmp_dir: dir} do
+    root =
+      tree!(
+        dir,
+        [
+          {slice(),
+           [
+             {"memory.high", "#{15 * @gb}"},
+             {"memory.current", "#{@gb}"},
+             {"memory.stat", "inactive_file #{3 * @gb}"}
+           ]}
+        ],
+        20 * @gb
+      )
+
+    assert Budget.available(root) == 15 * @gb
+  end
+
+  test "without memory.stat or its inactive_file line memory.current counts whole",
+       %{tmp_dir: dir} do
+    root =
+      tree!(
+        dir,
+        [
+          {slice(), [{"memory.high", "#{15 * @gb}"}, {"memory.current", "#{10 * @gb}"}]},
+          {@group,
+           [
+             {"memory.max", "#{15 * @gb}"},
+             {"memory.current", "#{10 * @gb}"},
+             {"memory.stat", "anon #{@gb}"}
+           ]}
+        ],
+        20 * @gb
+      )
+
+    assert Budget.available(root) == 5 * @gb
+  end
+
   test "a group past its ceiling has no room, never a negative one", %{tmp_dir: dir} do
     root =
       tree!(
