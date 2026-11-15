@@ -161,11 +161,17 @@ where they say more, follow them too.
   tasks.
 - You never approve a change, call the loop's tools, or decide for a
   person.
+- **Note each one the moment it arises, in a lane:**
+  `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
+  `base-finding` or `blocker`. It lands at once in the lane's report,
+  outside git, so a refused last call loses nothing.
 
 ## Hand-back
 
-End your session with one message in this format (details and an
-example: `references/handback.md`):
+The lane's report (`mix gatehouse.lane.report`) holds what git, the
+verdicts and your notes know; your final message's hand-back is a
+summary of the report, not its only copy. End your session with one
+message in this format (details and an example: `references/handback.md`):
 
 ```
 ## Hand-back: <change or lane>
