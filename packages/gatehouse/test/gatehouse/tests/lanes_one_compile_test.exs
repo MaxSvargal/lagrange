@@ -66,9 +66,23 @@ defmodule Gatehouse.Tests.LanesOneCompileTest do
           assert Protocol.consolidated?(Dep.Shape)
           assert Dep.Shape.area(%App.Square{side: 3}) == 9
         end
+
+        # A suite that runs a Mix task in-process from another directory, as
+        # gatehouse's own graph step does: the lane's compile already ran, so
+        # it is a no-op and leaves the build on the code path.
+        test "an in-process compile from another directory keeps the build loaded" do
+          File.cd!(System.tmp_dir!(), fn -> Mix.Task.run("compile") end)
+          assert Code.ensure_loaded?(App.Late)
+        end
       end
       """)
     end
+
+    File.write!(Path.join(root, "app/lib/late.ex"), """
+    defmodule App.Late do
+      @moduledoc "Loaded by no test before the in-process compile."
+    end
+    """)
 
     edit(root, 0)
   end

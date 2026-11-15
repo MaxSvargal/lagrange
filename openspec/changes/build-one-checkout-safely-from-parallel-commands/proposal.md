@@ -36,9 +36,10 @@ report, dev1 prepush `a0e60572`): shards `ops-r4-10of15` and
 
 - The lane runner compiles each lane directory once, in the test env,
   before the first of its lanes starts, and every lane of that
-  directory, of any partition or rank, runs with its compilation
-  skipped, so no shard writes a consolidated directory another shard
-  reads. A directory that does not compile starts none of its lanes,
+  directory, of any partition or rank, runs without compiling its
+  dependencies over a build its own compile finds fresh, so no shard
+  writes a consolidated directory another shard reads, and a suite's own
+  in-process compile stays a no-op. A directory that does not compile starts none of its lanes,
   and the run names it with the compiler's output (`testing/FR-1229`).
 - The root alias moves and restores the consolidation directory only
   under a lock on the build path, so one command at a time does it; the
@@ -76,7 +77,7 @@ None.
 
 - `packages/gatehouse/lib/gatehouse/tests/lanes.ex`: `run_lanes/3`
   compiles each lane directory once (beside `compile_shared_build/1`)
-  and starts its `mix test` lanes with `--no-compile`, graded in
+  and starts its `mix test` lanes with `--no-deps-check`, graded in
   gatehouse by
   `packages/gatehouse/test/gatehouse/tests/lanes_one_compile_test.exs`.
 - `mix.exs`: `keep_consolidated/1` under the lock, graded in lagrange_ops

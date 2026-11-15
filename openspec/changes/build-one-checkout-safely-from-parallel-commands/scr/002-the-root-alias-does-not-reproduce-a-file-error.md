@@ -53,6 +53,18 @@ Without the alias, 8 `mix test` processes in one directory on a stale
 build left `Dep.Shape` unconsolidated in 8 of 40 processes. That is the
 race of section 1 (`testing/FR-1229/S3`), now fixed in the lane runner.
 
+MEASURED 2026-11-16, dev1 prepush `59633cbc` of this lane, red in
+`affected`: slice `gatehouse-r1` failed 51 of 262 tests, most with a
+gatehouse module "not available". It is not a build race and not the
+root alias. The gatehouse `ebin` on dev1 kept its directory time from the
+directory compile and the failing modules' beams kept older times, so no
+second command wrote that build; the slice log holds no `File.Error`.
+The cause was section 1's `--no-compile` lanes: a suite's in-process
+`Mix.Task.run("compile")` then compiles from a fixture directory and drops
+the build from the code path (design D3, task 1.3). It reproduces in one
+process on the Mac seat, with no parallel load. This evidence does not
+bear on the lock either way.
+
 ## Why the loop cannot satisfy it
 
 S1 as written passes on the base: no process exits non-zero, and no

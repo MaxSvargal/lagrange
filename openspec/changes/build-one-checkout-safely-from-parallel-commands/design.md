@@ -53,9 +53,25 @@ ones its lanes use. The table's `compiled/1` flags (`--warnings-as-errors`
 in Lagrange) go to this compile, so `lib` stays as strict as before.
 The directories compile one at a time: they have separate builds, but a
 cold compile of several packages at once would take the memory the
-lanes need. Every `mix test` lane then gets `--no-compile`, which also
-keeps `deps.loadpaths` from compiling path dependencies, so a lane only
-reads the consolidated directory.
+lanes need. Every `mix test` lane then gets `--no-deps-check`: its
+`deps.loadpaths` compiles no path dependency, and its own compile finds
+the build the directory compile just wrote fresh and writes nothing, so a
+lane only reads the consolidated directory.
+
+A lane does not get `--no-compile`. Under it, Mix re-enables the
+`compile` task in the lane's BEAM, so a suite's own in-process
+`Mix.Task.run("compile")` (gatehouse's graph step and the checks of
+`Gatehouse.StepRun` do this) compiles for real. Called from a test that
+has changed its working directory with `File.cd!/2`, that compile reads
+the build path relative to the fixture directory and drops every
+`_build/test` path from the code path, so every module not loaded yet is
+"not available" for the rest of the lane. MEASURED 2026-11-16 (dev1
+prepush `59633cbc`, slice `gatehouse-r1`): 51 of 262 tests failed, 48
+failure lines name a gatehouse module "not available", and the gatehouse
+`ebin` was unchanged on disk since the directory compile. On the Mac seat
+the same slice beside `gatehouse-r0`, with the same seed, passes 262 of
+262 under `--no-deps-check`, and 4 of its files alone fail under
+`--no-compile`.
 
 The compile runs once per run, not once per rank, because the queue of
 `testing/FR-1243` starts a later rank's shards while an earlier rank's
@@ -81,8 +97,8 @@ compile error late.
 - A lane tests the build of the run's start: an edit made during the
   run is not picked up. The gates run on a fixed tree, so this changes
   nothing for them.
-- `--no-compile` on a directory that `run_lanes/3` did not compile would
-  test a stale build. D3 compiles every directory it starts a `mix test`
-  lane in. The `compile: false` option keeps skipping only the root
-  compile; a caller that turns the directory compile off gets lanes that
-  compile themselves, as before, never `--no-compile` lanes.
+- `--no-deps-check` on a directory that `run_lanes/3` did not compile
+  would leave its path dependencies stale. D3 compiles every directory it
+  starts a `mix test` lane in. The `compile: false` option keeps skipping
+  only the root compile; a caller that turns the directory compile off
+  gets lanes that compile themselves and their dependencies, as before.

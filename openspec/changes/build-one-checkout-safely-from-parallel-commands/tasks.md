@@ -8,6 +8,12 @@
   Verified: S4 green. The raise of design D4 landed with 1.1's `compile_lane_dirs/3`, so S4 guards it rather than turning it green.
   Fault-injection: `if failures == :never` in place of `if failures != []` in `compile_lane_dirs/3`, so the lanes start after a failed directory compile.
   Caught-by: `testing/FR-1229/S4`; the run failed on `app-r4-1of4`'s suite, not with "no lane started".
+- [x] 1.3 dev1 prepush `59633cbc` ended red in `affected`: under `--no-compile`, slice `gatehouse-r1` lost its build from the code path once `Gatehouse.ReportedEdgeTest` ran an in-process `Mix.Task.run("compile")` from its fixture directory, and 51 of 262 tests failed, most with a gatehouse module "not available" (design D3). Extend S3's fixture shards with that in-process compile and a module no test loaded before it, red on 1.1's `--no-compile` lanes; then start the lanes with `--no-deps-check`. Verify S3, S4 and the `gatehouse-r1` files beside `gatehouse-r0`. Oracle: `--no-compile` lanes fail S3 at run 1.
+  Verified: S3 red at run 1 on 1.1's `--no-compile` lanes (`assert Code.ensure_loaded?(App.Late)` in `app-r4-1of4`), S3 and S4 green after; the `gatehouse-r1` files beside the `gatehouse-r0` files, both under `--no-deps-check` and seed 739623, pass 262 of 262 and 9 of 9.
+  Fault-injection: `no_compile = if compiled_once?, do: ["--no-compile"], else: []` in `run_lanes/3`, the lanes of 1.1.
+  Caught-by: `testing/FR-1229/S3`, run 1, `App.Late` not loadable after the in-process compile.
+  Fault-injection: `no_compile = []` in `run_lanes/3`, so the lanes compile again over the shared build.
+  Caught-by: `testing/FR-1229/S3`, run 1, "Elixir.Collectable.beam was written after the first shard started".
 
 ## 2. The lock
 

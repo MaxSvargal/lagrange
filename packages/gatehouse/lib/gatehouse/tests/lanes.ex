@@ -238,7 +238,7 @@ defmodule Gatehouse.Tests.Lanes do
   `selection` reports its closure misses. Options: `root:`, `table:`,
   `compile: false` to skip compiling the shared build first, `compile_lanes:
   false` to let each lane compile its own directory instead of one compile
-  per directory before the lanes and `--no-compile` lanes (`testing/FR-1229`), `rss_cap:` the
+  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
@@ -431,9 +431,15 @@ defmodule Gatehouse.Tests.Lanes do
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
 
     # testing/FR-1229: each lane directory compiles once, and its lanes only read the build.
+    # `--no-deps-check`, not `--no-compile`: a lane's compile is then a no-op
+    # over the fresh build that compiles no path dependency, so it writes no
+    # consolidated protocol, and it still counts as run in the lane's BEAM, so
+    # a suite's own in-process `Mix.Task.run("compile")` stays a no-op. Under
+    # `--no-compile` that call compiles for real from the test's working
+    # directory and drops the build from the code path.
     compiled_once? = Keyword.get(opts, :compile_lanes, true)
     if compiled_once?, do: compile_lane_dirs(lanes, root, table)
-    no_compile = if compiled_once?, do: ["--no-compile"], else: []
+    no_compile = if compiled_once?, do: ["--no-deps-check"], else: []
 
     started = System.monotonic_time(:second)
     peaks = self()
@@ -1275,7 +1281,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   # testing/FR-1229 (design D3 and D4): one `mix compile` in the test env per
   # lane directory and build, one at a time, before any lane starts, so a
-  # lane run with `--no-compile` never writes the consolidated protocols its
+  # lane run with `--no-deps-check` never writes the consolidated protocols its
   # neighbours read. A directory that fails starts no lane at all.
   defp compile_lane_dirs(lanes, root, table) do
     failures =
