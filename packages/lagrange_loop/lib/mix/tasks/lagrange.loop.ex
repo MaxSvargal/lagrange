@@ -47,6 +47,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
+      mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -299,9 +300,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["handoff"] ->
         with_repo(fn -> handoff(opts) end)
 
+      ["reap"] ->
+        reap(opts, profile)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -329,6 +333,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {Lagrange.Loop.Repo,
      pool_size: Map.fetch!(@pool_sizes, role),
      parameters: [application_name: "lagrange-loop:" <> name]}
+  end
+
+  defp reap(opts, profile) do
+    run = opts[:loop] || Mix.raise("reap needs --loop RUN")
+
+    for {user, {:error, why}} <- Lagrange.Loop.PoolReap.run(profile, run),
+        do: Mix.shell().error("reap #{run}: #{user} refused: #{inspect(why)}")
+
+    :ok
   end
 
   defp intervention(["answer", _, _], _opts), do: "answer"

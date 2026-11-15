@@ -122,13 +122,20 @@ defmodule Lagrange.Loop.Agent.Cli do
         [executable | args(request, session)]
 
       user ->
-        vars = Map.new(fixed_env() ++ @trust ++ vm_env(opts) ++ request.env)
+        vars = Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ request.env)
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
         [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
           [request.cwd, "env"] ++
           List.flatten(unset) ++ set ++ [executable | args(request, session)]
+    end
+  end
+
+  defp run_tag(opts) do
+    case Keyword.get_lazy(opts, :run, fn -> System.get_env("LAGRANGE_LOOP_RUN") end) do
+      nil -> []
+      run -> [{"LAGRANGE_LOOP_RUN", run}]
     end
   end
 
