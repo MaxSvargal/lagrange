@@ -122,3 +122,14 @@ MEASURED 2026-11-14 on the loop host (coordinator's reading of `prepush-0a76b40c
 ## From the tree tests that stalled the loop (`Gatehouse.SourceRules.listed/3`)
 
 MEASURED 2026-11-15 on the owner's laptop, load 8 to 12: one listing of the checkout 507 ms to 171 ms, twenty at once 5,150 ms to 1,380 ms; the three tree tests in `ops/test/gates/group_kill_test.exs` and `local_play_test.exs` 2.3 s to 1.0 s (median of 3). Record: `2026.md`.
+## From the loop's dependency parks (`run-a-task-after-the-tasks-it-builds-on`)
+
+MEASURED 2026-11-15 (orchestrator's report, Lagrange loop store): 125 converged runs; 67 waiting with "blocked on an undone task of the same change", 36 on overflow asks, 17 held because three runs of a change wait on one ask, 1 on "base main moved"; the stream `gates` held at an own park share of 0.4 against 0.3. RESHER loop store: 21 waiting on undone tasks, 9 on overflow, 3 held, streams `core` and `V` held at 1.0. MEASURED 2026-11-15 in this repository at `server/main` by reading `packages/lagrange_loop/lib/lagrange/loop/runner.ex` and `schedule.ex`: `run_tasks/3` checks only other changes' holds and dependencies, and `Schedule.ready/1` reads readiness among the runner's open list, which a parked task has left. Records: the change's design, Evidence.
+
+## From the loop's overflow and base-move asks (`decide-overflows-and-base-moves-by-a-standing-setting`)
+
+MEASURED 2026-11-15 (orchestrator's report): 36 Lagrange runs waiting on "choose continue, split or rewrite ... (no estimate of the rest)", 1 on "base main moved", 9 RESHER runs on overflow. MEASURED 2026-11-15 in this repository at `server/main` by reading `runner.ex` and `config.ex`: `overflowed/7` parks both `split` and `choose`, `BaseRule.attempt/4` is the only path that resolves a conflict before a task's turn, and `Config` holds no setting for either decision. Records: the change's design, Evidence.
+
+## From three RESHER lane tooling defects (`fix-three-product-lane-tooling-defects-found-on-1115`)
+
+MEASURED 2026-11-15 (orchestrator's report, RESHER lanes): a task commit of a Russian task text was refused by RESHER's commit-msg hook; `mix gatehouse.handback` failed in preflight with "assets/node_modules is missing" on a lane that held it; a loop started from an orchestrator session ran the agent CLI with that session's `CLAUDE_CONFIG_DIR`. MEASURED 2026-11-15 in this repository at `server/main` by reading `task_commit.ex`, `handback.ex` and `accounts.ex`. Records: the change's design, Evidence.
