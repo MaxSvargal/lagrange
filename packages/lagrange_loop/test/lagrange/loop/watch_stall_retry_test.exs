@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
 
   alias Lagrange.Loop.Config
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Worktree
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "2.1 Second"])})}
 
@@ -15,6 +17,146 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "move main"])
     git!(root, ["rev-parse", "HEAD"])
+  end
+
+  # A code loop of `change` that started at `commit` and stalled on `task`
+  # with `finding` at base `base` (none recorded when `nil`).
+  defp stalled!(root, change, opts \\ []) do
+    commit = opts[:commit] || git!(root, ["rev-parse", "HEAD"])
+
+    loop =
+      Ash.create!(
+        Loop,
+        %{repo_root: root, changes: [change], base: "main", kind: "code", commit: commit},
+        action: :start
+      )
+
+    # A few git reads between the start and the stall, so the stall is later.
+    for _ <- 1..3, do: git!(root, ["rev-parse", "HEAD"])
+    base = Keyword.get(opts, :base, commit)
+
+    data =
+      %{
+        "task" => opts[:task] || "2.1",
+        "verdict" => "stalled",
+        "reason" => opts[:finding] || "gate red: shard consolidation race"
+      }
+      |> then(&if(base, do: Map.put(&1, "base", base), else: &1))
+
+    Ash.create!(
+      Event,
+      %{loop_id: loop.id, repo_root: root, change: change, kind: "verdict", data: data},
+      action: :record
+    )
+
+    Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+  end
+
+  defp stall_at(loop) do
+    [event] = events(loop, "verdict")
+    event.inserted_at
+  end
+
+  defp after_stall(loop, minutes), do: DateTime.add(stall_at(loop), minutes * 60)
+
+  defp branch!(root, loop, change \\ "c") do
+    branch = Worktree.branch(change, String.slice(loop.id, 0, 8))
+    git!(root, ["branch", branch, loop.commit])
+    branch
+  end
+
+  # A commit on a side branch off main that main never takes in, touching `file`.
+  defp side!(root, file) do
+    side = Path.join(Path.dirname(root), "side-#{System.unique_integer([:positive])}")
+    git!(root, ["worktree", "add", "-q", "--detach", side, "main"])
+    write!(side, file, "side")
+    git!(side, ["add", "-A"])
+    git!(side, ["commit", "-q", "-m", "side"])
+    git!(side, ["rev-parse", "HEAD"])
+  end
+
+  defp wait(decision, id), do: decision.waiting |> List.keyfind(id, 0) |> elem(1)
+
+  defp short(sha), do: String.slice(sha, 0, 8)
+
+  @tag scenario: "coding-loop/FR-476/S1"
+  test "a moved base starts the stalled change again from its branch", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = stalled!(root, "c")
+    branch = branch!(root, loop)
+    move_main!(root)
+
+    assert tick(root, now: after_stall(loop, 40)).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => branch}
+    refute opts[:loop].id == loop.id
+
+    [started] = events(opts[:loop], "watch_started")
+    assert started.data["retry_of"] == %{"c" => loop.id}
+    assert started.data["retry"] == %{"c" => 1}
+    assert started.data["retries"] == %{"c" => 2}
+  end
+
+  @tag scenario: "coding-loop/FR-476/S2"
+  test "an unmoved base keeps the stalled change waiting", %{dir: dir} do
+    root = repo!(dir, @one)
+    a = git!(root, ["rev-parse", "HEAD"])
+    loop = stalled!(root, "c")
+
+    decision = tick(root, now: after_stall(loop, 40))
+    assert decision.start == []
+    refute_received {:started, _, _, _}
+    assert wait(decision, "c") =~ "retries when main moves past #{short(a)}"
+  end
+
+  @tag scenario: "coding-loop/FR-476/S2"
+  test "a head that left the stall's base behind with the same change tree waits",
+       %{dir: dir} do
+    root = repo!(dir, @one)
+    x = side!(root, "lib/x.ex")
+    loop = stalled!(root, "c", base: x)
+    move_main!(root)
+
+    decision = tick(root, now: after_stall(loop, 40))
+    assert decision.start == []
+    assert wait(decision, "c") =~ "retries when main moves past #{short(x)}"
+  end
+
+  @tag scenario: "coding-loop/FR-476/S3"
+  test "a moved base inside the cool-down waits until 30 minutes after the stall",
+       %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = stalled!(root, "c")
+    move_main!(root)
+
+    decision = tick(root, now: after_stall(loop, 10))
+    assert decision.start == []
+    at = after_stall(loop, 30) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    assert wait(decision, "c") =~ "retries at #{at}"
+    refute_received {:started, _, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-476/S3"
+  test "the cool-down counts from the stall, not from the loop's start", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = stalled!(root, "c")
+    move_main!(root)
+    assert DateTime.compare(stall_at(loop), loop.inserted_at) == :gt
+
+    just_before = DateTime.add(after_stall(loop, 30), -1, :microsecond)
+    assert tick(root, now: just_before).start == []
+    assert tick(root, now: after_stall(loop, 30)).start == [["c"]]
+  end
+
+  @tag scenario: "coding-loop/FR-476/S4"
+  test "a rewritten base with a changed change directory starts again", %{dir: dir} do
+    root = repo!(dir, @one)
+    x = side!(root, "openspec/changes/c/notes.md")
+    loop = stalled!(root, "c", base: x)
+    move_main!(root)
+
+    assert tick(root, now: after_stall(loop, 40)).start == [["c"]]
+    assert_received {:started, "code", ["c"], _opts}
   end
 
   @tag scenario: "coding-loop/FR-476/S1"

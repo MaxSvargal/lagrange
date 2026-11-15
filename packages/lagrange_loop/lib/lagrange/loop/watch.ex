@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Inbox, Locks}
-  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, StreamCost, Tasks}
+  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -121,6 +121,13 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, ended, newest} =
       ran(root, config[:health][:unit_retries], crash)
 
+    heads =
+      Stalls.held(root, {base, commit}, for(r <- rows, r.status == "approved", do: r.id), %{
+        now: crash.now,
+        health: config[:health]
+      })
+
+    {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
@@ -168,7 +175,15 @@ defmodule Lagrange.Loop.Watch do
     started =
       Enum.map(
         decision.start,
-        &launch(root, "code", &1, rows, commit, base, Keyword.put(opts, :resume, resume))
+        &launch(
+          root,
+          "code",
+          &1,
+          rows,
+          commit,
+          base,
+          Keyword.merge(opts, resume: resume, stalled: stalled)
+        )
       )
 
     planned = Enum.map(decision.plan, &launch(root, "plan", [&1], rows, commit, base, opts))
@@ -772,6 +787,21 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
   end
 
+  # `coding-loop/FR-476`: a stalled change whose base moved past its stall
+  # leaves `ran` and resumes from the stalled loop's branch; every other
+  # stalled change keeps its head's wait line. `stalled` holds the moved
+  # heads by change for the launch.
+  defp stalled(root, heads, {ran, resume, ended}) do
+    Enum.reduce(heads, {ran, resume, ended, %{}}, fn
+      {change, %{case: :moved} = head}, {ran, resume, ended, stalled} ->
+        {MapSet.delete(ran, change), resume_from(root, resume, change, [head.loop]),
+         Map.delete(ended, change), Map.put(stalled, change, head)}
+
+      {change, head}, {ran, resume, ended, stalled} ->
+        {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled}
+    end)
+  end
+
   defp ended(root, ran, by_change) do
     newest =
       for {change, [l | _]} <- by_change,
@@ -1142,7 +1172,9 @@ defmodule Lagrange.Loop.Watch do
 
   defp launch(root, kind, changes, rows, commit, base, opts) do
     {resume, opts} = Keyword.pop(opts, :resume, %{})
+    {stalled, opts} = Keyword.pop(opts, :stalled, %{})
     from = Map.take(resume, changes)
+    stalled = Map.take(stalled, changes)
     opts = if from == %{}, do: opts, else: Keyword.put(opts, :from, from)
 
     locks =
@@ -1174,14 +1206,16 @@ defmodule Lagrange.Loop.Watch do
         repo_root: root,
         change: hd(changes),
         kind: "watch_started",
-        data: %{
-          "commit" => commit,
-          "kind" => kind,
-          "changes" => changes,
-          "locks" => locks,
-          "resumed" => from,
-          "depends" => depends
-        }
+        data:
+          %{
+            "commit" => commit,
+            "kind" => kind,
+            "changes" => changes,
+            "locks" => locks,
+            "resumed" => from,
+            "depends" => depends
+          }
+          |> Map.merge(retries(stalled))
       },
       action: :record
     )
@@ -1199,6 +1233,18 @@ defmodule Lagrange.Loop.Watch do
     end
 
     loop
+  end
+
+  # `coding-loop/FR-476`: a retry's start event names the stalled loop and
+  # the retry's number and the retries allowed, by change.
+  defp retries(stalled) when stalled == %{}, do: %{}
+
+  defp retries(stalled) do
+    %{
+      "retry_of" => Map.new(stalled, fn {c, h} -> {c, h.loop.id} end),
+      "retry" => Map.new(stalled, fn {c, h} -> {c, h.retry} end),
+      "retries" => Map.new(stalled, fn {c, h} -> {c, h.of} end)
+    }
   end
 
   defp path(opts), do: opts[:path] || System.get_env("PATH", "")
