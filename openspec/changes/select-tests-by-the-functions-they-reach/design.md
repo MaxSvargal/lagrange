@@ -316,6 +316,36 @@ hole (`@behaviour`, under "Options"). Task 4.3 repeats the sample over 20
 test files of different packages before the default flips. Making it a
 standing gate is left to a later change.
 
+The task 4.3 sample, MEASURED 2026-11-16 on the developer Mac at tree
+`a1de2339` (load 8 to 13; the counts do not depend on load): two test
+files drawn with seed 20261116 from each of `gatehouse`,
+`gatehouse_openspec`, `lagrange_kernel`, `lagrange_engine`,
+`lagrange_loop`, `lagrange_host`, `lagrange_web_kit`, `lagrange_test_kit`,
+`lagrange_model_access` and `lagrange_billing`. Each file ran alone with
+its app compiled beforehand, and an `at_exit` hook listed the loaded
+modules compiled from repository files; the same run over an empty test
+file in that app gave the modules its helper and Mix load. All 20 passed.
+
+| Measure | Result |
+|---|---|
+| modules a test file loads beyond its helper's | 1 to 17 per file |
+| of those, outside the file's node closure | 0 in all 20 |
+| modules loaded by the helper or Mix, all | 10 to 1829 per file |
+| of those, outside the node closure | 0 in 6 files (`gatehouse`, `lagrange_host`), 1 in 3, 248 to 886 in 11 |
+
+The 11 are the apps whose helper starts the platform
+(`LagrangeTestKit.start_platform/1`) or the test kit: the start loads
+most of the VM's repository modules (833 in `lagrange_kernel`, 1829 in
+`lagrange_web_kit`), among them every mix task of the packages, the test
+support resources of `lagrange_kernel/test/support` and generated
+`Ash.Signals` index modules. The 3 with one are `Gatehouse.MixProject`,
+loaded by Mix from a dependency's `mix.exs`. A test that loads nothing
+beyond its helper's set (14 of 20) shows nothing either way, so the sample
+is a check of the test files' own reach only. Task 4.3 stays open on the
+helper-loaded modules: whether the platform start runs code of a module it
+loads by enumeration, which would make such a module a dependency of every
+test of that app that the node closure misses.
+
 ## Risks
 
 - A dependency the parser does not see: a module name built from a

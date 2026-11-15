@@ -72,6 +72,7 @@
   {no-behavior: a measurement; no logic}
 - [ ] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
   {no-behavior: a measurement; no logic}
+  Note: sampled on 2026-11-16 (design.md Decision 9): over 20 test files from ten packages, no module a test file loads beyond its helper's is outside its node closure. Open: the helpers that start the platform load 248 to 886 repository modules outside the closure by enumeration; the task stays open until it is shown whether the start runs their code.
 
 ## 5. Targets, the default and the record
 
