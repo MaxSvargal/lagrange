@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-015` and `coding-loop/FR-016` start a change only once its dependencies are archived, and order starts without the waiting work
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the proposed text: the watch starts a change once its dependencies are met by `verification/FR-1293`, and orders starts by `coding-loop/FR-492`; behaviour YES.
 
@@ -62,9 +62,9 @@ Capabilities affected: coding-loop, verification
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml
+- [x] contract.yaml (no change: the scenarios stay)
 - [x] specs/coding-loop/spec.md
-- [ ] tasks.md (regenerate, do not hand-patch)
+- [x] tasks.md (no change: the new behaviour is built by wait-less-on-dependency-chains)
 - [x] tests for `coding-loop/FR-015/S1`, `coding-loop/FR-016/S1` (the new order is guarded by `coding-loop/FR-492/S1` to `S4` in `wait-less-on-dependency-chains`)
 
 ## Alternatives considered
@@ -76,6 +76,6 @@ where work actually runs.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing permission 13
+Date: 2026-11-16
+Rationale: wait-less-on-dependency-chains is approved and its met rule and priority order hold for the whole loop; one reading of the base for the roadmap and the watch.
