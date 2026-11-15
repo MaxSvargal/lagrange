@@ -468,9 +468,74 @@ defmodule Ops.Lanes do
 
     for {tag, {_, dir, _, _} = lane} <- lanes,
         tag not in off,
-        due <- due_tier(lane, LagrangeTestKit.Lanes.inputs(tag, dir), graph, store),
-        do: due
+        inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
+        due <- due_tier(lane, inputs, graph, store),
+        item <- by_scenario(due, inputs),
+        do: item
   end
+
+  defp by_scenario(lane, {:scenario, _fallback}), do: scenario_items(lane, @root)
+  defp by_scenario(lane, _inputs), do: [lane]
+
+  @doc """
+  A due tier lane split into items by the Molecule scenarios its files name
+  (`testing/FR-1246`, design D7): files that share a scenario in one item,
+  files that share none in separate ones, and the files that name no
+  scenario by a literal together in one item of their own. Each item's env
+  names its scenarios in `GATEHOUSE_TIER_SCENARIOS` (`*` for the files with
+  no literal name), which the lane pool reads for its cost and its Docker
+  turns. A lane of one item keeps its name; items of more get a partition
+  handed out as they start, so they run side by side.
+  """
+  def scenario_items({name, dir, ["--only", tag | files], env}, root) when files != [] do
+    groups =
+      Enum.reduce(files, [], fn file, groups ->
+        case scenarios(File.read!(Path.join([root, dir, file]))) do
+          names when names in [nil, []] ->
+            {other, rest} = Enum.split_with(groups, &(elem(&1, 0) == :other))
+            rest ++ [{:other, Enum.flat_map(other, &elem(&1, 1)) ++ [file]}]
+
+          names ->
+            set = MapSet.new(names)
+
+            {touching, rest} =
+              Enum.split_with(groups, fn {held, _files} ->
+                held != :other and not MapSet.disjoint?(held, set)
+              end)
+
+            merged =
+              Enum.reduce(touching, {set, []}, fn {held, held_files}, {acc, acc_files} ->
+                {MapSet.union(acc, held), acc_files ++ held_files}
+              end)
+
+            rest ++ [{elem(merged, 0), elem(merged, 1) ++ [file]}]
+        end
+      end)
+      |> Enum.map(fn {names, group} -> {names, Enum.filter(files, &(&1 in group))} end)
+      |> Enum.sort_by(fn {names, _} ->
+        if names == :other, do: {1, []}, else: {0, Enum.sort(names)}
+      end)
+
+    case groups do
+      [{names, _files}] ->
+        [{name, dir, ["--only", tag | files], [scenario_env(names) | env]}]
+
+      groups ->
+        for {names, group} <- groups do
+          suffix = if names == :other, do: "other", else: names |> Enum.sort() |> Enum.join("+")
+
+          {"#{name}-#{suffix}", dir, ["--only", tag | group],
+           [{"MIX_TEST_PARTITION", Gatehouse.Tests.Risk.pooled()}, scenario_env(names) | env]}
+        end
+    end
+  end
+
+  def scenario_items(lane, _root), do: [lane]
+
+  defp scenario_env(:other), do: {"GATEHOUSE_TIER_SCENARIOS", "*"}
+
+  defp scenario_env(names),
+    do: {"GATEHOUSE_TIER_SCENARIOS", names |> Enum.sort() |> Enum.join(" ")}
 
   @doc """
   `lane` as it runs now: none when every tagged file's key holds a pass in the

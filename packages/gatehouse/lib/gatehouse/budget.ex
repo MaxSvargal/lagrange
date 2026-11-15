@@ -239,6 +239,29 @@ defmodule Gatehouse.Budget do
          else: (_ -> nil)
   end
 
+  @doc """
+  Microseconds of CPU the rootless container engine's containers have used
+  (`testing/FR-1246`, design D6): `usage_usec` of `user.slice` under the
+  user manager the run's own group sits in, where the engine puts each
+  container's scope, so a container that ended still counts. Nil off Linux
+  or outside a user manager. Other units the user manager starts in its
+  `user.slice` count too.
+  """
+  @spec container_cpu(Path.t()) :: non_neg_integer() | nil
+  def container_cpu(root \\ "/") do
+    with {:unix, :linux} <- if(root == "/", do: :os.type(), else: {:unix, :linux}),
+         manager when is_binary(manager) <-
+           Enum.find(
+             cgroup_chain(root),
+             &Regex.match?(~r/^user@\d+\.service$/, Path.basename(&1))
+           ),
+         path = Path.join([root, "sys/fs/cgroup", manager, "user.slice", "cpu.stat"]),
+         {:ok, text} <- File.read(path),
+         [_, usec] <- Regex.run(~r/^usage_usec (\d+)$/m, text),
+         do: String.to_integer(usec),
+         else: (_ -> nil)
+  end
+
   # The run's group and each ancestor, the run's own first, as paths
   # relative to the cgroup mount; the root group alone without a v2 line.
   defp cgroup_chain(root) do

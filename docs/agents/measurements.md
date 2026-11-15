@@ -139,3 +139,7 @@ MEASURED 2026-11-15 on loop host dev1, transcripts of the last 2 days (265 loop 
 ## From waiting inside a coder turn (`stop-waiting-inside-a-coder-turn`)
 
 MEASURED 2026-11-16 on loop host dev1 over the 40 newest coder transcripts, deduplicated by message id: 79% of turn wall time was tool wait (30.9 h against 8.0 h of model time); `mix precommit` inside the turn held 4.9 h in 24 calls although the runner runs the gate after the turn; polling loops held about 6 h (108 Bash and 36 Monitor calls with an until, for or sleep loop); 1.06 tool calls per tool-using message; 82k cache-read tokens per message. Of 122 queued `<task-notification>` notices, 91 reached the model as an attachment of its next tool round and 31 did not reach it; 7 foreground calls were backgrounded at their timeout (`timedOutAfterMs`). Records: the change's proposal and design.
+
+## From a gate's idle cores (`spend-a-gates-wall-time-on-its-idle-cores`)
+
+MEASURED 2026-11-15 by the orchestrator, prepush of `aaee19ef` on loop host dev1: 2601 s of wall against a bound of 1157 s, 3.5 cores busy on average, 1744 s of idle cores beside waiting lanes. This is the base task 7.1 compares three prepushes of the change against. Records: the change's design, Measurements.
