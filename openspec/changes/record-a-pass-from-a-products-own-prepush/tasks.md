@@ -16,8 +16,10 @@
 
 ## 3. Warn at setup
 
-- [ ] 3.1 Write `testing/FR-1228/S1` first in the same file; red while setup is silent. Then print the finding in `gatehouse.githooks` and `gatehouse.install`. Verify the test file. {tokens: 25000}
-  Fault-injection: the warning is printed for a wrapped alias, and then it makes setup exit 1.
+- [x] 3.1 Write `testing/FR-1228/S1` first in the same file; red while setup is silent. Then print the finding in `gatehouse.githooks` and `gatehouse.install`. Verify the test file. {tokens: 25000}
+  Decision: `gatehouse.install` prints the finding through the `gatehouse.githooks` run it already composes after writing the aliases, which reads the written `mix.exs`; install rewrites both gate aliases to `gatehouse.run GATE`, so a warning from install itself would name an alias it just replaced.
+  Verify: `mix test test/gatehouse/gate_alias_test.exs test/gatehouse/push_record_test.exs test/gatehouse/githooks_test.exs` in `packages/gatehouse`, 22 passed on seeds 1 and 2.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.githooks.ex -- the warning is printed for a wrapped alias (8/10), and then it makes setup exit 1 (9/10).
   Caught-by: `packages/gatehouse/test/gatehouse/gate_alias_test.exs`.
 
 ## 4. Gates

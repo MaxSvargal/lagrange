@@ -10,6 +10,9 @@
   `gatehouse.passed.record GATE`, so a green run records its pass
   (`testing/FR-1227`). On a dirty tree that step says the steps passed and
   nothing was recorded.
+- `mix gatehouse.githooks`, and so `mix gatehouse.install`, warns about a
+  `precommit` or `prepush` alias in `mix.exs` that records no pass and still
+  exits 0 (`testing/FR-1228`).
 - `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
   `stat` every listed path through the VM's one file server: a tracked entry
   git does not report as modified is a regular file by its index mode, and

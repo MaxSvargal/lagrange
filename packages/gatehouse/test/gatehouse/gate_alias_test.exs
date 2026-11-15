@@ -2,7 +2,7 @@ defmodule Gatehouse.GateAliasTest do
   # Sync: node_cwd -- the gatehouse tasks find the root from the working directory
   use ExUnit.Case, async: false
 
-  # protects: testing/FR-1226, the refusal names an alias that records no pass; testing/FR-1227, a wrapped alias records its pass only when green
+  # protects: testing/FR-1226, the refusal names an alias that records no pass; testing/FR-1227, a wrapped alias records its pass only when green; testing/FR-1228, hook setup warns about an unwrapped gate alias
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -176,5 +176,36 @@ defmodule Gatehouse.GateAliasTest do
 
     assert in_scratch(dir, :wrap_steps, fn -> Mix.Project.config()[:aliases][:prepush] end) ==
              ["a", &IO.inspect/1, "gatehouse.passed.record prepush"]
+  end
+
+  defp githooks(dir) do
+    assert File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Githooks.run([]) end) == :ok
+    assert_received {:mix_shell, :info, ["git core.hooksPath -> " <> _]}
+  end
+
+  @tag scenario: "testing/FR-1228/S1"
+  test "setup names an unwrapped alias by its line and the step to append, and succeeds", %{
+    tmp_dir: dir
+  } do
+    repo!(dir, mix_exs("SetupUnwrapped", ~s(prepush: ["test"])))
+
+    githooks(dir)
+    assert_received {:mix_shell, :error, ["warning: " <> warning]}
+    assert warning =~ "mix.exs:12"
+    assert warning =~ "gatehouse.passed.record prepush"
+  end
+
+  @tag subject: "Gatehouse.AliasFinding/setup-quiet"
+  test "setup is quiet about wrapped gate aliases", %{tmp_dir: dir} do
+    repo!(
+      dir,
+      mix_exs(
+        "SetupWrapped",
+        ~s(prepush: ["test", "gatehouse.passed.record prepush"], precommit: ["gatehouse.run precommit"])
+      )
+    )
+
+    githooks(dir)
+    refute_received {:mix_shell, :error, _}
   end
 end
