@@ -1,6 +1,6 @@
 ## Why
 
-A loop host needed two more apt packages, `qpdf` and `poppler-utils`, which a product's print-form tests run. The base role installs `lagrange_base_packages + lagrange_base_extra_packages`, and the loop play sets `lagrange_base_extra_packages` as a play var from a list hard-coded in `LagrangeHost.Playbook`. A play var outranks an inventory's `group_vars`, so neither the host inventory nor a product extension has a supported way to add a package: the only way was to edit the kernel's list for a need that is the product's.
+A loop host needed two more apt packages, `qpdf` and `poppler-utils`, which a product's print-form tests run. The base role installs `lagrange_base_packages + lagrange_base_extra_packages`, and the loop play sets `lagrange_base_extra_packages` as a play var from a list hard-coded in `LagrangeHost.Playbook` (`packages/lagrange_host/lib/lagrange_host/playbook.ex:722`). A play var outranks an inventory's `group_vars`, so neither the host inventory nor a product extension has a supported way to add a package: the only way was to edit the kernel's list for a need that is the product's.
 
 This change follows `let-extensions-extend-the-host`, which lets an extension declare what it needs from the host (`platform/FR-072` one extension contract, `deployment/FR-095` playbook derived from the registered extensions). Its approved contract names no package list, so the need is a small change of its own that depends on it, not an edit of its approved text.
 
