@@ -31,3 +31,11 @@ The stub restic gains a third field in the held file, `holder`: `live` (default,
 
 - The drill restore (`product-restore-drill.j2`, a Python script) and `product-restore.j2` hold shared locks and are not refused by a stale shared lock, so they are left alone. A stale exclusive lock would still block them for 6 h; the proposal's recommendation is to add the helper to them in a follow-up change once this one has run on Axonn.
 - The signal line's `state=lock-cleared` is new. The status reader must show it as `ok` with a note rather than `units failed`; the first task checks how the reader treats an unknown state and adds the case if it does not.
+
+## Decisions recorded at implementation
+
+- The drill restore and the operator `restore files` stay out of this change; adding the helper to them is a follow-up once Axonn confirms the prune recovers (orchestrator pick, 2026-11-16).
+- Task 2.1 checks the status reader. `lagrange-status` matches signal lines with `state=(ok|fail)` only, so a `state=lock-cleared` line is ignored and the last ok or fail of the unit decides. A test case in `lagrange_status_test.exs` pins this; no reader change.
+- A lock that goes stale while a step is already waiting on it stays a non-goal; the next run's helper clears it (orchestrator pick, 2026-11-16).
+- The callers run the helper through `lagrange_backup_unlock` (default `/usr/local/sbin/<product>-restic-unlock`) so the tests can point them at the rendered helper.
+- The helper reads each lock with `cat lock` before `restic unlock`, because the lock is gone afterwards; the removed set is the listing before minus the listing after.

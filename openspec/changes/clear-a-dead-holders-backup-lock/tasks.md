@@ -1,6 +1,9 @@
 ## 1. Test and model
 
-- [ ] 1.1 Extend the stub restic in `packages/lagrange_host/test/backups_restic_locks_test.exs` with the `holder` field (`live` by default, `dead`), `unlock`, `list locks` and `cat lock`, and write `deployment/FR-411/S1` to `S4` first there; red with no helper. Update the "every restic step names its lock" test for the helper's `--no-lock` lines. Verify the new tests are red and the existing ones in the file stay green. Fault-injection plan: render the helper with `unlock --remove-all`; S4 fails and S2 loses the live lock. Oracle: a helper that unlocks nothing passes S2 and fails S1.
+- [x] 1.1 Extend the stub restic in `packages/lagrange_host/test/backups_restic_locks_test.exs` with the `holder` field (`live` by default, `dead`), `unlock`, `list locks` and `cat lock`, and write `deployment/FR-411/S1` to `S4` first there; red with no helper. Update the "every restic step names its lock" test for the helper's `--no-lock` lines. Verify the new tests are red and the existing ones in the file stay green. Fault-injection plan: render the helper with `unlock --remove-all`; S4 fails and S2 loses the live lock. Oracle: a helper that unlocks nothing passes S2 and fails S1.
+  Verify: `cd packages/lagrange_host && mix test test/backups_restic_locks_test.exs`: the four new tests are red on the base (no helper template to render), the eight existing ones stay green; `mix test --include local_play test/lagrange_status_test.exs` green, including the new `state=lock-cleared` case (the reader's signal pattern takes only ok and fail, so the line is ignored and the last ok or fail of the unit decides; no reader change was needed).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/templates/product-restic-unlock.j2 -- the helper does not exist on the base, so no lock is ever cleared
+  Caught-by: packages/lagrange_host/test/backups_restic_locks_test.exs -- "a lock whose holder is gone is cleared and named, then forget, prune and check run" (S1) and S2 to S4 fail at the render of the helper
 
 ## 2. Role
 
