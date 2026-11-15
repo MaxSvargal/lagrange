@@ -12,9 +12,9 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:236 -- "a file the code evaluates"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a file that fails to parse scanned as empty, as the module closure does
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:333 -- "a file the parser cannot read"
-- [ ] 1.2 Give a module defined in two files its nodes per file, add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure, and write `testing/FR-1296/S12` first, then add `mix gatehouse.reach --stats`. Done when `reach_test.exs` grades a two-file fixture and S12 green and `mix gatehouse.reach --compare` on this tree prints no pair over the files the module graph scans (the prototype printed 7, all from duplicate modules), and names each file outside them that the other pairs pass through, with their count. Oracle: merging the two files' nodes fails the fixture; an own reach that keeps the helper's reach fails S12.
-  Open: SCR-001 (accepted) makes an evaluated data file a leaf; SCR-002 (proposed) counts apart the pairs through files the module graph does not scan. On this tree `--compare` prints 0 pairs and 16463 through such files.
-  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs`, then `mix gatehouse.reach --compare` at the root
+- [x] 1.2 Give a module defined in two files its nodes per file, add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure, and write `testing/FR-1296/S12` first, then add `mix gatehouse.reach --stats`. Done when `reach_test.exs` grades a two-file fixture and S12 green and `mix gatehouse.reach --compare` on this tree prints no pair over the files the module graph scans (the prototype printed 7, all from duplicate modules), and names each file outside them that the other pairs pass through, with their count. Oracle: merging the two files' nodes fails the fixture; an own reach that keeps the helper's reach fails S12.
+  Note: SCR-001 (accepted) makes an evaluated data file a leaf; SCR-002 (accepted) counts apart the pairs through files the module graph does not scan. On tree `560525f3` `--compare` prints 0 pairs and 16463 through 41 such files, each named with its count (`ops/tiers.exs` and the test kit's `tiers.exs` 1037 tests each, `lagrange_hosting/test/shares.exs` 131, the packages' `mix.exs` 118 to 121, `config/config.exs` 91).
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (40 passed), then `mix gatehouse.reach --compare` at the root ("0 pair(s)")
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a local call reached the name in every file that defines the module
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:354 -- "a module defined in two files keeps its nodes per file"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the own reach was the full closure
@@ -27,6 +27,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:257 -- "the comparison counts apart the pairs through a file evaluated as code"
 - [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
   {no-behavior: a performance measurement; the result is graded by 1.1}
+  Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
