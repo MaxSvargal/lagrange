@@ -316,6 +316,54 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       assert :ok = LagrangeHost.ServeEdge.check_static([Map.put(@static, "adopt", true)])
     end
 
+    test "a domain-style static name is accepted and unsafe names are refused" do
+      site = %{@static | "name" => "wedding-dresses-cheap.com"}
+      assert :ok = LagrangeHost.ServeEdge.check_static([Map.put(site, "adopt", true)])
+      assert :ok = LagrangeHost.ServeEdge.check_static([%{@static | "name" => "a.b.c-d"}])
+
+      # the role writes NAME.caddy, so the adopted file is the hand-made one
+      writes = tasks("serve_static.yml")
+
+      set =
+        Enum.find(writes, &get_in(&1, ["ansible.builtin.set_fact", "lagrange_serve_static_file"]))
+
+      assert set["ansible.builtin.set_fact"]["lagrange_serve_static_file"] ==
+               "{{ lagrange_serve_sites }}/{{ lagrange_serve_static.name }}.caddy"
+
+      for bad <- [
+            "../etc",
+            "a/b",
+            "a..b",
+            "Wedding.com",
+            ".hidden",
+            "trailing.",
+            "-lead",
+            "a b",
+            ""
+          ] do
+        assert {:error, message} =
+                 LagrangeHost.ServeEdge.check_static([%{@static | "name" => bad}])
+
+        assert message =~ "name", bad
+      end
+    end
+
+    test "a serving row's name keeps the account-style rule" do
+      assert {:error, _} =
+               LagrangeHost.LoopRows.check(
+                 %{"name" => "dev1"},
+                 [],
+                 [
+                   %{
+                     "name" => "shop.example.com",
+                     "serve" => %{"domain" => "shop.example.com", "port" => 4950}
+                   }
+                 ],
+                 [],
+                 "inventory.yml"
+               )
+    end
+
     test "a list that is not rows is refused" do
       assert {:error, message} = LagrangeHost.ServeEdge.check_static(%{"name" => "x"})
       assert message =~ "lagrange_serve_static_sites"
