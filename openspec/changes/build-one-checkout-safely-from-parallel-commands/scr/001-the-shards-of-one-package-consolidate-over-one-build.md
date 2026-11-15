@@ -120,8 +120,8 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [ ] contract.yaml (scenarios `testing/FR-1229/S3` and `S4`)
-- [ ] specs/testing/spec.md (`testing/FR-1229` text and scenarios)
-- [ ] tasks.md (regenerate: a task for `Gatehouse.Tests.Lanes.run_lanes/3` and `compile_shared_build/1` in `packages/gatehouse`, tests in `packages/gatehouse/test/gatehouse/tests/`)
+- [x] specs/testing/spec.md (`testing/FR-1229` text and scenarios)
+- [x] tasks.md (regenerate: a task for `Gatehouse.Tests.Lanes.run_lanes/3` and `compile_shared_build/1` in `packages/gatehouse`, tests in `packages/gatehouse/test/gatehouse/tests/`)
 - [ ] tests for `testing/FR-1229/S3` and `S4`
 
 ## Alternatives considered

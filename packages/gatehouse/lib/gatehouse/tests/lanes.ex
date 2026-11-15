@@ -237,7 +237,9 @@ defmodule Gatehouse.Tests.Lanes do
   Runs `lanes` side by side, each its own `mix test`, a log per lane; a green
   lane prints its result line, a red one its log from the first failure. A
   `selection` reports its closure misses. Options: `root:`, `table:`,
-  `compile: false` to skip compiling the shared build first, `rss_cap:` the
+  `compile: false` to skip compiling the shared build first, `compile_lanes:
+  false` to let each lane compile its own directory instead of one compile
+  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
@@ -466,6 +468,17 @@ defmodule Gatehouse.Tests.Lanes do
     File.mkdir_p!(dir)
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
 
+    # testing/FR-1229: each lane directory compiles once, and its lanes only read the build.
+    # `--no-deps-check`, not `--no-compile`: a lane's compile is then a no-op
+    # over the fresh build that compiles no path dependency, so it writes no
+    # consolidated protocol, and it still counts as run in the lane's BEAM, so
+    # a suite's own in-process `Mix.Task.run("compile")` stays a no-op. Under
+    # `--no-compile` that call compiles for real from the test's working
+    # directory and drops the build from the code path.
+    compiled_once? = Keyword.get(opts, :compile_lanes, true)
+    if compiled_once?, do: compile_lane_dirs(lanes, root, table)
+    no_compile = if compiled_once?, do: ["--no-deps-check"], else: []
+
     started = System.monotonic_time(:second)
     peaks = self()
     rss_cap = Keyword.get_lazy(opts, :rss_cap, &Watch.cap/0)
@@ -502,7 +515,8 @@ defmodule Gatehouse.Tests.Lanes do
               [script]
 
             args ->
-              ["mix", "test" | with_max_cases(args, max_cases(table)) ++ compiled(table, app_dir)]
+              ["mix", "test" | with_max_cases(args, max_cases(table)) ++ compiled(table, app_dir)] ++
+                no_compile
           end
 
         Mix.shell().info("  #{name}: #{Enum.join(command, " ")} in #{app_dir}, #{log}")
@@ -1438,6 +1452,59 @@ defmodule Gatehouse.Tests.Lanes do
       {out, _status} -> Mix.raise("compile before the lanes failed\n" <> out)
     end
   end
+
+  # The env vars that pick the build a lane's `mix test` reads.
+  @build_vars ~w(MIX_ENV MIX_TARGET MIX_BUILD_PATH MIX_BUILD_ROOT MIX_DEPS_PATH)
+
+  # testing/FR-1229 (design D3 and D4): one `mix compile` in the test env per
+  # lane directory and build, one at a time, before any lane starts, so a
+  # lane run with `--no-deps-check` never writes the consolidated protocols its
+  # neighbours read. A directory that fails starts no lane at all.
+  defp compile_lane_dirs(lanes, root, table) do
+    failures =
+      lanes
+      |> Enum.filter(fn {_name, _dir, args, _env} -> is_list(args) end)
+      |> Enum.uniq_by(fn {_name, dir, _args, env} -> {Path.expand(dir, root), build_env(env)} end)
+      |> Enum.flat_map(fn {_name, dir, _args, env} -> compile_lane_dir(dir, root, table, env) end)
+
+    if failures != [] do
+      Mix.raise(
+        "compile before the lanes failed, so no lane started:\n" <>
+          Enum.map_join(failures, "\n", fn {app_dir, out} -> "#{shown_dir(app_dir)}:\n#{out}" end)
+      )
+    end
+
+    :ok
+  end
+
+  defp compile_lane_dir(app_dir, root, table, env) do
+    strict = Enum.filter(compiled(table, app_dir), &(&1 == "--warnings-as-errors"))
+
+    env =
+      env
+      |> Enum.reject(fn {key, _} -> key in ["MIX_TEST_PARTITION", "GATEHOUSE_ACTOR"] end)
+      |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}])
+      |> Enum.uniq_by(&elem(&1, 0))
+
+    # Through the shell, so `mix` is the one the lane's own PATH finds.
+    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | strict],
+           cd: Path.expand(app_dir, root),
+           env: env,
+           stderr_to_stdout: true
+         ) do
+      {_out, 0} ->
+        []
+
+      {out, _status} ->
+        [{app_dir, out |> String.split("\n") |> Enum.take(-40) |> Enum.join("\n")}]
+    end
+  end
+
+  defp build_env(env),
+    do: env |> Enum.filter(fn {key, _} -> key in @build_vars end) |> Enum.sort()
+
+  defp shown_dir(""), do: "the root"
+  defp shown_dir(app_dir), do: app_dir
 
   @doc """
   The step's queue (`testing/FR-1243`, design D3 and D4): the selected files
