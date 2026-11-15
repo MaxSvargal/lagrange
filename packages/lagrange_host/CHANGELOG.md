@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A roles manifest may name `packages:`, the apt packages its extension, library or product needs on a loop host. The loop play merges the manifests' lists, the kernel's first and each package once, into `lagrange_base_extra_packages`, and the base role installs that list plus `lagrange_base_host_packages`, which an inventory sets in `group_vars` and no play sets. List variables follow one pattern: platform default + extension part + host part, merged, never replaced. Converge the loop host to apply it (`deployment/FR-405`).
 - The `loop_host` role installs `lagrange-lane-gate` and, for every row marked prepush (or with `lane_gate: true`, unless `lane_gate: false`), `lagrange_loop_lane_gate_seats` (2) clones under `~/lane-gate` and `lane-gate-REPO.env`. `ssh HOST lagrange-lane-gate REPO < BUNDLE` runs `mix precommit` on the bundled tree in `lagrange-runs.slice` with `GATEHOUSE_LOCAL_ONLY=1`, streams it and exits with its status; it exits 75 when every seat is held or the idle cores (cores less the one-minute load) are below `lagrange_loop_lane_gate_floor` (4), and refuses a bundle over a commit the mirror does not hold. Converge the loop host to apply it (`deployment/FR-370`).
 - `mix host.deploy` appends one `host` row to the lessons journal when a deploy
   fails, degrades or meets a health finding, where Gatehouse is loaded and the
