@@ -9,4 +9,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate retire-the-pawl-adapter-from-the-plugin --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate retire-the-pawl-adapter-from-the-plugin --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
