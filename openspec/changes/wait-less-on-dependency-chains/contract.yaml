@@ -1,0 +1,78 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1293/S1
+    test: test/gatehouse/open_spec/dependency_met_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1293/S2
+    test: test/gatehouse/open_spec/dependency_met_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1293/S3
+    test: test/gatehouse/open_spec/dependency_met_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1293/S4
+    test: test/gatehouse/open_spec/dependency_met_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1293/S5
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1294/S1
+    test: test/gatehouse/open_spec/backed_edges_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1294/S2
+    test: test/gatehouse/open_spec/backed_edges_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1294/S3
+    test: test/gatehouse/open_spec/backed_edges_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1294/S4
+    test: test/gatehouse/open_spec/backed_edges_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1295/S1
+    test: test/gatehouse/open_spec/roadmap_chains_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1295/S2
+    test: test/gatehouse/open_spec/roadmap_chains_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1295/S3
+    test: test/gatehouse/open_spec/roadmap_chains_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1295/S4
+    test: test/gatehouse/open_spec/roadmap_chains_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1011/S5
+    test: test/gatehouse/open_spec/roadmap_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1178/S3
+    test: test/gatehouse/open_spec/ready_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-492/S1
+    test: test/lagrange/loop/watch_rank_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-492/S2
+    test: test/lagrange/loop/watch_rank_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-492/S3
+    test: test/lagrange/loop/watch_rank_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-492/S4
+    test: test/lagrange/loop/watch_rank_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-493/S1
+    test: test/lagrange/loop/metrics_chains_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-493/S2
+    test: test/lagrange/loop/metrics_chains_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-271/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-271/S4
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
