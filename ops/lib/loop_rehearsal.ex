@@ -130,9 +130,14 @@ defmodule Ops.LoopRehearsal do
   end
 
   @doc """
-  The open changes to rehearse before a prepush: the stale ones, and, when the
-  diff changes the loop's accounting, each open change the `loop.rehearsal`
-  step names that holds no `rehearsal.txt` (`coding-loop/FR-266`).
+  The changes to rehearse before a prepush: the open ones whose record is
+  stale, and, when the diff changes the loop's accounting, each change the
+  `loop.rehearsal` step names at `--scope all` whose record, open or
+  archived, is missing or stale (`coding-loop/FR-266`): the set that step
+  rejects, so a rehearsal of it passes the step. A change archived on the
+  branch is rehearsed into its archived directory; a deleted one is not.
+  `mix lagrange.loop rehearse --stale` selects through this function in the
+  workspace (`config/config.exs`).
   """
   @spec pending(Path.t(), keyword()) :: [String.t()]
   def pending(root, opts \\ []) do
@@ -147,7 +152,7 @@ defmodule Ops.LoopRehearsal do
         tree = tree(root)
 
         for name <- names(root, fork, paths, :all),
-            File.dir?(Path.join(root, "openspec/changes/#{name}")),
+            not gone?(root, name),
             tree != nil and recorded(root, name) != tree,
             do: name
       else
@@ -155,6 +160,27 @@ defmodule Ops.LoopRehearsal do
       end
 
     Enum.uniq(stale(root) ++ missing)
+  end
+
+  @doc """
+  The path, relative to `root`, a rehearsal of `name` writes its record to:
+  the open change's, or its newest archived directory's when the open one is
+  gone, as `mix lagrange.loop rehearse` writes it.
+  """
+  @spec record(Path.t(), String.t()) :: String.t()
+  def record(root, name) do
+    open = "openspec/changes/#{name}"
+
+    archived =
+      root
+      |> Path.join("openspec/changes/archive/????-??-??-#{name}")
+      |> Path.wildcard()
+      |> Enum.map(&Path.relative_to(&1, root))
+
+    dir =
+      if File.dir?(Path.join(root, open)) or archived == [], do: open, else: Enum.max(archived)
+
+    Path.join(dir, "rehearsal.txt")
   end
 
   defp accounting?(@loop <> rest),

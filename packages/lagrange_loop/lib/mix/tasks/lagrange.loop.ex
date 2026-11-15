@@ -44,7 +44,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
-      mix lagrange.loop rehearse --stale          # one turn for every open change whose rehearsal names another lib tree
+      mix lagrange.loop rehearse --stale          # one turn for every change the loop.rehearsal step would reject (config :lagrange_loop, :rehearsal_pending), else every open change whose rehearsal names another lib tree
       mix lagrange.loop rehearse CHANGE... --on HOST  # the same on the loop host HOST names; the record returns as a lane commit
       mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
@@ -467,13 +467,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       [model: opts[:model], profile: profile, progress: &say/1] ++
         if(cli = opts[:agent_cli], do: [executable: cli], else: [])
 
-    stale = if opts[:stale], do: Lagrange.Loop.Rehearsal.stale(root), else: []
+    stale = if opts[:stale], do: Lagrange.Loop.Rehearsal.pending(root), else: []
     on = opts[:on]
 
     case Enum.uniq(names ++ stale) do
       [] ->
         Mix.shell().info(
-          "no open change holds a rehearsal of another lib tree: nothing to rehearse"
+          "no change holds a missing or stale rehearsal of this lib tree: nothing to rehearse"
         )
 
       changes when on != nil ->
