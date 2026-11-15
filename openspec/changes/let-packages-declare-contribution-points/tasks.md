@@ -6,9 +6,12 @@
 
 ## 2. The checks
 
-- [ ] 2.1 Write `platform/FR-259/S1` and `platform/FR-259/S2` first in `packages/lagrange_resource/test/lagrange/contribution_check_test.exs` (S1) and `packages/lagrange_kernel/test/lagrange/contribution_boot_test.exs` (S2); red while a contribution with a missing callback compiles and a contribution to an unknown point boots. Then add the `@after_compile` behaviour check in `lagrange_resource` and a boot check in the kernel extension's `boot_checks/0`. Verify S1, S2. {tokens: 40000}
+- [ ] 2.1.1 Write `platform/FR-259/S1` first in `packages/lagrange_resource/test/lagrange/contribution_check_test.exs`; red while a contribution with a missing callback compiles. Then add the `@after_compile` behaviour check in `lagrange_resource`, failing the build with the missing callbacks named. Verify S1. {tokens: 20000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/contribution.ex -- skip the callback check when the behaviour has optional callbacks
   Caught-by: packages/lagrange_resource/test/lagrange/contribution_check_test.exs -- a contribution with no `send/2` fails the build
+- [ ] 2.1.2 After 2.1.1, write `platform/FR-259/S2` first in `packages/lagrange_kernel/test/lagrange/contribution_boot_test.exs`; red while a contribution to an unknown point boots. Then add a boot check in the kernel extension's `boot_checks/0` that stops the boot naming the module and the point no loaded application declares. Verify S2 and that S1 still passes. {tokens: 20000}
+  Fault-injection: the kernel extension's `boot_checks/0` -- leave the contribution check out of the list
+  Caught-by: packages/lagrange_kernel/test/lagrange/contribution_boot_test.exs -- a contribution to `:ghost` stops the boot naming the module and `:ghost`
 
 ## 3. The inventory
 
@@ -18,4 +21,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate let-packages-declare-contribution-points --strict`; run `mix gatehouse.openspec.check`. {tokens: 15000}
+- [ ] 4.1.1 Run `mix precommit` and fix what it reports in this change's files. Verify it exits 0. {tokens: 10000}
+- [ ] 4.1.2 After 4.1.1, run `openspec validate let-packages-declare-contribution-points --strict` and `mix gatehouse.openspec.check`. Verify each exits 0. {tokens: 5000}
