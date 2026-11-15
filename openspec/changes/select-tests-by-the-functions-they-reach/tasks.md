@@ -35,12 +35,18 @@
   Note: S1 to S6 grade the key here; their selection clauses (S1 selects nothing, S2's `--explain` line, S3 not selected, S4 and S5 selected) need the node selection and are graded with task 2.2.
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (49 passed), and the same with `GATEHOUSE_CLOSURE=node` plus `closure_triggers_test.exs` (52 passed)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` kept `:line` and `:column` in every node
-  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:64 -- "a comment or format change" (and :165, "a node that does not read its position keeps its key when it moves")
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:72 -- "a comment or format change" (and :179, "a node that does not read its position keeps its key when it moves")
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the node key took each reached code node's file bytes in place of the node's hash
-  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:104 -- "an unreached function of the same file changes" (and :187, "a change to an unreached function keeps the pass")
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:114 -- "an unreached function of the same file changes" (and :227, "a change to an unreached function keeps the pass")
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` stripped the positions of a node that names `__ENV__`
-  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:151 -- "a node that reads its position"
-- [ ] 2.2 Write `testing/FR-1297/S7`, `testing/FR-001/S7` and the new wording of `testing/FR-002/S4` first, then select by changed nodes in `Closure.affected_in/3` (base hashes from `git show` of the changed `.ex` files, Decision 6) and print node causes in `mix gatehouse.affected --explain`. Done when `node_key_test.exs`, `closure_test.exs` and `affected_test.exs` grade them green. Oracle: a selection that ignores a file which lost a node fails `testing/FR-1297/S5`; one that reads only the working tree's hashes fails S2.
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:164 -- "a node that reads its position"
+- [x] 2.2 Write `testing/FR-1297/S7`, `testing/FR-001/S7` and the new wording of `testing/FR-002/S4` first, then select by changed nodes in `Closure.affected_in/3` (base hashes from `git show` of the changed `.ex` files, Decision 6) and print node causes in `mix gatehouse.affected --explain`. Done when `node_key_test.exs`, `closure_test.exs` and `affected_test.exs` grade them green. Oracle: a selection that ignores a file which lost a node fails `testing/FR-1297/S5`; one that reads only the working tree's hashes fails S2.
+  Note: a change to a module's docs or types selects through its `{:docs, m}` node and `--explain` prints it as `<path>: @doc`, a form the requirement does not list.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_triggers_test.exs` (55 passed), and the same with `GATEHOUSE_CLOSURE=node` (55 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_seeds/4` ignored the nodes a file lost since the base and seeded only its changed nodes
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:148 -- "a removed function"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_seeds/4` took the base hashes from the working tree's scan in place of `git show` of the base
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:98 -- "a reached function changes" (and :131, :148, :164)
 
 ## 3. The way back and the replay (`testing/FR-1298`)
 

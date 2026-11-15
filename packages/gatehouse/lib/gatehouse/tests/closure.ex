@@ -387,17 +387,59 @@ defmodule Gatehouse.Tests.Closure do
     |> Base.encode16(case: :lower)
   end
 
-  def affected_in(%Graph{} = graph, changed, opts \\ []) do
-    changed = changed |> Enum.map(&Path.relative_to(&1, graph.root)) |> Enum.uniq() |> Enum.sort()
+  @doc """
+  `[{test, cause}]`, sorted by test: each test a change of `changed` selects,
+  with one cause. `removed:` lists `{path, modules}` of deleted files. Over
+  the node graph, `base:` names the ref whose blobs of the changed `.ex`
+  files give the base hashes (`testing/FR-1297`): a test is selected by a
+  node it reaches whose hash differs or that the base lacks, named
+  `<path>: <Module>.<name>`, `<path>: @<name>` or `<path>: body`; by any
+  node of a file that lost one; and by a changed file it reads.
+  """
+  def affected_in(graph, changed, opts \\ [])
+
+  def affected_in(%Graph{mode: :node} = graph, changed, opts) do
+    changed = relative(graph, changed)
+    globals = MapSet.new(graph.globals)
+    {wide, files} = Enum.split_with(changed, &(MapSet.member?(globals, &1) or local_global?(&1)))
+
+    by_rule =
+      for cause <- wide,
+          test <-
+            if(MapSet.member?(globals, cause), do: graph.tests, else: app_tests(graph, cause)),
+          do: {test, cause}
+
+    index = nodes_by_file(graph.reach)
+
+    removed =
+      for {path, files} <- removed_seeds(graph, opts),
+          file <- files,
+          seed <- wide_seeds(index, file, path),
+          do: seed
+
+    seeds = Enum.flat_map(files, &node_seeds(graph, index, &1, opts[:base])) ++ removed
+
+    labels = graph.reach.edges |> reverse() |> labeled(Enum.sort_by(seeds, &elem(&1, 1)))
+
+    by_node =
+      for test <- graph.tests,
+          label = labels[{:source, test}] || labels[{:source, helper(graph.settings, test)}],
+          do: {test, label}
+
+    sources = MapSet.new(Map.keys(graph.reach.scans))
+    scanned = Enum.filter(files, &MapSet.member?(sources, &1))
+    by_tree = for test <- graph.tree, scanned != [], do: {test, hd(scanned)}
+
+    (by_rule ++ by_node ++ by_tree)
+    |> Enum.reduce(%{}, fn {test, cause}, acc -> Map.put_new(acc, test, cause) end)
+    |> Enum.sort()
+  end
+
+  def affected_in(%Graph{} = graph, changed, opts) do
     globals = MapSet.new(graph.globals)
     reverse = reverse(graph.edges)
 
-    seeds =
-      Enum.map(changed, &{&1, [&1]}) ++
-        for {path, modules} <- Keyword.get(opts, :removed, []) do
-          {path,
-           for({file, names} <- graph.names, Enum.any?(names, &removed?(&1, modules)), do: file)}
-        end
+    seeds = Enum.map(relative(graph, changed), &{&1, [&1]}) ++ removed_seeds(graph, opts)
 
     seeds
     |> Enum.sort()
@@ -408,10 +450,7 @@ defmodule Gatehouse.Tests.Closure do
             graph.tests
 
           local_global?(cause) ->
-            Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
-
-          graph.mode == :node ->
-            node_selected(graph, starts)
+            app_tests(graph, cause)
 
           true ->
             reached = reach(reverse, starts)
@@ -422,37 +461,98 @@ defmodule Gatehouse.Tests.Closure do
             end)
         end
 
-      cause =
-        if graph.mode == :node and Reach.unparsed?(graph.reach, cause),
-          do: "unparsed: " <> cause,
-          else: cause
-
       Enum.reduce(selected, acc, &Map.put_new(&2, &1, cause))
     end)
     |> Enum.sort()
   end
 
-  # Every test whose node reach holds a node of one of the `files`, or whose
-  # closure is the whole tree and holds one of them.
-  defp node_selected(graph, files) do
-    files = MapSet.new(files)
+  defp relative(graph, changed),
+    do: changed |> Enum.map(&Path.relative_to(&1, graph.root)) |> Enum.uniq() |> Enum.sort()
 
-    starts =
-      for {node, tos} <- graph.reach.edges,
-          node <- [node | tos],
-          Enum.any?(Reach.file_of(node), &MapSet.member?(files, &1)),
-          uniq: true,
-          do: node
+  defp app_tests(graph, cause), do: Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
 
-    starts = starts ++ Enum.map(files, &{&1, :file})
-    reached = Reach.reach(%{graph.reach | edges: reverse(graph.reach.edges)}, starts)
-    sources = MapSet.new(for {path, _} <- graph.reach.scans, do: path)
+  # Each removed path with the files that name one of its modules.
+  defp removed_seeds(graph, opts) do
+    for {path, modules} <- Keyword.get(opts, :removed, []) do
+      {path,
+       for({file, names} <- graph.names, Enum.any?(names, &removed?(&1, modules)), do: file)}
+    end
+  end
 
-    Enum.filter(graph.tests, fn test ->
-      MapSet.member?(reached, {:source, test}) or
-        MapSet.member?(reached, {:source, helper(graph.settings, test)}) or
-        (test in graph.tree and Enum.any?(files, &MapSet.member?(sources, &1)))
-    end)
+  # The `{node, cause}` seeds a changed `path` starts: its changed and new
+  # nodes when the base is known and nothing was lost, else every node of
+  # the file; and the file itself as data.
+  defp node_seeds(graph, index, path, base) do
+    scan = graph.reach.scans[path]
+
+    cond do
+      Reach.unparsed?(graph.reach, path) ->
+        wide_seeds(index, path, "unparsed: " <> path)
+
+      base == nil or scan == nil or Path.extname(path) != ".ex" ->
+        wide_seeds(index, path, path)
+
+      true ->
+        case base_hashes(graph.root, base, path) do
+          :unparsed ->
+            wide_seeds(index, path, path)
+
+          before ->
+            case Enum.sort(Map.keys(before) -- Map.keys(scan.hashes)) do
+              [lost | _] ->
+                wide_seeds(index, path, node_cause(path, lost))
+
+              [] ->
+                [{{path, :file}, path}] ++
+                  for {local, hash} <- scan.hashes,
+                      before[local] != hash,
+                      do: {{path, local}, node_cause(path, local)}
+            end
+        end
+    end
+  end
+
+  defp wide_seeds(index, path, cause),
+    do: for(node <- [{path, :file} | Map.get(index, path, [])], do: {node, cause})
+
+  defp base_hashes(root, base, path) do
+    case System.cmd("git", ["show", "#{base}:#{path}"], cd: root, stderr_to_stdout: true) do
+      {source, 0} ->
+        case Reach.parse(source, path) do
+          %{unparsed: true} -> :unparsed
+          scan -> scan.hashes
+        end
+
+      _new ->
+        %{}
+    end
+  end
+
+  defp node_cause(path, {:fun, m, name}), do: "#{path}: #{Enum.join(m, ".")}.#{name}"
+  defp node_cause(path, {:attr, _m, name}), do: "#{path}: @#{name}"
+  defp node_cause(path, {:docs, _m}), do: "#{path}: @doc"
+  defp node_cause(path, _body_or_top), do: "#{path}: body"
+
+  defp nodes_by_file(reach) do
+    for {node, tos} <- reach.edges, n <- [node | tos], file <- Reach.file_of(n), reduce: %{} do
+      acc -> Map.update(acc, file, MapSet.new([n]), &MapSet.put(&1, n))
+    end
+    |> Map.new(fn {file, nodes} -> {file, MapSet.to_list(nodes)} end)
+  end
+
+  # Each node that reaches a seed, with the cause of the first seed found
+  # to reach it.
+  defp labeled(reverse, seeds) do
+    seen = Enum.reduce(seeds, %{}, fn {node, cause}, seen -> Map.put_new(seen, node, cause) end)
+    walk_labels(reverse, seeds, seen)
+  end
+
+  defp walk_labels(_reverse, [], seen), do: seen
+
+  defp walk_labels(reverse, [{node, cause} | rest], seen) do
+    next = reverse |> Map.get(node, []) |> Enum.uniq() |> Enum.reject(&is_map_key(seen, &1))
+    seen = Enum.reduce(next, seen, &Map.put(&2, &1, cause))
+    walk_labels(reverse, Enum.map(next, &{&1, cause}) ++ rest, seen)
   end
 
   def unpassed_in(%Graph{} = graph, store, tests \\ nil) do

@@ -271,7 +271,7 @@ defmodule Gatehouse.Tests.Affected do
           modules != [],
           do: {path, modules}
 
-    TestClosure.affected_in(graph, changed, removed: removed)
+    TestClosure.affected_in(graph, changed, removed: removed, base: ref)
   end
 
   defp git(root, args) do
