@@ -8,7 +8,10 @@
   Verify: `cd packages/lagrange_host && mix test test/host_deploy_digest_test.exs` 4 of 4 (a good deploy at :73, a failed cutover at :81, none printed at :94, the host half's print before activate at :102), with host_deploy_health, host_deploy_logs, host_deploy and host_report 29 of 29; S1's tag holds the digest the scripted `mix host.deploy --json` printed (`packages/lagrange_loop/test/lagrange/loop/staging_test.exs:114`); decision D11. Held: the host half's print end to end on a host runs with the Molecule turn.
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.deploy.ex -- digest/1 reads `digest VALUE` from the host's status command instead of the deploy log
   Caught-by: packages/lagrange_host/test/host_deploy_digest_test.exs:81 -- "a failed cutover names the build's digest, not the release still serving"
-- [ ] 1.3 Write `coding-loop/FR-045/S6` and `S7` first, then add `deploy --staging` as a command and MCP tool running the same stability rule without the quiet window, naming the caller in the tag; verify S6 and S7, and that S2 still passes; oracle: skipping the whole stability rule out of turn deploys under S7's hold.
+- [x] 1.3 Write `coding-loop/FR-045/S6` and `S7` first, then add `deploy --staging` as a command and MCP tool running the same stability rule without the quiet window, naming the caller in the tag; verify S6 and S7, and that S2 still passes; oracle: skipping the whole stability rule out of turn deploys under S7's hold.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/staging_test.exs` 30 of 30; S6 at :193 (the quiet window skipped, tag names the orchestrator, `log --staging` names it) and :215 (a head not green on `prepush` still refused), S7 at :233 (refused naming the hold, through `Staging.call/3` and `mix lagrange.loop deploy --staging --by orchestrator`); S2 at :255 still passes. The MCP tool `deploy` is the one-tool-per-command surface of `mix lagrange.loop deploy --staging`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/staging.ex -- `tick/4` skips `stable/5` entirely when out of turn, caught at :233
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/staging_test.exs:233 -- "coding-loop/FR-045/S7 out of turn under a hold is refused naming the hold"
 
 ## 2. Failure
 

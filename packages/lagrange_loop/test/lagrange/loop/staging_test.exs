@@ -190,6 +190,68 @@ defmodule Lagrange.Loop.StagingTest do
       assert message =~ "called by: runner"
     end
 
+    test "coding-loop/FR-045/S6 a deploy out of turn skips the quiet window and names its caller",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:waiting, _} = staging_tick(root, @deployed, now: later(10)).staging
+      assert ran() == []
+
+      assert {:deployed, %{commit: ^h}} =
+               Staging.call(root, "orchestrator", now: later(10), cmd: host(@deployed))
+
+      assert [{["--host", "staging", "--json"], _dir}] = deploys(ran())
+      assert_received {:worktree, ^h, []}
+      assert ref(root) == h
+      message = tag(root, "staging-#{today()}-1")
+      assert message =~ "called by: orchestrator"
+      assert message =~ "digest: #{@digest}"
+      assert loop!(root, ["log", "--staging"]) =~ ~r/staging_deployed .*by=orchestrator/
+    end
+
+    test "coding-loop/FR-045/S6 the rest of the rule still holds out of turn", %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+
+      # not graded green: the head is graded in a scratch worktree, red here
+      assert {:waiting, reason} =
+               Staging.call(root, "orchestrator",
+                 now: later(10),
+                 cmd: host(@deployed),
+                 grade: grader(false)
+               )
+
+      assert reason =~ "prepush"
+      assert deploys(ran()) == []
+      assert ref(root) == nil
+    end
+
+    test "coding-loop/FR-045/S7 out of turn under a hold is refused naming the hold",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      Staging.pause(root, "person", "someone is testing")
+
+      assert {:waiting, reason} =
+               Staging.call(root, "orchestrator", now: later(31), cmd: host(@deployed))
+
+      assert reason =~ "hold staging"
+      assert deploys(ran()) == []
+      assert ref(root) == nil
+
+      assert_raise Mix.Error, ~r/hold staging/, fn ->
+        loop!(root, ["deploy", "--staging", "--by", "orchestrator"])
+      end
+
+      assert deploys(ran()) == []
+    end
+
     test "coding-loop/FR-045/S2 a landing inside the quiet window waits for the window",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
