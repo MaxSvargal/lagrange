@@ -2,6 +2,8 @@
 
 `axonn-backup-files-prune.service` has failed on the Axonn production host since 2026-11-15 04:30 (MEASURED 2026-11-16): `unable to create lock in backend: repository is already locked by PID 1271334 ... lock was created at 2026-11-13 20:30:01 (38h ago)`. PID 1271334 no longer runs. The prune waits 6 h on `--retry-lock`, then fails; the status reader shows `units failed`, and `mix host.deploy` exits 3 after a good cutover. Nothing in the role clears a lock whose holder is gone, so a killed restore, drill or snapshot stops the weekly prune, and every later prune, until a person runs `restic unlock` on the host.
 
+The repository lock is taken by the backup units the `backups` role installs; the clearing step is `packages/lagrange_host/priv/ansible/roles/backups/templates/product-restic-unlock.j2:2`.
+
 ## What Changes
 
 - The role installs one small root helper, `<product>-restic-unlock`, and the files snapshot and the files prune run it before each restic step that takes a repository lock (`backup`, `forget`, `prune`, `check`).
