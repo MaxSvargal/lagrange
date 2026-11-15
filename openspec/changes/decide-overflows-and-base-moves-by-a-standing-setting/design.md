@@ -149,6 +149,9 @@ No data migration. Unset, the loop behaves as today. Rollback: remove
 
 ## Open questions
 
+Decided 2026-11-15 by a person (standing permission 13): each
+recommendation below is taken.
+
 - Set `standing: [overflow: :split, base_moved: :merge]` in this
   repository's `.gatehouse.exs` (task 4.1)? Recommendation: yes, with
   `reserve: [:critical]`.

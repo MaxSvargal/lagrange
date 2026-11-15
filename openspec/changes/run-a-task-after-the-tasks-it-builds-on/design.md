@@ -166,6 +166,9 @@ cause, and a withdrawn run stays withdrawn.
 
 ## Open questions
 
+Decided 2026-11-15 by a person (standing permission 13): each
+recommendation below is taken.
+
 - Switch D4 from a withdrawal to an answer delivered by the watch once
   `hand-an-answer-back-to-the-watch` lands? Recommendation: no; keep the
   withdrawal until a measured dependency run shows a kept diff worth

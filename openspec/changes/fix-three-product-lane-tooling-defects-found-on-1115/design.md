@@ -116,6 +116,9 @@ ignores `config_dir:` and `{subject:}`.
 
 ## Open questions
 
+Decided 2026-11-15 by a person (standing permission 13): each
+recommendation below is taken.
+
 - The default `config_dir`: `~/.claude` of the loop's user, or refuse to
   start without an explicit `config_dir:`? Recommendation: `~/.claude`,
   since the sign-in check now names it on a refusal.
