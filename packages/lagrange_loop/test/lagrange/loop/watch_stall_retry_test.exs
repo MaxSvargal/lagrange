@@ -289,4 +289,41 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
     tick(root, now: after_stall(loop, 41))
     assert items(root, "stalled") == []
   end
+
+  @tag scenario: "coding-loop/FR-479/S1"
+  test "the wait lines name the three cases and a dependant names its blocker's case",
+       %{dir: dir} do
+    one = planned("status: approved\n", %{tasks: tasks(["2.1 Second"])})
+
+    root =
+      repo!(dir, %{
+        "c1" => one,
+        "c2" => one,
+        "c3" => one,
+        "d" => planned("status: approved\ndepends_on: [c1]\n", %{tasks: tasks(["1.1 First"])})
+      })
+
+    c3 = for _ <- 1..3, do: stalled!(root, "c3")
+    c2 = stalled!(root, "c2")
+    move_main!(root)
+    head = git!(root, ["rev-parse", "HEAD"])
+    c1 = stalled!(root, "c1")
+
+    decision = tick(root, now: after_stall(c2, 10))
+    assert decision.start == []
+
+    c1_line = "its loop #{short(c1.id)} stalled; retries when main moves past #{short(head)}"
+    assert wait(decision, "c1") =~ c1_line <> " (retry 1 of 2)"
+
+    at = after_stall(c2, 30) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    assert wait(decision, "c2") =~
+             "its loop #{short(c2.id)} stalled; retries at #{at} (retry 1 of 2)"
+
+    assert wait(decision, "c3") =~
+             "its loop #{short(List.last(c3).id)} stalled 2 of 2; asks a person"
+
+    assert wait(decision, "d") =~
+             "c1, whose loop #{short(c1.id)} stalled; retries when main moves past #{short(head)} (retry 1 of 2)"
+  end
 end

@@ -25,7 +25,7 @@
 - [x] 4.1 After 2.2, write `coding-loop/FR-478/S1` to `S4` first in `watch_stall_retry_test.exs`; red while a third identical stall still retries. Then add `Stalls.alert/3` (design D7), called in the tick beside `Refusals.alert/3`, and the run-of-identical-stalls count (D6). Verify S1 to S4. {tokens: 40000}
   Fault-injection: the count includes stalls on other tasks, and then the item is opened with `Inbox.open/2` so `on_wait` never runs.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`.
-- [ ] 4.2 After 4.1, write `coding-loop/FR-479/S1` first in the same file; red while the line reads "does not start it again". Then build the three texts in `Stalls` and use them in `decide/2` and `blocker/4` (design D9). Verify S1 and `watch_unit_test.exs`. {tokens: 25000}
+- [x] 4.2 After 4.1, write `coding-loop/FR-479/S1` first in the same file; red while the line reads "does not start it again". Then build the three texts in `Stalls` and use them in `decide/2` and `blocker/4` (design D9). Verify S1 and `watch_unit_test.exs`. {tokens: 25000}
   Fault-injection: the dependant's blocker keeps "ended stalled".
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`.
 
