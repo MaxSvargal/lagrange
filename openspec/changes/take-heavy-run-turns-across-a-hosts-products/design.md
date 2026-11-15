@@ -32,3 +32,18 @@ exists for hand-run Molecule scenarios.
 
 - A run that hangs holds the host seat for every product. The existing
   wait print names it, and the runs' own timeouts still apply.
+
+## Amendment 2026-11-15: D3 on the loop host
+
+`queue-heavy-runs-and-wait-on-them-by-id` (its D6) made `mix gatehouse.heavy -- CMD`
+outside a heavy run an `enqueue` and a `wait`: the command runs in a unit of its own in
+`heavy.slice`, and a stopped caller leaves it running or queued. A `lagrange-prepush`
+unit that is cancelled or superseded (`deployment/FR-318`) would then leave its proof
+holding the one host seat. So on the loop host the unit runs the product's gate through
+`mix gatehouse.run prepush` when the host declares a bound, as it already does with a
+queue set: the wrapper holds the product seat and then the host seat in the unit's own
+process, the kernel frees both when the unit stops, and a product alias that takes no
+seat of its own (RESHER's `mix prepush`) takes its turn. A product run by hand keeps
+`mix gatehouse.heavy --`, and a queued run takes the host seat at admission
+(`Gatehouse.HeavyRun.admit/1`). The bound reaches the loop's own units through
+`~/.config/environment.d/60-lagrange-host-heavy.conf`, which the user manager reads.

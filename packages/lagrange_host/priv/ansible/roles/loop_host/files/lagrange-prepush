@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, coding-loop/FR-389).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
@@ -168,7 +168,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   # of this one, read in the mirror (deployment/FR-386).
   mirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
   [ -d "$mirror" ] || mirror="$(seat_clone 1)"
-  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
+  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
   [ -n "$id" ] || die "the queue gave no id for $s"
   echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
   printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
@@ -252,6 +252,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
+  --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
   --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   ${heavy_env[@]+"${heavy_env[@]}"} \
@@ -268,7 +269,13 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
     prepare_assets() { "$browser" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME"; }
     # With a queue set the alias of the product runs through the gate wrapper, so a green run records its pass (`testing/FR-1226`).
-    run_gate() { if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}; else mix prepush ${since:+--since "$since"}; fi; }
+    # Under a host bound it runs through the wrapper too, which holds the product seat and then the host seat for the
+    # life of the unit, so a product alias that takes no seat of its own takes its turn on the host (`testing/FR-1231`).
+    run_gate() {
+      if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
+      elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
+      else mix prepush ${since:+--since "$since"}; fi
+    }
     # The derive phase (coding-loop/FR-389): one rehearsal turn for every open change whose record names another lib
     # tree, the baseline rows that no longer hold dropped, then the patch that took SHA to the tree the steps prove and
     # that tree beside the exit file. A failed turn or drop leaves its records to the steps that judge them.
