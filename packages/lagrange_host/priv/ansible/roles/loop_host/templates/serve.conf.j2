@@ -1,4 +1,5 @@
-# Written by the loop_host role (deployment/FR-346); read by lagrange-serve; a hand edit is restored.
+# Written by the loop_host role (deployment/FR-346, deployment/FR-404); read by lagrange-serve; a hand edit is restored.
+SERVE_DOMAIN={{ lagrange_serve.domain | quote }}
 SERVE_USER={{ lagrange_serve_user | quote }}
 SERVE_RELEASE={{ lagrange_serve.release | quote }}
 SERVE_PORT={{ lagrange_serve.port | string | quote }}

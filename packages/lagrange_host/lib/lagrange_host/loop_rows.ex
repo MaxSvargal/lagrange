@@ -221,12 +221,22 @@ defmodule LagrangeHost.LoopRows do
     |> Enum.with_index(1)
     |> Enum.find_value(:ok, fn
       {%{"serve" => serve} = row, index} ->
-        if reason = serve_refusal(label(row, index), serve, taken),
-          do: {:error, "#{path}: row #{label(row, index)} of lagrange_loop_repos #{reason}"}
+        name = label(row, index)
+
+        if reason = serve_name_refusal(name) || serve_refusal(name, serve, taken),
+          do: {:error, "#{path}: row #{name} of lagrange_loop_repos #{reason}"}
 
       _row ->
         nil
     end)
+  end
+
+  # The loop owner's sudoers entry names the row first; a name like `--link` would reach
+  # another form of lagrange-serve (`deployment/FR-404`).
+  defp serve_name_refusal(name) do
+    if Regex.match?(@account, name),
+      do: nil,
+      else: "has a row name that is no account name; a serving row is named like shop or shop_two"
   end
 
   defp serve_refusal(_name, serve, _taken) when not is_map(serve),
