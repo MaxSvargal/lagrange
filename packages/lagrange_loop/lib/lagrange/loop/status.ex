@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> approved(root) <> text
 
     case profile do
       nil -> text
@@ -199,6 +199,16 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # The approved changes of the checkout in the watch's start order, each
+  # with the changes waiting on it and an inherited priority's source
+  # (`coding-loop/FR-492`).
+  defp approved(root) do
+    case Lagrange.Loop.Watch.approved(root) do
+      [] -> ""
+      lines -> Enum.join(["Approved:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
     end
   end
 
