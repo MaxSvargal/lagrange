@@ -140,3 +140,5 @@ MEASURED 2026-11-15 on loop host dev1, transcripts of the last 2 days (265 loop 
 ## From the dependency chains the loop waits behind (`wait-less-on-dependency-chains`)
 
 MEASURED 2026-11-16 at `server/main` `5169f4fe9` over the open changes' metadata, tasks and deltas: 148 of 293 open changes wait on an open dependency; the longest chain has 18 links; 16 changes have every task ticked and are not archived; 104 of 335 open edges cite no requirement id of the dependency, 53 of them not named in the proposal either; read as met once cited work landed and with those 53 edges dropped, 101 would wait and the longest chain would have 16 links. Record: `2026.md`; the change's design, Evidence.
+
+MEASURED 2026-11-16 at `lane/wait-chains` `70074652e` with `mix gatehouse.openspec.roadmap --chains`: under the met rule 101 of 294 open changes wait (34%), the longest chain has 16 links from `spend-the-prepush-on-what-changed` to `drive-a-loop-from-a-chat-within-limits`, and 16 have every task ticked and are not archived; with `--rule archived` 138 wait (47%) and the longest chain has 18 links. The two ceilings were set to 34 and 16. Record: `2026.md`.

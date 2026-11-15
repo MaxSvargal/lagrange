@@ -57,5 +57,6 @@
 
 ## 6. Figures and gates
 
-- [ ] 6.1 Record the figures of `mix gatehouse.openspec.roadmap --chains` and `--chains --rule archived` on the lane's head as a MEASURED row in `docs/agents/measurements.md` and its record in `docs/measurements/2026.md`, under this change's heading. Verify: both rows name the sha and the date, and `mix gatehouse.openspec.check` exits 0. {no-behavior: a measurement record} {tokens: 8000}
+- [x] 6.1 Record the figures of `mix gatehouse.openspec.roadmap --chains` and `--chains --rule archived` on the lane's head as a MEASURED row in `docs/agents/measurements.md` and its record in `docs/measurements/2026.md`, under this change's heading. Verify: both rows name the sha and the date, and `mix gatehouse.openspec.check` exits 0. {no-behavior: a measurement record} {tokens: 8000}
+  Verify: both rows name `lane/wait-chains` `70074652e` and 2026-11-16: met rule 101 of 294 waiting (34%), longest chain 16; archived rule 138 (47%), longest chain 18. `mix gatehouse.openspec.check` exits 0 (two SpecBytes advisories on `openspec/specs`, also on the base).
 - [ ] 6.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate wait-less-on-dependency-chains --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
