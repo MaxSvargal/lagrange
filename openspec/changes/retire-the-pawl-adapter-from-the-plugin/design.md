@@ -38,15 +38,17 @@ lagrange.loop setup`.
 ## Reuse record
 
 - `test/claude_plugin_test.exs` already reads the shipped plugin files
-  for `coding-loop/FR-120` and `verification/FR-1061`; the new scenario
-  reuses its file listing.
+  for `coding-loop/FR-120` and `verification/FR-1061`. The new scenarios
+  go in their own `test/shipped_plugin_loop_test.exs`: `test_integrity`
+  fails an existing test file changed with no `lib/` or `priv/` change,
+  which a test-first task is.
 - `principles_template_test.exs` already lists pawl among product names
   for `platform/FR-215`; this change does not duplicate that check, which
   covers only the principles template.
 
 ## Enforcement
 
-`platform/FR-220/S1` in `test/claude_plugin_test.exs`, run by
+`platform/FR-220/S1` in `test/shipped_plugin_loop_test.exs`, run by
 `package_tests` in `mix precommit`.
 
 ## Risks

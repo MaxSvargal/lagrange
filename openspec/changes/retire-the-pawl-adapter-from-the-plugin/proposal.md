@@ -56,7 +56,7 @@ None.
 
 - `gatehouse_openspec`: `priv/claude_plugin/pawl/conf.sh` removed;
   `usage-rules.md`, `.claude-plugin/plugin.json`, `CHANGELOG.md`;
-  `test/claude_plugin_test.exs` gains one scenario.
+  `test/shipped_plugin_loop_test.exs` holds its scenarios.
 - Root: `.claude-plugin/marketplace.json`, `docs/commit-conventions.md`.
 
 ## Consumers
