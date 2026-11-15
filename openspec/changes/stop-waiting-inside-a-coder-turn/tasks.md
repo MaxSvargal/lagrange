@@ -1,8 +1,8 @@
 ## 1. The coder's rule
 
-- [ ] 1.1 Write `coding-loop/FR-480/S1` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`; red on the base, whose system prompt says to wait for a completion notice and whose fixed text names no affected tests. Then change `RolePrompt`'s coder `@stop` lines and `Prompt`'s `@system` (design D1). Verify S1 and the rest of `coder_prompt_test.exs`. {tokens: 30000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex -- keep "run the commit gate" in the coder's stop lines
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs -- the fixed text names `mix precommit`
+- [x] 1.1 Write `coding-loop/FR-480/S1` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`; red on the base, whose system prompt says to wait for a completion notice and whose fixed text names no affected tests. Then change `RolePrompt`'s coder `@stop` lines and `Prompt`'s `@system` (design D1). Verify S1 and the rest of `coder_prompt_test.exs`. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex -- the closing-note stop line got "run `mix precommit`," back after the affected-tests clause
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs:172 -- "the coder's prompt names the affected tests and leaves the gate to the runner" (refute `mix precommit`)
 - [ ] 1.2 After 1.1, write `coding-loop/FR-483/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs` with the golden file `packages/lagrange_loop/test/fixtures/loop/prompts/coder_system.txt` holding design D6's text; red on the base, which holds no tagged block. Then replace the last sentence of `Prompt`'s `@system` with the three blocks of D6. Verify S1, S2 and `prompt_budget_test.exs`. {tokens: 30000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- drop the `Bad:` line of `<long_jobs>`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs -- S2 finds `<long_jobs>` without a `Bad:` line

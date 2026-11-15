@@ -16,7 +16,9 @@ defmodule Lagrange.Loop.RolePrompt do
         "and any git command you run names the worktree with one `-C` and its absolute path: " <>
         "`git -C WORKTREE ...`.",
       "At the soft share, reach a stable point and end the turn with a partial closing note.",
-      "End each task's turn with the closing note's JSON."
+      "Run `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, " <>
+        "then end each task's turn with the closing note's JSON: the runner's check after the turn is " <>
+        "the task's proof, and its findings come back as your next prompt."
     ],
     planner: [
       "The runner commits the change's planning files; make no commit of your own.",

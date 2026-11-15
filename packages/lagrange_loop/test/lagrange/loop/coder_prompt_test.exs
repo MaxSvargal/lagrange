@@ -156,4 +156,22 @@ defmodule Lagrange.Loop.CoderPromptTest do
       assert {:protocol, "Follow `lagrange-lane-protocol`."} in lines
     end
   end
+
+  @tag scenario: "coding-loop/FR-480/S1"
+  test "the coder's prompt names the affected tests and leaves the gate to the runner", %{
+    dir: dir
+  } do
+    root = repo!(dir, change(false))
+    {{:ok, :converged, _}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
+    [first] = ScriptedAgent.requests(script)
+    system = Lagrange.Loop.Prompt.system()
+
+    for text <- [first.prompt, system] do
+      assert text =~ "mix gatehouse.affected --since HEAD"
+      assert text =~ "the runner's check after the turn is the task's proof"
+      refute text =~ "mix precommit"
+      refute text =~ "mix prepush"
+      refute text =~ "mix gatehouse.run"
+    end
+  end
 end

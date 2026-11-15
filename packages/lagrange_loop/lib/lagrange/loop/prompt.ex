@@ -17,7 +17,9 @@ defmodule Lagrange.Loop.Prompt do
   point, end your turn with the closing note the output schema asks for: what you did, what is \
   fragile, and what comes next. When the task cannot be done in this checkout, because another \
   change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
-  blocker and change nothing. Batch independent tool calls in one message, and wait for a \
+  blocker and change nothing. Before you end a task's turn, run `mix format` and \
+  `mix gatehouse.affected --since HEAD` in the foreground and fix what fails: the runner's check \
+  after the turn is the task's proof. Batch independent tool calls in one message, and wait for a \
   backgrounded job's completion notice rather than polling.\
   """
 
