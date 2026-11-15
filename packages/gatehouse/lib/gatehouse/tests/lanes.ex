@@ -11,6 +11,7 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
@@ -508,7 +509,13 @@ defmodule Gatehouse.Tests.Lanes do
               give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
-              if status == 0, do: record_lane(root, lane_key, began)
+
+              if status == 0 do
+                ms = System.monotonic_time(:millisecond) - began
+                record_lane(root, lane_key, ms)
+                send(peaks, {:lane_ms, name, ms})
+              end
+
               status
             end
           end)
@@ -546,6 +553,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     Agent.stop(partitions)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
+    check_predictions(root)
 
     if selection,
       do:
@@ -648,12 +656,35 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp record_lane(root, lane_key, began) when is_binary(lane_key) do
-    ms = System.monotonic_time(:millisecond) - began
+  # testing/FR-1244: each passed lane of the queue writes its prediction row,
+  # and the step names a lane past `tests: [targets: [prediction_factor:]]`.
+  defp check_predictions(root) do
+    checks = Map.get(Process.get(:gatehouse_queue_plan) || %{}, :lanes, %{})
+    store = Store.default(root)
+    factor = Keyword.get(Settings.get(root).targets || [], :prediction_factor, 2)
+
+    lanes =
+      for {name, ms} <- lane_times([]), check = checks[name], check != nil do
+        Prediction.record(store, check.dir, check.base_ms, check.predicted_ms, ms)
+        Map.merge(check, %{name: name, actual_ms: ms})
+      end
+
+    for line <- Prediction.misses(lanes, factor), do: Mix.shell().info(line)
+  end
+
+  defp lane_times(acc) do
+    receive do
+      {:lane_ms, name, ms} -> lane_times([{name, ms} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  defp record_lane(root, lane_key, ms) when is_binary(lane_key) do
     Store.record_duration(Store.default(root), lane_key, :lane, ms)
   end
 
-  defp record_lane(_root, _lane_key, _began), do: :ok
+  defp record_lane(_root, _lane_key, _ms), do: :ok
 
   defp not_started([]), do: ""
 
@@ -1295,6 +1326,11 @@ defmodule Gatehouse.Tests.Lanes do
       plain: Store.durations(store, :plain)
     }
 
+    # testing/FR-1244: the per-test times a file with no row counts, and
+    # each directory's measured ratio.
+    tests = Store.durations(store, :tests)
+    measured = Prediction.rows(store)
+
     case Enum.reject(selection.tests, fn test ->
            Enum.any?(dirs, &Affected.in_dir?(test, &1))
          end) do
@@ -1326,8 +1362,15 @@ defmodule Gatehouse.Tests.Lanes do
               into: %{},
               do: {Path.relative_to(test, app_dir), ms}
 
+        app_root = Path.expand(app_dir, root)
+        missing = Enum.reject(files, &is_map_key(relative, &1))
+        ratio = Prediction.ratio(Map.get(measured, app_dir, []))
+
         weighted =
-          Affected.async_weighted(relative, files, Path.expand(app_dir, root), max_cases)
+          relative
+          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir))
+          |> Affected.async_weighted(files, app_root, max_cases)
+          |> Map.new(fn {file, ms} -> {file, Prediction.scale(ms, ratio)} end)
 
         ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
         partitioned? = count != nil and min(count, length(files)) > 1
@@ -1341,6 +1384,8 @@ defmodule Gatehouse.Tests.Lanes do
               kind: kind,
               files: files,
               weighted: weighted,
+              missing: missing,
+              ratio: ratio,
               partitioned?: partitioned?
             }
       end)
@@ -1352,8 +1397,13 @@ defmodule Gatehouse.Tests.Lanes do
     items = Enum.flat_map(groups, &items(&1, share))
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
-    # testing/FR-1243: the step's predicted wall time, kept for its bound.
-    Process.put(:gatehouse_queue_plan, %{total_ms: total, longest_ms: longest})
+    # testing/FR-1243: the step's predicted wall time, kept for its bound;
+    # testing/FR-1244: each item's prediction, checked when it ends.
+    Process.put(:gatehouse_queue_plan, %{
+      total_ms: total,
+      longest_ms: longest,
+      lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
+    })
 
     if items != [] do
       Mix.shell().info(
@@ -1363,7 +1413,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     items
-    |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane} ->
+    |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane, _check} ->
       {rank, -Map.get(recorded, Affected.lane_key(app_dir, args), predicted), elem(lane, 0)}
     end)
     |> Enum.map(&elem(&1, 2))
@@ -1425,7 +1475,14 @@ defmodule Gatehouse.Tests.Lanes do
           _alone -> env
         end
 
-      {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}}
+      check = %{
+        dir: app_dir,
+        base_ms: round(predicted / group.ratio),
+        predicted_ms: predicted,
+        missing: Enum.filter(files, &(&1 in group.missing))
+      }
+
+      {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}, check}
     end
   end
 

@@ -149,6 +149,20 @@ converting tests (proposal, Non-Goals).
   the store's. Each finished item writes a `:prediction` row (directory,
   predicted ms, actual ms) through `Store.record_duration/4`, keyed by
   directory so it recurs, unlike today's file-set digest.
+  *As built (task 3.1):* the directory is the lane's directory (the base
+  lane's `app_dir`), for the `:prediction` rows and for the per-test median
+  alike. A row holds three figures: the files' prediction before scaling,
+  the scaled prediction the lane printed, and the actual time. The scaling
+  ratio is actual over the files' prediction, so a directory that keeps
+  running three times slow stays scaled by three instead of swinging back
+  once its scaled predictions start to hold; the factor check and the
+  report read actual over the scaled prediction. No separate start cost is
+  added: a lane's actual time includes its VM start and compile, so the
+  ratio carries it. Only a lane that passed writes a row, since a failed
+  lane stops early. A file that defines no test counts as one test, and a
+  store with no recorded test at all counts 100 ms a test. With no
+  `prediction_factor` set the factor is 2, the recommendation of Open
+  Question 3, until task 7.1 sets the target.
 - **D6. CPU over wall is measured by the run, for the run.** `Gatehouse.Tests.Watch`
   already walks each lane's process tree for its RSS cap; it also sums the
   tree's CPU time (`ps -o time`) at each sample. On Linux the step also
