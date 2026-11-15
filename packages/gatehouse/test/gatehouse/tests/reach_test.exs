@@ -11,11 +11,14 @@ defmodule Gatehouse.Tests.ReachTest do
   `testing/FR-1296/S9` -- a file read as data is a leaf.
   `testing/FR-1296/S10` -- a file the code evaluates is followed as code.
   `testing/FR-1296/S11` -- a file the parser cannot read is selected, named `unparsed:`.
+  `testing/FR-1296/S12` -- the own reach leaves out the helper and the globals.
+  A module defined in two files keeps its nodes per file.
   """
   # protects: testing/FR-1296
   use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.ReachReport
 
   @moduletag :tmp_dir
   @test "test/fx/a_test.exs"
@@ -251,6 +254,29 @@ defmodule Gatehouse.Tests.ReachTest do
     assert "lib/fx/b.ex" in closure
   end
 
+  test "an evaluated file whose own code evaluates nothing names files as data",
+       %{tmp_dir: root} do
+    project!(root, %{
+      "lib/fx/a.ex" => """
+      defmodule Fx.A do
+        def f, do: Code.eval_file("support/settings.exs")
+      end
+      """,
+      "support/settings.exs" => ~s|[sources: ["lib/fx/e.ex"]]\n|,
+      "lib/fx/e.ex" => """
+      defmodule Fx.E do
+        def h, do: Fx.B.h()
+      end
+      """,
+      "lib/fx/b.ex" => leaf("B"),
+      @test => test_calling("Fx.A.f()")
+    })
+
+    closure = closure(root)
+    assert "lib/fx/e.ex" in closure
+    refute "lib/fx/b.ex" in closure
+  end
+
   @tag scenario: "testing/FR-1296/S11"
   test "a file the parser cannot read", %{tmp_dir: root} do
     project!(root, %{
@@ -271,5 +297,50 @@ defmodule Gatehouse.Tests.ReachTest do
 
     assert Closure.affected(root, ["lib/fx/a.ex"], mode: :node, ports: %{}) ==
              [{@test, "unparsed: lib/fx/a.ex"}]
+  end
+
+  test "a module defined in two files keeps its nodes per file", %{tmp_dir: root} do
+    project!(root, %{
+      "support/one.exs" => """
+      defmodule Fx.Task do
+        def run, do: step()
+        defp step, do: Fx.B.h()
+      end
+      """,
+      "support/two.exs" => """
+      defmodule Fx.Task do
+        def run, do: :ok
+        defp step, do: Fx.C.k()
+      end
+      """,
+      "lib/fx/b.ex" => leaf("B"),
+      "lib/fx/c.ex" => leaf("C"),
+      @test => test_calling(~s|Code.require_file("support/one.exs")|),
+      "test/fx/two_test.exs" =>
+        String.replace(test_calling(~s|Code.require_file("support/two.exs")|), "ATest", "TwoTest")
+    })
+
+    closure = closure(root)
+    assert "lib/fx/b.ex" in closure
+    refute "support/two.exs" in closure
+    refute "lib/fx/c.ex" in closure
+  end
+
+  @tag scenario: "testing/FR-1296/S12"
+  test "the own reach leaves out the helper and the globals", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/fx/a.ex" => leaf("A"),
+      "lib/fx/k.ex" => "defmodule Fx.K do\n  def boot, do: :ok\nend\n",
+      "test/test_helper.exs" => "Fx.K.boot()\nExUnit.start()\n",
+      @test => test_calling("Fx.A.h()")
+    })
+
+    graph = Closure.build(root, mode: :node, ports: %{})
+
+    assert ReachReport.stats(graph) == [
+             "own reach: p10 2, p50 2, p90 2, max 2 files over 1 test files",
+             "full closure: p10 6, p50 6, p90 6, max 6 files over 1 test files",
+             "full closure without the globals: p10 4, p50 4, p90 4, max 4 files over 1 test files"
+           ]
   end
 end

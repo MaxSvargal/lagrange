@@ -66,9 +66,26 @@ defmodule Gatehouse.Tests.Reach do
   def parse(source, path) do
     case Code.string_to_quoted(source, emit_warnings: false) do
       {:ok, ast} ->
-        st = %{node: :top, in_def: false, quoted: false, refs: %{}, mods: %{}, impls: []}
+        st = %{
+          node: :top,
+          in_def: false,
+          quoted: false,
+          refs: %{},
+          mods: %{},
+          impls: [],
+          evals: false
+        }
+
         {_env, st} = w(ast, %{module: nil, aliases: %{}, scope: []}, st)
-        %{path: path, unparsed: false, refs: st.refs, mods: st.mods, impls: st.impls}
+
+        %{
+          path: path,
+          unparsed: false,
+          refs: st.refs,
+          mods: st.mods,
+          impls: st.impls,
+          evals: st.evals
+        }
 
       _ ->
         unparsed(source, path)
@@ -94,7 +111,14 @@ defmodule Gatehouse.Tests.Reach do
           uniq: true,
           do: {:lit, literal}
 
-    %{path: path, unparsed: true, refs: %{top: values ++ literals}, mods: modules, impls: []}
+    %{
+      path: path,
+      unparsed: true,
+      refs: %{top: values ++ literals},
+      mods: modules,
+      impls: [],
+      evals: true
+    }
   end
 
   @doc """
@@ -114,7 +138,13 @@ defmodule Gatehouse.Tests.Reach do
       mods: mods,
       scans: scans,
       wiring: Map.get(input, :wiring, %{}),
-      imports: Map.new(mods, fn {m, _} -> {m, imports(mods, m)} end)
+      imports:
+        for(
+          {m, mod} <- mods,
+          {path, entry} <- mod.paths,
+          into: %{},
+          do: {{m, path}, imports(mods, entry)}
+        )
     }
 
     edges = ctx |> code_edges() |> module_edges(ctx) |> source_edges(ctx)
@@ -148,19 +178,22 @@ defmodule Gatehouse.Tests.Reach do
             do: node
 
       extra = wired ++ Enum.map(Map.get(impls, m, []), &{:all, &1})
-      extra = if mod.driven, do: [{:all, m} | extra], else: extra
 
       Enum.reduce(mod.paths, add(acc, {:all, m}, all_of(m, mod)), fn {path, entry}, acc ->
         body = {path, {:body, m}}
+        driven = if entry.driven, do: all_in(m, path, entry), else: []
         acc = Enum.reduce(entry.names, acc, &add(&2, {path, {:fun, m, &1}}, [body]))
-        add(acc, body, extra ++ sibling(path, ctx.listed))
+        add(acc, body, driven ++ extra ++ sibling(path, ctx.listed))
       end)
     end)
   end
 
   defp source_edges(edges, ctx) do
     Enum.reduce(ctx.scans, edges, fn {path, scan}, acc ->
-      add(acc, {:source, path}, [{path, :top} | Enum.map(Map.keys(scan.mods), &{:all, &1})])
+      all =
+        for m <- Map.keys(scan.mods), node <- all_in(m, path, ctx.mods[m].paths[path]), do: node
+
+      add(acc, {:source, path}, [{path, :top} | all])
     end)
   end
 
@@ -202,24 +235,23 @@ defmodule Gatehouse.Tests.Reach do
   defp owner({:docs, m}), do: m
   defp owner(:top), do: nil
 
-  defp all_of(m, mod) do
-    Enum.flat_map(mod.paths, fn {path, entry} ->
-      cond do
-        entry.unparsed ->
-          [{path, :top}]
+  defp all_of(m, mod),
+    do: Enum.flat_map(mod.paths, fn {path, entry} -> all_in(m, path, entry) end)
 
-        mod.driven ->
-          [{path, {:body, m}}, {path, {:docs, m}}] ++
-            Enum.map(entry.names, &{path, {:fun, m, &1}}) ++
-            Enum.map(entry.attrs, &{path, {:attr, m, &1}})
+  # All of the part of `m` that `path` defines.
+  defp all_in(m, path, entry) do
+    cond do
+      entry.unparsed ->
+        [{path, :top}]
 
-        true ->
-          [
-            {path, {:body, m}},
-            {path, {:docs, m}} | Enum.map(entry.public, &{path, {:fun, m, &1}})
-          ]
-      end
-    end)
+      entry.driven ->
+        [{path, {:body, m}}, {path, {:docs, m}}] ++
+          Enum.map(entry.names, &{path, {:fun, m, &1}}) ++
+          Enum.map(entry.attrs, &{path, {:attr, m, &1}})
+
+      true ->
+        [{path, {:body, m}}, {path, {:docs, m}} | Enum.map(entry.public, &{path, {:fun, m, &1}})]
+    end
   end
 
   defp sibling(path, listed) do
@@ -230,27 +262,22 @@ defmodule Gatehouse.Tests.Reach do
   defp modules(scans) do
     for {path, scan} <- scans, {m, entry} <- scan.mods, reduce: %{} do
       acc ->
-        mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new(), driven: false, evals: false})
+        mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new()})
         entry = Map.merge(entry(), entry)
 
         Map.put(acc, m, %{
           mod
           | paths: Map.put(mod.paths, path, entry),
-            names: MapSet.union(mod.names, entry.names),
-            driven: mod.driven or entry.driven,
-            evals: mod.evals or entry.evals
+            names: MapSet.union(mod.names, entry.names)
         })
     end
   end
 
-  defp imports(mods, m) do
-    uses = used(mods, mods |> modules_in(m, :uses) |> MapSet.to_list(), MapSet.new())
+  defp imports(mods, entry) do
+    uses = used(mods, MapSet.to_list(entry.uses), MapSet.new())
 
     uses
-    |> Enum.reduce(
-      modules_in(mods, m, :imports),
-      &MapSet.union(&2, modules_in(mods, &1, :ximports))
-    )
+    |> Enum.reduce(entry.imports, &MapSet.union(&2, modules_in(mods, &1, :ximports)))
     |> Enum.filter(&Map.has_key?(mods, &1))
   end
 
@@ -303,24 +330,22 @@ defmodule Gatehouse.Tests.Reach do
 
   defp resolve({:local, _name}, nil, _path, _ctx), do: []
 
-  defp resolve({:local, name}, owner, _path, ctx) do
-    mod = ctx.mods[owner]
-
-    if MapSet.member?(mod.names, name),
-      do: funs(mod, owner, name),
-      else: Enum.flat_map(ctx.imports[owner], &funs(ctx.mods[&1], &1, name))
+  defp resolve({:local, name}, owner, path, ctx) do
+    if MapSet.member?(ctx.mods[owner].paths[path].names, name),
+      do: [{path, {:fun, owner, name}}],
+      else: Enum.flat_map(ctx.imports[{owner, path}], &funs(ctx.mods[&1], &1, name))
   end
 
   defp resolve({:attr, _name}, nil, _path, _ctx), do: []
 
-  defp resolve({:attr, name}, owner, _path, ctx) do
-    for {path, entry} <- ctx.mods[owner].paths,
-        MapSet.member?(entry.attrs, name),
-        do: {path, {:attr, owner, name}}
+  defp resolve({:attr, name}, owner, path, ctx) do
+    if MapSet.member?(ctx.mods[owner].paths[path].attrs, name),
+      do: [{path, {:attr, owner, name}}],
+      else: []
   end
 
   defp resolve({:lit, literal}, owner, path, ctx) do
-    code? = owner == nil or ctx.mods[owner].evals
+    code? = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
 
     for file <- literal_files(ctx, path, literal) do
       if code? and is_map_key(ctx.scans, file), do: {:source, file}, else: {file, :file}
@@ -398,7 +423,7 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
-  defp evaluates?(_scan, :top), do: true
+  defp evaluates?(scan, :top), do: scan.evals
 
   defp evaluates?(scan, local) do
     case scan.mods[owner(local)] do
@@ -649,9 +674,11 @@ defmodule Gatehouse.Tests.Reach do
 
   defp w({{:., _, [target, fname]}, _, args}, env, st) when is_atom(fname) do
     st =
-      if env.module != nil and evals?(target, fname, args),
-        do: reg(st, env.module, :evals, true),
-        else: st
+      cond do
+        not evals?(target, fname, args) -> st
+        env.module == nil -> %{st | evals: true}
+        true -> reg(st, env.module, :evals, true)
+      end
 
     st =
       if match?({:__aliases__, _, [:Module]}, target) and not st.in_def and env.module != nil,
