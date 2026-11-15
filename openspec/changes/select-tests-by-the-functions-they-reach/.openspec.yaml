@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-16
-status: draft
+status: approved
 level: process
 depends_on: [speed-up-the-dev-loop, block-the-next-landing-on-a-red-full-run]
 blast_radius: coupled
