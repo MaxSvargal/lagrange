@@ -29,9 +29,9 @@
 - [x] 3.3 After 3.2, write `coding-loop/FR-484/S1` first in `stream_cost_test.exs` over a new fixture, and `FR-484/S2` in `loop_metrics_test.exs`; red while no `refused_waits` exists. Then add `Lagrange.Loop.TurnWaits` over the rules file of 2.1, the two counts in `Stream.figures/2`, the turn event and envelope, and `metrics --by-change` (design D7). Verify S1, S2 and FR-482/S1. {tokens: 45000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex -- `counts/1` counts a wait command as a poll whether or not its result is a refusal
   Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs:207 -- "a turn counts its refused waits and the polls that ran" (`polls` reads 2, not 1)
-- [ ] 3.4 After 3.3, write `coding-loop/FR-484/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs` with injected events and clock; red while no daily pass opens the item. Then add the daily pass to the loop's watch and the inbox item of design D7. Verify S3, S4 and `watch_orphan_test.exs`. {tokens: 35000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- address the item to the person
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs -- S3 finds an item addressed to the person
+- [x] 3.4 After 3.3, write `coding-loop/FR-484/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs` with injected events and clock; red while no daily pass opens the item. Then add the daily pass to the loop's watch and the inbox item of design D7. Verify S3, S4 and `watch_orphan_test.exs`. {tokens: 35000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `prompt_adherence/2` opens the `prompt-adherence:tools-per-message` item with `addressee: "person"`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs:42 -- "a week under target asks the orchestrator once" (the item's addressee reads `person`, not `orchestrator`)
 
 ## 4. Measure
 
