@@ -167,6 +167,7 @@ defmodule Lagrange.Loop.StagingTest do
       )
 
   describe "a stable base" do
+    @tag scenario: "coding-loop/FR-045/S1"
     test "coding-loop/FR-045/S1 a quiet green base deploys and is recorded as the ref and a tag",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -190,6 +191,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert message =~ "called by: runner"
     end
 
+    @tag scenario: "coding-loop/FR-045/S6"
     test "coding-loop/FR-045/S6 a deploy out of turn skips the quiet window and names its caller",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -212,6 +214,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert loop!(root, ["log", "--staging"]) =~ ~r/staging_deployed .*by=orchestrator/
     end
 
+    @tag scenario: "coding-loop/FR-045/S6"
     test "coding-loop/FR-045/S6 the rest of the rule still holds out of turn", %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
       h = head(root)
@@ -230,6 +233,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert ref(root) == nil
     end
 
+    @tag scenario: "coding-loop/FR-045/S7"
     test "coding-loop/FR-045/S7 out of turn under a hold is refused naming the hold",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -252,6 +256,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-045/S2"
     test "coding-loop/FR-045/S2 a landing inside the quiet window waits for the window",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -267,6 +272,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert length(deploys(ran())) == 1
     end
 
+    @tag scenario: "coding-loop/FR-045/S3"
     test "coding-loop/FR-045/S3 nothing new since the last deploy deploys nothing", %{dir: dir} do
       root = product!(dir, "[host: :staging]")
       h = head(root)
@@ -278,6 +284,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-045/S4"
     test "coding-loop/FR-045/S4 a head not graded on prepush is graded in a scratch worktree first",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -295,6 +302,7 @@ defmodule Lagrange.Loop.StagingTest do
       refute_received {:graded, _}
     end
 
+    @tag scenario: "coding-loop/FR-045/S4"
     test "coding-loop/FR-045/S4 a green prepush in the scratch worktree deploys and is recorded",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -368,6 +376,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-045/S5"
     test "coding-loop/FR-045/S5 with no staging host nothing deploys", %{dir: dir} do
       root = repo!(dir, %{"draft" => unplanned()})
       h = head(root)
@@ -499,6 +508,7 @@ defmodule Lagrange.Loop.StagingTest do
   end
 
   describe "a failed deploy" do
+    @tag scenario: "coding-loop/FR-046/S1"
     test "coding-loop/FR-046/S1 a failed smoke rolls back, holds staging only and asks the orchestrator",
          %{dir: dir} do
       marker = Path.join(dir, "on_wait_ran")
@@ -560,6 +570,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert length(staging_items(root)) == 1
     end
 
+    @tag scenario: "coding-loop/FR-046/S2"
     test "coding-loop/FR-046/S2 a failed cutover does not roll back and holds until resume",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -585,6 +596,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-046/S2"
     test "coding-loop/FR-046/S2 exit 3 after the cutover rolls back", %{dir: dir} do
       root = product!(dir, "[host: :staging]")
       h = head(root)
@@ -598,6 +610,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert ref(root) == nil
     end
 
+    @tag scenario: "coding-loop/FR-046/S3"
     test "coding-loop/FR-046/S3 the orchestrator lifts the hold and the next watch deploys",
          %{dir: dir} do
       root = product!(dir, ~s([host: :staging, smoke: ["exit 1"]]))
