@@ -60,7 +60,7 @@ where they say more, follow them too.
 - **After a red `mix precommit`, fix, then rerun only the failed steps:
   `mix gatehouse.step NAME`** (it runs the steps it needs first). For a
   product whose precommit is one alias step, rerun only the failing
-  command (a `mix test FILE`, `mix credo FILE`). Then run one full
+  command (a `mix test FILE`, or its lint on that file). Then run one full
   `mix precommit` before the task commit. Never rerun the whole gate
   after each fix: it takes 10-40 minutes under load.
 - Run a gate as one command and wait for it; never start a Monitor or
