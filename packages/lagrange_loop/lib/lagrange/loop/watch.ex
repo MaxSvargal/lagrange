@@ -118,8 +118,11 @@ defmodule Lagrange.Loop.Watch do
       identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
     }
 
-    {ran, resume, exhausted, ended} = ran(root, config[:health][:unit_retries], crash)
+    {ran, resume, exhausted, ended, newest} =
+      ran(root, config[:health][:unit_retries], crash)
+
     exhausted(root, exhausted, rows, config)
+    {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
 
@@ -141,6 +144,7 @@ defmodule Lagrange.Loop.Watch do
       followups_max: config[:followups_max],
       ran: ran,
       ended: ended,
+      in_progress: in_progress,
       planning: planning(root),
       parked: unlanded(root, commit),
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
@@ -220,7 +224,7 @@ defmodule Lagrange.Loop.Watch do
 
     {ran, approved} =
       rows
-      |> Enum.filter(&(&1.status == "approved" and &1.planned))
+      |> Enum.filter(&(startable?(&1, ctx) and &1.planned))
       |> Enum.sort_by(&order/1)
       |> Enum.split_with(&MapSet.member?(ctx.ran, &1.id))
 
@@ -352,6 +356,67 @@ defmodule Lagrange.Loop.Watch do
   defp order(r), do: {r.priority || :infinity, r.id}
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
+
+  # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`).
+  defp startable?(r, ctx),
+    do: r.status == "approved" or MapSet.member?(ctx[:in_progress] || MapSet.new(), r.id)
+
+  @in_progress "an in-progress change with no live run"
+
+  # `coding-loop/FR-346`: the in-progress changes of the base with no live loop or
+  # plan run. One whose finished code loops all ended orphaned or in a platform
+  # crash, fewer than the limit, is a candidate like an approved change (`ran`
+  # leaves it out, or holds it with a backoff line); any other keeps one item for
+  # the orchestrator naming its dependants. Each is named in its dependants' wait
+  # lines through `ended`. A change another seat claims runs there, and one with a
+  # parked ask waits on its answer, so neither is an orphan.
+  defp in_progress(root, rows, {live, claimed}, {ran, ended, newest}) do
+    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
+    running = Enum.into(Map.keys(claimed), running)
+    running = Enum.into(Inbox.waiting(root), running, & &1.change)
+
+    orphans =
+      for r <- rows, r.status == "in-progress", not MapSet.member?(running, r.id), do: r.id
+
+    {candidates, reported} =
+      Enum.split_with(orphans, fn id ->
+        (newest[id] != nil and not MapSet.member?(ran, id)) or match?({:wait, _, _}, ended[id])
+      end)
+
+    keys = for id <- reported, do: report_in_progress(root, rows, id, newest[id])
+    Inbox.close(root, "in-progress:", keys)
+
+    named =
+      for id <- orphans,
+          not match?({:wait, _, _}, ended[id]),
+          into: %{},
+          do: {id, {:wait, "#{@in_progress}; the watch does not start it", @in_progress}}
+
+    {MapSet.new(candidates), Map.merge(ended, named)}
+  end
+
+  defp report_in_progress(root, rows, id, loop) do
+    key = "in-progress:#{id}"
+    dependants = for r <- rows, id in r.open, do: r.id
+    from = if loop, do: " --from #{String.slice(loop.id, 0, 8)}", else: ""
+
+    held =
+      if dependants == [],
+        do: "no change waits on it",
+        else: Enum.join(Enum.sort(dependants), ", ") <> " wait on it"
+
+    Inbox.open(root, %{
+      kind: "in_progress",
+      addressee: "orchestrator",
+      change: id,
+      key: key,
+      reason:
+        "#{@in_progress} that the watch does not start; #{held}. Run it with mix lagrange.loop run #{id}#{from}",
+      evidence: "mix lagrange.loop status"
+    })
+
+    key
+  end
 
   # The wait line of a change the tick does not start for its finished loop:
   # a hold with its own line (`coding-loop/FR-325`), or the loop's outcome.
@@ -703,7 +768,8 @@ defmodule Lagrange.Loop.Watch do
         end
       end)
 
-    {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits)}
+    newest = Map.new(by_change, fn {change, [l | _]} -> {change, l} end)
+    {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
   end
 
   defp ended(root, ran, by_change) do

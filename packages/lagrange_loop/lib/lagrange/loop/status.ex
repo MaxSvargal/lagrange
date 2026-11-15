@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> in_progress(root) <> text
 
     case profile do
       nil -> text
@@ -193,6 +193,18 @@ defmodule Lagrange.Loop.Status do
       end
 
     Float.round(seconds / 3600, 2)
+  end
+
+  # `coding-loop/FR-346`: the in-progress changes the watch does not start.
+  defp in_progress(root) do
+    case for(i <- Lagrange.Loop.Inbox.items(root), i.kind == "in_progress", do: i) do
+      [] ->
+        ""
+
+      items ->
+        Enum.join(["In progress:" | Enum.map(items, &"  #{&1.change}: #{&1.reason}")], "\n") <>
+          "\n\n"
+    end
   end
 
   defp holds(root) do
