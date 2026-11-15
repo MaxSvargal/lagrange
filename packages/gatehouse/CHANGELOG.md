@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
+  alias of `GATE` that records no pass, by its line, and the step to append
+  (`testing/FR-1226`, `Gatehouse.AliasFinding`).
 - `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
   `stat` every listed path through the VM's one file server: a tracked entry
   git does not report as modified is a regular file by its index mode, and

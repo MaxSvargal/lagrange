@@ -1,0 +1,111 @@
+defmodule Gatehouse.GateAliasTest do
+  # Sync: node_cwd -- the gatehouse tasks find the root from the working directory
+  use ExUnit.Case, async: false
+
+  # protects: testing/FR-1226, the refusal names an alias that records no pass
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  alias Gatehouse.GitFixture
+
+  defp mix_exs(name, aliases) do
+    """
+    defmodule #{name}.MixProject do
+      use Mix.Project
+
+      def project do
+        [app: :scratch, version: "0.1.0", aliases: aliases()]
+      end
+
+      defp aliases do
+        [
+          setup: ["deps.get"],
+          "ecto.reset": ["ecto.drop"],
+          #{aliases}
+        ]
+      end
+    end
+    """
+  end
+
+  defp repo!(dir, mix_exs) do
+    GitFixture.repo!(dir, %{
+      ".gitignore" => "_build/\n",
+      ".gatehouse.exs" => "[]\n",
+      "mix.exs" => mix_exs
+    })
+  end
+
+  defp refusal(dir) do
+    assert catch_exit(
+             File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)
+           ) == {:shutdown, 1}
+
+    assert_received {:mix_shell, :error, [message]}
+    message
+  end
+
+  @tag scenario: "testing/FR-1226/S1"
+  test "an unwrapped alias is named by its mix.exs line and the step to append", %{
+    tmp_dir: dir
+  } do
+    source = mix_exs("UnwrappedAlias", ~s(prepush: ["test", "format --check-formatted"]))
+    assert source |> String.split("\n") |> Enum.at(11) =~ "prepush:"
+    repo!(dir, source)
+
+    message = refusal(dir)
+    assert message =~ "mix.exs:12"
+    assert message =~ "gatehouse.passed.record prepush"
+    assert message =~ "records no pass"
+  end
+
+  @tag scenario: "testing/FR-1226/S2"
+  test "no alias keeps the message of testing/FR-940", %{tmp_dir: dir} do
+    repo!(dir, mix_exs("NoAlias", ~s(precommit: ["test"])))
+
+    message = refusal(dir)
+    assert message =~ "prepush has no recorded pass on HEAD; run `mix prepush`"
+    refute message =~ "alias"
+  end
+
+  @tag subject: "Gatehouse.AliasFinding/recorded-alias"
+  test "an alias ending with the record step, or running the gate, is not named", %{
+    tmp_dir: dir
+  } do
+    for steps <- [
+          ~s(["test", "gatehouse.passed.record prepush"]),
+          ~s(["compile", "gatehouse.run prepush --all"]),
+          ~s(["test", &IO.inspect/1])
+        ] do
+      File.write!(Path.join(dir, "mix.exs"), mix_exs("Recorded", "prepush: #{steps}"))
+      assert Gatehouse.AliasFinding.finding(:prepush, dir) == nil, steps
+    end
+  end
+
+  @tag subject: "Gatehouse.AliasFinding/alias-line"
+  test "the line is the one the alias key starts on, past other keys that name the gate", %{
+    tmp_dir: dir
+  } do
+    source = """
+    defmodule AliasLine.MixProject do
+      use Mix.Project
+
+      def cli, do: [preferred_envs: [prepush: :test]]
+
+      def project, do: [app: :scratch, aliases: aliases()]
+
+      defp aliases do
+        [
+          prepush:
+            [
+              "test"
+            ]
+        ]
+      end
+    end
+    """
+
+    File.write!(Path.join(dir, "mix.exs"), source)
+    assert Gatehouse.AliasFinding.finding(:prepush, dir) =~ "mix.exs:10 "
+  end
+end
