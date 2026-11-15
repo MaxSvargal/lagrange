@@ -154,6 +154,13 @@ fun Gatehouse.Handback.main/2
 fun Gatehouse.Handback.main/3
 fun Gatehouse.Handback.run/1
 fun Gatehouse.Handback.run/2
+fun Gatehouse.LaneReport.describe/1
+fun Gatehouse.LaneReport.kinds/0
+fun Gatehouse.LaneReport.note/3
+fun Gatehouse.LaneReport.path/1
+fun Gatehouse.LaneReport.read/1
+fun Gatehouse.LaneReport.write/1
+fun Gatehouse.LaneReport.write/2
 fun Gatehouse.Lessons.enabled?/1
 fun Gatehouse.Lessons.guard/2
 fun Gatehouse.Lessons.journal/1
@@ -420,6 +427,7 @@ module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
+module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers
 module Gatehouse.Planner
