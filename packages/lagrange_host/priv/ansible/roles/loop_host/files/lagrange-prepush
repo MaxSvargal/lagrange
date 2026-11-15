@@ -90,9 +90,15 @@ if [ "${1:-}" = "--wait" ]; then
   unit="lagrange-prepush-$s"
   log="$PREPUSH_LOGS/prepush-$s.log"
   done_file="$PREPUSH_LOGS/prepush-$s.exit"
-  # A queued run has no unit until it is admitted: wait for it by its queue id (deployment/FR-361).
+  # A queued run has no unit until it is admitted: wait for it by its queue id (deployment/FR-361). A run the queue
+  # ended before it wrote an exit file, lost or stopped at its timeout, returns what the queue's wait returns.
   if [ -z "${LAGRANGE_PREPUSH_ADMITTED:-}" ] && [ -n "$queue" ] && [ ! -s "$done_file" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ]; then
-    $queue wait "$(cat "$PREPUSH_LOGS/prepush-$s.queue")" > /dev/null 2>&1 || true
+    # shellcheck disable=SC2086
+    qout="$(cd "$HOME" && $queue wait "$(cat "$PREPUSH_LOGS/prepush-$s.queue")" 2>&1)" && qcode=0 || qcode=$?
+    if [ ! -s "$done_file" ]; then
+      printf '%s\n' "$qout"
+      exit "$qcode"
+    fi
   fi
   until [ -s "$done_file" ]; do
     if ! systemctl --user is-active --quiet "$unit"; then
