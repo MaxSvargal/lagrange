@@ -21,7 +21,7 @@ defmodule Gatehouse.Handback do
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
-  alias Gatehouse.Handback.{Host, Slot}
+  alias Gatehouse.Handback.{Host, Report, Slot}
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
@@ -40,12 +40,13 @@ defmodule Gatehouse.Handback do
   fast:]`, `testing/FR-1210`) the checks are `fast:`, by default `mix
   gatehouse.run precommit --all --json`, which takes no heavy-run slot of
   `testing/FR-935` and holds no canary, and it prints the prepush steps it
-  left to the host.
+  left to the host. Every exit writes the lane's report (`Report`).
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
-  def run(root, opts \\ []) do
-    base = opts[:base] || Base.ref(root)
+  def run(root, opts \\ []),
+    do: Report.around(root, fn -> hand_back(root, opts[:base] || Base.ref(root), opts) end)
 
+  defp hand_back(root, base, opts) do
     with :ok <- clean(root),
          {:ok, host} <- loop_host(root),
          {:ok, head} <- git(root, ["rev-parse", "HEAD"]),

@@ -17,6 +17,18 @@ Subject first, one blank line, then the trailers, nothing else. Write
 the message to a file and pass it with `git -C <wt> commit -F <file>`,
 so no shell quoting changes it.
 
+## The report under the hand-back
+
+Each lane has a report, `lagrange/handback.json` under the worktree's
+own git directory, which no commit holds. `mix gatehouse.lane.report`
+writes and prints it from git and the verdict record: head, base,
+commits, uncommitted paths, ticked tasks with their evidence lines, ids
+added and verdicts. Add what only you know as it happens, one note
+each: `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`,
+`question`, `base-finding` or `blocker`. The hand-back below is a
+summary of the report, not its only copy, so a refused last call loses
+nothing. `mix gatehouse.handback` writes the report on every exit.
+
 ## Hand-back, field by field
 
 - **Head**: the full sha of your last commit and the branch. Check it
@@ -30,8 +42,8 @@ so no shell quoting changes it.
 - **Gates**: each command you ran last and its result, on the head you
   report. "Green" without the command is not a result.
 - **Decisions**: each choice the specs left to you, one line, and the
-  file where you recorded it (design, SCR, commit message). A decision
-  only in chat is lost.
+  file where you recorded it (design, SCR, commit message, a lane
+  note). A decision only in chat is lost.
 - **Open questions**: product questions for a person, each with
   options, the consequence of each, and a line "Recommended:".
 - **Base findings**: failures that also happen on the base alone.

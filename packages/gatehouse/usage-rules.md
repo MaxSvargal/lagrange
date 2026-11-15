@@ -149,6 +149,15 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A lane's hand-back report is `lagrange/handback.json` under the
+  worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
+  every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`
+  recomputes its git and verdict fields, keeps its notes and merges the
+  fields it is given (the task and id fields an extension adds);
+  `Gatehouse.LaneReport.read/1` reads it, `Gatehouse.LaneReport.describe/1`
+  renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
+  PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
+  `Gatehouse.LaneReport.kinds/0`) appends a note at once.
 - With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
   [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
   above the cores, runs on the host's `lagrange-lane-gate` on its exact
