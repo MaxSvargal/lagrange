@@ -88,15 +88,11 @@ defmodule Gatehouse.OpenSpec.LandQueueTest do
     File.write!(lock_path(main), JSON.encode!(lock))
   end
 
+  # The pid of a shell that has already exited: `System.cmd/2` returns after it ends, so the
+  # pid names no live process (a Port's os_pid can be gone before Port.info/2 reads it).
   defp dead_pid do
-    port = Port.open({:spawn_executable, "/bin/sh"}, [:exit_status, args: ["-c", "exit 0"]])
-    {:os_pid, pid} = Port.info(port, :os_pid)
-
-    receive do
-      {^port, {:exit_status, _}} -> :ok
-    end
-
-    Integer.to_string(pid)
+    {out, 0} = System.cmd("/bin/sh", ["-c", "echo $$"])
+    String.trim(out)
   end
 
   @tag scenario: "coding-loop/FR-155/S1"
