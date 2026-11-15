@@ -63,6 +63,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 - prepare build(ensure_selected: `[ok: :status]`)
 
@@ -128,6 +129,12 @@ Then:
   - prepare build(options: `[sort: [model: :asc, version: :desc]]`)
 - **`read`** (`read`, primary)
   - Every version of every image model, for operators.
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 
 #### Policies
 
@@ -207,6 +214,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
@@ -276,6 +284,12 @@ Then:
 - **`read`** (`read`, primary)
   - Every version of every row, for operators.
 
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
+
 #### Policies
 
 ```
@@ -332,6 +346,12 @@ Then:
   - prepare build(options: `[sort: [name: :asc, version: :desc]]`)
 - **`read`** (`read`, primary)
   - Every version of every row, for operators.
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 
 #### Policies
 

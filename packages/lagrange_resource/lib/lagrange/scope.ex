@@ -7,8 +7,11 @@ defmodule Lagrange.Scope do
   `Lagrange.Scope.TenantSource`, and each web request, LiveView reconnect and job
   retry builds its own.
 
-  A returned scope always names an `active` tenant. Failures are distinct
-  values, so a caller can tell "no such tenant" from "suspended":
+  A scope that can write always names an `active` tenant. A caller that only
+  reads passes `access: :read` and gets a read-only scope for an `active` or a
+  `suspended` tenant: any create, update or destroy under it is refused with
+  `Lagrange.Scope.ReadOnly` (`platform/FR-246`). Failures are distinct values,
+  so a caller can tell "no such tenant" from "suspended":
 
     * `:tenant_not_determinable` — nothing in the input identified a tenant
     * `:tenant_not_found` — the reference does not resolve
@@ -34,14 +37,18 @@ defmodule Lagrange.Scope do
           | :tenant_suspended
           | :tenant_offboarding
 
+  @type access :: :read | :write
+
   @type t :: %__MODULE__{
           tenant: struct(),
           actor: term(),
-          context: map()
+          context: map(),
+          access: access(),
+          tenant_state: Lagrange.Scope.TenantSource.state()
         }
 
   @enforce_keys [:tenant]
-  defstruct [:tenant, :actor, context: %{}]
+  defstruct [:tenant, :actor, context: %{}, access: :write, tenant_state: :active]
 
   @doc """
   Builds a scope for a tenant, given the tenant itself or its id.
@@ -49,6 +56,10 @@ defmodule Lagrange.Scope do
   Returns `{:ok, scope}` only when the tenant is `active`; otherwise a
   `t:scope_error/0`. The tenant is always re-read, so a stale struct cannot
   resurrect a suspended tenant.
+
+  Options: `actor:`, `context:`, and `access:`, `:write` by default. With
+  `access: :read` a `suspended` tenant gets a scope too, and every write under
+  that scope is refused (`platform/FR-246`).
   """
   @spec for_tenant(struct() | Ash.UUID.t() | String.t(), keyword()) ::
           {:ok, t()} | {:error, scope_error()}
@@ -62,21 +73,29 @@ defmodule Lagrange.Scope do
   def for_tenant(tenant_id, opts) when is_binary(tenant_id) do
     actor = Keyword.get(opts, :actor)
     context = Keyword.get(opts, :context, %{})
+    access = Keyword.get(opts, :access, :write)
 
     source = tenant_source()
 
     case source.fetch(tenant_id) do
       {:ok, tenant} ->
-        case source.state(tenant) do
-          :active ->
-            scope = %__MODULE__{tenant: tenant, actor: actor, context: context}
-            emit(:built, %{tenant_id: tenant.id})
-            {:ok, scope}
+        state = source.state(tenant)
 
-          state ->
-            reason = state_error(state)
-            emit(:refused, %{tenant_id: tenant.id, reason: reason})
-            {:error, reason}
+        if serves?(access, state) do
+          scope = %__MODULE__{
+            tenant: tenant,
+            actor: actor,
+            context: context,
+            access: access,
+            tenant_state: state
+          }
+
+          emit(:built, %{tenant_id: tenant.id})
+          {:ok, scope}
+        else
+          reason = state_error(state)
+          emit(:refused, %{tenant_id: tenant.id, reason: reason})
+          {:error, reason}
         end
 
       :error ->
@@ -170,6 +189,9 @@ defmodule Lagrange.Scope do
 
   defp tenant_source, do: Lagrange.Config.seam!(:lagrange_resource, :tenant_source)
 
+  defp serves?(:write, state), do: state == :active
+  defp serves?(:read, state), do: state in [:active, :suspended]
+
   defp state_error(:provisioning), do: :tenant_provisioning
   defp state_error(:suspended), do: :tenant_suspended
   defp state_error(:offboarding), do: :tenant_offboarding
@@ -202,8 +224,13 @@ defmodule Lagrange.Scope do
     # per-tenant schemas, so `tenant.schema_name` would fail to cast.
     def get_tenant(%{tenant: tenant}), do: {:ok, tenant}
 
-    def get_context(%{tenant: tenant, context: context}) do
-      {:ok, Map.put(context, :tenant_id, tenant.id)}
+    def get_context(%{tenant: tenant, context: context} = scope) do
+      {:ok,
+       Map.merge(context, %{
+         tenant_id: tenant.id,
+         access: scope.access,
+         tenant_state: scope.tenant_state
+       })}
     end
 
     # `:error` on purpose: the tracer is application env, so background work

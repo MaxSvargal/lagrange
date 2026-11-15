@@ -20,6 +20,18 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     end
   end
 
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/owner-builds"
+  test "with two roles the build connects, migrates and owns as the owner" do
+    {_dir, _args, env} =
+      Template.build(product_paths(), Mix.Project.deps_path(),
+        owner: "shop_owner",
+        app: [username: "shop_app", password: "secret"]
+      )
+
+    assert {"LAGRANGE_TEST_DB_USER", "shop_owner"} in env
+    refute Enum.any?(env, &match?({_, "shop_app"}, &1))
+  end
+
   describe "testing/FR-921/S2" do
     @describetag scenario: "testing/FR-921/S2"
 

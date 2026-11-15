@@ -1,4 +1,6 @@
 # The test kit of this package (testing/FR-928): `mix gatehouse.api --write` rewrites it.
+fun Lagrange.TestKit.SignIn.sign_in/2
+fun Lagrange.TestKit.SignIn.sign_in/3
 fun LagrangeWeb.Journey.Runner.needs/1
 fun LagrangeWeb.Journey.Runner.placed/1
 fun LagrangeWeb.Journey.files/0
@@ -17,6 +19,7 @@ fun LagrangeWeb.Surface.Test.Generators.input_types/0
 fun LagrangeWeb.Surface.Test.Untranslated.english/1
 fun LagrangeWeb.Surface.Test.Untranslated.english/2
 module Lagrange.Examples.Routes
+module Lagrange.TestKit.SignIn
 module LagrangeWeb.Journey
 module LagrangeWeb.Journey.RunHost
 module LagrangeWeb.Journey.Runner

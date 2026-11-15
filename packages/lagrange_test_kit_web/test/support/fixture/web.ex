@@ -96,6 +96,18 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
     pipe_through :browser
     live "/notes", Lagrange.TestKitWeb.Fixture.NotesLive, :index
   end
+
+  live_session :members,
+    on_mount: [
+      {AshAuthentication.Phoenix.LiveSession, {:set_otp_app, :lagrange_kernel}},
+      {AshAuthentication.Phoenix.LiveSession, :default},
+      {Lagrange.TestKitWeb.Fixture.MemberHook, :required}
+    ] do
+    scope "/" do
+      pipe_through :browser
+      live "/members/me", Lagrange.TestKitWeb.Fixture.MemberLive, :show
+    end
+  end
 end
 
 defmodule Lagrange.TestKitWeb.Fixture.Endpoint do

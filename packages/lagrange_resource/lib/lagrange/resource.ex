@@ -223,6 +223,7 @@ defmodule Lagrange.Resource do
     transformers: [
       Lagrange.Resource.Transformers.TenantFromParent,
       Lagrange.Resource.Transformers.RowLevelSecurity,
+      Lagrange.Resource.Transformers.ReadOnlyScope,
       Lagrange.Resource.Transformers.Observability
     ],
     verifiers: [
