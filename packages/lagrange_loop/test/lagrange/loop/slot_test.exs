@@ -1,0 +1,196 @@
+# protects: coding-loop/FR-447 a loop takes a warm slot at a fixed path, cleaned of the last loop's files but its deps and build, waiting while the pool is full, and a slot seeded from the seed holds links that resolve inside it
+defmodule Lagrange.Loop.SlotTest do
+  use Lagrange.Loop.Case, async: true
+
+  alias Lagrange.Loop.{Slot, Warm, Worktree}
+  alias Lagrange.Loop.Store.Event
+
+  require Ash.Query
+
+  @lock ~s(%{\n  "dep_a": {:hex, :dep_a, "1.0.0"},\n}\n)
+
+  setup %{dir: dir} do
+    root = repo!(dir, %{}, files: %{"mix.lock" => @lock, ".gitignore" => "/deps/\n/_build/\n"})
+    pool = %{dir: Path.join(dir, "slots"), size: 1, warm: Path.join(dir, "warm")}
+    {:ok, root: root, pool: pool}
+  end
+
+  # A mix stand-in: `deps.get` writes `deps/dep_a`, `compile` builds it once
+  # (telling the test) with Mix's relative `priv` link and an absolute one.
+  defp stub(test \\ self()) do
+    fn ["mix" | args], dir, _env ->
+      send(test, {:mix, args})
+
+      case args do
+        ["deps.get"] ->
+          unless File.exists?(Path.join(dir, "deps/dep_a")) do
+            write!(dir, "deps/dep_a/lib/a.ex", "defmodule A do\nend\n")
+            write!(dir, "deps/dep_a/priv/data.txt", "data")
+          end
+
+        ["compile"] ->
+          lib = Path.join(dir, "_build/test/lib/dep_a")
+
+          unless File.exists?(Path.join(lib, "ebin/a.beam")) do
+            send(test, :compiled_dep)
+            write!(lib, "ebin/a.beam", "beam")
+            File.ln_s!("../../../../deps/dep_a/priv", Path.join(lib, "priv"))
+            File.ln_s!(Path.join(dir, "deps/dep_a/lib"), Path.join(lib, "src"))
+          end
+
+          write!(dir, "_build/test/lib/app/ebin/app.beam", "app")
+
+        _ ->
+          :ok
+      end
+
+      {"", 0}
+    end
+  end
+
+  defp take(root, pool, branch, owner, opts \\ []),
+    do:
+      Worktree.create(
+        root,
+        "unused",
+        branch,
+        "main",
+        [slots: pool, owner: owner, cmd: stub()] ++ opts
+      )
+
+  defp prepared(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "prepared")
+    |> Ash.read!()
+    |> Enum.map(& &1.data)
+  end
+
+  defp worktrees(root) do
+    for "worktree " <> path <- String.split(git!(root, ["worktree", "list", "--porcelain"]), "\n"),
+        do: path
+  end
+
+  setup do
+    {:ok, a: Ecto.UUID.generate(), b: Ecto.UUID.generate()}
+  end
+
+  @tag scenario: "coding-loop/FR-447/S1"
+  test "a second loop reuses the slot at its path and compiles no dependency again",
+       %{root: root, pool: pool, a: a, b: b} do
+    assert {:ok, slot} = take(root, pool, "loop/c/1", a)
+    assert slot == Slot.path(pool, 1)
+    assert_received :compiled_dep
+    assert Slot.owner(slot) == a
+    assert :ok = Slot.return(slot, "main")
+    assert Slot.owner(slot) == nil
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
+    refute_received :compiled_dep
+    assert git!(slot, ["branch", "--show-current"]) == "loop/c/2"
+    assert [%{"source" => "cold"}, %{"source" => "slot"}] = prepared(root)
+  end
+
+  @tag scenario: "coding-loop/FR-447/S2"
+  test "no file of the last loop crosses into the next, but deps and the build stay",
+       %{root: root, pool: pool, a: a, b: b} do
+    {:ok, slot} = take(root, pool, "loop/c/1", a)
+    write!(slot, "lib/left.ex", "untracked")
+    write!(slot, "lib/app.ex", "dirty")
+    write!(slot, "tmp/ignored/file", "x")
+    Slot.return(slot, "main")
+    write!(slot, "lib/after.ex", "left after the return")
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
+    assert git!(slot, ["status", "--porcelain", "--ignored=no"]) == ""
+    refute File.exists?(Path.join(slot, "lib/left.ex"))
+    refute File.exists?(Path.join(slot, "lib/after.ex"))
+    refute File.exists?(Path.join(slot, "tmp/ignored/file"))
+    assert File.read!(Path.join(slot, "lib/app.ex")) == "defmodule App do\nend\n"
+    assert File.read!(Path.join(slot, "deps/dep_a/lib/a.ex")) =~ "defmodule A"
+    assert File.exists?(Path.join(slot, "_build/test/lib/dep_a/ebin/a.beam"))
+  end
+
+  @tag scenario: "coding-loop/FR-447/S3"
+  test "a loop that finds the pool full waits, adds no worktree, and takes the slot once returned",
+       %{root: root, pool: pool, a: a, b: b} do
+    {:ok, slot} = take(root, pool, "loop/c/1", a)
+    before = worktrees(root)
+    test = self()
+
+    # Each wait tells the test and holds until the test lets it look again.
+    retry = fn _ms ->
+      send(test, {:sleeping, self()})
+
+      receive do
+        :retry -> :ok
+      end
+    end
+
+    waiter =
+      Task.async(fn ->
+        take(root, pool, "loop/c/2", b,
+          waiting: fn -> send(test, :queued) end,
+          sleep: retry,
+          every_ms: 10
+        )
+      end)
+
+    assert_receive :queued
+    assert_receive {:sleeping, sleeper}
+    assert worktrees(root) == before
+    assert Slot.owner(slot) == a
+    Slot.return(slot, "main")
+    send(sleeper, :retry)
+    assert {:ok, ^slot} = Task.await(waiter)
+    assert Slot.owner(slot) == b
+    assert worktrees(root) == before
+  end
+
+  @tag scenario: "coding-loop/FR-447/S1"
+  test "a loop run with a pool works in the slot and gives it back when it ends",
+       %{root: root, pool: pool, dir: dir} do
+    write!(root, "openspec/changes/c/tasks.md", tasks(["1.1 First"]))
+    write!(root, "openspec/changes/c/proposal.md", "# c\n")
+    write!(root, "openspec/changes/c/.openspec.yaml", "schema: lagrange\nblast_radius: coupled\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "change c"])
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], slots: pool)
+
+    assert worktree(loop) == Slot.path(pool, 1)
+    assert Slot.owner(Slot.path(pool, 1)) == nil
+    refute File.exists?(Path.join(dir, "worktrees"))
+  end
+
+  test "a slot seeded from the seed holds deps hard-linked and build links inside it",
+       %{root: root, pool: pool, dir: dir, a: a} do
+    source = Path.join(dir, "source")
+    git!(root, ["worktree", "add", "-q", "--detach", source, "main"])
+    run = stub()
+    for step <- [["deps.get"], ["compile"]], do: run.(["mix" | step], source, [])
+    assert_received :compiled_dep
+    key = Warm.key_of_dir(source)
+    assert :built = Warm.ensure(pool.warm, key, &Warm.fill(&1, source, key))
+    File.rm_rf!(source)
+
+    assert {:ok, slot} = take(root, pool, "loop/c/1", a)
+    assert [%{"source" => "seed", "hit" => true}] = prepared(root)
+
+    seed = Warm.dir(pool.warm, key)
+    {:ok, %{inode: inode}} = File.stat(Path.join(seed, "deps/dep_a/lib/a.ex"))
+    assert {:ok, %{inode: ^inode}} = File.stat(Path.join(slot, "deps/dep_a/lib/a.ex"))
+
+    for link <- ["priv", "src"] do
+      path = Path.join(slot, "_build/test/lib/dep_a/" <> link)
+      assert {:ok, %File.Stat{type: :symlink}} = File.lstat(path)
+      {:ok, target} = :file.read_link(path)
+      resolved = Path.expand(to_string(target), Path.dirname(path))
+      assert String.starts_with?(resolved, slot <> "/"), "#{link} points at #{resolved}"
+      assert File.dir?(path)
+    end
+
+    refute_received :compiled_dep
+  end
+end

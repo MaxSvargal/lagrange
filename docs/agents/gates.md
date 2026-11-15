@@ -39,8 +39,10 @@ from them; `mix gates.check` fails on a step with no fix.
   skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
   plugin's hook; `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
-- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
-  Gatehouse's usage rules).
+- **The `pre-commit` hook formats the staged files in the formatter
+  inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
+  usage rules): a staged file outside `.formatter.exs` `inputs` is
+  committed as staged.
 - **A `precommit` of a tree that already passed runs nothing**
   (`testing/FR-1113`): the verdict record holds a green `precommit` for the
   working-tree hash, so `mix precommit` prints `precommit: passed on tree

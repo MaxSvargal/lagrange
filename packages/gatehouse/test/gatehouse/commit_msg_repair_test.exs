@@ -11,7 +11,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
   @priv Path.expand("../../priv", __DIR__)
   @hook Path.join(@priv, "githooks/commit-msg")
   @pre_commit Path.join(@priv, "githooks/pre-commit")
-  @scripts ~w(commit-msg-repair commit-msg-text fix-line pre-commit)
+  @scripts ~w(commit-msg-repair commit-msg-text fix-line format-inputs.exs pre-commit)
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
   # The scenarios over a hook wait while the hook lacks the repair.
@@ -44,6 +44,8 @@ defmodule Gatehouse.CommitMsgRepairTest do
     )
 
     put!(root, ".gatehouse.exs", inspect(text: [cyrillic: :forbid]))
+    # The pre-commit hook formats only the formatter's inputs (FR-1290).
+    put!(root, ".formatter.exs", ~s([inputs: ["lib/**/*.ex"]]\n))
 
     git!(root, ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"])
     git!(root, ["add", "-A"])

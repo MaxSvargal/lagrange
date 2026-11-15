@@ -43,3 +43,9 @@ The rule has no exception for rendered, sourced or data files.
    The step keeps an allow-list of exactly these 18 paths and names this SCR.
 2. Strip `#!` from these files. Rejected: a template keeps its shebang so the
    rendered file runs, and `nft -f` files use it as their loader line.
+
+## Decision
+
+Rationale: option 1 is accepted, the `testing/FR-1237` exception for rendered, sourced or data files with its 18-path allow-list; task 5.1 already applies it in `ops/lib/gates.ex`.
+By: person (standing permission 13; owner 2026-11-14: "continue fully autonomously, accept all proposals and agree on my behalf")
+Date: 2026-11-15

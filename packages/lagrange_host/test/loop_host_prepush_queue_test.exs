@@ -1,4 +1,4 @@
-# protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, the admitted run waits for a prepush seat, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
+# protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, the admitted run waits for a prepush seat, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row, holding only the queue's heavy seat, whose token reaches the gate in the unit (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
 defmodule LagrangeHost.LoopHostPrepushQueueTest do
   use ExUnit.Case, async: true
 
@@ -20,18 +20,21 @@ exec "$@"
     "fakeq" => ~S|#!/bin/sh
 # A fake heavy-run queue: enqueue stores the command for the test to admit, wait returns at once.
 case "$1" in
-  enqueue) shift; [ "$1" = -- ] && shift; mkdir -p "$STUB_Q"; printf '%s\n' "$@" > "$STUB_Q/q1.cmd"; echo "enqueue $*" >> "$STUB_LOG"; echo q1 ;;
+  enqueue) shift; [ "$1" = -- ] && shift; mkdir -p "$STUB_Q"; printf '%s\n' "$@" > "$STUB_Q/q1.cmd"; echo "enqueue $*" >> "$STUB_LOG"; echo "enqueue seats=${GATEHOUSE_HEAVY_RUNS:-unset}" >> "$STUB_LOG"; echo q1 ;;
   wait) exit 0 ;;
 esac
 |,
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
+echo "mix seat=${GATEHOUSE_HEAVY_RUN:-none} seats=${GATEHOUSE_HEAVY_RUNS:-unset}" >> "$STUB_LOG"
 if [ "$1 $2" = "gatehouse.run prepush" ]; then
   if [ -e "$STUB_MIX_FAIL" ]; then echo '{"name":"browser_tier","status":"failed","findings":[]}'; exit 1; fi
   echo "recorded pass for $(git rev-parse HEAD)" >> "$STUB_LOG"
 fi
 |,
     "systemd-run" => ~S|#!/bin/sh
+# A transient unit gets the user manager's environment, not the caller's: no heavy-run variable passes unless set.
+for kv in $(env); do case "$kv" in GATEHOUSE_*=*) unset "${kv%%=*}" ;; esac; done
 while [ "${1#--}" != "$1" ]; do
   case "$1" in
     --unit=*) unit=${1#--unit=} ;;
@@ -119,12 +122,16 @@ esac
         env: env(dir)
       )
 
-  # What the queue does once a seat of its own is free: it runs the stored command.
+  # What the queue does once a seat of its own is free: it runs the stored command with the seat's token,
+  # as `Gatehouse.HeavyRun.Queue.Runner.execute/2` does.
   defp admit(dir) do
     [cmd | args] =
       dir |> Path.join("queue/q1.cmd") |> File.read!() |> String.split("\n", trim: true)
 
-    System.cmd(cmd, args, stderr_to_stdout: true, env: env(dir))
+    System.cmd(cmd, args,
+      stderr_to_stdout: true,
+      env: [{"GATEHOUSE_HEAVY_RUN", "queue-seat-token"} | env(dir)]
+    )
   end
 
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
@@ -196,6 +203,19 @@ esac
 
       row = verdict(dir, short)
       assert %{"gate" => "prepush", "status" => "ok", "commit" => ^sha, "repo" => "other"} = row
+    end
+
+    test "a queued run holds one heavy seat: the queue's, counted from the account's heavy runs",
+         %{tmp_dir: dir, sha: sha} do
+      {_, 0} = helper(dir, ["other", "develop", sha])
+      {done, 0} = admit(dir)
+      lines = log_lines(dir)
+
+      assert "enqueue seats=2" in lines,
+             "the queue counts its seats apart from the run's: " <> Enum.join(lines, "\n")
+
+      assert "mix seat=queue-seat-token seats=2" in lines,
+             "the gate inside the unit takes a second seat: " <> done <> Enum.join(lines, "\n")
     end
   end
 

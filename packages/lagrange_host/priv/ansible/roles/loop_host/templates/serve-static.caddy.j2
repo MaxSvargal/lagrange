@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-401); a hand edit is restored.
+{{ lagrange_serve_static.domains | join(', ') }} {
+	root * {{ lagrange_serve_static.root }}
+{% if lagrange_serve_static.encode | default([]) | length > 0 %}
+	encode {{ lagrange_serve_static.encode | join(' ') }}
+{% endif %}
+{% for header in lagrange_serve_static.header_remove | default([]) %}
+	header -{{ header }}
+{% endfor %}
+	file_server
+}

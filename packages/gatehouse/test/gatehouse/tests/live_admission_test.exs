@@ -63,6 +63,19 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     end
   end
 
+  # testing/FR-1294: the lanes that started, once `n` have told the test. The
+  # ceiling only ends a hung run; a sixth lane is a quiescence check after.
+  defp started_n(n, acc \\ [])
+  defp started_n(0, acc), do: Enum.sort(acc)
+
+  defp started_n(n, acc) do
+    receive do
+      {:started, name, _cases} -> started_n(n - 1, [name | acc])
+    after
+      60_000 -> Enum.sort(acc)
+    end
+  end
+
   defp wait(ms) do
     receive do
     after
@@ -75,8 +88,19 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   # the busy phase reads 2 idle, where the seven cannot start.
   @tag scenario: "testing/FR-1242/S1"
   test "cores that free mid-step start more lanes" do
+    freed_cores(100)
+  end
+
+  # testing/FR-1294/S3: the pool rechecks once a second, a loaded host's pace.
+  # The five lanes start when it does, not inside a 250 ms window.
+  @tag scenario: "testing/FR-1294/S3"
+  test "cores that free mid-step start the queued lanes however late the recheck" do
+    freed_cores(1_000)
+  end
+
+  defp freed_cores(recheck) do
     idle = reader(2)
-    pool = pool(idle)
+    pool = pool(idle, recheck: recheck)
 
     lane(pool, :running)
     assert started(200) == [:running]
@@ -88,7 +112,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     wait(1_000)
     Agent.update(idle, fn _ -> 8 end)
 
-    assert started(250) == [1, 2, 3, 4, 5]
+    assert started_n(5) == [1, 2, 3, 4, 5]
     assert started(400) == []
   end
 

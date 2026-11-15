@@ -185,6 +185,19 @@ defmodule Gatehouse.GatePreflightTest do
   end
 
   @tag scenario: "testing/FR-1236/S1"
+  test "an optional package the lock names and this platform installed passes", %{dir: dir} do
+    native = Map.put(package("1.0.0"), "optional", true)
+
+    assets!(
+      dir,
+      %{"node_modules/a" => package("1.0.0"), "node_modules/a-darwin-arm64" => native},
+      %{"node_modules/a" => package("1.0.0"), "node_modules/a-darwin-arm64" => native}
+    )
+
+    refute match?({:gaps, _}, Preflight.run(root: dir, free: 40 * @gib))
+  end
+
+  @tag scenario: "testing/FR-1236/S1"
   test "a package installed that the lock no longer names is a gap", %{dir: dir} do
     assets!(
       dir,

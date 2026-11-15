@@ -38,8 +38,11 @@
   name: a raise is allowed only by such a commit the listed person
   authored, at most `NEW`, and changing nothing else, with `persons:` read
   from the base. `readonly` lets that commit's ceiling file through.
-- The shipped `pre-commit` hook formats the fully staged Elixir files and
-  refuses a partly staged one that is not formatted. A refusal ends with a
+- The shipped `pre-commit` hook formats the fully staged Elixir files the
+  formatter inputs match and refuses a partly staged one that is not
+  formatted; a staged file outside the inputs is committed as staged
+  (`verification/FR-1290`). It runs `mix format --no-compile` and names a
+  file a plugin it cannot load leaves unformatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
   refusal key gets a row there. Elixir reads it through
   `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
@@ -74,6 +77,12 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every child VM of a gate or lane runs on its seat's share of the cores
+  (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
+  over `GATEHOUSE_SEATS`, over the lane's units, at least 2.
+  `Gatehouse.Budget.vm_flags/1` gives the words for a VM another runner
+  starts; an operator's `+S` is kept, and `vm_schedulers: :off` in
+  `.gatehouse.exs` or `GATEHOUSE_VM_SCHEDULERS=off` leaves `+S` out.
 - Every gate run writes `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` under the common git directory
   (`verification/FR-1127`). Another writer calls

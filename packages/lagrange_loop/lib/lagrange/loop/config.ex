@@ -27,11 +27,25 @@ defmodule Lagrange.Loop.Config do
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
-  without converging (`coding-loop/FR-031`). `change_spend:` (default 3,
-  `nil` turns it off) holds a change whose turns spent more than that many
-  times `session_tokens` since its last closed task (`coding-loop/FR-282`). `session_spend:` (default
-  20, `nil` turns it off) halts a turn once its session's calls sum to that
-  many times `session_tokens` (`coding-loop/FR-285`).
+  without converging (`coding-loop/FR-031`).
+
+  `budget: [weights:]` sets the weight of each token class of a model call
+  (`coding-loop/FR-453`): `input:` (default 1.0), `cache_creation:` (1.25),
+  `cache_read:` (0.1) and `output:` (5.0), the price shares; all four at 1.0
+  sum raw tokens. A call's weighted tokens are the sum of its counts times
+  these weights. `session_spend:` (default 18, `nil` turns it off) halts a
+  turn once its session's calls weigh that many times `session_tokens`
+  weighted tokens (`coding-loop/FR-285`): 3960000 at `session_tokens: 220000`,
+  so a 200-call session at the measured p90 rate of about 10500 weighted
+  tokens per call (about 2.1M) passes and a runaway halts near 400 calls. The
+  per-call context wall at `session_tokens` is unweighted. A turn that halts
+  there or at the spend with no closing note continues in a fresh session
+  while its session moved the tree, up to `repairs:` times
+  (`coding-loop/FR-377`). `change_spend:` (default 72, `nil` turns it off)
+  holds a change whose turns weighed more than that many times
+  `session_tokens` weighted tokens since its last closed task
+  (`coding-loop/FR-282`): 15840000 at 220000, four session walls, one task's
+  autonomous allowance of three sessions plus one answered session.
 
   `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
   (default 0.2, above 0 and at most 1) are the join test of a coder
@@ -89,8 +103,8 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    change_spend: 3,
-    session_spend: 20,
+    change_spend: 72,
+    session_spend: 18,
     staging: [],
     health: [],
     orchestrator: []
@@ -121,7 +135,7 @@ defmodule Lagrange.Loop.Config do
     section
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
-    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
+    |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
@@ -389,6 +403,11 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
       )
+
+  defp budget_setting!(budget) do
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
+    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+  end
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

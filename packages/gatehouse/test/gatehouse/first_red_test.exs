@@ -17,25 +17,31 @@ defmodule Gatehouse.FirstRedTest do
 
   defmodule Gate do
     @moduledoc false
-    # `early` fails at once; `late` ends after it and looks at the event file
-    # from inside, so the event's presence then is the proof of its time.
-    def steps(_gate) do
+    # `early` fails after `lag` ms. `late` runs after `early` is finished and its
+    # red recorded, and looks at the event file from inside: the event is there
+    # when the next step starts, with no wait on a clock (testing/FR-1294).
+    def steps(gate), do: steps(gate, 0)
+
+    def steps(_gate, lag) do
       [
         %Gatehouse.Step{
           name: "early",
           after: [],
-          run: fn _ -> {:error, "lib/a.ex:1: first failure"} end,
+          run: fn _ ->
+            # The injected slowness: the red ends after `lag` ms.
+            receive do
+            after
+              lag -> :ok
+            end
+
+            {:error, "lib/a.ex:1: first failure"}
+          end,
           fix: {:edit, "x"}
         },
         %Gatehouse.Step{
           name: "late",
-          after: [],
+          after: ["early"],
           run: fn _ ->
-            receive do
-            after
-              1_000 -> :ok
-            end
-
             root = Gatehouse.Config.root()
             seen = Gatehouse.Events.read(root, kind: "step_red", with_test: true)
             File.write!(Path.join(root, "seen.bin"), :erlang.term_to_binary(seen))
@@ -46,6 +52,12 @@ defmodule Gatehouse.FirstRedTest do
         }
       ]
     end
+  end
+
+  defmodule SlowGate do
+    @moduledoc false
+    # `early` ends 3 s in, well past the 1 s the old concurrent `late` waited.
+    def steps(gate), do: Gate.steps(gate, 3_000)
   end
 
   setup %{tmp_dir: dir} do
@@ -83,6 +95,17 @@ defmodule Gatehouse.FirstRedTest do
     assert_received {:mix_shell, :error, ["red: early failed after" <> _]}
     # The other step still ran: keep-going stays.
     assert [_ | _] = Events.read(dir, kind: "step_red", with_test: true)
+  end
+
+  @tag scenario: "testing/FR-1294/S2"
+  @tag timeout: 120_000
+  test "the red is read from inside the later step even when the early step ends late", %{
+    dir: dir
+  } do
+    assert_raise Mix.Error, fn -> Gates.main(:prepush, [gates: SlowGate], free: 40 * @gib) end
+
+    assert [event] = dir |> Path.join("seen.bin") |> File.read!() |> :erlang.binary_to_term()
+    assert event["data"]["step"] == "early"
   end
 
   @settings """
