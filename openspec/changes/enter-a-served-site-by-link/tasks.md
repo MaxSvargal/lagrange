@@ -1,0 +1,17 @@
+## 1. Values and site (deployment/FR-404)
+
+- [ ] 1.1 Write `deployment/FR-404/S4` first in `packages/lagrange_host/test/loop_serve_entry_test.exs` (the generate-once task rendered and run as in `loop_serve_test.exs` S2, with the fake `caddy`), then add `enter_link` and `enter_cookie` to the generate-once task of `roles/loop_host/tasks/serve_row.yml` (D1) and to its slurp list (D2); extend the expected output list of `deployment/FR-345/S2` with the two names; verify S4 and `test/loop_serve_test.exs`; oracle: deriving the cookie with the link's label fails S4 (the values must differ), and dropping the `-nt` rule fails the rotation half of S4.
+- [ ] 1.2 Write `deployment/FR-404/S1` to `S3` first in `test/loop_serve_entry_test.exs` (render `serve-site.caddy.j2` through the `render.sh` harness with values T and C), then rewrite `templates/serve-site.caddy.j2` to the three `handle` blocks of D3; verify S1 to S3, `deployment/FR-345/S1` and `test/loop_serve_edge_test.exs`; oracle: a `basic_auth` block outside the last `handle` fails S1, and a cookie matcher without the anchors fails S2.
+
+## 2. The link (deployment/FR-404)
+
+- [ ] 2.1 Write `deployment/FR-404/S5` first in `test/lagrange_serve_script_test.exs` (the existing host fixture with `SERVE_DOMAIN` and an `enter_link` file; the sudoers template rendered for a row), then add `SERVE_DOMAIN` to `templates/serve.conf.j2` and the `--link ROW` form to `files/lagrange-serve` (D5); verify S5 and the FR-346 scenarios; oracle: accepting `lagrange-serve ROW --link` instead fails the sudoers half of S5.
+- [ ] 2.2 Write `deployment/FR-404/S6` first in `test/host_serve_link_test.exs` (a loop-host ops root fixture and a recording runner), then add `Mix.Tasks.Host.ServeLink` (D6); verify S6; oracle: passing the row without the account check lets `x;y` reach the runner and fails S6.
+
+## 3. Live check, docs and gates
+
+- [ ] 3.1 Extend the Molecule verify of the loop host: the entry path answers 302 with the cookie, `/` with the cookie answers 200 without credentials, a wrong token and a wrong cookie get 401, and a second converge is unchanged; run it once.
+  Verify: `mix test test/host_loop_molecule_test.exs --include integration_docker` in `packages/lagrange_host`, 0 failures.
+- [ ] 3.2 `packages/lagrange_host/usage-rules/hosts.md`: the entry link, `mix host.serve_link`, and rotation by removing `basic_auth`. {no-behavior: documentation}
+- [ ] 3.3 Run `mix precommit`, `openspec validate enter-a-served-site-by-link --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 3.4 Person task `person/001-open-the-staging-by-link.md`: converge the loop host from `dev-server-host`, run `mix host.serve_link resher`, open the link in the Claude desktop browser pane and confirm the staging opens. {no-behavior: a check on a real host}
