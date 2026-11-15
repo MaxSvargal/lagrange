@@ -28,7 +28,7 @@ defmodule Mix.Tasks.Gatehouse.Reach do
 
     cond do
       "--compare" in args ->
-        report = ReachReport.compare(nodes, Closure.build(root, cache: cache))
+        report = ReachReport.compare(nodes, Closure.build(root, mode: :module, cache: cache))
         for {test, file} <- report.pairs, do: Mix.shell().info("#{test}  #{file}")
         Mix.shell().info("gatehouse.reach: #{length(report.pairs)} pair(s)")
 

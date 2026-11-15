@@ -31,7 +31,15 @@
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
-- [ ] 2.1 Write `testing/FR-1297/S1` to `S6` and `testing/FR-003/S6` first in `packages/gatehouse/test/gatehouse/tests/node_key_test.exs`, then add the node hash and the node key of Decision 6 behind `GATEHOUSE_CLOSURE=node`, with the module closure still the default. Done when `node_key_test.exs` grades them green and `closure_test.exs` passes in both modes. Oracle: a hash that keeps positions fails S1; a key over whole files fails S3 and `testing/FR-003/S6`; a hash that strips positions everywhere fails S6.
+- [x] 2.1 Write `testing/FR-1297/S1` to `S6` and `testing/FR-003/S6` first in `packages/gatehouse/test/gatehouse/tests/node_key_test.exs`, then add the node hash and the node key of Decision 6 behind `GATEHOUSE_CLOSURE=node`, with the module closure still the default. Done when `node_key_test.exs` grades them green and `closure_test.exs` passes in both modes. Oracle: a hash that keeps positions fails S1; a key over whole files fails S3 and `testing/FR-003/S6`; a hash that strips positions everywhere fails S6.
+  Note: S1 to S6 grade the key here; their selection clauses (S1 selects nothing, S2's `--explain` line, S3 not selected, S4 and S5 selected) need the node selection and are graded with task 2.2.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (49 passed), and the same with `GATEHOUSE_CLOSURE=node` plus `closure_triggers_test.exs` (52 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` kept `:line` and `:column` in every node
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:64 -- "a comment or format change" (and :165, "a node that does not read its position keeps its key when it moves")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the node key took each reached code node's file bytes in place of the node's hash
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:104 -- "an unreached function of the same file changes" (and :187, "a change to an unreached function keeps the pass")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` stripped the positions of a node that names `__ENV__`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:151 -- "a node that reads its position"
 - [ ] 2.2 Write `testing/FR-1297/S7`, `testing/FR-001/S7` and the new wording of `testing/FR-002/S4` first, then select by changed nodes in `Closure.affected_in/3` (base hashes from `git show` of the changed `.ex` files, Decision 6) and print node causes in `mix gatehouse.affected --explain`. Done when `node_key_test.exs`, `closure_test.exs` and `affected_test.exs` grade them green. Oracle: a selection that ignores a file which lost a node fails `testing/FR-1297/S5`; one that reads only the working tree's hashes fails S2.
 
 ## 3. The way back and the replay (`testing/FR-1298`)

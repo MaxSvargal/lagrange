@@ -272,7 +272,7 @@ defmodule Gatehouse.Tests.ReachTest do
     })
 
     nodes = Closure.build(root, mode: :node, ports: %{})
-    modules = Closure.build(root, ports: %{})
+    modules = Closure.build(root, mode: :module, ports: %{})
 
     assert ReachReport.compare(nodes, modules) ==
              %{pairs: [], through: 1, files: [{"support/x.exs", 1}]}

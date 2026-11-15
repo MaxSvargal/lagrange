@@ -76,10 +76,11 @@ defmodule Gatehouse.Tests.Reach do
           mods: %{},
           impls: [],
           evals: false,
-          calls: false
+          calls: false,
+          asts: %{}
         }
 
-        {_env, st} = w(ast, %{module: nil, aliases: %{}, scope: []}, st)
+        {_env, st} = stmts(ast, %{module: nil, aliases: %{}, scope: []}, st)
 
         %{
           path: path,
@@ -88,7 +89,8 @@ defmodule Gatehouse.Tests.Reach do
           mods: st.mods,
           impls: st.impls,
           evals: st.evals,
-          calls: st.calls
+          calls: st.calls,
+          hashes: hashes(st)
         }
 
       _ ->
@@ -122,8 +124,57 @@ defmodule Gatehouse.Tests.Reach do
       mods: modules,
       impls: [],
       evals: true,
-      calls: true
+      calls: true,
+      hashes: %{top: :crypto.hash(:sha256, source) |> Base.encode16(case: :lower)}
     }
+  end
+
+  # Each code node's hash (`testing/FR-1297`): its AST in source order with
+  # the metadata stripped, positions kept where the code reads them. Every
+  # module has a body and a docs node and every file a top node, so a module
+  # or a file that gains one shows a new node.
+  defp hashes(st) do
+    empty =
+      for m <- Map.keys(st.mods),
+          local <- [{:body, m}, {:docs, m}],
+          into: %{top: []},
+          do: {local, []}
+
+    empty
+    |> Map.merge(st.asts)
+    |> Map.new(fn {local, asts} -> {local, node_hash(Enum.reverse(asts))} end)
+  end
+
+  # The hash of a node's code `asts`: sha256 of the terms with every
+  # metadata list emptied, except `:line` and `:column` when the code names
+  # `__ENV__`, `__CALLER__`, `__STACKTRACE__` or `Macro.Env`.
+  defp node_hash(asts) do
+    keep = if positional?(asts), do: [:line, :column], else: []
+
+    asts
+    |> Macro.prewalk(fn
+      {form, meta, args} when is_list(meta) -> {form, Keyword.take(meta, keep), args}
+      other -> other
+    end)
+    |> :erlang.term_to_binary([:deterministic])
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+  end
+
+  defp positional?(asts) do
+    asts
+    |> Macro.prewalk(false, fn
+      {name, _, ctx} = ast, _found
+      when name in [:__ENV__, :__CALLER__, :__STACKTRACE__] and is_atom(ctx) ->
+        {ast, true}
+
+      {:__aliases__, _, [:Macro, :Env]} = ast, _found ->
+        {ast, true}
+
+      ast, found ->
+        {ast, found}
+    end)
+    |> elem(1)
   end
 
   @doc """
@@ -556,6 +607,37 @@ defmodule Gatehouse.Tests.Reach do
 
   defp ref(st, r), do: %{st | refs: Map.update(st.refs, st.node, [r], &[r | &1])}
 
+  # The code of `node`, kept for its hash.
+  defp keep(st, node, ast), do: %{st | asts: Map.update(st.asts, node, [ast], &[ast | &1])}
+
+  # A file's or a module body's statements: a definition, an attribute or a
+  # nested module keeps its own code; any other statement is code of the
+  # node at hand (the body, or the file's top).
+  defp stmts({:__block__, _, exprs}, env, st) when is_list(exprs),
+    do: Enum.reduce(exprs, {env, st}, fn e, {env, st} -> stmt(e, env, st) end)
+
+  defp stmts(ast, env, st), do: stmt(ast, env, st)
+
+  defp stmt(ast, env, st) do
+    if own_node?(ast, env), do: w(ast, env, st), else: w(ast, env, keep(st, st.node, ast))
+  end
+
+  defp own_node?({kind, _, [_ | _]}, _env) when kind in [:defmodule, :defprotocol, :defimpl],
+    do: true
+
+  defp own_node?({kind, _, [_ | _]}, %{module: m}) when kind in [:defdelegate | @defs],
+    do: m != nil
+
+  defp own_node?({:@, _, [{name, _, [_value]}]}, %{module: m}) when is_atom(name), do: m != nil
+  defp own_node?(_ast, _env), do: false
+
+  defp do_body(kw, env, st) do
+    Enum.reduce(kw, st, fn
+      {:do, block}, st -> elem(stmts(block, env, st), 1)
+      other, st -> elem(w(other, env, st), 1)
+    end)
+  end
+
   defp at(st, node, fun) do
     {node0, in_def} = {st.node, st.in_def}
     st = fun.(%{st | node: node})
@@ -603,11 +685,7 @@ defmodule Gatehouse.Tests.Reach do
     st = touch(st, m)
     st = if kind == :defprotocol, do: reg(st, m, :protocol, true), else: st
 
-    st =
-      at(st, {:body, m}, fn st ->
-        elem(w(body, %{outer | module: m}, %{st | in_def: false}), 1)
-      end)
-
+    st = at(st, {:body, m}, &do_body(body, %{outer | module: m}, %{&1 | in_def: false}))
     {outer, st}
   end
 
@@ -631,7 +709,7 @@ defmodule Gatehouse.Tests.Reach do
 
           at(st, {:body, m}, fn st ->
             st = ref(st, {:struct, p})
-            elem(w(Keyword.drop(kw, [:for]), %{env | module: m}, %{st | in_def: false}), 1)
+            do_body(Keyword.drop(kw, [:for]), %{env | module: m}, %{st | in_def: false})
           end)
         end)
       else
@@ -641,7 +719,7 @@ defmodule Gatehouse.Tests.Reach do
     {env, st}
   end
 
-  defp w({kind, _, [head | rest]}, env, %{in_def: false} = st)
+  defp w({kind, _, [head | rest]} = ast, env, %{in_def: false} = st)
        when kind in @defs and env.module != nil do
     name = head_name(head)
 
@@ -655,12 +733,15 @@ defmodule Gatehouse.Tests.Reach do
       end
 
     st =
-      at(st, node, fn st -> elem(w([head_args(head) | rest], env, %{st | in_def: true}), 1) end)
+      at(keep(st, node, ast), node, fn st ->
+        elem(w([head_args(head) | rest], env, %{st | in_def: true}), 1)
+      end)
 
     {env, st}
   end
 
-  defp w({:defdelegate, _, [head | rest]}, env, %{in_def: false} = st) when env.module != nil do
+  defp w({:defdelegate, _, [head | rest]} = ast, env, %{in_def: false} = st)
+       when env.module != nil do
     name = head_name(head)
     kw = rest |> Enum.filter(&is_list/1) |> Enum.concat()
     to = expand(kw[:to], env)
@@ -673,27 +754,29 @@ defmodule Gatehouse.Tests.Reach do
            st |> reg(env.module, :names, name) |> reg(env.module, :public, name)},
         else: {{:body, env.module}, st}
 
-    st = at(st, node, fn st -> if to, do: ref(st, {:call, to, as}), else: st end)
+    st = at(keep(st, node, ast), node, fn st -> if to, do: ref(st, {:call, to, as}), else: st end)
     {env, st}
   end
 
-  defp w({:@, _, [{name, _, [value]}]}, env, %{in_def: false} = st)
+  defp w({:@, _, [{name, _, [value]}]} = ast, env, %{in_def: false} = st)
        when is_atom(name) and env.module != nil do
+    m = env.module
+
     cond do
       name in @docs ->
-        {env, at(st, {:docs, env.module}, &elem(w(value, env, &1), 1))}
+        {env, at(keep(st, {:docs, m}, ast), {:docs, m}, &elem(w(value, env, &1), 1))}
 
       name in @types ->
-        {env, st}
+        {env, keep(st, {:docs, m}, ast)}
 
       name in @hooks ->
-        st = if name == :before_compile, do: reg(st, env.module, :driven, true), else: st
-        {_e, st} = w(value, env, st)
+        st = if name == :before_compile, do: reg(st, m, :driven, true), else: st
+        {_e, st} = w(value, env, keep(st, {:body, m}, ast))
         {env, st}
 
       true ->
-        st = reg(st, env.module, :attrs, name)
-        {env, at(st, {:attr, env.module, name}, &elem(w(value, env, &1), 1))}
+        st = reg(st, m, :attrs, name)
+        {env, at(keep(st, {:attr, m, name}, ast), {:attr, m, name}, &elem(w(value, env, &1), 1))}
     end
   end
 

@@ -210,7 +210,9 @@ defmodule Gatehouse.Tests.Affected do
           mtime >= since,
           do: {test, key}
 
-    now = TestClosure.build(graph.root, Keyword.put_new(opts, :cache, cache(store)))
+    now =
+      TestClosure.build(graph.root, Keyword.merge([cache: cache(store), mode: graph.mode], opts))
+
     present = MapSet.new(now.tests)
     current = TestClosure.keys_in(now, for({test, _} <- recorded, test in present, do: test))
 

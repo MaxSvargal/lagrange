@@ -20,7 +20,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
-  @reach_scan 3
+  @reach_scan 4
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -110,9 +110,20 @@ defmodule Gatehouse.Tests.Closure do
       tree: tree
     }
 
-    case Keyword.get(opts, :mode, :module) do
+    case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
       :module -> build_modules(graph, files, sources, scanned, hashes, opts)
       :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
+    end
+  end
+
+  # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:node`
+  # for `node`, `:module` for `module` or when unset. Public for its test.
+  @doc false
+  def mode(value \\ System.get_env("GATEHOUSE_CLOSURE")) do
+    case value do
+      v when v in [nil, "", "module"] -> :module
+      "node" -> :node
+      other -> raise ArgumentError, "GATEHOUSE_CLOSURE is node or module, got #{inspect(other)}"
     end
   end
 
@@ -278,19 +289,73 @@ defmodule Gatehouse.Tests.Closure do
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
-  @doc "Each test's key, over the closure paths `keep` accepts."
-  def keys_in(%Graph{root: root} = graph, tests, keep \\ fn _path -> true end) do
-    chunk = max(div(length(tests), System.schedulers_online()), 1)
+  @doc """
+  Each test's key, over the closure paths `keep` accepts. Over the node graph
+  a test's key covers each node it reaches with the node's hash, and the
+  bytes of its leaf files, the globals, its app's `mix.exs` and helper and
+  the test file (`testing/FR-1297`); a test whose closure is the whole tree
+  is keyed over its files.
+  """
+  def keys_in(graph, tests, keep \\ fn _path -> true end)
 
-    # Over nodes every closure comes from one pass; over modules each
-    # chunk walks its own tests.
-    pairs =
-      if graph.mode == :node,
-        do: Enum.to_list(closures_in(graph, tests)),
-        else: Enum.map(tests, &{&1, nil})
+  def keys_in(%Graph{mode: :node} = graph, tests, keep) do
+    {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
 
+    walked
+    |> Enum.chunk_every(chunk(walked))
+    |> Task.async_stream(&node_keys(graph, &1, keep), timeout: :infinity)
+    |> Enum.flat_map(fn {:ok, keys} -> keys end)
+    |> Map.new()
+    |> Map.merge(file_keys(graph, Enum.map(tree, &{&1, nil}), keep))
+  end
+
+  def keys_in(%Graph{} = graph, tests, keep),
+    do: file_keys(graph, Enum.map(tests, &{&1, nil}), keep)
+
+  defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
+
+  defp node_keys(graph, tests, keep) do
+    parts =
+      for test <- tests do
+        {code, leaves} =
+          graph.reach
+          |> Reach.reach(node_starts(graph, test))
+          |> Enum.reduce({[], []}, fn
+            {path, :file}, {code, leaves} -> {code, [path | leaves]}
+            {path, local}, {code, leaves} when is_binary(path) -> {[{path, local} | code], leaves}
+            _join, acc -> acc
+          end)
+
+        files = Enum.uniq(leaves ++ graph.globals ++ local_globals(graph, test) ++ [test])
+        {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
+      end
+
+    missing =
+      for {_test, _code, files} <- parts,
+          path <- files,
+          not is_map_key(graph.hashes, path),
+          uniq: true,
+          do: path
+
+    hashes = Map.merge(graph.hashes, hash_all(missing, graph.root))
+
+    for {test, code, files} <- parts do
+      nodes =
+        Enum.map(code, fn {path, local} ->
+          hash = get_in(graph.reach.scans, [path, :hashes, local]) || "none"
+          [?n, path, 0, inspect(local), 0, hash, ?\n]
+        end)
+
+      entries = nodes ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
+
+      {test,
+       entries |> Enum.sort() |> then(&:crypto.hash(:sha256, &1)) |> Base.encode16(case: :lower)}
+    end
+  end
+
+  defp file_keys(%Graph{root: root} = graph, pairs, keep) do
     pairs
-    |> Enum.chunk_every(chunk)
+    |> Enum.chunk_every(chunk(pairs))
     |> Task.async_stream(
       fn pairs ->
         closures =
