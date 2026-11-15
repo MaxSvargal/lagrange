@@ -6,7 +6,10 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/dependency_met_test.exs:94 -- "an id matches as a whole id only"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/dependency_met.ex -- a dependent that cites nothing counted its dependency as met
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/dependency_met_test.exs:162 -- "nothing cited waits for the whole dependency"
-- [ ] 1.2 Write `verification/FR-1293/S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs`: A finished with a refused archive, B finished with a delta modifying A's requirement. Make `mix gatehouse.openspec.archive_ready` keep reading archived (not met) for its order rule by design D4, if 1.1 changed what it reads. Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/archive_ready_test.exs`. Oracle: an archive step that reads the met rule archives B and fails S5. {tokens: 20000}
+- [x] 1.2 Write `verification/FR-1293/S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs`: A finished with a refused archive, B finished with a delta modifying A's requirement. Make `mix gatehouse.openspec.archive_ready` keep reading archived (not met) for its order rule by design D4, if 1.1 changed what it reads. Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/archive_ready_test.exs`. Oracle: an archive step that reads the met rule archives B and fails S5. {tokens: 20000}
+  Verify: `archive_ready_test.exs` green (7 tests). 1.1 did not change what `Gatehouse.OpenSpec.ArchiveReady` reads, so the order rule is unchanged and S5 guards it.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex -- the archive step skipped as a provider every change with all tasks ticked, as a met reading would
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs:76 -- "a met but unarchived dependency still holds the archive of what modifies it"
 
 ## 2. The chains are measured
 
