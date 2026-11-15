@@ -40,6 +40,9 @@ scenarios:
   - id: testing/FR-1296/S11
     test: test/gatehouse/tests/reach_test.exs
     app: gatehouse
+  - id: testing/FR-1296/S12
+    test: test/gatehouse/tests/reach_test.exs
+    app: gatehouse
   - id: testing/FR-1297/S1
     test: test/gatehouse/tests/node_key_test.exs
     app: gatehouse

@@ -62,18 +62,21 @@ function-level reach (chosen), literal file edges that do not propagate
 
 ## Targets
 
-The orchestrator set two acceptance targets, re-measured by task 5.1:
+Two acceptance targets, re-measured by task 5.1 (the second as decided
+by the orchestrator for the owner on 2026-11-16, design.md Decision 8):
 
 - the `aaee19ef` to `baf90dae` diff selects under 200 tests. The
   prototype selects 156 (MEASURED 2026-11-16);
-- the p50 closure is under 300 files. The prototype reaches p50 610
-  files, 380 without the 230 globals, and 96 for a test's own reach
-  without its helper and the globals (MEASURED 2026-11-16). The gap is
-  real reach, not slack: the test helpers of the kernel, the engine and
-  four other packages reach about 367 files each (the kernel's through
-  `LagrangeTestKit.start_platform/1`), code that boots before each of
-  their tests. Design.md, Decision 8, says what this change can promise
-  and asks the person to confirm the target.
+- the p50 of a test's own reach, without its app's helper and without
+  the globals, is under 150 files. The prototype measures 96 (MEASURED
+  2026-11-16).
+
+The p50 of the full closure is tracked and has no target. The prototype
+reaches 610 files, 380 without the 230 globals. The gap to the own reach
+is real reach, not slack: the test helpers of the kernel, the engine and
+four other packages reach about 367 files each (the kernel's through
+`LagrangeTestKit.start_platform/1`), code that boots before each of
+their tests.
 
 ## Non-Goals
 
@@ -85,6 +88,11 @@ The orchestrator set two acceptance targets, re-measured by task 5.1:
 - Fixing the under-selection of `CredentialsTest`. That miss is task 2.1
   of `fix-three-load-and-selection-holes-found-on-1109`. It is the opposite
   direction and stays there; task 4.2 here replays its case once it lands.
+- Narrowing what a test helper boots. A helper that starts the platform
+  puts the platform's code in every closure of its app, and that reach is
+  real. Narrowing it (a helper that boots only what an app's tests use)
+  is a named follow-up, `narrow-what-a-test-helper-boots`, and not part of
+  this change.
 - Recording runtime traces. Runtime evidence is weighed in design.md and
   left as a later cross-check.
 
@@ -104,7 +112,7 @@ None.
 - `gatehouse`: `Gatehouse.Tests.Closure` (the graph, the key and
   `affected_in/3`), a new `Gatehouse.Tests.Reach` (the node parser and
   the node graph), `Mix.Tasks.Gatehouse.Affected` (node causes in
-  `--explain`), and a new `mix gatehouse.reach.replay` task.
+  `--explain`), and new `mix gatehouse.reach` (`--compare`, `--stats`) and `mix gatehouse.reach.replay` tasks.
 - `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: one line each
   on what a key covers and on `GATEHOUSE_CLOSURE`.
 - `docs/agents/measurements.md`: one line for the measurements above.

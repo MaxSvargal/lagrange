@@ -1,7 +1,7 @@
 ## 1. The node graph (`testing/FR-1296`)
 
 - [ ] 1.1 Write `testing/FR-1296/S1` to `S11` first over fixture repositories in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then add `Gatehouse.Tests.Reach` (`parse/2`, `graph/1`, `reach/2`) as design.md Decisions 1 to 4 describe. Done when `reach_test.exs` grades S1 to S11 green and `closure_test.exs` still passes. Oracle: a reach over module-level edges passes S2, S4, S5 and S6 and fails S1 and S3; a parser that keeps `@behaviour` as a user attribute fails S7; a literal followed as code fails S9; a literal that never reaches code fails S10.
-- [ ] 1.2 Give a module defined in two files its nodes per file, and add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure. Done when `reach_test.exs` grades a two-file fixture green and `mix gatehouse.reach --compare` on this tree prints no pair (the prototype printed 7, all from duplicate modules). Oracle: merging the two files' nodes fails the fixture.
+- [ ] 1.2 Give a module defined in two files its nodes per file, add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure, and write `testing/FR-1296/S12` first, then add `mix gatehouse.reach --stats`. Done when `reach_test.exs` grades a two-file fixture and S12 green and `mix gatehouse.reach --compare` on this tree prints no pair (the prototype printed 7, all from duplicate modules). Oracle: merging the two files' nodes fails the fixture; an own reach that keeps the helper's reach fails S12.
 - [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
   {no-behavior: a performance measurement; the result is graded by 1.1}
 
@@ -26,7 +26,7 @@
 
 ## 5. Targets, the default and the record
 
-- [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: closure p10, p50, p90 and max with the globals, without them, and for a test's own reach without its helper; and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the selection is under 200 tests and the closure meets the target the person confirms for Decision 8 (open question: p50 under 300 files of a test's own reach, or another of the options there).
+- [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: `mix gatehouse.reach --stats` and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the node selection is under 200 tests and the p50 of the own reach is under 150 files (Decision 8). The full closure's p10, p50, p90 and max, with and without the globals, are recorded with no target.
   {no-behavior: a measurement; no logic}
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}

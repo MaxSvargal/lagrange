@@ -32,6 +32,12 @@ or a call to `Module`. A file the parser cannot read SHALL reach, and be
 reached as, every node of that file. A module defined in two files SHALL
 have its nodes per file.
 
+A test file's own reach SHALL be the files of the nodes reached from the
+test file alone, without its app's helper and without the globals.
+`mix gatehouse.reach --stats` SHALL print, over every test file not
+tagged `closure: :tree`, the p10, p50, p90 and max file counts of the own
+reach, and of the full closure with and without the globals.
+
 #### Scenario: a function of a reached module that the test cannot run {#testing/FR-1296/S1}
 - **GIVEN** a fixture module `A` with public functions `f` and `g`, where only `g` calls `B.h`, and a test that calls `A.f`
 - **WHEN** the test's closure is computed
@@ -86,6 +92,11 @@ have its nodes per file.
 - **GIVEN** a fixture source file with a syntax error that defines `A`, and a test that calls `A.f`
 - **WHEN** `mix gatehouse.affected --explain` selects tests for a change to that file
 - **THEN** the test is selected and its line names `unparsed:` and the file
+
+#### Scenario: the own reach leaves out the helper and the globals {#testing/FR-1296/S12}
+- **GIVEN** a fixture app whose helper calls `K.boot` and whose single test calls `A.f`, with one global file
+- **WHEN** `mix gatehouse.reach --stats` runs
+- **THEN** the own-reach line counts the test file and `A`'s file only, and the full-closure lines count `K`'s file and the global as well
 
 ### Requirement: `testing/FR-1297` - a key and a selection cover the nodes a test reaches
 

@@ -242,11 +242,11 @@ times `Closure.build/1` on one host.
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
-the prototype (156). The closure target (p50 under 300 files) is not:
-p50 is 610, 380 without the globals, and 477 when each closure keeps only
-the migrations of the packages it reaches (MEASURED 2026-11-16). A test's
-own reach, without its helper and the globals, is p50 96. The rest is
-the test helpers. The helpers of `lagrange_kernel`, `lagrange_engine`,
+the prototype (156). The orchestrator's first closure target, p50 under
+300 files, was not met by the full closure: p50 is 610, 380 without the
+globals, and 477 when each closure keeps only the migrations of the
+packages it reaches (MEASURED 2026-11-16). A test's own reach, without
+its helper and the globals, is p50 96. The rest is the test helpers. The helpers of `lagrange_kernel`, `lagrange_engine`,
 `lagrange_storage`, `lagrange_observability`, `lagrange_model_access`
 and `lagrange_billing` reach about 367 files each; the kernel's does it
 through `LagrangeTestKit.start_platform/1`, which reaches kernel,
@@ -257,17 +257,25 @@ functions can fail every test of the app. No sound static rule drops it.
 
 What the key sees is narrower than the file count: a change to a kernel
 function reached only through the boot moves the keys of the apps that
-boot the platform and of no other test. So the change promises the
-selection target, and reports the closure p50 with and without globals
-and with the helpers' reach split out. The open question in tasks.md 5.1
-asks the person to confirm one of: (1) the target becomes p50 under 300
-files of a test's own reach without its helper and globals (prototype
-p50 96); (2) the
-target stays at 300 total and waits for `testing/FR-1097` plus a later
-change that narrows what a helper boots; (3) the target is restated as
-p50 under 400 files without globals. The recommendation is (1), because
-it measures what this change narrows and leaves the globals to the change
-that owns them.
+boot the platform and of no other test.
+
+Decided on 2026-11-16 by the orchestrator for the owner (standing rule
+R13), from three options (own reach; 300 total after `testing/FR-1097`
+and a narrower helper boot; 400 without globals): the closure target is
+measured on a test's own reach, without its app's helper and without the
+globals, and is p50 under 150 files (prototype 96). The p50 of the full
+closure, with and without the globals, is a tracked figure with no
+target: task 5.1 records it next to the target. Narrowing what a helper
+boots is the follow-up `narrow-what-a-test-helper-boots` (proposal.md,
+Non-Goals); the globals stay with `testing/FR-1097`.
+
+The acceptance check of task 5.1 is therefore:
+
+- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode;
+- the p50 of the own reach over every test file not tagged
+  `closure: :tree` is under 150 files;
+- recorded, with no target: the full closure's p10, p50, p90 and max,
+  with and without the globals.
 
 ### Decision 9. Soundness evidence
 
