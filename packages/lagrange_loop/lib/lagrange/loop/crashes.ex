@@ -20,10 +20,6 @@ defmodule Lagrange.Loop.Crashes do
   @platform [UndefinedFunctionError, FunctionClauseError, KeyError, BadFunctionError]
   @apps [:lagrange_loop, :gatehouse, :gatehouse_openspec]
 
-  @doc "The most platform crashes of one change the watch starts again after."
-  @spec limit() :: pos_integer()
-  def limit, do: @limit
-
   @doc """
   The class of a run that ended with `kind` and `reason` (as `catch kind,
   reason` reads them) and `stacktrace`: `"platform"` or `"change"`.

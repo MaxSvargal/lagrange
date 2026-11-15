@@ -7,6 +7,7 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
 
   alias Lagrange.Loop.Config
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Store.{Event, Loop}
   alias Lagrange.Loop.Worktree
 
@@ -194,5 +195,98 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
     for key <- [:stall_retries, :stall_cooldown_minutes], value <- [-1, nil, 1.5, "2"] do
       assert_raise ArgumentError, ~r/#{key}/, fn -> Config.validate(health: [{key, value}]) end
     end
+  end
+
+  defp items(root, kind), do: Enum.filter(Inbox.items(root), &(&1.kind == kind))
+
+  defp notices(log, kind) do
+    log
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.map(&JSON.decode!/1)
+    |> Enum.filter(&(&1["kind"] == kind))
+  end
+
+  @tag scenario: "coding-loop/FR-478/S1"
+  test "the same stall after two retries asks a person once", %{dir: dir} do
+    log = Path.join(dir, "on_wait.log")
+    root = repo!(dir, @one, config: "[on_wait: \"cat >> #{log}; echo >> #{log}\"]")
+
+    loops =
+      for sha <- ["abc1234", "def5678", "0a1b2c3"] do
+        loop = stalled!(root, "c", finding: "gate red at #{sha}: shard race\nmore")
+        move_main!(root)
+        loop
+      end
+
+    newest = List.last(loops)
+
+    for _ <- 1..2 do
+      decision = tick(root, now: after_stall(newest, 40))
+      assert decision.start == []
+      assert wait(decision, "c") =~ "its loop #{short(newest.id)} stalled 2 of 2; asks a person"
+    end
+
+    refute_received {:started, _, _, _}
+    assert [%{"change" => "c"}] = notices(log, "stalled")
+    assert [item] = items(root, "stalled")
+    assert item.addressee == "person"
+    assert item.change == "c"
+    assert item.reason =~ "task 2.1 stalled 3 times"
+    assert item.reason =~ "gate red at 0a1b2c3: shard race."
+    refute item.reason =~ "more"
+    assert item.reason =~ "mix lagrange.loop run c --from #{short(newest.id)}"
+  end
+
+  @tag scenario: "coding-loop/FR-478/S2"
+  test "a stall on another task starts a new count", %{dir: dir} do
+    root = repo!(dir, @one)
+    stalled!(root, "c", task: "2.1")
+    move_main!(root)
+    loop = stalled!(root, "c", task: "3.1")
+    move_main!(root)
+
+    assert tick(root, now: after_stall(loop, 40)).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    [started] = events(opts[:loop], "watch_started")
+    assert started.data["retry_of"] == %{"c" => loop.id}
+    assert started.data["retry"] == %{"c" => 1}
+  end
+
+  @tag scenario: "coding-loop/FR-478/S3"
+  test "no retries asks at the first stall", %{dir: dir} do
+    root = repo!(dir, @one, config: "[health: [stall_retries: 0]]")
+    loop = stalled!(root, "c")
+    move_main!(root)
+
+    decision = tick(root, now: after_stall(loop, 40))
+    assert decision.start == []
+    assert wait(decision, "c") =~ "stalled 0 of 0; asks a person"
+    assert [%{change: "c", addressee: "person"}] = items(root, "stalled")
+  end
+
+  @tag scenario: "coding-loop/FR-478/S4"
+  test "a run by hand closes the ask", %{dir: dir} do
+    root = repo!(dir, @one, config: "[health: [stall_retries: 0]]")
+    loop = stalled!(root, "c")
+    move_main!(root)
+    tick(root, now: after_stall(loop, 40))
+    assert [_item] = items(root, "stalled")
+
+    Ash.create!(
+      Loop,
+      %{
+        repo_root: root,
+        changes: ["c"],
+        base: "main",
+        kind: "code",
+        commit: git!(root, ["rev-parse", "HEAD"]),
+        owner: System.pid()
+      },
+      action: :start
+    )
+
+    tick(root, now: after_stall(loop, 41))
+    assert items(root, "stalled") == []
   end
 end

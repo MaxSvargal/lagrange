@@ -127,6 +127,7 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
+    Stalls.alert(root, config, heads)
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})

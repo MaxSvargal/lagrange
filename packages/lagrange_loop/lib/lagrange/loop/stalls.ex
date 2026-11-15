@@ -44,29 +44,7 @@ defmodule Lagrange.Loop.Stalls do
           health: keyword()
         }) :: %{String.t() => head()}
   def held(root, {base, commit}, approved, %{now: now, health: health}) do
-    loops =
-      Loop
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(
-        (kind == "code" or is_nil(kind)) and (is_nil(outcome) or outcome != :refused)
-      )
-      |> Ash.read!()
-
-    events =
-      Event
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "verdict"])
-      |> Ash.read!()
-
-    orphaned = for e <- events, e.kind == "orphaned", into: MapSet.new(), do: e.loop_id
-
-    stalls =
-      for e <- events,
-          e.kind == "verdict",
-          e.data["verdict"] == "stalled",
-          reduce: %{},
-          do: (acc -> Map.put(acc, e.loop_id, e))
-
+    {loops, orphaned, stalls} = read(root)
     parked = MapSet.new(Inbox.waiting(root), & &1.change)
 
     settings = %{
@@ -87,6 +65,35 @@ defmodule Lagrange.Loop.Stalls do
       head = head(root, change, newest, stall, count, settings)
       {change, decide(head, tick, moved?(head, root, commit), MapSet.member?(parked, change))}
     end
+  end
+
+  # The code loops of `root` newest first, refused ones aside, the orphaned
+  # loop ids and the stall verdict of each stalled loop.
+  defp read(root) do
+    loops =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        (kind == "code" or is_nil(kind)) and (is_nil(outcome) or outcome != :refused)
+      )
+      |> Ash.read!()
+
+    events =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind in ["orphaned", "verdict"])
+      |> Ash.read!()
+
+    orphaned = for e <- events, e.kind == "orphaned", into: MapSet.new(), do: e.loop_id
+
+    stalls =
+      for e <- events,
+          e.kind == "verdict",
+          e.data["verdict"] == "stalled",
+          into: %{},
+          do: {e.loop_id, e}
+
+    {loops, orphaned, stalls}
   end
 
   # `coding-loop/FR-478`: the newest loops that stalled on the stall's task
