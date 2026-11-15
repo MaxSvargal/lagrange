@@ -42,6 +42,10 @@ MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.
 
 MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
 
+### Test closures and the affected selection (`testing/FR-001`, `testing/FR-1296`)
+
+MEASURED 2026-11-15 and 2026-11-16 on tree `31bce847`: module-level closures p50 1545 of 3986 files, and `mix gatehouse.affected --since aaee19ef` selected 1612 of 1612 tests (1448 through `usage-rules.md`); a function-level prototype gave p50 610 files (380 without globals, 96 for a test's own reach) and selected 156 for `aaee19ef` to `baf90dae`. Records: `select-tests-by-the-functions-they-reach` design, "Options".
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit

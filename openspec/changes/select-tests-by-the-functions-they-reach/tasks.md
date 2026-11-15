@@ -1,0 +1,46 @@
+## 1. The node graph (`testing/FR-1296`)
+
+- [ ] 1.1 Write `testing/FR-1296/S1` to `S11` first over fixture repositories in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then add `Gatehouse.Tests.Reach` (`parse/2`, `graph/1`, `reach/2`) as design.md Decisions 1 to 4 describe. Done when `reach_test.exs` grades S1 to S11 green and `closure_test.exs` still passes. Oracle: a reach over module-level edges passes S2, S4, S5 and S6 and fails S1 and S3; a parser that keeps `@behaviour` as a user attribute fails S7; a literal followed as code fails S9; a literal that never reaches code fails S10.
+- [ ] 1.2 Give a module defined in two files its nodes per file, and add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure. Done when `reach_test.exs` grades a two-file fixture green and `mix gatehouse.reach --compare` on this tree prints no pair (the prototype printed 7, all from duplicate modules). Oracle: merging the two files' nodes fails the fixture.
+- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
+  {no-behavior: a performance measurement; the result is graded by 1.1}
+
+## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
+
+- [ ] 2.1 Write `testing/FR-1297/S1` to `S6` and `testing/FR-003/S6` first in `packages/gatehouse/test/gatehouse/tests/node_key_test.exs`, then add the node hash and the node key of Decision 6 behind `GATEHOUSE_CLOSURE=node`, with the module closure still the default. Done when `node_key_test.exs` grades them green and `closure_test.exs` passes in both modes. Oracle: a hash that keeps positions fails S1; a key over whole files fails S3 and `testing/FR-003/S6`; a hash that strips positions everywhere fails S6.
+- [ ] 2.2 Write `testing/FR-1297/S7`, `testing/FR-001/S7` and the new wording of `testing/FR-002/S4` first, then select by changed nodes in `Closure.affected_in/3` (base hashes from `git show` of the changed `.ex` files, Decision 6) and print node causes in `mix gatehouse.affected --explain`. Done when `node_key_test.exs`, `closure_test.exs` and `affected_test.exs` grade them green. Oracle: a selection that ignores a file which lost a node fails `testing/FR-1297/S5`; one that reads only the working tree's hashes fails S2.
+
+## 3. The way back and the replay (`testing/FR-1298`)
+
+- [ ] 3.1 Write `testing/FR-1298/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs`, then put the mode into the key and into the closure-miss line of `mix test.lanes --full`. Done when `closure_mode_test.exs` grades both green. Oracle: a key without the mode passes S3 and fails S4 after a mode switch reads a stale pass.
+- [ ] 3.2 Write `testing/FR-1298/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, then add `mix gatehouse.reach.replay --count N --seed S`. Done when `reach_replay_test.exs` grades both green and each leaves the fixture byte for byte as it was. Oracle: a replay that compares with the node selection's own run passes S1 and fails S2; a replay that restores only on success fails S2's last clause.
+
+## 4. Evidence on this tree
+
+- [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
+  {no-behavior: a measurement; no logic}
+- [ ] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
+  {no-behavior: a measurement; no logic}
+- [ ] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
+  {no-behavior: a measurement; no logic}
+
+## 5. Targets, the default and the record
+
+- [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: closure p10, p50, p90 and max with the globals, without them, and for a test's own reach without its helper; and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the selection is under 200 tests and the closure meets the target the person confirms for Decision 8 (open question: p50 under 300 files of a test's own reach, or another of the options there).
+  {no-behavior: a measurement; no logic}
+- [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
+  {no-behavior: a default flip; the logic is tested in groups 1 to 3}
+- [ ] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
+  {no-behavior: documentation}
+
+## 6. Land
+
+- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`.
+  {no-behavior: a landing}
+- [ ] 6.2 Watch the next three full runs of `block-the-next-landing-on-a-red-full-run` after the landing and record in design.md each closure miss and its mode. Done when design.md holds the three results; a miss under `node` sets the default back to `module` and opens a change that widens the rule.
+  {no-behavior: an observation after landing}
+
+## 7. Gates
+
+- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0.
+  {no-behavior: gate runs; no logic}
