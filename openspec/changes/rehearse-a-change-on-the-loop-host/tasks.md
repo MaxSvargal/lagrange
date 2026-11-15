@@ -1,0 +1,15 @@
+## 1. The local check
+
+- [ ] 1.1 Write `coding-loop/FR-474/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_preflight_test.exs` with a scripted agent and a database missing a column; both red on the base, which fails minutes in. Then add the probe of design D1, reusing `auth_status/1` of `batch-the-tasks-that-need-a-signed-in-cli`. Verify S1 and S2 and `preflight_test.exs`. Oracle: a probe that checks only the sign-in passes S1 and fails S2.
+
+## 2. The host file
+
+- [ ] 2.1 Write the role test for `lagrange-rehearse` first in `packages/lagrange_host/test/`; red while the role has no such file. Then add the file and its unit wrapper (design D2) to `loop_host`. Verify the role test and that no step remains outside a role. Oracle: a file that runs without the environment file fails the sign-in assertion.
+
+## 3. The command
+
+- [ ] 3.1 After 1.1 and 2.1, write `coding-loop/FR-473/S1` and `S2` first with a local bare mirror and a stubbed host; red on the base, which has no `--on`. Then add `--on HOST` (design D3, D4). Verify S1 and S2. Oracle: pushing to main instead of the lane fails S2.
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit` and `openspec validate rehearse-a-change-on-the-loop-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
