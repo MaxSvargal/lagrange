@@ -6,11 +6,76 @@ defmodule Gatehouse.OpenSpec.Chains do
   unmet dependency at depth 1), the longest chain walked back through
   unmet dependencies, the changes with every task ticked that are not
   archived, and the five changes the most changes wait on transitively.
-  The roadmap's rule decides what is met; nothing is written.
+  The roadmap's rule decides what is met; nothing is written but by
+  `write/2`, which only lowers the two scalar ceilings of `ceilings/1`.
   """
   @moduledoc tier: :internal
 
   @type t :: map()
+
+  @ceilings [
+    waiting_share: "ops/baselines/blocked_share.ceiling",
+    longest_chain: "ops/baselines/longest_chain.ceiling"
+  ]
+
+  @doc "The two ceiling files under a root, by the figure each bounds."
+  @spec ceiling_files() :: keyword(String.t())
+  def ceiling_files, do: @ceilings
+
+  @doc "The ceilings set under `root`, by figure; a missing or unreadable file is `nil`."
+  @spec ceilings(Path.t()) :: %{atom() => non_neg_integer() | nil}
+  def ceilings(root) do
+    Map.new(@ceilings, fn {figure, file} ->
+      with {:ok, text} <- File.read(Path.join(root, file)),
+           {n, _} <- Integer.parse(String.trim(text)) do
+        {figure, n}
+      else
+        _ -> {figure, nil}
+      end
+    end)
+  end
+
+  @doc "The value of `figure` (`:waiting_share` or `:longest_chain`) in `figures`."
+  @spec value(t(), atom()) :: non_neg_integer()
+  def value(figures, :waiting_share), do: figures.waiting_share
+  def value(figures, :longest_chain), do: figures.longest_chain.length
+
+  @doc """
+  Writes each ceiling under `root` that `figures` (under the met rule) is
+  below, or that is not set, and keeps every other: a ceiling only falls.
+  Returns `{file, before, after}` per ceiling, `before` `nil` when unset.
+  """
+  @spec write(Path.t(), t()) :: [{String.t(), non_neg_integer() | nil, non_neg_integer()}]
+  def write(root, figures) do
+    set = ceilings(root)
+
+    for {figure, file} <- @ceilings do
+      now = value(figures, figure)
+      before = set[figure]
+      kept = if before == nil, do: now, else: min(before, now)
+      if kept != before, do: put(Path.join(root, file), kept)
+      {file, before, kept}
+    end
+  end
+
+  defp put(path, n) do
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, "#{n}\n")
+  end
+
+  @doc "The line `write/2` prints for one ceiling, beside the figure `now`."
+  @spec written({String.t(), non_neg_integer() | nil, non_neg_integer()}, non_neg_integer()) ::
+          String.t()
+  def written({file, before, kept}, now) do
+    name = Path.basename(file)
+
+    cond do
+      before == nil -> "#{name}: set to #{kept}"
+      kept < before -> "#{name}: #{before} -> #{kept}"
+      kept < now -> "#{name}: #{kept}, kept under #{now}"
+      true -> "#{name}: #{kept}, unchanged"
+    end
+  end
 
   @doc "The figures of `roadmap`, built under `rule` (`:met` or `:archived`)."
   @spec figures(Gatehouse.OpenSpec.Roadmap.t(), :met | :archived) :: t()

@@ -4,7 +4,9 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
   # Sync: node_cwd -- the task finds its root from the working directory.
 
   import ExUnit.CaptureIO
-  import Gatehouse.OpenSpec.TreeFixture, only: [put: 3, config: 2]
+  import Gatehouse.OpenSpec.TreeFixture, only: [put: 3, config: 2, git_init: 1, commit: 2, git: 2]
+
+  alias Gatehouse.OpenSpec.{Status, Tree}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -85,5 +87,77 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
     assert roadmap(["--chains", "--rule", "archived"]) =~ "2 of 4 (50%)"
     assert_raise Mix.Error, ~r/--rule/, fn -> roadmap(["--chains", "--rule", "other"]) end
     assert files(root) == before
+  end
+
+  defp ceiling(root, name), do: File.read!(Path.join(root, "ops/baselines/#{name}.ceiling"))
+
+  defp chain_findings(root, actor), do: Status.chain_findings(Tree.load(root), actor, "main")
+
+  @tag scenario: "verification/FR-1295/S3"
+  test "verification/FR-1295/S3 a diff that raises a figure above its ceiling", %{tmp_dir: root} do
+    put(root, "ops/baselines/longest_chain.ceiling", "2\n")
+    git_init(root)
+    commit(root, "base")
+    git(root, ~w(checkout -q -b lane))
+    open(root, "F", "status: approved\ndepends_on: [C]\n", "- [ ] 1.1 Open\n")
+
+    assert [agent] = chain_findings(root, :agent)
+    assert [person] = chain_findings(root, :person)
+
+    for finding <- [agent, person] do
+      assert finding.file == "ops/baselines/longest_chain.ceiling"
+      assert finding.message =~ "longest chain 3 is above its ceiling 2"
+      assert finding.message =~ "the diff adds F -> C"
+    end
+
+    refute agent.advisory
+    assert person.advisory
+
+    output =
+      Gatehouse.Base.with_ref("main", fn ->
+        capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.Status.run([]) end)
+      end)
+
+    assert output =~ "warning: " <> person.message
+    assert output =~ "openspec status:"
+  end
+
+  @tag scenario: "verification/FR-1295/S3"
+  test "verification/FR-1295/S3 a base already over the ceiling, and a diff that does not raise",
+       %{tmp_dir: root} do
+    put(root, "ops/baselines/longest_chain.ceiling", "1\n")
+    put(root, "ops/baselines/blocked_share.ceiling", "10\n")
+    git_init(root)
+    commit(root, "base")
+    git(root, ~w(checkout -q -b lane))
+    open(root, "F", "status: approved\ndepends_on: [D]\n", "- [ ] 1.1 Open\n")
+
+    assert chain_findings(root, :agent) == []
+
+    open(root, "G", "status: approved\ndepends_on: [C]\n", "- [ ] 1.1 Open\n")
+
+    assert [share, chain] = chain_findings(root, :agent)
+    assert chain.message =~ "longest chain 3 is above its ceiling 1; the diff adds F -> D, G -> C"
+    assert share.message =~ "waiting share 33% is above its ceiling 10%"
+  end
+
+  @tag scenario: "verification/FR-1295/S4"
+  test "verification/FR-1295/S4 a ceiling only falls", %{tmp_dir: root} do
+    put(root, "ops/baselines/longest_chain.ceiling", "3\n")
+
+    assert roadmap(["--chains", "--write"]) =~ "longest_chain.ceiling: 3 -> 2"
+    assert ceiling(root, "longest_chain") == "2\n"
+    assert ceiling(root, "blocked_share") == "25\n"
+
+    open(root, "F", "status: approved\ndepends_on: [C]\n", "- [ ] 1.1 Open\n")
+    open(root, "G", "status: approved\ndepends_on: [F]\n", "- [ ] 1.1 Open\n")
+
+    assert roadmap(["--chains", "--write"]) =~ "longest_chain.ceiling: 2, kept under 4"
+    assert ceiling(root, "longest_chain") == "2\n"
+    assert ceiling(root, "blocked_share") == "25\n"
+
+    assert_raise Mix.Error, ~r/--write/, fn ->
+      roadmap(["--chains", "--rule", "archived", "--write"])
+    end
   end
 end

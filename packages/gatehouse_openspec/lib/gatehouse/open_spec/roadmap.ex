@@ -30,7 +30,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           dangling: [{String.t(), String.t()}]
         }
 
-  @doc "The roadmap of the tree under `root`; `rule: :archived` reads only archived dependencies as met."
+  @doc "The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`, `without:`)."
   @spec build(Path.t(), keyword() | nil, keyword()) :: t()
   def build(root, settings \\ nil, opts \\ []) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
@@ -90,8 +90,9 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   changes it depends on, `unmet` to those of them not met
   (`verification/FR-1293`), `reasons` to each unmet one's reason, and
   `dangling` lists each `{change, dependency}` that names no open or
-  archived change. `opts`: `settings:`, and `rule: :archived` to read every
-  open dependency as unmet.
+  archived change. `opts`: `settings:`, `rule: :archived` to read every
+  open dependency as unmet, and `without:`, the `{change, dependency}`
+  edges to leave out.
   """
   @spec graph(Tree.t(), [String.t()], keyword()) :: %{
           open: %{String.t() => [String.t()]},
@@ -102,9 +103,12 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   def graph(%Tree{} = tree, archived, opts \\ []) do
     ids = Enum.map(tree.changes, & &1.id)
 
+    without = MapSet.new(opts[:without] || [])
+
     resolved =
       for change <- tree.changes,
           dep <- Metadata.names(change.metadata, "depends_on"),
+          not MapSet.member?(without, {change.id, dep}),
           do: {change.id, dep, resolve(dep, ids, archived)}
 
     open =

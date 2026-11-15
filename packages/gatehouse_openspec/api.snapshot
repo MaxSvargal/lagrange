@@ -109,6 +109,7 @@ fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1
 fun Gatehouse.OpenSpec.SpecRefs.refs/2
 fun Gatehouse.OpenSpec.SpecRefs.resolver/2
+fun Gatehouse.OpenSpec.Status.chain_findings/3
 fun Gatehouse.OpenSpec.Status.drop_unbacked/3
 fun Gatehouse.OpenSpec.Status.fix/2
 fun Gatehouse.OpenSpec.Status.fix/3

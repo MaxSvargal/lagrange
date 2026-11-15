@@ -7,7 +7,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   `{operator: }`, or when `GATEHOUSE_ACTOR=agent` and the diff against the
   base sets a change to `approved`. A `depends_on` edge the change neither
   cites nor names in its proposal is printed as a warning, and `--fix`
-  drops it (`verification/FR-1294`).
+  drops it (`verification/FR-1294`). A diff whose added `depends_on` edges take
+  the waiting share or the longest chain above its ceiling is a warning, and
+  a failure under `GATEHOUSE_ACTOR=agent` (`verification/FR-1295`).
 
       mix gatehouse.openspec.status
       mix gatehouse.openspec.status --fix      # applies the renames, draft -> in-progress, drops unbacked edges
@@ -36,9 +38,16 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     for edge <- DependencyMet.unbacked(tree, settings),
         do: Mix.shell().info("warning: " <> Status.unbacked_message(edge))
 
+    actor = Gatehouse.Actor.current()
+    base = Gatehouse.Base.ref(root)
+
+    {chain_warnings, chains} =
+      Enum.split_with(Status.chain_findings(tree, actor, base), & &1.advisory)
+
+    for finding <- chain_warnings, do: Mix.shell().info("warning: " <> finding.message)
+
     findings =
-      Status.marker_findings(tree) ++
-        Status.approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Base.ref(root))
+      Status.marker_findings(tree) ++ Status.approval_findings(tree, actor, base) ++ chains
 
     lines =
       Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
@@ -80,6 +89,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   defp fix_key(:draft_with_work), do: "status.draft_with_work"
   defp fix_key("operator marker"), do: "status.operator_marker"
   defp fix_key("change status"), do: "status.agent_approval"
+  defp fix_key("dependency chains"), do: "status.chain_ceiling"
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")

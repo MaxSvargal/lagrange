@@ -12,6 +12,9 @@ defmodule Gatehouse.OpenSpec.Status do
   change neither cites nor names in its proposal is an advisory finding,
   and `drop_unbacked/3` removes it (`verification/FR-1294`). Under `GATEHOUSE_ACTOR=agent`, a diff against
   the base that sets a change to `approved`, or adds a change born past `draft`, is a finding (`verification/FR-1009`).
+  A diff that adds `depends_on` edges taking the waiting share or the longest chain above its
+  ceiling is a finding naming those edges: blocking under `GATEHOUSE_ACTOR=agent`, advisory
+  for anyone else (`chain_findings/3`, `verification/FR-1295`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -21,7 +24,7 @@ defmodule Gatehouse.OpenSpec.Status do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{ArchiveIndex, DependencyMet, Metadata, Roadmap, Tree}
+  alias Gatehouse.OpenSpec.{ArchiveIndex, Chains, DependencyMet, Metadata, Roadmap, Tree}
 
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
@@ -30,8 +33,79 @@ defmodule Gatehouse.OpenSpec.Status do
     settings = Gatehouse.OpenSpec.settings(root)
     tree = Tree.load(root, settings)
 
+    actor = Gatehouse.Actor.current()
+    base = Gatehouse.Base.ref(root)
+
     tree_findings(tree, settings) ++
-      approval_findings(tree, Gatehouse.Actor.current(), Gatehouse.Base.ref(root))
+      approval_findings(tree, actor, base) ++ chain_findings(tree, actor, base)
+  end
+
+  @chain_labels [waiting_share: "waiting share", longest_chain: "longest chain"]
+
+  @doc """
+  `verification/FR-1295`: for each ceiling of `Chains.ceilings/1` that the
+  tree's figure is above, and that the figure without the `depends_on` edges
+  the diff against `base` adds is not, a finding naming the figure, the
+  ceiling and those edges. Blocking for an `:agent`, advisory for anyone
+  else; a diff that adds no edge, or a base git cannot read, finds nothing.
+  """
+  @spec chain_findings(Tree.t(), Gatehouse.Actor.t(), String.t()) :: [Finding.t()]
+  def chain_findings(%Tree{} = tree, actor, base) do
+    ceilings = Chains.ceilings(tree.root)
+
+    case added_edges(tree, base) do
+      edges when edges == [] or ceilings == %{waiting_share: nil, longest_chain: nil} ->
+        []
+
+      edges ->
+        settings = Gatehouse.OpenSpec.settings(tree.root)
+        now = Chains.figures(Roadmap.build(tree.root, settings), :met)
+        before = Chains.figures(Roadmap.build(tree.root, settings, without: edges), :met)
+        added = Enum.map_join(edges, ", ", fn {change, dep} -> "#{change} -> #{dep}" end)
+
+        for {figure, file} <- Chains.ceiling_files(),
+            ceiling = ceilings[figure],
+            ceiling != nil,
+            value = Chains.value(now, figure),
+            value > ceiling and value > Chains.value(before, figure) do
+          unit = if figure == :waiting_share, do: "%", else: ""
+
+          %Finding{
+            rule: "dependency chains",
+            file: file,
+            advisory: actor != :agent,
+            message:
+              "#{@chain_labels[figure]} #{value}#{unit} is above its ceiling #{ceiling}#{unit}; " <>
+                "the diff adds #{added}; cite what each edge needs from its dependency, or drop it"
+          }
+        end
+    end
+  end
+
+  # The `{change, dependency}` edges the diff against `base` adds.
+  defp added_edges(tree, base) do
+    case Gatehouse.Base.changes(tree.root, base) do
+      {:ok, changes} ->
+        touched = MapSet.new(changes, &elem(&1, 1))
+
+        for change <- tree.changes,
+            MapSet.member?(touched, change.yaml_path),
+            dep <-
+              Metadata.names(change.metadata, "depends_on") -- deps_at(tree.root, base, change),
+            do: {change.id, dep}
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp deps_at(root, base, change) do
+    with {:ok, text} <- Gatehouse.Base.show(root, base, change.yaml_path),
+         {:ok, metadata} <- Metadata.parse(text) do
+      Metadata.names(metadata, "depends_on")
+    else
+      _ -> []
+    end
   end
 
   # For an `:agent` actor, each change whose `status:` reads `approved` and

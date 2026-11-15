@@ -4,17 +4,20 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
   @moduledoc """
   Prints the roadmap of the `.gatehouse.exs` root: each open change in its
   wave with its state, the archived changes, and each configured milestone,
-  as `Gatehouse.OpenSpec.Roadmap.build/3` derives them. It writes no file.
+  as `Gatehouse.OpenSpec.Roadmap.build/3` derives them. It writes no file but under `--write`.
 
   `--chains` prints the dependency-chain figures instead
   (`verification/FR-1295`, `Gatehouse.OpenSpec.Chains`); `--rule archived`
   reads a dependency as met only when it is archived, as before
-  `verification/FR-1293`.
+  `verification/FR-1293`. `--chains --write` lowers
+  `ops/baselines/blocked_share.ceiling` and `ops/baselines/longest_chain.ceiling`
+  to the figures it prints, never raising one; it is the only flag that writes.
 
       mix gatehouse.openspec.roadmap
       mix gatehouse.openspec.roadmap --json
       mix gatehouse.openspec.roadmap --markdown
       mix gatehouse.openspec.roadmap --chains [--rule met|archived] [--json]
+      mix gatehouse.openspec.roadmap --chains --write
   """
   use Mix.Task
 
@@ -24,7 +27,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
   def run(args) do
     {opts, _rest} =
       OptionParser.parse!(args,
-        strict: [json: :boolean, markdown: :boolean, chains: :boolean, rule: :string]
+        strict: [
+          json: :boolean,
+          markdown: :boolean,
+          chains: :boolean,
+          rule: :string,
+          write: :boolean
+        ]
       )
 
     rule =
@@ -34,7 +43,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
         other -> Mix.raise("--rule takes met or archived, not #{other}")
       end
 
-    roadmap = Roadmap.build(Gatehouse.Config.root(), nil, rule: rule)
+    if opts[:write] && (rule != :met or !opts[:chains]),
+      do: Mix.raise("--write takes --chains under the met rule only")
+
+    root = Gatehouse.Config.root()
+    roadmap = Roadmap.build(root, nil, rule: rule)
+    if opts[:write], do: write(root, Chains.figures(roadmap, rule))
 
     cond do
       opts[:chains] && opts[:json] -> roadmap |> Chains.figures(rule) |> JSON.encode!()
@@ -44,5 +58,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
       true -> Roadmap.render(roadmap, :text)
     end
     |> Mix.shell().info()
+  end
+
+  # verification/FR-1295: the ceilings only fall.
+  defp write(root, figures) do
+    for {{figure, _file}, row} <- Enum.zip(Chains.ceiling_files(), Chains.write(root, figures)),
+        do: Mix.shell().info(Chains.written(row, Chains.value(figures, figure)))
   end
 end
