@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate name-an-estimated-model-price --strict`.
+- [x] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate name-an-estimated-model-price --strict`.
