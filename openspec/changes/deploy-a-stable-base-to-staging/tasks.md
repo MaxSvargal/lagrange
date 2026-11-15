@@ -22,4 +22,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate deploy-a-stable-base-to-staging --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate deploy-a-stable-base-to-staging --strict`.
+  Verify: `mix precommit` exit 0, "green on base main" (complexity, deprecations, registries and rule_tests warn on rows the base already lacks); `openspec validate deploy-a-stable-base-to-staging --strict` valid.
