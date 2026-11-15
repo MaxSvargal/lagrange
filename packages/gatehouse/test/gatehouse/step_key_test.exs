@@ -128,4 +128,31 @@ defmodule Gatehouse.StepKeyTest do
 
     assert runs(marker) == 3
   end
+
+  @tag scenario: "testing/FR-1186/S4"
+  test "a failure and a full run record nothing", %{tmp_dir: tmp} do
+    {main, _lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+
+    broken =
+      docs_step(marker,
+        run: fn _argv ->
+          File.write!(marker, "ran\n", [:append])
+          {:error, "docs broken"}
+        end
+      )
+
+    assert statuses(gate(main, [broken])) == [{"docs", :failed}]
+    assert statuses(gate(main, [broken])) == [{"docs", :failed}]
+    assert statuses(gate(main, [docs_step(marker)], all: true)) == [{"docs", :ok}]
+    assert runs(marker) == 3
+    assert keys(main) == []
+
+    File.rm_rf!(Path.join(main, "_build"))
+    assert statuses(gate(main, [docs_step(marker)])) == [{"docs", :ok}]
+    assert [_key] = keys(main)
+    File.rm_rf!(Path.join(main, "_build"))
+    assert statuses(gate(main, [docs_step(marker)], all: true)) == [{"docs", :ok}]
+    assert runs(marker) == 5
+  end
 end

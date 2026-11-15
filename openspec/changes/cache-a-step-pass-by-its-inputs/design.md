@@ -24,6 +24,10 @@ Three reuse mechanisms exist today:
 
 Alternative rejected: key on the git tree object of the matched paths. That misses untracked files, which `verification/FR-069` counts.
 
+Decision (2026-11-16, accepted by the person under standing permission 13): the check's build is the md5 of every module of the application that defines `step.check` and of the application that defines the step's run function, or of that module alone when it belongs to no application. The md5 of the run module and `gatehouse`'s version alone miss the code the run calls: a step defined in `Ops.Gates` whose rule lives in another `ops` module, or a `gatehouse` rule edited in this repository under an unchanged version, would keep its key and pass on the old rule. The cost is a lower hit rate: an edit to any module of that application reruns its keyed steps.
+
+Decision (2026-11-16, found by the `verification/FR-1180/S2` test): the matched files also include every file whose change runs every step whole, `.gatehouse.exs` and the `tests:` globals (`Gatehouse.Tests.Settings.whole?/2`, shared with the since-ref scope). Without them a key hit skips a step after a `mix.lock` or `config/**` change that FR-1180 runs whole, so a dependency upgrade would keep an old pass.
+
 ### D2. The store
 
 `Gatehouse.Tests.Store.beside(store, "steps")`, one file per key whose content is the warning (empty for a clean pass). `Store.prune/2` already prunes by age, and the `steps` directory joins it. No new format: a key is a file name, as in `testing/FR-003`.
@@ -56,3 +60,10 @@ The risk is a `paths:` glob that leaves out a file the check reads. The loop hos
 ## Migration Plan
 
 Additive. Rollback is a revert. Keys left in `steps/` are pruned by age.
+
+## Open Questions
+
+- **No run passes `--all` yet, so D4 catches no miss in practice.** No `lagrange_host` role or script runs `mix prepush --all`. Decided 2026-11-16 by the person (standing permission 13): the loop host's post-push prepush passes `--all`, built as its own follow-up `run-the-post-push-prepush-with-all` (a `lagrange_host` role change), not in this change.
+- **`--all` keeps the `verification/FR-069` ledger.** That ledger trusts `paths:` too, so an `--all` run skips a step its ledger row covers and catches the miss only once a green run has removed the ledger. Decided 2026-11-16 by the person: leave it.
+- **Task 3.1 measures a gate that reads no key.** `mix precommit` does not call `run_with_ledger/3`. Raised as `scr/001-measure-the-key-on-prepush-land-trees.md`.
+- **The `testing/FR-1186` text leaves out the globals of the second D1 decision.** Raised as `scr/002-key-the-whole-run-globals.md`.

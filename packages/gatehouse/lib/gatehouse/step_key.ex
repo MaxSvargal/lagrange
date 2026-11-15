@@ -8,7 +8,7 @@ defmodule Gatehouse.StepKey do
   @moduledoc tier: :internal
 
   alias Gatehouse.Step
-  alias Gatehouse.Tests.Store
+  alias Gatehouse.Tests.{Settings, Store}
 
   @doc "The key store of the repository holding `root`."
   @spec store(Path.t()) :: Path.t()
@@ -29,11 +29,13 @@ defmodule Gatehouse.StepKey do
       %{}
     else
       files = files(root)
+      settings = Settings.get(root)
+      whole = files |> Enum.filter(&Settings.whole?(settings, &1)) |> MapSet.new()
 
       matched =
         Map.new(keyed, fn step ->
           regex = Gatehouse.Glob.to_regex(step.paths)
-          {step.name, Enum.filter(files, &Regex.match?(regex, &1))}
+          {step.name, Enum.filter(files, &(Regex.match?(regex, &1) or &1 in whole))}
         end)
 
       digests = digests(matched |> Map.values() |> List.flatten() |> Enum.uniq(), root)

@@ -528,7 +528,8 @@ defmodule Gatehouse.Gates do
   Runs `gate` and raises naming every failed and skipped step when any did
   not pass. `precommit` runs scoped by the diff unless `all: true`; any other
   gate runs whole, skipping the steps its ledger records as passed on a tree
-  this one cannot have changed for them (`run_with_ledger/3`),
+  this one cannot have changed for them and those passed on their content key
+  (`run_with_ledger/3`; `all: true` reads no key),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine; any other gate
   is a light run and never waits on one (`testing/FR-935`). A prepush whose
@@ -695,8 +696,9 @@ defmodule Gatehouse.Gates do
   defp gate_run(:precommit, _config, steps, _root, step_opts, opts),
     do: fn -> run(steps, [changed: scope(:precommit, opts)] ++ step_opts) end
 
-  defp gate_run(gate, config, steps, root, step_opts, _opts) do
-    run = fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
+  defp gate_run(gate, config, steps, root, step_opts, opts) do
+    ledger_opts = [root: root, all: opts[:all] == true] ++ step_opts
+    run = fn -> run_with_ledger(steps, ledger(gate, root), ledger_opts) end
 
     if Keyword.has_key?(config, :tests),
       do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
@@ -778,9 +780,8 @@ defmodule Gatehouse.Gates do
          {_, 0} <- git(root, ["merge-base", "--is-ancestor", String.trim(sha), "HEAD"]),
          {:ok, changes} <- Gatehouse.Base.changes(root, String.trim(sha)) do
       paths = Enum.map(changes, &elem(&1, 1))
-      global = &(&1 == ".gatehouse.exs" or Gatehouse.Tests.Settings.global?(settings, &1))
 
-      case Enum.find(paths, global) do
+      case Enum.find(paths, &Gatehouse.Tests.Settings.whole?(settings, &1)) do
         nil -> {:ok, paths}
         path -> {:whole, "#{path} changed"}
       end
@@ -849,7 +850,8 @@ defmodule Gatehouse.Gates do
 
   A step with `paths:` the ledger does not skip is skipped on its content key
   when another worktree recorded a pass under it, and each pass or warning
-  records its key (`testing/FR-1186`).
+  records its key (`testing/FR-1186`). `all: true` neither reads nor
+  records a key.
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -859,9 +861,10 @@ defmodule Gatehouse.Gates do
     recorded = read_ledger(ledger)
     inputs = Map.new(steps, &{&1.name, inputs(&1)})
     keys = Gatehouse.StepKey.keys(steps, inputs, root)
+    live = if opts[:all], do: %{}, else: keys
     store = if keys != %{}, do: Gatehouse.StepKey.store(root)
     on_tree = &passed_earlier(&1, recorded, inputs[&1.name], tree, root, planner)
-    on_key = &on_key(store, keys[&1.name])
+    on_key = &on_key(store, live[&1.name])
     passed = &(on_tree.(&1) || on_key.(&1))
     say_earlier(ledger, Enum.count(steps, on_tree), "on this tree")
     say_earlier(ledger, Enum.count(steps, &(!on_tree.(&1) and on_key.(&1))), "on their inputs")
@@ -878,7 +881,7 @@ defmodule Gatehouse.Gates do
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
-        record_key(store, keys[result.step.name], result)
+        record_key(store, live[result.step.name], result)
         on_result.(result)
       end
     )

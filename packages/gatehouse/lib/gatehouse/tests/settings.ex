@@ -116,6 +116,9 @@ defmodule Gatehouse.Tests.Settings do
   @doc "Whether `path` is a global: its change selects every test."
   def global?(s, path), do: Regex.match?(s.global, path)
 
+  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs` or a global."
+  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path)
+
   @doc "The app directory a test file runs in, `\"\"` for a single project."
   def app_dir(s, test), do: s |> app_parts(test) |> join()
 

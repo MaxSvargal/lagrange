@@ -7,7 +7,15 @@
   Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a changed inputs string or a rebuilt check reruns the step"
   Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- listed tracked files only (`ls-files --cached`) in files/1
   Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a changed or new matched file reruns the step"
-- [ ] 1.2 Write `testing/FR-1186/S4` first, then record a key only for `:ok` and `:warned`, and make `--all` bypass the lookup. Verify S4 and `verification/FR-069/S1` to `S4`. Oracle: recording on `:failed` or reading keys under `--all` fails S4.
+- [x] 1.2 Write `testing/FR-1186/S4` first, then record a key only for `:ok` and `:warned`, and make `--all` bypass the lookup. Verify S4 and `verification/FR-069/S1` to `S4`. Oracle: recording on `:failed` or reading keys under `--all` fails S4.
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- record_key/3 also recorded `:failed` results
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a failure and a full run record nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- run_with_ledger/3 read keys under `all: true` (keys for live in on_key)
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a failure and a full run record nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- run_with_ledger/3 recorded keys under `all: true` (keys for live in record_key)
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a failure and a full run record nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- keys/3 left `.gatehouse.exs` and the `tests:` globals out of the matched files
+  Caught-by: packages/gatehouse/test/gatehouse/gates_since_test.exs -- "a changed test global or .gatehouse.exs runs every step whole"
 
 ## 2. Key misses
 
