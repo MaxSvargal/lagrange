@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Managed by ops/ansible (role loop_host, deployment/FR-346, deployment/FR-359).
 #
-# Install a built release as a serving row's staging:
+# Install a built release as a serving row's staging, or print the row's entry link:
 #   lagrange-serve ROW DIR
+#   lagrange-serve --link ROW
 #
 # Copies DIR to a new directory under the row's releases, runs the row's migrate there as the row's
 # account, points `current` at it and restarts the unit. When the release does not answer on the
@@ -20,6 +21,21 @@ etc="${LAGRANGE_SERVE_ETC:-/etc/lagrange/serve}"
 probe_seconds="${LAGRANGE_SERVE_PROBE_SECONDS:-60}"
 
 fail() { printf 'lagrange-serve: %s\n' "$1" >&2; exit "${2:-1}"; }
+
+# `lagrange-serve --link ROW` prints the row's entry link (deployment/FR-404). The flag comes first, so the
+# loop owner's sudoers entry, `lagrange-serve ROW *` with a row name that never starts with `-`, cannot reach it.
+if [ "${1:-}" = --link ]; then
+  [ $# -eq 2 ] || fail 'usage: lagrange-serve --link ROW' 2
+  row="$2"
+  case "$row" in '' | -* | *[!a-z0-9_-]*) fail "$row is no row name" 2 ;; esac
+  [ -r "$etc/$row/serve.conf" ] || fail "row $row serves no staging on this host ($etc/$row/serve.conf)" 2
+  # shellcheck source=/dev/null
+  . "$etc/$row/serve.conf"
+  { [ -n "${SERVE_DOMAIN:-}" ] && [ -s "$etc/$row/enter_link" ]; } ||
+    fail "row $row has no entry link yet; converge the loop host" 2
+  printf 'https://%s/_lagrange/enter/%s\n' "$SERVE_DOMAIN" "$(cat "$etc/$row/enter_link")"
+  exit 0
+fi
 
 [ $# -eq 2 ] || fail 'usage: lagrange-serve ROW DIR' 2
 row="$1" src="$2"

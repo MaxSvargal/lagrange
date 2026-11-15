@@ -15,7 +15,12 @@
 
 ## 2. The link (deployment/FR-404)
 
-- [ ] 2.1 Write `deployment/FR-404/S5` first in `test/lagrange_serve_script_test.exs` (the existing host fixture with `SERVE_DOMAIN` and an `enter_link` file; the sudoers template rendered for a row), then add `SERVE_DOMAIN` to `templates/serve.conf.j2` and the `--link ROW` form to `files/lagrange-serve` (D5); verify S5 and the FR-346 scenarios; oracle: accepting `lagrange-serve ROW --link` instead fails the sudoers half of S5.
+- [x] 2.1 Write `deployment/FR-404/S5` first in `test/lagrange_serve_script_test.exs` (the existing host fixture with `SERVE_DOMAIN` and an `enter_link` file; the sudoers template rendered for a row), then add `SERVE_DOMAIN` to `templates/serve.conf.j2` and the `--link ROW` form to `files/lagrange-serve` (D5); verify S5 and the FR-346 scenarios; oracle: accepting `lagrange-serve ROW --link` instead fails the sudoers half of S5.
+  Verify: `mix test test/lagrange_serve_script_test.exs test/loop_serve_test.exs` in `packages/lagrange_host`, 24 passed. The test renders `serve.conf.j2` rather than the hand-written fixture. D5 assumed every row name is an account name; `LoopRows` checked only the serve account, so a serving row named `--link` (with `serve.user` set) passed. `LoopRows.check/5` now refuses a serving row whose name is no account name.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve -- the link form read as `lagrange-serve ROW --link` (`${2:-} = --link`, `row="$1"`)
+  Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "root prints the row's entry link from the role's serve.conf and nothing else"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_rows.ex -- the row-name check (`serve_name_refusal/1`, then a clause of `serve_refusal/3`) removed
+  Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "the loop owner's sudoers entry matches no --link invocation"
 - [ ] 2.2 Write `deployment/FR-404/S6` first in `test/host_serve_link_test.exs` (a loop-host ops root fixture and a recording runner), then add `Mix.Tasks.Host.ServeLink` (D6); verify S6; oracle: passing the row without the account check lets `x;y` reach the runner and fails S6.
 
 ## 3. Live check, docs and gates
