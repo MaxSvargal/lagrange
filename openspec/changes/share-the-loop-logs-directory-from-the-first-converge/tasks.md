@@ -1,0 +1,4 @@
+## 1. The logs directory
+
+- [ ] 1.1 Write `deployment/FR-407/S1` and `S2` first in `packages/lagrange_host/test/loop_host_logs_dir_test.exs`, converging `prepush.yml`, `lane_gate.yml` and the share task of `repo.yml` twice through `LoopHostCase.play` in a temp directory and reading the directory's mode, group and the second play's `changed` count; S1 is red on the base, where the second converge reports a change. Then split the logs directory out of the directory task in `prepush.yml` and `lane_gate.yml` and give it the group and mode of design D1. Verify S1 and S2 and the existing `loop_host_prepush_test.exs`, `loop_host_lane_gate_test.exs` and `loop_host_pool_test.exs`. Oracle: restoring 0755 for pool accounts fails S1; making 2775 unconditional fails S2.
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_logs_dir_test.exs test/loop_host_prepush_test.exs test/loop_host_lane_gate_test.exs test/loop_host_pool_test.exs`
