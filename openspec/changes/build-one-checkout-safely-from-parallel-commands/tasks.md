@@ -12,6 +12,7 @@
 ## 2. The lock
 
 - [ ] 2.1 Write `testing/FR-1229/S1` first in `ops/test/consolidation_lock_test.exs` over a fixture project that copies the root alias; it must fail on the base with `File.Error` under `consolidated/` in at least one of 8 processes. If it does not, record the 20 runs under this task with `MEASURED <date>`, write a spec change request naming the real cause, and skip 2.1 and 2.2; section 1 stands on its own. Otherwise hold the lock of design D1 in `keep_consolidated/1`. Verify S1 and the existing `testing/FR-1053` scenarios. Oracle: dropping the lock fails S1.
+  MEASURED 2026-11-16, Mac seat: a fixture with a path dependency, a protocol and the root's `keep_consolidated/1` as its `deps.loadpaths` alias; 8 processes of `MIX_ENV=test mix run -e` at once per run. Warm build: 20 runs, 160 of 160 exit 0, 0 `File.Error`; 5 more runs, 39 of 40 exit 0, and 1 found the protocol not consolidated. Stale build: 10 runs, 80 of 80 exit 0, 0 `File.Error`. S1 has no red on the base, so 2.1 and 2.2 are skipped and `scr/002-the-root-alias-does-not-reproduce-a-file-error.md` proposes withdrawing the lock.
 - [ ] 2.2 Write `testing/FR-1229/S2` first in the same file; red while the lock is a plain file that outlives its holder. Verify S2. Oracle: a lock left behind by a killed holder fails S2 by its wait.
 
 ## 3. The rerun
