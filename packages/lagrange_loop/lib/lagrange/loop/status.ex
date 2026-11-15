@@ -29,8 +29,12 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
+
     text =
-      red_main_line(root) <> diverged_lines(root) <> holds(root) <> in_progress(root) <>
+      red_main_line(root) <>
+        diverged_lines(root) <>
+        holds(root) <>
+        in_progress(root) <>
         approved(root) <> text
 
     case profile do
