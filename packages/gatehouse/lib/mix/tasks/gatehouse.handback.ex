@@ -7,7 +7,8 @@ defmodule Mix.Tasks.Gatehouse.Handback do
   uncommitted or untracked work, merges the base into a throwaway worktree
   of the lane's head, renumbers the lane's draft ids the base took, runs the
   whole-tree checks there and records the verdict under the merged tree's
-  hash in `Gatehouse.Verdicts`.
+  hash in `Gatehouse.Verdicts`. On every exit it writes the lane's report
+  (`Gatehouse.LaneReport`, `coding-loop/FR-153`) with its own verdict.
 
       mix gatehouse.handback
       mix gatehouse.handback --base develop

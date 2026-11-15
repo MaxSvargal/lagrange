@@ -17,10 +17,16 @@ defmodule Gatehouse.Handback do
   T2), `mix gatehouse.run prepush --json`, then the seed repeat
   (`testing/FR-009`) of each package whose test files the lane changed.
   With a loop host (`run/2`) the workstation runs only the fast checks.
+
+  Every exit, a refusal and a crash included, writes the lane's report
+  (`Gatehouse.LaneReport`, `coding-loop/FR-153`): its git, verdict and note
+  fields and `handback`, this run's status (`ok`, `failed`, `refused`,
+  `pending-heavy` or `crashed`) with its first finding, keeping the task
+  and id fields with the head they were computed at.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
+  alias Gatehouse.{Base, Config, Gates, LaneReport, PackageSurface, Verdicts}
   alias Gatehouse.Handback.{Host, Slot}
   alias Gatehouse.Tests.{Lanes, Repeat}
 
@@ -44,6 +50,66 @@ defmodule Gatehouse.Handback do
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
   def run(root, opts \\ []) do
+    result =
+      try do
+        hand_back(root, opts)
+      rescue
+        error ->
+          report(root, {:error, :crashed, Exception.message(error)})
+          reraise error, __STACKTRACE__
+      end
+
+    report(root, result)
+    result
+  end
+
+  # The lane's report on every exit (`coding-loop/FR-153`): the hand-back's
+  # own verdict with its first finding, over the fields the report keeps.
+  defp report(root, result) do
+    {status, finding} =
+      case result do
+        {:ok, verdict} ->
+          {verdict["status"], nil}
+
+        {:error, :crashed, message} ->
+          {"crashed", first_line(message)}
+
+        {:error, "hand-back refused" <> _ = message} ->
+          {"refused", refusal(message)}
+
+        {:error, "hand-back: pending-heavy" <> _ = message} ->
+          {"pending-heavy", first_line(message)}
+
+        {:error, "hand-back failed on the merged tree" <> _ = message} ->
+          {"failed", failure(root, message)}
+
+        {:error, message} ->
+          {"failed", String.trim(message) |> String.split("\n") |> hd()}
+      end
+
+    at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    LaneReport.write(root, %{
+      "handback" => %{"status" => status, "finding" => finding, "at" => at}
+    })
+  end
+
+  defp refusal(message),
+    do: message |> String.split("\n", trim: true) |> Enum.map_join("; ", &String.trim/1)
+
+  # The first finding of the verdict this run recorded for the head (the
+  # last row of the head), else the message's first failing line.
+  defp failure(root, message) do
+    with {:ok, head} <- git(root, ["rev-parse", "HEAD"]),
+         %{"failed" => [%{"step" => step, "finding" => finding} | _]} <-
+           root |> Verdicts.all() |> Enum.filter(&(&1["commit"] == head)) |> List.last() do
+      "#{step}: #{finding}"
+    else
+      _ -> first_line(message)
+    end
+  end
+
+  defp hand_back(root, opts) do
     base = opts[:base] || Base.ref(root)
 
     with :ok <- clean(root),
