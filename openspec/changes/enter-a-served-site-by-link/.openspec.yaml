@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-15
 status: approved
 level: platform
-depends_on: [serve-the-edge-without-owning-the-host]
+depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: runtime

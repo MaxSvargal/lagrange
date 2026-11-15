@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-017`, `coding-loop/FR-038`): each tick fetches the
   base, reads the change metadata at its commit through the product's
   dialect, and starts a loop for each approved, planned change whose
-  dependencies are archived, whose locks are free and that no one else
+  dependencies are met (`verification/FR-1293`), whose locks are free and that no one else
   claims (`coding-loop/FR-241`), again from its branch when its loops were
   only orphaned (`coding-loop/FR-015`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
@@ -14,7 +14,9 @@ defmodule Lagrange.Loop.Watch do
   user unit and counts as live while the unit is active (`coding-loop/FR-262`).
   `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
-  radius is not in it.
+  radius is not in it. It starts first, after priority, the changes the
+  most open changes wait on, and a change takes the lowest priority of
+  what waits on it (`rank/1`, `coding-loop/FR-492`).
   """
   @moduledoc tier: :internal
 
@@ -31,6 +33,7 @@ defmodule Lagrange.Loop.Watch do
           planned: boolean(),
           plan_ready: boolean(),
           open: [String.t()],
+          reasons: %{String.t() => String.t()},
           dangling: [String.t()],
           priority: integer() | nil,
           stream: String.t() | nil,
@@ -200,6 +203,7 @@ defmodule Lagrange.Loop.Watch do
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
     prompt_adherence(root, tick.now)
+    Lagrange.Loop.Health.chains(root, view, settings, config)
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
@@ -298,6 +302,7 @@ defmodule Lagrange.Loop.Watch do
   """
   @spec decide([row()], map()) :: map()
   def decide(rows, ctx) do
+    rows = rank(rows)
     by_id = Map.new(rows, &{&1.id, &1})
 
     drafts =
@@ -407,8 +412,8 @@ defmodule Lagrange.Loop.Watch do
 
   defp refused(ctx, change, kind), do: (ctx[:refused] || %{})[{change, kind}]
 
-  defp unprioritized(%{priority: nil}, %{unprioritized: reason}) when is_binary(reason),
-    do: reason
+  defp unprioritized(r, %{unprioritized: reason}) when is_binary(reason),
+    do: if(effective(r) == nil, do: reason)
 
   defp unprioritized(_row, _ctx), do: nil
 
@@ -440,7 +445,65 @@ defmodule Lagrange.Loop.Watch do
       ["lagrange-loop-*"]
   end
 
-  defp order(r), do: {r.priority || :infinity, r.id}
+  @doc """
+  `rows` with the rank of `coding-loop/FR-492`: `waiting`, the number of
+  other rows that reach each row through `open` (its unmet dependencies),
+  directly or transitively, and `inherited`, `{priority, change}` when the
+  lowest `priority` among those rows is below the row's own (or the row has
+  none), else `nil`. It reads only `open` and `priority`, so ranking twice
+  gives what ranking once gives.
+  """
+  @spec rank([map()]) :: [map()]
+  def rank(rows) do
+    priorities = Map.new(rows, &{&1.id, Map.get(&1, :priority)})
+
+    dependents =
+      for r <- rows, dep <- Map.get(r, :open, []), reduce: %{} do
+        acc -> Map.update(acc, dep, [r.id], &[r.id | &1])
+      end
+
+    Enum.map(rows, fn r ->
+      behind = Gatehouse.OpenSpec.Chains.closure(r.id, dependents)
+      own = Map.get(r, :priority)
+
+      lowest =
+        behind
+        |> Enum.flat_map(&if(p = priorities[&1], do: [{p, &1}], else: []))
+        |> Enum.min(fn -> nil end)
+
+      inherited =
+        case lowest do
+          {p, _} when own == nil or p < own -> lowest
+          _ -> nil
+        end
+
+      Map.merge(r, %{waiting: length(behind), inherited: inherited})
+    end)
+  end
+
+  @doc """
+  The approved changes on the tree at `view`, ranked and in the watch's
+  start order, each as `"id: N waiting"` with its priority and, when
+  inherited, the change it came from (`coding-loop/FR-492`).
+  """
+  @spec approved(Path.t()) :: [String.t()]
+  def approved(view) do
+    view
+    |> read(Gatehouse.OpenSpec.settings(view))
+    |> rank()
+    |> Enum.filter(&(&1.status == "approved"))
+    |> Enum.sort_by(&order/1)
+    |> Enum.map(fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end)
+  end
+
+  defp priority_from(%{inherited: {p, from}}), do: ", priority #{p} from #{from}"
+  defp priority_from(%{priority: p}) when is_integer(p), do: ", priority #{p}"
+  defp priority_from(_), do: ""
+
+  defp effective(%{inherited: {p, _}}), do: p
+  defp effective(r), do: Map.get(r, :priority)
+
+  defp order(r), do: {effective(r) || :infinity, -Map.get(r, :waiting, 0), r.id}
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
@@ -519,15 +582,27 @@ defmodule Lagrange.Loop.Watch do
 
   defp blockers(r, by_id, ended, seen) do
     named = Enum.map(Map.get(r, :dangling, []), &"#{&1}, which names no change")
-    Enum.join(Enum.map(Map.get(r, :open, []), &blocker(&1, by_id, ended, seen)) ++ named, ", ")
+
+    Enum.join(
+      Enum.map(Map.get(r, :open, []), &blocker(&1, r, by_id, ended, seen)) ++ named,
+      ", "
+    )
   end
 
-  defp blocker(id, by_id, ended, seen) do
+  # `dependent` waits on `id`; a reason that names what `dependent` cites
+  # and has not landed is named with it (`coding-loop/FR-271`).
+  defp blocker(id, dependent, by_id, ended, seen) do
     r = by_id[id]
+    why = Map.get(dependent, :reasons, %{})[id]
+
+    named =
+      if is_binary(why) and String.starts_with?(why, "cites "),
+        do: "#{id}, of which #{dependent.id} #{why}",
+        else: id
 
     cond do
       r == nil or MapSet.member?(seen, id) ->
-        id
+        named
 
       r.status in [nil, "draft"] ->
         "#{id}, a draft"
@@ -547,7 +622,7 @@ defmodule Lagrange.Loop.Watch do
         "#{id}, which waits on " <> blockers(r, by_id, ended, MapSet.put(seen, id))
 
       true ->
-        id
+        named
     end
   end
 
@@ -684,7 +759,8 @@ defmodule Lagrange.Loop.Watch do
         status: row.status,
         planned: Roadmap.planned?(view, change, settings),
         plan_ready: Metadata.text(change.metadata, "plan") == "ready",
-        open: row.open_dependencies,
+        open: row.unmet_dependencies,
+        reasons: row.waiting_reasons || %{},
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),
         stream: Metadata.text(change.metadata, "stream"),

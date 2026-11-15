@@ -102,11 +102,15 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
 
     put(root, "openspec/changes/c/.openspec.yaml", "status: draft\ndepends_on: [y]\n")
     put(root, "openspec/changes/y/.openspec.yaml", "status: draft\n")
+    put(root, "openspec/changes/y/tasks.md", tasks(["1.1 Its own work"]))
 
     assert [%{task: "1.1", level: :error, message: waits}] = found(root, "c", :waits)
     assert waits =~ "x"
     assert [%{task: nil, level: :error, message: depends}] = found(root, "c", :depends)
     assert depends =~ "y"
+
+    put(root, "openspec/changes/x/tasks.md", "## 1. Work\n\n- [x] 1.1 Other\n")
+    assert found(root, "c", :waits) == []
 
     File.rm_rf!(Path.join(root, "openspec/changes/x"))
     assert found(root, "c", :waits) == []
