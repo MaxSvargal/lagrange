@@ -167,11 +167,46 @@ defmodule Lagrange.Loop.CoderPromptTest do
     system = Lagrange.Loop.Prompt.system()
 
     for text <- [first.prompt, system] do
-      assert text =~ "mix gatehouse.affected --since HEAD"
-      assert text =~ "the runner's check after the turn is the task's proof"
-      refute text =~ "mix precommit"
-      refute text =~ "mix prepush"
-      refute text =~ "mix gatehouse.run"
+      # A `Bad:` line is a counter-example (FR-483), not an instruction.
+      told = text |> String.split("\n") |> Enum.reject(&String.starts_with?(&1, "Bad:"))
+      told = Enum.join(told, "\n")
+      assert told =~ "mix gatehouse.affected --since HEAD"
+      assert told =~ "the runner's check after the turn is the task's proof"
+      refute told =~ "mix precommit"
+      refute told =~ "mix prepush"
+      refute told =~ "mix gatehouse.run"
     end
+  end
+
+  @golden Path.expand("../../fixtures/loop/prompts/coder_system.txt", __DIR__)
+
+  @tag scenario: "coding-loop/FR-483/S1"
+  test "the rendered system prompt matches its golden file" do
+    assert Lagrange.Loop.Prompt.system() == File.read!(@golden)
+  end
+
+  @tag scenario: "coding-loop/FR-483/S2"
+  test "the system prompt holds the three tagged blocks, each with its example pair" do
+    system = Lagrange.Loop.Prompt.system()
+    blocks = Regex.scan(~r/^<([a-z_]+)>\n(.*?)\n<\/\1>$/ms, system, capture: :all_but_first)
+    assert Enum.map(blocks, &hd/1) == ["use_parallel_tool_calls", "finish_the_turn", "long_jobs"]
+    assert length(Regex.scan(~r/^<[a-z_]+>$/m, system)) == 3
+
+    for [name, body] <- blocks do
+      lines = String.split(body, "\n")
+      assert length(lines) in 3..6, name
+      assert Enum.count(lines, &String.starts_with?(&1, "Good: ")) == 1, name
+      assert Enum.count(lines, &String.starts_with?(&1, "Bad: ")) == 1, name
+    end
+
+    body = Map.new(blocks, fn [name, body] -> {name, body} end)
+    assert body["use_parallel_tool_calls"] =~ "do not depend on each other"
+    assert body["finish_the_turn"] =~ ~r/Good: mix gatehouse\.affected --since HEAD.*closing note/
+    assert body["finish_the_turn"] =~ ~r/Bad: mix precommit; sleep/
+    assert body["long_jobs"] =~ ~r/Good: .*with timeout \d+/
+    assert body["long_jobs"] =~ ~r/Bad: .*run_in_background.*until .*sleep/
+    assert body["long_jobs"] =~ "runner's gate"
+    assert body["long_jobs"] =~ "mix gatehouse.heavy wait ID"
+    refute system =~ ~r/completion notice/i
   end
 end
