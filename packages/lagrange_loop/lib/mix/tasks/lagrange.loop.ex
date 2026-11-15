@@ -378,11 +378,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     else
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
-            if(r["unattended"], do: "  unattended", else: "")
+          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}  " <>
+            adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
+  end
+
+  # The turn figures of `coding-loop/FR-482`, `!` after one that misses its target.
+  defp adherence_line(r) do
+    mark = &if(&1 in r["misses"], do: "!", else: "")
+    wait = if r["wait"], do: "#{r["wait"]}%", else: "n/a"
+
+    "wait #{wait}#{mark.("wait")}  tools/msg #{r["tools_per_message"] || "n/a"}#{mark.("tools/msg")}  " <>
+      "cache/task #{r["cache_per_task"] || "n/a"}"
   end
 
   defp prepared(opts) do

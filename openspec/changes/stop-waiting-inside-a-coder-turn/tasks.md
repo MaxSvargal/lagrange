@@ -22,9 +22,9 @@
 - [x] 3.1 Write `coding-loop/FR-482/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs` over a new fixture in `packages/lagrange_loop/test/fixtures/loop/streams/`; red while `Stream.figures/2` has no `tool_wait_ms`. Then add the two figures (design D4) and record them in `Runner.record_turn/6` and the `loop_turn` envelope. Verify S1, S2 and `recorded_stream_test.exs`. {tokens: 40000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex -- `tool_wait/1` returns 0 when `duration_api_ms` is missing
   Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs:191 -- "a stream with no duration_api_ms records no tool wait, not 0" (S2 reads 0, not `nil`)
-- [ ] 3.2 After 3.1, write `coding-loop/FR-482/S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`; red while `metrics` has no `wait` column. Then add the three columns, their targets and the `!` mark to `Status.metrics/1` and its printer (design D5). Verify S3 and `coding-loop/FR-275/S1`, `S2`. {tokens: 40000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- divide by the day's turn count instead of the sum of `tool_messages`
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs -- `tools/msg` reads 5.0, not 1.25
+- [x] 3.2 After 3.1, write `coding-loop/FR-482/S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`; red while `metrics` has no `wait` column. Then add the three columns, their targets and the `!` mark to `Status.metrics/1` and its printer (design D5). Verify S3 and `coding-loop/FR-275/S1`, `S2`. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- `adherence/1` divides the tool calls by the day's turn count instead of the sum of `tool_messages`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs:151 -- "a day's wait and batching against the targets" (`tools_per_message` reads 5.0, not 1.25)
 
 - [ ] 3.3 After 3.2, write `coding-loop/FR-484/S1` first in `stream_cost_test.exs` over a new fixture, and `FR-484/S2` in `loop_metrics_test.exs`; red while no `refused_waits` exists. Then add `Lagrange.Loop.TurnWaits` over the rules file of 2.1, the two counts in `Stream.figures/2`, the turn event and envelope, and `metrics --by-change` (design D7). Verify S1, S2 and FR-482/S1. {tokens: 45000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex -- count a refused call as a poll too
