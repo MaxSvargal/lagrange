@@ -10,12 +10,16 @@ defmodule Lagrange.Loop.Land do
   push leased on OLD and the fetched `green` before the swap; a refused
   lease is a moved base. A conflict, a red gate or a checkout whose
   uncommitted files block the fast-forward leaves the base unchanged.
+  `queued/5` lands through the repository's one land queue
+  (`coding-loop/FR-155`), taking its turn after the entries queued before it.
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Git
 
   @attempts 5
+  @queue_poll_ms 1_000
 
   @doc """
   Lands `branch`, checked out in `worktree` of `root`, on the local
@@ -30,6 +34,48 @@ defmodule Lagrange.Loop.Land do
   def land(root, worktree, branch, base, opts \\ []) do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
     attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+  end
+
+  @doc """
+  Lands `branch` as `land/5` does, through the repository's one land queue
+  (`coding-loop/FR-155`): queues it as its owner, waits for the lander lock,
+  lands the entries queued before it by the lander's steps (option
+  `:steps`, the step runner of `Gatehouse.OpenSpec.Land.run/2`), then lands
+  `branch` by `land/5` with `opts` under the same lock. `land/5`'s result,
+  or `{:error, :queue, detail}` when the branch could not be queued or an
+  entry before it stopped the queue.
+  """
+  @spec queued(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, atom(), term()}
+  def queued(root, worktree, branch, base, opts \\ []) do
+    with {:ok, _entry} <-
+           Queue.enqueue(worktree, branch, change: opts[:subject], lane: worktree, owner: true) do
+      own = %{branch => fn _entry -> land(root, worktree, branch, base, opts) end}
+      turn(root, branch, own: own, wait: true, base: base, steps: opts[:steps])
+    else
+      {:error, message} -> {:error, :queue, message}
+    end
+  end
+
+  # A run that ended at another live owner's entry leaves this branch queued:
+  # wait for the next turn. One that ended at a failed entry stops here and
+  # takes this branch out of the queue, so no lander waits on it.
+  defp turn(root, branch, run_opts) do
+    {status, outcomes} = Queue.run(root, run_opts)
+
+    case Enum.find(outcomes, &(&1["branch"] == branch)) do
+      %{result: result} ->
+        result
+
+      nil ->
+        if status == :ok and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
+          Process.sleep(@queue_poll_ms)
+          turn(root, branch, run_opts)
+        else
+          :ok = Queue.dequeue(root, branch)
+          {:error, :queue, List.last(outcomes)}
+        end
+    end
   end
 
   @doc "The local branch a base ref names: `origin/main` gives `main`, `develop` gives `develop`."

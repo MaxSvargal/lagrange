@@ -97,6 +97,9 @@
 - name: The proof slice above the loop's sessions, and the memory ceiling of both
   ansible.builtin.include_tasks: slices.yml
 
+- name: The heavy-run queue's boot pass (`testing/FR-1241`)
+  ansible.builtin.include_tasks: heavy_queue.yml
+
 - name: The repositories the owner proves with prepush, every row marked prepush (`deployment/FR-360`)
   ansible.builtin.set_fact:
     lagrange_acct_prepush_rows: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | list }}"
