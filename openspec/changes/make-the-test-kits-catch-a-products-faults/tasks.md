@@ -7,7 +7,7 @@
 ## 2. Row-level security a product's role can run
 
 - [x] 2.1 Read the policy name, the setting and `owner_role:` through the kit's config reader with per-call overrides, and assert the defaults equal `Lagrange.Resource.RowLevelSecurity.policy/0` and `setting/0` (D3); write `testing/FR-304/S4` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs`; verify it passes; oracle: a hard-coded `lagrange_tenant` finds no table in S4 and the leaking read is not proven under row-level security.
-- [ ] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
+- [x] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
 
 ## 3. Tenant seeds
 

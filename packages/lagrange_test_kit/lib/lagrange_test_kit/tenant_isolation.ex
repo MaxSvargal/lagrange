@@ -16,7 +16,10 @@ defmodule LagrangeTestKit.TenantIsolation do
   checked resource that carries any policy, as an opted-out product's own
   barrier (`platform/FR-248`). With any, call it from
   a test that is not `async`: the `ALTER TABLE`s roll back with the test and
-  lock the tables until then. A product whose policy or setting is not
+  lock the tables until then. A tenant table the run's role does not own is
+  altered as `owner_role:` when the run's role may take it; otherwise it must
+  already have row-level security enabled and forced, and is left as it is.
+  A product whose policy or setting is not
   `lagrange_tenant` and `lagrange.tenant` declares them once:
 
       config :lagrange_test_kit, LagrangeTestKit.TenantIsolation,
@@ -39,6 +42,22 @@ defmodule LagrangeTestKit.TenantIsolation do
   @actions [:read, :update, :destroy]
   @tenant_tables "SELECT DISTINCT tablename FROM pg_policies " <>
                    "WHERE policyname = $1 OR tablename = ANY($2)"
+  @table_modes """
+  SELECT c.relname,
+         CASE
+           WHEN pg_has_role(current_user, c.relowner, 'USAGE') THEN 'owned'
+           WHEN CASE
+                  WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $2::name)
+                  THEN pg_has_role(current_user, $2::name, 'MEMBER')
+                       AND pg_has_role($2::name, c.relowner, 'USAGE')
+                END THEN 'owner_role'
+           WHEN c.relrowsecurity AND c.relforcerowsecurity THEN 'forced'
+           ELSE 'refused'
+         END,
+         (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user)
+  FROM pg_class c
+  WHERE c.relname = ANY($1::name[]) AND c.relkind IN ('r', 'p') AND pg_table_is_visible(c.oid)
+  """
   @defaults [policy: "lagrange_tenant", setting: "lagrange.tenant", owner_role: nil]
 
   @doc """
@@ -49,7 +68,7 @@ defmodule LagrangeTestKit.TenantIsolation do
   pairs, and `policy:`, `setting:` and `owner_role:` over the configured ones.
   """
   def assert_isolated(domains, opts \\ []) do
-    %{policy: policy} = settings(opts)
+    %{policy: policy, owner_role: owner_role} = settings(opts)
 
     {a, b} =
       Keyword.get_lazy(opts, :tenants, fn -> {Ash.UUID.generate(), Ash.UUID.generate()} end)
@@ -69,9 +88,9 @@ defmodule LagrangeTestKit.TenantIsolation do
       |> Enum.flat_map(&plan(&1, Keyword.get(opts, :skip, [])))
       |> Enum.split_with(&match?({:skipped, _, _}, &1))
 
-    tables = tenant_tables(resources, policy)
-    own = under(tables, &RowLevelSecurity.enforced/3, proofs, tenants.own, tenants)
-    other = under(tables, &RowLevelSecurity.bypassing/3, proofs, tenants.other, tenants)
+    tables = resources |> tenant_tables(policy) |> Map.new(&modes(&1, owner_role))
+    own = under(tables, :enforced, proofs, tenants.own, tenants)
+    other = under(tables, :bypassing, proofs, tenants.other, tenants)
     enforced = Map.keys(tables)
     results = skipped ++ Enum.map(proofs, &verdict(&1, own[&1], other[&1], enforced))
 
@@ -125,12 +144,55 @@ defmodule LagrangeTestKit.TenantIsolation do
     end
   end
 
-  defp under(tables, mode, proofs, scope, tenants) do
+  defp under(tables, half, proofs, scope, tenants) do
     prove = fn -> Map.new(proofs, &{&1, reaches(&1, scope, tenants)}) end
 
-    Enum.reduce(tables, prove, fn {repo, names}, inner ->
-      fn -> mode.(repo, names, inner) end
+    Enum.reduce(tables, prove, fn {repo, modes}, inner ->
+      fn -> secured(repo, modes, half, inner) end
     end).()
+  end
+
+  defp secured(repo, modes, half, fun) do
+    fun =
+      case modes do
+        %{"owner_role" => [_ | _] = tables, owner: owner} ->
+          fn -> RowLevelSecurity.as_owner(repo, owner, tables, half, fun) end
+
+        _modes ->
+          fun
+      end
+
+    case modes do
+      %{"owned" => [_ | _] = tables} -> apply(RowLevelSecurity, half, [repo, tables, fun])
+      _modes -> fun.()
+    end
+  end
+
+  defp modes({repo, names}, owner_role) do
+    %{rows: rows} = repo.query!(@table_modes, [names, owner_role])
+
+    if Enum.any?(rows, fn [_table, _mode, exempt] -> exempt end) do
+      raise ArgumentError,
+            "the test database's role bypasses row-level security, so no policy would bind it"
+    end
+
+    modes =
+      rows
+      |> Enum.group_by(fn [_table, mode, _exempt] -> mode end, &hd/1)
+      |> Map.put(:owner, owner_role)
+
+    case modes["refused"] do
+      nil ->
+        {repo, modes}
+
+      refused ->
+        flunk(
+          "tenant isolation: the run's role can neither alter nor finds row-level security " <>
+            "enabled and forced on #{Enum.join(refused, ", ")}. Enable and force row-level " <>
+            "security on it (ALTER TABLE ... ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY), " <>
+            "or name a role that owns it, and that the run's role may SET ROLE to, as `owner_role:`."
+        )
+    end
   end
 
   defp verdict({:proof, resource, _create, action, _input}, own, other, enforced) do

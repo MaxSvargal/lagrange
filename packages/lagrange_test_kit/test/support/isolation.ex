@@ -276,15 +276,27 @@ defmodule KitTest.RawRows do
       actions do
         defaults([:read, :destroy, create: [:title], update: [:title]])
 
-        read :everything do
-          manual(KitTest.RawRead)
-        end
+        unquote(
+          if Keyword.get(opts, :raw_read, true) do
+            quote do
+              read :everything do
+                manual(KitTest.RawRead)
+              end
+            end
+          end
+        )
       end
 
       policies do
-        bypass action(:everything) do
-          authorize_if(always())
-        end
+        unquote(
+          if Keyword.get(opts, :raw_read, true) do
+            quote do
+              bypass action(:everything) do
+                authorize_if(always())
+              end
+            end
+          end
+        )
 
         policy action_type(:create) do
           authorize_if(always())
@@ -315,4 +327,18 @@ end
 defmodule KitTest.NamedLeaky do
   @moduledoc false
   use KitTest.RawRows, domain: KitTest.NamedLeaking, table: "kit_named_rows"
+end
+
+defmodule KitTest.ForcedKeeping do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.ForcedKept)
+  end
+end
+
+defmodule KitTest.ForcedKept do
+  @moduledoc false
+  use KitTest.RawRows, domain: KitTest.ForcedKeeping, table: "kit_isolated_rows", raw_read: false
 end
