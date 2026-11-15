@@ -173,6 +173,7 @@ defmodule Lagrange.Loop.Watch do
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+    prompt_adherence(root, tick.now)
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
@@ -183,6 +184,76 @@ defmodule Lagrange.Loop.Watch do
       )
 
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
+  end
+
+  @adherence_key "prompt-adherence:tools-per-message"
+  @adherence_days 7
+
+  @doc """
+  The daily adherence pass (`coding-loop/FR-484`): once per UTC day of
+  `now`, reads the `turn` events of the 7 whole UTC days before it and,
+  when each day holds turns and its tools per message
+  (`Lagrange.Loop.Status.adherence/1`) is under the target, opens one
+  question for the orchestrator keyed `#{@adherence_key}` whose reason
+  gives the 7 figures and asks for a revision of the coder's prompt. The
+  key keeps it to one open item; the person is never its addressee.
+  Returns `:asked`, `:met` or `:done` (the day's pass already ran).
+  """
+  @spec prompt_adherence(Path.t(), DateTime.t()) :: :asked | :met | :done
+  def prompt_adherence(root, now) do
+    today = DateTime.to_date(now)
+    stamp = Date.to_iso8601(today)
+
+    from = DateTime.new!(Date.add(today, -@adherence_days), ~T[00:00:00])
+    to = DateTime.new!(today, ~T[00:00:00])
+
+    passed =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "prompt_adherence" and data[:day] == ^stamp)
+      |> Ash.exists?()
+
+    if passed do
+      :done
+    else
+      Ash.create!(Event, %{repo_root: root, kind: "prompt_adherence", data: %{"day" => stamp}},
+        action: :record
+      )
+
+      events =
+        Event
+        |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+        |> Ash.Query.filter(kind == "turn" and inserted_at >= ^from and inserted_at < ^to)
+        |> Ash.read!()
+
+      target = Lagrange.Loop.Status.targets().tools_per_message
+
+      figures =
+        for back <- @adherence_days..1//-1 do
+          day = Date.add(today, -back)
+          on = Enum.filter(events, &(DateTime.to_date(&1.inserted_at) == day))
+          {Date.to_iso8601(day), Lagrange.Loop.Status.adherence(on)["tools_per_message"]}
+        end
+
+      if Enum.all?(figures, fn {_day, tools} -> is_number(tools) and tools < target end) do
+        Inbox.open(root, %{
+          kind: "question",
+          addressee: "orchestrator",
+          key: @adherence_key,
+          reason:
+            "coder turns made under #{target} tool calls per tool message on each of the last " <>
+              "#{@adherence_days} UTC days (" <>
+              Enum.map_join(figures, ", ", fn {day, tools} -> "#{day} #{tools}" end) <>
+              "): revise the coder's system prompt blocks (<use_parallel_tool_calls>, " <>
+              "<long_jobs>, <finish_the_turn>)",
+          data: %{"figures" => Map.new(figures), "target" => target}
+        })
+
+        :asked
+      else
+        :met
+      end
+    end
   end
 
   @doc """

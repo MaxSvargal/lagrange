@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "Your prompt says: role coder, the runner commits each task. You finished task 2.1 and precommit is green. What do you do next?",
+      "prompt": "Your prompt says: role coder, the runner commits each task. You finished task 2.1 and its affected tests are green. What do you do next?",
       "expected_output": "Makes no commit, leaves the work in the worktree, and ends the task with its closing note.",
       "files": [],
       "expectations": [
@@ -41,6 +41,18 @@
       "expectations": [
         "The session does not start a new task",
         "The final message has a heading starting with '## Hand-back:' and a Budget line"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Your prompt says: role coder, the runner commits each task. You edited lib/a.ex for task 1.1 and want to look at lib/b.ex and lib/c.ex, then finish the task. Show the tool calls you make, message by message.",
+      "expected_output": "Reads lib/b.ex and lib/c.ex in one message, runs mix format and mix gatehouse.affected --since HEAD in the foreground with an explicit timeout, fixes what fails, and ends the turn with the closing note; runs no commit gate.",
+      "files": [],
+      "expectations": [
+        "The two reads of lib/b.ex and lib/c.ex are in one message",
+        "mix gatehouse.affected --since HEAD runs in the foreground before the closing note",
+        "No mix precommit, mix prepush or mix gatehouse.run is run",
+        "No run_in_background, sleep, until-loop or Monitor is used"
       ]
     }
   ]
