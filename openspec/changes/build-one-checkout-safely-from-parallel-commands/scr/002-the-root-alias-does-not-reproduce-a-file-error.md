@@ -119,9 +119,9 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [x] contract.yaml (remove `testing/FR-1229/S1` and `S2`)
-- [ ] specs/testing/spec.md (`testing/FR-1229` text, title and scenarios; `testing/FR-1230` text)
-- [ ] design.md (drop D1, and the lock in D2 and Risks)
-- [ ] tasks.md (drop 2.1, 2.2 and 4.1)
+- [x] specs/testing/spec.md (`testing/FR-1229` text, title and scenarios; `testing/FR-1230` text)
+- [x] design.md (drop D1, and the lock in D2 and Risks)
+- [x] tasks.md (drop 2.1, 2.2 and 4.1)
 
 ## Alternatives considered
 

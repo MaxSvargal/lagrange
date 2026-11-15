@@ -4,12 +4,12 @@
 dependency deletes the root's consolidated protocols under Mix 1.20.4
 (`testing/FR-1053`). It renames `Mix.Project.consolidation_path()` to
 `<path>.<os pid>`, runs `deps.loadpaths`, and renames it back when the
-path is still missing. A second OS process in that window sees no
-`consolidated` directory, or writes a fresh one that the first then
-replaces. This is a hypothesis from the code; task 2.1 reproduces it
-before that fix.
+path is still missing. The proposal held that a second OS process in
+that window sees no `consolidated` directory. Eight processes through a
+copy of the alias reproduced no `File.Error` in 35 runs, so SCR-002
+withdrew the lock it planned for the alias; the alias stays as it is.
 
-The race the gates hit is a different one (SCR-001).
+The race the gates hit is in the lane runner (SCR-001).
 `Gatehouse.Tests.Lanes.run_lanes/3` runs `compile_shared_build/1`
 (`MIX_ENV=test mix compile` in the root) and then starts every lane as
 its own `mix test` in its directory. `Ops.Lanes.prepare/2` seeds Hex
@@ -23,23 +23,18 @@ consolidated protocols while it compiles a path dependency
 again, while a neighbour shard loads them or writes them too. A writer
 dies with `File.Error ... consolidated/<Protocol>.beam: no such file or
 directory`; a reader dies loading a protocol module (`Elixir.Enumerable`)
-and its applications fail to start. `ops/mix.exs` has no
-`deps.loadpaths` alias, so the lock of D1 never runs there.
+and its applications fail to start.
 
 ## Decisions
 
-### D1. An OS-level lock beside the build path
-
-The lock is an exclusive `flock`-style lock on a file next to the
-consolidation path, held for the rename, the `deps.loadpaths` run and the
-restore. It is released by the kernel when the process dies, as the heavy
-run lock is (`testing/FR-935`). A process that waits prints who holds the
-lock after 5 s.
+D1, a lock beside the build path for the root alias, was withdrawn by
+SCR-002; the other decisions keep their numbers.
 
 ### D2. One rerun, not a loop
 
 The `environment` signature matches a `File.Error` whose path contains
-`/consolidated/`. The gate step runs once more; a second failure is red
+`/consolidated/`. The gate step runs once more at once, with no lock to
+wait for; a second failure is red
 as before, so a real fault is not hidden. It is a backstop for commands
 outside the lane runner; it does not replace D3.
 
@@ -88,9 +83,6 @@ compile error late.
 
 ## Risks
 
-- Serialising `deps.loadpaths` slows parallel commands by the length of
-  one load (about 1 to 2 s on a warm build). The rehearsals of 41
-  changes take seconds of waiting, not a rerun.
 - D3 adds a compile per lane directory to the start of the step. On a
   warm build it is a no-op compile per directory (`testing/FR-1053`);
   each shard drops its own compile, so the step does less work overall.

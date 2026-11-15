@@ -9,12 +9,14 @@ on the loop host: `File.Error` appears in 7 `check` events, 2 `crashed`
 and 1 `stopped` event between 2026-11-10 and 2026-11-12, and every one
 of them cost a rerun or a restart by hand.
 
-There are two sites. The first is the root `mix.exs`: its
+The proposal named two sites. The first was the root `mix.exs`: its
 `deps.loadpaths` alias (`keep_consolidated/1`, `testing/FR-1053`)
 renames the shared `consolidated` directory away for the length of the
 command and renames it back afterwards, with no lock. Mix's own compile
 lock does not cover the alias, so a second command that loads or writes
-protocols in that window finds the directory gone or half-written.
+protocols in that window would find the directory gone. Eight
+processes through a copy of the alias reproduced no `File.Error` in 35
+runs (SCR-002), so the alias is left as it is.
 
 The second, and the one the gates hit, is the lane runner (SCR-001).
 `Gatehouse.Tests.Lanes.run_lanes/3` compiles only the root before the
@@ -41,12 +43,9 @@ report, dev1 prepush `a0e60572`): shards `ops-r4-10of15` and
   writes a consolidated directory another shard reads, and a suite's own
   in-process compile stays a no-op. A directory that does not compile starts none of its lanes,
   and the run names it with the compiler's output (`testing/FR-1229`).
-- The root alias moves and restores the consolidation directory only
-  under a lock on the build path, so one command at a time does it; the
-  others wait and then read a whole directory (`testing/FR-1229`).
 - A gate step or loop check that fails with a `File.Error` under a
-  `_build/*/consolidated` path ends `environment` and runs once more after
-  the lock is free, instead of ending red or crashing the loop
+  `_build/*/consolidated` path ends `environment` and runs once more at once,
+  instead of ending red or crashing the loop
   (`testing/FR-1230`). It is a backstop, not the fix: the rerun alone
   would race again.
 
@@ -68,8 +67,8 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: ADDED `testing/FR-1229`, protocol consolidation takes turns
-  per build path, with one compile per lane directory before the lanes,
+- `testing`: ADDED `testing/FR-1229`, the lanes of one directory share
+  one compile,
   and `testing/FR-1230`, a build race is an environment end that runs
   once more.
 
@@ -80,9 +79,7 @@ None.
   and starts its `mix test` lanes with `--no-deps-check`, graded in
   gatehouse by
   `packages/gatehouse/test/gatehouse/tests/lanes_one_compile_test.exs`.
-- `mix.exs`: `keep_consolidated/1` under the lock, graded in lagrange_ops
-  by `ops/test/consolidation_lock_test.exs`.
-- `packages/gatehouse/lib/gatehouse/`: a build-path lock helper and the
+- `packages/gatehouse/lib/gatehouse/`: the
   `environment` signature for a consolidation `File.Error`.
 - `packages/lagrange_loop/lib/lagrange/loop/gate.ex`: one rerun of a check
   that ended with that signature.
@@ -92,5 +89,4 @@ None.
 `File.Error` under `_build/*/consolidated` in the `affected` step: 0 in
 20 prepush runs on the loop host, from shards dead in 2 runs on
 2026-11-14 and 2026-11-15. `File.Error` under `_build/` in the loop
-store: 0 per week, from 10 in three days. 8 parallel
-`mix lagrange.loop rehearse` runs in one checkout: 0 crashes in 3 tries.
+store: 0 per week, from 10 in three days.
