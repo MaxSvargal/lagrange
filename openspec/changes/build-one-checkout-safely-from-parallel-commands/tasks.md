@@ -25,4 +25,6 @@
 ## 4. Gates
 
 - [ ] 4.1 Run 8 parallel `mix lagrange.loop rehearse` in one checkout three times and record the crash count under this task with `MEASURED <date>`. {no-behavior: a measurement}
-- [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-checkout-safely-from-parallel-commands --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  Not run in the lane: it drives real agent turns through the loop, and its target, the lock, is under SCR-002. It waits for the SCR-002 decision.
+- [x] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-checkout-safely-from-parallel-commands --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  Verified: 2026-11-16 on 728e3681e, `mix precommit` green (exit 0), `mix openspec.check` exit 0 and `openspec validate build-one-checkout-safely-from-parallel-commands --strict` valid.
