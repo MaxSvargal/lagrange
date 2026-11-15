@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Gc, Git, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -834,6 +834,13 @@ defmodule Lagrange.Loop.Watch do
     for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
       data = unit_state(loop.owner, path, config[:health][:tail_lines])
 
+      # `coding-loop/FR-324`: a unit the host killed ended in a platform crash.
+      data =
+        case Crashes.unit_class(data["result"]) do
+          nil -> data
+          class -> Map.put(data, "class", class)
+        end
+
       Ash.create!(
         Event,
         %{
@@ -1149,13 +1156,27 @@ defmodule Lagrange.Loop.Watch do
     guarded(root, loop.kind, loop.changes, loop, opts ++ from ++ depends ++ [loop: loop])
   end
 
+  # `coding-loop/FR-324`: the crash records its class and the code identity the
+  # run held; `:runner` and `:identity` are seams for tests.
   defp guarded(root, kind, changes, loop, opts) do
-    run(root, kind, changes, opts)
-  rescue
-    e -> crashed(root, loop, Exception.format(:error, e, __STACKTRACE__))
+    {runner, opts} = Keyword.pop(opts, :runner, &run/4)
+    {identity, opts} = Keyword.pop_lazy(opts, :identity, &Crashes.identity/0)
+
+    try do
+      runner.(root, kind, changes, opts)
+    catch
+      how, reason when how in [:error, :exit] ->
+        error = Exception.format(how, reason, __STACKTRACE__)
+
+        reason =
+          if how == :error, do: Exception.normalize(:error, reason, __STACKTRACE__), else: reason
+
+        class = Crashes.class(how, reason, __STACKTRACE__)
+        crashed(root, loop, error, %{"class" => class, "identity" => identity})
+    end
   end
 
-  defp crashed(root, loop, error) do
+  defp crashed(root, loop, error, data \\ %{"class" => "change"}) do
     Ash.create!(
       Event,
       %{
@@ -1163,7 +1184,7 @@ defmodule Lagrange.Loop.Watch do
         repo_root: root,
         change: hd(loop.changes),
         kind: "crashed",
-        data: %{"error" => error}
+        data: Map.put(data, "error", error)
       },
       action: :record
     )
