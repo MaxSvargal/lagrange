@@ -184,4 +184,126 @@ defmodule LagrangeHost.LagrangeServeScriptTest do
       assert template =~ "{% for row in lagrange_serve_rows %}"
     end
   end
+
+  describe "deployment/FR-404/S5" do
+    @describetag scenario: "deployment/FR-404/S5"
+    @describetag subject: "deployment/FR-404/S5"
+
+    @token String.duplicate("a1", 32)
+    @render Path.join(LagrangeHost.priv(), "bin/render.sh")
+
+    defp render(template, dest, vars) do
+      {out, status} =
+        System.cmd(
+          @render,
+          [
+            Path.join(@loop_host, "templates/#{template}"),
+            dest,
+            "@" <> Path.join(@loop_host, "defaults/main.yml"),
+            JSON.encode!(vars)
+          ],
+          env: [{"LAGRANGE_PRODUCT", nil}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+      File.read!(dest)
+    end
+
+    defp link(etc, argv, sudo_user \\ nil) do
+      System.cmd(@script, argv,
+        env: [{"LAGRANGE_SERVE_ETC", etc}, {"SUDO_USER", sudo_user}],
+        stderr_to_stdout: true
+      )
+    end
+
+    test "root prints the row's entry link from the role's serve.conf and nothing else",
+         %{tmp_dir: tmp} do
+      etc = Path.join(tmp, "etc")
+      File.mkdir_p!(Path.join(etc, "shop"))
+
+      serve = %{
+        "domain" => "shop.example.test",
+        "port" => 4950,
+        "release" => "shop",
+        "migrate" => "Shop.Release.migrate()"
+      }
+
+      render("serve.conf.j2", Path.join(etc, "shop/serve.conf"), %{
+        "lagrange_serve" => serve,
+        "lagrange_serve_name" => "shop",
+        "lagrange_serve_user" => "shop-stage",
+        "lagrange_serve_root" => "/opt/shop",
+        "lagrange_serve_secrets" => Path.join(etc, "shop"),
+        "lagrange_serve_unit" => "shop-serve.service"
+      })
+
+      assert {out, 2} = link(etc, ["--link", "shop"])
+      assert out =~ "shop" and out =~ "converge"
+
+      File.write!(Path.join(etc, "shop/enter_link"), @token)
+
+      assert link(etc, ["--link", "shop"]) ==
+               {"https://shop.example.test/_lagrange/enter/#{@token}\n", 0}
+
+      assert {out, 2} = link(etc, ["--link", "nope"])
+      assert out =~ "nope"
+      refute out =~ @token
+
+      for argv <- [["--link"], ["--link", "../shop"], ["--link", "shop", "extra"]] do
+        assert {out, 2} = link(etc, argv)
+        refute out =~ @token
+      end
+
+      # The form the loop owner's sudoers entry allows reads `--link` as a release dir.
+      assert {out, 2} = link(etc, ["shop", "--link"])
+      refute out =~ @token
+    end
+
+    test "the loop owner's sudoers entry matches no --link invocation", %{tmp_dir: tmp} do
+      rows = [%{"name" => "shop", "serve" => %{}}, %{"name" => "_x", "serve" => %{}}]
+
+      lines =
+        "lagrange-serve.sudoers.j2"
+        |> render(Path.join(tmp, "sudoers"), %{
+          "lagrange_loop_owner" => %{"name" => "dev1"},
+          "lagrange_serve_rows" => rows
+        })
+        |> String.split("\n", trim: true)
+        |> Enum.reject(&String.starts_with?(&1, "#"))
+
+      assert lines == [
+               "dev1 ALL=(root) NOPASSWD: /usr/local/sbin/lagrange-serve shop *",
+               "dev1 ALL=(root) NOPASSWD: /usr/local/sbin/lagrange-serve _x *"
+             ]
+
+      # sudoers compares the first argument literally, and no row name may start with `-`.
+      for line <- lines do
+        [_, args] = String.split(line, "/usr/local/sbin/lagrange-serve ")
+        [first, "*"] = String.split(args, " ")
+        refute String.starts_with?(first, "-")
+      end
+
+      serve = %{
+        "domain" => "shop.example.test",
+        "port" => 4950,
+        "release" => "shop",
+        "migrate" => "Shop.Release.migrate()",
+        "user" => "link-stage"
+      }
+
+      for name <- ["--link", "-x", "Shop"] do
+        assert {:error, message} =
+                 LagrangeHost.LoopRows.check(
+                   %{"name" => "dev1"},
+                   nil,
+                   [%{"name" => name, "branch" => "main", "serve" => serve}],
+                   [%{"name" => "dev1"}],
+                   "loop.yml"
+                 )
+
+        assert message =~ name and message =~ "row name", message
+      end
+    end
+  end
 end
