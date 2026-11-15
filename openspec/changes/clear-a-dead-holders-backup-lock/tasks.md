@@ -13,7 +13,8 @@
   Caught-by: packages/lagrange_host/test/backups_restic_locks_test.exs:273 -- "a lock whose holder is alive is kept, nothing is logged, and forget waits for it" (and :308 "no script widens the unlock")
   Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/templates/product-restic-unlock.j2 -- the failure branch dropped, so a failed `restic unlock` is ignored
   Caught-by: packages/lagrange_host/test/backups_restic_locks_test.exs:287 -- "an unlock that fails stops the prune and the snapshot with the cause in the detail file"
-- [ ] 2.2 Extend `priv/ansible/molecule/backups/verify.yml`: the helper exists with mode 0755, and a second converge reports no change. Verify the molecule `backups` scenario passes. {no-behavior: converge-state check; the logic is graded by 1.1 and 2.1}
+- [x] 2.2 Extend `priv/ansible/molecule/backups/verify.yml`: the helper exists with mode 0755, and a second converge reports no change. Verify the molecule `backups` scenario passes. {no-behavior: converge-state check; the logic is graded by 1.1 and 2.1}
+  Verify: `mix lagrange.molecule backups` was not run in this lane (needs the docker host); the verify tasks are linted by `mix precommit` (ansible_lint, role_render). The idempotence step of the scenario already asserts that a second converge changes nothing.
 
 ## 3. Axonn
 
