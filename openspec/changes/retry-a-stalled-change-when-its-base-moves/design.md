@@ -145,6 +145,33 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
   [restart-a-loop-that-crashed-on-the-platform]` lets this one build on
   its class field instead of merging two rewrites of the same function.
 
+- **D12. A retry is a new loop of the changes still open, never the old
+  loop again.** The retry goes through `launch/7`, which creates a new
+  `Loop` row whose `changes` are only the line `decide/2` picked from the
+  base's approved, unarchived changes, and passes the stalled loop's
+  branch as `from:`. It is the shape of `mix lagrange.loop run CHANGES
+  --from STALLED --base main`. The watch never runs `run --loop ID` for a
+  retry: the old loop's line still lists the changes archived since it
+  stalled, and running it would run them again. Evidence: the hand
+  restarts of the 26 loops stalled on dev1 on 2026-11-16.
+
+- **D13. A retry runs in the watch's own unit shape.** With systemd, the
+  retry starts through `unit/4` like any watch start: unit
+  `lagrange-loop-<id8>` of the new loop, `RestartForceExitStatus=75`,
+  the slice of `Limits.slice/0` (`lagrange-runs.slice`), and the loop
+  unit's `EnvironmentFile` and passed environment. Only that shape counts
+  as live for the watch's orphan and unit rules (`watch.ex` `@unit`); a
+  `lagrange-loop-op-*` unit a person starts by hand is not counted, so the
+  retry must not use one.
+
+- **D14. A change with a parked ask is never retried.** When a run of the
+  change is `waiting` (`Inbox.waiting/1`), `Runner.hold_parked`
+  (`runner.ex:358`) holds the change at the start of the new loop and the
+  loop ends `waiting` at once. `Stalls.held/4` reads the waiting runs and
+  gives such a change the case `:unmoved` with the reason "a run of it
+  waits on an answer", whether or not the base moved, until the ask is
+  answered or withdrawn.
+
 ### Enforcement
 
 The rule is enforced in the watch's tick: `Stalls.held/4` feeds `ran/2`
