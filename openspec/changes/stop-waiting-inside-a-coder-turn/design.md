@@ -4,16 +4,16 @@ A coder turn is one `claude -p --output-format stream-json` process per prompt
 (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:108`), resumed with
 `--resume` for the next prompt of the session. The process ends when the model
 ends its turn. The loop adds a settings layer with `--settings`
-(`Lagrange.Loop.Prompt.settings/0`, `prompt.ex:64`) that today holds the Bash
+(`Lagrange.Loop.Prompt.settings/0`, `loop/prompt.ex:64`) that today holds the Bash
 timeouts (600 s default, 3600 s ceiling) and one `PostToolUse` hook, the soft
 limit message of `coding-loop/FR-053`.
 
 After each turn the runner grades the worktree with `Gate.check/4` on
-`loop: [gate:]` (`runner.ex:1060`) and sends the blocking findings back as a
+`loop: [gate:]` (`loop/runner.ex:1060`) and sends the blocking findings back as a
 repair prompt (`Prompt.repair/3`, `coding-loop/FR-003`, `coding-loop/FR-004`).
 The coder runs the same gate first because `lagrange-lane-protocol` gives every
 role "After each task: the product's commit gate"
-(`SKILL.md:55`) and "End the lane with one `mix precommit`" (`SKILL.md:72`).
+(`lagrange-lane-protocol/SKILL.md:55`) and "End the lane with one `mix precommit`" (`lagrange-lane-protocol/SKILL.md:72`).
 
 How a headless turn sees a background job, MEASURED 2026-11-16 on dev1 over
 the 40 newest coder transcripts: a finished job's `<task-notification>` is
@@ -25,13 +25,13 @@ CLI (2.1.x) gives the coder no tool that blocks on a job id; Monitor is the
 only waiting tool the coder holds, and it waits by running a shell loop.
 
 Text alone did not change the habit: lane `fewer-tool-calls` (landed
-2026-11-15) rewrote the skill's wait rules (`SKILL.md:99`, `:100`, `:107`), and
+2026-11-15) rewrote the skill's wait rules (`lagrange-lane-protocol/SKILL.md:99`, `:100`, `:107`), and
 the 2026-11-16 sample, taken after it, still shows the polls. This change
 therefore enforces the rule in the settings layer as well.
 
 The `result` event of every turn holds `duration_ms` and `duration_api_ms`
 (`packages/lagrange_loop/test/fixtures/loop/streams/usage_peak.jsonl`).
-`Lagrange.Loop.Agent.Stream.figures/2` counts `tool_calls` (`stream.ex:115`) but
+`Lagrange.Loop.Agent.Stream.figures/2` counts `tool_calls` (`agent/stream.ex:115`) but
 not the calls that hold them, and keeps neither duration.
 
 ## Decisions
@@ -54,7 +54,7 @@ since a step is short and targeted.
 
 The rule lives in three places, so no one source can drift alone: the coder's
 fixed text (`RolePrompt` `@stop`, `role_prompt.ex:13`), the system prompt
-(`prompt.ex:14`), and a "Runner commits" branch of `lagrange-lane-protocol`'s
+(`loop/prompt.ex:14`), and a "Runner commits" branch of `lagrange-lane-protocol`'s
 Gates section. The skill keeps `mix precommit` for lanes.
 
 Rejected: keep the in-turn gate and skip the runner's when a green in-turn run
@@ -121,8 +121,8 @@ the orchestrator keep their notices, which an interactive session delivers.
 - `tool_messages`: the model calls whose content holds at least one
   `tool_use`.
 
-`Runner.record_turn/6` (`runner.ex:1501`) records both in the `turn` event, and
-the `loop_turn` envelope figures (`runner.ex:2133`) carry them. The keys are
+`Runner.record_turn/6` (`loop/runner.ex:1501`) records both in the `turn` event, and
+the `loop_turn` envelope figures (`loop/runner.ex:2133`) carry them. The keys are
 additive; older events read as missing, never as zero.
 
 ### D5. `metrics` prints the three figures against fixed targets
@@ -143,7 +143,7 @@ a ratchet over them is the weekly report's business, not this change's.
 
 ### D6. The tool-use part of the prompt says what to do, why, and shows it
 
-The last sentence of `@system` (`prompt.ex:20`, "Batch independent tool calls
+The last sentence of `@system` (`loop/prompt.ex:20`, "Batch independent tool calls
 in one message, and wait for a backgrounded job's completion notice rather
 than polling") gives way to three tagged blocks, in the style of Anthropic's
 prompting guidance: positive instructions, one reason clause each, and one
@@ -172,7 +172,7 @@ Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; d
 The blocks sit in the system prompt, which is constant per role, so they are
 part of the cached prefix and cost no tokens per turn after the first. The
 loop branch of `lagrange-lane-protocol` (the Harness lines lane
-`fewer-tool-calls` wrote, `SKILL.md:99`, `:100`, `:107`) gets the same three
+`fewer-tool-calls` wrote, `lagrange-lane-protocol/SKILL.md:99`, `:100`, `:107`) gets the same three
 rules and the same examples, so the skill and the prompt teach one thing.
 
 A golden test renders `Prompt.system/0` and compares it with
