@@ -5,10 +5,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   Fails when a change's `status:` is missing, outside the configured
   vocabulary, or `draft` with a task ticked, when a task carries an empty
   `{operator: }`, or when `GATEHOUSE_ACTOR=agent` and the diff against the
-  base sets a change to `approved`.
+  base sets a change to `approved`. A `depends_on` edge the change neither
+  cites nor names in its proposal is printed as a warning, and `--fix`
+  drops it (`verification/FR-1294`).
 
       mix gatehouse.openspec.status
-      mix gatehouse.openspec.status --fix      # applies the configured renames and draft -> in-progress
+      mix gatehouse.openspec.status --fix      # applies the renames, draft -> in-progress, drops unbacked edges
       mix gatehouse.openspec.status --list     # every offender, with its reason
       mix gatehouse.openspec.status --waiting  # open work, then the tasks waiting on the operator
 
@@ -16,7 +18,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{Status, Tree}
+  alias Gatehouse.OpenSpec.{DependencyMet, Status, Tree}
 
   @impl Mix.Task
   def run(argv) do
@@ -29,6 +31,10 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     rows = Status.rows(tree, settings)
     offenders = Enum.reject(rows, &(&1.verdict == :ok))
     offenders = if opts[:fix], do: Status.fix(root, offenders, settings), else: offenders
+    tree = if opts[:fix], do: drop_unbacked(root, settings), else: tree
+
+    for edge <- DependencyMet.unbacked(tree, settings),
+        do: Mix.shell().info("warning: " <> Status.unbacked_message(edge))
 
     findings =
       Status.marker_findings(tree) ++
@@ -56,6 +62,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
         #{Gatehouse.Refusal.lines(fixes)}
         """)
     end
+  end
+
+  # verification/FR-1294: drops the unbacked edges and reads the tree again.
+  defp drop_unbacked(root, settings) do
+    for {change, dep} <- Status.drop_unbacked(root, Tree.load(root, settings), settings),
+        do: Mix.shell().info("dropped #{change} -> #{dep}")
+
+    Tree.load(root, settings)
   end
 
   # verification/FR-1102: the `Gatehouse.Refusal` key of each finding.

@@ -15,7 +15,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Contract, Ids, ScenarioLinks, Tasks, Tree}
+  alias Gatehouse.OpenSpec.{Contract, Ids, Metadata, ScenarioLinks, Tasks, Tree}
 
   @type anchors :: %{ids: [String.t()], modules: [String.t()]}
   @type verdict :: :met | {:unmet, String.t()}
@@ -84,6 +84,35 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
       ids: Enum.filter(anchors.ids, &names_id?(text, &1)),
       modules: Enum.filter(anchors.modules, &names_module?(text, &1))
     }
+  end
+
+  @doc """
+  Each `depends_on` edge of `tree` from a change to an open change that
+  is not backed (`verification/FR-1294`): the dependent cites no anchor of
+  the dependency, and its `proposal.md` does not name the dependency.
+  """
+  @spec unbacked(Tree.t(), keyword()) :: [
+          %{change: Tree.change(), dependency: String.t(), anchors: anchors()}
+        ]
+  def unbacked(%Tree{} = tree, settings) do
+    by_id = Map.new(tree.changes, &{&1.id, &1})
+
+    for change <- tree.changes,
+        dep <- Metadata.names(change.metadata, "depends_on"),
+        target = by_id[dep],
+        target != nil and dep != change.id,
+        anchors = anchors(tree, target, settings),
+        cited(tree, change, anchors) == %{ids: [], modules: []},
+        not names_change?(tree, change, dep) do
+      %{change: change, dependency: dep, anchors: anchors}
+    end
+  end
+
+  defp names_change?(tree, change, dep) do
+    case File.read(Path.join([tree.root, change.dir, "proposal.md"])) do
+      {:ok, text} -> Regex.match?(~r/(?<![\w\/-])#{Regex.escape(dep)}(?![\w\/-])/, text)
+      _ -> false
+    end
   end
 
   defp verdict(%{ids: [], modules: []}, _tasks, _defined), do: {:unmet, "has not landed"}

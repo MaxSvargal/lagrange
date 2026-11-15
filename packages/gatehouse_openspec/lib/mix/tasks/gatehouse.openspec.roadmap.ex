@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
     roadmap = Roadmap.build(Gatehouse.Config.root(), nil, rule: rule)
 
     cond do
-      opts[:chains] and opts[:json] -> roadmap |> Chains.figures(rule) |> JSON.encode!()
+      opts[:chains] && opts[:json] -> roadmap |> Chains.figures(rule) |> JSON.encode!()
       opts[:chains] -> roadmap |> Chains.figures(rule) |> Chains.render()
       opts[:json] -> Roadmap.render(roadmap, :json)
       opts[:markdown] -> Roadmap.render(roadmap, :markdown)

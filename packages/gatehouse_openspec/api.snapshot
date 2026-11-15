@@ -109,6 +109,7 @@ fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1
 fun Gatehouse.OpenSpec.SpecRefs.refs/2
 fun Gatehouse.OpenSpec.SpecRefs.resolver/2
+fun Gatehouse.OpenSpec.Status.drop_unbacked/3
 fun Gatehouse.OpenSpec.Status.fix/2
 fun Gatehouse.OpenSpec.Status.fix/3
 fun Gatehouse.OpenSpec.Status.offenders/1
@@ -120,6 +121,7 @@ fun Gatehouse.OpenSpec.Status.rows/1
 fun Gatehouse.OpenSpec.Status.rows/2
 fun Gatehouse.OpenSpec.Status.tree_findings/1
 fun Gatehouse.OpenSpec.Status.tree_findings/2
+fun Gatehouse.OpenSpec.Status.unbacked_message/1
 fun Gatehouse.OpenSpec.Status.verdict/2
 fun Gatehouse.OpenSpec.Status.verdict/3
 fun Gatehouse.OpenSpec.TaskLedger.step/0
