@@ -5,7 +5,7 @@
 
 ## 2. Tests that guard less than they claim
 
-- [ ] 2.1 Drive `model-access/FR-070/S3` through `Roles.Model` (D3); verify the scenario passes; oracle: a model role that skips `Budget.settle/4` for an estimated turn fails it, where the current by-hand test passes.
+- [x] 2.1 Drive `model-access/FR-070/S3` through `Roles.Model` (D3); verify the scenario passes; oracle: a model role that skips `Budget.settle/4` for an estimated turn fails it, where the current by-hand test passes.
 - [ ] 2.2 Reproduce the `platform/FR-073/S2` flake (D4) with `--repeat-until-failure 200`, record the seed and output here, fix the cause; verify 200 repeats pass; oracle: the recorded seed fails before the fix.
 
 ## 3. Gates
