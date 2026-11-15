@@ -2,8 +2,7 @@
 
 - [ ] 1.1 Reproduce the drift in a scratch product: set its `ash` one patch version away from `deps/lagrange/mix.lock` and run `mix test`. Verify: the failure and the two versions are recorded in this change's proposal. {no-behavior: a recorded reproduction}
 - [ ] 1.2 Make `Template.build/3` resolve from the product's lock and name both versions when they differ. Verify: a test with two fixture locks asserts the message names `ash`, both versions and the fix; oracle: the product's lock wins.
-- [ ] 1.3.1 Add the comparison the step runs: given the product's `mix.lock` and `deps/lagrange/mix.lock`, list each package the template compiles whose versions differ, with both versions and the `mix deps.update` or pin move that aligns it. Verify: a unit test over two fixture locks names a drifted `boundary` with both versions and the fix, and returns nothing for aligned locks; oracle: a package the template does not compile is never named.
-- [ ] 1.3.2 After 1.3.1, add the precommit step for products that runs the comparison and fails on any drift, printing each named package and its fix. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
+- [ ] 1.3 Add the precommit step comparing the locks for the packages the template compiles. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
 
 ## 2. The standalone migration
 
