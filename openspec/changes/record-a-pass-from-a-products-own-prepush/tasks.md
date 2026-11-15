@@ -11,7 +11,7 @@
 - [x] 2.1 Write `testing/FR-1227/S1` and `S2` first in the same file; red while no wrapper exists. Then add `GateAlias.wrap/2`. Verify the test file. {tokens: 25000}
   Decision: `Gatehouse.GateAlias` lives in `packages/gatehouse/priv/mix/gate_alias.exs`, not `lib/`, since a `mix.exs` evaluates its aliases before any dependency compiles; the scenarios run the wrapped alias in-process through `Mix.Project.in_project/4`, one app name per scratch project because Mix caches a loaded project by its app.
   Verify: `mix test test/gatehouse/gate_alias_test.exs test/gatehouse/push_record_test.exs` in `packages/gatehouse`, 14 passed on seeds 1 to 4.
-  Fault-injection: packages/gatehouse/priv/mix/gate_alias.exs -- the record step is put first (S2 and the wrap test fail, 5/7), and then it is dropped (S1 and the wrap test fail, 5/7).
+  Fault-injection: packages/gatehouse/priv/mix/gate_alias.exs -- the record step is put first (S2 fails, 8/9), and then it is dropped (S1 and the dirty-tree test fail, 7/9).
   Caught-by: `packages/gatehouse/test/gatehouse/gate_alias_test.exs`.
 
 ## 3. Warn at setup
@@ -24,4 +24,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate record-a-pass-from-a-products-own-prepush --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 4.1 Run `mix precommit` and `openspec validate record-a-pass-from-a-products-own-prepush --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Verify: `mix precommit` green, `openspec validate record-a-pass-from-a-products-own-prepush --strict` valid, `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean.

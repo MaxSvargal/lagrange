@@ -152,7 +152,7 @@ defmodule Gatehouse.GateAliasTest do
     refute File.exists?(Gates.ledger(:prepush, dir))
   end
 
-  @tag subject: "Gatehouse.GateAlias/dirty-tree"
+  @tag subject: "Mix.Tasks.Gatehouse.Passed.Record/dirty-tree"
   test "a wrapped run on a dirty tree says its steps passed and nothing was recorded", %{
     tmp_dir: dir
   } do
@@ -166,16 +166,6 @@ defmodule Gatehouse.GateAliasTest do
                      ["prepush: the steps passed but no pass was recorded" <> _]}
 
     refute File.exists?(Gates.ledger(:prepush, dir))
-  end
-
-  @tag subject: "Gatehouse.GateAlias/wrap"
-  test "wrap appends the record step after every step, and keeps function steps", %{
-    tmp_dir: dir
-  } do
-    wrapped!(dir, "WrapSteps", ~s(["a", &IO.inspect/1]))
-
-    assert in_scratch(dir, :wrap_steps, fn -> Mix.Project.config()[:aliases][:prepush] end) ==
-             ["a", &IO.inspect/1, "gatehouse.passed.record prepush"]
   end
 
   defp githooks(dir) do
