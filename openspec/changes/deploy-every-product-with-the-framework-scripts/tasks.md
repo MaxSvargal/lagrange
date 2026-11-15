@@ -57,3 +57,4 @@
 ## 8. On staging (operator)
 
 - [ ] 8.1 After Axonn takes the pin and drops its scripts, run `mix host.deploy` and then `mix host.gateway` from the Axonn checkout. Verify that `readlink /opt/axonn/gateway/current` names the locked release, `lagrange-status` is all `ok`, and the tenants cluster logs no reserved-slot refusals.
+  {person: person/001-deploy-axonn-and-switch-its-gateway.md}
