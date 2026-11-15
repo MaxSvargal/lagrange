@@ -12,7 +12,7 @@
 
 - name: Base packages are installed
   ansible.builtin.apt:
-    name: "{{ lagrange_base_packages + lagrange_base_extra_packages }}"
+    name: "{{ lagrange_base_packages + lagrange_base_extra_packages + lagrange_base_host_packages }}"
     state: present
 
 - name: The confinement tools are executables on PATH
