@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-053/S8
+    test: test/lagrange/loop/settings_layer_test.exs
+    app: lagrange_loop

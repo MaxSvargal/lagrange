@@ -44,7 +44,7 @@ name equals a loop row is the one case the role writes over today; that case is
 D5.
 
 D4. A static site row lives in `lagrange_serve_static_sites`, a list of maps:
-`name` (file stem, an account-style name), `domains` (non-empty list of host
+`name` (the site file stem: lowercase a-z, 0-9 and `-` with `.` between them, so a hand-made file named after its domain can be adopted; see `scr/001`), `domains` (non-empty list of host
 names), `root` (absolute directory), optional `encode` (list from `gzip`,
 `zstd`) and `header_remove` (list of header names). The template renders
 `domains` joined by `, `, `root * ROOT`, `encode`, `header -NAME` and

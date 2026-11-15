@@ -21,7 +21,9 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`). A `:loop` whose worktree exists
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:land_steps` (the
+  step runner the land queue grades entries queued before the change with,
+  `Gatehouse.OpenSpec.Land.run/2`). A `:loop` whose worktree exists
   continues in it, as its unit's start again does (`coding-loop/FR-262`).
   """
   @moduledoc tier: :internal
@@ -264,6 +266,7 @@ defmodule Lagrange.Loop.Runner do
       prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
+      land_steps: opts[:land_steps],
       refetch: opts[:refetch] || if(Keyword.get(opts, :prepare, true), do: &Worktree.prepare/1),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress]
@@ -542,10 +545,11 @@ defmodule Lagrange.Loop.Runner do
     grade = fn wt -> graded(st, wt, change) end
     green? = st.config[:push] == true and base == "main"
 
-    case Land.land(st.root, st.worktree, branch, base,
+    case Land.queued(st.root, st.worktree, branch, base,
            subject: change,
            grade: grade,
-           push: green?
+           push: green?,
+           steps: st.land_steps
          ) do
       {:ok, m} ->
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
@@ -575,6 +579,14 @@ defmodule Lagrange.Loop.Runner do
           "the base's checkout #{detail.checkout} has uncommitted files that block the landing: " <>
             Enum.join(detail.files, ", "),
           "checkout:#{change}"
+        )
+
+      {:error, :queue, detail} ->
+        park(
+          st,
+          change,
+          "the land queue stopped before #{change}: #{inspect(detail, limit: 20)}",
+          "queue:#{change}"
         )
     end
   end

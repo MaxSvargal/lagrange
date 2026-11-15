@@ -63,10 +63,8 @@ where they say more, follow them too.
   command (a `mix test FILE`, or its lint on that file). Then run one full
   `mix precommit` before the task commit. Never rerun the whole gate
   after each fix: it takes 10-40 minutes under load.
-- Run a gate as one command and wait for it; never start a Monitor or
-  poll for it. If the harness moves it to the background (it does after
-  180 s), wait for its completion notice. See Harness. Prefer `mix
-  gatehouse.step NAME` reruns: they usually finish under 180 s.
+- Run a gate as one command with an explicit Bash `timeout` and wait for
+  it (see Harness). Prefer `mix gatehouse.step NAME` reruns: they are short.
 - Under the plugin's hooks a commit runs only the guards in front; the
   rest of the gate runs after it and records a verdict. A commit on top
   of a red verdict is refused with its findings: fix them and
@@ -98,17 +96,15 @@ where they say more, follow them too.
 - **Read a file with the read tool before you edit it**, and read it
   again after a formatter or a hook rewrote it. A file shown by `cat`
   or `sed` counts as unread, and the edit is refused.
-- **Never `sleep`.** Wait for a condition with a Monitor until-loop.
-- **Run `mix precommit`, `mix test` and `openspec` as one command each.**
-  The harness moves any command to the background after 180 s whatever
-  its timeout: then wait for its completion notice and start no Monitor
-  or poll, because each wake-up pings the orchestrator. Send exactly one
-  hand-back.
+- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one Bash call with an explicit `timeout`: 600000, up to 3600000.** If the harness backgrounds it, end the step and wait for its completion notice. Add no `sleep`, until-loop, Monitor or TaskStop for a job the harness tracks: each wake-up pings the orchestrator. Send exactly one hand-back.
+- **A Monitor until-loop only for state the harness cannot track** (an exit file another process or host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. Never `sleep`.
+- **Send independent read-only calls (reads, greps, `git show`) in one message.**
+- **Read a file once.** When you need more than two slices of one file, read it whole or in one wider range.
+- **Do not re-read a file to check your own Edit**: the tool reports a failed edit. Re-read only after a formatter, hook, merge or checkout changed it.
+- **Never skip a gate, a verify step, or a read needed for a correct edit to save calls.**
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
   removes them once the lane is on `origin/main`.
-- **Never end a turn while a job you started runs.** Wait for it with a
-  Monitor until-loop, or stop it with TaskStop, then finish. A
-  subagent that ends its turn is gone; its job's result reaches no one.
+- **Never end a turn while a job you started runs.** Waiting for its completion notice is the way to wait; a Monitor you started ends on its own. A subagent that ends its turn is gone; its job's result reaches no one.
 - **Stop every background job of yours before the hand-back.** After the
   hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake
   costs tokens.
@@ -117,7 +113,7 @@ where they say more, follow them too.
   Start it with `systemd-run --user`.
 - Never cite or describe a script you could not read.
 - Send long output to a file and read its tail, not the whole stream.
-- A subagent waits with Monitor and calls no session tools (a subagent has none).
+- A subagent has no session tools; it waits as above.
 - Quote any shell word with `*`, `=` or `[` (`'--include=*.ex'`, `'a[0]'`): zsh refuses an unquoted one.
 - No Python. English only in the repository.
 
@@ -165,11 +161,17 @@ where they say more, follow them too.
   tasks.
 - You never approve a change, call the loop's tools, or decide for a
   person.
+- **Note each one the moment it arises, in a lane:**
+  `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
+  `base-finding` or `blocker`. It lands at once in the lane's report,
+  outside git, so a refused last call loses nothing.
 
 ## Hand-back
 
-End your session with one message in this format (details and an
-example: `references/handback.md`):
+The lane's report (`mix gatehouse.lane.report`) holds what git, the
+verdicts and your notes know; your final message's hand-back is a
+summary of the report, not its only copy. End your session with one
+message in this format (details and an example: `references/handback.md`):
 
 ```
 ## Hand-back: <change or lane>

@@ -12,6 +12,12 @@
   `precommit` step fail when a gate the pre-push hook reads is a mix alias
   that does not end with `gatehouse.passed.record GATE`; the hook's refusal
   names that step (`testing/FR-1286`).
+- `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
+  `stat` every listed path through the VM's one file server: a tracked entry
+  git does not report as modified is a regular file by its index mode, and
+  only links, modified and untracked paths are checked on disk. The listing
+  is the same, now sorted; one listing of a 9,607-file checkout went from
+  507 ms to 171 ms (MEASURED 2026-11-15, `docs/measurements/2026.md`).
 - The shipped `pre-commit` hook formats, checks and stages only the staged
   files the project's formatter inputs match (`verification/FR-1290`): the
   files `mix format` with no argument would format, by the root

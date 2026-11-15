@@ -75,13 +75,30 @@ defmodule Lagrange.Loop.Staging do
       host ->
         now = opts[:now] || DateTime.utc_now()
 
-        with :ok <- stable(root, head, staging, now),
+        with :ok <- stable(root, head, staging, now, opts[:out_of_turn] == true),
              :ok <- prepush(root, head, Keyword.put(opts, :now, now)) do
           deploy(root, head, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
         else
           {:wait, reason} -> {:waiting, reason}
         end
     end
+  end
+
+  @doc """
+  The deploy out of turn (`coding-loop/FR-045`): `deploy --staging` for `by`, the
+  person or the orchestrator, at the base head. It runs the stability rule of
+  `tick/4` without the quiet window, so a hold, a revert, a landing in progress,
+  an unchanged base and a head not green on `prepush` still refuse it, as
+  `{:waiting, reason}`; the tag names `by`. `:off` when no host is set.
+  Options as `tick/4`.
+  """
+  @spec call(Path.t(), String.t(), keyword()) :: result()
+  def call(root, by, opts \\ []) do
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    head = Git.run!(root, ["rev-parse", base <> "^{commit}"])
+    config = Lagrange.Loop.Config.load(root)
+
+    tick(root, head, config, Keyword.merge(opts, base: base, by: by, out_of_turn: true))
   end
 
   @doc """
@@ -171,7 +188,7 @@ defmodule Lagrange.Loop.Staging do
 
   # The rule of `coding-loop/FR-045`, cheapest first; `prepush/3` runs last
   # because it may grade the head.
-  defp stable(root, head, staging, now) do
+  defp stable(root, head, staging, now, out_of_turn) do
     deployed = Git.commit(root, @ref)
 
     cond do
@@ -190,7 +207,7 @@ defmodule Lagrange.Loop.Staging do
       deployed != nil and not new?(root, deployed, head) ->
         {:wait, "nothing landed since staging's #{short(deployed)}"}
 
-      wait = quiet(root, head, staging[:quiet_minutes] || 30, now) ->
+      wait = if(!out_of_turn, do: quiet(root, head, staging[:quiet_minutes] || 30, now)) ->
         {:wait, wait}
 
       true ->
@@ -455,7 +472,7 @@ defmodule Lagrange.Loop.Staging do
             product -> last_digest(out)
             true -> digest(out)
           end}",
-          "called by: runner"
+          "called by: #{opts[:by] || "runner"}"
           | Enum.map(landed(root, deployed, head), &("landed: " <> &1)) ++
               Enum.map(smokes, fn {command, status} -> "smoke: #{command} exited #{status}" end)
         ])
@@ -466,7 +483,8 @@ defmodule Lagrange.Loop.Staging do
         "commit" => head,
         "host" => host,
         "tag" => tag,
-        "pushed" => pushed
+        "pushed" => pushed,
+        "by" => opts[:by] || "runner"
       })
 
       {:deployed, %{commit: head}}

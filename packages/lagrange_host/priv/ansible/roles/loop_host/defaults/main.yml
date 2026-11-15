@@ -50,7 +50,8 @@ lagrange_loop_prepush_dir: "~/prepush"
 lagrange_loop_prepush_seats: 2
 # The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
 # Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
-# empty, a start with every seat busy is refused (`deployment/FR-256`).
+# empty, a start with every seat busy is refused (`deployment/FR-256`). Set, each account also runs `QUEUE boot` as its
+# user manager starts (`testing/FR-1241`), and `lagrange-prepush --wait` on a queued run returns what `QUEUE wait` returns.
 lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
 # The entry that runs a lane's commit gate on a bundled tree in a seat of its own, in lagrange-runs.slice (`deployment/FR-370`).
@@ -70,6 +71,9 @@ lagrange_loop_keep_going: 1
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
+# The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
+lagrange_loop_heavy_memory_high: "{{ lagrange_loop_proof_memory_high }}"
+lagrange_loop_heavy_memory_max: "{{ lagrange_loop_proof_memory_max }}"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
 # The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
