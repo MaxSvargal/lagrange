@@ -5,7 +5,7 @@ A change whose loop ended `stalled` is never started again by the watch.
 X ended stalled at T; the watch does not start it again"
 (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:223-229`), and
 `ran/2` takes a change out of `ran` only while all its loops were orphaned,
-up to `unit_retries` for a unit (`watch.ex:625-661`, `watch.ex:696-697`).
+up to `unit_retries` for a unit (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:625-661`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:696-697`).
 `restart-a-loop-that-crashed-on-the-platform` (approved) restarts platform
 crashes and leaves stalled loops out on purpose
 (`openspec/changes/restart-a-loop-that-crashed-on-the-platform/proposal.md:62`).
@@ -13,7 +13,7 @@ crashes and leaves stalled loops out on purpose
 On 2026-11-16 the dev1 watch held 26 changes this way. Many stalled on
 2026-11-14 on causes fixed since (a shard consolidation race, host
 overload), about 80 more waited on them through `depends_on` chains
-(`watch.ex:372-374` names the stalled blocker), and only 2 of 8 turn slots
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:372-374` names the stalled blocker), and only 2 of 8 turn slots
 ran. Each of those stalls needs a person to run the change by hand, so the
 loop is not autonomous for the most common way a run ends without
 converging.
@@ -42,7 +42,7 @@ converging.
   main moves past SHORT (retry 1 of 2)", "stalled; retries at TIME (retry 1
   of 2)", "stalled 2 of 2; asks a person".
 - Both settings sit in `loop: [health:]` next to `unit_retries`
-  (`config.ex:115`).
+  (`packages/lagrange_loop/lib/lagrange/loop/config.ex:115`).
 
 ## Non-Goals
 
@@ -53,7 +53,7 @@ converging.
 - Deciding from the finding's text whether the base move fixed the cause.
   A move is the trigger; the bounded retry count is the guard.
 - Parking a task inside a live loop, or the stall verdict itself (the
-  runner's `stall/4`, `runner.ex:1688-1699`); only what the watch does
+  runner's `stall/4`, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1688-1699`); only what the watch does
   after the loop ended changes.
 - A new inbox kind of addressee, a new ask path or a new command.
 
