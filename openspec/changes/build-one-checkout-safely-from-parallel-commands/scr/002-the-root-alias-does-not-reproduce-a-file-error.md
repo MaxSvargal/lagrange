@@ -1,6 +1,6 @@
 # SCR-002: eight commands through a copy of the root alias end with no `File.Error`, so the lock of `testing/FR-1229/S1` has no red to turn green
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; withdraw the root alias lock (the lock and wait sentences of `testing/FR-1229`, its scenarios S1 and S2, design D1, and tasks 2.1, 2.2 and 4.1). Section 1 removes the race the gates measured. If rehearsals still crash once section 1 has landed, open a new change with that evidence.
 
@@ -118,7 +118,7 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (remove `testing/FR-1229/S1` and `S2`)
+- [x] contract.yaml (remove `testing/FR-1229/S1` and `S2`)
 - [ ] specs/testing/spec.md (`testing/FR-1229` text, title and scenarios; `testing/FR-1230` text)
 - [ ] design.md (drop D1, and the lock in D2 and Risks)
 - [ ] tasks.md (drop 2.1, 2.2 and 4.1)
@@ -136,6 +136,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 13; owner 2026-11-14: accept all proposals on my behalf)
+Date: 2026-11-16
+Rationale: the red of prepush 59633cbc came from the lanes' --no-compile flag, not from a build race; 35 alias runs show no File.Error, so the lock has no red to turn green. Section 1 stays; a File.Error after it lands opens a new change.
