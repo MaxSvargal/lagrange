@@ -1,6 +1,6 @@
 # SCR-002: the content key also covers `.gatehouse.exs` and the `tests:` globals
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; amend the first sentence of `testing/FR-1186` as below.
 
@@ -70,6 +70,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 13)
+Date: 2026-11-16
+Rationale: Accepted as proposed. Hashing the globals keeps verification/FR-1180/S2; the key only misses more often.

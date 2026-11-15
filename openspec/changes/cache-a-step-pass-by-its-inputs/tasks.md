@@ -27,7 +27,7 @@
 
 ## 3. Measure
 
-- [ ] 3.1 Run `mix precommit` twice in two fresh lanes made with `mix gatehouse.lane.new` from the same commit, and record under this task each keyed step's hash time, its median run time and the second lane's wall time against the first. Remove the key from any step whose hash takes more than half its median run. {no-behavior: measurement; the tests of 1.1 cover the logic}
+- [ ] 3.1 Run `mix gatehouse.run prepush` on two land trees made from the same `main` commit, the second after a merge that changes no file a keyed step's `paths:` match, and record under this task each keyed step's hash time, its median run time and the second tree's wall time against the first, with `MEASURED <date>` and a row in `docs/agents/measurements.md`. Remove the key from any step whose hash takes more than half its median run. {no-behavior: measurement; the tests of 1.1 cover the logic}
 
 ## 4. Gates
 

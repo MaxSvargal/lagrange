@@ -1,6 +1,6 @@
 # SCR-001: task 3.1 measures the key on `mix gatehouse.run prepush` over two land trees
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; replace task 3.1's text with the one below.
 
@@ -61,6 +61,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 13)
+Date: 2026-11-16
+Rationale: Accepted as proposed. Only a gate that reads keys can measure the hash against the run time.
