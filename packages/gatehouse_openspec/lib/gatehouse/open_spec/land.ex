@@ -11,6 +11,8 @@ defmodule Gatehouse.OpenSpec.Land do
   empty, then releases the lock. A landed entry leaves the queue with its
   merge sha in the land log. An entry whose step fails is logged with the
   step and its finding, and the lander stops there, the entry still queued.
+  The loop runner queues its branch as the entry's owner and lands it itself
+  when its turn comes, under the same lock (`run/2`'s `:own`).
   `command/3` is `mix gatehouse.land`.
   """
   @moduledoc tier: :internal
@@ -19,11 +21,14 @@ defmodule Gatehouse.OpenSpec.Land do
 
   @attempts 3
   @last 10
+  @poll_ms 1_000
 
   @doc """
   Queues `branch` (default the branch checked out at `root`). Options:
   `:change` (the change it lands), `:lane` (its worktree; default the
-  worktree that has the branch checked out).
+  worktree that has the branch checked out), `:owner` (true: this OS
+  process lands the entry itself through `run/2`'s `:own`, and other landers
+  leave it to it while it lives).
   """
   @spec enqueue(Path.t(), String.t() | nil, keyword()) :: {:ok, map()} | {:error, String.t()}
   def enqueue(root, branch \\ nil, opts \\ []) do
@@ -38,10 +43,17 @@ defmodule Gatehouse.OpenSpec.Land do
         "queued" => now()
       }
 
+      entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
+
       {:ok, Store.put(Store.dir(root), entry)}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
+  end
+
+  defp owner do
+    pid = System.pid()
+    %{"pid" => pid, "started" => Lock.started(pid)}
   end
 
   defp branch(root, nil) do
@@ -66,13 +78,27 @@ defmodule Gatehouse.OpenSpec.Land do
   @spec queue(Path.t()) :: [map()]
   def queue(root), do: root |> Store.dir() |> Store.entries()
 
+  @doc "Takes `branch`'s entry out of the queue of the repository holding `root`."
+  @spec dequeue(Path.t(), String.t()) :: :ok
+  def dequeue(root, branch) do
+    dir = Store.dir(root)
+    for entry <- Store.entries(dir), entry["branch"] == branch, do: Store.remove(dir, entry)
+    :ok
+  end
+
   @doc """
   Lands the queue of the repository holding `root`. Options: `:steps`, the
-  step runner (default `Gatehouse.OpenSpec.Land.Steps.run_step/3`), and
+  step runner (default `Gatehouse.OpenSpec.Land.Steps.run_step/3`);
   `:base`, the base branch (default the local branch `Gatehouse.Base.ref/1`
-  names). `{:ok, outcomes}` when the queue emptied, `{:error, outcomes}`
-  when an entry failed, `{:busy, %{pid: pid, queued: count}}` when a live
-  lander holds the lock.
+  names); `:own`, a map from a branch to `fn entry -> result end` that
+  lands that entry itself under the lock, for the loop runner, whose
+  `{:ok, merge}` or `{:error, kind, detail}` is the outcome's `:result`;
+  `:wait`, true to wait for a live lander instead of returning `{:busy,
+  ...}`. An entry its live owner queued (`enqueue/3`'s `:owner`) and this
+  run does not own ends the run, for its owner to land; one whose owner is
+  gone leaves the queue as failed. `{:ok, outcomes}` when the queue
+  emptied, `{:error, outcomes}` when an entry failed, `{:busy, %{pid: pid,
+  queued: count}}` when a live lander holds the lock.
   """
   @spec run(Path.t(), keyword()) ::
           {:ok, [map()]}
@@ -83,43 +109,89 @@ defmodule Gatehouse.OpenSpec.Land do
 
     case Lock.take(dir) do
       {:busy, lock} ->
-        {:busy, %{pid: lock["pid"], queued: length(Store.entries(dir))}}
+        if opts[:wait] do
+          Process.sleep(opts[:poll_ms] || @poll_ms)
+          run(root, opts)
+        else
+          {:busy, %{pid: lock["pid"], queued: length(Store.entries(dir))}}
+        end
 
       {:ok, me} ->
+        ctx = %{
+          root: root,
+          dir: dir,
+          base: base(root, opts[:base]),
+          runner: opts[:steps] || (&Steps.run_step/3),
+          own: opts[:own] || %{}
+        }
+
         try do
-          drain(root, dir, me, base(root, opts[:base]), opts[:steps] || (&Steps.run_step/3), [])
+          drain(ctx, me, [])
         after
           Lock.release(dir, me)
         end
     end
   end
 
-  defp drain(root, dir, me, base, runner, done) do
-    case Store.entries(dir) do
+  defp drain(ctx, me, done) do
+    case Store.entries(ctx.dir) do
       [] ->
         {:ok, Enum.reverse(done)}
 
       [entry | _] ->
-        me = Lock.heartbeat(dir, me, %{"branch" => entry["branch"], "step" => "start"})
-        beat = fn step -> Lock.heartbeat(dir, me, %{"step" => to_string(step)}) end
-        outcome = land(root, dir, entry, base, runner, beat, @attempts)
-        Store.log(dir, outcome)
+        me = Lock.heartbeat(ctx.dir, me, %{"branch" => entry["branch"], "step" => "start"})
+        beat = fn step -> Lock.heartbeat(ctx.dir, me, %{"step" => to_string(step)}) end
+        fun = Map.get(ctx.own, entry["branch"])
+        owner = entry["owner"]
 
-        case outcome do
-          %{"outcome" => "landed"} ->
-            Store.remove(dir, entry)
-            drain(root, dir, me, base, runner, [outcome | done])
+        cond do
+          fun ->
+            outcome = owned(entry, fun.(entry))
+            settle(ctx, me, entry, outcome, done)
 
-          _failed ->
-            {:error, Enum.reverse([outcome | done])}
+          owner != nil and Lock.live?(owner) ->
+            {:ok, Enum.reverse(done)}
+
+          owner != nil ->
+            gone = %{"step" => "owner", "finding" => "the process that queued it is gone"}
+            settle(ctx, me, entry, outcome(entry, "failed", gone), done)
+
+          true ->
+            outcome = land(ctx, entry, beat, @attempts)
+            Store.log(ctx.dir, outcome)
+
+            case outcome do
+              %{"outcome" => "landed"} ->
+                Store.remove(ctx.dir, entry)
+                drain(ctx, me, [outcome | done])
+
+              _failed ->
+                {:error, Enum.reverse([outcome | done])}
+            end
         end
     end
   end
 
-  defp land(_root, _dir, entry, base, _runner, _beat, 0),
-    do: outcome(entry, "failed", %{"step" => "swap", "finding" => "the base #{base} kept moving"})
+  # An owned entry leaves the queue whatever its outcome: its owner holds
+  # the result and queues it again to retry.
+  defp settle(ctx, me, entry, outcome, done) do
+    Store.log(ctx.dir, Map.delete(outcome, :result))
+    Store.remove(ctx.dir, entry)
+    drain(ctx, me, [outcome | done])
+  end
 
-  defp land(root, dir, entry, base, runner, beat, left) do
+  defp owned(entry, {:ok, merge} = result),
+    do: entry |> outcome("landed", %{"merge" => merge}) |> Map.put(:result, result)
+
+  defp owned(entry, {:error, kind, detail} = result) do
+    finding = %{"step" => to_string(kind), "finding" => inspect(detail, limit: 20)}
+    entry |> outcome("failed", finding) |> Map.put(:result, result)
+  end
+
+  defp land(_ctx, entry, _beat, 0),
+    do: outcome(entry, "failed", %{"step" => "swap", "finding" => "the base kept moving"})
+
+  defp land(%{root: root, base: base} = ctx, entry, beat, left) do
     lane = entry["lane"]
     branch = entry["branch"]
     subject = "Land " <> (entry["change"] || branch)
@@ -128,16 +200,16 @@ defmodule Gatehouse.OpenSpec.Land do
          {:ok, old} <- Steps.git(root, ["rev-parse", "refs/heads/" <> base]),
          _ = beat.(:rebase),
          :ok <- Steps.rebase(lane, old),
-         :ok <- Steps.gate(entry, lane, runner, beat),
+         :ok <- Steps.gate(entry, lane, ctx.runner, beat),
          _ = beat.(:merge),
          {:ok, merge} <- Steps.merge(lane, branch, old, subject),
          :ok <- Steps.swap(root, base, merge, old),
          _ = beat.(:note),
-         :ok <- Steps.note(root, dir, entry, merge) do
+         :ok <- Steps.note(root, ctx.dir, entry, merge) do
       outcome(entry, "landed", %{"merge" => merge})
     else
       :moved ->
-        land(root, dir, entry, base, runner, beat, left - 1)
+        land(ctx, entry, beat, left - 1)
 
       {:error, step, finding} ->
         outcome(entry, "failed", %{"step" => step, "finding" => finding})

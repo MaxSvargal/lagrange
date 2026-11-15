@@ -6,7 +6,7 @@
 - [ ] 1.2 Write `coding-loop/FR-155/S4` first in the same file, with the seam failing A's trial merge; red until a failure returns the entry. Then return a failed entry, write its step and first finding through `Gatehouse.LaneReport`, and go on to the next. Verify S4. Oracle: A's report holds the step name and the finding, and B's merge is on the base; a lander that stops on the first failure leaves B queued and fails S4.
   Fault-injection: the lander stops the queue on a failed entry.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`.
-- [ ] 1.3 Write `coding-loop/FR-155/S6` first in `packages/lagrange_loop/test/lagrange/loop/land_queue_test.exs`; red on `main`. Then make the runner's landing enqueue its branch and call `run`. Verify S6 and the existing landing tests of `coding-loop/FR-032`. Oracle: the merge order on the base is the lane's then the runner's; a runner that merges directly lands first and fails S6.
+- [x] 1.3 Write `coding-loop/FR-155/S6` first in `packages/lagrange_loop/test/lagrange/loop/land_queue_test.exs`; red on `main`. Then make the runner's landing enqueue its branch and call `run`. Verify S6 and the existing landing tests of `coding-loop/FR-032`. Oracle: the merge order on the base is the lane's then the runner's; a runner that merges directly lands first and fails S6.
   Fault-injection: the runner merges without enqueueing.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/land_queue_test.exs`.
 
