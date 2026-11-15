@@ -1520,6 +1520,8 @@ defmodule Lagrange.Loop.Runner do
       "cost_usd" => figures.cost_usd,
       "wall_ms" => turn.wall_ms,
       "tool_calls" => figures.tool_calls,
+      "tool_messages" => figures.tool_messages,
+      "tool_wait_ms" => figures.tool_wait_ms,
       "before_first_edit" => figures.before_first_edit,
       "edited" => figures.edited,
       "compacted" => figures.compacted,
@@ -2140,6 +2142,8 @@ defmodule Lagrange.Loop.Runner do
       "usd" => d["cost_usd"],
       "wall_ms" => d["wall_ms"],
       "tool_calls" => d["tool_calls"],
+      "tool_messages" => d["tool_messages"],
+      "tool_wait_ms" => d["tool_wait_ms"],
       "new_session" => d["new_session"]
     }
 

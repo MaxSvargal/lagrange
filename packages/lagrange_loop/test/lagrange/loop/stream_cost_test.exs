@@ -154,4 +154,51 @@ defmodule Lagrange.Loop.StreamCostTest do
     event!(root, "next", "turn", %{"task" => "4.1", "tokens" => 9_000_000})
     assert tick(root).start == [["next"]]
   end
+
+  # coding-loop/FR-482: a turn's tool wait and its batching.
+  @streams Path.expand("../../fixtures/loop/streams", __DIR__)
+
+  defp recorded(name) do
+    @streams |> Path.join("#{name}.jsonl") |> File.stream!() |> Enum.map(&JSON.decode!/1)
+  end
+
+  defp replayed_turn(dir, stream) do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, replay: stream}])
+
+    [turn] = events(loop, "turn")
+
+    [envelope] =
+      for %{"source" => "loop", "kind" => "loop_turn"} = e <-
+            Gatehouse.Events.read(root, with_test: true),
+          do: e["data"]
+
+    {turn.data, envelope}
+  end
+
+  @tag scenario: "coding-loop/FR-482/S1"
+  test "a turn records its tool wait, its tool messages and its tool calls", %{dir: dir} do
+    {turn, envelope} = replayed_turn(dir, recorded("turn_figures"))
+
+    for data <- [turn, envelope] do
+      assert {data["tool_wait_ms"], data["tool_messages"], data["tool_calls"]} == {6500, 2, 3}
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-482/S2"
+  test "a stream with no duration_api_ms records no tool wait, not 0", %{dir: dir} do
+    stream =
+      for e <- recorded("turn_figures"),
+          do: if(e["type"] == "result", do: Map.delete(e, "duration_api_ms"), else: e)
+
+    {turn, envelope} = replayed_turn(dir, stream)
+
+    for data <- [turn, envelope] do
+      assert Map.has_key?(data, "tool_wait_ms")
+      assert data["tool_wait_ms"] == nil
+      assert data["tool_messages"] == 2
+    end
+  end
 end
