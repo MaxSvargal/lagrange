@@ -2,6 +2,9 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   @moduledoc """
   `testing/FR-1298/S1` -- a replay where every failing test file is in the node selection reports no miss.
   `testing/FR-1298/S2` -- a replay names the function and the test file the node selection missed.
+  The time limit of each run: a fault that hangs only selected test files is
+  no miss once its unselected ones pass alone; one that hangs an unselected
+  test file fails the replay.
   """
   # protects: testing/FR-1298
   # guards: Mix.Tasks.Gatehouse.Reach.Replay
@@ -126,6 +129,62 @@ defmodule Gatehouse.Tests.ReachReplayTest do
 
     assert_received {:mix_shell, :error,
                      ["  miss: lib/fx/a.ex: Fx.A.g  failed test/fx/a_test.exs, not selected"]}
+
+    assert unchanged?(root, before)
+  end
+
+  # A test that rescues the fault and waits forever: the run ends only by
+  # the time limit.
+  defp hang(call),
+    do: """
+      test "hangs on a fault" do
+        try do
+          #{call}
+        rescue
+          _ -> receive(do: (:never_sent -> :ok))
+        end
+      end
+    """
+
+  test "a fault that hangs only selected tests is not a miss", %{tmp_dir: root} do
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", hang("Fx.A.f()")),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    Replay.run(["--count", "3", "--seed", "1", "--timeout", "8000"])
+
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 3 function(s), 0 miss(es)"]}
+
+    assert_received {:mix_shell, :info,
+                     [
+                       "  lib/fx/a.ex: Fx.A.f - 2 run, 1 selected, timed out; the 1 unselected passed"
+                     ]}
+
+    assert unchanged?(root, before)
+  end
+
+  test "a fault that hangs an unselected test fails the replay", %{tmp_dir: root} do
+    built =
+      hang(~s|name = "A"\n      Module.concat(Fx, name).g(:y)|) <>
+        ~s|  test "f", do: assert(Fx.A.f() == :ok)\n|
+
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", built),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    assert_raise Mix.Error, ~r/0 miss\(es\), 1 timed out/, fn ->
+      Replay.run(["--count", "3", "--seed", "1", "--timeout", "8000"])
+    end
+
+    assert_received {:mix_shell, :error,
+                     [
+                       "  timed out: lib/fx/a.ex: Fx.A.g  test/fx/a_test.exs, not selected, " <>
+                         "did not finish in 8000 ms"
+                     ]}
 
     assert unchanged?(root, before)
   end

@@ -10,21 +10,44 @@ defmodule Gatehouse.Tests.ReachReplay do
   failed and that the node selection did not select. A test file that also
   fails without a fault is left out. Each file is written back in an `after`,
   so it is restored whatever the run's outcome.
+
+  Each `mix test` runs under a time limit, as the mutation runner's does
+  (`Gatehouse.Mutation.Runner.mix_test/6`): the baseline under
+  `baseline_timeout:` (30 minutes), each fault under `timeout:`, by default
+  ten times the baseline and at least 30 seconds. A fault whose run times
+  out runs again over only the test files a miss could come from, those the
+  node selection did not select; when that run times out too, the fault is
+  reported as timed out, since no run showed that it has no miss.
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Mutation.Runner
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Settings
 
   @fault "gatehouse.reach.replay: injected fault"
+  @baseline_timeout 1_800_000
 
   @doc """
   Replays `count` faults drawn with `seed` over the tree at `root`.
 
-  Returns `%{functions: [cause], misses: [{cause, test}], invalid: [cause]}`:
-  each function replayed, each test file a fault failed that the node
-  selection missed, and each function whose fault did not compile. `opts`:
-  `ports:` and `cache:` go to `Closure.build/2`.
+  Returns a map:
+
+    * `functions:` each function replayed;
+    * `runs:` for each one whose fault compiled, `%{cause:, run:, selected:,
+      failed:, open:}`: the counts of test files run and of those the node
+      selection selected, the failed test files or `:timeout`, and, after a
+      timeout, `{count, failed}` of the unselected test files run again,
+      with the failed ones or `:timeout`;
+    * `misses:` each `{cause, test}` a fault failed that the node selection
+      missed;
+    * `invalid:` each function whose fault did not compile;
+    * `timed_out:` each `{cause, tests}` whose unselected test files did not
+      finish;
+    * `timeout:` the time limit of a fault's run, in ms.
+
+  `opts`: `ports:` and `cache:` go to `Closure.build/2`; `timeout:` and
+  `baseline_timeout:` in ms.
   """
   def run(root, count, seed, opts \\ []) do
     build = Keyword.take(opts, [:ports, :cache])
@@ -40,26 +63,88 @@ defmodule Gatehouse.Tests.ReachReplay do
       |> Enum.take(count)
       |> Enum.map(&Map.put(&1, :run, run_set(modules, &1.path)))
 
-    broken = faults |> Enum.flat_map(& &1.run) |> Enum.uniq() |> baseline(root, nodes.settings)
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-replay-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
 
-    Enum.reduce(faults, %{functions: [], misses: [], invalid: []}, fn fault, acc ->
-      acc = %{acc | functions: acc.functions ++ [fault.cause]}
+    File.mkdir_p!(work)
 
-      case replay(root, nodes.settings, fault) do
-        :invalid ->
-          %{acc | invalid: acc.invalid ++ [fault.cause]}
+    try do
+      ctx = %{root: root, settings: nodes.settings, work: work}
+      started = System.monotonic_time(:millisecond)
+      tests = faults |> Enum.flat_map(& &1.run) |> Enum.uniq()
+      broken = baseline(ctx, tests, opts[:baseline_timeout] || @baseline_timeout)
+      elapsed = System.monotonic_time(:millisecond) - started
 
-        {:ok, failed} ->
-          selected = MapSet.new(Closure.node_selection(nodes, fault.node))
+      ctx =
+        Map.merge(ctx, %{broken: broken, timeout: opts[:timeout] || max(10 * elapsed, 30_000)})
 
-          missed =
-            for test <- failed -- broken,
-                not MapSet.member?(selected, test),
-                do: {fault.cause, test}
+      acc = %{
+        functions: [],
+        runs: [],
+        misses: [],
+        invalid: [],
+        timed_out: [],
+        timeout: ctx.timeout
+      }
 
-          %{acc | misses: acc.misses ++ missed}
-      end
-    end)
+      Enum.reduce(faults, acc, fn fault, acc ->
+        selected = MapSet.new(Closure.node_selection(nodes, fault.node))
+        acc = %{acc | functions: acc.functions ++ [fault.cause]}
+        outcome(acc, ctx, fault, selected, replay(ctx, fault, fault.run))
+      end)
+    after
+      File.rm_rf(work)
+    end
+  end
+
+  defp outcome(acc, _ctx, fault, _selected, :invalid),
+    do: %{acc | invalid: acc.invalid ++ [fault.cause]}
+
+  defp outcome(acc, ctx, fault, selected, {:ok, failed}) do
+    failed = failed -- ctx.broken
+    missed = for test <- failed, not MapSet.member?(selected, test), do: {fault.cause, test}
+    add_run(%{acc | misses: acc.misses ++ missed}, fault, selected, failed, nil)
+  end
+
+  # Which test files hung is unknown, so the ones a miss could come from
+  # run again on their own.
+  defp outcome(acc, ctx, fault, selected, :timeout) do
+    open = Enum.reject(fault.run, &(MapSet.member?(selected, &1) or &1 in ctx.broken))
+
+    case replay(ctx, fault, open) do
+      {:ok, failed} ->
+        missed = Enum.map(failed, &{fault.cause, &1})
+
+        add_run(
+          %{acc | misses: acc.misses ++ missed},
+          fault,
+          selected,
+          :timeout,
+          {length(open), failed}
+        )
+
+      :timeout ->
+        acc = %{acc | timed_out: acc.timed_out ++ [{fault.cause, open}]}
+        add_run(acc, fault, selected, :timeout, {length(open), :timeout})
+
+      :invalid ->
+        outcome(acc, ctx, fault, selected, :invalid)
+    end
+  end
+
+  defp add_run(acc, fault, selected, failed, open) do
+    run = %{
+      cause: fault.cause,
+      run: length(fault.run),
+      selected: Enum.count(fault.run, &MapSet.member?(selected, &1)),
+      failed: failed,
+      open: open
+    }
+
+    %{acc | runs: acc.runs ++ [run]}
   end
 
   defp candidates(graph) do
@@ -143,44 +228,49 @@ defmodule Gatehouse.Tests.ReachReplay do
 
   defp head_name(_), do: nil
 
-  defp baseline(tests, root, settings) do
-    case run_tests(root, settings, tests) do
-      {:ok, failed} -> failed
-      :invalid -> Mix.raise("gatehouse.reach.replay: the tree does not compile without a fault")
+  defp baseline(ctx, tests, timeout) do
+    case run_tests(ctx, tests, timeout) do
+      {:ok, failed} ->
+        failed
+
+      :invalid ->
+        Mix.raise("gatehouse.reach.replay: the tree does not compile without a fault")
+
+      :timeout ->
+        Mix.raise("gatehouse.reach.replay: the run without a fault took over #{timeout} ms")
     end
   end
 
-  defp replay(root, settings, fault) do
-    full = Path.join(root, fault.path)
+  defp replay(ctx, fault, tests) do
+    full = Path.join(ctx.root, fault.path)
 
     try do
       File.write!(full, fault.mutated)
-      run_tests(root, settings, fault.run)
+      run_tests(ctx, tests, ctx.timeout)
     after
       File.write!(full, fault.original)
     end
   end
 
-  # `{:ok, failed test files}` or `:invalid` when the run did not compile.
-  defp run_tests(_root, _settings, []), do: {:ok, []}
+  # `{:ok, failed test files}`, `:invalid` when the run did not compile, or
+  # `:timeout` when an app's run did not finish in `timeout` ms.
+  defp run_tests(_ctx, [], _timeout), do: {:ok, []}
 
-  defp run_tests(root, settings, tests) do
+  defp run_tests(ctx, tests, timeout) do
     tests
-    |> Enum.group_by(&Settings.app_dir(settings, &1))
+    |> Enum.group_by(&Settings.app_dir(ctx.settings, &1))
     |> Enum.reduce_while({:ok, []}, fn {app, app_tests}, {:ok, failed} ->
-      files = if app == "", do: app_tests, else: Enum.map(app_tests, &Path.relative_to(&1, app))
+      case Runner.mix_test(ctx.root, app, app_tests, env(ctx, app), timeout) do
+        {:exit, 0, _out} ->
+          {:cont, {:ok, failed}}
 
-      {out, status} =
-        System.cmd("mix", ["test" | files],
-          cd: Path.join(root, app),
-          env: env(root, app),
-          stderr_to_stdout: true
-        )
+        {:exit, _status, out} ->
+          if out =~ "== Compilation error" or out =~ "(CompileError)",
+            do: {:halt, :invalid},
+            else: {:cont, {:ok, failed ++ failed(out, app, app_tests)}}
 
-      cond do
-        status == 0 -> {:cont, {:ok, failed}}
-        out =~ "== Compilation error" or out =~ "(CompileError)" -> {:halt, :invalid}
-        true -> {:cont, {:ok, failed ++ failed(out, app, app_tests)}}
+        {:timeout, _out} ->
+          {:halt, :timeout}
       end
     end)
   end
@@ -193,18 +283,19 @@ defmodule Gatehouse.Tests.ReachReplay do
     |> Enum.filter(&(&1 in tests))
   end
 
-  defp env(root, app) do
-    deps = Path.join(root, "deps")
-    own = Path.join([root, app, "deps"])
+  defp env(ctx, app) do
+    deps = Path.join(ctx.root, "deps")
+    own = Path.join([ctx.root, app, "deps"])
 
     [
       {"MIX_ENV", "test"},
-      {"GATEHOUSE_TEST_PASSES", nil},
-      {"MIX_BUILD_PATH", nil},
-      {"MIX_BUILD_ROOT", nil},
-      {"MIX_EXS", nil},
-      {"MIX_LOCKFILE", nil},
-      {"MIX_DEPS_PATH", if(File.dir?(deps) and not File.dir?(own), do: deps)}
+      {"MUTATION_PIDFILE", Path.join(ctx.work, "pid-#{System.unique_integer([:positive])}")},
+      {"GATEHOUSE_TEST_PASSES", false},
+      {"MIX_BUILD_PATH", false},
+      {"MIX_BUILD_ROOT", false},
+      {"MIX_EXS", false},
+      {"MIX_LOCKFILE", false},
+      {"MIX_DEPS_PATH", if(File.dir?(deps) and not File.dir?(own), do: deps, else: false)}
     ]
   end
 end

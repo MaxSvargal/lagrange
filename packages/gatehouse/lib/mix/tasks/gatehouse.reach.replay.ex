@@ -8,7 +8,14 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   the node selection did not select (`testing/FR-1298`). Every file it
   changes is written back.
 
-      mix gatehouse.reach.replay --count 20 --seed 7
+      mix gatehouse.reach.replay --count 20 --seed 7 [--timeout MS] [--baseline-timeout MS]
+
+  Each run of `mix test` has a time limit, as in `mix gatehouse.mutate`: the
+  run without a fault `--baseline-timeout` (30 minutes), each fault's run
+  `--timeout`, by default ten times the run without a fault and at least 30
+  seconds. A fault's run that times out runs again over its unselected test
+  files only; when that times out too, the replay fails, since it cannot show
+  the fault has no miss.
   """
   use Mix.Task
 
@@ -16,16 +23,21 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   alias Gatehouse.Tests.ReachReplay
   alias Gatehouse.Tests.Store
 
-  @switches [count: :integer, seed: :integer]
+  @switches [count: :integer, seed: :integer, timeout: :integer, baseline_timeout: :integer]
+  @usage "usage: mix gatehouse.reach.replay --count N --seed S [--timeout MS] [--baseline-timeout MS]"
 
   @impl Mix.Task
   def run(args) do
     {flags, _rest} = OptionParser.parse!(args, strict: @switches)
-    count = flags[:count] || Mix.raise("usage: mix gatehouse.reach.replay --count N --seed S")
-    seed = flags[:seed] || Mix.raise("usage: mix gatehouse.reach.replay --count N --seed S")
+    count = flags[:count] || Mix.raise(@usage)
+    seed = flags[:seed] || Mix.raise(@usage)
     root = Gatehouse.Config.root()
+    cache = Affected.cache(Store.default(root))
+    opts = [cache: cache] ++ Keyword.take(flags, [:timeout, :baseline_timeout])
 
-    report = ReachReplay.run(root, count, seed, cache: Affected.cache(Store.default(root)))
+    report = ReachReplay.run(root, count, seed, opts)
+
+    for run <- report.runs, do: Mix.shell().info(run_line(run))
 
     for cause <- report.invalid,
         do: Mix.shell().info("  skipped: #{cause}, the fault does not compile")
@@ -33,12 +45,34 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
     for {cause, test} <- report.misses,
         do: Mix.shell().error("  miss: #{cause}  failed #{test}, not selected")
 
+    for {cause, tests} <- report.timed_out,
+        test <- tests,
+        do:
+          Mix.shell().error(
+            "  timed out: #{cause}  #{test}, not selected, did not finish in #{report.timeout} ms"
+          )
+
     misses = length(report.misses)
+    timed_out = length(report.timed_out)
 
-    Mix.shell().info(
+    summary =
       "gatehouse.reach.replay: #{length(report.functions)} function(s), #{misses} miss(es)"
-    )
 
-    if misses > 0, do: Mix.raise("gatehouse.reach.replay: #{misses} miss(es)")
+    if misses > 0 or timed_out > 0 do
+      Mix.raise(summary <> if(timed_out > 0, do: ", #{timed_out} timed out", else: ""))
+    end
+
+    Mix.shell().info(summary)
   end
+
+  defp run_line(%{failed: :timeout, open: {open, again}} = run),
+    do:
+      "  #{run.cause} - #{run.run} run, #{run.selected} selected, timed out; #{again(open, again)}"
+
+  defp run_line(run),
+    do: "  #{run.cause} - #{run.run} run, #{run.selected} selected, #{length(run.failed)} failed"
+
+  defp again(open, :timeout), do: "the #{open} unselected timed out again"
+  defp again(open, []), do: "the #{open} unselected passed"
+  defp again(open, failed), do: "#{length(failed)} of the #{open} unselected failed"
 end
