@@ -54,11 +54,17 @@ defmodule Lagrange.Loop.Prompt do
   @doc """
   The loop's settings layer: a `PostToolUse` hook that prints the file
   `LAGRANGE_LOOP_SOFT` names, which the runner writes when the session
-  passes its soft limit (`coding-loop/FR-053`).
+  passes its soft limit (`coding-loop/FR-053`), and an `env` map that gives a
+  Bash call a 10-minute default timeout and a 1-hour ceiling, so a gate the
+  harness backgrounds is not killed at the 2-minute default.
   """
   @spec settings() :: String.t()
   def settings do
     JSON.encode!(%{
+      "env" => %{
+        "BASH_DEFAULT_TIMEOUT_MS" => "600000",
+        "BASH_MAX_TIMEOUT_MS" => "3600000"
+      },
       "hooks" => %{
         "PostToolUse" => [
           %{
