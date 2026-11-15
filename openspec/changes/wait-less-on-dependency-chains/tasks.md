@@ -28,7 +28,8 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/backed_edges_test.exs:88 -- "an edge the proposal names stays"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex -- the drop rewrote the whole metadata file instead of its `depends_on` line
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/backed_edges_test.exs:68 -- "an unbacked edge warns, and --fix drops it and nothing else"
-- [ ] 3.2 Run `mix gatehouse.openspec.status --fix` on the lane's tree, after 3.1, and commit only the `depends_on` lines it drops, one commit whose body lists each dropped edge as `C -> D`. Verify: `mix gatehouse.openspec.status` reports no unbacked edge, `mix gatehouse.openspec.check` exits 0, and the commit touches only `.openspec.yaml` files and only their `depends_on` line. {no-behavior: a data commit the fix of 3.1 produces} {tokens: 15000}
+- [x] 3.2 Run `mix gatehouse.openspec.status --fix` on the lane's tree, after 3.1, and commit only the `depends_on` lines it drops, one commit whose body lists each dropped edge as `C -> D`. Verify: `mix gatehouse.openspec.status` reports no unbacked edge, `mix gatehouse.openspec.check` exits 0, and the commit touches only `.openspec.yaml` files and only their `depends_on` line. {no-behavior: a data commit the fix of 3.1 produces} {tokens: 15000}
+  Verify: commit `081a8ab` drops 54 edges from the `depends_on` line of 36 `.openspec.yaml` files and touches nothing else; the status check then warns for none, and `mix gatehouse.openspec.check` exits 0. `--chains` on the lane's tree: 101 of 294 waiting (34%), longest chain 16 links, as design Evidence predicts. The tick is its own commit so that the data commit holds metadata only.
 
 ## 4. The watch works blockers first
 
