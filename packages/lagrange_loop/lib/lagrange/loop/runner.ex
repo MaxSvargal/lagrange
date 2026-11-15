@@ -51,6 +51,7 @@ defmodule Lagrange.Loop.Runner do
     RolePrompt,
     Schedule,
     Skills,
+    Slot,
     Spend,
     Tasks,
     Weights,
@@ -211,10 +212,16 @@ defmodule Lagrange.Loop.Runner do
 
         from = from(root, opts[:from], changes)
 
-        :ok =
-          Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-            prepare: Keyword.get(opts, :prepare, true)
-          )
+        # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
+        worktree =
+          case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+                 prepare: Keyword.get(opts, :prepare, true),
+                 slots: opts[:slots] || HostProfile.pool(opts[:profile]),
+                 owner: loop.id
+               ) do
+            :ok -> worktree
+            {:ok, slot} -> slot
+          end
 
         Enum.each(
           rest,
@@ -283,12 +290,13 @@ defmodule Lagrange.Loop.Runner do
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    release_slot(st, outcome)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
 
   defp clean(%{landed: [_ | _] = landed} = st) do
-    if Enum.all?(Map.keys(st.branches), &(&1 in landed)),
+    if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
       do: _ = Git.run(st.root, ["worktree", "remove", "--force", st.worktree])
 
     removed =
@@ -300,6 +308,14 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp clean(_st), do: :ok
+
+  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends, unless
+  # a run of it waits on an answer there (`coding-loop/FR-374`).
+  defp release_slot(st, outcome) do
+    if Slot.owner(st.worktree) == st.loop.id and outcome not in [:waiting, :stalled] and
+         not Lagrange.Loop.Gc.parked?(st.root, st.loop.id),
+       do: Slot.return(st.worktree, st.base)
+  end
 
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
   defp branch(_mode, change, run), do: Worktree.branch(change, run)

@@ -1,0 +1,51 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-446/S1
+    test: test/lagrange/loop/warm_seed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-446/S2
+    test: test/lagrange/loop/warm_seed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-446/S3
+    test: test/lagrange/loop/warm_seed_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-447/S1
+    test: test/lagrange/loop/slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-447/S2
+    test: test/lagrange/loop/slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-447/S3
+    test: test/lagrange/loop/slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-448/S1
+    test: test/lagrange/loop/offline_fetch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-448/S2
+    test: test/lagrange/loop/offline_fetch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-449/S1
+    test: test/lagrange/loop/reap_slots_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-449/S2
+    test: test/lagrange/loop/reap_slots_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-450/S1
+    test: test/lagrange/loop/private_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-450/S2
+    test: test/lagrange/loop/private_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-451/S1
+    test: test/lagrange/loop/prepared_event_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-451/S2
+    test: test/lagrange/loop/prepared_event_test.exs
+    app: lagrange_loop
