@@ -177,18 +177,15 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
     test "compiled for :prod, the reader contains no declared-env lookup" do
       source = Lagrange.Env.module_info(:compile)[:source] |> to_string() |> File.read!()
 
+      assert source =~ "Mix.env()"
+
+      # `Mix.env/1` is the node's: setting it here moves every async test's build path.
       prod =
-        String.replace(source, "defmodule Lagrange.Env do", "defmodule Axonn.Promoted.ProdEnv do")
+        source
+        |> String.replace("defmodule Lagrange.Env do", "defmodule Axonn.Promoted.ProdEnv do")
+        |> String.replace("Mix.env()", ":prod")
 
-      test_env = Mix.env()
-
-      [{module, beam}] =
-        try do
-          Mix.env(:prod)
-          Code.compile_string(prod)
-        after
-          Mix.env(test_env)
-        end
+      [{module, beam}] = Code.compile_string(prod)
 
       {:ok, {_, [imports: imports]}} = :beam_lib.chunks(beam, [:imports])
       called = imports |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
