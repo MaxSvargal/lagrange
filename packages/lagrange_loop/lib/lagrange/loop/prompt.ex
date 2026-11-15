@@ -144,7 +144,11 @@ defmodule Lagrange.Loop.Prompt do
   """
   @spec first(map()) :: String.t()
   def first(ctx),
-    do: Enum.join([head(ctx), body(ctx), passing(ctx), notes(ctx), ctx.handoff], "\n")
+    do:
+      Enum.join(
+        [head(ctx), body(ctx), stall(ctx[:stall]), passing(ctx), notes(ctx), ctx.handoff],
+        "\n"
+      )
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -154,6 +158,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        stall(ctx[:stall]),
         passing(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
@@ -251,6 +256,28 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.task.text}
     #{ctx.brief}
     """
+  end
+
+  # `coding-loop/FR-477`: an earlier loop stalled on this task; its finding
+  # and the base move since.
+  defp stall(nil), do: ""
+
+  defp stall(stall) do
+    short = &String.slice(&1 || "", 0, 8)
+
+    Enum.join(
+      [
+        "## Earlier stall",
+        "",
+        "Loop #{short.(stall["loop"])} stalled on task #{stall["task"]} with this finding:",
+        "",
+        "#{stall["finding"]}",
+        "",
+        "The base moved from #{short.(stall["base"])} to #{short.(stall["head"])} since. Check whether that cause is gone before you repeat the earlier approach.",
+        ""
+      ],
+      "\n"
+    )
   end
 
   defp passing(%{passed: true}),

@@ -16,7 +16,7 @@
 
 ## 3. Hand the finding to the retry
 
-- [ ] 3.1 After 2.2, write `coding-loop/FR-477/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stall_retry_prompt_test.exs`; red while the launch passes no stall. Then pass `stalled:` from the watch to the launch and add the earlier-stall section to the first turn of the stalled task in `Prompt.first/1` (design D8). Verify S1, S2 and `coder_prompt_test.exs`. {tokens: 35000}
+- [x] 3.1 After 2.2, write `coding-loop/FR-477/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stall_retry_prompt_test.exs`; red while the launch passes no stall. Then pass `stalled:` from the watch to the launch and add the earlier-stall section to the first turn of the stalled task in `Prompt.first/1` (design D8). Verify S1, S2 and `coder_prompt_test.exs`. {tokens: 35000}
   Fault-injection: the section is added to every turn of the task, and then to the first turn of every task.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/stall_retry_prompt_test.exs`.
 

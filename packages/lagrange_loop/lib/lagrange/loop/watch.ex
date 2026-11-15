@@ -1175,6 +1175,8 @@ defmodule Lagrange.Loop.Watch do
     {stalled, opts} = Keyword.pop(opts, :stalled, %{})
     from = Map.take(resume, changes)
     stalled = Map.take(stalled, changes)
+    finding = finding(stalled, commit)
+    opts = if finding == %{}, do: opts, else: Keyword.put(opts, :stalled, finding)
     opts = if from == %{}, do: opts, else: Keyword.put(opts, :from, from)
 
     locks =
@@ -1216,6 +1218,7 @@ defmodule Lagrange.Loop.Watch do
             "depends" => depends
           }
           |> Map.merge(retries(stalled))
+          |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
       },
       action: :record
     )
@@ -1245,6 +1248,21 @@ defmodule Lagrange.Loop.Watch do
       "retry" => Map.new(stalled, fn {c, h} -> {c, h.retry} end),
       "retries" => Map.new(stalled, fn {c, h} -> {c, h.of} end)
     }
+  end
+
+  # `coding-loop/FR-477`: what the retry's first turn on the stalled task
+  # carries, by change, as the start event records it.
+  defp finding(stalled, commit) do
+    Map.new(stalled, fn {c, h} ->
+      {c,
+       %{
+         "loop" => h.loop.id,
+         "task" => h.task,
+         "finding" => h.finding,
+         "base" => h.base,
+         "head" => commit
+       }}
+    end)
   end
 
   defp path(opts), do: opts[:path] || System.get_env("PATH", "")
@@ -1313,7 +1331,15 @@ defmodule Lagrange.Loop.Watch do
     from = started.data["resumed"] || %{}
     from = if from == %{}, do: [], else: [from: from]
     depends = [depends: started.data["depends"] || %{}]
-    guarded(root, loop.kind, loop.changes, loop, opts ++ from ++ depends ++ [loop: loop])
+    stalled = if s = started.data["stalled"], do: [stalled: s], else: []
+
+    guarded(
+      root,
+      loop.kind,
+      loop.changes,
+      loop,
+      opts ++ from ++ depends ++ stalled ++ [loop: loop]
+    )
   end
 
   # `coding-loop/FR-324`: the crash records its class and the code identity the

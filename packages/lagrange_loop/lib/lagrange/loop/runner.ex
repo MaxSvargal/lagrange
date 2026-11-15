@@ -263,6 +263,7 @@ defmodule Lagrange.Loop.Runner do
       last_check: nil,
       last_note: nil,
       notes: List.wrap(Keyword.get(opts, :notes, [])),
+      stalled: Keyword.get(opts, :stalled, %{}),
       prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
@@ -985,7 +986,8 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
-    ctx = context(st, task, start_check, skill, switched)
+    {st, stall} = stall_for(st, task)
+    ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -1004,6 +1006,18 @@ defmodule Lagrange.Loop.Runner do
       ctx: ctx,
       fresh: if(mode == :same, do: Prompt.first(fresh(st, task, ctx, start_check)))
     })
+  end
+
+  # `coding-loop/FR-477`: the stall a retry carries goes to the first turn on
+  # its task and to no later one.
+  defp stall_for(st, task) do
+    case Map.get(st, :stalled, %{})[task.change] do
+      %{"task" => id} = stall when id == task.id ->
+        {%{st | stalled: Map.delete(st.stalled, task.change)}, stall}
+
+      _ ->
+        {st, nil}
+    end
   end
 
   defp fresh(st, task, ctx, check) do
