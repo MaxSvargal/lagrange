@@ -86,7 +86,7 @@
 - name: The row's secrets, read
   ansible.builtin.slurp:
     src: "{{ lagrange_serve_secrets }}/{{ item }}"
-  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] +(lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
+  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] + (lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
   register: lagrange_serve_read
   no_log: true
 

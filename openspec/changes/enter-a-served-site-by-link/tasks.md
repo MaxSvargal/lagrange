@@ -21,7 +21,10 @@
   Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "root prints the row's entry link from the role's serve.conf and nothing else"
   Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_rows.ex -- the row-name check (`serve_name_refusal/1`, then a clause of `serve_refusal/3`) removed
   Caught-by: packages/lagrange_host/test/lagrange_serve_script_test.exs -- "the loop owner's sudoers entry matches no --link invocation"
-- [ ] 2.2 Write `deployment/FR-404/S6` first in `test/host_serve_link_test.exs` (a loop-host ops root fixture and a recording runner), then add `Mix.Tasks.Host.ServeLink` (D6); verify S6; oracle: passing the row without the account check lets `x;y` reach the runner and fails S6.
+- [x] 2.2 Write `deployment/FR-404/S6` first in `test/host_serve_link_test.exs` (a loop-host ops root fixture and a recording runner), then add `Mix.Tasks.Host.ServeLink` (D6); verify S6; oracle: passing the row without the account check lets `x;y` reach the runner and fails S6.
+  Verify: `mix test test/host_serve_link_test.exs` in `packages/lagrange_host`, 3 passed. The task also refuses a row the inventory does not serve, so the oracle drops both row checks; dropping the account check alone still stops `x;y` at the serving-row check. The slurp loop of 1.1 regained the space ansible-lint's `jinja[spacing]` asked for.
+  Fault-injection: packages/lagrange_host/lib/mix/tasks/host.serve_link.ex -- the account check (`Regex.match?(@account, row)`) and the serving-row check (`serving!/3`) removed
+  Caught-by: packages/lagrange_host/test/host_serve_link_test.exs -- "a row that serves nothing, a bad name, a missing row or an unknown option connects nowhere"
 
 ## 3. Live check, docs and gates
 
