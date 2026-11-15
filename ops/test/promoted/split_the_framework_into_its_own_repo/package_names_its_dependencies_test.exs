@@ -29,19 +29,26 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       |> Enum.map(&(&1 |> Module.split() |> hd() |> String.to_atom()))
       |> Enum.uniq()
 
-    %{packages: packages, lib: lib, test_support: test, namespaces: namespaces}
+    %{
+      packages: packages,
+      lib: lib,
+      test_support: test,
+      namespaces: namespaces,
+      declaration: Ops.Layers.declaration(@root)
+    }
   end
 
   @tag scenario: "platform/FR-067/S1"
   test "every module a package's lib names is its own, a production dependency's or a guarded optional one's",
-       %{packages: packages, lib: lib, namespaces: namespaces} do
+       %{packages: packages, lib: lib, namespaces: namespaces, declaration: declaration} do
     deps = Map.new(packages, &{&1, deps(&1, packages)})
 
     bad =
       for package <- packages,
           {path, names} <- names(package, namespaces),
           guarded <- [guarded(path, lib)],
-          name <- Enum.reject(names, &(&1 in reached(path))),
+          reach = reached(declaration, path),
+          name <- Enum.reject(names, &(&1 in reach)),
           owners = owners(name, lib),
           owners != [],
           package not in owners,
@@ -54,11 +61,18 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
 
   @tag scenario: "platform/FR-067/S2"
   test "no package's lib names a module defined under a package's test tree",
-       %{packages: packages, lib: lib, test_support: test, namespaces: namespaces} do
+       %{
+         packages: packages,
+         lib: lib,
+         test_support: test,
+         namespaces: namespaces,
+         declaration: declaration
+       } do
     bad =
       for package <- packages,
           {path, names} <- names(package, namespaces),
-          name <- Enum.reject(names, &(&1 in reached(path))),
+          reach = reached(declaration, path),
+          name <- Enum.reject(names, &(&1 in reach)),
           Map.has_key?(test, name),
           not Map.has_key?(lib, name),
           uniq: true,
@@ -146,8 +160,8 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
     end
   end
 
-  defp reached(path),
-    do: @root |> Ops.Layers.declaration() |> Ops.Layers.reached(Path.relative_to(path, @root))
+  defp reached(declaration, path),
+    do: Ops.Layers.reached(declaration, Path.relative_to(path, @root))
 
   defp owners(name, lib) do
     name

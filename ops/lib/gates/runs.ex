@@ -175,7 +175,13 @@ defmodule Ops.Gates.Runs do
   defp stale_catalogue(root, project) do
     dir = Path.join(root, project)
     catalogue = Path.join(dir, "priv/gettext")
-    copy = Path.join(System.tmp_dir!(), "gettext-#{System.unique_integer([:positive])}")
+
+    copy =
+      Path.join(
+        System.tmp_dir!(),
+        "gettext-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     File.cp_r!(catalogue, copy)
 
     try do

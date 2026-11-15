@@ -80,7 +80,8 @@ defmodule Lagrange.ModelAccess.Extension do
   def boot_checks,
     do: [
       credential_key: &credential_key/0,
-      region_map: &Lagrange.ModelAccess.Providers.check_regions/0
+      region_map: &Lagrange.ModelAccess.Providers.check_regions/0,
+      unpriced_price: &unpriced_price/0
     ]
 
   @impl Lagrange.Extension
@@ -88,6 +89,19 @@ defmodule Lagrange.ModelAccess.Extension do
 
   @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_model_access, "priv/repo/migrations")
+
+  defp unpriced_price do
+    case Lagrange.ModelAccess.Config.unpriced_price() do
+      {:malformed, value} ->
+        {:warn,
+         "OPENAI_COMPATIBLE_USD_PER_MTOK #{inspect(String.slice(value, 0, 40))} is not " <>
+           "\"<input>,<output>\", two non-negative USD per million tokens such as \"0.5,1.5\"; " <>
+           "calls to models the catalog does not price will be estimated"}
+
+      _unset_or_priced ->
+        :ok
+    end
+  end
 
   defp credential_key do
     AshSandbox.EncryptedSecret.warm()

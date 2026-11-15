@@ -1,6 +1,6 @@
 ## 1. Prices
 
-- [ ] 1.1 Split unset from malformed in `Config` and add the `unpriced_price` boot check (D1); verify `model-access/FR-071/S1` and `S2` in `packages/lagrange_model_access/test/lagrange/model_access/unpriced_price_check_test.exs`; oracle: a check that answers `:warn` whenever `unpriced_usd_per_mtok/0` is `nil` fails S2.
+- [x] 1.1 Split unset from malformed in `Config` and add the `unpriced_price` boot check (D1); verify `model-access/FR-071/S1` and `S2` in `packages/lagrange_model_access/test/lagrange/model_access/unpriced_price_check_test.exs`; oracle: a check that answers `:warn` whenever `unpriced_usd_per_mtok/0` is `nil` fails S2.
 - [ ] 1.2 Add `Catalog.told_estimate/1` and call it from `Api` (D2); verify `model-access/FR-072/S1` in `packages/lagrange_model_access/test/lagrange/model_access/estimated_price_test.exs`; oracle: logging on every call fails S1's one-warning assertion.
 
 ## 2. Tests that guard less than they claim
