@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-15
+status: draft
+level: process
+depends_on: [hold-work-only-for-its-own-cause-and-say-so]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
