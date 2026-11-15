@@ -23,8 +23,10 @@ module's body. From a node's code:
 - a read of `@name` SHALL reach that attribute;
 - a literal that names a file, or a glob without `**`, SHALL reach each
   matched file as a leaf with no out-edges, unless the naming code
-  evaluates or compiles files, in which case it SHALL reach the matched
-  files' top-level code and all of their modules.
+  evaluates or compiles files and the matched file defines a module or
+  makes a call (a remote call, an `import` or a `use`, or a local call other
+  than the forms that build a value), in which case it SHALL reach the
+  matched files' top-level code and all of their modules.
 
 All of a module SHALL be its body, its docs and its public functions, and
 every node of the module when its body has a `use`, a `@before_compile`

@@ -1,6 +1,6 @@
 # SCR-002: task 1.2's "no pair" target counts pairs the module closure cannot hold
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; `mix gatehouse.reach --compare` prints, as pairs, only those the node graph adds over the files the module graph scans, and counts the others apart with each file they pass through. Task 1.2 is then met on this tree (0 pairs).
 
@@ -78,7 +78,7 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] tasks.md (task 1.2's Done line, then the tick)
+- [x] tasks.md (task 1.2's Done line; the tick is the lane's)
 - [x] `packages/gatehouse/lib/gatehouse/tests/reach_report.ex` and `mix gatehouse.reach` (the split is written)
 - [x] tests (`reach_test.exs`, "the comparison counts apart the pairs through a file evaluated as code")
 
@@ -92,6 +92,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing permission 13
+Date: 2026-11-16
+Rationale: the closures, keys and selections are the same either way; the pairs outside the scanned files are correct under the spec's rule, and each is named with its count.

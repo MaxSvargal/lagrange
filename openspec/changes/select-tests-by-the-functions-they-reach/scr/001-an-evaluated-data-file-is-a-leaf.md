@@ -69,7 +69,7 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (`testing/FR-1296`, the literal rule; a person edit, the spec is approved)
+- [x] specs/testing/spec.md (`testing/FR-1296`, the literal rule; a person edit, the spec is approved)
 - [x] design.md (Decision 3)
 - [ ] contract.yaml (no change: no scenario is added or removed)
 - [x] tests (`packages/gatehouse/test/gatehouse/tests/reach_test.exs`, "an evaluated file that defines no module and makes no call is data")
