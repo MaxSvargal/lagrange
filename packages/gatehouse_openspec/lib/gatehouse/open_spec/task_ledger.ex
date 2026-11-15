@@ -229,6 +229,17 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   defp note(_line, tasks, _open?), do: {tasks, false}
 
+  @doc """
+  The tasks of a `tasks.md` `body` in order, as this ledger reads them:
+  each with its `key` (the number it starts with, else its whole text),
+  `text`, `ticked?` and the indented `notes` under it, top first.
+  """
+  @spec tasks(String.t()) :: [
+          %{key: String.t(), text: String.t(), ticked?: boolean(), notes: [String.t()]}
+        ]
+  def tasks(body) when is_binary(body),
+    do: body |> parse() |> Enum.map(&%{&1 | notes: Enum.reverse(&1.notes)})
+
   defp key(text) do
     case Regex.run(@id, text) do
       [id] -> id
