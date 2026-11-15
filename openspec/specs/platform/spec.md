@@ -2343,3 +2343,142 @@ SHALL change no account file.
 - **GIVEN** the application of S1
 - **WHEN** `mix lagrange_gen.gen.plan` applies its own plan again
 - **THEN** no file under `lib/<app>/accounts/` changes
+
+### Requirement: `platform/FR-248` - attribute multitenancy carries the derived policy
+
+A resource whose Ash multitenancy is the attribute strategy SHALL carry the
+policy of `platform/FR-078` on its multitenancy attribute, whether or not it
+declares `tenant_content`, unless it declares `isolated?(false)` or opts out
+of the platform policy. A product SHALL opt out, with one documented config
+key, every resource whose policy would come from its attribute multitenancy
+alone, and a resource SHALL opt out with one documented declaration that
+carries a reason; a declaration without a reason SHALL fail compilation. An
+opted-out resource SHALL carry neither the policy nor the change and
+preparation that set `lagrange.tenant`, and its table SHALL be left out of
+the tables the switch and the coverage check read. A resource whose
+`tenant_content` key and multitenancy attribute differ SHALL fail
+compilation, naming both. The tables the switch enforces and the coverage
+check of `testing/FR-304` reads SHALL include every table that carries the
+policy among the configured domains. The derived policy SHALL be composed so
+that, beside any other policy on its table, it can only narrow the rows that
+policy admits; on a table with no other policy it SHALL admit exactly the
+current tenant's rows. Turning the switch off SHALL disable row-level
+security only on a table whose policies are all the platform's; a table that
+carries any other policy SHALL keep its row-level security flags, and the
+command SHALL name it.
+
+#### Scenario: a policy without tenant content {#platform/FR-248/S1}
+- **WHEN** a resource with attribute multitenancy on `tenant_id` and no `tenant_content` is compiled and `mix ash.codegen` runs
+- **THEN** the migration creates its policy on `tenant_id`
+
+#### Scenario: the switch enforces it {#platform/FR-248/S2}
+- **GIVEN** the table of S1 migrated, with a row of tenant A and a row of tenant B
+- **WHEN** the switch is applied on and a raw query in tenant A's transaction selects tenant B's row
+- **THEN** the table enforces row-level security and no row is returned
+- **AND** the coverage check names the table neither missing nor unmigrated
+
+#### Scenario: opting out keeps the table without a policy {#platform/FR-248/S3}
+- **WHEN** a resource with attribute multitenancy declares `isolated?(false)` and no `tenant_content`
+- **THEN** no policy is derived for it, and the switch leaves its table alone
+
+#### Scenario: two tenant attributes fail the build {#platform/FR-248/S4}
+- **WHEN** a resource declares `tenant_content` on `owner_ref` and attribute multitenancy on `tenant_id`
+- **THEN** compilation fails naming the resource, `owner_ref` and `tenant_id`
+
+#### Scenario: a product opts out {#platform/FR-248/S5}
+- **GIVEN** a product with the opt-out key set and a resource with attribute multitenancy on `tenant_id`
+- **WHEN** the resource is compiled, `mix ash.codegen --check` runs and one create action runs in a transaction
+- **THEN** the resource carries no `lagrange_tenant_policy` statement and no tenant-setting change or preparation, codegen reports no drift, the action issues no `set_config` query for `lagrange.tenant`, and `tables/0` omits the table
+
+#### Scenario: a resource opts out with a reason {#platform/FR-248/S6}
+- **WHEN** one resource declares the resource opt-out with a reason and another declares it without one
+- **THEN** the first compiles with no derived policy, change or preparation, and the second fails compilation naming the resource and the missing reason
+
+#### Scenario: beside a product policy it only narrows {#platform/FR-248/S7}
+- **GIVEN** a table with a product's own permissive policy on `tenant_id` reading `app.tenant_id`, the derived policy, row-level security enabled and forced, and one row of tenant A and one of tenant B
+- **WHEN** a raw query selects every row in a transaction with `lagrange.tenant` set to A and `app.tenant_id` set to B, and again with both set to A
+- **THEN** the first returns no row and the second returns only tenant A's row
+
+#### Scenario: alone it admits the current tenant {#platform/FR-248/S8}
+- **GIVEN** the table of S7 without the product's policy
+- **WHEN** a raw query selects every row in a transaction with `lagrange.tenant` set to A
+- **THEN** it returns only tenant A's row
+
+#### Scenario: the disable paths keep a product's barrier {#platform/FR-248/S9}
+- **GIVEN** the table of S7 and a table carrying only the derived policy, both with row-level security enabled and forced, and the switch off
+- **WHEN** `mix lagrange.rls --disable`, `mix lagrange.migrate` and the release migrate each run
+- **THEN** after each, the first table still has `relrowsecurity` and `relforcerowsecurity` true and the command's output names it, and the second has both false
+
+### Requirement: `platform/FR-255` - an incubating package is its product's tier and names no product module
+
+`ops/layers.exs` MAY hold `incubating: %{"packages/NAME" => PRODUCT_KEY}`.
+A file under a listed directory SHALL be owned by the layer and key the
+declaration gives it, which SHALL be the named product's (`platform/FR-044`);
+a listed directory that the product's rows do not cover SHALL be reported.
+A reference from such a file to a module defined by any other file of its
+own product, or of another product, SHALL be a violation naming the file
+and the module, of kind `:incubating` for its own product and `:sideways`
+for another. A reference to a public module of another incubating package
+of the same product SHALL NOT be a violation. The `layers` gate SHALL
+also report a listed directory that has no `mix.exs` or no `test`
+directory. A product file MAY name a public or extension module of an
+incubating package (`platform/FR-060`). Removing a row from `incubating:`
+and listing the directory under `capability` SHALL change no violation
+count when no file of the package changed.
+
+#### Scenario: an incubating file naming a product module is a violation {#platform/FR-255/S1}
+- **GIVEN** product `shop` with a listed incubating directory and one product module outside it
+- **WHEN** a file of the directory names the product module, and another names a public module of a second incubating directory of `shop`
+- **THEN** the layer check reports one `:incubating` violation, naming the first file and the module
+
+#### Scenario: a product file naming the incubating package passes {#platform/FR-255/S2}
+- **WHEN** a file of product `shop` outside the directory names a public module and an internal module of the incubating package
+- **THEN** the layer check reports only a `:private` violation for the internal one
+
+#### Scenario: a directory that is not a tested Mix project is reported {#platform/FR-255/S3}
+- **GIVEN** three listed directories: one with `mix.exs` and `test`, one with no `test`, one with no `mix.exs`
+- **WHEN** the `layers` gate runs
+- **THEN** it reports the second and the third, naming each directory and what is missing, and not the first
+
+#### Scenario: moving to a capability changes only the declaration {#platform/FR-255/S4}
+- **GIVEN** an incubating package whose files name no product module
+- **WHEN** its row moves from `incubating:` to `capability` with no file changed
+- **THEN** the layer check reports the same violation count, and a product file naming its public module still passes
+
+### Requirement: `platform/FR-249` - an Ash read of a tenant table runs in its tenant's transaction
+
+With the switch of `platform/FR-078` on, an Ash read, aggregate or existence
+check of a resource carrying the derived policy, run for a tenant outside a
+transaction, SHALL run each of its queries in a transaction whose
+`lagrange.tenant` is that tenant, and SHALL return what it returns with the
+switch off. Inside an open transaction the read SHALL set its tenant for
+that transaction. With the switch off such a read SHALL open no
+transaction. A read with no tenant SHALL set none.
+
+#### Scenario: a screen's read sees its tenant's rows {#platform/FR-249/S1}
+- **GIVEN** the switch on, and rows of tenant A and tenant B
+- **WHEN** a code interface read runs for tenant A outside any transaction
+- **THEN** it returns tenant A's rows and none of tenant B's
+- **AND** no warning that the read ran outside a transaction is logged
+
+#### Scenario: counts and existence see their tenant's rows {#platform/FR-249/S2}
+- **GIVEN** the rows of S1
+- **WHEN** `Ash.count`, an `Ash.aggregate` sum and `Ash.exists?` run for tenant A outside a transaction, and a read for tenant A loads an aggregate over a tenant child
+- **THEN** each answers over tenant A's rows only, the same as with the switch off
+
+#### Scenario: a search pages through its tenant's rows {#platform/FR-249/S3}
+- **GIVEN** the switch on and more matching rows of tenant A than one page holds
+- **WHEN** a read for tenant A filters by text, pages by keyset, and is streamed
+- **THEN** the pages together hold every matching row of tenant A once and no row of tenant B
+
+#### Scenario: a tenant job reads its tenant's rows {#platform/FR-249/S4}
+- **WHEN** a tenant worker job for tenant A reads the resource in its scoped perform, outside a transaction, with the switch on
+- **THEN** it reads tenant A's rows
+
+#### Scenario: with the switch off a read opens no transaction {#platform/FR-249/S5}
+- **WHEN** the switch is off and the read of S1 runs
+- **THEN** the repo issues the read's query and no `BEGIN`
+
+#### Scenario: the tenant ends with the read {#platform/FR-249/S6}
+- **WHEN** the read of S1 returns and the same process then reads `current_setting('lagrange.tenant', true)` on a fresh checkout outside a transaction
+- **THEN** it reads NULL or an empty string

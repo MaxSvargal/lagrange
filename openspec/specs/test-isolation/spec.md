@@ -606,3 +606,36 @@ exception is a file a gate's seam names as the proof or the test kit's example o
 #### Scenario: an async test that commits {#testing/FR-926/S1}
 - **WHEN** a test module with `async: true` uses a known way of committing past the sandbox
 - **THEN** the gate fails and names the module
+
+### Requirement: `testing/FR-1006` — a failed test is rerun alone and called a bug or load
+
+A test lane SHALL rerun each failed test file alone, up to `GATEHOUSE_ALONE_RERUNS` times (default 3), stopping at the first failure. A test that fails in any rerun SHALL fail the lane and be reported as `fails alone`. A test that passes every rerun SHALL be reported as `passes alone` and SHALL leave the step `warned`, never `ok`. The lane's output SHALL NOT call a test `flaky`.
+
+#### Scenario: a test that fails alone {#testing/FR-1006/S1}
+- **GIVEN** a lane whose failed test fails on its second rerun alone
+- **WHEN** the lane finishes
+- **THEN** the lane fails and the summary names the test as `fails alone`
+
+#### Scenario: a test that passes alone {#testing/FR-1006/S2}
+- **GIVEN** a lane whose failed test passes all three reruns alone
+- **WHEN** the lane finishes
+- **THEN** the step is `warned`, the summary names the test as `passes alone`, and no output says `flaky`
+
+#### Scenario: the rerun count {#testing/FR-1006/S3}
+- **GIVEN** `GATEHOUSE_ALONE_RERUNS=5` and a failed test that passes every rerun alone
+- **WHEN** the lane finishes
+- **THEN** the test ran alone five times
+
+#### Scenario: too many failures to rerun {#testing/FR-1006/S4}
+- **GIVEN** a lane with eleven failed tests
+- **WHEN** the lane finishes
+- **THEN** no test is rerun and the lane fails with the run's status
+
+### Requirement: `testing/FR-1261` - a package test's temporary directory belongs to its run
+
+A test under `packages/*/test` that tags `:tmp_dir` SHALL tag it as `tmp_dir: Gatehouse.Tests.TmpDir.run()`, so that runs of one suite side by side in a checkout keep apart. A bare `:tmp_dir` tag SHALL fail a test of the repository.
+
+#### Scenario: no bare tag remains {#testing/FR-1261/S1}
+- **GIVEN** the package tests of the repository
+- **WHEN** an ops test reads every `@tag`, `@moduletag` and `@describetag` of `:tmp_dir`
+- **THEN** none is bare, and one that is bare is reported with its file and line

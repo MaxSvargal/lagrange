@@ -74,6 +74,26 @@ The base notes are printed as one block at the end of the run with the
 commands that refresh them (`mix lagrange.loop rehearse --stale`, the
 step's `--write`), and the verdict stays green when nothing else failed.
 
+### D6. The hand-back imports the patch, the landing does not
+
+Owner pick, 2026-11-15. `mix gatehouse.handback` reads the log path from
+the `lagrange-prepush --wait` output, fetches `<stem>.records.patch` beside
+it over ssh and imports the pass with that patch, so the lane branch holds
+the records commit before it is landed; with no patch there it imports the
+plain pass. `mix lagrange.land` imports no patch: it merges the records
+commit like any other commit of the branch, and on its own tree a stale
+record of another change is a base note by `coding-loop/FR-390`, so the
+landing needs no derive step of its own.
+
+The records commit is a plain commit with a `Records-For:` trailer and no
+`Change:` trailer. The shipped commit hooks require no `Change:` trailer,
+so they accept it; the rehearsal step's touched scope still finds the
+lane's own changes from its other commits and its diff.
+
+Alternative: the landing applies the patch too. Refused: the landing's
+tree is the merged tip, not SHA, so a patch made on SHA would have to be
+applied on another tree than it was proved on.
+
 ## Reuse record
 
 - `Lagrange.Loop.Rehearsal` and `mix lagrange.loop rehearse --stale`

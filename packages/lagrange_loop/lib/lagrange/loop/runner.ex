@@ -51,8 +51,10 @@ defmodule Lagrange.Loop.Runner do
     RolePrompt,
     Schedule,
     Skills,
+    Slot,
     Spend,
     Tasks,
+    Weights,
     Worktree
   }
 
@@ -210,10 +212,16 @@ defmodule Lagrange.Loop.Runner do
 
         from = from(root, opts[:from], changes)
 
-        :ok =
-          Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-            prepare: Keyword.get(opts, :prepare, true)
-          )
+        # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
+        worktree =
+          case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+                 prepare: Keyword.get(opts, :prepare, true),
+                 slots: opts[:slots] || HostProfile.pool(opts[:profile]),
+                 owner: loop.id
+               ) do
+            :ok -> worktree
+            {:ok, slot} -> slot
+          end
 
         Enum.each(
           rest,
@@ -282,12 +290,13 @@ defmodule Lagrange.Loop.Runner do
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    release_slot(st, outcome)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
 
   defp clean(%{landed: [_ | _] = landed} = st) do
-    if Enum.all?(Map.keys(st.branches), &(&1 in landed)),
+    if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
       do: _ = Git.run(st.root, ["worktree", "remove", "--force", st.worktree])
 
     removed =
@@ -299,6 +308,14 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp clean(_st), do: :ok
+
+  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends, unless
+  # a run of it waits on an answer there (`coding-loop/FR-374`).
+  defp release_slot(st, outcome) do
+    if Slot.owner(st.worktree) == st.loop.id and outcome not in [:waiting, :stalled] and
+         not Lagrange.Loop.Gc.parked?(st.root, st.loop.id),
+       do: Slot.return(st.worktree, st.base)
+  end
 
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
   defp branch(_mode, change, run), do: Worktree.branch(change, run)
@@ -966,6 +983,7 @@ defmodule Lagrange.Loop.Runner do
       repairs: 0,
       restarted: false,
       continues: 0,
+      from_tree: start_check.tree,
       failures: %{},
       start_peak: st.session.peak,
       first_pass: nil,
@@ -1277,10 +1295,14 @@ defmodule Lagrange.Loop.Runner do
         {%{st | session: nil}, {:undelivered, text}}
 
       {{:ok, turn}, _} ->
-        figures = Stream.figures(turn.events)
+        figures = Stream.figures(turn.events, Weights.from(st.config))
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
-        calls = turn.events |> Stream.calls() |> Enum.map(& &1.context) |> Enum.sum()
+        weights = Weights.from(st.config)
+
+        calls =
+          turn.events |> Stream.calls() |> Enum.map(&Weights.weigh(&1, weights)) |> Enum.sum()
+
         session = Map.put(session, :spent, prior + calls)
         st = %{st | session: session}
         record_turn(st, run, task, a, turn, figures)
@@ -1328,12 +1350,14 @@ defmodule Lagrange.Loop.Runner do
     # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
     spent = :counters.new(2, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
-    # The message ids counted so far: the CLI streams one event per content block of a call
-    # (`coding-loop/FR-376`), and `Stream.calls/1` counts a call once by its id.
+    weights = Weights.from(st.config)
+    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
+    # each with the output counted for it: a call's input classes count once and its output by
+    # the increase its later events report (design D5).
     seen = :ets.new(:turn_calls, [:set, :public])
 
-    on_call = fn context, id ->
-      if :ets.insert_new(seen, {id}), do: :counters.add(spent, 1, context)
+    on_call = fn context, %{key: key} = call ->
+      :counters.add(spent, 1, counted(seen, key, call, weights))
 
       cond do
         context >= budget ->
@@ -1476,6 +1500,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_creation" => figures.cache_creation,
       "cache_read" => figures.cache_read,
       "output" => figures.output,
+      "weighted" => figures.weighted,
       "turn_peak" => figures.peak,
       "start_context" => figures.start_context,
       "peak" => st.session.peak,
@@ -1722,6 +1747,7 @@ defmodule Lagrange.Loop.Runner do
       "cache_creation" => Enum.sum(for t <- a.turns, do: t.cache_creation),
       "cache_read" => Enum.sum(for t <- a.turns, do: t.cache_read),
       "output" => Enum.sum(for t <- a.turns, do: t.output),
+      "weighted" => Enum.sum(for t <- a.turns, do: t.weighted),
       "cost_usd" => Enum.sum(for t <- a.turns, do: t.cost_usd || 0),
       "wall_ms" => Enum.sum(for t <- a.turns, do: t.wall_ms),
       "complete" => Enum.all?(a.turns, & &1.usage_reported),
@@ -1746,11 +1772,10 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp overflowed(st, run, task, a, {kind, figures}, note, check) do
+    kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
-    blocked =
-      over_total(kind, st) || blocked(note) ||
-        over_budget(kind, figures, st.config[:session_tokens])
+    blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
 
     stable = if blocked, do: nil, else: stable(st, task, note, ref)
     rest = note && note["rest_tokens"]
@@ -1767,15 +1792,24 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
-        # `coding-loop/FR-377`: a halt at the context budget writes no note; one fresh session
-        # from the kept tree, and a second such halt asks.
-        kind == "hard" and is_nil(note) and kept_ok and a.continues == 0 and
-            st.config[:repairs] > 0 ->
-          {"continue",
-           "the turn halted at the context budget with no closing note and the kept tree holds #{length(check.findings)} blocking findings; one fresh session continues"}
+        # `coding-loop/FR-377`: a halt at a wall writes no note.
+        kind in ["hard", "total"] and is_nil(note) and kept_tree == a.from_tree ->
+          parked(
+            kind,
+            st,
+            "the task halted at #{wall(kind)} with no closing note and its session moved no line"
+          )
 
-        kind == "hard" and is_nil(note) and a.continues > 0 ->
-          {"choose", "the task halted at the context budget again with no closing note"}
+        kind in ["hard", "total"] and is_nil(note) and a.continues < st.config[:repairs] ->
+          {"continue",
+           "the turn halted at #{wall(kind)} with no closing note and its session moved the tree; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues with #{length(check.findings)} blocking findings"}
+
+        kind in ["hard", "total"] and is_nil(note) ->
+          parked(
+            kind,
+            st,
+            "the task halted at #{wall(kind)} with no closing note after #{a.continues} fresh sessions"
+          )
 
         not is_integer(rest) ->
           {"choose", "no estimate of the rest"}
@@ -1809,7 +1843,7 @@ defmodule Lagrange.Loop.Runner do
 
     case outcome do
       "blocked" ->
-        park_kept(st, run, task, "blocked: task #{task.id}: #{blocked}", ref)
+        park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
       "continue" ->
         :ok = Worktree.restore(st.worktree, ref)
@@ -1844,6 +1878,7 @@ defmodule Lagrange.Loop.Runner do
           | prompt: Prompt.continue(ctx, note || %{}),
             resume: nil,
             continues: a.continues + 1,
+            from_tree: kept_tree,
             start_peak: 0
         })
 
@@ -1924,19 +1959,41 @@ defmodule Lagrange.Loop.Runner do
 
   defp over_budget(_kind, _figures, _budget), do: nil
 
+  # The weighted tokens one event adds to the session's spend (`coding-loop/FR-453`).
+  defp counted(seen, key, call, weights) do
+    case :ets.lookup(seen, key) do
+      [] ->
+        :ets.insert(seen, {key, call.output})
+        Weights.weigh(call, weights)
+
+      [{_, prior}] when call.output > prior ->
+        :ets.insert(seen, {key, call.output})
+        Weights.weigh(%{output: call.output - prior}, weights)
+
+      _ ->
+        0
+    end
+  end
+
   defp session_total(config) do
     if n = config[:session_spend], do: round(n * config[:session_tokens])
   end
 
-  defp over_total("total", st) do
+  # A halt that cannot continue: at the session spend it parks `blocked` with the ask of
+  # `coding-loop/FR-285`, at the context budget it parks `choose` (`coding-loop/FR-377`).
+  defp parked("total", st, _reason), do: {"blocked", over_total(st)}
+  defp parked(_kind, _st, reason), do: {"choose", reason}
+
+  defp wall("total"), do: "the session spend"
+  defp wall(_kind), do: "the context budget"
+
+  defp over_total(st) do
     spent = Map.get(st.session, :spent, 0)
     total = session_total(st.config)
 
-    "the session's calls sum to #{spent} tokens, at or over session_spend #{st.config[:session_spend]} " <>
+    "the session's calls sum to #{spent} weighted tokens, at or over session_spend #{st.config[:session_spend]} " <>
       "times session_tokens = #{total}; split the task or answer with a narrower step"
   end
-
-  defp over_total(_kind, _st), do: nil
 
   defp stable(_st, _task, nil, _ref), do: nil
 
@@ -2315,6 +2372,7 @@ defmodule Lagrange.Loop.Runner do
         repairs: 0,
         restarted: false,
         continues: 0,
+        from_tree: Worktree.snapshot_tree(worktree),
         failures: %{},
         start_peak: 0,
         first_pass: nil,

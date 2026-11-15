@@ -1,3 +1,5 @@
+> Superseded 2026-11-15 by `rebuild-the-gates-on-one-check-kernel`: its catalogue, seams and ceilings files would be a third ledger, and FR-1256 and FR-1257 clash with `count-ash-builder-calls-in-the-package-surface`. Returned to draft; its intent moves into the kernel packs (wave 4).
+
 ## Why
 
 A product that wants one way to do each recurring thing (reach a record, act without a person, read the clock, refuse an action) ends up with the same three parts per way: a rule that finds the other ways, a list of the files that may still use them, and a number that says how long the list may be. Today each part lives somewhere different. `source_rules:` names the rule modules, the seams file maps a rule to its permitted files (`Gatehouse.SourceRules.seam/2`), and a `*.ceiling` row holds the count. Nothing ties the three together, so a standard can lose its rule, keep a stale seam, or have a ceiling nobody lowers, and no step notices.

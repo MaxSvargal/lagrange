@@ -38,7 +38,6 @@ defmodule Lagrange.Loop.Staging do
   require Ash.Query
 
   alias Gatehouse.Verdicts
-  alias Gatehouse.OpenSpec.LaneNew
   alias Lagrange.Loop.{Gate, Git, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
@@ -301,12 +300,13 @@ defmodule Lagrange.Loop.Staging do
     end
   end
 
-  # The scratch worktree prepared as a loop worktree is (`Worktree.create/5`).
+  # The scratch worktree at its fixed path, prepared as a warm slot is: from the seed of
+  # its lock key under `:warm`, offline when that is whole, its cost recorded
+  # (`coding-loop/FR-447`, `coding-loop/FR-451`).
   defp prepare(root, head, opts) do
     dir = scratch(root, head, opts)
-    LaneNew.node_modules(root, dir)
 
-    case Worktree.prepare(dir, cmd: opts[:cmd]) do
+    case Worktree.warm(root, dir, cmd: opts[:cmd], warm: opts[:warm]) do
       :ok ->
         {:ok, dir}
 

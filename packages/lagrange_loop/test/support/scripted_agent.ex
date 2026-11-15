@@ -3,13 +3,17 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   A coder that plays a script instead of a model: each turn takes the next
   step, writes its files into the worktree, reports its calls' usage as
   `stream-json` events (calling `on_call` per event with the call's
-  context and message id, as the CLI adapter does) and ends with its
+  context and key, as the CLI adapter does) and ends with its
   closing note. Every request is logged.
 
   A step is a map: `write:` (`%{path => content}`), `delete:` (paths),
-  `calls:` (contexts, or `{context, tools}`; default `[1000]`), `blocks:`
+  `calls:` (input tokens, `{input, tools}`, or a usage map with
+  `input`, `cache_creation`, `cache_read` and `output` (or `outputs:`, one figure per
+  block, as a call whose output grows), optionally with
+  `tools:`; default `[1000]`), `blocks:`
   (events per call, one message id, as the CLI streams content blocks;
-  default 1), `output:`
+  default 1), `id:` (one message id for every call of the turn, as the
+  agent CLI reuses one across the calls of a turn), `output:`
   (tokens per call, default 100), `note:` (a map, or `:none`),
   `soft_note:` (the note when the stable-point message reached the
   turn), `compact:` (a compaction event), `cost:`, `run:` (a function of
@@ -98,13 +102,21 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       calls
       |> Enum.with_index()
       |> Enum.reduce_while({[], false, false}, fn {call, i}, {events, _halted, soft} ->
-        {context, tools} =
+        default_tools = if edits? and i == last, do: ["Edit"], else: ["Read"]
+
+        {usage, tools} =
           case call do
-            {context, tools} -> {context, tools}
-            context -> {context, if(edits? and i == last, do: ["Edit"], else: ["Read"])}
+            {%{} = usage, tools} -> {usage, tools}
+            %{} = usage -> {usage, Map.get(usage, :tools, default_tools)}
+            {context, tools} -> {%{input: context}, tools}
+            context -> {%{input: context}, default_tools}
           end
 
-        id = "msg-#{session}-#{System.unique_integer([:positive])}"
+        context =
+          Map.get(usage, :input, 0) + Map.get(usage, :cache_creation, 0) +
+            Map.get(usage, :cache_read, 0)
+
+        id = step[:id] || "msg-#{session}-#{System.unique_integer([:positive])}"
         blocks = Map.get(step, :blocks, 1)
 
         uses =
@@ -129,15 +141,23 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
             "message" => %{
               "id" => id,
               "usage" => %{
-                "input_tokens" => context,
-                "output_tokens" => Map.get(step, :output, 100)
+                "input_tokens" => Map.get(usage, :input, 0),
+                "cache_creation_input_tokens" => Map.get(usage, :cache_creation, 0),
+                "cache_read_input_tokens" => Map.get(usage, :cache_read, 0),
+                "output_tokens" =>
+                  case Map.get(usage, :outputs) do
+                    nil -> Map.get(usage, :output, Map.get(step, :output, 100))
+                    outputs -> Enum.at(outputs, block - 1)
+                  end
               },
               "content" =>
                 if(block == blocks, do: uses, else: [%{"type" => "text", "text" => "block"}])
             }
           }
 
-          case request.on_call.(context, id) do
+          {_key, call} = Lagrange.Loop.Agent.Stream.call(event)
+
+          case request.on_call.(context, call) do
             :halt -> {:halt, {:halt, {[event | events], true, soft}}}
             :cont -> {:cont, {:cont, {[event | events], false, soft or soft_seen?(request)}}}
           end

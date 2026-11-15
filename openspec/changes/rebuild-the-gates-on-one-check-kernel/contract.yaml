@@ -1,0 +1,78 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1280/S1
+    test: test/gatehouse/check/registry_test.exs
+    app: gatehouse
+  - id: verification/FR-1280/S2
+    test: test/gatehouse/check/registry_test.exs
+    app: gatehouse
+  - id: verification/FR-1280/S3
+    test: test/gatehouse/check/registry_test.exs
+    app: gatehouse
+  - id: verification/FR-1281/S1
+    test: test/gatehouse/emit_test.exs
+    app: gatehouse
+  - id: verification/FR-1281/S2
+    test: test/gatehouse/check/finding_test.exs
+    app: gatehouse
+  - id: verification/FR-1281/S3
+    test: test/gatehouse/emit_test.exs
+    app: gatehouse
+  - id: verification/FR-1282/S1
+    test: test/gatehouse/bookkeeping/exemption_test.exs
+    app: gatehouse
+  - id: verification/FR-1282/S2
+    test: test/gatehouse/bookkeeping/exemption_test.exs
+    app: gatehouse
+  - id: verification/FR-1283/S1
+    test: test/gatehouse/bookkeeping/baseline_test.exs
+    app: gatehouse
+  - id: verification/FR-1283/S2
+    test: test/gatehouse/bookkeeping/baseline_test.exs
+    app: gatehouse
+  - id: verification/FR-1283/S3
+    test: test/gatehouse/bookkeeping/baseline_test.exs
+    app: gatehouse
+  - id: verification/FR-1284/S1
+    test: test/gatehouse/bookkeeping/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1284/S2
+    test: test/gatehouse/bookkeeping/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-1285/S1
+    test: test/gatehouse/check/context_test.exs
+    app: gatehouse
+  - id: verification/FR-1285/S2
+    test: test/gatehouse/check/context_test.exs
+    app: gatehouse
+  - id: verification/FR-1286/S1
+    test: test/gatehouse/pack_test.exs
+    app: gatehouse
+  - id: verification/FR-1286/S2
+    test: test/gatehouse/pack_test.exs
+    app: gatehouse
+  - id: verification/FR-1287/S1
+    test: test/gatehouse/check/legacy_test.exs
+    app: gatehouse
+  - id: verification/FR-1287/S2
+    test: test/gatehouse/adapters/credo_test.exs
+    app: gatehouse
+  - id: verification/FR-1288/S1
+    test: test/gatehouse/check_case_test.exs
+    app: gatehouse
+  - id: verification/FR-1288/S2
+    test: test/gatehouse/check_case_test.exs
+    app: gatehouse
+  - id: verification/FR-1289/S1
+    test: test/gatehouse/kernel_bypass_test.exs
+    app: gatehouse
+  - id: verification/FR-1289/S2
+    test: test/gatehouse/kernel_bypass_test.exs
+    app: gatehouse

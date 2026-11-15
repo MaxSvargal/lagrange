@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-399).
+#
+# Refuse a Caddy configuration whose listen ports another process holds:
+#   lagrange-serve-ports PORT...
+#
+# A port with no listener, or one held by caddy, passes. A port held by another process prints one
+# line naming the port and the process on stderr and the script exits 1. Nothing is written.
+set -euo pipefail
+
+[ $# -ge 1 ] || { echo 'usage: lagrange-serve-ports PORT...' >&2; exit 2; }
+
+refused=0
+for port in "$@"; do
+  case "$port" in '' | *[!0-9]*) echo "lagrange-serve-ports: $port is no port" >&2; exit 2 ;; esac
+  listeners="$(ss -H -ltnp "sport = :$port")"
+  # The process name is the quoted word inside users:(("NAME",pid=...)).
+  holders="$(printf '%s\n' "$listeners" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u)"
+  while IFS= read -r holder; do
+    [ -n "$holder" ] || continue
+    [ "$holder" = caddy ] && continue
+    echo "lagrange-serve-ports: port $port is held by $holder; set lagrange_serve_caddy_global.https_port or .http_port, or stop it" >&2
+    refused=1
+  done <<< "$holders"
+done
+exit "$refused"

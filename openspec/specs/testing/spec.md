@@ -1371,10 +1371,18 @@ SHALL pass this check unchanged.
 
 The `gatehouse-openspec` plugin's `SessionStart` hook SHALL find the
 checkout from the hook input's `cwd` and run `mix deps.get`, `mix compile`
-and `mix gatehouse.githooks` there. When a step fails, the session SHALL
-start and the hook's context SHALL name the checkout and the failed step.
-The hook SHALL be declared with a five-minute timeout, past which the
-session starts without it.
+and `mix gatehouse.githooks` there. It SHALL compile with `MIX_ENV=test`,
+the env `mix precommit` runs in, and run no compile in another env. When
+all three pass, it SHALL write a stamp under `_build/` holding the hash of
+`mix.lock` and that env; a later session whose stamp matches and whose
+`deps/` exists SHALL run only `mix gatehouse.githooks`. When a step fails,
+the session SHALL start and the hook's context SHALL name the checkout and
+the failed step. The hook SHALL stop waiting after 240 seconds, leave the
+remaining steps running in the background, writing their output to a log
+under `_build/` and the stamp when they pass, and its context SHALL name
+the checkout, the step still running and the log. The hook SHALL be
+declared with a five-minute timeout, past which the session starts without
+it.
 
 #### Scenario: a fresh linked worktree {#testing/FR-1003/S1}
 - **WHEN** a session opens in a linked worktree with an empty `deps/` while `$CLAUDE_PROJECT_DIR` names the main checkout
@@ -1385,23 +1393,23 @@ session starts without it.
 - **THEN** the session starts and the context names the checkout and `mix deps.get`
 
 #### Scenario: a slow preparation does not hold the session {#testing/FR-1003/S4}
-- **WHEN** the three steps together run past five minutes
-- **THEN** the hook's `SessionStart` entry, declared with a 300-second timeout, ends it and the session starts
+- **GIVEN** a `mix compile` that runs for longer than the hook's 240-second wait
+- **WHEN** a session opens
+- **THEN** the hook ends within the wait, its context names the checkout, `mix compile` and the log, and the stamp appears once the background steps pass
 
-### Requirement: `testing/FR-1013` — every declared screen action is tested without a hand-written test
+#### Scenario: a prepared checkout is not prepared again {#testing/FR-1003/S5}
+- **GIVEN** a stamp holding the hash of the checkout's `mix.lock` and `test`, and a `deps/` directory
+- **WHEN** a session opens
+- **THEN** `mix gatehouse.githooks` is the only `mix` command the hook runs
 
-The derived surface suites SHALL have a `:screen` kind. For each screen
-and each item action it declares, the suite SHALL derive a check that
-finds the control by its action key, runs it as an actor the policy allows
-and asserts the action ran, and asserts that the control is absent for an
-actor the policy refuses. Each check SHALL be keyed
-`surface:screen:<key>/<action>`. Removing an action's control from the
-drawn page SHALL fail its check.
+#### Scenario: a changed lock prepares again {#testing/FR-1003/S6}
+- **GIVEN** a stamp holding the hash of an earlier `mix.lock`
+- **WHEN** a session opens
+- **THEN** `mix deps.get` and `mix compile` run, and the stamp holds the hash of the current `mix.lock`
 
-#### Scenario: a declared action is found, runs and hides {#testing/FR-1013/S1}
-- **GIVEN** a screen declaring `archive` and the `:screen` kind registered
-- **WHEN** the suite runs
-- **THEN** a check keyed `surface:screen:<key>/archive` passes for an allowed actor and finds no control for a refused one
+#### Scenario: the hook compiles in the gates' env {#testing/FR-1003/S7}
+- **WHEN** the hook runs `mix compile` with no `MIX_ENV` in its environment
+- **THEN** `mix compile` runs with `MIX_ENV=test`, and no `mix` command runs with another env
 
 ### Requirement: `testing/FR-1112` - a push to main runs the process check, then precommit, and reads no prepush record
 
@@ -1442,3 +1450,22 @@ A package's test code SHALL live outside its `lib` directory, SHALL compile only
 #### Scenario: a dependent product {#testing/FR-928/S3}
 - **WHEN** a product's test build uses a package's test kit and its production release is built
 - **THEN** the test build finds the kit, and the release holds none of it
+
+### Requirement: `testing/FR-1005` — a diff names the scenarios it reaches
+
+`mix host.scenarios affected RANGE` SHALL print each scenario whose converged roles hold a file the range changes, one per line. A role SHALL count as converged when `converge.yml` names it under `roles:`, through `include_role` or `import_role`, or through a converged role's `meta/main.yml` dependencies. A changed file under the Ansible tree outside every role SHALL name every scenario.
+
+#### Scenario: a changed task file {#testing/FR-1005/S1}
+- **GIVEN** a range changing one task file of a role only the `cohost` scenario converges
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints `cohost` and no other scenario
+
+#### Scenario: a role reached through a dependency {#testing/FR-1005/S2}
+- **GIVEN** a range changing a role another role lists in `meta/main.yml`
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints each scenario converging the depending role
+
+#### Scenario: a file outside every role {#testing/FR-1005/S3}
+- **GIVEN** a range changing a file under `group_vars`
+- **WHEN** `mix host.scenarios affected RANGE` runs
+- **THEN** it prints every scenario

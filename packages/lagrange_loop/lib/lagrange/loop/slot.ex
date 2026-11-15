@@ -1,0 +1,162 @@
+defmodule Lagrange.Loop.Slot do
+  @moduledoc """
+  The pool of warm slots of one checkout (`coding-loop/FR-447`): worktrees
+  at the fixed paths `<pool>/1` to `<pool>/<size>`, kept with their `deps/`
+  and `_build/` from one loop to the next, since Mix's manifests hold a
+  build's path and a build copied to a new path compiles again. A slot is
+  held while `<n>.owner` names its holder, a loop's id; a parked run's loop
+  keeps it past the runner's end (`coding-loop/FR-374`). Takes are one at a
+  time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
+  `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
+  as a worktree.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Git, Warm}
+
+  @marker "POOL"
+  @every_ms 5_000
+
+  @typedoc "`%{dir:, size:, warm:}`, as `Lagrange.Loop.HostProfile.pool/1` gives it."
+  @type pool :: %{dir: Path.t(), size: pos_integer(), warm: Path.t() | nil}
+
+  @doc "The path of slot `n` of `pool`."
+  @spec path(pool(), pos_integer()) :: Path.t()
+  def path(pool, n), do: Path.join(pool.dir, Integer.to_string(n))
+
+  @doc "Whether `path` is a slot of a pool."
+  @spec slot?(Path.t() | nil) :: boolean()
+  def slot?(nil), do: false
+  def slot?(path), do: File.exists?(Path.join(Path.dirname(path), @marker))
+
+  @doc "The holder of the slot at `path`, or nil when it is free."
+  @spec owner(Path.t()) :: String.t() | nil
+  def owner(path) do
+    case File.read(path <> ".owner") do
+      {:ok, owner} -> String.trim(owner)
+      {:error, _} -> nil
+    end
+  end
+
+  @doc "The held slots of the pool directory `dir`: `[{path, owner}]`."
+  @spec held(Path.t() | nil) :: [{Path.t(), String.t()}]
+  def held(nil), do: []
+
+  def held(dir) do
+    for file <- Path.wildcard(Path.join(dir, "*.owner")),
+        path = String.replace_suffix(file, ".owner", ""),
+        owner = owner(path),
+        do: {path, owner}
+  end
+
+  @doc "The lock key each slot of the pool directory `dir` was last prepared at."
+  @spec keys(Path.t() | nil) :: [String.t()]
+  def keys(nil), do: []
+
+  def keys(dir) do
+    for file <- Path.wildcard(Path.join(dir, "*.key")),
+        {:ok, key} <- [File.read(file)],
+        do: String.trim(key)
+  end
+
+  @doc "Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`."
+  @spec take(pool(), String.t()) :: {:ok, Path.t()} | :full
+  def take(pool, owner) do
+    File.mkdir_p!(pool.dir)
+    File.write!(Path.join(pool.dir, @marker), "")
+    lock = Path.join(pool.dir, "take.lock")
+
+    case Warm.take_lock(lock) do
+      :ok ->
+        try do
+          Enum.find_value(1..pool.size, :full, fn n ->
+            path = path(pool, n)
+
+            if owner(path) == nil do
+              File.write!(path <> ".owner", owner)
+              {:ok, path}
+            end
+          end)
+        after
+          File.rm(lock)
+        end
+
+      :busy ->
+        :full
+    end
+  end
+
+  @doc """
+  Takes a slot of `pool` for `owner`, waiting while the pool is full: the
+  loop waits in line and adds no worktree of its own. `:waiting` (`fn ->
+  any end`) runs once when it first waits; `:sleep` and `:every_ms` pace the
+  wait.
+  """
+  @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()}
+  def wait(pool, owner, opts \\ []) do
+    case take(pool, owner) do
+      {:ok, path} ->
+        {:ok, path}
+
+      :full ->
+        if waiting = opts[:waiting], do: waiting.()
+        (opts[:sleep] || (&Process.sleep/1)).(opts[:every_ms] || @every_ms)
+        wait(pool, owner, Keyword.delete(opts, :waiting))
+    end
+  end
+
+  @doc """
+  Makes the slot at `path` a worktree of `repo` on `how`, `{:create,
+  branch, from}` (a new branch cut from `from`) or `{:checkout, branch}`,
+  with every untracked and ignored file removed but `deps/` and `_build/`:
+  `:ok`, or `{:error, {:dirty, status}}` when `git status` is not clean.
+  """
+  @spec switch(Path.t(), Path.t(), tuple()) :: :ok | {:error, term()}
+  def switch(repo, path, how) do
+    from = from(how)
+
+    with :ok <- place(repo, path, from),
+         {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
+         {:ok, _} <- Git.run(path, switch_args(how)),
+         {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
+         {:ok, ""} <- Git.run(path, ["status", "--porcelain"]) do
+      :ok
+    else
+      {:ok, status} -> {:error, {:dirty, status}}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp from({:create, _branch, from}), do: from
+  defp from({:checkout, branch}), do: branch
+
+  defp switch_args({:create, branch, from}),
+    do: ["switch", "-q", "--discard-changes", "-C", branch, from]
+
+  defp switch_args({:checkout, branch}), do: ["switch", "-q", "--discard-changes", branch]
+
+  defp place(repo, path, from) do
+    if File.exists?(Path.join(path, ".git")) do
+      :ok
+    else
+      _ = Git.run(repo, ["worktree", "prune"])
+      File.rm_rf!(path)
+
+      with {:ok, _} <- Git.run(repo, ["worktree", "add", "-q", "--detach", path, from]),
+           do: :ok
+    end
+  end
+
+  @doc """
+  Returns the slot at `path` to its pool: detached at `base`, its changes
+  discarded, free for the next loop. Its `deps/` and `_build/` stay.
+  """
+  @spec return(Path.t(), String.t()) :: :ok
+  def return(path, base) do
+    if File.exists?(Path.join(path, ".git")),
+      do: _ = Git.run(path, ["switch", "-q", "--discard-changes", "--detach", base])
+
+    File.rm(path <> ".owner")
+    :ok
+  end
+end

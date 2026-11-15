@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The shipped `pre-commit` hook formats, checks and stages only the staged
+  files the project's formatter inputs match (`verification/FR-1290`): the
+  files `mix format` with no argument would format, by the root
+  `.formatter.exs` and its `subdirectories`. Every other staged file, in a
+  merge commit too, is committed as staged, without a refusal or a line of
+  output. `priv/githooks/format-inputs.exs` decides membership with
+  `elixir` alone, loading no Mix project, and a `.formatter.exs` it cannot
+  evaluate refuses the commit with `pre_commit.format_failed`. A tree with
+  no `.formatter.exs` has no inputs, so nothing is formatted there.
+- The shipped `pre-commit` hook (`verification/FR-1101`) runs `mix format
+  --no-compile`, so a commit never compiles the project or its path
+  dependencies. A file it cannot format because a formatter plugin is not
+  compiled is committed as it is and named.
 - `Gatehouse.Step` gains `npm`, the package directories whose
   `node_modules` the step runs; a prepush preflight requires an unlocked
   Playwright `package.json` only when a step of the run lists its directory

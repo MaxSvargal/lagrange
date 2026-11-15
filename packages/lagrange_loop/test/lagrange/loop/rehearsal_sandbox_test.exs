@@ -1,6 +1,8 @@
 # protects: coding-loop/FR-378 a rehearsal's scratch loop writes nothing into the host's loop
 # database, and a scratch repository's row is refused outside the rehearsal sandbox;
 # coding-loop/FR-379 `gc --rehearsals` removes the rows rehearsals left before that.
+# A rehearsal that ends failed, or whose sandbox is rolled back from inside, returns
+# {:error, text} or raises the real reason instead of a MatchError.
 defmodule Lagrange.Loop.RehearsalSandboxTest do
   use Lagrange.Loop.Case, async: false
 
@@ -78,6 +80,49 @@ defmodule Lagrange.Loop.RehearsalSandboxTest do
     assert text =~ "the rehearsal ended waiting"
     assert rows_under(scratch) == []
     assert TaskRun |> Ash.Query.filter(state == :waiting) |> Ash.read!() == []
+  end
+
+  @tag scenario: "coding-loop/FR-378/S1"
+  test "a rehearsal whose CLI is not signed in returns the failure and leaves no row", %{dir: dir} do
+    cli = Path.join(dir, "fake-claude")
+
+    File.write!(cli, """
+    #!/bin/sh
+    case "$1" in --version) echo "2.1.0 (Claude Code)"; exit 0;; esac
+    cat > /dev/null
+    echo '{"type":"assistant","error":"authentication_failed","message":{"id":"m1","usage":{"input_tokens":0,"output_tokens":0},"content":[{"type":"text","text":"Not logged in"}]}}'
+    echo '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in","session_id":"s1"}'
+    exit 1
+    """)
+
+    File.chmod!(cli, 0o755)
+    scratch = Path.join(dir, "scratch")
+
+    assert {:error, text} =
+             Rehearsal.run(checkout!(dir), "c",
+               model: "haiku",
+               scratch: scratch,
+               agent_opts: [executable: cli]
+             )
+
+    assert text =~ "the rehearsal ended failed"
+    assert rows_under(scratch) == []
+  end
+
+  @tag scenario: "coding-loop/FR-378/S1"
+  test "a rollback inside the sandbox reaches the caller as the reason, not a match error" do
+    error =
+      assert_raise Ash.Error.Unknown.UnknownError, ~r/scratch query failed/, fn ->
+        Rehearsal.sandbox(fn -> Ash.DataLayer.rollback(Loop, "scratch query failed") end)
+      end
+
+    assert error.error == "scratch query failed"
+    refute Rehearsal.sandboxed?()
+  end
+
+  @tag scenario: "coding-loop/FR-378/S1"
+  test "the sandbox still returns the value of a fun that succeeds" do
+    assert Rehearsal.sandbox(fn -> :done end) == :done
   end
 
   @tag scenario: "coding-loop/FR-378/S3"
