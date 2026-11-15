@@ -465,6 +465,34 @@
       changed_when: false
       failed_when: serve_authorized.stdout != '200'
 
+    # deployment/FR-404: the entry link sets the row's cookie, the cookie passes without credentials,
+    # a wrong token or cookie gets basic auth, and the loop owner cannot print the link
+    - name: The entry link opens the staging without credentials
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          get() { curl -sk --resolve demo.localhost:443:127.0.0.1 -D - -o /dev/null "$@"; }
+          link="$(/usr/local/sbin/lagrange-serve --link demo)"
+          case "$link" in https://demo.localhost/_lagrange/enter/????????????????????????????????????????????????????????????????) ;; *) echo "link: $link"; exit 1 ;; esac
+          entered="$(get "$link")"
+          echo "$entered" | grep -qE '^HTTP/\S+ 302'
+          echo "$entered" | grep -qiE '^location: /\s*$'
+          cookie="$(echo "$entered" | sed -n 's/^[Ss]et-[Cc]ookie: *\(__Host-lagrange_enter=[0-9a-f]\{64\}\);.*/\1/p')"
+          [ -n "$cookie" ]
+          echo "$entered" | grep -i '^set-cookie:' | grep -q 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax'
+          [ "$(get -H "Cookie: $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          [ "$(get -H "Cookie: other=1; $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          wrong="$(get "https://demo.localhost/_lagrange/enter/$(printf '0%.0s' $(seq 64))")"
+          echo "$wrong" | grep -qE '^HTTP/\S+ 401'
+          ! echo "$wrong" | grep -qi '^set-cookie:'
+          last="${cookie: -1}"
+          [ "$(get -H "Cookie: ${cookie%?}$([ "$last" = 0 ] && echo 1 || echo 0)" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          [ "$(get -H "Cookie: x$cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          if sudo -n -u dev1 sudo -n /usr/local/sbin/lagrange-serve --link demo; then exit 1; fi
+          [ "$(stat -c '%U %a' /etc/lagrange/serve/demo/enter_link)" = "root 600" ]
+      changed_when: false
+
     # deployment/FR-400: pruning keeps what the host owner wrote
     - name: A foreign site file stays
       ansible.builtin.shell:
