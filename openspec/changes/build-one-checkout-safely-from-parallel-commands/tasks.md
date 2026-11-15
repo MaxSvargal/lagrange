@@ -1,13 +1,18 @@
-## 1. The lock
+## 1. One compile per lane directory
 
-- [ ] 1.1 Write `testing/FR-1229/S1` first in `ops/test/consolidation_lock_test.exs` over a fixture project that copies the root alias; it must fail on the base with `File.Error` under `consolidated/` in at least one of 8 processes. If it does not, record the 20 runs under this task with `MEASURED <date>`, write a spec change request naming the real cause and stop the change. Then hold the lock of design D1 in `keep_consolidated/1`. Verify S1 and the existing `testing/FR-1053` scenarios. Oracle: dropping the lock fails S1.
-- [ ] 1.2 Write `testing/FR-1229/S2` first in the same file; red while the lock is a plain file that outlives its holder. Verify S2. Oracle: a lock left behind by a killed holder fails S2 by its wait.
+- [ ] 1.1 Write `testing/FR-1229/S3` first in `packages/gatehouse/test/gatehouse/tests/lanes_one_compile_test.exs` over a fixture lane table with one directory, a path dependency and a protocol, whose 8 lanes over one `_build/test` are partitions of one lane and lanes of two ranks, run side by side 20 times; it must be red on the base with a `File.Error` under `consolidated/`, a failure to load a protocol module, or a changed modification time of a consolidated file. Then add the directory compile and the `--no-compile` lanes of design D3 to `Gatehouse.Tests.Lanes.run_lanes/3`, beside `compile_shared_build/1`. Verify S3 and `packages/gatehouse/test/gatehouse/tests/lanes_test.exs`. Oracle: dropping `--no-compile` from the lanes fails S3.
+- [ ] 1.2 Write `testing/FR-1229/S4` first in the same file; red on 1.1's code if a lane still starts after its directory fails to compile, or if the failure does not name the directory and the compile error. Then fail the run before any lane starts, as design D4 says. Verify S4. Oracle: starting the lanes after a failed directory compile fails S4.
 
-## 2. The rerun
+## 2. The lock
 
-- [ ] 2.1 Write `testing/FR-1230/S1` and `S2` first in `packages/gatehouse/test/gatehouse/build_race_test.exs`; S1 is red on the base, where the step ends failed. Then add the signature and the one rerun of design D2 to the gate runner, and let `Lagrange.Loop.Gate` treat the `environment` end as it treats other environment ends. Verify S1 and S2. Oracle: rerunning without a bound passes S2's fault and fails it.
+- [ ] 2.1 Write `testing/FR-1229/S1` first in `ops/test/consolidation_lock_test.exs` over a fixture project that copies the root alias; it must fail on the base with `File.Error` under `consolidated/` in at least one of 8 processes. If it does not, record the 20 runs under this task with `MEASURED <date>`, write a spec change request naming the real cause, and skip 2.1 and 2.2; section 1 stands on its own. Otherwise hold the lock of design D1 in `keep_consolidated/1`. Verify S1 and the existing `testing/FR-1053` scenarios. Oracle: dropping the lock fails S1.
+- [ ] 2.2 Write `testing/FR-1229/S2` first in the same file; red while the lock is a plain file that outlives its holder. Verify S2. Oracle: a lock left behind by a killed holder fails S2 by its wait.
 
-## 3. Gates
+## 3. The rerun
 
-- [ ] 3.1 Run 8 parallel `mix lagrange.loop rehearse` in one checkout three times and record the crash count under this task with `MEASURED <date>`. {no-behavior: a measurement}
-- [ ] 3.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-checkout-safely-from-parallel-commands --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Write `testing/FR-1230/S1` and `S2` first in `packages/gatehouse/test/gatehouse/build_race_test.exs`; S1 is red on the base, where the step ends failed. Then add the signature and the one rerun of design D2 to the gate runner, and let `Lagrange.Loop.Gate` treat the `environment` end as it treats other environment ends. Verify S1 and S2. Oracle: rerunning without a bound passes S2's fault and fails it.
+
+## 4. Gates
+
+- [ ] 4.1 Run 8 parallel `mix lagrange.loop rehearse` in one checkout three times and record the crash count under this task with `MEASURED <date>`. {no-behavior: a measurement}
+- [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-checkout-safely-from-parallel-commands --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

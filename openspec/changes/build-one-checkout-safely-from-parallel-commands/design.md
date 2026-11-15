@@ -6,10 +6,25 @@ dependency deletes the root's consolidated protocols under Mix 1.20.4
 `<path>.<os pid>`, runs `deps.loadpaths`, and renames it back when the
 path is still missing. A second OS process in that window sees no
 `consolidated` directory, or writes a fresh one that the first then
-replaces.
+replaces. This is a hypothesis from the code; task 2.1 reproduces it
+before that fix.
 
-This is a hypothesis from the code; task 1.1 reproduces it before any
-fix.
+The race the gates hit is a different one (SCR-001).
+`Gatehouse.Tests.Lanes.run_lanes/3` runs `compile_shared_build/1`
+(`MIX_ENV=test mix compile` in the root) and then starts every lane as
+its own `mix test` in its directory. `Ops.Lanes.prepare/2` seeds Hex
+builds for `packages/*` only, and the `ops` directory is never compiled
+before its shards start. The `affected` step splits a directory's files
+by rank and by duration (`testing/FR-1243`), so one directory runs many
+shards side by side: partitions of one rank, and from the next rank as
+slots free up. Each shard's `mix test` compiles, Mix deletes the
+consolidated protocols while it compiles a path dependency
+(`testing/FR-1053`), and `Mix.Compilers.Protocol.consolidate` writes them
+again, while a neighbour shard loads them or writes them too. A writer
+dies with `File.Error ... consolidated/<Protocol>.beam: no such file or
+directory`; a reader dies loading a protocol module (`Elixir.Enumerable`)
+and its applications fail to start. `ops/mix.exs` has no
+`deps.loadpaths` alias, so the lock of D1 never runs there.
 
 ## Decisions
 
@@ -25,10 +40,49 @@ lock after 5 s.
 
 The `environment` signature matches a `File.Error` whose path contains
 `/consolidated/`. The gate step runs once more; a second failure is red
-as before, so a real fault is not hidden.
+as before, so a real fault is not hidden. It is a backstop for commands
+outside the lane runner; it does not replace D3.
+
+### D3. One compile per lane directory, then shards without compiling
+
+Before any lane starts, `run_lanes/3` collects the distinct directories
+of its `mix test` lanes (a `{:script, _}` lane is left alone) and runs
+`mix compile` in each, in the test env and with the environment of the
+directory's first lane, so `MIX_DEPS_PATH` and the build path are the
+ones its lanes use. The table's `compiled/1` flags (`--warnings-as-errors`
+in Lagrange) go to this compile, so `lib` stays as strict as before.
+The directories compile one at a time: they have separate builds, but a
+cold compile of several packages at once would take the memory the
+lanes need. Every `mix test` lane then gets `--no-compile`, which also
+keeps `deps.loadpaths` from compiling path dependencies, so a lane only
+reads the consolidated directory.
+
+The compile runs once per run, not once per rank, because the queue of
+`testing/FR-1243` starts a later rank's shards while an earlier rank's
+still run (`ops-r4-10of15` beside `ops-r5-1of5`).
+
+### D4. A failed directory compile starts no lane
+
+When any directory fails to compile, `run_lanes/3` raises before the
+first lane starts, naming each failed directory with the tail of its
+compiler output, as `compile_shared_build/1` does for the root. A lane
+whose `lib` does not compile would fail anyway, and running the other
+directories' lanes first would spend the step's time to report a
+compile error late.
 
 ## Risks
 
 - Serialising `deps.loadpaths` slows parallel commands by the length of
   one load (about 1 to 2 s on a warm build). The rehearsals of 41
   changes take seconds of waiting, not a rerun.
+- D3 adds a compile per lane directory to the start of the step. On a
+  warm build it is a no-op compile per directory (`testing/FR-1053`);
+  each shard drops its own compile, so the step does less work overall.
+- A lane tests the build of the run's start: an edit made during the
+  run is not picked up. The gates run on a fixed tree, so this changes
+  nothing for them.
+- `--no-compile` on a directory that `run_lanes/3` did not compile would
+  test a stale build. D3 compiles every directory it starts a `mix test`
+  lane in. The `compile: false` option keeps skipping only the root
+  compile; a caller that turns the directory compile off gets lanes that
+  compile themselves, as before, never `--no-compile` lanes.
