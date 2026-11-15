@@ -1107,12 +1107,16 @@ defmodule Lagrange.Loop.Watch do
     name = @unit <> run
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
     cli = if exe = opts[:agent_opts][:executable], do: ["--agent-cli", exe], else: []
+    reap = Enum.join([find("mix", path) || "mix", "lagrange.loop", "reap", "--loop", run], " ")
 
     args =
       ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
         ["--working-directory", root] ++
-        Enum.flat_map(@restart ++ ["EnvironmentFile=-" <> env_file], &["-p", &1]) ++
-        Enum.flat_map(@passed, &["--setenv", &1]) ++
+        Enum.flat_map(
+          @restart ++ ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
+          &["-p", &1]
+        ) ++
+        Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
         ["--", find("mix", path) || "mix", "lagrange.loop", "run"] ++
         loop.changes ++ ["--loop", run, "--base", base] ++ cli
 
