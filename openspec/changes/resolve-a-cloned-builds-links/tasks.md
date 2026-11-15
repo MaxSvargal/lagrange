@@ -24,4 +24,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate resolve-a-cloned-builds-links --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate resolve-a-cloned-builds-links --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
