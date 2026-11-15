@@ -4,7 +4,10 @@
   Verified: S3 red on the base at run 1 ("Elixir.Collectable.beam was written after the first shard started"), green after (20 runs, 134 s); the 9 files that run `Gatehouse.Tests.Lanes` pass, 80 tests. `step_queue_test.exs` runs its stub `mix` with `compile_lanes: false`, because the stub cannot compile a directory.
   Fault-injection: `no_compile = []` in `run_lanes/3`, so the lanes compile again over the shared build.
   Caught-by: `testing/FR-1229/S3`, run 1, a consolidated protocol's modification time changed after the first shard started.
-- [ ] 1.2 Write `testing/FR-1229/S4` first in the same file; red on 1.1's code if a lane still starts after its directory fails to compile, or if the failure does not name the directory and the compile error. Then fail the run before any lane starts, as design D4 says. Verify S4. Oracle: starting the lanes after a failed directory compile fails S4.
+- [x] 1.2 Write `testing/FR-1229/S4` first in the same file; red on 1.1's code if a lane still starts after its directory fails to compile, or if the failure does not name the directory and the compile error. Then fail the run before any lane starts, as design D4 says. Verify S4. Oracle: starting the lanes after a failed directory compile fails S4.
+  Verified: S4 green. The raise of design D4 landed with 1.1's `compile_lane_dirs/3`, so S4 guards it rather than turning it green.
+  Fault-injection: `if failures == :never` in place of `if failures != []` in `compile_lane_dirs/3`, so the lanes start after a failed directory compile.
+  Caught-by: `testing/FR-1229/S4`; the run failed on `app-r4-1of4`'s suite, not with "no lane started".
 
 ## 2. The lock
 
