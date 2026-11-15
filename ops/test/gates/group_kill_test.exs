@@ -55,6 +55,12 @@ defmodule Ops.GroupKillGateTest do
         do: rel
   end
 
+  # Read raw, not through the one file server every test of the suite queues on.
+  defp read!(path) do
+    {:ok, text} = :file.read_file(path, [:raw])
+    text
+  end
+
   defp offends?(text) do
     group_call? =
       @kill_call
@@ -64,8 +70,14 @@ defmodule Ops.GroupKillGateTest do
     group_call? or text =~ @by_path or text =~ @os_cmd
   end
 
-  test "no source signals a process group except through Gatehouse.Signal" do
-    offenders = for rel <- sources(), offends?(File.read!(Path.join(@root, rel))), do: rel
+  # The checkout is listed once for the module, not once per test: each walk
+  # of the tree costs a `git` listing and a filter over every path.
+  setup_all do
+    %{sources: sources(), scripts: script_sources()}
+  end
+
+  test "no source signals a process group except through Gatehouse.Signal", %{sources: sources} do
+    offenders = for rel <- sources, offends?(read!(Path.join(@root, rel))), do: rel
 
     assert offenders == [],
            "signal a process group with Gatehouse.Signal.group/2, never a kill binary: #{inspect(offenders)}"
@@ -380,10 +392,12 @@ defmodule Ops.GroupKillGateTest do
 
   defp unsafe(text, kind), do: findings(text, kind)
 
-  test "no script, playbook or template signals a target that can be empty or negative" do
+  test "no script, playbook or template signals a target that can be empty or negative", %{
+    scripts: scripts
+  } do
     offenders =
-      for rel <- script_sources(),
-          {n, line, why} <- findings(File.read!(Path.join(@root, rel)), kind(rel)),
+      for rel <- scripts,
+          {n, line, why} <- findings(read!(Path.join(@root, rel)), kind(rel)),
           do: "#{rel}:#{n}: #{why}: #{line}"
 
     assert offenders == [],
@@ -449,9 +463,9 @@ defmodule Ops.GroupKillGateTest do
     assert offends?(File.read!(Path.join(dir, "packages/p/lib/p.ex")))
   end
 
-  test "the scan reaches the Ansible roles, the unit templates and the scenario scripts" do
-    sources = script_sources()
-
+  test "the scan reaches the Ansible roles, the unit templates and the scenario scripts", %{
+    scripts: sources
+  } do
     for rel <- [
           "packages/lagrange_host/priv/ansible/roles/platform/tasks/release_env.yml",
           "packages/lagrange_host/priv/ansible/roles/platform/templates/product.service.j2",

@@ -118,3 +118,7 @@ MEASURED 2026-11-14 on the RESHER loop host (orchestrator's report): two prepush
 ## From a 15-minute host prepush (`spend-the-prepush-on-what-changed`)
 
 MEASURED 2026-11-14 on the loop host (coordinator's reading of `prepush-0a76b40c.log`, 15 minutes of wall time, against `prepush-land3-eb06d70c3.log`): `boundary.packages` 604 s against 79 s, `sobelow` 347 s against 93 s, `deps.audit` 102 s against 9 s, and in the first run `packages compile alone` 383 s, `gettext` 201 s, `openspec.check` 187 s and the affected tests 186 s, bounded by `loop_host_prepush_test` (87 s) and `loop_host_checkouts_test` (69 s); the budget line showed the host CPU-bound. MEASURED 2026-11-14 in this repository at `3cefcaf`: `lagrange_kernel` holds 62 sync test files against its `sync 29` row, whose change `run-the-serial-tests-async` exists in no change or archive directory; `loop_host_prepush_test.exs` holds 672 lines, 31 tests and 16 `describe` blocks, `loop_host_checkouts_test.exs` 545 lines, 22 tests and 13 blocks; the prepush runs `openspec.check --all`; `lagrange-prepush` reads no load. Records: the change's design, Evidence.
+
+## From the tree tests that stalled the loop (`Gatehouse.SourceRules.listed/3`)
+
+MEASURED 2026-11-15 on the owner's laptop, load 8 to 12: one listing of the checkout 507 ms to 171 ms, twenty at once 5,150 ms to 1,380 ms; the three tree tests in `ops/test/gates/group_kill_test.exs` and `local_play_test.exs` 2.3 s to 1.0 s (median of 3). Record: `2026.md`.
